@@ -160,6 +160,13 @@ spec:
 #         min_points: 80
 #         output_file: results.json
 #         gitlab_token: $MY_CUSTOM_TOKEN_VAR
+#
+# MR "Test summary" widget (JUnit):
+#   The CLI's `--junit <path>` flag writes one test case per finding, with
+#   passing/skipped cases for clean/skipped controls. To show them in the
+#   test summary, run Plumber with `--junit plumber-junit.xml` in your own
+#   job and add `artifacts:reports:junit: plumber-junit.xml` (the component
+#   above does not enable this flag by default).
 
 "plumber":
   stage: $[[ inputs.stage ]]
