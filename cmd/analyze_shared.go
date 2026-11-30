@@ -788,25 +788,25 @@ func buildProviderControlSummariesAndGroups(p provider.Provider, result *control
 }
 
 // writeOutputsWithProvider writes all requested artifact files (JSON, PBOM,
-// CycloneDX, SARIF, GitLab SAST, CSV, OCSF) using the provider's writers.
+// CycloneDX, SARIF, GitLab SAST, JUnit, CSV, OCSF) using the provider's writers.
 //
 // runs and verdict are the platform-mode inputs (spec s5), nil on every other
 // path: the evaluated policy runs are what the reports describe per policy,
 // and the push response's global score is the only run-level score they may
 // carry. Both nil, every writer produces exactly the bytes it always has.
 //
-// The security reports (SARIF, GitLab SAST) are written from the UNION of the
-// policy runs rather than from the collected result: their consumers key on
-// one alert per finding, and the collected result's findings are the LOCAL
-// configuration's, which platform mode does not publish. CSV and OCSF are
-// not exceptions: both take reportResult and runs too, and so describe the
-// same policy union as every other finding-derived artifact.
+// The finding-derived reports (SARIF, GitLab SAST, JUnit) are written from
+// the UNION of the policy runs rather than from the collected result: their
+// consumers key on one result per finding, and the collected result's
+// findings are the LOCAL configuration's, which platform mode does not
+// publish. CSV and OCSF are not exceptions: both take reportResult and runs
+// too, and so describe the same policy union as every other artifact.
 func writeOutputsWithProvider(p provider.Provider, result *control.AnalysisResult, conf *configuration.Configuration, s complianceSummary, runs []policyRun, verdict *platformVerdict) error {
 	// Artifacts are still written on a degraded run (they are files the user
 	// asked for, and the exit-3 gate, not the file's absence, protects CI).
 	// Each format stamps itself degraded; warn so a partial report is not
 	// mistaken for authoritative (#220).
-	if result.DataCollectionDegraded && (outputFile != "" || pbomFile != "" || pbomCycloneDXFile != "" || sarifFile != "" || glsastFile != "" || csvFile != "" || ocsfFile != "") {
+	if result.DataCollectionDegraded && (outputFile != "" || pbomFile != "" || pbomCycloneDXFile != "" || sarifFile != "" || glsastFile != "" || junitFile != "" || csvFile != "" || ocsfFile != "") {
 		fmt.Fprintf(os.Stderr, "Note: data collection was incomplete; the artifacts are written but marked degraded, treat them as partial.\n")
 	}
 	// Resolve the analyzed commit once and stamp it on the result, so every
@@ -900,6 +900,17 @@ func writeOutputsWithProvider(p provider.Provider, result *control.AnalysisResul
 			return err
 		}
 		fmt.Fprintf(os.Stderr, "GitLab SAST report written to: %s\n", glsastFile)
+	}
+	// JUnit is a test report, not a security report: --no-controls has an
+	// honest representation for it (every control <skipped>), so unlike the
+	// two formats above it is still written. An empty <testsuites> document
+	// keeps a GitLab `artifacts:reports:junit` upload from failing with a
+	// missing-report warning.
+	if junitFile != "" {
+		if err := writeJUnitToFile(p, reportResult, conf, junitFile, runs); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "JUnit report written to: %s\n", junitFile)
 	}
 	if csvFile != "" {
 		if err := writeCSVToFile(p, reportResult, conf, csvFile, runs); err != nil {
