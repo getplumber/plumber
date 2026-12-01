@@ -66,11 +66,12 @@ func scanPackageManagers(pipeline *ir.NormalizedPipeline, root string, pc *confi
 // markPackageManagersGap reports packageManagersMustBeCompliant not
 // evaluated, never passed, when it could not check anything:
 //   - the mise block is on but turns no check on (config_required),
-//   - there is no local checkout (a remote run),
-//   - a mise file exists but could not be read or parsed.
+//   - there is no local checkout (a remote run).
 //
-// A missing or disabled mise block leaves the result alone: the control is
-// skipped.
+// A mise file that exists but cannot be read or parsed is not a gap: it
+// fails closed with ISSUE-1009, and the readable configs keep their
+// findings. A missing or disabled mise block leaves the result alone: the
+// control is skipped.
 func markPackageManagersGap(r *AnalysisResult, pc *configuration.PlumberConfig) {
 	if pc == nil || !pc.Mise.IsEnabled() {
 		return
@@ -81,8 +82,6 @@ func markPackageManagersGap(r *AnalysisResult, pc *configuration.PlumberConfig) 
 		r.MarkNotEvaluable(controlPackageManagersMustBeCompliant, ReasonConfigRequired)
 	case m == nil:
 		r.MarkNotEvaluable(controlPackageManagersMustBeCompliant, ReasonLaneNotCollected)
-	case len(m.UnreadableFiles) > 0:
-		r.MarkNotEvaluable(controlPackageManagersMustBeCompliant, ReasonCollectionFailed)
 	default:
 		return
 	}
@@ -127,6 +126,7 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 	}
 	miseCfg := map[string]any{
 		"exemptPackages": stringsOrEmpty(m.ExemptPackages),
+		"exemptPaths":    stringsOrEmpty(m.ExemptPaths),
 	}
 	if m.LockfileCheckEnabled() {
 		lf := m.Lockfile

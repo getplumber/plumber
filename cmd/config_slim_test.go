@@ -676,10 +676,11 @@ github:
 // a mise block the source writes is kept.
 func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 	cases := []struct {
-		name        string
-		src         string
-		wantEnabled bool
-		wantExempt  []string
+		name         string
+		src          string
+		wantEnabled  bool
+		wantLockfile bool
+		wantExempt   []string
 	}{
 		{
 			name:        "a legacy source without mise stays off",
@@ -687,10 +688,18 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			wantEnabled: false,
 		},
 		{
-			name:        "a legacy source keeps its mise block",
-			src:         "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  lockfile: {}\n  exemptPackages: [node]\n",
-			wantEnabled: true,
-			wantExempt:  []string{"node"},
+			name:         "a legacy source keeps its mise block",
+			src:          "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  lockfile: {}\n  exemptPackages: [node]\n",
+			wantEnabled:  true,
+			wantLockfile: true,
+			wantExempt:   []string{"node"},
+		},
+		{
+			name:         "a legacy source without a lockfile block keeps the check off",
+			src:          "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  enabled: true\n",
+			wantEnabled:  true,
+			wantLockfile: false,
+			wantExempt:   []string{},
 		},
 		{
 			name:        "an overlay source keeps enabled: false",
@@ -698,10 +707,11 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			wantEnabled: false,
 		},
 		{
-			name:        "an overlay source without mise inherits the base",
-			src:         "extends: plumber:default\nversion: \"2.0\"\n",
-			wantEnabled: true,
-			wantExempt:  []string{},
+			name:         "an overlay source without mise inherits the base",
+			src:          "extends: plumber:default\nversion: \"2.0\"\n",
+			wantEnabled:  true,
+			wantLockfile: true,
+			wantExempt:   []string{},
 		},
 	}
 	for _, tc := range cases {
@@ -720,6 +730,9 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			}
 			if got := resolved.Mise.IsEnabled(); got != tc.wantEnabled {
 				t.Fatalf("mise enabled = %v, want %v\n%s", got, tc.wantEnabled, out)
+			}
+			if got := resolved.Mise.LockfileCheckEnabled(); tc.wantEnabled && got != tc.wantLockfile {
+				t.Errorf("lockfile check enabled = %v, want %v\n%s", got, tc.wantLockfile, out)
 			}
 			if tc.wantEnabled && !equalStringSlices(resolved.Mise.ExemptPackages, tc.wantExempt) {
 				t.Errorf("exemptPackages = %v, want %v", resolved.Mise.ExemptPackages, tc.wantExempt)

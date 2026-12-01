@@ -126,6 +126,7 @@ var gitLabMessageStyleKeys = map[string][]string{
 	"ISSUE-1006": {"file", "package", "platform"},
 	"ISSUE-1007": {"file"},
 	"ISSUE-1008": {"file", "package"},
+	"ISSUE-1009": {"file"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.

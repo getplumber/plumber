@@ -268,6 +268,7 @@ var declarations = map[string][]string{
 	"ISSUE-1007": {"file"},
 	// Tool only in .tool-versions: keyed on the tool.
 	"ISSUE-1008": {"file", "package"},
+	"ISSUE-1009": {"file"},
 }
 
 // Declared returns the identity field names declared for code, and whether

@@ -1273,6 +1273,7 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-1006": "lock the tool for every required platform",
 	"ISSUE-1007": "upgrade the mise lockfile format",
 	"ISSUE-1008": "move the tool from .tool-versions to mise.toml",
+	"ISSUE-1009": "fix the mise file so it parses",
 }
 
 // FindingFixFor is the fix of a finding of code read on its own, from

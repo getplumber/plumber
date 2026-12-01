@@ -641,6 +641,41 @@ func TestStarterPlumberConfigGitHubMatchesCuratedDefaults(t *testing.T) {
 	}
 }
 
+// TestInitWizardMiseBlock locks the compPackageManagers -> top-level mise
+// mapping in toPlumberConfig. The GitLab/GitHub parity tests only read
+// provider controls, so without this a dropped mise block would turn
+// packageManagersMustBeCompliant off for every config init user while the
+// suite stayed green.
+func TestInitWizardMiseBlock(t *testing.T) {
+	t.Run("the starter config writes an enabled mise block with the lockfile check", func(t *testing.T) {
+		cfg := starterWizardConfig()
+		if !cfg.Mise.IsEnabled() || !cfg.Mise.LockfileCheckEnabled() {
+			t.Fatalf("mise = %+v, want enabled with the lockfile check on", cfg.Mise)
+		}
+		out, err := yaml.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var written configuration.PlumberConfig
+		if err := yaml.Unmarshal(out, &written); err != nil {
+			t.Fatalf("reload written config: %v", err)
+		}
+		if !written.Mise.IsEnabled() || !written.Mise.LockfileCheckEnabled() {
+			t.Fatalf("written config lost the mise block:\n%s", out)
+		}
+	})
+	t.Run("not selecting package managers leaves mise out", func(t *testing.T) {
+		st := &initWizardState{
+			Providers:          []string{"github"},
+			Categories:         []string{catComposition},
+			CompositionChoices: []string{compArchivedActions},
+		}
+		if cfg := st.toPlumberConfig(); cfg.Mise != nil {
+			t.Fatalf("mise = %+v, want nil", cfg.Mise)
+		}
+	})
+}
+
 // TestInitWizardEnablesImpostorCommit locks the compImpostorCommit ->
 // ActionRefsMustExistUpstream mapping in toPlumberConfig: selecting the
 // composition option must enable the control, and a run that does not

@@ -23,11 +23,16 @@ type MiseConfig struct {
 	// ExemptPackages lists tool keys exempted from every mise check
 	// (globs allowed, e.g. "aqua:my-org/*").
 	ExemptPackages []string `yaml:"exemptPackages,omitempty"`
+
+	// ExemptPaths lists repository paths whose mise files are not checked
+	// (globs with `/` as separator, e.g. "examples/**"), for example
+	// fixtures that leave a lockfile out on purpose.
+	ExemptPaths []string `yaml:"exemptPaths,omitempty"`
 }
 
 // UnmarshalYAML rejects unknown mise keys.
 func (c *MiseConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "lockfile", "exemptPackages"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "lockfile", "exemptPackages", "exemptPaths"); err != nil {
 		return err
 	}
 	type plain MiseConfig

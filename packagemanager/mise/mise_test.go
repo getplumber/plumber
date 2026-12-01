@@ -57,7 +57,10 @@ func TestScan(t *testing.T) {
 		files map[string]string
 		// lockedDirs are made unreadable after the files are written.
 		lockedDirs []string
-		want       *ir.MiseScan
+		// symlinks maps a repository path to the target of a symlink
+		// created there after the files are written.
+		symlinks map[string]string
+		want     *ir.MiseScan
 	}{
 		{
 			name:  "no mise files",
@@ -132,6 +135,97 @@ go = "{{ env.GO_VERSION }}"
 				"mise.toml": "[tools]\nnode = \"24\"\n",
 				"mise.lock": "[tools\nnode = ",
 			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+		},
+		{
+			// The root config may set [monorepo] lockfile = true, so where
+			// svc/ locks is unknown; the root's own tools are unknown too,
+			// so the root .tool-versions is not judged.
+			name: "an unreadable root config leaves subproject lockfiles unknown and its .tool-versions unjudged",
+			files: map[string]string{
+				"mise.toml":      "[monorepo]\nlockfile = true\n[tools]\nnode = \n",
+				"mise.lock":      lockV5,
+				".tool-versions": "node 24\n",
+				"svc/mise.toml":  "[tools]\ngo = \"1.25\"\n",
+			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:            "svc/mise.toml",
+					Lockfile:        ir.MiseLockfile{Path: "svc/mise.lock"},
+					LockfileUnknown: true,
+					Tools:           []ir.MiseTool{{Name: "go", Request: "1.25"}},
+				}},
+				UnreadableFiles: []string{"mise.toml"},
+			},
+		},
+		{
+			// /dev/zero reports a Stat size of 0 and never ends: following
+			// the link would read until the process runs out of memory.
+			name:     "a lockfile symlinked to a device is unreadable, never followed",
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n"},
+			symlinks: map[string]string{"mise.lock": "/dev/zero"},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+		},
+		{
+			name:     "a config and a lockfile symlinked inside the repository are followed",
+			files:    map[string]string{"shared/tools.toml": "[tools]\nnode = \"24\"\n", "shared/tools.lock": lockV5},
+			symlinks: map[string]string{"mise.toml": "shared/tools.toml", "mise.lock": "shared/tools.lock"},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24", Locked: nodeLocked}},
+			}}},
+		},
+		{
+			name:     "a config symlinked outside the repository is unreadable",
+			files:    map[string]string{"mise.lock": lockV5},
+			symlinks: map[string]string{"mise.toml": "/etc/hosts"},
+			want:     &ir.MiseScan{UnreadableFiles: []string{"mise.toml"}},
+		},
+		{
+			name:     "a .tool-versions symlinked outside the repository is unreadable",
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", "mise.lock": lockV5},
+			symlinks: map[string]string{".tool-versions": "/etc/hosts"},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24", Locked: nodeLocked}},
+				}},
+				UnreadableFiles: []string{".tool-versions"},
+			},
+		},
+		{
+			name:     "a broken lockfile symlink is unreadable, not a missing lockfile",
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n"},
+			symlinks: map[string]string{"mise.lock": "does-not-exist.lock"},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+		},
+		{
+			name:     "a lockfile symlinked to a regular file outside the repository is not read",
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n"},
+			symlinks: map[string]string{"mise.lock": "/etc/hosts"},
 			want: &ir.MiseScan{
 				Configs: []ir.MiseConfig{{
 					Path:     "mise.toml",
@@ -310,6 +404,11 @@ provenance = "github-attestations"
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := writeRepo(t, tc.files)
+			for rel, target := range tc.symlinks {
+				if err := os.Symlink(target, filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+					t.Fatal(err)
+				}
+			}
 			for _, d := range tc.lockedDirs {
 				if os.Geteuid() == 0 {
 					t.Skip("root reads any directory")

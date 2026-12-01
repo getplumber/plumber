@@ -11,8 +11,8 @@ type MiseScan struct {
 	// .tool-versions, so these tools are never pinned by a lockfile.
 	ToolVersions []MiseToolVersionsEntry `json:"toolVersions,omitempty"`
 	// UnreadableFiles lists the mise files that exist but could not be
-	// read or parsed. The control reports not evaluated when it is not
-	// empty, rather than judging a partial view.
+	// read or parsed (or are not regular files). Each one fails closed
+	// with ISSUE-1009; the readable configs are still judged.
 	UnreadableFiles []string `json:"unreadableFiles,omitempty"`
 }
 
@@ -26,6 +26,12 @@ type MiseConfig struct {
 	// LockfileDisabled is true when the config sets
 	// `[settings] lockfile = false`.
 	LockfileDisabled bool `json:"lockfileDisabled,omitempty"`
+	// LockfileUnknown is true for a subproject config when a root config
+	// cannot be read: its `[monorepo] lockfile` setting decides whether
+	// the subproject locks into its own lockfile or the root one, so the
+	// pairing is unknown and the lockfile is not judged (the root's
+	// ISSUE-1009 already fails the control).
+	LockfileUnknown bool `json:"lockfileUnknown,omitempty"`
 	// Tools lists the tool requests of the config's [tools] table.
 	Tools []MiseTool `json:"tools,omitempty"`
 }

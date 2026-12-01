@@ -33,6 +33,12 @@ func miseLockCfg(extra map[string]any, exempt ...string) map[string]any {
 	}
 }
 
+// withExemptPaths sets mise.exemptPaths on a config built by miseLockCfg.
+func withExemptPaths(cfg map[string]any, paths ...string) map[string]any {
+	cfg["packageManagersMustBeCompliant"].(map[string]any)["mise"].(map[string]any)["exemptPaths"] = paths
+	return cfg
+}
+
 // locked builds a lock entry with one platform per (platform, checksum)
 // pair; an empty checksum leaves it out.
 func locked(version, backend string, platforms ...[2]string) *ir.MiseLockEntry {
@@ -236,6 +242,85 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 				"mise": map[string]any{"exemptPackages": []string{}},
 			}},
 			want: []string{},
+		},
+		{
+			name: "an unreadable mise file is ISSUE-1009, and readable configs keep their findings",
+			mise: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"tools/mise.ci.toml"},
+			},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1001 mise.toml", "ISSUE-1009 tools/mise.ci.toml"},
+		},
+		{
+			name: "an unreadable lockfile is ISSUE-1009, not a missing lockfile",
+			mise: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1009 mise.lock"},
+		},
+		{
+			name: "a subproject whose lockfile is unknown is not judged for ISSUE-1001 or ISSUE-1003",
+			mise: &ir.MiseScan{
+				Configs: []ir.MiseConfig{
+					{
+						Path:            "svc/mise.toml",
+						Lockfile:        ir.MiseLockfile{Path: "svc/mise.lock"},
+						LockfileUnknown: true,
+						Tools:           []ir.MiseTool{{Name: "go", Request: "1.25"}},
+					},
+					{
+						Path:            "api/mise.toml",
+						Lockfile:        ir.MiseLockfile{Path: "api/mise.lock", Present: true, Version: 5},
+						LockfileUnknown: true,
+						Tools:           []ir.MiseTool{{Name: "go", Request: "1.25"}},
+					},
+				},
+				UnreadableFiles: []string{"mise.toml"},
+			},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1009 mise.toml"},
+		},
+		{
+			name: "exemptPaths skips configs, .tool-versions and unreadable files under the path",
+			mise: &ir.MiseScan{
+				Configs: []ir.MiseConfig{
+					{
+						Path:     "examples/basic/mise.toml",
+						Lockfile: ir.MiseLockfile{Path: "examples/basic/mise.lock"},
+						Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+					},
+					{
+						Path:     "mise.toml",
+						Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+						Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+					},
+				},
+				ToolVersions:    []ir.MiseToolVersionsEntry{{Path: "examples/basic/.tool-versions", Name: "python"}},
+				UnreadableFiles: []string{"examples/broken/mise.toml"},
+			},
+			cfg:  withExemptPaths(miseLockCfg(nil), "examples/**"),
+			want: []string{"ISSUE-1001 mise.toml"},
+		},
+		{
+			name: "an exemptPaths glob does not cross directories with a single star",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "examples/basic/mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "examples/basic/mise.lock"},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+			cfg:  withExemptPaths(miseLockCfg(nil), "examples/*"),
+			want: []string{"ISSUE-1001 examples/basic/mise.toml"},
 		},
 	}
 	for _, tc := range cases {

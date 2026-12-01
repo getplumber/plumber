@@ -26,14 +26,15 @@ absence from this file does not mean a rule doesn't exist — see
 
 | Code | Name | Severity |
 | :--- | :--- | :--- |
-| [ISSUE-1001](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-missing` | high |
-| [ISSUE-1002](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-disabled` | high |
-| [ISSUE-1003](#issue-1001-to-issue-1008--mise-lockfile) | `mise-tool-not-locked` | high |
-| [ISSUE-1004](#issue-1001-to-issue-1008--mise-lockfile) | `mise-checksum-missing` | high |
-| [ISSUE-1005](#issue-1001-to-issue-1008--mise-lockfile) | `mise-provenance-missing` | medium |
-| [ISSUE-1006](#issue-1001-to-issue-1008--mise-lockfile) | `mise-platform-not-locked` | low |
-| [ISSUE-1007](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-outdated-format` | low |
-| [ISSUE-1008](#issue-1001-to-issue-1008--mise-lockfile) | `mise-tool-versions-unlocked` | medium |
+| [ISSUE-1001](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-missing` | high |
+| [ISSUE-1002](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-disabled` | high |
+| [ISSUE-1003](#issue-1001-to-issue-1009--mise-lockfile) | `mise-tool-not-locked` | high |
+| [ISSUE-1004](#issue-1001-to-issue-1009--mise-lockfile) | `mise-checksum-missing` | high |
+| [ISSUE-1005](#issue-1001-to-issue-1009--mise-lockfile) | `mise-provenance-missing` | medium |
+| [ISSUE-1006](#issue-1001-to-issue-1009--mise-lockfile) | `mise-platform-not-locked` | low |
+| [ISSUE-1007](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-outdated-format` | low |
+| [ISSUE-1008](#issue-1001-to-issue-1009--mise-lockfile) | `mise-tool-versions-unlocked` | medium |
+| [ISSUE-1009](#issue-1001-to-issue-1009--mise-lockfile) | `mise-file-unreadable` | high |
 
 ### Run / output conventions
 
@@ -46,7 +47,7 @@ absence from this file does not mean a rule doesn't exist — see
 
 ---
 
-## ISSUE-1001 to ISSUE-1008 — `mise-lockfile`
+## ISSUE-1001 to ISSUE-1009 — `mise-lockfile`
 
 **Control:** `packageManagersMustBeCompliant`, configured by the top-level `mise.lockfile` block
 
@@ -75,12 +76,18 @@ lockfiles.
 | ISSUE-1006 | A tool that locks downloads misses a platform in `requiredPlatforms` | low |
 | ISSUE-1007 | `lockfile_version` is below `minimumLockfileVersion` | low |
 | ISSUE-1008 | A tool is declared only in `.tool-versions`, which mise never locks | medium |
+| ISSUE-1009 | A mise config, lockfile or `.tool-versions` cannot be read or parsed | high |
 
 ISSUE-1003 fails closed. A request Plumber cannot read statically (a
 `{{ ... }}` template), an unquoted version (`node = 24`, which mise
 itself rejects) and a format 0 lockfile (it records no `specifiers`)
-are reported as not locked, never passed. List the tool in
-`exemptPackages` when the exception is intentional.
+are reported as not locked, never passed. A mise file that cannot be
+parsed is ISSUE-1009, and the readable configs keep their own findings.
+A symlinked mise file is followed, as mise follows it, when it resolves
+to a file inside the repository. A link that points outside the
+repository, at a device, or nowhere is ISSUE-1009 too.
+List the tool in `exemptPackages`, or the path in `exemptPaths` (for
+example `examples/**` for fixtures), when the exception is intentional.
 
 ```toml
 # ❌ before: mise.toml with no mise.lock committed (ISSUE-1001)
@@ -92,8 +99,7 @@ terraform = "1.9.8"
 `mise.lock`, and install with `mise install --locked` in CI.
 
 **Not evaluated** when there is no local checkout (a remote `--project`
-run) or when a mise file cannot be parsed. The control never passes on
-data it did not read. An enabled `mise` block with no check block reports
+run). The control never passes on data it did not read. An enabled `mise` block with no check block reports
 the control as needing configuration.
 
 **Config.** `mise` is a top-level key of `.plumber.yaml`, next to `gitlab`
@@ -116,6 +122,7 @@ mise:
     # requiredPlatforms: [linux-x64, linux-arm64]
     # minimumLockfileVersion: 1
   exemptPackages: []
+  exemptPaths: []     # globs: `*` within a directory, `**` across
 ```
 
 ---

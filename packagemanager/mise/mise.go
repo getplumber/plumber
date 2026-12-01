@@ -9,6 +9,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -93,10 +94,16 @@ func Scan(root string) *ir.MiseScan {
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() {
+		rel := relPath(root, p)
+		if !d.Type().IsRegular() && d.Type()&fs.ModeSymlink == 0 {
+			// A device or pipe named like a mise file is never read: it
+			// fails closed. A symlink goes on to readFile, which follows
+			// it only to a regular file inside the repository.
+			if _, ok := classify(rel); ok || name == ".tool-versions" {
+				scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
+			}
 			return nil
 		}
-		rel := relPath(root, p)
 		if name == ".tool-versions" {
 			toolVersions = append(toolVersions, rel)
 			return nil
@@ -107,14 +114,18 @@ func Scan(root string) *ir.MiseScan {
 		return nil
 	})
 
-	monorepoRootLock := rootLockfileForMonorepo(root, configs)
+	monorepoRootLock, layoutKnown := rootLockfileForMonorepo(root, configs)
 	locks := map[string]*lockFile{}
 	declared := map[string]map[string]bool{} // project dir -> tool names
+	// Project dirs holding an unreadable config: what they declare is
+	// unknown, so their .tool-versions is not judged.
+	unreadableDirs := map[string]bool{}
 
 	for _, cf := range configs {
-		doc, err := readTOML(filepath.Join(root, filepath.FromSlash(cf.rel)))
+		doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(cf.rel)))
 		if err != nil {
 			scan.UnreadableFiles = append(scan.UnreadableFiles, cf.rel)
+			unreadableDirs[cf.projDir] = true
 			continue
 		}
 		lockDir := cf.lockDir
@@ -136,6 +147,9 @@ func Scan(root string) *ir.MiseScan {
 			Path:             cf.rel,
 			Lockfile:         ir.MiseLockfile{Path: lockRel, Present: lock.present, Version: lock.version},
 			LockfileDisabled: lockfileDisabled(doc),
+			// A subproject's lockfile depends on the root config's
+			// [monorepo] setting; an unreadable root leaves it unknown.
+			LockfileUnknown: !layoutKnown && !cf.isRootFS,
 		}
 		for _, t := range tools(doc) {
 			if t.Unreadable == "" {
@@ -156,7 +170,7 @@ func Scan(root string) *ir.MiseScan {
 		toolVersions = nil
 	}
 	for _, rel := range toolVersions {
-		names, err := readToolVersions(filepath.Join(root, filepath.FromSlash(rel)))
+		names, err := readToolVersions(root, filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
 			scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
 			continue
@@ -164,6 +178,9 @@ func Scan(root string) *ir.MiseScan {
 		dir := path.Dir(rel)
 		if dir == "." {
 			dir = ""
+		}
+		if unreadableDirs[dir] {
+			continue
 		}
 		for _, n := range names {
 			if declared[dir][n] {
@@ -254,25 +271,31 @@ func projectDirOf(parts []string) string {
 
 // rootLockfileForMonorepo reports whether a config of the root project
 // sets `[monorepo] lockfile = true`: subproject tools then go to the
-// root lockfiles.
-func rootLockfileForMonorepo(root string, configs []configFile) bool {
+// root lockfiles. known is false when a root config cannot be read: the
+// setting may hide in it, so where subproject tools are locked is unknown.
+func rootLockfileForMonorepo(root string, configs []configFile) (mono, known bool) {
+	known = true
 	for _, cf := range configs {
 		if !cf.isRootFS {
 			continue
 		}
-		doc, err := readTOML(filepath.Join(root, filepath.FromSlash(cf.rel)))
+		doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(cf.rel)))
 		if err != nil {
-			continue // reported when the config itself is read
+			known = false // the config itself is reported as unreadable
+			continue
 		}
-		mono, ok := doc["monorepo"].(map[string]any)
+		m, ok := doc["monorepo"].(map[string]any)
 		if !ok {
 			continue
 		}
-		if b, ok := mono["lockfile"].(bool); ok && b {
-			return true
+		if b, ok := m["lockfile"].(bool); ok && b {
+			mono = true
 		}
 	}
-	return false
+	if mono {
+		known = true // a readable root config settles it
+	}
+	return mono, known
 }
 
 // lockfileDisabled reports whether the config sets
@@ -375,7 +398,7 @@ func (l *lockFile) match(name, req string) *ir.MiseLockEntry {
 }
 
 func readLock(root, rel string, scan *ir.MiseScan) *lockFile {
-	doc, err := readTOML(filepath.Join(root, filepath.FromSlash(rel)))
+	doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		if !os.IsNotExist(err) {
 			scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
@@ -471,8 +494,8 @@ func provenanceName(v any) string {
 }
 
 // readToolVersions returns the tool names of a .tool-versions file.
-func readToolVersions(p string) ([]string, error) {
-	data, err := readFile(p)
+func readToolVersions(root, p string) ([]string, error) {
+	data, err := readFile(root, p)
 	if err != nil {
 		return nil, err
 	}
@@ -492,8 +515,8 @@ func readToolVersions(p string) ([]string, error) {
 	return names, sc.Err()
 }
 
-func readTOML(p string) (map[string]any, error) {
-	data, err := readFile(p)
+func readTOML(root, p string) (map[string]any, error) {
+	data, err := readFile(root, p)
 	if err != nil {
 		return nil, err
 	}
@@ -504,15 +527,70 @@ func readTOML(p string) (map[string]any, error) {
 	return doc, nil
 }
 
-func readFile(p string) ([]byte, error) {
-	info, err := os.Stat(p)
+// readFile reads a mise file of the checkout at p, under root. A symlink
+// is followed, as mise follows it, but only to a regular file inside the
+// repository: a link out of it would read host files, and a link to a
+// device such as /dev/zero (Stat size 0) would never end. The read itself
+// is capped, whatever Stat reports. A refused file, including a broken
+// link, is unreadable, which fails closed (ISSUE-1009); only a path with
+// nothing at it reports not-exist.
+func readFile(root, p string) ([]byte, error) {
+	target, err := resolveInRepo(root, p)
 	if err != nil {
 		return nil, err
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file", p)
 	}
 	if info.Size() > maxFileBytes {
 		return nil, fmt.Errorf("%s exceeds %d bytes", p, maxFileBytes)
 	}
-	return os.ReadFile(p)
+	f, err := os.Open(target)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxFileBytes {
+		return nil, fmt.Errorf("%s exceeds %d bytes", p, maxFileBytes)
+	}
+	return data, nil
+}
+
+// resolveInRepo returns the file p names: p itself, or the target of a
+// symlink when it resolves inside root. A path with nothing at it keeps
+// its not-exist error; a broken link or a link out of root is an error
+// that is not not-exist, so the file counts as unreadable.
+func resolveInRepo(root, p string) (string, error) {
+	info, err := os.Lstat(p)
+	if err != nil {
+		return "", err
+	}
+	if info.Mode()&fs.ModeSymlink == 0 {
+		return p, nil
+	}
+	target, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		// %v, not %w: a broken link exists in the repository, so its
+		// not-exist must not read as a missing file.
+		return "", fmt.Errorf("%s is a broken symlink: %v", p, err)
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(realRoot, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("%s links outside the repository", p)
+	}
+	return target, nil
 }
 
 func relPath(root, p string) string {

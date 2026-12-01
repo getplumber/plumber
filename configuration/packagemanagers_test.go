@@ -1,6 +1,7 @@
 package configuration
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,8 @@ func TestMiseConfigDecoding(t *testing.T) {
 		wantErr      string
 		wantEnabled  bool
 		wantLockfile bool
+
+		wantExemptPaths []string
 	}{
 		{name: "a missing mise block is off", block: ""},
 		{
@@ -47,6 +50,16 @@ mise:
 			wantEnabled: true,
 		},
 		{
+			name: "exemptPaths is read",
+			block: `
+mise:
+  lockfile: {}
+  exemptPaths: ["examples/**", "testdata/**"]`,
+			wantEnabled:     true,
+			wantLockfile:    true,
+			wantExemptPaths: []string{"examples/**", "testdata/**"},
+		},
+		{
 			name: "an unknown mise key is a config error",
 			block: `
 mise:
@@ -80,6 +93,13 @@ mise:
 			}
 			if got := pc.Mise.LockfileCheckEnabled(); got != tc.wantLockfile {
 				t.Errorf("LockfileCheckEnabled = %v, want %v", got, tc.wantLockfile)
+			}
+			var gotPaths []string
+			if pc.Mise != nil {
+				gotPaths = pc.Mise.ExemptPaths
+			}
+			if !slices.Equal(gotPaths, tc.wantExemptPaths) {
+				t.Errorf("ExemptPaths = %v, want %v", gotPaths, tc.wantExemptPaths)
 			}
 		})
 	}

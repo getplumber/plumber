@@ -1206,7 +1206,8 @@
         "ISSUE-1005",
         "ISSUE-1006",
         "ISSUE-1007",
-        "ISSUE-1008"
+        "ISSUE-1008",
+        "ISSUE-1009"
       ],
       "issueCodeRoles": {
         "ISSUE-1001": "hygiene",
@@ -1216,7 +1217,8 @@
         "ISSUE-1005": "hygiene",
         "ISSUE-1006": "hygiene",
         "ISSUE-1007": "hygiene",
-        "ISSUE-1008": "hygiene"
+        "ISSUE-1008": "hygiene",
+        "ISSUE-1009": "hygiene"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2563,6 +2565,15 @@
       "description": "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
       "remediation": "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1008",
+      "controlName": "packageManagersMustBeCompliant"
+    },
+    {
+      "code": "ISSUE-1009",
+      "severity": "high",
+      "title": "mise file cannot be read",
+      "description": "A committed mise config, lockfile or `.tool-versions` cannot be read or is not valid TOML. Plumber cannot tell which tools it pins, so it fails closed. mise itself refuses a config it cannot parse.",
+      "remediation": "Fix the file so it parses (`mise lock` reports the error), or list its path in `exemptPaths` if it is a fixture that is broken on purpose.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1009",
       "controlName": "packageManagersMustBeCompliant"
     },
     {

@@ -1310,8 +1310,9 @@ mise:
   # (mise.toml -> mise.lock, mise.<env>.toml -> mise.<env>.lock), every tool
   # request has a matching lock entry, and every locked download carries a
   # checksum. A request Plumber cannot read statically (a template) or a
-  # format 0 lockfile is reported as not locked. A check whose block is
-  # absent does not run.
+  # format 0 lockfile is reported as not locked, and a mise file that
+  # cannot be parsed is reported too. A check whose block is absent does
+  # not run.
   lockfile:
     enabled: true
     requireChecksums: true
@@ -1324,3 +1325,7 @@ mise:
     # minimumLockfileVersion: 1
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
+  # Repository paths whose mise files are not checked, for example
+  # fixtures ("examples/**", "testdata/**"). `*` stays within a directory,
+  # `**` crosses directories.
+  exemptPaths: []

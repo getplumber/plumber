@@ -21,7 +21,7 @@ func TestMarkPackageManagersGap(t *testing.T) {
 		wantKept   int
 	}{
 		{name: "no checkout: not evaluated", mise: withLockfile, scan: nil, wantReason: ReasonLaneNotCollected},
-		{name: "an unreadable file: not evaluated", mise: withLockfile, scan: &ir.MiseScan{UnreadableFiles: []string{"mise.toml"}}, wantReason: ReasonCollectionFailed},
+		{name: "an unreadable file fails closed with ISSUE-1009: evaluated, findings kept", mise: withLockfile, scan: &ir.MiseScan{UnreadableFiles: []string{"mise.toml"}}, wantKept: 1},
 		{name: "a complete scan keeps its findings", mise: withLockfile, scan: &ir.MiseScan{}, wantKept: 1},
 		{name: "no check block: config required", mise: &configuration.MiseConfig{Enabled: &on}, wantReason: ReasonConfigRequired},
 		{name: "a missing mise block is left alone", mise: nil, wantKept: 1},
@@ -82,8 +82,8 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 		{name: "disabled mise block", cfg: &configuration.MiseConfig{Enabled: &off}, want: nil},
 		{
 			name: "no lockfile block leaves the check out",
-			cfg:  &configuration.MiseConfig{ExemptPackages: []string{"node"}},
-			want: map[string]any{"mise": map[string]any{"exemptPackages": []string{"node"}}},
+			cfg:  &configuration.MiseConfig{ExemptPackages: []string{"node"}, ExemptPaths: []string{"examples/**"}},
+			want: map[string]any{"mise": map[string]any{"exemptPackages": []string{"node"}, "exemptPaths": []string{"examples/**"}}},
 		},
 		{
 			name: "lockfile block",
@@ -92,6 +92,7 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			}},
 			want: map[string]any{"mise": map[string]any{
 				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":       true,
 					"requireProvenance":      []string{},
@@ -105,6 +106,7 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			cfg:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
 			want: map[string]any{"mise": map[string]any{
 				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":  true,
 					"requireProvenance": []string{},
@@ -117,6 +119,7 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			cfg:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{RequireChecksums: &off}},
 			want: map[string]any{"mise": map[string]any{
 				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":  false,
 					"requireProvenance": []string{},

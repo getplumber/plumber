@@ -151,14 +151,30 @@ func slimToOverlay(src string) ([]byte, error) {
 		}
 	}
 	// mise is top level. A legacy source is a full config, so its mise
-	// block is kept whole, and a source without one turned mise off: the
-	// overlay says so, or it would inherit the base's enabled block.
-	if m, ok := userMap["mise"]; ok {
-		overlay["mise"] = m
+	// block is kept as written, and a source without one turned mise off:
+	// the overlay says so, or it would inherit the base's enabled block.
+	if m, ok := userMap["mise"].(map[interface{}]interface{}); ok {
+		overlay["mise"] = pinAbsentMiseChecks(m, baseCfg.Mise)
 	} else if baseCfg.Mise.IsEnabled() {
 		overlay["mise"] = map[interface{}]interface{}{"enabled": false}
 	}
 	return yaml.Marshal(overlay)
+}
+
+// pinAbsentMiseChecks returns a copy of a legacy source's mise block with
+// every check block the source leaves out written as `{enabled: false}`.
+// In a full config an absent check block does not run, but the overlay is
+// deep-merged onto the base on resolve, so an absent key would inherit the
+// base's enabled block and turn the check on.
+func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.MiseConfig) map[interface{}]interface{} {
+	out := make(map[interface{}]interface{}, len(m)+1)
+	for k, v := range m {
+		out[k] = v
+	}
+	if _, ok := out["lockfile"]; !ok && base.LockfileCheckEnabled() {
+		out["lockfile"] = map[interface{}]interface{}{"enabled": false}
+	}
+	return out
 }
 
 // normalizeConfigToMap marshals a loaded *configuration.PlumberConfig back

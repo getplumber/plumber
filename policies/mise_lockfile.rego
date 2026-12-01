@@ -7,7 +7,9 @@
 #
 # Fail closed: a request Plumber cannot read statically (a template) or a
 # format 0 lockfile (no specifiers) is reported as not locked, never
-# passed. exemptPackages is the way out for intentional cases.
+# passed, and a mise file that cannot be read or parsed is ISSUE-1009.
+# exemptPackages (tool keys) and exemptPaths (repository paths) are the way
+# out for intentional cases.
 #
 # The collector (packagemanager/mise) pairs each config with its lockfile
 # and resolves the matching lock entry; the rules only judge.
@@ -25,6 +27,25 @@ _exempt(name) if {
 	glob.match(pattern, null, name)
 }
 
+# Repository paths exempted from every mise check, globs with `/` as the
+# separator ("examples/**").
+_path_exempt(p) if {
+	some pattern in _mise.exemptPaths
+	glob.match(pattern, ["/"], p)
+}
+
+# The configs under check: those outside exemptPaths.
+_configs contains cfg if {
+	some cfg in input.pipeline.mise.configs
+	not _path_exempt(cfg.path)
+}
+
+# A lockfile that exists but could not be read is ISSUE-1009, not missing.
+_unreadable(p) if {
+	some u in input.pipeline.mise.unreadableFiles
+	u == p
+}
+
 # A config whose tools are all exempt asserts nothing to lock.
 _declares_tools(cfg) if {
 	some tool in cfg.tools
@@ -34,10 +55,12 @@ _declares_tools(cfg) if {
 # ISSUE-1001: a config declares tools and its lockfile is not committed.
 deny contains finding if {
 	_check
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	_declares_tools(cfg)
 	not cfg.lockfileDisabled
 	not cfg.lockfile.present
+	not _unreadable(cfg.lockfile.path)
+	not cfg.lockfileUnknown
 	finding := {
 		"code":     "ISSUE-1001",
 		"severity": "high",
@@ -50,7 +73,7 @@ deny contains finding if {
 # ISSUE-1002: the config turns lockfiles off.
 deny contains finding if {
 	_check
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	cfg.lockfileDisabled
 	finding := {
 		"code":     "ISSUE-1002",
@@ -61,11 +84,13 @@ deny contains finding if {
 }
 
 # ISSUE-1003: a tool request has no matching lock entry. Only judged when
-# the lockfile exists: a missing lockfile is ISSUE-1001 alone.
+# the lockfile exists: a missing lockfile is ISSUE-1001 alone. A config
+# whose lockfile is unknown (its root config is unreadable) is not judged.
 deny contains finding if {
 	_check
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	not cfg.lockfileDisabled
+	not cfg.lockfileUnknown
 	cfg.lockfile.present
 	some tool in cfg.tools
 	not _exempt(tool.name)
@@ -91,7 +116,7 @@ _not_locked_message(cfg, tool) := msg if {
 
 # The locked platforms of the tools a config declares and does not exempt.
 _locked_platforms contains [cfg, tool, platform] if {
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	some tool in cfg.tools
 	not _exempt(tool.name)
 	some platform in tool.locked.platforms
@@ -135,7 +160,7 @@ deny contains finding if {
 # listed in requiredPlatforms. Tools that lock no platform (npm, cargo,
 # go, ...) record a version only and are not judged.
 deny contains finding if {
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	some tool in cfg.tools
 	not _exempt(tool.name)
 	count(tool.locked.platforms) > 0
@@ -171,7 +196,7 @@ deny contains finding if {
 }
 
 _present_lockfiles[cfg.lockfile.path] := cfg.lockfile.version if {
-	some cfg in input.pipeline.mise.configs
+	some cfg in _configs
 	cfg.lockfile.present
 }
 
@@ -181,11 +206,27 @@ deny contains finding if {
 	_check
 	some entry in input.pipeline.mise.toolVersions
 	not _exempt(entry.name)
+	not _path_exempt(entry.path)
 	finding := {
 		"code":     "ISSUE-1008",
 		"severity": "medium",
 		"message":  sprintf("`%s` declares `%s`, which mise never locks", [entry.path, entry.name]),
 		"file":     entry.path,
 		"package":  entry.name,
+	}
+}
+
+# ISSUE-1009: a mise file exists but cannot be read or parsed. Fail
+# closed: Plumber cannot tell what it pins, so it is reported, never
+# passed, and the readable configs keep their own findings.
+deny contains finding if {
+	_check
+	some p in input.pipeline.mise.unreadableFiles
+	not _path_exempt(p)
+	finding := {
+		"code":     "ISSUE-1009",
+		"severity": "high",
+		"message":  sprintf("`%s` cannot be read or parsed, so Plumber cannot check what it pins", [p]),
+		"file":     p,
 	}
 }

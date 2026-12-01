@@ -247,6 +247,8 @@ const (
 	CodeMiseLockfileOutdatedFormat ErrorCode = "ISSUE-1007"
 	// ISSUE-1008: A tool is declared only in .tool-versions, which mise never locks
 	CodeMiseToolVersionsUnlocked ErrorCode = "ISSUE-1008"
+	// ISSUE-1009: A mise file exists but cannot be read or parsed
+	CodeMiseFileUnreadable ErrorCode = "ISSUE-1009"
 )
 
 // ErrorCodeInfo provides metadata about an issue code.
@@ -1235,6 +1237,16 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		Description: "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
 		Remediation: "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
 		DocURL:      docsBaseURL + string(CodeMiseToolVersionsUnlocked),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseFileUnreadable: {
+		Code:        CodeMiseFileUnreadable,
+		Severity:    SeverityHigh,
+		Title:       "mise file cannot be read",
+		Description: "A committed mise config, lockfile or `.tool-versions` cannot be read or is not valid TOML. Plumber cannot tell which tools it pins, so it fails closed. mise itself refuses a config it cannot parse.",
+		Remediation: "Fix the file so it parses (`mise lock` reports the error), or list its path in `exemptPaths` if it is a fixture that is broken on purpose.",
+		DocURL:      docsBaseURL + string(CodeMiseFileUnreadable),
 		ControlName: "packageManagersMustBeCompliant",
 		Role:        RoleHygiene,
 	},
