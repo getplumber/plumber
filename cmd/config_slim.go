@@ -167,7 +167,7 @@ func slimToOverlay(src string) ([]byte, error) {
 // deep-merged onto the base on resolve, so an absent key would inherit the
 // base's enabled block and turn the check on.
 func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.MiseConfig) map[interface{}]interface{} {
-	out := make(map[interface{}]interface{}, len(m)+1)
+	out := make(map[interface{}]interface{})
 	for k, v := range m {
 		out[k] = v
 	}
