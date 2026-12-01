@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/getplumber/plumber/internal/ir"
@@ -134,6 +135,72 @@ go = "{{ env.GO_VERSION }}"
 			files: map[string]string{
 				"mise.toml": "[tools]\nnode = \"24\"\n",
 				"mise.lock": "[tools\nnode = ",
+			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+		},
+		{
+			// One root config is unreadable, but another readable root
+			// config sets [monorepo] lockfile = true: that settles where
+			// svc/ locks, so it pairs with the root lockfile as usual.
+			name: "a readable root config with [monorepo] lockfile keeps the layout known next to an unreadable one",
+			files: map[string]string{
+				"mise.toml":         "[tools]\nnode = \n",
+				".config/mise.toml": "[monorepo]\nlockfile = true\n",
+				"mise.lock":         lockV5,
+				"svc/mise.toml":     "[tools]\nnode = \"24\"\n",
+			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{
+					{Path: ".config/mise.toml", Lockfile: ir.MiseLockfile{Path: ".config/mise.lock"}},
+					{
+						Path:     "svc/mise.toml",
+						Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+						Tools:    []ir.MiseTool{{Name: "node", Request: "24", Locked: nodeLocked}},
+					},
+				},
+				UnreadableFiles: []string{"mise.toml"},
+			},
+		},
+		{
+			name: "config.toml in .config/mise, mise and .mise directories are configs",
+			files: map[string]string{
+				".config/mise/config.toml": "[tools]\nnode = \"24\"\n",
+				"mise/config.toml":         "[tools]\nnode = \"24\"\n",
+				".mise/config.toml":        "[tools]\nnode = \"24\"\n",
+				"other/config.toml":        "[tools]\nnode = \"24\"\n",
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{
+				{Path: ".config/mise/config.toml", Lockfile: ir.MiseLockfile{Path: ".config/mise/mise.lock"}, Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+				{Path: ".mise/config.toml", Lockfile: ir.MiseLockfile{Path: ".mise/mise.lock"}, Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+				{Path: "mise/config.toml", Lockfile: ir.MiseLockfile{Path: "mise/mise.lock"}, Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+			}},
+		},
+		{
+			name: "a tool table without a version is unreadable",
+			files: map[string]string{
+				"mise.toml": "[tools]\nnode = { os = [\"linux\"] }\n",
+				"mise.lock": lockV5,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools:    []ir.MiseTool{{Name: "node", Unreadable: "the tool has no version"}},
+			}}},
+		},
+		{
+			// A valid TOML comment one byte over the cap: only the size
+			// makes it unreadable.
+			name: "a mise file over the size cap is unreadable",
+			files: map[string]string{
+				"mise.toml": "[tools]\nnode = \"24\"\n",
+				"mise.lock": "#" + strings.Repeat("x", maxFileBytes),
 			},
 			want: &ir.MiseScan{
 				Configs: []ir.MiseConfig{{

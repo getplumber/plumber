@@ -292,6 +292,43 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{"ISSUE-1009 mise.toml"},
 		},
 		{
+			name: "a config with lockfiles off is ISSUE-1002 alone, its committed lockfile is not judged",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:             "mise.toml",
+				Lockfile:         ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 3},
+				LockfileDisabled: true,
+				Tools: []ir.MiseTool{{
+					Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}),
+				}},
+			}}},
+			cfg: miseLockCfg(map[string]any{
+				"requireProvenance":      []string{"aqua:*"},
+				"requiredPlatforms":      []string{"linux-x64", "macos-arm64"},
+				"minimumLockfileVersion": 5,
+			}),
+			want: []string{"ISSUE-1002 mise.toml"},
+		},
+		{
+			name: "a config whose lockfile is unknown is not judged for ISSUE-1004 to ISSUE-1007",
+			mise: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:            "svc/mise.toml",
+					Lockfile:        ir.MiseLockfile{Path: "svc/mise.lock", Present: true, Version: 3},
+					LockfileUnknown: true,
+					Tools: []ir.MiseTool{{
+						Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}),
+					}},
+				}},
+				UnreadableFiles: []string{"mise.toml"},
+			},
+			cfg: miseLockCfg(map[string]any{
+				"requireProvenance":      []string{"aqua:*"},
+				"requiredPlatforms":      []string{"linux-x64", "macos-arm64"},
+				"minimumLockfileVersion": 5,
+			}),
+			want: []string{"ISSUE-1009 mise.toml"},
+		},
+		{
 			name: "exemptPaths skips configs, .tool-versions and unreadable files under the path",
 			mise: &ir.MiseScan{
 				Configs: []ir.MiseConfig{

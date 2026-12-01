@@ -114,9 +114,18 @@ _not_locked_message(cfg, tool) := msg if {
 	msg := sprintf("Tool `%s` in `%s` cannot be matched to `%s`, whose format 0 records no specifiers", [tool.name, cfg.path, cfg.lockfile.path])
 } else := sprintf("Tool `%s` = `%s` in `%s` has no entry in `%s`", [tool.name, tool.request, cfg.path, cfg.lockfile.path])
 
+# The configs whose lockfile is judged (ISSUE-1004 to 1007): a config that
+# turns lockfiles off is ISSUE-1002 alone, and one whose lockfile is
+# unknown (its root config is unreadable) is not paired with any.
+_locking_configs contains cfg if {
+	some cfg in _configs
+	not cfg.lockfileDisabled
+	not cfg.lockfileUnknown
+}
+
 # The locked platforms of the tools a config declares and does not exempt.
 _locked_platforms contains [cfg, tool, platform] if {
-	some cfg in _configs
+	some cfg in _locking_configs
 	some tool in cfg.tools
 	not _exempt(tool.name)
 	some platform in tool.locked.platforms
@@ -160,7 +169,7 @@ deny contains finding if {
 # listed in requiredPlatforms. Tools that lock no platform (npm, cargo,
 # go, ...) record a version only and are not judged.
 deny contains finding if {
-	some cfg in _configs
+	some cfg in _locking_configs
 	some tool in cfg.tools
 	not _exempt(tool.name)
 	count(tool.locked.platforms) > 0
@@ -196,7 +205,7 @@ deny contains finding if {
 }
 
 _present_lockfiles[cfg.lockfile.path] := cfg.lockfile.version if {
-	some cfg in _configs
+	some cfg in _locking_configs
 	cfg.lockfile.present
 }
 
