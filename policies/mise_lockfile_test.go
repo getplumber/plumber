@@ -169,6 +169,27 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{"ISSUE-1005 mise.lock jq linux-x64"},
 		},
 		{
+			name: "a backend listed in requireProvenance with provenance passes",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2", Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{{
+						Platform: "linux-x64", URL: "https://example.com/linux-x64", Checksum: "sha256:aa", Provenance: "github-attestations",
+					}},
+				},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"requireProvenance": []string{"aqua:*"}}),
+			want: []string{},
+		},
+		{
+			name: "an unquoted numeric version fails closed with ISSUE-1003",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "node", Request: "24", Unreadable: "the version is not a quoted string, which mise rejects",
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1003 mise.toml node"},
+		},
+		{
 			name: "a required platform that is not locked is ISSUE-1006",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{
 				Name: "npm:prettier", Request: "3", Locked: &ir.MiseLockEntry{Version: "3.3.3", Backend: "npm:prettier"},

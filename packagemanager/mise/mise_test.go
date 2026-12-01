@@ -127,6 +127,95 @@ go = "{{ env.GO_VERSION }}"
 			}}},
 		},
 		{
+			name: "a committed lockfile that does not parse is unreadable, not absent",
+			files: map[string]string{
+				"mise.toml": "[tools]\nnode = \"24\"\n",
+				"mise.lock": "[tools\nnode = ",
+			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				}},
+				UnreadableFiles: []string{"mise.lock"},
+			},
+		},
+		{
+			name: "an unquoted numeric version is unreadable, as mise rejects it",
+			files: map[string]string{
+				"mise.toml": "[tools]\nnode = 24\npython = 3.12\n",
+				"mise.lock": lockV5,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools: []ir.MiseTool{
+					{Name: "node", Request: "24", Unreadable: "the version is not a quoted string, which mise rejects"},
+					{Name: "python", Request: "3.12", Unreadable: "the version is not a quoted string, which mise rejects"},
+				},
+			}}},
+		},
+		{
+			name: "a platform locked with url_api only uses it as the download URL",
+			files: map[string]string{
+				"mise.toml": "[tools]\nage = \"1.3.2\"\n",
+				"mise.lock": `lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3.2"]
+
+[tools.age."platforms.linux-x64"]
+url_api = "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903"
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools: []ir.MiseTool{{Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2",
+					Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{
+						{Platform: "linux-x64", URL: "https://api.github.com/repos/FiloSottile/age/releases/assets/535541903"},
+					},
+				}}},
+			}}},
+		},
+		{
+			name: "provenance written as a string is read as its kind",
+			files: map[string]string{
+				"mise.toml": "[tools]\nage = \"1.3.2\"\n",
+				"mise.lock": `lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3.2"]
+
+[tools.age."platforms.linux-x64"]
+checksum = "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
+provenance = "github-attestations"
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools: []ir.MiseTool{{Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2",
+					Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{{
+						Platform:   "linux-x64",
+						URL:        "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz",
+						Checksum:   "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10",
+						Provenance: "github-attestations",
+					}},
+				}}},
+			}}},
+		},
+		{
 			name: "env, .config and conf.d configs pair with their lockfiles, local files are skipped",
 			files: map[string]string{
 				"mise.ci.toml":                     "[tools]\nnode = \"24\"\n",

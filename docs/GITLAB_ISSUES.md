@@ -77,7 +77,8 @@ lockfiles.
 | ISSUE-1008 | A tool is declared only in `.tool-versions`, which mise never locks | medium |
 
 ISSUE-1003 fails closed. A request Plumber cannot read statically (a
-`{{ ... }}` template) and a format 0 lockfile (it records no `specifiers`)
+`{{ ... }}` template), an unquoted version (`node = 24`, which mise
+itself rejects) and a format 0 lockfile (it records no `specifiers`)
 are reported as not locked, never passed. List the tool in
 `exemptPackages` when the exception is intentional.
 

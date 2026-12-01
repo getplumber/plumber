@@ -331,7 +331,9 @@ func requests(v any) []request {
 		}
 		return []request{{unreadable: "the tool has no version"}}
 	default:
-		return []request{{value: fmt.Sprint(val), unreadable: "the version is not a string"}}
+		// An unquoted version (node = 24, python = 3.12) is a TOML number,
+		// which mise rejects ("expected tool list"): no mise lock can match it.
+		return []request{{value: fmt.Sprint(val), unreadable: "the version is not a quoted string, which mise rejects"}}
 	}
 }
 
