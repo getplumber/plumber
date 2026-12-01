@@ -22,6 +22,19 @@ absence from this file does not mean a rule doesn't exist — see
 | :--- | :--- | :--- |
 | [ISSUE-510](#issue-510--tag-unprotected) | `tag-unprotected` | **critical** |
 
+### Package managers and lockfiles — `10xx` (mise)
+
+| Code | Name | Severity |
+| :--- | :--- | :--- |
+| [ISSUE-1001](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-missing` | high |
+| [ISSUE-1002](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-disabled` | high |
+| [ISSUE-1003](#issue-1001-to-issue-1008--mise-lockfile) | `mise-tool-not-locked` | high |
+| [ISSUE-1004](#issue-1001-to-issue-1008--mise-lockfile) | `mise-checksum-missing` | high |
+| [ISSUE-1005](#issue-1001-to-issue-1008--mise-lockfile) | `mise-provenance-missing` | medium |
+| [ISSUE-1006](#issue-1001-to-issue-1008--mise-lockfile) | `mise-platform-not-locked` | low |
+| [ISSUE-1007](#issue-1001-to-issue-1008--mise-lockfile) | `mise-lockfile-outdated-format` | low |
+| [ISSUE-1008](#issue-1001-to-issue-1008--mise-lockfile) | `mise-tool-versions-unlocked` | medium |
+
 ### Run / output conventions
 
 - Every finding prints a clickable `↳ at <file>:<line>` — `Ctrl+click`
@@ -30,6 +43,79 @@ absence from this file does not mean a rule doesn't exist — see
 - To turn a rule off, either disable its `ControlName` in
   `.plumber.yaml` or pass `--skip-controls <control-name>`. The
   mapping lives in [`control/codes.go`](../control/codes.go).
+
+---
+
+## ISSUE-1001 to ISSUE-1008 — `mise-lockfile`
+
+**Control:** `packageManagersMustBeCompliant`, configured by the top-level `mise.lockfile` block
+
+Many teams use [mise](https://mise.jdx.dev) to pin the tools their CI
+runs (terraform, linters, scanners, runtimes). The workflow then shrinks to
+`mise install`, and what CI installs is decided by `mise.toml` and
+`mise.lock`. This check reads both files from the local checkout. It never
+runs mise.
+
+Every committed mise config is checked, in any directory. The walk skips
+`.git`, `node_modules`, `vendor`, hidden directories other than `.config`
+and `.mise`, and personal `*.local.toml` files. Each config pairs with the
+lockfile next to it (`mise.toml` and `mise.lock`, `mise.<env>.toml` and
+`mise.<env>.lock`, a `conf.d/` fragment and the `mise.lock` of the
+directory holding `conf.d/`). When the root config sets
+`[monorepo] lockfile = true`, subproject configs pair with the root
+lockfiles.
+
+| Code | Finding | Severity |
+| :--- | :--- | :--- |
+| ISSUE-1001 | A config declares `[tools]` but its lockfile is not committed | high |
+| ISSUE-1002 | A config sets `[settings] lockfile = false` | high |
+| ISSUE-1003 | A tool request has no lock entry whose `specifiers` contain it | high |
+| ISSUE-1004 | A locked download has a `url` but no `checksum` (`requireChecksums`) | high |
+| ISSUE-1005 | A locked download of a backend in `requireProvenance` has no `provenance` | medium |
+| ISSUE-1006 | A tool that locks downloads misses a platform in `requiredPlatforms` | low |
+| ISSUE-1007 | `lockfile_version` is below `minimumLockfileVersion` | low |
+| ISSUE-1008 | A tool is declared only in `.tool-versions`, which mise never locks | medium |
+
+ISSUE-1003 fails closed. A request Plumber cannot read statically (a
+`{{ ... }}` template) and a format 0 lockfile (it records no `specifiers`)
+are reported as not locked, never passed. List the tool in
+`exemptPackages` when the exception is intentional.
+
+```toml
+# ❌ before: mise.toml with no mise.lock committed (ISSUE-1001)
+[tools]
+terraform = "1.9.8"
+```
+
+**Fix.** Set `[settings] lockfile = true`, run `mise lock`, commit
+`mise.lock`, and install with `mise install --locked` in CI.
+
+**Not evaluated** when there is no local checkout (a remote `--project`
+run) or when a mise file cannot be parsed. The control never passes on
+data it did not read. An enabled `mise` block with no check block reports
+the control as needing configuration.
+
+**Config.** `mise` is a top-level key of `.plumber.yaml`, next to `gitlab`
+and `github`, because it does not depend on the provider. When the block
+is missing or sets `enabled: false`, Plumber reads no mise file and
+reports nothing. `requireChecksums` is on unless set to `false`.
+
+```yaml
+version: "2.0"
+gitlab:
+  controls: ...
+github:
+  controls: ...
+mise:
+  enabled: true
+  lockfile:
+    enabled: true
+    requireChecksums: true
+    # requireProvenance: ["aqua:*"]
+    # requiredPlatforms: [linux-x64, linux-arm64]
+    # minimumLockfileVersion: 1
+  exemptPackages: []
+```
 
 ---
 

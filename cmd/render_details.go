@@ -1066,6 +1066,8 @@ func buildGitHubControlStats(controlName string, stats *control.GitHubAnalysisSt
 			{Label: statVariablesChecked, Value: fmt.Sprintf("%d", stats.VariableBindingsTotal)},
 			{Label: "Forbidden Found", Value: fmt.Sprintf("%d", stats.DebugTraceFound)},
 		}
+	case "packageManagersMustBeCompliant":
+		return packageManagersStatLines(stats.MiseConfigsTotal, stats.MiseToolsTotal, len(findings))
 	case "branchMustBeProtected":
 		unprotectedMatched := stats.BranchesMatched - stats.BranchesProtected
 		if unprotectedMatched < 0 {
@@ -1338,6 +1340,13 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 			}
 		}
 		return requirementGroupStats(resolved, result, "template")
+	case "packageManagersMustBeCompliant":
+		var m *ir.MiseScan
+		if result.Pipeline != nil {
+			m = result.Pipeline.Mise
+		}
+		configs, tools := control.MiseTotals(m)
+		return packageManagersStatLines(configs, tools, findingsCount)
 	case "pipelineMustNotUseDockerInDocker":
 		return []statLine{
 			{Label: statJobsChecked, Value: fmt.Sprintf("%d", jobTotal)},
@@ -1908,5 +1917,15 @@ func pathTierTag(t control.PathTier) string {
 		return renderSeverityBadge(control.SeverityMedium, " MED  ")
 	default:
 		return renderSeverityBadge(control.SeverityLow, " LOW  ")
+	}
+}
+
+// packageManagersStatLines is the stats block of
+// packageManagersMustBeCompliant, the same on both providers.
+func packageManagersStatLines(configs, tools, issues int) []statLine {
+	return []statLine{
+		{Label: "mise Configs Checked", Value: fmt.Sprintf("%d", configs)},
+		{Label: "mise Tools Checked", Value: fmt.Sprintf("%d", tools)},
+		{Label: "Issues Found", Value: fmt.Sprintf("%d", issues)},
 	}
 }

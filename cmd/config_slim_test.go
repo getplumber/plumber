@@ -671,6 +671,63 @@ github:
 	}
 }
 
+// TestSlimToOverlay_MiseSurvivesResolve pins the top-level mise block
+// through slim -> resolve: a legacy source without mise turned it off, and
+// a mise block the source writes is kept.
+func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
+	cases := []struct {
+		name        string
+		src         string
+		wantEnabled bool
+		wantExempt  []string
+	}{
+		{
+			name:        "a legacy source without mise stays off",
+			src:         "version: \"2.0\"\ngithub:\n  controls: {}\n",
+			wantEnabled: false,
+		},
+		{
+			name:        "a legacy source keeps its mise block",
+			src:         "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  lockfile: {}\n  exemptPackages: [node]\n",
+			wantEnabled: true,
+			wantExempt:  []string{"node"},
+		},
+		{
+			name:        "an overlay source keeps enabled: false",
+			src:         "extends: plumber:default\nversion: \"2.0\"\nmise:\n  enabled: false\n",
+			wantEnabled: false,
+		},
+		{
+			name:        "an overlay source without mise inherits the base",
+			src:         "extends: plumber:default\nversion: \"2.0\"\n",
+			wantEnabled: true,
+			wantExempt:  []string{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "src.yaml")
+			if err := os.WriteFile(path, []byte(tc.src), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, err := slimToOverlay(path)
+			if err != nil {
+				t.Fatalf("slim: %v", err)
+			}
+			resolved, _, _, err := configuration.LoadPlumberConfigFromBytes(out, "slim-output-for-test")
+			if err != nil {
+				t.Fatalf("resolve slim overlay: %v\n%s", err, out)
+			}
+			if got := resolved.Mise.IsEnabled(); got != tc.wantEnabled {
+				t.Fatalf("mise enabled = %v, want %v\n%s", got, tc.wantEnabled, out)
+			}
+			if tc.wantEnabled && !equalStringSlices(resolved.Mise.ExemptPackages, tc.wantExempt) {
+				t.Errorf("exemptPackages = %v, want %v", resolved.Mise.ExemptPackages, tc.wantExempt)
+			}
+		})
+	}
+}
+
 func equalStringSlices(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

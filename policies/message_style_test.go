@@ -117,6 +117,15 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// Tag pattern not protected: the pattern.
 	"ISSUE-510": {"tagPattern"},
 	"ISSUE-601": {},
+	// mise (10xx): the config or lockfile, the tool and the platform.
+	"ISSUE-1001": {"file", "lockfile"},
+	"ISSUE-1002": {"file"},
+	"ISSUE-1003": {"file", "package", "lockfile"},
+	"ISSUE-1004": {"file", "package", "platform"},
+	"ISSUE-1005": {"file", "package", "platform"},
+	"ISSUE-1006": {"file", "package", "platform"},
+	"ISSUE-1007": {"file"},
+	"ISSUE-1008": {"file", "package"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.

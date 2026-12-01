@@ -1379,6 +1379,41 @@ github:
         - ACTIONS_STEP_DEBUG
         - ACTIONS_RUNNER_DEBUG
 
+# ============================================================================
+# mise (package managers must be compliant)
+# ============================================================================
+# Top level, like gitlab and github: mise does not depend on the provider,
+# the same block applies to a GitHub or a GitLab repository. It drives the
+# packageManagersMustBeCompliant control. Remove the block, or set
+# `enabled: false`, and nothing is scanned or reported.
+#
+# The files are read from the local checkout. A run without one (a remote
+# --project run) reports the control as not evaluated.
+#
+# Best practice: commit mise.lock with a checksum for every download, and
+# install with `mise install --locked` in CI.
+mise:
+  # Set to false to disable every mise check
+  enabled: true
+  # Every mise config that declares tools has its lockfile committed
+  # (mise.toml -> mise.lock, mise.<env>.toml -> mise.<env>.lock), every tool
+  # request has a matching lock entry, and every locked download carries a
+  # checksum. A request Plumber cannot read statically (a template) or a
+  # format 0 lockfile is reported as not locked. A check whose block is
+  # absent does not run.
+  lockfile:
+    enabled: true
+    requireChecksums: true
+    # Backends whose locked downloads must record a provenance
+    # (SLSA, cosign, minisign, GitHub attestations), globs allowed.
+    # requireProvenance: ["aqua:*"]
+    # Platforms every tool that locks downloads must lock.
+    # requiredPlatforms: [linux-x64, linux-arm64]
+    # Oldest accepted lockfile_version.
+    # minimumLockfileVersion: 1
+  # Tool keys exempted from every mise check, globs allowed.
+  exemptPackages: []
+
 # ===========================================
 # Pipeline capabilities
 # ===========================================

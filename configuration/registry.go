@@ -100,6 +100,7 @@ const (
 	CategoryThirdPartyActions              = "Third-party Actions"
 	CategoryWorkflowTriggersAndPermissions = "Workflow Triggers and Permissions"
 	CategoryRepositoryHygiene              = "Repository Hygiene"
+	CategoryPackageManagers                = "Package Managers and Lockfiles"
 )
 
 // controlsMeta is the canonical registry of every control name the
@@ -401,6 +402,13 @@ var controlsMeta = map[string]ControlMeta{
 		Category:    CategoryCICDSecrets,
 		ID:          "CTRL-305",
 		Description: "Verifies that deploy and release jobs consuming production secrets declare an environment gate.",
+	},
+	"packageManagersMustBeCompliant": {
+		Providers:   []string{ProviderGitLab, ProviderGitHub},
+		DisplayName: "Package managers must be compliant",
+		Category:    CategoryPackageManagers,
+		ID:          "CTRL-1001",
+		Description: "Verifies the package manager files of the repository: for mise, that every config has a committed, up to date lockfile whose downloads carry checksums.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},

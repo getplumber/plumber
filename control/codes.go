@@ -227,6 +227,28 @@ const (
 	CodeSecurityPolicyProjectNotSet ErrorCode = "ISSUE-601"
 )
 
+// Issue codes for package manager controls (10xx). Each package manager
+// owns its own hundred-block: 10xx is mise (mise.toml, mise.lock); the
+// next package manager takes 11xx, under the same control.
+const (
+	// ISSUE-1001: A mise config declares tools but its lockfile is not committed
+	CodeMiseLockfileMissing ErrorCode = "ISSUE-1001"
+	// ISSUE-1002: A mise config turns lockfiles off (`[settings] lockfile = false`)
+	CodeMiseLockfileDisabled ErrorCode = "ISSUE-1002"
+	// ISSUE-1003: A mise tool request has no matching entry in mise.lock
+	CodeMiseToolNotLocked ErrorCode = "ISSUE-1003"
+	// ISSUE-1004: A download locked in mise.lock has no checksum
+	CodeMiseChecksumMissing ErrorCode = "ISSUE-1004"
+	// ISSUE-1005: A download locked in mise.lock has no provenance where requireProvenance asks for one
+	CodeMiseProvenanceMissing ErrorCode = "ISSUE-1005"
+	// ISSUE-1006: A platform listed in requiredPlatforms is not locked in mise.lock
+	CodeMisePlatformNotLocked ErrorCode = "ISSUE-1006"
+	// ISSUE-1007: mise.lock uses a format older than minimumLockfileVersion
+	CodeMiseLockfileOutdatedFormat ErrorCode = "ISSUE-1007"
+	// ISSUE-1008: A tool is declared only in .tool-versions, which mise never locks
+	CodeMiseToolVersionsUnlocked ErrorCode = "ISSUE-1008"
+)
+
 // ErrorCodeInfo provides metadata about an issue code.
 type ErrorCodeInfo struct {
 	// Code is the unique issue code (e.g., ISSUE-102).
@@ -1131,6 +1153,90 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		DocURL:      docsBaseURL + string(CodeExcessivePermissions),
 		ControlName: "workflowMustNotGrantPermissionsWriteAll",
 		Role:        RolePrivilege,
+	},
+	// Package manager controls (10xx: mise). Role: hygiene. The tools
+	// are installed by the pipeline, but a version or a download that is
+	// not pinned is a supply-chain weakness, not an attack path a finding
+	// can anchor.
+	CodeMiseLockfileMissing: {
+		Code:        CodeMiseLockfileMissing,
+		Severity:    SeverityHigh,
+		Title:       "mise config has no committed lockfile",
+		Description: "A mise config file declares tools in `[tools]`, but the lockfile mise writes them to (`mise.lock`, or `mise.<env>.lock` for `mise.<env>.toml`) is not committed. Without it, every `mise install` resolves versions and download URLs at install time, so CI can install a different build than the one that was reviewed, and nothing checks the downloaded bytes against a recorded checksum.",
+		Remediation: "Turn lockfiles on with `[settings] lockfile = true` in the config, run `mise lock`, and commit the lockfile. Install in CI with `mise install --locked` (or `jdx/mise-action`, which adds it when a lockfile exists).",
+		DocURL:      docsBaseURL + string(CodeMiseLockfileMissing),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseLockfileDisabled: {
+		Code:        CodeMiseLockfileDisabled,
+		Severity:    SeverityHigh,
+		Title:       "mise lockfiles are turned off",
+		Description: "A mise config sets `[settings] lockfile = false`. mise then never reads or writes a lockfile for the project, so tool versions and downloads are resolved at install time on every machine and in CI.",
+		Remediation: "Remove `lockfile = false` (or set it to `true`), run `mise lock`, and commit the lockfile.",
+		DocURL:      docsBaseURL + string(CodeMiseLockfileDisabled),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseToolNotLocked: {
+		Code:        CodeMiseToolNotLocked,
+		Severity:    SeverityHigh,
+		Title:       "mise tool has no matching lock entry",
+		Description: "A tool request in a mise config has no entry in the lockfile whose `specifiers` contain that request: the lockfile is stale or incomplete, so mise resolves the tool at install time. The same finding is raised when Plumber cannot read the request statically (a template value) or when the lockfile uses format 0, which records no `specifiers`: Plumber cannot prove the tool is locked, so it does not pass it.",
+		Remediation: "Run `mise lock` and commit the updated lockfile. For a format 0 lockfile, run `mise lock --upgrade` to move it to the current format. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+		DocURL:      docsBaseURL + string(CodeMiseToolNotLocked),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseChecksumMissing: {
+		Code:        CodeMiseChecksumMissing,
+		Severity:    SeverityHigh,
+		Title:       "mise lock entry has no checksum",
+		Description: "A platform entry of `mise.lock` records a download URL but no `checksum`. mise then cannot verify that the bytes it downloads are the ones that were locked, so a release asset replaced upstream (a re-published GitHub release, a compromised mirror) is installed without notice.",
+		Remediation: "Run `mise lock` so mise records the checksum, and prefer a backend that publishes checksums (aqua, core tools). If the source publishes none, list the tool in `exemptPackages` once you have reviewed it.",
+		DocURL:      docsBaseURL + string(CodeMiseChecksumMissing),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseProvenanceMissing: {
+		Code:        CodeMiseProvenanceMissing,
+		Severity:    SeverityMedium,
+		Title:       "mise lock entry has no provenance",
+		Description: "A download locked in `mise.lock` comes from a backend listed in `requireProvenance`, but its platform entry records no `provenance` (SLSA, cosign, minisign or GitHub attestations). The checksum only proves the bytes did not change after locking; provenance proves who built them.",
+		Remediation: "Run `mise lock` with a mise version that records provenance, use a source that publishes it, or remove the backend from `requireProvenance`.",
+		DocURL:      docsBaseURL + string(CodeMiseProvenanceMissing),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMisePlatformNotLocked: {
+		Code:        CodeMisePlatformNotLocked,
+		Severity:    SeverityLow,
+		Title:       "Required platform is not locked in mise.lock",
+		Description: "A tool that locks per-platform downloads has no entry for a platform listed in `requiredPlatforms`. CI or developers on that platform resolve the download at install time, outside the lockfile.",
+		Remediation: "Run `mise lock --platform <platform>` for the missing platforms (or set `lockfile_platforms`) and commit the lockfile.",
+		DocURL:      docsBaseURL + string(CodeMisePlatformNotLocked),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseLockfileOutdatedFormat: {
+		Code:        CodeMiseLockfileOutdatedFormat,
+		Severity:    SeverityLow,
+		Title:       "mise.lock uses an outdated format",
+		Description: "The lockfile's `lockfile_version` is older than `minimumLockfileVersion`. Older formats record less: format 0 has no `specifiers`, so it cannot prove which request a locked version belongs to.",
+		Remediation: "Run `mise lock --upgrade` to move the lockfile to the current format, and commit it.",
+		DocURL:      docsBaseURL + string(CodeMiseLockfileOutdatedFormat),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
+	},
+	CodeMiseToolVersionsUnlocked: {
+		Code:        CodeMiseToolVersionsUnlocked,
+		Severity:    SeverityMedium,
+		Title:       "Tool declared only in .tool-versions",
+		Description: "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
+		Remediation: "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
+		DocURL:      docsBaseURL + string(CodeMiseToolVersionsUnlocked),
+		ControlName: "packageManagersMustBeCompliant",
+		Role:        RoleHygiene,
 	},
 }
 

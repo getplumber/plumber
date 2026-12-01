@@ -622,6 +622,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 	if defaultBranch == "" {
 		defaultBranch = conf.Branch
 	}
+	scanPackageManagers(pipeline, conf.GitRepoRoot, conf.PlumberConfig)
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       conf.ProjectPath,
@@ -653,6 +654,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// Resolve the local clone's HEAD SHA so source links in the report
 	// point at the exact commit being analysed instead of a mutable
@@ -804,6 +806,7 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// An enabled control asserting nothing until its substantive fields are set is not a clean
 	// pass either (#459): it is not_evaluable, config_required, same as any other lane gap. Runs

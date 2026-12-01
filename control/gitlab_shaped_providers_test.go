@@ -73,6 +73,7 @@ var wantLiveGitLab = []string{
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 	"mergeRequestApprovalSettingsMustBeCompliant",
 	"mergeRequestSettingsMustBeCompliant",
+	"packageManagersMustBeCompliant",
 	"pipelineMustIncludeComponent",
 	"pipelineMustIncludeTemplate",
 	"pipelineMustNotEnableDebugTrace",
@@ -124,7 +125,10 @@ func TestGitLabShapedControls_ControlSetsUnchanged(t *testing.T) {
 		t.Errorf("GitHubControls changed:\n got %v\nwant %v", gotOrder, wantGitHubControlsOrder)
 	}
 
+	// Live on GitHub: GitHubControls plus the provider-independent controls
+	// (PackageManagerControls), which RunControls adds to every run.
 	wantLiveGitHub := append([]string(nil), wantGitHubControlsOrder...)
+	wantLiveGitHub = append(wantLiveGitHub, "packageManagersMustBeCompliant")
 	sort.Strings(wantLiveGitHub)
 	if got := liveControls(configuration.ProviderGitHub); !reflect.DeepEqual(got, wantLiveGitHub) {
 		t.Errorf("controls reaching GitHub users changed:\n got %v\nwant %v", got, wantLiveGitHub)

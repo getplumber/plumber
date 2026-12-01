@@ -16,7 +16,7 @@ var updateIDs = flag.Bool("update-ids", false, "rewrite testdata/control_ids_gol
 // can hang durable state on (#458). Format and uniqueness are pinned here;
 // the id-to-name pairing is frozen by the golden below.
 func TestControlIDsAreWellFormedAndUnique(t *testing.T) {
-	idPattern := regexp.MustCompile(`^CTRL-\d{3}$`)
+	idPattern := regexp.MustCompile(`^CTRL-\d{3,4}$`)
 	seen := map[string]string{}
 	for _, e := range ControlsCatalog() {
 		if !idPattern.MatchString(e.ID) {

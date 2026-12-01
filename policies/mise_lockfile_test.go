@@ -1,0 +1,232 @@
+package policies_test
+
+import (
+	"context"
+	"reflect"
+	"sort"
+	"testing"
+
+	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/policies"
+
+	opaengine "github.com/getplumber/plumber/internal/engine/opa"
+)
+
+// miseLockCfg is the Rego config of packageManagersMustBeCompliant with the
+// mise lockfile check on, extended by extra.
+func miseLockCfg(extra map[string]any, exempt ...string) map[string]any {
+	lockfile := map[string]any{
+		"requireChecksums":  true,
+		"requireProvenance": []string{},
+		"requiredPlatforms": []string{},
+	}
+	for k, v := range extra {
+		lockfile[k] = v
+	}
+	if exempt == nil {
+		exempt = []string{}
+	}
+	return map[string]any{
+		"packageManagersMustBeCompliant": map[string]any{
+			"mise": map[string]any{"lockfile": lockfile, "exemptPackages": exempt},
+		},
+	}
+}
+
+// locked builds a lock entry with one platform per (platform, checksum)
+// pair; an empty checksum leaves it out.
+func locked(version, backend string, platforms ...[2]string) *ir.MiseLockEntry {
+	e := &ir.MiseLockEntry{Version: version, Backend: backend}
+	for _, p := range platforms {
+		e.Platforms = append(e.Platforms, ir.MiseLockPlatform{
+			Platform: p[0], URL: "https://example.com/" + p[0], Checksum: p[1],
+		})
+	}
+	return e
+}
+
+// miseConfig is mise.toml paired with a present mise.lock in format 5.
+func miseConfig(tools ...ir.MiseTool) ir.MiseConfig {
+	return ir.MiseConfig{
+		Path:     "mise.toml",
+		Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+		Tools:    tools,
+	}
+}
+
+// miseFindingKeys renders each 10xx finding as "code file package platform".
+func miseFindingKeys(findings []opaengine.Finding) []string {
+	out := []string{}
+	for _, f := range findings {
+		if len(f.Code) != len("ISSUE-1001") || f.Code[:7] != "ISSUE-1" {
+			continue
+		}
+		key := f.Code + " " + f.File
+		if pkg, ok := f.Data["package"].(string); ok {
+			key += " " + pkg
+		}
+		if p, ok := f.Data["platform"].(string); ok {
+			key += " " + p
+		}
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func TestIssue1001_MiseLockfile(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	node := ir.MiseTool{Name: "node", Request: "24", Locked: locked("24.21.0", "core:node", [2]string{"linux-x64", "sha256:aa"})}
+	cases := []struct {
+		name string
+		mise *ir.MiseScan
+		cfg  map[string]any
+		want []string
+	}{
+		{
+			name: "a locked tool with checksums passes",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node)}},
+			cfg:  miseLockCfg(nil),
+			want: []string{},
+		},
+		{
+			name: "a config with tools and no lockfile is ISSUE-1001 only",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1001 mise.toml"},
+		},
+		{
+			name: "a config without tools needs no lockfile",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{Path: "mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock"}}}},
+			cfg:  miseLockCfg(nil),
+			want: []string{},
+		},
+		{
+			name: "lockfile = false is ISSUE-1002 only",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:             "mise.toml",
+				Lockfile:         ir.MiseLockfile{Path: "mise.lock"},
+				LockfileDisabled: true,
+				Tools:            []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1002 mise.toml"},
+		},
+		{
+			name: "a request with no matching entry is ISSUE-1003",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{Name: "terraform", Request: "1.9.8"})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1003 mise.toml terraform"},
+		},
+		{
+			name: "a template request fails closed with ISSUE-1003",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "go", Request: "{{ env.GO_VERSION }}", Unreadable: "the version is a template",
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1003 mise.toml go"},
+		},
+		{
+			name: "a format 0 lockfile fails closed with ISSUE-1003",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 0},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1003 mise.toml node"},
+		},
+		{
+			name: "a download without checksum is ISSUE-1004",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "jq", Request: "1.7.1",
+				Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}, [2]string{"macos-arm64", "sha256:bb"}),
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1004 mise.lock jq linux-x64"},
+		},
+		{
+			name: "a missing checksum passes when requireChecksums is off",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}),
+			})}},
+			cfg:  miseLockCfg(map[string]any{"requireChecksums": false}),
+			want: []string{},
+		},
+		{
+			name: "a backend listed in requireProvenance without provenance is ISSUE-1005",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{
+				Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", "sha256:bb"}),
+			})}},
+			cfg:  miseLockCfg(map[string]any{"requireProvenance": []string{"aqua:*"}}),
+			want: []string{"ISSUE-1005 mise.lock jq linux-x64"},
+		},
+		{
+			name: "a required platform that is not locked is ISSUE-1006",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{
+				Name: "npm:prettier", Request: "3", Locked: &ir.MiseLockEntry{Version: "3.3.3", Backend: "npm:prettier"},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"requiredPlatforms": []string{"linux-x64", "linux-arm64"}}),
+			want: []string{"ISSUE-1006 mise.lock node linux-arm64"},
+		},
+		{
+			name: "a lockfile older than minimumLockfileVersion is ISSUE-1007",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 1},
+				Tools:    []ir.MiseTool{node},
+			}}},
+			cfg:  miseLockCfg(map[string]any{"minimumLockfileVersion": 4}),
+			want: []string{"ISSUE-1007 mise.lock"},
+		},
+		{
+			name: "a tool only in .tool-versions is ISSUE-1008",
+			mise: &ir.MiseScan{
+				Configs:      []ir.MiseConfig{miseConfig(node)},
+				ToolVersions: []ir.MiseToolVersionsEntry{{Path: ".tool-versions", Name: "python"}},
+			},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1008 .tool-versions python"},
+		},
+		{
+			name: "exempted tools are not judged by any check",
+			mise: &ir.MiseScan{
+				Configs:      []ir.MiseConfig{miseConfig(ir.MiseTool{Name: "aqua:my-org/tool", Request: "1"})},
+				ToolVersions: []ir.MiseToolVersionsEntry{{Path: ".tool-versions", Name: "python"}},
+			},
+			cfg:  miseLockCfg(nil, "aqua:my-org/*", "python"),
+			want: []string{},
+		},
+		{
+			name: "the lockfile check abstains when its block is absent",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+			cfg: map[string]any{"packageManagersMustBeCompliant": map[string]any{
+				"mise": map[string]any{"exemptPackages": []string{}},
+			}},
+			want: []string{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &ir.NormalizedPipeline{Provider: ir.ProviderGitLab, ProjectPath: "g/p", Mise: tc.mise}
+			findings, err := evaluateStrict(engine, context.Background(), p, tc.cfg)
+			if err != nil {
+				t.Fatalf("evaluate: %v", err)
+			}
+			if got := miseFindingKeys(findings); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("findings = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

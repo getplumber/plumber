@@ -223,6 +223,13 @@ type NormalizedPipeline struct {
 	// base-image extracted so policies can check pinning state.
 	Dockerfiles []Dockerfile `json:"dockerfiles,omitempty"`
 
+	// Mise is what the mise collector (packagemanager/mise) read from the
+	// local checkout: every committed mise config, its lockfile and the
+	// tools declared only in .tool-versions. nil when the collector did not
+	// run (no local checkout), so packageManagersMustBeCompliant reports
+	// not evaluated instead of passing.
+	Mise *MiseScan `json:"mise,omitempty"`
+
 	// AdvisoryWarnings collects one human-readable line per action whose
 	// known-CVE check could not be completed because the pinned commit
 	// could not be resolved to a version (the action repo's tag list was

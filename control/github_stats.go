@@ -25,6 +25,7 @@ func AggregateGitHubStats(pipeline *ir.NormalizedPipeline, pc *configuration.Plu
 		return &GitHubAnalysisStats{}
 	}
 	stats := &GitHubAnalysisStats{WorkflowLockfilePath: pipeline.WorkflowLockfilePath}
+	stats.MiseConfigsTotal, stats.MiseToolsTotal = MiseTotals(pipeline.Mise)
 
 	gh := pc.ControlsFor("github")
 	trustedOwners := defaultTrustedActionOwners

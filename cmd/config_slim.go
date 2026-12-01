@@ -112,6 +112,11 @@ func slimToOverlay(src string) ([]byte, error) {
 				overlay[p] = map[interface{}]interface{}{"controls": diff}
 			}
 		}
+		// mise is top level, not under a provider: an overlay source keeps
+		// its block as written, merged onto the base like any overlay key.
+		if m, ok := rawMap["mise"]; ok {
+			overlay["mise"] = m
+		}
 		return yaml.Marshal(overlay)
 	}
 
@@ -144,6 +149,14 @@ func slimToOverlay(src string) ([]byte, error) {
 		if len(diff) > 0 {
 			overlay[p] = map[interface{}]interface{}{"controls": diff}
 		}
+	}
+	// mise is top level. A legacy source is a full config, so its mise
+	// block is kept whole, and a source without one turned mise off: the
+	// overlay says so, or it would inherit the base's enabled block.
+	if m, ok := userMap["mise"]; ok {
+		overlay["mise"] = m
+	} else if baseCfg.Mise.IsEnabled() {
+		overlay["mise"] = map[interface{}]interface{}{"enabled": false}
 	}
 	return yaml.Marshal(overlay)
 }

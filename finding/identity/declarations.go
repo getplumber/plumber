@@ -249,6 +249,25 @@ var declarations = map[string][]string{
 	"ISSUE-904": {},
 	// Repository has no SECURITY.md: one finding per repository, keyed on the code alone (singleton) (benched, not yet live: declaration provisional, revisit on unbench).
 	"ISSUE-905": {},
+	// mise (10xx). file is the mise config, or the lockfile for findings on
+	// a lock entry; package is the tool key and platform the os-arch key.
+	// No version: a bump must not re-key an unchanged finding.
+	// mise config without its lockfile: one per config file.
+	"ISSUE-1001": {"file"},
+	// mise lockfiles turned off: one per config file.
+	"ISSUE-1002": {"file"},
+	// Tool request with no lock entry: keyed on the tool.
+	"ISSUE-1003": {"file", "package"},
+	// Locked download without checksum: keyed on the tool and platform.
+	"ISSUE-1004": {"file", "package", "platform"},
+	// Locked download without provenance: keyed on the tool and platform.
+	"ISSUE-1005": {"file", "package", "platform"},
+	// Required platform not locked: keyed on the tool and platform.
+	"ISSUE-1006": {"file", "package", "platform"},
+	// Lockfile format too old: one per lockfile.
+	"ISSUE-1007": {"file"},
+	// Tool only in .tool-versions: keyed on the tool.
+	"ISSUE-1008": {"file", "package"},
 }
 
 // Declared returns the identity field names declared for code, and whether
