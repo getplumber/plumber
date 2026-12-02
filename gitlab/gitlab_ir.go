@@ -1197,10 +1197,16 @@ func extractGitLabScripts(v any) []string {
 }
 
 func splitServiceRef(ref string) ir.Image {
-	if idx := strings.LastIndex(ref, ":"); idx > 0 {
-		return ir.Image{Name: ref[:idx], Tag: ref[idx+1:]}
+	var digest string
+	if at := strings.Index(ref, "@"); at >= 0 {
+		digest = ref[at+1:]
+		ref = ref[:at]
 	}
-	return ir.Image{Name: ref}
+	slash := strings.LastIndex(ref, "/")
+	if idx := strings.LastIndex(ref, ":"); idx > slash && idx > 0 {
+		return ir.Image{Name: ref[:idx], Tag: ref[idx+1:], Digest: digest}
+	}
+	return ir.Image{Name: ref, Digest: digest}
 }
 
 // yamlMap converts a map decoded by yaml.v2 (map[any]any) or already in
