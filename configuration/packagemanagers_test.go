@@ -15,6 +15,7 @@ func TestMiseConfigDecoding(t *testing.T) {
 		wantErr      string
 		wantEnabled  bool
 		wantLockfile bool
+		wantVersions bool
 
 		wantExemptPaths []string
 		wantRequired    bool
@@ -102,11 +103,45 @@ mise:
 			wantTrustedProvenance: DefaultTrustedProvenance,
 		},
 		{
+			name: "a present versions block is on",
+			block: `
+mise:
+  versions:
+    forbiddenVersions: [latest]`,
+			wantEnabled:  true,
+			wantVersions: true,
+			wantAnyCheck: true,
+		},
+		{
+			name: "enabled: false turns the versions check off",
+			block: `
+mise:
+  versions:
+    enabled: false`,
+			wantEnabled: true,
+		},
+		{
 			name: "an unknown mise key is a config error",
 			block: `
 mise:
-  versions: {}`,
-			wantErr: `unknown key(s) "versions" in mise;`,
+  sources: {}`,
+			wantErr: `unknown key(s) "sources" in mise;`,
+		},
+		{
+			name: "an invalid forbiddenVersions glob is a config error",
+			block: `
+mise:
+  versions:
+    forbiddenVersions: ["[latest"]`,
+			wantErr: `invalid pattern "[latest" in mise.versions.forbiddenVersions`,
+		},
+		{
+			name: "an unknown versions key is a config error",
+			block: `
+mise:
+  versions:
+    allowedVersionPattern: '^1$'`,
+			wantErr: `unknown key(s) "allowedVersionPattern" in mise.versions`,
 		},
 		{
 			name: "an unknown lockfile key is a config error",
@@ -135,6 +170,9 @@ mise:
 			}
 			if got := pc.Mise.LockfileCheckEnabled(); got != tc.wantLockfile {
 				t.Errorf("LockfileCheckEnabled = %v, want %v", got, tc.wantLockfile)
+			}
+			if got := pc.Mise.VersionsCheckEnabled(); got != tc.wantVersions {
+				t.Errorf("VersionsCheckEnabled = %v, want %v", got, tc.wantVersions)
 			}
 			var gotPaths []string
 			if pc.Mise != nil {

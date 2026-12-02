@@ -80,6 +80,10 @@ type Options struct {
 	// ToolVersions reads .tool-versions files. Only the lockfile check
 	// uses them; with it off they are never opened.
 	ToolVersions bool
+	// Lockfiles reads the lockfile each config pairs with. The versions
+	// check reads configs only, so with it alone no lockfile is opened and
+	// an unreadable one does not stop the run.
+	Lockfiles bool
 }
 
 // UnreadableFile is a mise file that exists but could not be read or
@@ -258,7 +262,10 @@ func Scan(root string, opts Options) (*ir.MiseScan, error) {
 		lockRel := path.Join(lockDir, lockName)
 		lock, ok := locks[lockRel]
 		if !ok {
-			lock = readLock(root, lockRel, unreadable)
+			lock = &lockFile{}
+			if opts.Lockfiles {
+				lock = readLock(root, lockRel, unreadable)
+			}
 			locks[lockRel] = lock
 		}
 		if !exempt.matches(cf.rel) {

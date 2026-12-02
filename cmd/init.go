@@ -43,7 +43,7 @@ const (
 	compScripts              = "Detect unverified script execution (curl|bash, base64|bash, |sh, …)"
 	compJobVars              = "Detect sensitive variables overridden in pipeline YAML"
 	compDinD                 = "Detect Docker-in-Docker (dind) usage"
-	compPackageManagers      = "Require committed package manager lockfiles with checksums (mise)"
+	compPackageManagers      = "Require committed package manager lockfiles with checksums and pinned versions (mise)"
 
 	// GitHub-applicable composition checks (new). The cross-provider ones
 	// (security jobs, DinD) reuse compSecurity / compDinD above.

@@ -647,10 +647,10 @@ func TestStarterPlumberConfigGitHubMatchesCuratedDefaults(t *testing.T) {
 // mise-en-place off for every config init user while the
 // suite stayed green.
 func TestInitWizardMiseBlock(t *testing.T) {
-	t.Run("the starter config writes an enabled mise block with the lockfile check", func(t *testing.T) {
+	t.Run("the starter config writes an enabled mise block with the lockfile and versions checks", func(t *testing.T) {
 		cfg := starterWizardConfig()
-		if !cfg.Mise.IsEnabled() || !cfg.Mise.LockfileCheckEnabled() {
-			t.Fatalf("mise = %+v, want enabled with the lockfile check on", cfg.Mise)
+		if !cfg.Mise.IsEnabled() || !cfg.Mise.LockfileCheckEnabled() || !cfg.Mise.VersionsCheckEnabled() {
+			t.Fatalf("mise = %+v, want enabled with the lockfile and versions checks on", cfg.Mise)
 		}
 		out, err := yaml.Marshal(cfg)
 		if err != nil {
@@ -660,7 +660,7 @@ func TestInitWizardMiseBlock(t *testing.T) {
 		if err := yaml.Unmarshal(out, &written); err != nil {
 			t.Fatalf("reload written config: %v", err)
 		}
-		if !written.Mise.IsEnabled() || !written.Mise.LockfileCheckEnabled() {
+		if !written.Mise.IsEnabled() || !written.Mise.LockfileCheckEnabled() || !written.Mise.VersionsCheckEnabled() {
 			t.Fatalf("written config lost the mise block:\n%s", out)
 		}
 	})

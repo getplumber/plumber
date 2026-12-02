@@ -252,6 +252,8 @@ const (
 	CodeMiseToolVersionsUnlocked ErrorCode = "ISSUE-1009"
 	// ISSUE-1010: mise is required and the repository has no mise config
 	CodeMiseMissing ErrorCode = "ISSUE-1010"
+	// ISSUE-1011: A mise tool request uses a forbidden version (latest, lts, nightly, ...)
+	CodeMiseVersionForbidden ErrorCode = "ISSUE-1011"
 	// ISSUE-1018: A tool is locked in mise.lock without a download URL or checksum
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
@@ -262,6 +264,7 @@ const (
 const (
 	SubjectMiseLockfile = "lockfile"
 	SubjectMisePresence = "presence"
+	SubjectMiseVersions = "versions"
 )
 
 // ErrorCodeInfo provides metadata about an issue code.
@@ -1307,6 +1310,17 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		DocURL:      docsBaseURL + string(CodeMiseMissing),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMisePresence,
+		Role:        RoleHygiene,
+	},
+	CodeMiseVersionForbidden: {
+		Code:        CodeMiseVersionForbidden,
+		Severity:    SeverityHigh,
+		Title:       "mise: a tool uses a forbidden version",
+		Description: "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it. The same finding is raised when Plumber cannot read the request statically (a template value): it cannot prove the version is allowed, so it does not pass it.",
+		Remediation: "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+		DocURL:      docsBaseURL + string(CodeMiseVersionForbidden),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseVersions,
 		Role:        RoleHygiene,
 	},
 }

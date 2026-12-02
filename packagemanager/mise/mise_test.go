@@ -66,6 +66,9 @@ func TestScan(t *testing.T) {
 		want     *ir.MiseScan
 		// wantErr lists the paths the *ReadError names, in order.
 		wantErr []string
+		// noLockfiles scans without Options.Lockfiles (the versions
+		// check alone); every other case reads lockfiles.
+		noLockfiles bool
 	}{
 		{
 			name:  "no mise files",
@@ -617,6 +620,19 @@ provenance = { slsa = { url = "https://example.com/att" }, github-attestations =
 			want: &ir.MiseScan{Configs: []ir.MiseConfig{{Path: "mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock"}}}},
 		},
 		{
+			name: "without Lockfiles no lockfile is read, so an unreadable one does not fail the scan",
+			files: map[string]string{
+				"mise.toml": "[tools]\nnode = \"24\"\n",
+				"mise.lock": "[tools",
+			},
+			noLockfiles: true,
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+			}}},
+		},
+		{
 			name: "every unreadable file is listed in one error",
 			files: map[string]string{
 				"mise.toml":     "[tools\nnode = ",
@@ -670,7 +686,11 @@ provenance = { slsa = { url = "https://example.com/att" }, github-attestations =
 				}
 				t.Cleanup(func() { _ = os.Chmod(p, 0o755) })
 			}
-			got, err := Scan(root, tc.opts)
+			opts := tc.opts
+			if !tc.noLockfiles {
+				opts.Lockfiles = true
+			}
+			got, err := Scan(root, opts)
 			var gotErr []string
 			if re, ok := errors.AsType[*ReadError](err); ok {
 				for _, f := range re.Files {

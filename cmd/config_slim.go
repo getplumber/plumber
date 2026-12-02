@@ -174,6 +174,9 @@ func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.Mise
 	if _, ok := out["lockfile"]; !ok && base.LockfileCheckEnabled() {
 		out["lockfile"] = map[interface{}]interface{}{"enabled": false}
 	}
+	if _, ok := out["versions"]; !ok && base.VersionsCheckEnabled() {
+		out["versions"] = map[interface{}]interface{}{"enabled": false}
+	}
 	return out
 }
 

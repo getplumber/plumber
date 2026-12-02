@@ -73,6 +73,7 @@ func TestScanPackageManagers(t *testing.T) {
 		wantLocal []string
 	}{
 		{name: "a lockfile check scans the checkout", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir(), wantScan: true},
+		{name: "a versions check alone scans the checkout", mise: &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "no checkout: no scan", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: ""},
 		{name: "a missing mise block: no scan", mise: nil, root: t.TempDir()},
 		{name: "a disabled mise block: no scan", mise: &configuration.MiseConfig{Enabled: &off, Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir()},
@@ -108,6 +109,13 @@ func TestScanPackageManagers(t *testing.T) {
 			},
 			files:   map[string]string{"examples/mise.toml": "[tools"},
 			wantErr: []string{"examples/mise.toml"},
+		},
+		{
+			name:     "the versions check alone reads no lockfile, so a broken one does not stop the run",
+			mise:     &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{}},
+			root:     t.TempDir(),
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", "mise.lock": "[tools"},
+			wantScan: true,
 		},
 		{
 			name:  "--skip-controls mise-en-place reads nothing, so a broken file does not stop the run",
@@ -257,6 +265,35 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 					"trustedProvenance": []string{"slsa", "github-attestations", "cosign", "minisign"},
 					"requiredPlatforms": []string{},
 				},
+			}},
+		},
+		{
+			name: "versions block",
+			cfg:  &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{ForbiddenVersions: []string{"latest", "ref:*"}}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"versions":       map[string]any{"forbiddenVersions": []string{"latest", "ref:*"}},
+			}},
+		},
+		{
+			name: "an empty versions block sends an empty list",
+			cfg:  &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"versions":       map[string]any{"forbiddenVersions": []string{}},
+			}},
+		},
+		{
+			name: "a disabled versions block leaves the check out",
+			cfg:  &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{Enabled: &off, ForbiddenVersions: []string{"latest"}}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 			}},
 		},
 		{

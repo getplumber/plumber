@@ -1385,7 +1385,8 @@ github:
 # Top level, like gitlab and github: mise does not depend on the provider,
 # the same block applies to a GitHub or a GitLab repository. It drives the
 # mise-en-place control. Remove the block, or set
-# `enabled: false`, and nothing is scanned or reported.
+# `enabled: false`, and nothing is scanned or reported. A check whose
+# block (lockfile, versions) is absent does not run.
 #
 # The files are read from the local checkout. A run without one (a remote
 # --project run) reports the control as not evaluated.
@@ -1404,7 +1405,7 @@ mise:
   # checksum. A request Plumber cannot read statically (a template) or a
   # format 0 lockfile is reported as not locked. A mise file that cannot
   # be read or parsed stops the run with an error listing every such
-  # file. A check whose block is absent does not run.
+  # file.
   lockfile:
     enabled: true
     requireChecksums: true
@@ -1418,6 +1419,28 @@ mise:
     # requiredPlatforms: [linux-x64, linux-arm64]
     # Oldest accepted lockfile_version.
     # minimumLockfileVersion: 1
+  # No tool request in a mise config uses a forbidden version (globs).
+  # The request as written is what people review: with `latest`, the
+  # lockfile pins a version, but `mise lock --bump` or `mise upgrade` moves
+  # it with no change in mise.toml. A request Plumber cannot read
+  # statically (a template) is reported too. A bare major such as "24" is
+  # not caught by this list. "ref:*" is left out: a ref pinned to a commit
+  # SHA cannot move. Add it to forbid every git ref.
+  versions:
+    enabled: true
+    forbiddenVersions:
+      - latest
+      - lts
+      - "lts/*"
+      - "lts-*"
+      - stable
+      - nightly
+      - beta
+      - "branch:*"
+      - "path:*"
+      - system
+      - "sub-*"
+      - "prefix:*"
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
   # Repository paths whose mise files are not checked, for example

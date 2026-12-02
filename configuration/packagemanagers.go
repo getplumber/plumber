@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/gobwas/glob"
 )
 
 // MiseConfig is the top-level `mise:` block of .plumber.yaml. It does not
@@ -24,6 +26,10 @@ type MiseConfig struct {
 	// lockfile with checksums. An absent block does not run.
 	Lockfile *MiseLockfileCheckConfig `yaml:"lockfile,omitempty"`
 
+	// Versions checks that no tool request uses a forbidden version
+	// ("latest", "lts", "nightly", ...). An absent block does not run.
+	Versions *MiseVersionsCheckConfig `yaml:"versions,omitempty"`
+
 	// ExemptPackages lists tool keys exempted from every mise check
 	// (globs allowed, e.g. "aqua:my-org/*").
 	ExemptPackages []string `yaml:"exemptPackages,omitempty"`
@@ -36,7 +42,7 @@ type MiseConfig struct {
 
 // UnmarshalYAML rejects unknown mise keys.
 func (c *MiseConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "exemptPackages", "exemptPaths"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "versions", "exemptPackages", "exemptPaths"); err != nil {
 		return err
 	}
 	type plain MiseConfig
@@ -52,13 +58,19 @@ func (c *MiseConfig) IsEnabled() bool {
 // AnyCheckEnabled reports whether at least one mise check is on: a check
 // block, or `required`. An enabled mise block with none asserts nothing.
 func (c *MiseConfig) AnyCheckEnabled() bool {
-	return c != nil && (c.Required || c.LockfileCheckEnabled())
+	return c != nil && (c.Required || c.LockfileCheckEnabled() || c.VersionsCheckEnabled())
 }
 
 // LockfileCheckEnabled reports whether the lockfile check runs: its block
 // is present and does not say enabled: false.
 func (c *MiseConfig) LockfileCheckEnabled() bool {
 	return c != nil && c.Lockfile != nil && (c.Lockfile.Enabled == nil || *c.Lockfile.Enabled)
+}
+
+// VersionsCheckEnabled reports whether the versions check runs: its block
+// is present and does not say enabled: false.
+func (c *MiseConfig) VersionsCheckEnabled() bool {
+	return c != nil && c.Versions != nil && (c.Versions.Enabled == nil || *c.Versions.Enabled)
 }
 
 // MiseLockfileCheckConfig configures the mise lockfile check.
@@ -113,6 +125,36 @@ func (c *MiseLockfileCheckConfig) TrustedProvenanceOrDefault() []string {
 		return []string{}
 	}
 	return *c.TrustedProvenance
+}
+
+// MiseVersionsCheckConfig configures the mise versions check.
+type MiseVersionsCheckConfig struct {
+	// Enabled turns the check off when false. A present block is enabled.
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	// ForbiddenVersions lists version requests a tool must not use, globs
+	// allowed (e.g. "latest", "lts/*").
+	ForbiddenVersions []string `yaml:"forbiddenVersions,omitempty"`
+}
+
+// UnmarshalYAML rejects unknown versions check keys.
+func (c *MiseVersionsCheckConfig) UnmarshalYAML(unmarshal func(any) error) error {
+	if err := rejectUnknownKeys(unmarshal, "mise.versions", "enabled", "forbiddenVersions"); err != nil {
+		return err
+	}
+	type plain MiseVersionsCheckConfig
+	if err := unmarshal((*plain)(c)); err != nil {
+		return err
+	}
+	// The Rego rule matches with glob.match, which fails on a bad pattern
+	// and then matches nothing: the check would pass every request.
+	// Compile each pattern the same way (no separator) to reject it here.
+	for _, p := range c.ForbiddenVersions {
+		if _, err := glob.Compile(p); err != nil {
+			return fmt.Errorf("invalid pattern %q in mise.versions.forbiddenVersions: %w", p, err)
+		}
+	}
+	return nil
 }
 
 // rejectUnknownKeys decodes the node as a map and fails on any key not in

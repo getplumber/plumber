@@ -411,6 +411,7 @@ func TestDeclarations_EveryCodeFingerprintIsPinned(t *testing.T) {
 		"ISSUE-1008": "ae2a3865a978f551",
 		"ISSUE-1009": "b4e7e0f4885697f0",
 		"ISSUE-1010": "1e1078b769a288a4",
+		"ISSUE-1011": "3ac87b23f2c03bd1",
 		"ISSUE-1018": "bcfae9d8b7bc7841",
 		"ISSUE-1019": "af0b2c894ae8e62c",
 	}

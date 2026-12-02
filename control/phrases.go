@@ -1275,6 +1275,7 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-1008": "upgrade the mise lockfile format",
 	"ISSUE-1009": "move the tool from .tool-versions to mise.toml",
 	"ISSUE-1010": "declare the tools in a mise.toml",
+	"ISSUE-1011": "pin the tool to an exact version",
 	"ISSUE-1018": "lock the tool with its download URL and checksum",
 	"ISSUE-1019": "move the local config into mise.toml and stop committing it",
 }

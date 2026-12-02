@@ -273,6 +273,9 @@ var declarations = map[string][]string{
 	"ISSUE-1009": {"file", "package"},
 	// No mise config while mise is required: one per repository.
 	"ISSUE-1010": {},
+	// Forbidden version request: keyed on the tool and the request, the
+	// defect itself (a tool can list several versions).
+	"ISSUE-1011": {"file", "package", "request"},
 	// Locked without download data: keyed on the tool, and the platform
 	// when the entry has platform tables.
 	"ISSUE-1018": {"file", "package", "platform"},

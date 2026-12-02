@@ -680,7 +680,10 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 		src          string
 		wantEnabled  bool
 		wantLockfile bool
-		wantExempt   []string
+		wantVersions bool
+		// wantForbidden, when set, is the resolved forbiddenVersions list.
+		wantForbidden []string
+		wantExempt    []string
 	}{
 		{
 			name:        "a legacy source without mise stays off",
@@ -693,6 +696,14 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			wantEnabled:  true,
 			wantLockfile: true,
 			wantExempt:   []string{"node"},
+		},
+		{
+			name:          "a legacy source keeps its versions block and pins the absent lockfile off",
+			src:           "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  versions:\n    forbiddenVersions: [latest]\n",
+			wantEnabled:   true,
+			wantVersions:  true,
+			wantForbidden: []string{"latest"},
+			wantExempt:    []string{},
 		},
 		{
 			name:         "a legacy source without a lockfile block keeps the check off",
@@ -711,6 +722,7 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			src:          "extends: plumber:default\nversion: \"2.0\"\n",
 			wantEnabled:  true,
 			wantLockfile: true,
+			wantVersions: true,
 			wantExempt:   []string{},
 		},
 	}
@@ -733,6 +745,12 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			}
 			if got := resolved.Mise.LockfileCheckEnabled(); tc.wantEnabled && got != tc.wantLockfile {
 				t.Errorf("lockfile check enabled = %v, want %v\n%s", got, tc.wantLockfile, out)
+			}
+			if got := resolved.Mise.VersionsCheckEnabled(); tc.wantEnabled && got != tc.wantVersions {
+				t.Errorf("versions check enabled = %v, want %v\n%s", got, tc.wantVersions, out)
+			}
+			if tc.wantForbidden != nil && !equalStringSlices(resolved.Mise.Versions.ForbiddenVersions, tc.wantForbidden) {
+				t.Errorf("forbiddenVersions = %v, want %v\n%s", resolved.Mise.Versions.ForbiddenVersions, tc.wantForbidden, out)
 			}
 			if tc.wantEnabled && !equalStringSlices(resolved.Mise.ExemptPackages, tc.wantExempt) {
 				t.Errorf("exemptPackages = %v, want %v", resolved.Mise.ExemptPackages, tc.wantExempt)

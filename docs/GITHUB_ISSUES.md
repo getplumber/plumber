@@ -104,6 +104,7 @@ reading the upstream docs.
 | [ISSUE-1008](#issue-10xx--mise-en-place) | `mise-lockfile-outdated-format` | low |
 | [ISSUE-1009](#issue-10xx--mise-en-place) | `mise-tool-versions-unlocked` | medium |
 | [ISSUE-1010](#issue-10xx--mise-en-place) | `mise-missing` | medium |
+| [ISSUE-1011](#issue-1011--mise-version-forbidden) | `mise-version-forbidden` | high |
 | [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
 | [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
 
@@ -227,6 +228,53 @@ mise:
     # minimumLockfileVersion: 1
   exemptPackages: []
   exemptPaths: []     # globs: `*` within a directory, `**` across
+```
+
+---
+
+## ISSUE-1011 — `mise-version-forbidden`
+
+**Severity:** `high` • **Control:** `mise-en-place`, configured by the top-level `mise.versions` block
+
+A tool request in a mise config matches a pattern of `forbiddenVersions`
+(globs). The check reads the request as written in the config, where
+people review it. With `latest`, the lockfile still pins a version, but
+the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves
+it with no change in `mise.toml`, so nobody reviews the new version.
+
+The check covers the same configs as the lockfile check, with or without
+a lockfile. It fails closed: a request Plumber cannot read statically (a
+`{{ ... }}` template, an empty or unquoted version) is reported too. A mise
+config that cannot be parsed stops the run, as for the lockfile check. The
+versions check alone reads no lockfile and no `.tool-versions`, so an
+unreadable one does not stop it.
+`exemptPackages` and `exemptPaths` apply as for the lockfile check.
+
+```toml
+# ❌ before: mise.toml
+[tools]
+terraform = "latest"
+node = "lts"
+
+# ✅ after
+[tools]
+terraform = "1.9.8"
+node = "24.11.1"
+```
+
+**Fix.** Write an exact version, run `mise lock`, and commit both files.
+
+**Config.** The list below is the `plumber:default` one. It does not catch
+a bare major such as `node = "24"`, which mise resolves to the newest
+`24.x` when it locks. It leaves out `ref:*` on purpose: a ref pinned to a
+commit SHA cannot move. Add `"ref:*"` to forbid every git ref, branches
+and tags included.
+
+```yaml
+mise:
+  versions:
+    enabled: true
+    forbiddenVersions: [latest, lts, "lts/*", "lts-*", stable, nightly, beta, "branch:*", "path:*", system, "sub-*", "prefix:*"]
 ```
 
 ---

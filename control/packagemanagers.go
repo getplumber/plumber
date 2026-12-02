@@ -82,6 +82,7 @@ func scanPackageManagers(pipeline *ir.NormalizedPipeline, conf *configuration.Co
 		}
 		opts.ExemptPaths = append(opts.ExemptPaths, stringsOrEmpty(pc.Mise.ExemptPaths))
 		opts.ToolVersions = opts.ToolVersions || pc.Mise.LockfileCheckEnabled()
+		opts.Lockfiles = opts.Lockfiles || pc.Mise.LockfileCheckEnabled()
 	}
 	if len(opts.ExemptPaths) == 0 {
 		return nil
@@ -197,6 +198,11 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 			lockfile["minimumLockfileVersion"] = *lf.MinimumLockfileVersion
 		}
 		miseCfg["lockfile"] = lockfile
+	}
+	if m.VersionsCheckEnabled() {
+		miseCfg["versions"] = map[string]any{
+			"forbiddenVersions": stringsOrEmpty(m.Versions.ForbiddenVersions),
+		}
 	}
 	return map[string]any{"mise": miseCfg}
 }

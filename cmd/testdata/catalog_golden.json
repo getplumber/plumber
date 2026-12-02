@@ -1196,7 +1196,7 @@
         "gitlab",
         "github"
       ],
-      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, and, when required, that the repository uses mise at all.",
+      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, and, when required, that the repository uses mise at all.",
       "requiresConfig": false,
       "issueCodes": [
         "ISSUE-1001",
@@ -1209,6 +1209,7 @@
         "ISSUE-1008",
         "ISSUE-1009",
         "ISSUE-1010",
+        "ISSUE-1011",
         "ISSUE-1018",
         "ISSUE-1019"
       ],
@@ -1223,6 +1224,7 @@
         "ISSUE-1008": "hygiene",
         "ISSUE-1009": "hygiene",
         "ISSUE-1010": "hygiene",
+        "ISSUE-1011": "hygiene",
         "ISSUE-1018": "hygiene",
         "ISSUE-1019": "hygiene"
       },
@@ -2609,6 +2611,16 @@
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1010",
       "controlName": "mise-en-place",
       "subject": "presence"
+    },
+    {
+      "code": "ISSUE-1011",
+      "severity": "high",
+      "title": "mise: a tool uses a forbidden version",
+      "description": "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it. The same finding is raised when Plumber cannot read the request statically (a template value): it cannot prove the version is allowed, so it does not pass it.",
+      "remediation": "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1011",
+      "controlName": "mise-en-place",
+      "subject": "versions"
     },
     {
       "code": "ISSUE-1018",
