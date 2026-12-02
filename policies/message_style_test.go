@@ -134,6 +134,9 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// Locked without download data: the platform only when there is one.
 	"ISSUE-1018": {"file", "package"},
 	"ISSUE-1019": {"file"},
+	"ISSUE-1021": {"file", "package"},
+	"ISSUE-1022": {"file", "setting", "value"},
+	"ISSUE-1023": {"file", "package", "option", "value"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.

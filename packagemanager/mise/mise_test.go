@@ -53,6 +53,12 @@ func writeRepo(t *testing.T, files map[string]string) string {
 	return root
 }
 
+// mergedT is github:o/t 1.0.0 locked for two platforms by two entries.
+var mergedT = &ir.MiseLockEntry{Version: "1.0.0", Backend: "github:o/t", Platforms: []ir.MiseLockPlatform{
+	{Platform: "linux-x64", URL: "https://example.com/t", Checksum: "sha256:aa"},
+	{Platform: "macos-arm64", URL: "https://example.com/t-mac", Checksum: "sha256:bb"},
+}}
+
 func TestScan(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -409,7 +415,7 @@ provenance = "github-attestations"
 			}}},
 		},
 		{
-			name: "env, .config and conf.d configs pair with their lockfiles, local files are listed apart",
+			name: "env, .config and conf.d configs pair with their lockfiles, tracked local files are kept and listed",
 			files: map[string]string{
 				"mise.ci.toml":                     "[tools]\nnode = \"24\"\n",
 				"mise.local.toml":                  "[tools]\nnode = \"24\"\n",
@@ -429,9 +435,21 @@ provenance = "github-attestations"
 					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
 				},
 				{
+					Path:     ".config/mise/conf.d/x.local.toml",
+					Lockfile: ir.MiseLockfile{Path: ".config/mise/mise.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+					Local:    true,
+				},
+				{
 					Path:     "mise.ci.toml",
 					Lockfile: ir.MiseLockfile{Path: "mise.ci.lock"},
 					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+				},
+				{
+					Path:     "mise.local.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.local.lock"},
+					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
+					Local:    true,
 				},
 			},
 				LocalConfigs: []string{".config/mise/conf.d/x.local.toml", "mise.local.toml"},
@@ -449,13 +467,50 @@ provenance = "github-attestations"
 				"svc/mise/conf.d/extra.local.toml":   "",
 			},
 			opts: Options{ExemptPaths: [][]string{{"examples/**"}}},
-			want: &ir.MiseScan{LocalConfigs: []string{
-				".mise.local.toml",
-				"mise.dev.local.toml",
-				"svc/.config/mise/config.local.toml",
-				"svc/mise/conf.d/extra.local.toml",
-				"svc/mise/config.ci.local.toml",
+			want: &ir.MiseScan{
+				// The policies apply exemptPaths to Configs; LocalConfigs
+				// is filtered here.
+				Configs: []ir.MiseConfig{
+					{Path: ".mise.local.toml", Lockfile: ir.MiseLockfile{Path: "mise.local.lock"}, Local: true},
+					{Path: "examples/mise.local.toml", Lockfile: ir.MiseLockfile{Path: "examples/mise.local.lock"}, Local: true},
+					{Path: "svc/.config/mise/config.local.toml", Lockfile: ir.MiseLockfile{Path: "svc/.config/mise/mise.local.lock"}, Local: true},
+					{Path: "svc/mise/conf.d/extra.local.toml", Lockfile: ir.MiseLockfile{Path: "svc/mise/mise.lock"}, Local: true},
+				},
+				LocalConfigs: []string{
+					".mise.local.toml",
+					"mise.dev.local.toml",
+					"svc/.config/mise/config.local.toml",
+					"svc/mise/conf.d/extra.local.toml",
+					"svc/mise/config.ci.local.toml",
+				}},
+		},
+		{
+			// A personal mise.local.toml on a developer's machine: git does
+			// not track it, so it is neither read (a broken one does not
+			// stop the run) nor listed.
+			name: "a local config git does not track is neither read nor listed",
+			files: map[string]string{
+				"mise.toml":           "[tools]\n",
+				"mise.local.toml":     "[tools",
+				"mise.dev.local.toml": "",
+				"svc/mise.local.toml": "[tools]\nnode = \"24\"\n",
+			},
+			opts: Options{Tracked: func(paths []string) []string {
+				var out []string
+				for _, p := range paths {
+					if strings.HasPrefix(p, "svc/") {
+						out = append(out, p)
+					}
+				}
+				return out
 			}},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{
+					{Path: "mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock"}},
+					{Path: "svc/mise.local.toml", Lockfile: ir.MiseLockfile{Path: "svc/mise.local.lock"}, Local: true, Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+				},
+				LocalConfigs: []string{"svc/mise.local.toml"},
+			},
 		},
 		{
 			name: "subproject configs pair with the root lockfile in monorepo lockfile mode",
@@ -700,6 +755,155 @@ provenance = "github-attestations"
 			},
 			opts:    Options{ExemptPaths: [][]string{{"mise.toml", "mise.lock"}}},
 			wantErr: []string{"mise.lock"},
+		},
+		{
+			name: "lock entries split per platform are merged and sorted, for every config sharing the lockfile",
+			files: map[string]string{
+				"mise.toml":  "[tools.\"github:o/t\"]\nversion = \"1\"\nplatforms.linux-x64.url = \"https://example.com/t\"\n",
+				".mise.toml": "[tools]\n\"github:o/t\" = \"1\"\n",
+				"mise.lock": `lockfile_version = 5
+
+[[tools."github:o/t"]]
+version = "1.0.0"
+backend = "github:o/t"
+specifiers = ["1"]
+
+[tools."github:o/t"."platforms.macos-arm64"]
+checksum = "sha256:bb"
+url = "https://example.com/t-mac"
+
+[[tools."github:o/t"]]
+version = "1.0.0"
+backend = "github:o/t"
+specifiers = ["1"]
+
+[tools."github:o/t".options]
+url = "https://example.com/t"
+
+[tools."github:o/t"."platforms.linux-x64"]
+checksum = "sha256:aa"
+url = "https://example.com/t"
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{
+				{
+					Path:     ".mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+					Tools:    []ir.MiseTool{{Name: "github:o/t", Request: "1", Locked: mergedT}},
+				},
+				{
+					Path:     "mise.toml",
+					Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+					Tools: []ir.MiseTool{{
+						Name: "github:o/t", Request: "1", Locked: mergedT,
+						SourceOptions: []ir.MiseToolOption{{Name: "platforms.linux-x64.url", Value: "https://example.com/t"}},
+					}},
+				},
+			}},
+		},
+		{
+			name: "a setting written both quoted and nested keeps both values",
+			files: map[string]string{
+				"mise.toml": "[settings]\n\"node.mirror_url\" = \"https://ok.example.com/\"\nnode = { mirror_url = \"https://other.example.com/\" }\n",
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
+				SourceSettings: []ir.MiseSetting{
+					{Name: "node.mirror_url", Value: "https://ok.example.com/"},
+					{Name: "node.mirror_url", Value: "https://other.example.com/"},
+				},
+			}}},
+		},
+		{
+			name: "source options in every form, and settings that redirect fetching",
+			files: map[string]string{
+				"mise.toml": `[settings]
+lockfile = false
+aqua.registries = ["https://github.com/my-org/aqua-registry", "registry.yaml"]
+aqua.registry_url = "https://example.com/old"
+node.mirror_url = "https://node-mirror.example.com/"
+go.download_mirror = "https://go-mirror.example.com"
+pypi.registry_url = "https://pypi.example.com/{}/json"
+dotnet.registry_url = "https://nuget.example.com/v3/index.json"
+ruby.precompiled_url = "my-org/ruby"
+experimental = true
+"conda.channel" = "my-channel"
+go.repo = "https://example.com/go"
+pipx.registry_url = "https://pipx.example.com/{}/json"
+python.pyenv_repo = "https://example.com/pyenv"
+ruby.ruby_build_repo = "https://example.com/ruby-build"
+ruby.ruby_install_repo = "https://example.com/ruby-install"
+
+[settings.url_replacements]
+"https://releases.hashicorp.com/" = "https://hashicorp-mirror.example.com/"
+"https://github.com/" = "https://gh-mirror.example.com/"
+
+[plugins]
+mytool = "https://github.com/someone/asdf-mytool"
+
+[env]
+GOPROXY = "https://goproxy.example.com"
+PIP_INDEX_URL = "https://pypi.example.com/simple"
+UNRELATED = "x"
+
+[tools]
+"github:cli/cli" = { version = "2.60.0", api_url = "https://ghe.example.com/api/v3", asset_pattern = "gh_*" }
+"github:org/a[api_url=https://ghe.example.com/api/v3,exe=a]" = "1"
+"http:b" = { version = "1", url = "https://example.com/b-{{ version }}.tgz" }
+"http:d" = [{ version = "1", url = "https://a/x" }, { version = "2", url = "https://a/y" }]
+"pipx:black" = { version = "24", registry_url = "https://r.example.com", uvx_args = "--index-url https://u.example.com", pipx_args = "--pip-args=--index-url=https://p.example.com", indexes = [{ name = "x", url = "https://idx.example.com/simple" }], install_env = { PIP_INDEX_URL = "https://env.example.com/simple", CFLAGS = "-O2" } }
+
+[tools."github:org/c"]
+version = "3"
+platforms.linux-x64.url = "https://example.com/c-linux"
+"platforms.macos-arm64" = { url = "https://example.com/c-mac" }
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:             "mise.toml",
+				Lockfile:         ir.MiseLockfile{Path: "mise.lock"},
+				LockfileDisabled: true,
+				Tools: []ir.MiseTool{
+					{Name: "github:cli/cli", Request: "2.60.0", SourceOptions: []ir.MiseToolOption{{Name: "api_url", Value: "https://ghe.example.com/api/v3"}}},
+					{Name: "github:org/a", Request: "1", SourceOptions: []ir.MiseToolOption{{Name: "api_url", Value: "https://ghe.example.com/api/v3"}}},
+					{Name: "github:org/c", Request: "3", SourceOptions: []ir.MiseToolOption{
+						{Name: "platforms.linux-x64.url", Value: "https://example.com/c-linux"},
+						{Name: "platforms.macos-arm64.url", Value: "https://example.com/c-mac"},
+					}},
+					{Name: "http:b", Request: "1", SourceOptions: []ir.MiseToolOption{{Name: "url", Value: "https://example.com/b-{{ version }}.tgz"}}},
+					{Name: "http:d", Request: "1", SourceOptions: []ir.MiseToolOption{{Name: "url", Value: "https://a/x"}}},
+					{Name: "http:d", Request: "2", SourceOptions: []ir.MiseToolOption{{Name: "url", Value: "https://a/y"}}},
+					{Name: "pipx:black", Request: "24", SourceOptions: []ir.MiseToolOption{
+						{Name: "indexes", Value: "https://idx.example.com/simple"},
+						{Name: "install_env.PIP_INDEX_URL", Value: "https://env.example.com/simple"},
+						{Name: "pipx_args", Value: "--pip-args=--index-url=https://p.example.com"},
+						{Name: "registry_url", Value: "https://r.example.com"},
+						{Name: "uvx_args", Value: "--index-url https://u.example.com"},
+					}},
+				},
+				SourceSettings: []ir.MiseSetting{
+					{Name: "aqua.registries", Value: "https://github.com/my-org/aqua-registry"},
+					{Name: "aqua.registries", Value: "registry.yaml"},
+					{Name: "aqua.registry_url", Value: "https://example.com/old"},
+					{Name: "conda.channel", Value: "my-channel"},
+					{Name: "dotnet.registry_url", Value: "https://nuget.example.com/v3/index.json"},
+					{Name: "env.GOPROXY", Value: "https://goproxy.example.com"},
+					{Name: "env.PIP_INDEX_URL", Value: "https://pypi.example.com/simple"},
+					{Name: "go.download_mirror", Value: "https://go-mirror.example.com"},
+					{Name: "go.repo", Value: "https://example.com/go"},
+					{Name: "node.mirror_url", Value: "https://node-mirror.example.com/"},
+					{Name: "pipx.registry_url", Value: "https://pipx.example.com/{}/json"},
+					{Name: "plugins.mytool", Value: "https://github.com/someone/asdf-mytool"},
+					{Name: "pypi.registry_url", Value: "https://pypi.example.com/{}/json"},
+					{Name: "python.pyenv_repo", Value: "https://example.com/pyenv"},
+					{Name: "ruby.precompiled_url", Value: "my-org/ruby"},
+					{Name: "ruby.ruby_build_repo", Value: "https://example.com/ruby-build"},
+					{Name: "ruby.ruby_install_repo", Value: "https://example.com/ruby-install"},
+					{Name: "url_replacements", Value: "https://gh-mirror.example.com/"},
+					{Name: "url_replacements", Value: "https://hashicorp-mirror.example.com/"},
+				},
+			}}},
 		},
 	}
 	for _, tc := range cases {

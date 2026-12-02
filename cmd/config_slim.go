@@ -177,6 +177,9 @@ func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.Mise
 	if _, ok := out["versions"]; !ok && base.VersionsCheckEnabled() {
 		out["versions"] = map[interface{}]interface{}{"enabled": false}
 	}
+	if _, ok := out["sources"]; !ok && base.SourcesCheckEnabled() {
+		out["sources"] = map[interface{}]interface{}{"enabled": false}
+	}
 	return out
 }
 

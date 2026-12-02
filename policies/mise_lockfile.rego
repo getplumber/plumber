@@ -37,9 +37,12 @@ _path_exempt(p) if {
 }
 
 # The configs under check: those outside exemptPaths.
+# A local config (*.local.toml) is personal and never paired with a
+# lockfile by this check; the sources and versions checks judge it.
 _configs contains cfg if {
 	some cfg in input.pipeline.mise.configs
 	not _path_exempt(cfg.path)
+	not cfg["local"]
 }
 
 # A config whose tools are all exempt asserts nothing to lock.

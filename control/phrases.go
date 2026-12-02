@@ -1279,6 +1279,9 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-1012": "write the version as a quoted literal",
 	"ISSUE-1018": "lock the tool with its download URL and checksum",
 	"ISSUE-1019": "move the local config into mise.toml and stop committing it",
+	"ISSUE-1021": "install the tool from an authorized source",
+	"ISSUE-1022": "remove the redirect, or authorize the registry",
+	"ISSUE-1023": "let the backend fetch from its own source",
 }
 
 // FindingFixFor is the fix of a finding of code read on its own, from

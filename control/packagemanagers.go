@@ -81,18 +81,21 @@ func scanPackageManagers(pipeline *ir.NormalizedPipeline, conf *configuration.Co
 			continue
 		}
 		opts.ExemptPaths = append(opts.ExemptPaths, stringsOrEmpty(pc.Mise.ExemptPaths))
-		opts.ToolVersions = opts.ToolVersions || pc.Mise.LockfileCheckEnabled()
-		opts.Lockfiles = opts.Lockfiles || pc.Mise.LockfileCheckEnabled()
+		// The sources check reads the lock entry of a shorthand tool (its
+		// backend) and judges .tool-versions entries too.
+		readsLocks := pc.Mise.LockfileCheckEnabled() || pc.Mise.SourcesCheckEnabled()
+		opts.ToolVersions = opts.ToolVersions || readsLocks
+		opts.Lockfiles = opts.Lockfiles || readsLocks
 	}
 	if len(opts.ExemptPaths) == 0 {
 		return nil
 	}
 	root := conf.GitRepoRoot
+	opts.Tracked = func(paths []string) []string { return trackedFiles(root, paths) }
 	scan, err := mise.Scan(root, opts)
 	if err != nil {
 		return err
 	}
-	scan.LocalConfigs = trackedFiles(root, scan.LocalConfigs)
 	pipeline.Mise = scan
 	return nil
 }
@@ -202,6 +205,12 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 	if m.VersionsCheckEnabled() {
 		miseCfg["versions"] = map[string]any{
 			"forbiddenVersions": stringsOrEmpty(m.Versions.ForbiddenVersions),
+		}
+	}
+	if m.SourcesCheckEnabled() {
+		miseCfg["sources"] = map[string]any{
+			"authorizedSources":    stringsOrEmpty(m.Sources.AuthorizedSources),
+			"authorizedRegistries": stringsOrEmpty(m.Sources.AuthorizedRegistries),
 		}
 	}
 	return map[string]any{"mise": miseCfg}

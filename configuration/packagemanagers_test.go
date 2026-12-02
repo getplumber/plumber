@@ -16,6 +16,7 @@ func TestMiseConfigDecoding(t *testing.T) {
 		wantEnabled  bool
 		wantLockfile bool
 		wantVersions bool
+		wantSources  bool
 
 		wantExemptPaths []string
 		wantRequired    bool
@@ -121,11 +122,54 @@ mise:
 			wantEnabled: true,
 		},
 		{
+			name: "a present sources block is on",
+			block: `
+mise:
+  sources:
+    authorizedSources: ["core:*", "aqua:*"]
+    authorizedRegistries: ["https://github.com/my-org/*"]`,
+			wantEnabled:  true,
+			wantSources:  true,
+			wantAnyCheck: true,
+		},
+		{
+			name: "enabled: false turns the sources check off",
+			block: `
+mise:
+  sources:
+    enabled: false`,
+			wantEnabled: true,
+		},
+		{
+			name: "an invalid authorizedSources glob is a config error",
+			block: `
+mise:
+  sources:
+    authorizedSources: ["aqua:[x"]`,
+			wantErr: `invalid pattern "aqua:[x" in mise.sources.authorizedSources`,
+		},
+		{
+			name: "an invalid authorizedRegistries glob is a config error",
+			block: `
+mise:
+  sources:
+    authorizedRegistries: ["https://[x"]`,
+			wantErr: `invalid pattern "https://[x" in mise.sources.authorizedRegistries`,
+		},
+		{
+			name: "an unknown sources key is a config error",
+			block: `
+mise:
+  sources:
+    trustedSources: []`,
+			wantErr: `unknown key(s) "trustedSources" in mise.sources`,
+		},
+		{
 			name: "an unknown mise key is a config error",
 			block: `
 mise:
-  sources: {}`,
-			wantErr: `unknown key(s) "sources" in mise;`,
+  tasks: {}`,
+			wantErr: `unknown key(s) "tasks" in mise;`,
 		},
 		{
 			name: "an invalid forbiddenVersions glob is a config error",
@@ -173,6 +217,9 @@ mise:
 			}
 			if got := pc.Mise.VersionsCheckEnabled(); got != tc.wantVersions {
 				t.Errorf("VersionsCheckEnabled = %v, want %v", got, tc.wantVersions)
+			}
+			if got := pc.Mise.SourcesCheckEnabled(); got != tc.wantSources {
+				t.Errorf("SourcesCheckEnabled = %v, want %v", got, tc.wantSources)
 			}
 			var gotPaths []string
 			if pc.Mise != nil {

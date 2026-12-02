@@ -40,6 +40,9 @@ absence from this file does not mean a rule doesn't exist — see
 | [ISSUE-1012](#issue-1011-and-issue-1012--mise-versions) | `mise-version-unreadable` | high |
 | [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
 | [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
+| [ISSUE-1021](#issue-1021-to-issue-1023--mise-sources) | `mise-source-unauthorized` | high |
+| [ISSUE-1022](#issue-1021-to-issue-1023--mise-sources) | `mise-fetch-redirected` | high |
+| [ISSUE-1023](#issue-1021-to-issue-1023--mise-sources) | `mise-download-overridden` | medium |
 
 ### Run / output conventions
 
@@ -64,8 +67,10 @@ runs mise.
 
 Every committed mise config is checked, in any directory. The walk skips
 `.git`, `node_modules`, `vendor`, hidden directories other than `.config`
-and `.mise`. A mise local config (`*.local.toml`) is not judged as a
-config: a committed one is ISSUE-1019. Each config pairs with the
+and `.mise`. A mise local config (`*.local.toml`) that git tracks is
+ISSUE-1019; this check does not judge it as a config, but the versions
+and sources checks do, since mise loads it. An untracked one, a
+developer's own, is not read at all. Each config pairs with the
 lockfile next to it (`mise.toml` and `mise.lock`, `mise.<env>.toml` and
 `mise.<env>.lock`, a `conf.d/` fragment and the `mise.lock` of the
 directory holding `conf.d/`). When the root config sets
@@ -210,6 +215,92 @@ mise:
   versions:
     enabled: true
     forbiddenVersions: [latest, lts, "lts/*", "lts-*", stable, nightly, beta, "branch:*", "path:*", system, "sub-*", "prefix:*"]
+```
+
+---
+
+## ISSUE-1021 to ISSUE-1023 — `mise-sources`
+
+**Control:** `mise-en-place`, configured by the top-level `mise.sources` block (off unless written)
+
+Where mise fetches a tool from depends on its backend, and a project
+config can redirect it. This check holds the sources to an allowlist kept
+outside the repository.
+
+| Code | Finding | Severity |
+| :--- | :--- | :--- |
+| ISSUE-1021 | A tool comes from a backend that matches no `authorizedSources` pattern | high |
+| ISSUE-1022 | A setting redirects fetching to a URL that matches no `authorizedRegistries` pattern | high |
+| ISSUE-1023 | A tool on an authorized backend sets `api_url`, `url` or `platforms.<os-arch>.url` | medium |
+
+A tool key with a backend (`aqua:jqlang/jq`, `github:org/repo`) is its own
+source. A shorthand (`terraform = "1.9.8"`) is resolved by mise's
+registry, so Plumber takes the `backend` its `mise.lock` entry records.
+A shorthand with no matching lock entry can't be traced to a source, and
+is never passed. When the lockfile check runs, it reports the missing
+entry (ISSUE-1001 or ISSUE-1003), so ISSUE-1021 stays quiet and the gap
+is reported once. With the lockfile check off, for a config that sets
+`lockfile = false`, or for one whose lockfile is unknown (its root
+config is exempt and unreadable), the tool is ISSUE-1021.
+
+Tools in `.tool-versions` are judged too. A key with a backend
+(`github:org/tool 1.0.0`) is checked like a config's. A shorthand there has
+no lock entry, since mise never locks `.tool-versions`: with the lockfile
+check on it is ISSUE-1008, otherwise ISSUE-1021. A committed
+`*.local.toml` is judged like any other config.
+
+ISSUE-1022 reads, from `[settings]`:
+- `url_replacements` (each target), which rewrites every request mise sends
+- `aqua.registries` (each entry) and the deprecated `aqua.registry_url`,
+  which decide which download an `aqua:` tool resolves to
+- the mirrors `node.mirror_url`, `go.download_mirror`, `pypi.registry_url`,
+  `pipx.registry_url`, `dotnet.registry_url`, `ruby.precompiled_url`,
+  `go.repo` and `conda.channel`
+- `python.pyenv_repo`, `ruby.ruby_build_repo` and `ruby.ruby_install_repo`,
+  git repositories mise clones and runs to build a tool
+
+It also reads each `[plugins]` URL (the repository mise clones for an asdf
+or vfox tool) and the `[env]` variables that point a package manager at
+another index: `GOPROXY`, `GOSUMDB`, `GONOSUMDB`, `PIP_INDEX_URL`,
+`PIP_EXTRA_INDEX_URL`, `UV_INDEX_URL` and `NPM_CONFIG_REGISTRY`.
+
+ISSUE-1023 covers `api_url`, which points the github backend at another
+host and turns off its attestation checks, `url` and
+`platforms.<os-arch>.url`, which download that address instead of a
+release asset, and the pypi/pipx options `registry_url`, `indexes`,
+`pipx_args`, `uvx_args` and the index variables of `install_env`.
+`asset_pattern` is not reported: it picks an asset of the same release. An
+option whose URL matches `authorizedRegistries` passes, for a GitHub
+Enterprise host or an internal download server. A tool on an unauthorized
+backend gets ISSUE-1021 alone.
+
+Not checked yet: the per-platform `url` that `mise.lock` records, which
+`mise install --locked` downloads.
+
+```toml
+# ❌ before: mise.toml
+[settings.url_replacements]
+"https://releases.hashicorp.com/" = "https://mirror.example.com/"   # ISSUE-1022
+
+[tools]
+"github:someone/tool" = "1.2.3"                                     # ISSUE-1021
+"github:my-org/cli" = { version = "2.0.0", api_url = "https://ghe.example.com/api/v3" }  # ISSUE-1023
+```
+
+**Fix.** Install from an authorized backend, drop the redirect or the
+option, or authorize the backend or registry once you have reviewed it.
+`exemptPackages` and `exemptPaths` apply as for the other mise checks. A
+mise file that cannot be read stops the run.
+
+**Config.** Off in `plumber:default`: write the block to turn it on.
+Patterns are globs, matched case-insensitively.
+
+```yaml
+mise:
+  sources:
+    enabled: true
+    authorizedSources: ["core:*", "aqua:*", "github:my-org/*"]
+    authorizedRegistries: ["https://github.com/my-org/aqua-registry*"]
 ```
 
 ---

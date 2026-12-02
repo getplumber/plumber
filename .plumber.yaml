@@ -1297,7 +1297,7 @@ github:
 # the same block applies to a GitHub or a GitLab repository. It drives the
 # mise-en-place control. Remove the block, or set
 # `enabled: false`, and nothing is scanned or reported. A check whose
-# block (lockfile, versions) is absent does not run.
+# block (lockfile, versions, sources) is absent does not run.
 #
 # The files are read from the local checkout. A run without one (a remote
 # --project run) reports the control as not evaluated.
@@ -1352,6 +1352,19 @@ mise:
       - system
       - "sub-*"
       - "prefix:*"
+  # Where tools are fetched from. Off by default: write the block to turn
+  # it on. A tool must come from a backend in authorizedSources (a
+  # shorthand such as `terraform` takes the backend its mise.lock entry
+  # records; with no entry it is reported). Settings that redirect
+  # fetching (url_replacements, aqua registries, mirrors, build repos),
+  # [plugins] URLs and [env] index variables (GOPROXY, PIP_INDEX_URL, ...)
+  # must point at authorizedRegistries, and so must a tool option that
+  # overrides its download location (api_url, url, platforms.<p>.url, pypi
+  # indexes).
+  # sources:
+  #   enabled: true
+  #   authorizedSources: ["core:*", "aqua:*", "github:my-org/*"]
+  #   authorizedRegistries: []
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
   # Repository paths whose mise files are not checked, for example

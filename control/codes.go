@@ -260,6 +260,12 @@ const (
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
 	CodeMiseLocalConfigCommitted ErrorCode = "ISSUE-1019"
+	// ISSUE-1021: A mise tool comes from a backend that is not authorized
+	CodeMiseSourceUnauthorized ErrorCode = "ISSUE-1021"
+	// ISSUE-1022: A mise setting redirects fetching to a registry that is not authorized
+	CodeMiseFetchRedirected ErrorCode = "ISSUE-1022"
+	// ISSUE-1023: A mise tool option overrides its download location
+	CodeMiseDownloadOverridden ErrorCode = "ISSUE-1023"
 )
 
 // Subjects of the mise-en-place codes (ErrorCodeInfo.Subject).
@@ -267,6 +273,7 @@ const (
 	SubjectMiseLockfile = "lockfile"
 	SubjectMisePresence = "presence"
 	SubjectMiseVersions = "versions"
+	SubjectMiseSources  = "sources"
 )
 
 // ErrorCodeInfo provides metadata about an issue code.
@@ -1334,6 +1341,39 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		DocURL:      docsBaseURL + string(CodeMiseVersionUnreadable),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseVersions,
+		Role:        RoleHygiene,
+	},
+	CodeMiseSourceUnauthorized: {
+		Code:        CodeMiseSourceUnauthorized,
+		Severity:    SeverityHigh,
+		Title:       "mise: a tool comes from an unauthorized source",
+		Description: "A tool in a mise config comes from a backend that matches no pattern of `authorizedSources`. The backend decides where mise downloads the tool from and what it verifies: aqua ships checksums and provenance from a curated registry, while `github:`, `ubi:`, `http:` or `npm:` fetch whatever the named owner publishes. A tool written without a backend (`terraform = \"1.9.8\"`) takes the backend recorded in its lock entry. When no lock entry records one, Plumber cannot tell where the tool comes from, so it never passes it: the lockfile check reports the missing entry (ISSUE-1001, ISSUE-1003), and this finding is raised when that check does not run or the config turns lockfiles off.",
+		Remediation: "Use an authorized backend (for example `aqua:` or a core tool), add the backend to `authorizedSources` once you have reviewed it, or list the tool in `exemptPackages`. For a tool written without a backend, run `mise lock` so the lockfile records it.",
+		DocURL:      docsBaseURL + string(CodeMiseSourceUnauthorized),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseSources,
+		Role:        RoleHygiene,
+	},
+	CodeMiseFetchRedirected: {
+		Code:        CodeMiseFetchRedirected,
+		Severity:    SeverityHigh,
+		Title:       "mise: a setting redirects where tools are fetched from",
+		Description: "A mise config points mise at a URL that matches no pattern of `authorizedRegistries`: a `[settings]` entry (`url_replacements`, `aqua.registries` or the deprecated `aqua.registry_url`, a mirror such as `node.mirror_url` or `pypi.registry_url`, or a build repository such as `ruby.ruby_build_repo`), a `[plugins]` URL, or an `[env]` index variable (`GOPROXY`, `PIP_INDEX_URL`, `NPM_CONFIG_REGISTRY`, ...). `url_replacements` rewrites every request mise sends, a custom aqua registry decides which download an `aqua:` tool resolves to, and plugins and build repositories are cloned and run. An authorized backend then no longer says where the bytes come from.",
+		Remediation: "Remove the setting, or add the mirror or registry to `authorizedRegistries` once you operate or trust it.",
+		DocURL:      docsBaseURL + string(CodeMiseFetchRedirected),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseSources,
+		Role:        RoleHygiene,
+	},
+	CodeMiseDownloadOverridden: {
+		Code:        CodeMiseDownloadOverridden,
+		Severity:    SeverityMedium,
+		Title:       "mise: a tool overrides its download location",
+		Description: "A tool on an authorized backend sets an option that changes where it is downloaded from, to a URL outside `authorizedRegistries`: `api_url` (the github backend then talks to another host and turns off its attestation checks), `url` or `platforms.<os-arch>.url` (that address instead of a release asset), or a pypi/pipx index (`registry_url`, `indexes`, `pipx_args`, `uvx_args`, `install_env`). The backend is authorized, but the bytes come from somewhere else.",
+		Remediation: "Remove the option so the backend fetches from its own source, add the host to `authorizedRegistries` if you operate it (a GitHub Enterprise server, an internal mirror), or list the tool in `exemptPackages` once you have reviewed the URL.",
+		DocURL:      docsBaseURL + string(CodeMiseDownloadOverridden),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseSources,
 		Role:        RoleHygiene,
 	},
 }

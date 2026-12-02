@@ -65,6 +65,7 @@ type configFile struct {
 	env      string // "" or the <env> of mise.<env>.toml
 	projDir  string // the project directory the config belongs to
 	isRootFS bool   // the config belongs to the repository root project
+	local    bool   // a *.local.toml file
 }
 
 // Options says what Scan reads and which failures it reports.
@@ -84,6 +85,11 @@ type Options struct {
 	// check reads configs only, so with it alone no lockfile is opened and
 	// an unreadable one does not stop the run.
 	Lockfiles bool
+	// Tracked returns the paths, among those given, that git tracks. A
+	// mise local config (*.local.toml) is personal unless committed, so
+	// one that is not tracked is neither read nor listed. Nil treats every
+	// path as tracked.
+	Tracked func(paths []string) []string
 }
 
 // UnreadableFile is a mise file that exists but could not be read or
@@ -223,15 +229,14 @@ func Scan(root string, opts Options) (*ir.MiseScan, error) {
 			}
 			if cf, ok := classify(rel); ok {
 				configs = append(configs, cf)
-			} else if isLocalConfig(rel) && !exempt.matches(rel) {
+			} else if isLocalConfig(rel) {
 				localConfigs = append(localConfigs, rel)
 			}
 			return nil
 		})
 	}
 	walk(root, "")
-	sort.Strings(localConfigs)
-	scan.LocalConfigs = localConfigs
+	configs, scan.LocalConfigs = keepTrackedLocal(configs, localConfigs, opts.Tracked, exempt)
 
 	monorepoRootLock, layoutKnown := rootLockfileForMonorepo(root, configs)
 	locks := map[string]*lockFile{}
@@ -282,6 +287,8 @@ func Scan(root string, opts Options) (*ir.MiseScan, error) {
 			// A subproject's lockfile depends on the root config's
 			// [monorepo] setting; an unreadable root leaves it unknown.
 			LockfileUnknown: !layoutKnown && !cf.isRootFS,
+			SourceSettings:  sourceSettings(doc),
+			Local:           cf.local,
 		}
 		for _, t := range tools(doc) {
 			if t.Unreadable == "" {
@@ -439,6 +446,46 @@ func matchAny(globs []*glob.Pattern, s string) bool {
 	return false
 }
 
+// keepTrackedLocal drops the local configs git does not track: a
+// personal mise.local.toml on a developer's machine is neither read nor
+// reported. It returns the configs to read and the tracked local configs
+// outside exempt paths, in path order, for ISSUE-1019. localOnly are the
+// local configs classify does not read as configs (mise.<env>.local.toml,
+// config.<env>.local.toml).
+func keepTrackedLocal(configs []configFile, localOnly []string, tracked func([]string) []string, exempt exemptSets) ([]configFile, []string) {
+	candidates := slices.Clone(localOnly)
+	for _, cf := range configs {
+		if cf.local {
+			candidates = append(candidates, cf.rel)
+		}
+	}
+	if len(candidates) == 0 {
+		return configs, nil
+	}
+	keep := map[string]bool{}
+	kept := candidates
+	if tracked != nil {
+		kept = tracked(candidates)
+	}
+	for _, p := range kept {
+		keep[p] = true
+	}
+	out := configs[:0]
+	for _, cf := range configs {
+		if !cf.local || keep[cf.rel] {
+			out = append(out, cf)
+		}
+	}
+	var local []string
+	for _, p := range candidates {
+		if keep[p] && !exempt.matches(p) {
+			local = append(local, p)
+		}
+	}
+	sort.Strings(local)
+	return out, local
+}
+
 // isLocalConfig reports whether rel is a mise local config: a config name
 // with `.local` before `.toml` (mise.local.toml, mise.<env>.local.toml,
 // config.local.toml in a mise directory, conf.d/*.local.toml). mise loads
@@ -453,9 +500,12 @@ func isLocalConfig(rel string) bool {
 	return ok
 }
 
-// classify reports whether rel is a committed mise config, and where its
-// lockfile and project directory are. Local files (*.local.toml) are
-// personal and skipped here; isLocalConfig finds them.
+// classify reports whether rel is a mise config, and where its lockfile
+// and project directory are. A local file (*.local.toml) is meant to be
+// personal, but mise loads it when it is committed: Scan keeps it only
+// when git tracks it (Options.Tracked), lists it in LocalConfigs
+// (ISSUE-1019), and the sources and versions checks judge it; the
+// lockfile check does not.
 func classify(rel string) (configFile, bool) {
 	dir, name := path.Split(rel)
 	dir = strings.TrimSuffix(dir, "/")
@@ -470,32 +520,26 @@ func classify(rel string) (configFile, bool) {
 		if seg != "conf.d" || i == 0 || !isMiseDir(parts[:i]) {
 			continue
 		}
-		if !strings.HasSuffix(name, ".toml") || strings.HasSuffix(name, ".local.toml") {
+		if !strings.HasSuffix(name, ".toml") {
 			return configFile{}, false
 		}
 		lockDir := strings.Join(parts[:i], "/")
 		proj := projectDirOf(parts[:i])
-		return configFile{rel: rel, lockDir: lockDir, projDir: proj, isRootFS: proj == ""}, true
+		return configFile{rel: rel, lockDir: lockDir, projDir: proj, isRootFS: proj == "", local: strings.HasSuffix(name, ".local.toml")}, true
 	}
 
 	if m := miseFileRe.FindStringSubmatch(name); m != nil {
-		if m[1] == "local" {
-			return configFile{}, false
-		}
 		proj := dir
 		if isMiseDir(parts) {
 			proj = projectDirOf(parts)
 		} else if len(parts) > 0 && parts[len(parts)-1] == ".config" {
 			proj = strings.Join(parts[:len(parts)-1], "/")
 		}
-		return configFile{rel: rel, lockDir: dir, env: m[1], projDir: proj, isRootFS: proj == ""}, true
+		return configFile{rel: rel, lockDir: dir, env: m[1], projDir: proj, isRootFS: proj == "", local: m[1] == "local"}, true
 	}
 	if m := configFileRe.FindStringSubmatch(name); m != nil && isMiseDir(parts) {
-		if m[1] == "local" {
-			return configFile{}, false
-		}
 		proj := projectDirOf(parts)
-		return configFile{rel: rel, lockDir: dir, env: m[1], projDir: proj, isRootFS: proj == ""}, true
+		return configFile{rel: rel, lockDir: dir, env: m[1], projDir: proj, isRootFS: proj == "", local: m[1] == "local"}, true
 	}
 	return configFile{}, false
 }
@@ -534,7 +578,7 @@ func projectDirOf(parts []string) string {
 func rootLockfileForMonorepo(root string, configs []configFile) (mono, known bool) {
 	known = true
 	for _, cf := range configs {
-		if !cf.isRootFS {
+		if !cf.isRootFS || cf.local {
 			continue
 		}
 		doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(cf.rel)))
@@ -645,12 +689,231 @@ func tools(doc map[string]any) []ir.MiseTool {
 	var out []ir.MiseTool
 	for _, key := range keys {
 		name := toolKeyOptionsRe.ReplaceAllString(key, "")
-		for _, req := range requests(table[key]) {
-			t := ir.MiseTool{Name: name, Request: req.value, Unreadable: req.unreadable}
-			out = append(out, t)
+		// Each element of an array carries its own options, so a request
+		// gets the options of the table it was written in.
+		items, ok := table[key].([]any)
+		if !ok {
+			items = []any{table[key]}
+		}
+		for _, item := range items {
+			opts := sourceOptions(key, item)
+			for _, req := range requests(item) {
+				t := ir.MiseTool{Name: name, Request: req.value, Unreadable: req.unreadable, SourceOptions: opts}
+				out = append(out, t)
+			}
 		}
 	}
 	return out
+}
+
+// sourceOptionNames are the string tool options that change where mise
+// downloads a tool from: api_url (another GitHub host), url (a URL instead
+// of a release asset), and the pypi/pipx backend's registry_url,
+// pipx_args and uvx_args (which can carry --index-url). asset_pattern is
+// not one: it picks an asset of the same release.
+var sourceOptionNames = []string{"api_url", "pipx_args", "registry_url", "url", "uvx_args"}
+
+// indexEnvVars are the environment variables that point a package
+// manager mise runs (go, pip, uv, npm) at another index, or turn off Go's
+// checksum database. They count in [env] and in a tool's install_env.
+var indexEnvVars = []string{
+	"GONOSUMDB", "GOPROXY", "GOSUMDB",
+	"NPM_CONFIG_REGISTRY",
+	"PIP_EXTRA_INDEX_URL", "PIP_INDEX_URL",
+	"UV_INDEX_URL",
+}
+
+// sourceOptions returns the source options of a tool, from its key
+// ("tool[api_url=...]") and its value (a table, or the tables of an
+// array), sorted by name then value.
+func sourceOptions(key string, v any) []ir.MiseToolOption {
+	var out []ir.MiseToolOption
+	if m := toolKeyOptionsRe.FindString(key); m != "" {
+		for kv := range strings.SplitSeq(strings.Trim(m, "[]"), ",") {
+			k, val, ok := strings.Cut(kv, "=")
+			if k = strings.TrimSpace(k); ok && slices.Contains(sourceOptionNames, k) {
+				out = append(out, ir.MiseToolOption{Name: k, Value: strings.TrimSpace(val)})
+			}
+		}
+	}
+	out = append(out, tableSourceOptions(v)...)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Value < out[j].Value
+	})
+	return out
+}
+
+// tableSourceOptions reads api_url, url and platforms.<os-arch>.url from
+// a tool table. The platform tables come nested
+// (`platforms = { linux-x64 = { url = ... } }`, or the dotted key
+// `platforms.linux-x64.url`) or as a quoted key ("platforms.linux-x64").
+func tableSourceOptions(v any) []ir.MiseToolOption {
+	var out []ir.MiseToolOption
+	switch val := v.(type) {
+	case []any:
+		for _, e := range val {
+			out = append(out, tableSourceOptions(e)...)
+		}
+	case map[string]any:
+		for _, name := range sourceOptionNames {
+			if s, ok := val[name].(string); ok {
+				out = append(out, ir.MiseToolOption{Name: name, Value: s})
+			}
+		}
+		// indexes = [{ name = "x", url = "..." }]: one option per index.
+		if idx, ok := val["indexes"].([]any); ok {
+			for _, e := range idx {
+				if m, ok := e.(map[string]any); ok {
+					if s, ok := m["url"].(string); ok {
+						out = append(out, ir.MiseToolOption{Name: "indexes", Value: s})
+					}
+				}
+			}
+		}
+		if env, ok := val["install_env"].(map[string]any); ok {
+			for _, k := range indexEnvVars {
+				if s, ok := env[k].(string); ok {
+					out = append(out, ir.MiseToolOption{Name: "install_env." + k, Value: s})
+				}
+			}
+		}
+		for k, pv := range val {
+			pm, ok := pv.(map[string]any)
+			if !ok {
+				continue
+			}
+			if k == "platforms" {
+				for p, ppv := range pm {
+					out = append(out, platformURL(p, ppv)...)
+				}
+			}
+			if p, found := strings.CutPrefix(k, "platforms."); found {
+				out = append(out, platformURL(p, pm)...)
+			}
+		}
+	}
+	return out
+}
+
+// platformURL returns the url option of one platform table.
+func platformURL(platform string, v any) []ir.MiseToolOption {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	s, ok := m["url"].(string)
+	if !ok {
+		return nil
+	}
+	return []ir.MiseToolOption{{Name: "platforms." + platform + ".url", Value: s}}
+}
+
+// sourceSettingNames are the [settings] that redirect where mise fetches
+// from. url_replacements is a table whose values are the targets.
+// Some are git repositories mise clones and runs to build a tool
+// (python.pyenv_repo, ruby.ruby_build_repo, ruby.ruby_install_repo).
+var sourceSettingNames = []string{
+	"aqua.registries",
+	"aqua.registry_url",
+	"conda.channel",
+	"dotnet.registry_url",
+	"go.download_mirror",
+	"go.repo",
+	"node.mirror_url",
+	"pipx.registry_url",
+	"pypi.registry_url",
+	"python.pyenv_repo",
+	"ruby.precompiled_url",
+	"ruby.ruby_build_repo",
+	"ruby.ruby_install_repo",
+	"url_replacements",
+}
+
+// sourceSettings returns one entry per URL that the config's redirecting
+// settings, [plugins] (the repositories mise clones for asdf and vfox
+// tools) and [env] index variables point at, sorted by name then value.
+func sourceSettings(doc map[string]any) []ir.MiseSetting {
+	var out []ir.MiseSetting
+	if settings, ok := doc["settings"].(map[string]any); ok {
+		for _, name := range sourceSettingNames {
+			for _, v := range settingValues(settings, name) {
+				for _, s := range settingStrings(v) {
+					out = append(out, ir.MiseSetting{Name: name, Value: s})
+				}
+			}
+		}
+	}
+	if plugins, ok := doc["plugins"].(map[string]any); ok {
+		for name, v := range plugins {
+			if s, ok := v.(string); ok {
+				out = append(out, ir.MiseSetting{Name: "plugins." + name, Value: s})
+			}
+		}
+	}
+	if env, ok := doc["env"].(map[string]any); ok {
+		for _, k := range indexEnvVars {
+			if s, ok := env[k].(string); ok {
+				out = append(out, ir.MiseSetting{Name: "env." + k, Value: s})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Value < out[j].Value
+	})
+	return out
+}
+
+// settingValues returns every value a dotted setting has: nested
+// (`aqua.registries = ...` under [settings] decodes as
+// settings.aqua.registries) and as a quoted key ("aqua.registries"). Both
+// can be written in one file, so both are kept.
+func settingValues(settings map[string]any, name string) []any {
+	var out []any
+	if v, ok := settings[name]; ok {
+		out = append(out, v)
+	}
+	var cur any = settings
+	for part := range strings.SplitSeq(name, ".") {
+		m, ok := cur.(map[string]any)
+		if !ok {
+			return out
+		}
+		if cur, ok = m[part]; !ok {
+			return out
+		}
+	}
+	if !strings.Contains(name, ".") {
+		return out // the nested walk found the same top-level key
+	}
+	return append(out, cur)
+}
+
+// settingStrings returns the URLs of a setting value: a string, an array
+// of strings, or a table (url_replacements) whose values are the targets.
+func settingStrings(v any) []string {
+	switch val := v.(type) {
+	case string:
+		return []string{val}
+	case []any:
+		var out []string
+		for _, e := range val {
+			out = append(out, settingStrings(e)...)
+		}
+		return out
+	case map[string]any:
+		var out []string
+		for _, e := range val {
+			out = append(out, settingStrings(e)...)
+		}
+		return out
+	}
+	return nil
 }
 
 type request struct {
@@ -703,18 +966,31 @@ type lockEntry struct {
 }
 
 // match returns the entry of tool name whose specifiers contain req.
+// mise writes one entry per platform when a tool's options differ by
+// platform (a `platforms.<os-arch>.url`), each with the same specifiers,
+// so the platforms of every matching entry are merged into the first.
 // Format 0 has no specifiers, so nothing matches.
 func (l *lockFile) match(name, req string) *ir.MiseLockEntry {
 	if l == nil || !l.present {
 		return nil
 	}
+	var out *ir.MiseLockEntry
 	for _, e := range l.entries[name] {
-		if slices.Contains(e.specifiers, req) {
-			entry := e.entry
-			return &entry
+		if !slices.Contains(e.specifiers, req) {
+			continue
 		}
+		if out == nil {
+			entry := e.entry
+			entry.Platforms = slices.Clone(e.entry.Platforms)
+			out = &entry
+			continue
+		}
+		out.Platforms = append(out.Platforms, e.entry.Platforms...)
 	}
-	return nil
+	if out != nil {
+		sort.SliceStable(out.Platforms, func(i, j int) bool { return out.Platforms[i].Platform < out.Platforms[j].Platform })
+	}
+	return out
 }
 
 func readLock(root, rel string, unreadable unreadableSet) *lockFile {

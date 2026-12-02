@@ -74,6 +74,7 @@ func TestScanPackageManagers(t *testing.T) {
 	}{
 		{name: "a lockfile check scans the checkout", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "a versions check alone scans the checkout", mise: &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{}}, root: t.TempDir(), wantScan: true},
+		{name: "a sources check alone scans the checkout", mise: &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "no checkout: no scan", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: ""},
 		{name: "a missing mise block: no scan", mise: nil, root: t.TempDir()},
 		{name: "a disabled mise block: no scan", mise: &configuration.MiseConfig{Enabled: &off, Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir()},
@@ -285,6 +286,30 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 				"versions":       map[string]any{"forbiddenVersions": []string{}},
+			}},
+		},
+		{
+			name: "sources block",
+			cfg: &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{
+				AuthorizedSources: []string{"core:*", "aqua:*"},
+			}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"sources": map[string]any{
+					"authorizedSources":    []string{"core:*", "aqua:*"},
+					"authorizedRegistries": []string{},
+				},
+			}},
+		},
+		{
+			name: "a disabled sources block leaves the check out",
+			cfg:  &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{Enabled: &off}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 			}},
 		},
 		{

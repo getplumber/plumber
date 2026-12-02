@@ -283,6 +283,15 @@ var declarations = map[string][]string{
 	"ISSUE-1018": {"file", "package", "platform"},
 	// Committed local config: one per file.
 	"ISSUE-1019": {"file"},
+	// Tool from an unauthorized source: keyed on the tool. No source: a
+	// shorthand whose lock entry changes backend is the same finding.
+	"ISSUE-1021": {"file", "package"},
+	// Redirecting setting: keyed on the setting and the URL it points at
+	// (aqua.registries holds several).
+	"ISSUE-1022": {"file", "setting", "value"},
+	// Download override: keyed on the tool, the option and its URL (two
+	// requests of one tool can set the same option to different URLs).
+	"ISSUE-1023": {"file", "package", "option", "value"},
 }
 
 // Declared returns the identity field names declared for code, and whether

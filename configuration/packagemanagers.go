@@ -30,6 +30,11 @@ type MiseConfig struct {
 	// ("latest", "lts", "nightly", ...). An absent block does not run.
 	Versions *MiseVersionsCheckConfig `yaml:"versions,omitempty"`
 
+	// Sources checks where tools are fetched from: their backend, the
+	// settings that redirect fetching, and the tool options that change
+	// the download location. An absent block does not run.
+	Sources *MiseSourcesCheckConfig `yaml:"sources,omitempty"`
+
 	// ExemptPackages lists tool keys exempted from every mise check
 	// (globs allowed, e.g. "aqua:my-org/*").
 	ExemptPackages []string `yaml:"exemptPackages,omitempty"`
@@ -42,7 +47,7 @@ type MiseConfig struct {
 
 // UnmarshalYAML rejects unknown mise keys.
 func (c *MiseConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "versions", "exemptPackages", "exemptPaths"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "versions", "sources", "exemptPackages", "exemptPaths"); err != nil {
 		return err
 	}
 	type plain MiseConfig
@@ -58,7 +63,7 @@ func (c *MiseConfig) IsEnabled() bool {
 // AnyCheckEnabled reports whether at least one mise check is on: a check
 // block, or `required`. An enabled mise block with none asserts nothing.
 func (c *MiseConfig) AnyCheckEnabled() bool {
-	return c != nil && (c.Required || c.LockfileCheckEnabled() || c.VersionsCheckEnabled())
+	return c != nil && (c.Required || c.LockfileCheckEnabled() || c.VersionsCheckEnabled() || c.SourcesCheckEnabled())
 }
 
 // LockfileCheckEnabled reports whether the lockfile check runs: its block
@@ -71,6 +76,12 @@ func (c *MiseConfig) LockfileCheckEnabled() bool {
 // is present and does not say enabled: false.
 func (c *MiseConfig) VersionsCheckEnabled() bool {
 	return c != nil && c.Versions != nil && (c.Versions.Enabled == nil || *c.Versions.Enabled)
+}
+
+// SourcesCheckEnabled reports whether the sources check runs: its block
+// is present and does not say enabled: false.
+func (c *MiseConfig) SourcesCheckEnabled() bool {
+	return c != nil && c.Sources != nil && (c.Sources.Enabled == nil || *c.Sources.Enabled)
 }
 
 // MiseLockfileCheckConfig configures the mise lockfile check.
@@ -146,12 +157,47 @@ func (c *MiseVersionsCheckConfig) UnmarshalYAML(unmarshal func(any) error) error
 	if err := unmarshal((*plain)(c)); err != nil {
 		return err
 	}
-	// The Rego rule matches with glob.match, which fails on a bad pattern
-	// and then matches nothing: the check would pass every request.
-	// Compile each pattern the same way (no separator) to reject it here.
-	for _, p := range c.ForbiddenVersions {
+	return validateGlobs("mise.versions.forbiddenVersions", c.ForbiddenVersions)
+}
+
+// MiseSourcesCheckConfig configures the mise sources check.
+type MiseSourcesCheckConfig struct {
+	// Enabled turns the check off when false. A present block is enabled.
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	// AuthorizedSources lists the backends tools may come from, globs
+	// allowed (e.g. "core:*", "aqua:*", "github:my-org/*").
+	AuthorizedSources []string `yaml:"authorizedSources,omitempty"`
+
+	// AuthorizedRegistries lists the URLs the redirecting settings
+	// (url_replacements targets, aqua registries, mirrors) may point at,
+	// globs allowed.
+	AuthorizedRegistries []string `yaml:"authorizedRegistries,omitempty"`
+}
+
+// UnmarshalYAML rejects unknown sources check keys and invalid globs.
+func (c *MiseSourcesCheckConfig) UnmarshalYAML(unmarshal func(any) error) error {
+	if err := rejectUnknownKeys(unmarshal, "mise.sources", "enabled", "authorizedSources", "authorizedRegistries"); err != nil {
+		return err
+	}
+	type plain MiseSourcesCheckConfig
+	if err := unmarshal((*plain)(c)); err != nil {
+		return err
+	}
+	if err := validateGlobs("mise.sources.authorizedSources", c.AuthorizedSources); err != nil {
+		return err
+	}
+	return validateGlobs("mise.sources.authorizedRegistries", c.AuthorizedRegistries)
+}
+
+// validateGlobs rejects a pattern the Rego rules cannot match. They use
+// glob.match, which fails on a bad pattern and then matches nothing, so a
+// typo would silently change what the check passes. Each pattern is
+// compiled the same way (no separator).
+func validateGlobs(where string, patterns []string) error {
+	for _, p := range patterns {
 		if _, err := glob.Compile(p); err != nil {
-			return fmt.Errorf("invalid pattern %q in mise.versions.forbiddenVersions: %w", p, err)
+			return fmt.Errorf("invalid pattern %q in %s: %w", p, where, err)
 		}
 	}
 	return nil

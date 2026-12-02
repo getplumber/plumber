@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -778,4 +779,50 @@ func containsString(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+func TestPinAbsentMiseChecks(t *testing.T) {
+	on := &configuration.MiseConfig{
+		Lockfile: &configuration.MiseLockfileCheckConfig{},
+		Versions: &configuration.MiseVersionsCheckConfig{},
+		Sources:  &configuration.MiseSourcesCheckConfig{},
+	}
+	off := map[interface{}]interface{}{"enabled": false}
+	cases := []struct {
+		name string
+		src  map[interface{}]interface{}
+		base *configuration.MiseConfig
+		want map[interface{}]interface{}
+	}{
+		{
+			name: "every check the source leaves out is pinned off when the base enables it",
+			src:  map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}},
+			base: on,
+			want: map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}, "lockfile": off, "versions": off, "sources": off},
+		},
+		{
+			name: "a check the source writes is kept as written",
+			src:  map[interface{}]interface{}{"sources": map[interface{}]interface{}{"authorizedSources": []interface{}{"aqua:*"}}},
+			base: on,
+			want: map[interface{}]interface{}{
+				"sources":  map[interface{}]interface{}{"authorizedSources": []interface{}{"aqua:*"}},
+				"lockfile": off,
+				"versions": off,
+			},
+		},
+		{
+			name: "nothing is pinned when the base enables no check",
+			src:  map[interface{}]interface{}{},
+			base: &configuration.MiseConfig{},
+			want: map[interface{}]interface{}{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := pinAbsentMiseChecks(tc.src, tc.base)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %#v\nwant %#v", got, tc.want)
+			}
+		})
+	}
 }

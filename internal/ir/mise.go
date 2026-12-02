@@ -42,6 +42,31 @@ type MiseConfig struct {
 	LockfileUnknown bool `json:"lockfileUnknown,omitempty"`
 	// Tools lists the tool requests of the config's [tools] table.
 	Tools []MiseTool `json:"tools,omitempty"`
+	// SourceSettings lists the [settings] that redirect where mise fetches
+	// from (url_replacements targets, aqua registries, mirrors), one entry
+	// per URL, sorted.
+	SourceSettings []MiseSetting `json:"sourceSettings,omitempty"`
+	// Local is true for a *.local.toml file. mise loads it when it is
+	// committed, so the sources and versions checks judge it; the
+	// lockfile check does not, since it is meant to be personal.
+	Local bool `json:"local,omitempty"`
+}
+
+// MiseSetting is one value of a mise setting.
+type MiseSetting struct {
+	// Name is the setting's dotted name ("aqua.registries"),
+	// "plugins.<name>" for a [plugins] entry, "env.<VAR>" for an [env]
+	// index variable.
+	Name string `json:"name"`
+	// Value is one URL or path the setting points at.
+	Value string `json:"value"`
+}
+
+// MiseToolOption is one tool option that changes where mise downloads the
+// tool from (api_url, url, platforms.<os-arch>.url).
+type MiseToolOption struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // MiseLockfile is the lockfile a config pairs with.
@@ -73,6 +98,9 @@ type MiseTool struct {
 	// none does, the lockfile is missing, or its format (0) has no
 	// specifiers.
 	Locked *MiseLockEntry `json:"locked,omitempty"`
+	// SourceOptions lists the options of the tool's key or table that
+	// change where it is downloaded from, sorted by name.
+	SourceOptions []MiseToolOption `json:"sourceOptions,omitempty"`
 }
 
 // MiseLockEntry is one [[tools.<name>]] entry of a mise.lock.
