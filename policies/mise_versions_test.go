@@ -49,7 +49,7 @@ func miseVersionsCfg(forbidden []string, exempt ...string) map[string]any {
 func miseVersionKeys(findings []opaengine.Finding) []string {
 	out := []string{}
 	for _, f := range findings {
-		if f.Code != "ISSUE-1011" {
+		if f.Code != "ISSUE-1011" && f.Code != "ISSUE-1012" {
 			continue
 		}
 		key := f.Code + " " + f.File
@@ -114,12 +114,12 @@ func TestIssue1011_MiseVersions(t *testing.T) {
 			want: []string{"ISSUE-1011 mise.toml python latest", "ISSUE-1011 mise.toml python system"},
 		},
 		{
-			name: "a template request fails closed",
+			name: "a template request fails closed with ISSUE-1012",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
 				Name: "go", Request: "{{ env.GO_VERSION }}", Unreadable: "the version is a template",
 			})}},
 			cfg:  miseVersionsCfg(defaultForbiddenVersions),
-			want: []string{"ISSUE-1011 mise.toml go {{ env.GO_VERSION }}"},
+			want: []string{"ISSUE-1012 mise.toml go {{ env.GO_VERSION }}"},
 		},
 		{
 			name: "exemptPackages skips a tool",
@@ -147,13 +147,13 @@ func TestIssue1011_MiseVersions(t *testing.T) {
 			want: []string{"ISSUE-1011 mise.toml node latest"},
 		},
 		{
-			name: "an empty list passes every readable request but still fails closed",
+			name: "an empty list passes every readable request but still fails closed with ISSUE-1012",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
 				tool("node", "latest"),
 				ir.MiseTool{Name: "go", Request: "{{ env.X }}", Unreadable: "the version is a template"},
 			)}},
 			cfg:  miseVersionsCfg([]string{}),
-			want: []string{"ISSUE-1011 mise.toml go {{ env.X }}"},
+			want: []string{"ISSUE-1012 mise.toml go {{ env.X }}"},
 		},
 		{
 			name: "the versions check abstains when its block is absent",

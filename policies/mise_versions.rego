@@ -62,15 +62,17 @@ deny contains finding if {
 	}
 }
 
-# ISSUE-1011, fail closed: a request Plumber cannot read statically.
+# ISSUE-1012, fail closed: a request Plumber cannot read statically (a
+# template, an empty or unquoted version). It cannot be checked against
+# forbiddenVersions, so it is reported, never passed.
 deny contains finding if {
 	_check
 	some [cfg, tool] in _requests
 	tool.unreadable
 	finding := {
-		"code":     "ISSUE-1011",
+		"code":     "ISSUE-1012",
 		"severity": "high",
-		"message":  sprintf("Tool `%s` = `%s` in `%s` cannot be checked against the forbidden versions because %s", [tool.name, tool.request, cfg.path, tool.unreadable]),
+		"message":  sprintf("Tool `%s` = `%s` in `%s` cannot be read statically because %s", [tool.name, tool.request, cfg.path, tool.unreadable]),
 		"file":     cfg.path,
 		"package":  tool.name,
 		"request":  tool.request,

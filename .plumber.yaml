@@ -1333,8 +1333,8 @@ mise:
   # No tool request in a mise config uses a forbidden version (globs).
   # The request as written is what people review: with `latest`, the
   # lockfile pins a version, but `mise lock --bump` or `mise upgrade` moves
-  # it with no change in mise.toml. A request Plumber cannot read
-  # statically (a template) is reported too. A bare major such as "24" is
+  # it with no change in mise.toml (ISSUE-1011). A request Plumber cannot
+  # read statically (a template) is ISSUE-1012. A bare major such as "24" is
   # not caught by this list. "ref:*" is left out: a ref pinned to a commit
   # SHA cannot move. Add it to forbid every git ref.
   versions:

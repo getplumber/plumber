@@ -104,7 +104,8 @@ reading the upstream docs.
 | [ISSUE-1008](#issue-10xx--mise-en-place) | `mise-lockfile-outdated-format` | low |
 | [ISSUE-1009](#issue-10xx--mise-en-place) | `mise-tool-versions-unlocked` | medium |
 | [ISSUE-1010](#issue-10xx--mise-en-place) | `mise-missing` | medium |
-| [ISSUE-1011](#issue-1011--mise-version-forbidden) | `mise-version-forbidden` | high |
+| [ISSUE-1011](#issue-1011-and-issue-1012--mise-versions) | `mise-version-forbidden` | high |
+| [ISSUE-1012](#issue-1011-and-issue-1012--mise-versions) | `mise-version-unreadable` | high |
 | [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
 | [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
 
@@ -232,7 +233,7 @@ mise:
 
 ---
 
-## ISSUE-1011 — `mise-version-forbidden`
+## ISSUE-1011 and ISSUE-1012 — `mise-versions`
 
 **Severity:** `high` • **Control:** `mise-en-place`, configured by the top-level `mise.versions` block
 
@@ -242,9 +243,15 @@ people review it. With `latest`, the lockfile still pins a version, but
 the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves
 it with no change in `mise.toml`, so nobody reviews the new version.
 
+| Code | Finding | Severity |
+| :--- | :--- | :--- |
+| ISSUE-1011 | A tool request matches a pattern of `forbiddenVersions` | high |
+| ISSUE-1012 | A tool request cannot be read statically: a `{{ ... }}` template, an empty or unquoted version | high |
+
 The check covers the same configs as the lockfile check, with or without
-a lockfile. It fails closed: a request Plumber cannot read statically (a
-`{{ ... }}` template, an empty or unquoted version) is reported too. A mise
+a lockfile. It fails closed: a request Plumber cannot read statically
+can't be checked against `forbiddenVersions`, so it is ISSUE-1012, never
+passed. A mise
 config that cannot be parsed stops the run, as for the lockfile check. The
 versions check alone reads no lockfile and no `.tool-versions`, so an
 unreadable one does not stop it.

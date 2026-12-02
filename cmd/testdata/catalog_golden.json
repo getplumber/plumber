@@ -1210,6 +1210,7 @@
         "ISSUE-1009",
         "ISSUE-1010",
         "ISSUE-1011",
+        "ISSUE-1012",
         "ISSUE-1018",
         "ISSUE-1019"
       ],
@@ -1225,6 +1226,7 @@
         "ISSUE-1009": "hygiene",
         "ISSUE-1010": "hygiene",
         "ISSUE-1011": "hygiene",
+        "ISSUE-1012": "hygiene",
         "ISSUE-1018": "hygiene",
         "ISSUE-1019": "hygiene"
       },
@@ -2616,9 +2618,19 @@
       "code": "ISSUE-1011",
       "severity": "high",
       "title": "mise: a tool uses a forbidden version",
-      "description": "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it. The same finding is raised when Plumber cannot read the request statically (a template value): it cannot prove the version is allowed, so it does not pass it.",
-      "remediation": "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+      "description": "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it.",
+      "remediation": "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files, or list the tool in `exemptPackages` if the exception is intentional.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1011",
+      "controlName": "mise-en-place",
+      "subject": "versions"
+    },
+    {
+      "code": "ISSUE-1012",
+      "severity": "high",
+      "title": "mise: a tool version cannot be read statically",
+      "description": "A tool request in a mise config is a template (`{{ env.NODE_VERSION }}`), is empty, or is not a quoted string (`node = 24`, which mise rejects). Plumber reads files and never runs mise, so it cannot tell which version is requested or check it against `forbiddenVersions`: it reports the request instead of passing it.",
+      "remediation": "Write the version as a quoted literal (`node = \"24.11.1\"`), run `mise lock`, and commit both files. List the tool in `exemptPackages` if the version has to come from the environment.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1012",
       "controlName": "mise-en-place",
       "subject": "versions"
     },

@@ -130,6 +130,7 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// No mise config: a repository-wide singleton.
 	"ISSUE-1010": {},
 	"ISSUE-1011": {"file", "package", "request"},
+	"ISSUE-1012": {"file", "package", "request"},
 	// Locked without download data: the platform only when there is one.
 	"ISSUE-1018": {"file", "package"},
 	"ISSUE-1019": {"file"},

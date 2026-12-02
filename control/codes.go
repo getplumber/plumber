@@ -254,6 +254,8 @@ const (
 	CodeMiseMissing ErrorCode = "ISSUE-1010"
 	// ISSUE-1011: A mise tool request uses a forbidden version (latest, lts, nightly, ...)
 	CodeMiseVersionForbidden ErrorCode = "ISSUE-1011"
+	// ISSUE-1012: A mise tool request cannot be read statically (template, empty or unquoted version)
+	CodeMiseVersionUnreadable ErrorCode = "ISSUE-1012"
 	// ISSUE-1018: A tool is locked in mise.lock without a download URL or checksum
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
@@ -1316,9 +1318,20 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		Code:        CodeMiseVersionForbidden,
 		Severity:    SeverityHigh,
 		Title:       "mise: a tool uses a forbidden version",
-		Description: "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it. The same finding is raised when Plumber cannot read the request statically (a template value): it cannot prove the version is allowed, so it does not pass it.",
-		Remediation: "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+		Description: "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it.",
+		Remediation: "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files, or list the tool in `exemptPackages` if the exception is intentional.",
 		DocURL:      docsBaseURL + string(CodeMiseVersionForbidden),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseVersions,
+		Role:        RoleHygiene,
+	},
+	CodeMiseVersionUnreadable: {
+		Code:        CodeMiseVersionUnreadable,
+		Severity:    SeverityHigh,
+		Title:       "mise: a tool version cannot be read statically",
+		Description: "A tool request in a mise config is a template (`{{ env.NODE_VERSION }}`), is empty, or is not a quoted string (`node = 24`, which mise rejects). Plumber reads files and never runs mise, so it cannot tell which version is requested or check it against `forbiddenVersions`: it reports the request instead of passing it.",
+		Remediation: "Write the version as a quoted literal (`node = \"24.11.1\"`), run `mise lock`, and commit both files. List the tool in `exemptPackages` if the version has to come from the environment.",
+		DocURL:      docsBaseURL + string(CodeMiseVersionUnreadable),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseVersions,
 		Role:        RoleHygiene,
