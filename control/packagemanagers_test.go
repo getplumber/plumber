@@ -1,12 +1,17 @@
 package control
 
 import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/getplumber/plumber/configuration"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/packagemanager/mise"
 )
 
 func TestMarkPackageManagersGap(t *testing.T) {
@@ -21,9 +26,9 @@ func TestMarkPackageManagersGap(t *testing.T) {
 		wantKept   int
 	}{
 		{name: "no checkout: not evaluated", mise: withLockfile, scan: nil, wantReason: ReasonLaneNotCollected},
-		{name: "an unreadable file fails closed with ISSUE-1009: evaluated, findings kept", mise: withLockfile, scan: &ir.MiseScan{UnreadableFiles: []string{"mise.toml"}}, wantKept: 1},
 		{name: "a complete scan keeps its findings", mise: withLockfile, scan: &ir.MiseScan{}, wantKept: 1},
 		{name: "no check block: config required", mise: &configuration.MiseConfig{Enabled: &on}, wantReason: ReasonConfigRequired},
+		{name: "required alone is a check", mise: &configuration.MiseConfig{Required: true}, scan: &ir.MiseScan{}, wantKept: 1},
 		{name: "a missing mise block is left alone", mise: nil, wantKept: 1},
 		{name: "a disabled mise block is left alone", mise: &configuration.MiseConfig{Enabled: &off, Lockfile: &configuration.MiseLockfileCheckConfig{}}, wantKept: 1},
 	}
@@ -34,7 +39,7 @@ func TestMarkPackageManagersGap(t *testing.T) {
 				Findings: []opaengine.Finding{finding},
 			}
 			markPackageManagersGap(r, &configuration.PlumberConfig{Mise: tc.mise})
-			reason, _ := r.NotEvaluableReason(controlPackageManagersMustBeCompliant)
+			reason, _ := r.NotEvaluableReason(controlMiseEnPlace)
 			if reason != tc.wantReason {
 				t.Errorf("reason = %q, want %q", reason, tc.wantReason)
 			}
@@ -52,19 +57,124 @@ func TestScanPackageManagers(t *testing.T) {
 		mise     *configuration.MiseConfig
 		root     string
 		wantScan bool
+		// files are written under root before the scan.
+		files map[string]string
+		// wantErr lists the files the *mise.ReadError names.
+		wantErr []string
+		// controls and skip are --controls and --skip-controls.
+		controls []string
+		skip     []string
+		// policies are the platform policies the run collects for.
+		policies []*configuration.PlumberConfig
 	}{
 		{name: "a lockfile check scans the checkout", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "no checkout: no scan", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: ""},
 		{name: "a missing mise block: no scan", mise: nil, root: t.TempDir()},
 		{name: "a disabled mise block: no scan", mise: &configuration.MiseConfig{Enabled: &off, Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir()},
 		{name: "no check block: no scan", mise: &configuration.MiseConfig{}, root: t.TempDir()},
+		{name: "required alone scans the checkout", mise: &configuration.MiseConfig{Required: true}, root: t.TempDir(), wantScan: true},
+		{
+			name:    "an unreadable mise file stops the run",
+			mise:    &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
+			root:    t.TempDir(),
+			files:   map[string]string{"mise.toml": "[tools", "svc/mise.toml": "[tools"},
+			wantErr: []string{"mise.toml", "svc/mise.toml"},
+		},
+		{
+			name:     "a platform policy that turns mise on scans the checkout when the run's own config does not",
+			mise:     nil,
+			root:     t.TempDir(),
+			policies: []*configuration.PlumberConfig{{}, {Mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}}},
+			files:    map[string]string{"mise.toml": "[tools]\n", ".tool-versions": "node 24\n"},
+			wantScan: true,
+		},
+		{
+			name:     "no platform policy turns mise on: no scan",
+			mise:     &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
+			root:     t.TempDir(),
+			policies: []*configuration.PlumberConfig{{}, {}},
+		},
+		{
+			name: "a broken file only one policy exempts stops the run",
+			root: t.TempDir(),
+			policies: []*configuration.PlumberConfig{
+				{Mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}, ExemptPaths: []string{"examples/**"}}},
+				{Mise: &configuration.MiseConfig{Required: true}},
+			},
+			files:   map[string]string{"examples/mise.toml": "[tools"},
+			wantErr: []string{"examples/mise.toml"},
+		},
+		{
+			name:  "--skip-controls mise-en-place reads nothing, so a broken file does not stop the run",
+			mise:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
+			root:  t.TempDir(),
+			files: map[string]string{"mise.toml": "[tools"},
+			skip:  []string{controlMiseEnPlace},
+		},
+		{
+			name:     "--controls without mise-en-place reads nothing",
+			mise:     &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
+			root:     t.TempDir(),
+			files:    map[string]string{"mise.toml": "[tools"},
+			controls: []string{"branchMustBeProtected"},
+		},
+		{
+			name:     "--controls with mise-en-place scans the checkout",
+			mise:     &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
+			root:     t.TempDir(),
+			controls: []string{controlMiseEnPlace},
+			wantScan: true,
+		},
+		{
+			name:     "an unreadable mise file under exemptPaths does not stop the run",
+			mise:     &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}, ExemptPaths: []string{"examples/**"}},
+			root:     t.TempDir(),
+			files:    map[string]string{"examples/mise.toml": "[tools"},
+			wantScan: true,
+		},
+		{
+			name:     ".tool-versions is not read without the lockfile check",
+			mise:     &configuration.MiseConfig{Required: true},
+			root:     t.TempDir(),
+			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", ".tool-versions": "node 24\n"},
+			wantScan: true,
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			for rel, content := range tc.files {
+				path := filepath.Join(tc.root, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			p := &ir.NormalizedPipeline{}
-			scanPackageManagers(p, tc.root, &configuration.PlumberConfig{Mise: tc.mise})
+			err := scanPackageManagers(p, &configuration.Configuration{
+				GitRepoRoot:        tc.root,
+				PlumberConfig:      &configuration.PlumberConfig{Mise: tc.mise},
+				CollectionConfigs:  tc.policies,
+				ControlsFilter:     tc.controls,
+				SkipControlsFilter: tc.skip,
+			})
+			var gotErr []string
+			if readErr, ok := errors.AsType[*mise.ReadError](err); ok {
+				for _, f := range readErr.Files {
+					gotErr = append(gotErr, f.Path)
+				}
+			} else if err != nil {
+				t.Fatalf("error = %v, want a *mise.ReadError or nil", err)
+			}
+			if !reflect.DeepEqual(gotErr, tc.wantErr) {
+				t.Errorf("unreadable files = %v, want %v", gotErr, tc.wantErr)
+			}
 			if got := p.Mise != nil; got != tc.wantScan {
 				t.Errorf("scanned = %v, want %v", got, tc.wantScan)
+			}
+			if p.Mise != nil && len(p.Mise.ToolVersions) > 0 && tc.policies == nil && !tc.mise.LockfileCheckEnabled() {
+				t.Errorf("ToolVersions = %v, want none without the lockfile check", p.Mise.ToolVersions)
 			}
 		})
 	}
@@ -83,7 +193,12 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 		{
 			name: "no lockfile block leaves the check out",
 			cfg:  &configuration.MiseConfig{ExemptPackages: []string{"node"}, ExemptPaths: []string{"examples/**"}},
-			want: map[string]any{"mise": map[string]any{"exemptPackages": []string{"node"}, "exemptPaths": []string{"examples/**"}}},
+			want: map[string]any{"mise": map[string]any{"required": false, "exemptPackages": []string{"node"}, "exemptPaths": []string{"examples/**"}}},
+		},
+		{
+			name: "required is passed on",
+			cfg:  &configuration.MiseConfig{Required: true},
+			want: map[string]any{"mise": map[string]any{"required": true, "exemptPackages": []string{}, "exemptPaths": []string{}}},
 		},
 		{
 			name: "lockfile block",
@@ -91,11 +206,13 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 				RequireChecksums: &on, RequiredPlatforms: []string{"linux-x64"}, MinimumLockfileVersion: &minimum,
 			}},
 			want: map[string]any{"mise": map[string]any{
+				"required":       false,
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":       true,
 					"requireProvenance":      []string{},
+					"trustedProvenance":      []string{"slsa", "github-attestations", "cosign", "minisign"},
 					"requiredPlatforms":      []string{"linux-x64"},
 					"minimumLockfileVersion": 3,
 				},
@@ -105,11 +222,13 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			name: "an empty lockfile block requires checksums",
 			cfg:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
 			want: map[string]any{"mise": map[string]any{
+				"required":       false,
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":  true,
 					"requireProvenance": []string{},
+					"trustedProvenance": []string{"slsa", "github-attestations", "cosign", "minisign"},
 					"requiredPlatforms": []string{},
 				},
 			}},
@@ -118,11 +237,13 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			name: "requireChecksums false turns it off",
 			cfg:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{RequireChecksums: &off}},
 			want: map[string]any{"mise": map[string]any{
+				"required":       false,
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 				"lockfile": map[string]any{
 					"requireChecksums":  false,
 					"requireProvenance": []string{},
+					"trustedProvenance": []string{"slsa", "github-attestations", "cosign", "minisign"},
 					"requiredPlatforms": []string{},
 				},
 			}},
@@ -151,8 +272,8 @@ func TestSkipFilterWithMise(t *testing.T) {
 		mise *configuration.MiseConfig
 		want []string
 	}{
-		{name: "a missing mise block skips the control", mise: nil, want: []string{"x", controlPackageManagersMustBeCompliant}},
-		{name: "a disabled mise block skips the control", mise: &configuration.MiseConfig{Enabled: &off}, want: []string{"x", controlPackageManagersMustBeCompliant}},
+		{name: "a missing mise block skips the control", mise: nil, want: []string{"x", controlMiseEnPlace}},
+		{name: "a disabled mise block skips the control", mise: &configuration.MiseConfig{Enabled: &off}, want: []string{"x", controlMiseEnPlace}},
 		{name: "an enabled mise block keeps the filter", mise: &configuration.MiseConfig{}, want: []string{"x"}},
 	}
 	for _, tc := range cases {
@@ -194,8 +315,56 @@ func TestRunControls(t *testing.T) {
 				t.Errorf("the provider controls must come first, unchanged")
 			}
 			last := got[len(got)-1]
-			if last.ControlName != controlPackageManagersMustBeCompliant || last.Skipped != tc.wantSkipped {
-				t.Errorf("last entry = %+v, want %s with Skipped=%v", last, controlPackageManagersMustBeCompliant, tc.wantSkipped)
+			if last.ControlName != controlMiseEnPlace || last.Skipped != tc.wantSkipped {
+				t.Errorf("last entry = %+v, want %s with Skipped=%v", last, controlMiseEnPlace, tc.wantSkipped)
+			}
+		})
+	}
+}
+
+func TestTrackedFiles(t *testing.T) {
+	cases := []struct {
+		name  string
+		git   bool
+		paths []string
+		want  []string
+	}{
+		{
+			name:  "only the files git tracks are kept",
+			git:   true,
+			paths: []string{"mise.local.toml", "svc/mise.local.toml"},
+			want:  []string{"mise.local.toml"},
+		},
+		{
+			name:  "outside a git repository every file is kept",
+			paths: []string{"mise.local.toml", "svc/mise.local.toml"},
+			want:  []string{"mise.local.toml", "svc/mise.local.toml"},
+		},
+		{name: "no file, no git call", git: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, rel := range []string{"mise.local.toml", "svc/mise.local.toml"} {
+				p := filepath.Join(root, filepath.FromSlash(rel))
+				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte("[tools]\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.git {
+				for _, args := range [][]string{{"init", "-q"}, {"add", "mise.local.toml"}} {
+					cmd := exec.Command("git", args...)
+					cmd.Dir = root
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v %s", args, err, out)
+					}
+				}
+			}
+			if got := trackedFiles(root, tc.paths); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("trackedFiles = %v, want %v", got, tc.want)
 			}
 		})
 	}

@@ -9,12 +9,16 @@ import (
 
 // MiseConfig is the top-level `mise:` block of .plumber.yaml. It does not
 // depend on the provider: the same block applies whether the repository
-// is on GitHub or GitLab. It drives the packageManagersMustBeCompliant
-// control. A missing block, or `enabled: false`, turns it off: nothing is
-// scanned and nothing is reported.
+// is on GitHub or GitLab. It drives the mise-en-place control. A missing
+// block, or `enabled: false`, turns it off: nothing is scanned and
+// nothing is reported.
 type MiseConfig struct {
 	// Enabled turns mise checks off when false. A present block is enabled.
 	Enabled *bool `yaml:"enabled,omitempty"`
+
+	// Required reports a repository with no mise config (ISSUE-1010).
+	// A .tool-versions file alone does not count: it is asdf's file.
+	Required bool `yaml:"required,omitempty"`
 
 	// Lockfile checks that every mise config has a committed, up to date
 	// lockfile with checksums. An absent block does not run.
@@ -32,7 +36,7 @@ type MiseConfig struct {
 
 // UnmarshalYAML rejects unknown mise keys.
 func (c *MiseConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "lockfile", "exemptPackages", "exemptPaths"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "exemptPackages", "exemptPaths"); err != nil {
 		return err
 	}
 	type plain MiseConfig
@@ -45,10 +49,10 @@ func (c *MiseConfig) IsEnabled() bool {
 	return c != nil && (c.Enabled == nil || *c.Enabled)
 }
 
-// AnyCheckEnabled reports whether at least one mise check block is on.
-// An enabled mise block with no check on asserts nothing.
+// AnyCheckEnabled reports whether at least one mise check is on: a check
+// block, or `required`. An enabled mise block with none asserts nothing.
 func (c *MiseConfig) AnyCheckEnabled() bool {
-	return c.LockfileCheckEnabled()
+	return c != nil && (c.Required || c.LockfileCheckEnabled())
 }
 
 // LockfileCheckEnabled reports whether the lockfile check runs: its block
@@ -67,8 +71,12 @@ type MiseLockfileCheckConfig struct {
 	RequireChecksums *bool `yaml:"requireChecksums,omitempty"`
 
 	// RequireProvenance lists backends (globs allowed, e.g. "aqua:*")
-	// whose locked downloads must record a provenance.
+	// whose locked downloads must record a provenance (ISSUE-1006).
 	RequireProvenance []string `yaml:"requireProvenance,omitempty"`
+
+	// TrustedProvenance lists the provenance kinds a locked download may
+	// record (ISSUE-1005). Unset means DefaultTrustedProvenance.
+	TrustedProvenance []string `yaml:"trustedProvenance,omitempty"`
 
 	// RequiredPlatforms lists the platforms (e.g. "linux-x64") every tool
 	// that locks downloads must lock.
@@ -81,11 +89,24 @@ type MiseLockfileCheckConfig struct {
 // UnmarshalYAML rejects unknown lockfile check keys.
 func (c *MiseLockfileCheckConfig) UnmarshalYAML(unmarshal func(any) error) error {
 	if err := rejectUnknownKeys(unmarshal, "mise.lockfile",
-		"enabled", "requireChecksums", "requireProvenance", "requiredPlatforms", "minimumLockfileVersion"); err != nil {
+		"enabled", "requireChecksums", "requireProvenance", "trustedProvenance", "requiredPlatforms", "minimumLockfileVersion"); err != nil {
 		return err
 	}
 	type plain MiseLockfileCheckConfig
 	return unmarshal((*plain)(c))
+}
+
+// DefaultTrustedProvenance is every provenance kind mise records in a
+// lockfile.
+var DefaultTrustedProvenance = []string{"slsa", "github-attestations", "cosign", "minisign"}
+
+// TrustedProvenanceOrDefault returns TrustedProvenance, or
+// DefaultTrustedProvenance when it is unset.
+func (c *MiseLockfileCheckConfig) TrustedProvenanceOrDefault() []string {
+	if c == nil || c.TrustedProvenance == nil {
+		return slices.Clone(DefaultTrustedProvenance)
+	}
+	return c.TrustedProvenance
 }
 
 // rejectUnknownKeys decodes the node as a map and fails on any key not in

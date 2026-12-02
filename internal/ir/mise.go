@@ -1,19 +1,22 @@
 package ir
 
 // MiseScan is the mise view of a repository, read from the local
-// checkout by packagemanager/mise. The policies under
-// packageManagersMustBeCompliant read it as input.pipeline.mise.
+// checkout by packagemanager/mise. The policies of mise-en-place read it
+// as input.pipeline.mise. A mise file that cannot be read stops the run
+// before the policies (mise.ReadError), so the scan holds readable files
+// only.
 type MiseScan struct {
 	// Configs lists every committed mise config file, in path order.
 	Configs []MiseConfig `json:"configs,omitempty"`
 	// ToolVersions lists the tools declared in a .tool-versions file that
 	// no mise config of the same directory declares. mise never locks
 	// .tool-versions, so these tools are never pinned by a lockfile.
+	// Read only when the lockfile check runs.
 	ToolVersions []MiseToolVersionsEntry `json:"toolVersions,omitempty"`
-	// UnreadableFiles lists the mise files that exist but could not be
-	// read or parsed (or are not regular files). Each one fails closed
-	// with ISSUE-1009; the readable configs are still judged.
-	UnreadableFiles []string `json:"unreadableFiles,omitempty"`
+	// LocalConfigs lists the mise local configs (mise.local.toml, ...)
+	// committed to the repository, outside exemptPaths. The scan finds
+	// them on disk; the control keeps those git tracks.
+	LocalConfigs []string `json:"localConfigs,omitempty"`
 }
 
 // MiseConfig is one mise config file (mise.toml, .config/mise/config.toml,
@@ -23,14 +26,19 @@ type MiseConfig struct {
 	Path string `json:"path"`
 	// Lockfile is the lockfile mise writes this config's tools to.
 	Lockfile MiseLockfile `json:"lockfile"`
-	// LockfileDisabled is true when the config sets
-	// `[settings] lockfile = false`.
+	// LockfileDisabled is true when lockfiles are off for this config:
+	// it sets `[settings] lockfile = false`, or inherits it from a config
+	// of a parent directory (LockfileDisabledBy).
 	LockfileDisabled bool `json:"lockfileDisabled,omitempty"`
+	// LockfileDisabledBy is the config that turns lockfiles off when this
+	// config inherits the setting; empty when it sets it itself.
+	LockfileDisabledBy string `json:"lockfileDisabledBy,omitempty"`
 	// LockfileUnknown is true for a subproject config when a root config
 	// cannot be read: its `[monorepo] lockfile` setting decides whether
 	// the subproject locks into its own lockfile or the root one, so the
-	// pairing is unknown and the lockfile is not judged (the root's
-	// ISSUE-1009 already fails the control).
+	// pairing is unknown and the lockfile is not judged. This only
+	// happens when the root config is under exemptPaths: otherwise the
+	// unreadable root stops the run.
 	LockfileUnknown bool `json:"lockfileUnknown,omitempty"`
 	// Tools lists the tool requests of the config's [tools] table.
 	Tools []MiseTool `json:"tools,omitempty"`

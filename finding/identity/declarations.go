@@ -260,15 +260,24 @@ var declarations = map[string][]string{
 	"ISSUE-1003": {"file", "package"},
 	// Locked download without checksum: keyed on the tool and platform.
 	"ISSUE-1004": {"file", "package", "platform"},
+	// Locked download with an untrusted provenance: keyed on the tool,
+	// platform and provenance kind.
+	"ISSUE-1005": {"file", "package", "platform", "provenance"},
 	// Locked download without provenance: keyed on the tool and platform.
-	"ISSUE-1005": {"file", "package", "platform"},
-	// Required platform not locked: keyed on the tool and platform.
 	"ISSUE-1006": {"file", "package", "platform"},
+	// Required platform not locked: keyed on the tool and platform.
+	"ISSUE-1007": {"file", "package", "platform"},
 	// Lockfile format too old: one per lockfile.
-	"ISSUE-1007": {"file"},
+	"ISSUE-1008": {"file"},
 	// Tool only in .tool-versions: keyed on the tool.
-	"ISSUE-1008": {"file", "package"},
-	"ISSUE-1009": {"file"},
+	"ISSUE-1009": {"file", "package"},
+	// No mise config while mise is required: one per repository.
+	"ISSUE-1010": {},
+	// Locked without download data: keyed on the tool, and the platform
+	// when the entry has platform tables.
+	"ISSUE-1018": {"file", "package", "platform"},
+	// Committed local config: one per file.
+	"ISSUE-1019": {"file"},
 }
 
 // Declared returns the identity field names declared for code, and whether

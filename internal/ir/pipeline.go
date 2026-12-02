@@ -226,7 +226,7 @@ type NormalizedPipeline struct {
 	// Mise is what the mise collector (packagemanager/mise) read from the
 	// local checkout: every committed mise config, its lockfile and the
 	// tools declared only in .tool-versions. nil when the collector did not
-	// run (no local checkout), so packageManagersMustBeCompliant reports
+	// run (no local checkout), so mise-en-place reports
 	// not evaluated instead of passing.
 	Mise *MiseScan `json:"mise,omitempty"`
 

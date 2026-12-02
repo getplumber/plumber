@@ -407,7 +407,8 @@ func gitlabCheckoutIsAnalyzed(conf *configuration.Configuration) bool {
 // legacy Go controls always run and remain authoritative until parity
 // is reached (see phases 2+). On any failure the returned slice is nil
 // and the error is logged at Warn level so the overall analysis still
-// completes.
+// completes. The one error returned is a mise file that cannot be read
+// (scanPackageManagers), which stops the run.
 func runRegoEngine(
 	l *logrus.Entry,
 	conf *configuration.Configuration,
@@ -419,7 +420,7 @@ func runRegoEngine(
 	securityPolicyData *gitlab.SecurityPolicyData,
 	tagData *gitlab.GitlabTagProtectionData,
 	result *AnalysisResult,
-) []opaengine.Finding {
+) ([]opaengine.Finding, error) {
 	pipeline := gitlab.ToNormalizedPipeline(
 		conf.ProjectPath,
 		project.DefaultBranch,
@@ -434,7 +435,9 @@ func runRegoEngine(
 	applyGitLabRegistryHost(pipeline, project, conf.GitlabURL)
 	pipeline.TagProtection = gitlab.BuildTagProtection(tagData)
 	if gitlabCheckoutIsAnalyzed(conf) {
-		scanPackageManagers(pipeline, conf.GitRepoRoot, conf.PlumberConfig)
+		if err := scanPackageManagers(pipeline, conf); err != nil {
+			return nil, err
+		}
 	}
 	// Retained so a later per-policy evaluation can re-run the rules over the
 	// SAME collected data under a different policy's parameters, without
@@ -445,7 +448,7 @@ func runRegoEngine(
 	findings, failures := evaluatePolicies(l, conf, "gitlab", pipeline)
 	applyPolicyFailures(result, failures)
 	attachSituation(l, conf, "gitlab", pipeline, result)
-	return findings
+	return findings, nil
 }
 
 // attachSituation runs the situation facts module on pipeline with the same
@@ -1329,7 +1332,11 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// Rego/OPA rule engine evaluation — the single authoritative
 	// compliance path (the legacy Go controls were retired in
 	// docs/REFACTOR_MULTI_PROVIDER.md §8 Phase A).
-	result.Findings = runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, result)
+	findings, err := runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, result)
+	if err != nil {
+		return nil, err
+	}
+	result.Findings = findings
 	result.ProtectionData = protectionData
 	// An approval-rule control that ran but saw zero rules is the ambiguous
 	// GitLab-Free-vs-premium-with-no-rules case (the approvals API 200-empties

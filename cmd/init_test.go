@@ -644,7 +644,7 @@ func TestStarterPlumberConfigGitHubMatchesCuratedDefaults(t *testing.T) {
 // TestInitWizardMiseBlock locks the compPackageManagers -> top-level mise
 // mapping in toPlumberConfig. The GitLab/GitHub parity tests only read
 // provider controls, so without this a dropped mise block would turn
-// packageManagersMustBeCompliant off for every config init user while the
+// mise-en-place off for every config init user while the
 // suite stayed green.
 func TestInitWizardMiseBlock(t *testing.T) {
 	t.Run("the starter config writes an enabled mise block with the lockfile check", func(t *testing.T) {

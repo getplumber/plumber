@@ -1066,7 +1066,7 @@ func buildGitHubControlStats(controlName string, stats *control.GitHubAnalysisSt
 			{Label: statVariablesChecked, Value: fmt.Sprintf("%d", stats.VariableBindingsTotal)},
 			{Label: "Forbidden Found", Value: fmt.Sprintf("%d", stats.DebugTraceFound)},
 		}
-	case "packageManagersMustBeCompliant":
+	case "mise-en-place":
 		return packageManagersStatLines(stats.MiseConfigsTotal, stats.MiseToolsTotal, len(findings))
 	case "branchMustBeProtected":
 		unprotectedMatched := stats.BranchesMatched - stats.BranchesProtected
@@ -1340,7 +1340,7 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 			}
 		}
 		return requirementGroupStats(resolved, result, "template")
-	case "packageManagersMustBeCompliant":
+	case "mise-en-place":
 		var m *ir.MiseScan
 		if result.Pipeline != nil {
 			m = result.Pipeline.Mise
@@ -1921,7 +1921,7 @@ func pathTierTag(t control.PathTier) string {
 }
 
 // packageManagersStatLines is the stats block of
-// packageManagersMustBeCompliant, the same on both providers.
+// mise-en-place, the same on both providers.
 func packageManagersStatLines(configs, tools, issues int) []statLine {
 	return []statLine{
 		{Label: "mise Configs Checked", Value: fmt.Sprintf("%d", configs)},

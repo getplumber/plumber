@@ -12,12 +12,13 @@ import (
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 )
 
-// miseLockCfg is the Rego config of packageManagersMustBeCompliant with the
+// miseLockCfg is the Rego config of mise-en-place with the
 // mise lockfile check on, extended by extra.
 func miseLockCfg(extra map[string]any, exempt ...string) map[string]any {
 	lockfile := map[string]any{
 		"requireChecksums":  true,
 		"requireProvenance": []string{},
+		"trustedProvenance": []string{"slsa", "github-attestations", "cosign", "minisign"},
 		"requiredPlatforms": []string{},
 	}
 	for k, v := range extra {
@@ -27,7 +28,7 @@ func miseLockCfg(extra map[string]any, exempt ...string) map[string]any {
 		exempt = []string{}
 	}
 	return map[string]any{
-		"packageManagersMustBeCompliant": map[string]any{
+		"mise-en-place": map[string]any{
 			"mise": map[string]any{"lockfile": lockfile, "exemptPackages": exempt},
 		},
 	}
@@ -35,7 +36,7 @@ func miseLockCfg(extra map[string]any, exempt ...string) map[string]any {
 
 // withExemptPaths sets mise.exemptPaths on a config built by miseLockCfg.
 func withExemptPaths(cfg map[string]any, paths ...string) map[string]any {
-	cfg["packageManagersMustBeCompliant"].(map[string]any)["mise"].(map[string]any)["exemptPaths"] = paths
+	cfg["mise-en-place"].(map[string]any)["mise"].(map[string]any)["exemptPaths"] = paths
 	return cfg
 }
 
@@ -159,6 +160,50 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{"ISSUE-1004 mise.lock jq linux-x64"},
 		},
 		{
+			name: "a binary-backend tool locked with no platform is ISSUE-1018",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "jq", Request: "1.7.1", Locked: &ir.MiseLockEntry{Version: "1.7.1", Backend: "aqua:jqlang/jq"},
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1018 mise.lock jq"},
+		},
+		{
+			name: "a platform with neither url nor checksum is ISSUE-1018",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "jq", Request: "1.7.1", Locked: &ir.MiseLockEntry{
+					Version: "1.7.1", Backend: "aqua:jqlang/jq",
+					Platforms: []ir.MiseLockPlatform{{Platform: "linux-x64"}},
+				},
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1018 mise.lock jq linux-x64"},
+		},
+		{
+			name: "a backend that records no platform (npm, cargo, go) passes with none",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "npm:prettier", Request: "3", Locked: &ir.MiseLockEntry{Version: "3.4.2", Backend: "npm:prettier"},
+			})}},
+			cfg:  miseLockCfg(nil),
+			want: []string{},
+		},
+		{
+			name: "missing download data passes when requireChecksums is off",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "jq", Request: "1.7.1", Locked: &ir.MiseLockEntry{Version: "1.7.1", Backend: "aqua:jqlang/jq"},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"requireChecksums": false}),
+			want: []string{},
+		},
+		{
+			name: "a committed mise local config is ISSUE-1019",
+			mise: &ir.MiseScan{
+				Configs:      []ir.MiseConfig{miseConfig(node)},
+				LocalConfigs: []string{"mise.local.toml", "examples/mise.local.toml"},
+			},
+			cfg:  withExemptPaths(miseLockCfg(nil), "examples/**"),
+			want: []string{"ISSUE-1019 mise.local.toml"},
+		},
+		{
 			name: "a missing checksum passes when requireChecksums is off",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
 				Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}),
@@ -167,12 +212,12 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{},
 		},
 		{
-			name: "a backend listed in requireProvenance without provenance is ISSUE-1005",
+			name: "a backend listed in requireProvenance without provenance is ISSUE-1006",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{
 				Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", "sha256:bb"}),
 			})}},
 			cfg:  miseLockCfg(map[string]any{"requireProvenance": []string{"aqua:*"}}),
-			want: []string{"ISSUE-1005 mise.lock jq linux-x64"},
+			want: []string{"ISSUE-1006 mise.lock jq linux-x64"},
 		},
 		{
 			name: "a backend listed in requireProvenance with provenance passes",
@@ -188,6 +233,46 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{},
 		},
 		{
+			name: "a provenance kind outside trustedProvenance is ISSUE-1005",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2", Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{
+						{Platform: "linux-x64", URL: "https://example.com/linux-x64", Checksum: "sha256:aa", Provenance: "minisign"},
+						{Platform: "macos-arm64", URL: "https://example.com/macos-arm64", Checksum: "sha256:bb", Provenance: "slsa"},
+					},
+				},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"trustedProvenance": []string{"slsa", "github-attestations"}}),
+			want: []string{"ISSUE-1005 mise.lock age linux-x64"},
+		},
+		{
+			name: "each untrusted kind of a platform that records several is ISSUE-1005",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2", Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{
+						{Platform: "linux-x64", URL: "https://example.com/linux-x64", Checksum: "sha256:aa", Provenance: "cosign,minisign,slsa"},
+					},
+				},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"trustedProvenance": []string{"slsa"}}),
+			want: []string{"ISSUE-1005 mise.lock age linux-x64", "ISSUE-1005 mise.lock age linux-x64"},
+		},
+		{
+			name: "an empty trustedProvenance trusts no kind",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
+				Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2", Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{
+						{Platform: "linux-x64", URL: "https://example.com/linux-x64", Checksum: "sha256:aa", Provenance: "slsa"},
+					},
+				},
+			})}},
+			cfg:  miseLockCfg(map[string]any{"trustedProvenance": []string{}}),
+			want: []string{"ISSUE-1005 mise.lock age linux-x64"},
+		},
+		{
 			name: "an unquoted numeric version fails closed with ISSUE-1003",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
 				Name: "node", Request: "24", Unreadable: "the version is not a quoted string, which mise rejects",
@@ -196,31 +281,31 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{"ISSUE-1003 mise.toml node"},
 		},
 		{
-			name: "a required platform that is not locked is ISSUE-1006",
+			name: "a required platform that is not locked is ISSUE-1007",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(node, ir.MiseTool{
 				Name: "npm:prettier", Request: "3", Locked: &ir.MiseLockEntry{Version: "3.3.3", Backend: "npm:prettier"},
 			})}},
 			cfg:  miseLockCfg(map[string]any{"requiredPlatforms": []string{"linux-x64", "linux-arm64"}}),
-			want: []string{"ISSUE-1006 mise.lock node linux-arm64"},
+			want: []string{"ISSUE-1007 mise.lock node linux-arm64"},
 		},
 		{
-			name: "a lockfile older than minimumLockfileVersion is ISSUE-1007",
+			name: "a lockfile older than minimumLockfileVersion is ISSUE-1008",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
 				Path:     "mise.toml",
 				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 1},
 				Tools:    []ir.MiseTool{node},
 			}}},
 			cfg:  miseLockCfg(map[string]any{"minimumLockfileVersion": 4}),
-			want: []string{"ISSUE-1007 mise.lock"},
+			want: []string{"ISSUE-1008 mise.lock"},
 		},
 		{
-			name: "a tool only in .tool-versions is ISSUE-1008",
+			name: "a tool only in .tool-versions is ISSUE-1009",
 			mise: &ir.MiseScan{
 				Configs:      []ir.MiseConfig{miseConfig(node)},
 				ToolVersions: []ir.MiseToolVersionsEntry{{Path: ".tool-versions", Name: "python"}},
 			},
 			cfg:  miseLockCfg(nil),
-			want: []string{"ISSUE-1008 .tool-versions python"},
+			want: []string{"ISSUE-1009 .tool-versions python"},
 		},
 		{
 			name: "exempted tools are not judged by any check",
@@ -238,36 +323,10 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
 				Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
 			}}},
-			cfg: map[string]any{"packageManagersMustBeCompliant": map[string]any{
+			cfg: map[string]any{"mise-en-place": map[string]any{
 				"mise": map[string]any{"exemptPackages": []string{}},
 			}},
 			want: []string{},
-		},
-		{
-			name: "an unreadable mise file is ISSUE-1009, and readable configs keep their findings",
-			mise: &ir.MiseScan{
-				Configs: []ir.MiseConfig{{
-					Path:     "mise.toml",
-					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
-					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
-				}},
-				UnreadableFiles: []string{"tools/mise.ci.toml"},
-			},
-			cfg:  miseLockCfg(nil),
-			want: []string{"ISSUE-1001 mise.toml", "ISSUE-1009 tools/mise.ci.toml"},
-		},
-		{
-			name: "an unreadable lockfile is ISSUE-1009, not a missing lockfile",
-			mise: &ir.MiseScan{
-				Configs: []ir.MiseConfig{{
-					Path:     "mise.toml",
-					Lockfile: ir.MiseLockfile{Path: "mise.lock"},
-					Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
-				}},
-				UnreadableFiles: []string{"mise.lock"},
-			},
-			cfg:  miseLockCfg(nil),
-			want: []string{"ISSUE-1009 mise.lock"},
 		},
 		{
 			name: "a subproject whose lockfile is unknown is not judged for ISSUE-1001 or ISSUE-1003",
@@ -286,10 +345,35 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 						Tools:           []ir.MiseTool{{Name: "go", Request: "1.25"}},
 					},
 				},
-				UnreadableFiles: []string{"mise.toml"},
 			},
 			cfg:  miseLockCfg(nil),
-			want: []string{"ISSUE-1009 mise.toml"},
+			want: []string{},
+		},
+		{
+			name: "a subproject that inherits lockfile = false is covered by the parent's ISSUE-1002",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{
+				{Path: "mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock"}, LockfileDisabled: true},
+				{
+					Path: "svc/mise.toml", Lockfile: ir.MiseLockfile{Path: "svc/mise.lock"},
+					LockfileDisabled: true, LockfileDisabledBy: "mise.toml",
+					Tools: []ir.MiseTool{{Name: "node", Request: "24"}},
+				},
+			}},
+			cfg:  miseLockCfg(nil),
+			want: []string{"ISSUE-1002 mise.toml"},
+		},
+		{
+			name: "a subproject that inherits lockfile = false from an exempt config is ISSUE-1002 itself",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{
+				{Path: "tools/mise.toml", Lockfile: ir.MiseLockfile{Path: "tools/mise.lock"}, LockfileDisabled: true},
+				{
+					Path: "tools/svc/mise.toml", Lockfile: ir.MiseLockfile{Path: "tools/svc/mise.lock"},
+					LockfileDisabled: true, LockfileDisabledBy: "tools/mise.toml",
+					Tools: []ir.MiseTool{{Name: "node", Request: "24"}},
+				},
+			}},
+			cfg:  withExemptPaths(miseLockCfg(nil), "tools/mise.toml"),
+			want: []string{"ISSUE-1002 tools/svc/mise.toml"},
 		},
 		{
 			name: "a config with lockfiles off is ISSUE-1002 alone, its committed lockfile is not judged",
@@ -309,7 +393,7 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 			want: []string{"ISSUE-1002 mise.toml"},
 		},
 		{
-			name: "a config whose lockfile is unknown is not judged for ISSUE-1004 to ISSUE-1007",
+			name: "a config whose lockfile is unknown is not judged for ISSUE-1004 to ISSUE-1008",
 			mise: &ir.MiseScan{
 				Configs: []ir.MiseConfig{{
 					Path:            "svc/mise.toml",
@@ -319,17 +403,16 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 						Name: "jq", Request: "1.7.1", Locked: locked("1.7.1", "aqua:jqlang/jq", [2]string{"linux-x64", ""}),
 					}},
 				}},
-				UnreadableFiles: []string{"mise.toml"},
 			},
 			cfg: miseLockCfg(map[string]any{
 				"requireProvenance":      []string{"aqua:*"},
 				"requiredPlatforms":      []string{"linux-x64", "macos-arm64"},
 				"minimumLockfileVersion": 5,
 			}),
-			want: []string{"ISSUE-1009 mise.toml"},
+			want: []string{},
 		},
 		{
-			name: "exemptPaths skips configs, .tool-versions and unreadable files under the path",
+			name: "exemptPaths skips configs and .tool-versions under the path",
 			mise: &ir.MiseScan{
 				Configs: []ir.MiseConfig{
 					{
@@ -343,8 +426,7 @@ func TestIssue1001_MiseLockfile(t *testing.T) {
 						Tools:    []ir.MiseTool{{Name: "node", Request: "24"}},
 					},
 				},
-				ToolVersions:    []ir.MiseToolVersionsEntry{{Path: "examples/basic/.tool-versions", Name: "python"}},
-				UnreadableFiles: []string{"examples/broken/mise.toml"},
+				ToolVersions: []ir.MiseToolVersionsEntry{{Path: "examples/basic/.tool-versions", Name: "python"}},
 			},
 			cfg:  withExemptPaths(miseLockCfg(nil), "examples/**"),
 			want: []string{"ISSUE-1001 mise.toml"},

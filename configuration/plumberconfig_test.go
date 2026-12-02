@@ -456,7 +456,7 @@ func TestValidControlNames(t *testing.T) {
 		"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 		"mergeRequestApprovalSettingsMustBeCompliant",
 		"mergeRequestSettingsMustBeCompliant",
-		"packageManagersMustBeCompliant",
+		"mise-en-place",
 		"pipelineMustIncludeComponent",
 		"pipelineMustIncludeTemplate",
 		"pipelineMustNotEnableDebugTrace",

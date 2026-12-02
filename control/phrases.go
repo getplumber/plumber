@@ -1269,11 +1269,14 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-1002": "turn mise lockfiles back on",
 	"ISSUE-1003": "run mise lock and commit the lockfile",
 	"ISSUE-1004": "lock the tool with a checksum",
-	"ISSUE-1005": "lock the tool with its provenance",
-	"ISSUE-1006": "lock the tool for every required platform",
-	"ISSUE-1007": "upgrade the mise lockfile format",
-	"ISSUE-1008": "move the tool from .tool-versions to mise.toml",
-	"ISSUE-1009": "fix the mise file so it parses",
+	"ISSUE-1005": "lock the tool with a trusted provenance",
+	"ISSUE-1006": "lock the tool with its provenance",
+	"ISSUE-1007": "lock the tool for every required platform",
+	"ISSUE-1008": "upgrade the mise lockfile format",
+	"ISSUE-1009": "move the tool from .tool-versions to mise.toml",
+	"ISSUE-1010": "declare the tools in a mise.toml",
+	"ISSUE-1018": "lock the tool with its download URL and checksum",
+	"ISSUE-1019": "move the local config into mise.toml and stop committing it",
 }
 
 // FindingFixFor is the fix of a finding of code read on its own, from

@@ -940,6 +940,11 @@ func ReEvaluateForConfig(
 	// was missing entirely - markPlatformLaneGapsFor above is GitLab-only
 	// by design, and GitHub's branch control passed vacuously without it.
 	MarkUncollectedLanes(&scopedResult, entries, provider)
+	// mise-en-place is not in entries (it is not a provider control), so
+	// its gap is marked against this policy's own mise block: a policy
+	// that turns mise on over a scan nobody read gets not_evaluated, not a
+	// pass.
+	markPackageManagersGap(&scopedResult, pc)
 	scopedResult.DropNotEvaluableFindings()
 	// The counters must describe the findings that survive the drop above,
 	// so this runs after it: the per-control counts on GitHubStats have to

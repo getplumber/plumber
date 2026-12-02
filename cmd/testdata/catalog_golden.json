@@ -1189,14 +1189,14 @@
     },
     {
       "id": "CTRL-1001",
-      "name": "packageManagersMustBeCompliant",
-      "displayName": "Package managers must be compliant",
+      "name": "mise-en-place",
+      "displayName": "mise-en-place",
       "category": "Package Managers and Lockfiles",
       "providers": [
         "gitlab",
         "github"
       ],
-      "description": "Verifies the package manager files of the repository: for mise, that every config has a committed, up to date lockfile whose downloads carry checksums.",
+      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, and, when required, that the repository uses mise at all.",
       "requiresConfig": false,
       "issueCodes": [
         "ISSUE-1001",
@@ -1207,7 +1207,10 @@
         "ISSUE-1006",
         "ISSUE-1007",
         "ISSUE-1008",
-        "ISSUE-1009"
+        "ISSUE-1009",
+        "ISSUE-1010",
+        "ISSUE-1018",
+        "ISSUE-1019"
       ],
       "issueCodeRoles": {
         "ISSUE-1001": "hygiene",
@@ -1218,7 +1221,10 @@
         "ISSUE-1006": "hygiene",
         "ISSUE-1007": "hygiene",
         "ISSUE-1008": "hygiene",
-        "ISSUE-1009": "hygiene"
+        "ISSUE-1009": "hygiene",
+        "ISSUE-1010": "hygiene",
+        "ISSUE-1018": "hygiene",
+        "ISSUE-1019": "hygiene"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2498,83 +2504,92 @@
     {
       "code": "ISSUE-1001",
       "severity": "high",
-      "title": "mise config has no committed lockfile",
+      "title": "mise: tools are declared and the lockfile is not committed",
       "description": "A mise config file declares tools in `[tools]`, but the lockfile mise writes them to (`mise.lock`, or `mise.\u003cenv\u003e.lock` for `mise.\u003cenv\u003e.toml`) is not committed. Without it, every `mise install` resolves versions and download URLs at install time, so CI can install a different build than the one that was reviewed, and nothing checks the downloaded bytes against a recorded checksum.",
       "remediation": "Turn lockfiles on with `[settings] lockfile = true` in the config, run `mise lock`, and commit the lockfile. Install in CI with `mise install --locked` (or `jdx/mise-action`, which adds it when a lockfile exists).",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1001",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1002",
       "severity": "high",
-      "title": "mise lockfiles are turned off",
+      "title": "mise: lockfiles are turned off",
       "description": "A mise config sets `[settings] lockfile = false`. mise then never reads or writes a lockfile for the project, so tool versions and downloads are resolved at install time on every machine and in CI.",
       "remediation": "Remove `lockfile = false` (or set it to `true`), run `mise lock`, and commit the lockfile.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1002",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1003",
       "severity": "high",
-      "title": "mise tool has no matching lock entry",
+      "title": "mise: a tool is not locked",
       "description": "A tool request in a mise config has no entry in the lockfile whose `specifiers` contain that request: the lockfile is stale or incomplete, so mise resolves the tool at install time. The same finding is raised when Plumber cannot read the request statically (a template value) or when the lockfile uses format 0, which records no `specifiers`: Plumber cannot prove the tool is locked, so it does not pass it.",
       "remediation": "Run `mise lock` and commit the updated lockfile. For a format 0 lockfile, run `mise lock --upgrade` to move it to the current format. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1003",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1004",
       "severity": "high",
-      "title": "mise lock entry has no checksum",
+      "title": "mise: a tool is locked without a checksum",
       "description": "A platform entry of `mise.lock` records a download URL but no `checksum`. mise then cannot verify that the bytes it downloads are the ones that were locked, so a release asset replaced upstream (a re-published GitHub release, a compromised mirror) is installed without notice.",
       "remediation": "Run `mise lock` so mise records the checksum, and prefer a backend that publishes checksums (aqua, core tools). If the source publishes none, list the tool in `exemptPackages` once you have reviewed it.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1004",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1005",
       "severity": "medium",
-      "title": "mise lock entry has no provenance",
-      "description": "A download locked in `mise.lock` comes from a backend listed in `requireProvenance`, but its platform entry records no `provenance` (SLSA, cosign, minisign or GitHub attestations). The checksum only proves the bytes did not change after locking; provenance proves who built them.",
-      "remediation": "Run `mise lock` with a mise version that records provenance, use a source that publishes it, or remove the backend from `requireProvenance`.",
+      "title": "mise: a tool is locked with an untrusted provenance",
+      "description": "A platform entry of `mise.lock` records a provenance of a kind that is not in `trustedProvenance`. mise verifies a download against the provenance its lockfile records, so a kind you do not trust is the only proof of who built the tool.",
+      "remediation": "Lock the tool from a source that publishes a trusted provenance (`mise lock` records it), add the kind to `trustedProvenance` once you have reviewed it, or list the tool in `exemptPackages`.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1005",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1006",
-      "severity": "low",
-      "title": "Required platform is not locked in mise.lock",
-      "description": "A tool that locks per-platform downloads has no entry for a platform listed in `requiredPlatforms`. CI or developers on that platform resolve the download at install time, outside the lockfile.",
-      "remediation": "Run `mise lock --platform \u003cplatform\u003e` for the missing platforms (or set `lockfile_platforms`) and commit the lockfile.",
+      "severity": "medium",
+      "title": "mise: a tool is locked without a provenance",
+      "description": "A download locked in `mise.lock` comes from a backend listed in `requireProvenance`, but its platform entry records no `provenance` (SLSA, cosign, minisign or GitHub attestations). The checksum only proves the bytes did not change after locking; provenance proves who built them.",
+      "remediation": "Run `mise lock` with a mise version that records provenance, use a source that publishes it, or remove the backend from `requireProvenance`.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1006",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1007",
       "severity": "low",
-      "title": "mise.lock uses an outdated format",
-      "description": "The lockfile's `lockfile_version` is older than `minimumLockfileVersion`. Older formats record less: format 0 has no `specifiers`, so it cannot prove which request a locked version belongs to.",
-      "remediation": "Run `mise lock --upgrade` to move the lockfile to the current format, and commit it.",
+      "title": "mise: a required platform is not locked",
+      "description": "A tool that locks per-platform downloads has no entry for a platform listed in `requiredPlatforms`. CI or developers on that platform resolve the download at install time, outside the lockfile.",
+      "remediation": "Run `mise lock --platform \u003cplatform\u003e` for the missing platforms (or set `lockfile_platforms`) and commit the lockfile.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1007",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1008",
-      "severity": "medium",
-      "title": "Tool declared only in .tool-versions",
-      "description": "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
-      "remediation": "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
+      "severity": "low",
+      "title": "mise: the lockfile format is older than the minimum",
+      "description": "The lockfile's `lockfile_version` is older than `minimumLockfileVersion`. Older formats record less: format 0 has no `specifiers`, so it cannot prove which request a locked version belongs to.",
+      "remediation": "Run `mise lock --upgrade` to move the lockfile to the current format, and commit it.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1008",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-1009",
-      "severity": "high",
-      "title": "mise file cannot be read",
-      "description": "A committed mise config, lockfile or `.tool-versions` cannot be read or is not valid TOML. Plumber cannot tell which tools it pins, so it fails closed. mise itself refuses a config it cannot parse.",
-      "remediation": "Fix the file so it parses (`mise lock` reports the error), or list its path in `exemptPaths` if it is a fixture that is broken on purpose.",
+      "severity": "medium",
+      "title": "mise: a tool is declared in asdf's .tool-versions",
+      "description": "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
+      "remediation": "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1009",
-      "controlName": "packageManagersMustBeCompliant"
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-101",
@@ -2584,6 +2599,36 @@
       "remediation": "Use images from an authorized registry configured in .plumber.yaml under containerImageMustComeFromAuthorizedSources.trustedUrls, or add the registry to the authorized list.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-101",
       "controlName": "containerImageMustComeFromAuthorizedSources"
+    },
+    {
+      "code": "ISSUE-1010",
+      "severity": "medium",
+      "title": "mise: the repository has no mise config",
+      "description": "`mise.required` is set, and the repository commits no mise config outside `exemptPaths` (a `.tool-versions` file alone does not count). The tools CI installs are then not declared, locked or checked with mise.",
+      "remediation": "Declare the tools CI uses in a `mise.toml`, run `mise lock`, and commit both files. Remove `required` if this repository does not use mise.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1010",
+      "controlName": "mise-en-place",
+      "subject": "presence"
+    },
+    {
+      "code": "ISSUE-1018",
+      "severity": "high",
+      "title": "mise: a tool is locked without a download URL or checksum",
+      "description": "A lock entry in `mise.lock` records nothing mise can verify a download against: a tool from a backend that downloads a per-platform binary (aqua, github, gitlab, ubi, http) is locked with no platform table, or a platform table has neither `url` nor `checksum`. mise then resolves and downloads the binary at install time with no checksum to check it against.",
+      "remediation": "Run `mise lock --platform \u003cplatforms\u003e` so mise records the URL and checksum of each platform, and commit the lockfile. List the tool in `exemptPackages` if its source publishes no downloadable asset you can lock.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1018",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1019",
+      "severity": "high",
+      "title": "mise: a local config is committed",
+      "description": "A mise local config (`mise.local.toml`, `mise.\u003cenv\u003e.local.toml`, `config.local.toml` or a `conf.d/*.local.toml` fragment) is committed to the repository. mise loads it on every clone, CI included, so its tools, settings and environment apply to everyone. A local config is meant for one machine and must not be committed (https://mise.jdx.dev/glossary.html#mise-local-toml), and a reviewer reading `mise.toml` does not see what it adds.",
+      "remediation": "Move what CI needs into `mise.toml` and lock it with `mise lock`, delete the local config from the repository (`git rm --cached`), and add `*.local.toml` to `.gitignore`.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1019",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-102",

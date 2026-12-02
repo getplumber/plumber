@@ -2,15 +2,17 @@ package control
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/getplumber/plumber/configuration"
 	"github.com/getplumber/plumber/internal/ir"
 	"github.com/getplumber/plumber/packagemanager/mise"
+	"github.com/getplumber/plumber/utils"
 )
 
-// controlPackageManagersMustBeCompliant checks the package manager files
-// of the repository (#254). Only mise is supported.
-const controlPackageManagersMustBeCompliant = "packageManagersMustBeCompliant"
+// controlMiseEnPlace checks the mise files of the repository (#254):
+// configs, lockfiles and .tool-versions.
+const controlMiseEnPlace = "mise-en-place"
 
 // PackageManagerControls lists the controls that do not depend on the
 // provider: they are configured by a top-level key of .plumber.yaml
@@ -21,8 +23,8 @@ func PackageManagerControls(pc *configuration.PlumberConfig) []ControlEntry {
 		return nil
 	}
 	return []ControlEntry{{
-		DisplayName: "Package managers must be compliant",
-		ControlName: controlPackageManagersMustBeCompliant,
+		DisplayName: "mise-en-place",
+		ControlName: controlMiseEnPlace,
 		Skipped:     !pc.Mise.IsEnabled(),
 	}}
 }
@@ -51,27 +53,81 @@ func miseChecksRun(pc *configuration.PlumberConfig) bool {
 }
 
 // scanPackageManagers reads the package manager files of the local
-// checkout at root into pipeline. Nothing is read when no mise check runs.
+// checkout (conf.GitRepoRoot) into pipeline. It reads them when any
+// configuration the run collects for turns a mise check on: the run's own
+// configuration, or in platform mode every resolved policy
+// (collectionConfigs), since each policy is then evaluated over this one
+// scan. Nothing is read when --controls / --skip-controls leave
+// mise-en-place out: a control the run does not report must not stop it.
 // An empty root means there is no checkout: pipeline.Mise stays nil and
 // markPackageManagersGap reports the control not evaluated. Reading files
 // from disk works the same for every provider; remote reading comes after
 // (#254).
-func scanPackageManagers(pipeline *ir.NormalizedPipeline, root string, pc *configuration.PlumberConfig) {
-	if pipeline == nil || root == "" || !miseChecksRun(pc) {
-		return
+//
+// A mise file that cannot be read stops the run: the error
+// (*mise.ReadError) lists every such file, and no report is produced. A
+// file under exemptPaths only spares the run when every configuration
+// that checks mise exempts it.
+func scanPackageManagers(pipeline *ir.NormalizedPipeline, conf *configuration.Configuration) error {
+	if pipeline == nil || conf == nil || conf.GitRepoRoot == "" {
+		return nil
 	}
-	pipeline.Mise = mise.Scan(root)
+	if !shouldRunControl(controlMiseEnPlace, conf) {
+		return nil
+	}
+	var opts mise.Options
+	for _, pc := range collectionConfigs(conf) {
+		if !miseChecksRun(pc) {
+			continue
+		}
+		opts.ExemptPaths = append(opts.ExemptPaths, stringsOrEmpty(pc.Mise.ExemptPaths))
+		opts.ToolVersions = opts.ToolVersions || pc.Mise.LockfileCheckEnabled()
+	}
+	if len(opts.ExemptPaths) == 0 {
+		return nil
+	}
+	root := conf.GitRepoRoot
+	scan, err := mise.Scan(root, opts)
+	if err != nil {
+		return err
+	}
+	scan.LocalConfigs = trackedFiles(root, scan.LocalConfigs)
+	pipeline.Mise = scan
+	return nil
 }
 
-// markPackageManagersGap reports packageManagersMustBeCompliant not
+// trackedFiles keeps the paths git tracks in the repository at root: a
+// mise local config on disk is personal unless it was committed. When git
+// cannot answer, every path is kept, so a committed file is never missed.
+func trackedFiles(root string, paths []string) []string {
+	if len(paths) == 0 {
+		return paths
+	}
+	out, err := utils.GitOutput(root, append([]string{"ls-files", "-z", "--"}, paths...)...)
+	if err != nil {
+		return paths
+	}
+	tracked := map[string]bool{}
+	for _, p := range strings.Split(out, "\x00") {
+		tracked[p] = true
+	}
+	var kept []string
+	for _, p := range paths {
+		if tracked[p] {
+			kept = append(kept, p)
+		}
+	}
+	return kept
+}
+
+// markPackageManagersGap reports mise-en-place not
 // evaluated, never passed, when it could not check anything:
 //   - the mise block is on but turns no check on (config_required),
 //   - there is no local checkout (a remote run).
 //
-// A mise file that exists but cannot be read or parsed is not a gap: it
-// fails closed with ISSUE-1009, and the readable configs keep their
-// findings. A missing or disabled mise block leaves the result alone: the
-// control is skipped.
+// A mise file that cannot be read is not a gap: it stops the run before
+// this point (scanPackageManagers). A missing or disabled mise block
+// leaves the result alone: the control is skipped.
 func markPackageManagersGap(r *AnalysisResult, pc *configuration.PlumberConfig) {
 	if pc == nil || !pc.Mise.IsEnabled() {
 		return
@@ -79,16 +135,16 @@ func markPackageManagersGap(r *AnalysisResult, pc *configuration.PlumberConfig) 
 	m := r.evaluatedPipeline().MiseOrNil()
 	switch {
 	case !pc.Mise.AnyCheckEnabled():
-		r.MarkNotEvaluable(controlPackageManagersMustBeCompliant, ReasonConfigRequired)
+		r.MarkNotEvaluable(controlMiseEnPlace, ReasonConfigRequired)
 	case m == nil:
-		r.MarkNotEvaluable(controlPackageManagersMustBeCompliant, ReasonLaneNotCollected)
+		r.MarkNotEvaluable(controlMiseEnPlace, ReasonLaneNotCollected)
 	default:
 		return
 	}
 	r.DropNotEvaluableFindings()
 }
 
-// skipFilterWithMise returns skip plus packageManagersMustBeCompliant when
+// skipFilterWithMise returns skip plus mise-en-place when
 // the top-level mise block is missing or disabled. DisabledControlNames
 // only reads the provider controls, which do not carry the mise switch, so
 // this is how the finding filter and the failed-policy count learn that
@@ -97,7 +153,7 @@ func skipFilterWithMise(skip []string, pc *configuration.PlumberConfig) []string
 	if pc != nil && pc.Mise.IsEnabled() {
 		return skip
 	}
-	return append(slices.Clone(skip), controlPackageManagersMustBeCompliant)
+	return append(slices.Clone(skip), controlMiseEnPlace)
 }
 
 // engineConfigFor is the Rego config of one provider's run: the provider's
@@ -112,19 +168,20 @@ func engineConfigFor(pc *configuration.PlumberConfig, controls *configuration.Co
 		if cfg == nil {
 			cfg = map[string]any{}
 		}
-		cfg[controlPackageManagersMustBeCompliant] = pm
+		cfg[controlMiseEnPlace] = pm
 	}
 	return cfg
 }
 
 // packageManagersEngineConfig projects the top-level mise block onto the
-// Rego input (input.config.packageManagersMustBeCompliant.mise). A check
+// Rego input (input.config["mise-en-place"].mise). A check
 // whose block is absent or disabled is left out, so its rules abstain.
 func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 	if !m.IsEnabled() {
 		return nil
 	}
 	miseCfg := map[string]any{
+		"required":       m.Required,
 		"exemptPackages": stringsOrEmpty(m.ExemptPackages),
 		"exemptPaths":    stringsOrEmpty(m.ExemptPaths),
 	}
@@ -133,6 +190,7 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 		lockfile := map[string]any{
 			"requireChecksums":  lf.RequireChecksums == nil || *lf.RequireChecksums,
 			"requireProvenance": stringsOrEmpty(lf.RequireProvenance),
+			"trustedProvenance": lf.TrustedProvenanceOrDefault(),
 			"requiredPlatforms": stringsOrEmpty(lf.RequiredPlatforms),
 		}
 		if lf.MinimumLockfileVersion != nil {

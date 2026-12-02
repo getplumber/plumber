@@ -263,7 +263,7 @@ where the finding has no sub-finding subject:
 | `ecosystem` (the dependabot ecosystem) | ISSUE-901, ISSUE-902 |
 | `{file, job}` (one finding per job) | ISSUE-207, ISSUE-208, ISSUE-213, ISSUE-214, ISSUE-215, ISSUE-303, ISSUE-305, ISSUE-308, ISSUE-309, ISSUE-419, ISSUE-420, ISSUE-704, ISSUE-712, ISSUE-801, ISSUE-802, ISSUE-803 |
 | `{file}` (one finding per workflow file) | ISSUE-418, ISSUE-422, ISSUE-423 |
-| `{}` (one finding per repository) | ISSUE-601, ISSUE-903, ISSUE-904, ISSUE-905 |
+| `{}` (one finding per repository) | ISSUE-601, ISSUE-903, ISSUE-904, ISSUE-905, ISSUE-1010 |
 
 Rewording any rule's prose no longer re-keys a registered finding.
 
@@ -318,7 +318,7 @@ complete identity; two `write-all` jobs in different workflows differ on
 `file`. `identity.Of` reports `SubjectFromMessage == false`, and rewording the
 rule's message does not move the fingerprint. Coarser variants exist for
 findings that are one per file (`{file}`: ISSUE-418, ISSUE-422, ISSUE-423) or one per
-repository (the `{}` singleton: ISSUE-601, ISSUE-903, ISSUE-904, ISSUE-905).
+repository (the `{}` singleton: ISSUE-601, ISSUE-903, ISSUE-904, ISSUE-905, ISSUE-1010).
 
 Moving a rule from prose onto a structured payload changes its declaration and
 re-keys its findings once. Recipe version 2 did this for eleven finding blocks

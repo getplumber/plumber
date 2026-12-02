@@ -403,12 +403,12 @@ var controlsMeta = map[string]ControlMeta{
 		ID:          "CTRL-305",
 		Description: "Verifies that deploy and release jobs consuming production secrets declare an environment gate.",
 	},
-	"packageManagersMustBeCompliant": {
+	"mise-en-place": {
 		Providers:   []string{ProviderGitLab, ProviderGitHub},
-		DisplayName: "Package managers must be compliant",
+		DisplayName: "mise-en-place",
 		Category:    CategoryPackageManagers,
 		ID:          "CTRL-1001",
-		Description: "Verifies the package manager files of the repository: for mise, that every config has a committed, up to date lockfile whose downloads carry checksums.",
+		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, and, when required, that the repository uses mise at all.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},

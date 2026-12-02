@@ -10,7 +10,7 @@ import (
 )
 
 // TestBuildControlStats_PackageManagers pins the stat block of
-// packageManagersMustBeCompliant on both providers: the mise configs read,
+// mise-en-place on both providers: the mise configs read,
 // the tool requests they declare (every config's tools, summed), and the
 // findings, in that order. A swapped or wrong value would mislabel the
 // compliance report.
@@ -29,20 +29,20 @@ func TestBuildControlStats_PackageManagers(t *testing.T) {
 	t.Run("github", func(t *testing.T) {
 		stats := &control.GitHubAnalysisStats{}
 		stats.MiseConfigsTotal, stats.MiseToolsTotal = control.MiseTotals(scan)
-		got := buildGitHubControlStats("packageManagersMustBeCompliant", stats, findings)
+		got := buildGitHubControlStats("mise-en-place", stats, findings)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("stats = %+v, want %+v", got, want)
 		}
 	})
 	t.Run("gitlab", func(t *testing.T) {
 		result := &control.AnalysisResult{Pipeline: &ir.NormalizedPipeline{Provider: ir.ProviderGitLab, Mise: scan}}
-		got := buildGitLabControlStats("packageManagersMustBeCompliant", result, nil, findings)
+		got := buildGitLabControlStats("mise-en-place", result, nil, findings)
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("stats = %+v, want %+v", got, want)
 		}
 	})
 	t.Run("gitlab without a scan counts zero", func(t *testing.T) {
-		got := buildGitLabControlStats("packageManagersMustBeCompliant", &control.AnalysisResult{}, nil, nil)
+		got := buildGitLabControlStats("mise-en-place", &control.AnalysisResult{}, nil, nil)
 		wantZero := []statLine{
 			{Label: "mise Configs Checked", Value: "0"},
 			{Label: "mise Tools Checked", Value: "0"},

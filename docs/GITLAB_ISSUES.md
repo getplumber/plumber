@@ -26,15 +26,18 @@ absence from this file does not mean a rule doesn't exist — see
 
 | Code | Name | Severity |
 | :--- | :--- | :--- |
-| [ISSUE-1001](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-missing` | high |
-| [ISSUE-1002](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-disabled` | high |
-| [ISSUE-1003](#issue-1001-to-issue-1009--mise-lockfile) | `mise-tool-not-locked` | high |
-| [ISSUE-1004](#issue-1001-to-issue-1009--mise-lockfile) | `mise-checksum-missing` | high |
-| [ISSUE-1005](#issue-1001-to-issue-1009--mise-lockfile) | `mise-provenance-missing` | medium |
-| [ISSUE-1006](#issue-1001-to-issue-1009--mise-lockfile) | `mise-platform-not-locked` | low |
-| [ISSUE-1007](#issue-1001-to-issue-1009--mise-lockfile) | `mise-lockfile-outdated-format` | low |
-| [ISSUE-1008](#issue-1001-to-issue-1009--mise-lockfile) | `mise-tool-versions-unlocked` | medium |
-| [ISSUE-1009](#issue-1001-to-issue-1009--mise-lockfile) | `mise-file-unreadable` | high |
+| [ISSUE-1001](#issue-10xx--mise-en-place) | `mise-lockfile-missing` | high |
+| [ISSUE-1002](#issue-10xx--mise-en-place) | `mise-lockfile-disabled` | high |
+| [ISSUE-1003](#issue-10xx--mise-en-place) | `mise-tool-not-locked` | high |
+| [ISSUE-1004](#issue-10xx--mise-en-place) | `mise-checksum-missing` | high |
+| [ISSUE-1005](#issue-10xx--mise-en-place) | `mise-provenance-untrusted` | medium |
+| [ISSUE-1006](#issue-10xx--mise-en-place) | `mise-provenance-missing` | medium |
+| [ISSUE-1007](#issue-10xx--mise-en-place) | `mise-platform-not-locked` | low |
+| [ISSUE-1008](#issue-10xx--mise-en-place) | `mise-lockfile-outdated-format` | low |
+| [ISSUE-1009](#issue-10xx--mise-en-place) | `mise-tool-versions-unlocked` | medium |
+| [ISSUE-1010](#issue-10xx--mise-en-place) | `mise-missing` | medium |
+| [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
+| [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
 
 ### Run / output conventions
 
@@ -47,9 +50,9 @@ absence from this file does not mean a rule doesn't exist — see
 
 ---
 
-## ISSUE-1001 to ISSUE-1009 — `mise-lockfile`
+## ISSUE-10xx — `mise-en-place`
 
-**Control:** `packageManagersMustBeCompliant`, configured by the top-level `mise.lockfile` block
+**Control:** `mise-en-place`, configured by the top-level `mise` block
 
 Many teams use [mise](https://mise.jdx.dev) to pin the tools their CI
 runs (terraform, linters, scanners, runtimes). The workflow then shrinks to
@@ -59,33 +62,55 @@ runs mise.
 
 Every committed mise config is checked, in any directory. The walk skips
 `.git`, `node_modules`, `vendor`, hidden directories other than `.config`
-and `.mise`, and personal `*.local.toml` files. Each config pairs with the
+and `.mise`. A mise local config (`*.local.toml`) is not judged as a
+config: a committed one is ISSUE-1019. Each config pairs with the
 lockfile next to it (`mise.toml` and `mise.lock`, `mise.<env>.toml` and
 `mise.<env>.lock`, a `conf.d/` fragment and the `mise.lock` of the
 directory holding `conf.d/`). When the root config sets
 `[monorepo] lockfile = true`, subproject configs pair with the root
 lockfiles.
 
-| Code | Finding | Severity |
-| :--- | :--- | :--- |
-| ISSUE-1001 | A config declares `[tools]` but its lockfile is not committed | high |
-| ISSUE-1002 | A config sets `[settings] lockfile = false` | high |
-| ISSUE-1003 | A tool request has no lock entry whose `specifiers` contain it | high |
-| ISSUE-1004 | A locked download has a `url` but no `checksum` (`requireChecksums`) | high |
-| ISSUE-1005 | A locked download of a backend in `requireProvenance` has no `provenance` | medium |
-| ISSUE-1006 | A tool that locks downloads misses a platform in `requiredPlatforms` | low |
-| ISSUE-1007 | `lockfile_version` is below `minimumLockfileVersion` | low |
-| ISSUE-1008 | A tool is declared only in `.tool-versions`, which mise never locks | medium |
-| ISSUE-1009 | A mise config, lockfile or `.tool-versions` cannot be read or parsed | high |
+Codes are numbered in sequence across the control. Each one has a
+`subject` in the catalog, so the codes of one check can be filtered
+together.
+
+| Code | Subject | Finding | Severity |
+| :--- | :--- | :--- | :--- |
+| ISSUE-1001 | lockfile | A config declares `[tools]` but its lockfile is not committed | high |
+| ISSUE-1002 | lockfile | A config sets `[settings] lockfile = false` | high |
+| ISSUE-1003 | lockfile | A tool request has no lock entry whose `specifiers` contain it | high |
+| ISSUE-1004 | lockfile | A locked download has a `url` but no `checksum` (`requireChecksums`) | high |
+| ISSUE-1005 | lockfile | A locked download records a `provenance` kind outside `trustedProvenance` | medium |
+| ISSUE-1006 | lockfile | A locked download of a backend in `requireProvenance` has no `provenance` | medium |
+| ISSUE-1007 | lockfile | A tool that locks downloads misses a platform in `requiredPlatforms` | low |
+| ISSUE-1008 | lockfile | `lockfile_version` is below `minimumLockfileVersion` | low |
+| ISSUE-1009 | lockfile | A tool is declared in asdf's `.tool-versions` and in no mise config of the same directory | medium |
+| ISSUE-1010 | presence | `required: true` and the repository has no mise config | medium |
+| ISSUE-1018 | lockfile | A tool is locked with no download data (`requireChecksums`): a binary backend (aqua, github, gitlab, ubi, http) with no platform table, or a platform with neither `url` nor `checksum` | high |
+| ISSUE-1019 | lockfile | A mise local config (`mise.local.toml`, `mise.<env>.local.toml`, `config.local.toml`, `conf.d/*.local.toml`) is committed; [mise says it must not be](https://mise.jdx.dev/glossary.html#mise-local-toml) | high |
 
 ISSUE-1003 fails closed. A request Plumber cannot read statically (a
 `{{ ... }}` template), an unquoted version (`node = 24`, which mise
 itself rejects) and a format 0 lockfile (it records no `specifiers`)
-are reported as not locked, never passed. A mise file that cannot be
-parsed is ISSUE-1009, and the readable configs keep their own findings.
-A symlinked mise file is followed, as mise follows it, when it resolves
-to a file inside the repository. A link that points outside the
-repository, at a device, or nowhere is ISSUE-1009 too.
+are reported as not locked, never passed.
+
+A mise file that cannot be read stops the run with an error and no
+report: a config or lockfile that is not valid TOML, a file over 2 MiB,
+or a symlink that points outside the repository, at a device, or
+nowhere. Plumber reads every mise file first, then lists every file that
+failed in one error. A symlink that resolves to a file inside the
+repository is followed, as mise follows it. Files under `exemptPaths` do
+not stop the run, unless a checked config pairs with that lockfile.
+
+`.tool-versions` is read for ISSUE-1009 only, so only when the lockfile
+check runs. An asdf plugin name that mise reads as one of its tools
+(`nodejs` for `node`, `golang` for `go`) counts as that tool.
+
+`[settings] lockfile = false` applies to every config below it that
+does not set `lockfile` itself, as mise applies it. ISSUE-1002 is raised
+on the config that sets it. A subproject that inherits it is only
+reported itself when that config is under `exemptPaths`. ISSUE-1010 needs `required: true`; a `.tool-versions` file
+alone does not count as a mise config.
 List the tool in `exemptPackages`, or the path in `exemptPaths` (for
 example `examples/**` for fixtures), when the exception is intentional.
 
@@ -99,13 +124,15 @@ terraform = "1.9.8"
 `mise.lock`, and install with `mise install --locked` in CI.
 
 **Not evaluated** when there is no local checkout (a remote `--project`
-run). The control never passes on data it did not read. An enabled `mise` block with no check block reports
-the control as needing configuration.
+run). The control never passes on data it did not read. An enabled `mise` block with no check block and no
+`required: true` reports the control as needing configuration.
 
 **Config.** `mise` is a top-level key of `.plumber.yaml`, next to `gitlab`
 and `github`, because it does not depend on the provider. When the block
 is missing or sets `enabled: false`, Plumber reads no mise file and
 reports nothing. `requireChecksums` is on unless set to `false`.
+`trustedProvenance` defaults to every kind mise records (`slsa`,
+`github-attestations`, `cosign`, `minisign`).
 
 ```yaml
 version: "2.0"
@@ -115,10 +142,12 @@ github:
   controls: ...
 mise:
   enabled: true
+  required: false     # true: a repository with no mise config is ISSUE-1010
   lockfile:
     enabled: true
     requireChecksums: true
     # requireProvenance: ["aqua:*"]
+    # trustedProvenance: [slsa, github-attestations, cosign, minisign]
     # requiredPlatforms: [linux-x64, linux-arm64]
     # minimumLockfileVersion: 1
   exemptPackages: []

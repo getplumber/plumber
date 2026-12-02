@@ -622,7 +622,9 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 	if defaultBranch == "" {
 		defaultBranch = conf.Branch
 	}
-	scanPackageManagers(pipeline, conf.GitRepoRoot, conf.PlumberConfig)
+	if err := scanPackageManagers(pipeline, conf); err != nil {
+		return nil, err
+	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       conf.ProjectPath,

@@ -15,6 +15,11 @@ func TestMiseConfigDecoding(t *testing.T) {
 		wantLockfile bool
 
 		wantExemptPaths []string
+		wantRequired    bool
+		wantAnyCheck    bool
+		// wantTrustedProvenance is TrustedProvenanceOrDefault, checked
+		// when the lockfile check is on.
+		wantTrustedProvenance []string
 	}{
 		{name: "a missing mise block is off", block: ""},
 		{
@@ -31,8 +36,41 @@ mise:
 mise:
   lockfile:
     requireChecksums: true`,
+			wantEnabled:           true,
+			wantLockfile:          true,
+			wantAnyCheck:          true,
+			wantTrustedProvenance: DefaultTrustedProvenance,
+		},
+		{
+			name: "trustedProvenance replaces the default list",
+			block: `
+mise:
+  lockfile:
+    trustedProvenance: [slsa]`,
+			wantEnabled:           true,
+			wantLockfile:          true,
+			wantAnyCheck:          true,
+			wantTrustedProvenance: []string{"slsa"},
+		},
+		{
+			name: "an empty trustedProvenance trusts no kind",
+			block: `
+mise:
+  lockfile:
+    trustedProvenance: []`,
+			wantEnabled:           true,
+			wantLockfile:          true,
+			wantAnyCheck:          true,
+			wantTrustedProvenance: []string{},
+		},
+		{
+			name: "required alone is a check",
+			block: `
+mise:
+  required: true`,
 			wantEnabled:  true,
-			wantLockfile: true,
+			wantRequired: true,
+			wantAnyCheck: true,
 		},
 		{
 			name: "enabled: false turns the lockfile check off",
@@ -55,9 +93,11 @@ mise:
 mise:
   lockfile: {}
   exemptPaths: ["examples/**", "testdata/**"]`,
-			wantEnabled:     true,
-			wantLockfile:    true,
-			wantExemptPaths: []string{"examples/**", "testdata/**"},
+			wantEnabled:           true,
+			wantLockfile:          true,
+			wantAnyCheck:          true,
+			wantExemptPaths:       []string{"examples/**", "testdata/**"},
+			wantTrustedProvenance: DefaultTrustedProvenance,
 		},
 		{
 			name: "an unknown mise key is a config error",
@@ -100,6 +140,18 @@ mise:
 			}
 			if !slices.Equal(gotPaths, tc.wantExemptPaths) {
 				t.Errorf("ExemptPaths = %v, want %v", gotPaths, tc.wantExemptPaths)
+			}
+			if got := pc.Mise != nil && pc.Mise.Required; got != tc.wantRequired {
+				t.Errorf("Required = %v, want %v", got, tc.wantRequired)
+			}
+			if got := pc.Mise.IsEnabled() && pc.Mise.AnyCheckEnabled(); got != tc.wantAnyCheck {
+				t.Errorf("AnyCheckEnabled = %v, want %v", got, tc.wantAnyCheck)
+			}
+			if tc.wantLockfile && tc.wantEnabled {
+				got := pc.Mise.Lockfile.TrustedProvenanceOrDefault()
+				if !slices.Equal(got, tc.wantTrustedProvenance) || (got == nil) != (tc.wantTrustedProvenance == nil) {
+					t.Errorf("TrustedProvenanceOrDefault = %#v, want %#v", got, tc.wantTrustedProvenance)
+				}
 			}
 		})
 	}

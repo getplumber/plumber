@@ -1,6 +1,6 @@
 // Package mise reads the mise files of a local checkout (mise configs,
 // mise.lock files and .tool-versions) into the ir.MiseScan the
-// packageManagersMustBeCompliant policies read. It parses files only and
+// mise-en-place policies read. It parses files only and
 // never runs mise: a config can run code through templates, hooks and
 // plugins, and Plumber holds the policy outside the repository.
 package mise
@@ -8,6 +8,7 @@ package mise
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -17,8 +18,11 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
 
+	"github.com/gobwas/glob"
 	"github.com/pelletier/go-toml/v2"
 
 	"github.com/getplumber/plumber/internal/ir"
@@ -63,56 +67,167 @@ type configFile struct {
 	isRootFS bool   // the config belongs to the repository root project
 }
 
-// Scan walks root and reads every mise file it finds. It never fails: a
-// file that cannot be read or parsed is listed in UnreadableFiles.
-func Scan(root string) *ir.MiseScan {
+// Options says what Scan reads and which failures it reports.
+type Options struct {
+	// ExemptPaths holds one list of repository path globs (`/`
+	// separator) per configuration the scan is read for: one for a plain
+	// run, one per policy in platform mode. A path is exempt only when
+	// every list matches it, since each configuration is evaluated over
+	// this one scan. A file under an exempt path that cannot be read does
+	// not fail the scan, unless a checked config pairs with it, and a local
+	// config there is not listed.
+	ExemptPaths [][]string
+	// ToolVersions reads .tool-versions files. Only the lockfile check
+	// uses them; with it off they are never opened.
+	ToolVersions bool
+}
+
+// UnreadableFile is a mise file that exists but could not be read or
+// parsed.
+type UnreadableFile struct {
+	// Path is the file, relative to the repository root.
+	Path string
+	// Reason says why it could not be read.
+	Reason string
+}
+
+// ReadError lists every mise file Scan could not read. Plumber cannot
+// tell what such a file pins, so the run stops instead of passing it.
+type ReadError struct {
+	Files []UnreadableFile
+}
+
+// Error lists one file per line. Paths and reasons come from the analyzed
+// repository (a file name may hold a newline or an escape sequence), so
+// control characters are escaped: a crafted name cannot add a line to the
+// message or drive the terminal.
+func (e *ReadError) Error() string {
+	var b strings.Builder
+	b.WriteString("cannot read the mise files below; fix them or list their paths in mise.exemptPaths:")
+	for _, f := range e.Files {
+		fmt.Fprintf(&b, "\n  - %s: %s", escapeControl(f.Path), escapeControl(f.Reason))
+	}
+	return b.String()
+}
+
+// escapeControl writes each control character of s as a Go escape
+// (\n, \x1b, ...) and keeps every other character as is.
+func escapeControl(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			q := strconv.QuoteRune(r)
+			b.WriteString(q[1 : len(q)-1])
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// unreadableSet records the files that failed, keyed by path.
+type unreadableSet map[string]string
+
+func (u unreadableSet) add(rel string, err error) {
+	if _, seen := u[rel]; seen {
+		return
+	}
+	u[rel] = reason(err)
+}
+
+// reason is err without the absolute path an *fs.PathError carries: the
+// report names the file by its repository path.
+func reason(err error) string {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
+		return pe.Err.Error()
+	}
+	return err.Error()
+}
+
+// Scan walks root and reads every mise file it finds. Every file that
+// cannot be read or parsed (including a symlink out of the repository or
+// to a device, and a file over 2 MiB) is collected first; Scan then
+// returns a *ReadError listing them all. Files under opts.ExemptPaths are
+// left out of that list, except a lockfile a checked config pairs with.
+func Scan(root string, opts Options) (*ir.MiseScan, error) {
+	exempt, err := compileExempt(opts.ExemptPaths)
+	if err != nil {
+		return nil, err
+	}
 	scan := &ir.MiseScan{}
+	unreadable := unreadableSet{}
 	var configs []configFile
 	var toolVersions []string
+	var localConfigs []string
 
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			// Only a mise file that cannot be read makes the scan
-			// incomplete. An unreadable directory (a root-owned volume, a
-			// broken permission) is skipped like any other directory.
-			if p == root {
+	// visited holds the real path of every directory walked, so a
+	// directory symlink is followed once and a link loop stops.
+	visited := map[string]bool{}
+	var walk func(dir, relBase string)
+	walk = func(dir, relBase string) {
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			rel := path.Join(relBase, relPath(dir, p))
+			if rel == "." {
+				rel = ""
+			}
+			if err != nil {
+				// Only a mise file that cannot be read makes the scan
+				// incomplete. An unreadable directory (a root-owned
+				// volume, a broken permission) is skipped like any other
+				// directory.
+				if p == dir {
+					return nil
+				}
+				if _, ok := classify(rel); ok || (opts.ToolVersions && path.Base(rel) == ".tool-versions") {
+					unreadable.add(rel, err)
+				}
 				return nil
 			}
-			rel := relPath(root, p)
-			if _, ok := classify(rel); ok || path.Base(rel) == ".tool-versions" {
-				scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
-			}
-			return nil
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if p == root {
+			name := d.Name()
+			if d.IsDir() {
+				if p != dir && (skippedDirs[name] || (strings.HasPrefix(name, ".") && !keptHiddenDirs[name])) {
+					return filepath.SkipDir
+				}
+				if real, err := filepath.EvalSymlinks(p); err == nil {
+					if p != dir && visited[real] {
+						return filepath.SkipDir
+					}
+					visited[real] = true
+				}
 				return nil
 			}
-			if skippedDirs[name] || (strings.HasPrefix(name, ".") && !keptHiddenDirs[name]) {
-				return filepath.SkipDir
+			_, isConfig := classify(rel)
+			isToolVersions := name == ".tool-versions"
+			if d.Type()&fs.ModeSymlink != 0 && !isConfig && !isToolVersions {
+				followDirLink(root, p, rel, name, visited, unreadable, walk)
+				return nil
+			}
+			if !d.Type().IsRegular() && d.Type()&fs.ModeSymlink == 0 {
+				// A device or pipe named like a mise file is never read. A
+				// symlink goes on to readFile, which follows it only to a
+				// regular file inside the repository.
+				if isConfig || (opts.ToolVersions && isToolVersions) {
+					unreadable.add(rel, errors.New("not a regular file"))
+				}
+				return nil
+			}
+			if isToolVersions {
+				if opts.ToolVersions {
+					toolVersions = append(toolVersions, rel)
+				}
+				return nil
+			}
+			if cf, ok := classify(rel); ok {
+				configs = append(configs, cf)
+			} else if isLocalConfig(rel) && !exempt.matches(rel) {
+				localConfigs = append(localConfigs, rel)
 			}
 			return nil
-		}
-		rel := relPath(root, p)
-		if !d.Type().IsRegular() && d.Type()&fs.ModeSymlink == 0 {
-			// A device or pipe named like a mise file is never read: it
-			// fails closed. A symlink goes on to readFile, which follows
-			// it only to a regular file inside the repository.
-			if _, ok := classify(rel); ok || name == ".tool-versions" {
-				scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
-			}
-			return nil
-		}
-		if name == ".tool-versions" {
-			toolVersions = append(toolVersions, rel)
-			return nil
-		}
-		if cf, ok := classify(rel); ok {
-			configs = append(configs, cf)
-		}
-		return nil
-	})
+		})
+	}
+	walk(root, "")
+	sort.Strings(localConfigs)
+	scan.LocalConfigs = localConfigs
 
 	monorepoRootLock, layoutKnown := rootLockfileForMonorepo(root, configs)
 	locks := map[string]*lockFile{}
@@ -120,11 +235,15 @@ func Scan(root string) *ir.MiseScan {
 	// Project dirs holding an unreadable config: what they declare is
 	// unknown, so their .tool-versions is not judged.
 	unreadableDirs := map[string]bool{}
+	neededLocks := map[string]bool{}
+	// lockSettings records each readable config's own
+	// `[settings] lockfile`, for inheritLockfileSetting.
+	var lockSettings []lockSetting
 
 	for _, cf := range configs {
 		doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(cf.rel)))
 		if err != nil {
-			scan.UnreadableFiles = append(scan.UnreadableFiles, cf.rel)
+			unreadable.add(cf.rel, err)
 			unreadableDirs[cf.projDir] = true
 			continue
 		}
@@ -139,14 +258,20 @@ func Scan(root string) *ir.MiseScan {
 		lockRel := path.Join(lockDir, lockName)
 		lock, ok := locks[lockRel]
 		if !ok {
-			lock = readLock(root, lockRel, scan)
+			lock = readLock(root, lockRel, unreadable)
 			locks[lockRel] = lock
 		}
+		if !exempt.matches(cf.rel) {
+			// A checked config needs its lockfile, exempt or not.
+			neededLocks[lockRel] = true
+		}
 
+		setting, set := lockfileSetting(doc)
+		lockSettings = append(lockSettings, lockSetting{cf: cf, value: setting, set: set})
 		mc := ir.MiseConfig{
 			Path:             cf.rel,
 			Lockfile:         ir.MiseLockfile{Path: lockRel, Present: lock.present, Version: lock.version},
-			LockfileDisabled: lockfileDisabled(doc),
+			LockfileDisabled: set && !setting,
 			// A subproject's lockfile depends on the root config's
 			// [monorepo] setting; an unreadable root leaves it unknown.
 			LockfileUnknown: !layoutKnown && !cf.isRootFS,
@@ -159,10 +284,11 @@ func Scan(root string) *ir.MiseScan {
 			if declared[cf.projDir] == nil {
 				declared[cf.projDir] = map[string]bool{}
 			}
-			declared[cf.projDir][t.Name] = true
+			declared[cf.projDir][toolName(t.Name)] = true
 		}
 		scan.Configs = append(scan.Configs, mc)
 	}
+	inheritLockfileSetting(scan.Configs, lockSettings)
 
 	// .tool-versions is also asdf's file: it only says something about
 	// mise when the repository uses mise at all.
@@ -172,7 +298,7 @@ func Scan(root string) *ir.MiseScan {
 	for _, rel := range toolVersions {
 		names, err := readToolVersions(root, filepath.Join(root, filepath.FromSlash(rel)))
 		if err != nil {
-			scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
+			unreadable.add(rel, err)
 			continue
 		}
 		dir := path.Dir(rel)
@@ -183,7 +309,7 @@ func Scan(root string) *ir.MiseScan {
 			continue
 		}
 		for _, n := range names {
-			if declared[dir][n] {
+			if declared[dir][toolName(n)] {
 				continue
 			}
 			scan.ToolVersions = append(scan.ToolVersions, ir.MiseToolVersionsEntry{Path: rel, Name: n})
@@ -191,13 +317,138 @@ func Scan(root string) *ir.MiseScan {
 	}
 
 	sort.Slice(scan.Configs, func(i, j int) bool { return scan.Configs[i].Path < scan.Configs[j].Path })
-	sort.Strings(scan.UnreadableFiles)
-	return scan
+	if failed := unreadable.report(exempt, neededLocks); len(failed) > 0 {
+		return nil, &ReadError{Files: failed}
+	}
+	return scan, nil
+}
+
+// asdfNames maps the asdf plugin names mise reads as one of its own tools
+// (checked with mise 2026.11.16: `nodejs 22` in .tool-versions is node).
+var asdfNames = map[string]string{"nodejs": "node", "golang": "go"}
+
+// toolName is the name mise knows a tool key by: an asdf plugin name is
+// read as the mise tool it stands for, so `nodejs` in .tool-versions and
+// `node` in mise.toml are the same tool.
+func toolName(key string) string {
+	if n, ok := asdfNames[key]; ok {
+		return n
+	}
+	return key
+}
+
+// miseDirNames are the directory names mise reads config from. A symlink
+// with one of these names that leaves the repository hides config mise
+// would load, so it fails the scan instead of being skipped.
+var miseDirNames = map[string]bool{".config": true, ".mise": true, "mise": true, "conf.d": true}
+
+// followDirLink walks the directory a symlink at p points to, under the
+// link's own path (rel), as mise sees it. Only a target inside the
+// repository is walked, and only once (visited). A link that is skipped
+// by name (vendor, a hidden directory mise ignores) is not followed. A
+// link named like a mise config directory that points outside the
+// repository, or nowhere, is unreadable: mise would follow it.
+func followDirLink(root, p, rel, name string, visited map[string]bool, unreadable unreadableSet, walk func(dir, relBase string)) {
+	if skippedDirs[name] || (strings.HasPrefix(name, ".") && !keptHiddenDirs[name]) {
+		return
+	}
+	target, err := resolveInRepo(root, p)
+	if err != nil {
+		if miseDirNames[name] {
+			unreadable.add(rel, err)
+		}
+		return
+	}
+	info, err := os.Stat(target)
+	if err != nil || !info.IsDir() || visited[target] {
+		return
+	}
+	walk(target, rel)
+}
+
+// report lists the failed files in path order, leaving out those under
+// exempt paths unless a checked config needs them.
+func (u unreadableSet) report(exempt exemptSets, needed map[string]bool) []UnreadableFile {
+	var out []UnreadableFile
+	for rel, why := range u {
+		if exempt.matches(rel) && !needed[rel] {
+			continue
+		}
+		out = append(out, UnreadableFile{Path: rel, Reason: why})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// exemptSets is one compiled glob list per configuration; a path is
+// exempt when every list matches it.
+type exemptSets [][]*glob.Pattern
+
+func compileExempt(lists [][]string) (exemptSets, error) {
+	out := make(exemptSets, 0, len(lists))
+	for _, l := range lists {
+		g, err := compileGlobs(l)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+// matches reports whether every configuration exempts rel.
+func (e exemptSets) matches(rel string) bool {
+	if len(e) == 0 {
+		return false
+	}
+	for _, set := range e {
+		if !matchAny(set, rel) {
+			return false
+		}
+	}
+	return true
+}
+
+// compileGlobs compiles path globs with `/` as the separator, the way
+// the policies' glob.match(pattern, ["/"], path) reads them.
+func compileGlobs(patterns []string) ([]*glob.Pattern, error) {
+	out := make([]*glob.Pattern, 0, len(patterns))
+	for _, p := range patterns {
+		g, err := glob.Compile(p, '/')
+		if err != nil {
+			return nil, fmt.Errorf("mise.exemptPaths: invalid glob %q: %w", p, err)
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+func matchAny(globs []*glob.Pattern, s string) bool {
+	for _, g := range globs {
+		if g.Match(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// isLocalConfig reports whether rel is a mise local config: a config name
+// with `.local` before `.toml` (mise.local.toml, mise.<env>.local.toml,
+// config.local.toml in a mise directory, conf.d/*.local.toml). mise loads
+// it next to the config it extends; it is personal and not meant to be
+// committed (https://mise.jdx.dev/glossary.html#mise-local-toml).
+func isLocalConfig(rel string) bool {
+	base, found := strings.CutSuffix(rel, ".local.toml")
+	if !found {
+		return false
+	}
+	_, ok := classify(base + ".toml")
+	return ok
 }
 
 // classify reports whether rel is a committed mise config, and where its
 // lockfile and project directory are. Local files (*.local.toml) are
-// personal and skipped.
+// personal and skipped here; isLocalConfig finds them.
 func classify(rel string) (configFile, bool) {
 	dir, name := path.Split(rel)
 	dir = strings.TrimSuffix(dir, "/")
@@ -298,15 +549,77 @@ func rootLockfileForMonorepo(root string, configs []configFile) (mono, known boo
 	return mono, known
 }
 
-// lockfileDisabled reports whether the config sets
-// `[settings] lockfile = false`.
-func lockfileDisabled(doc map[string]any) bool {
+// lockfileSetting returns the config's own `[settings] lockfile` value,
+// and whether it sets one.
+func lockfileSetting(doc map[string]any) (value, set bool) {
 	settings, ok := doc["settings"].(map[string]any)
 	if !ok {
-		return false
+		return false, false
 	}
-	b, ok := settings["lockfile"].(bool)
-	return ok && !b
+	value, set = settings["lockfile"].(bool)
+	return value, set
+}
+
+// lockSetting is one config's own `[settings] lockfile`.
+type lockSetting struct {
+	cf    configFile
+	value bool
+	set   bool
+}
+
+// inheritLockfileSetting applies `[settings] lockfile` the way mise does
+// to a config that does not set it: mise merges the settings of every
+// config from the project directory up to the root, the closest one
+// winning. So `lockfile = false` in the root mise.toml turns lockfiles
+// off for every subproject that does not set it back to true. The
+// config then has LockfileDisabled and LockfileDisabledBy naming the
+// config that set it. Env configs (mise.<env>.toml) only apply with their
+// env, so they are not inherited from. configs and settings are in the
+// same order.
+func inheritLockfileSetting(configs []ir.MiseConfig, settings []lockSetting) {
+	// The setting of each project directory, from its non-env configs:
+	// false wins over true when two files of one directory disagree.
+	type dirSetting struct {
+		value bool
+		by    string
+	}
+	byDir := map[string]dirSetting{}
+	for _, ls := range settings {
+		if !ls.set || ls.cf.env != "" {
+			continue
+		}
+		cur, seen := byDir[ls.cf.projDir]
+		if !seen || (cur.value && !ls.value) {
+			byDir[ls.cf.projDir] = dirSetting{value: ls.value, by: ls.cf.rel}
+		}
+	}
+	for i, ls := range settings {
+		if ls.set {
+			continue
+		}
+		for dir := ls.cf.projDir; ; dir = parentDir(dir) {
+			if ds, ok := byDir[dir]; ok {
+				if !ds.value {
+					configs[i].LockfileDisabled = true
+					configs[i].LockfileDisabledBy = ds.by
+				}
+				break
+			}
+			if dir == "" {
+				break
+			}
+		}
+	}
+}
+
+// parentDir is the parent of a slash-separated repository directory, ""
+// for the root.
+func parentDir(dir string) string {
+	parent := path.Dir(dir)
+	if parent == "." || parent == "/" {
+		return ""
+	}
+	return parent
 }
 
 // tools reads the [tools] table. A value is a string, an array of
@@ -397,11 +710,11 @@ func (l *lockFile) match(name, req string) *ir.MiseLockEntry {
 	return nil
 }
 
-func readLock(root, rel string, scan *ir.MiseScan) *lockFile {
+func readLock(root, rel string, unreadable unreadableSet) *lockFile {
 	doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(rel)))
 	if err != nil {
 		if !os.IsNotExist(err) {
-			scan.UnreadableFiles = append(scan.UnreadableFiles, rel)
+			unreadable.add(rel, err)
 		}
 		return &lockFile{}
 	}
@@ -532,8 +845,8 @@ func readTOML(root, p string) (map[string]any, error) {
 // repository: a link out of it would read host files, and a link to a
 // device such as /dev/zero (Stat size 0) would never end. The read itself
 // is capped, whatever Stat reports. A refused file, including a broken
-// link, is unreadable, which fails closed (ISSUE-1009); only a path with
-// nothing at it reports not-exist.
+// link, is unreadable, which stops the run; only a path with nothing at
+// it reports not-exist.
 func readFile(root, p string) ([]byte, error) {
 	target, err := resolveInRepo(root, p)
 	if err != nil {
@@ -544,10 +857,10 @@ func readFile(root, p string) ([]byte, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", p)
+		return nil, errors.New("not a regular file")
 	}
 	if info.Size() > maxFileBytes {
-		return nil, fmt.Errorf("%s exceeds %d bytes", p, maxFileBytes)
+		return nil, fmt.Errorf("larger than %d bytes", maxFileBytes)
 	}
 	f, err := os.Open(target)
 	if err != nil {
@@ -559,7 +872,7 @@ func readFile(root, p string) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) > maxFileBytes {
-		return nil, fmt.Errorf("%s exceeds %d bytes", p, maxFileBytes)
+		return nil, fmt.Errorf("larger than %d bytes", maxFileBytes)
 	}
 	return data, nil
 }
@@ -580,7 +893,7 @@ func resolveInRepo(root, p string) (string, error) {
 	if err != nil {
 		// %v, not %w: a broken link exists in the repository, so its
 		// not-exist must not read as a missing file.
-		return "", fmt.Errorf("%s is a broken symlink: %v", p, err)
+		return "", fmt.Errorf("broken symlink: %s", reason(err))
 	}
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -588,7 +901,7 @@ func resolveInRepo(root, p string) (string, error) {
 	}
 	rel, err := filepath.Rel(realRoot, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("%s links outside the repository", p)
+		return "", errors.New("symlink points outside the repository")
 	}
 	return target, nil
 }

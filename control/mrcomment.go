@@ -683,5 +683,5 @@ var mrCommentControlOrder = []struct {
 	{"pullRequestTargetMustNotCheckoutHead", "pull_request_target workflows must not check out the PR head"},
 	{"workflowMustNotGrantPermissionsWriteAll", "Workflow must not grant write-all permissions"},
 	{"githubActionMustComeFromAuthorizedSources", "Actions must come from authorized sources"},
-	{"packageManagersMustBeCompliant", "Package managers must be compliant"},
+	{"mise-en-place", "mise-en-place"},
 }
