@@ -1215,9 +1215,9 @@
         "ISSUE-1014",
         "ISSUE-1015",
         "ISSUE-1016",
+        "ISSUE-1017",
         "ISSUE-1018",
-        "ISSUE-1019",
-        "ISSUE-1031"
+        "ISSUE-1019"
       ],
       "issueCodeRoles": {
         "ISSUE-1001": "hygiene",
@@ -1236,9 +1236,9 @@
         "ISSUE-1014": "hygiene",
         "ISSUE-1015": "hygiene",
         "ISSUE-1016": "hygiene",
+        "ISSUE-1017": "hygiene",
         "ISSUE-1018": "hygiene",
-        "ISSUE-1019": "hygiene",
-        "ISSUE-1031": "hygiene"
+        "ISSUE-1019": "hygiene"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2685,6 +2685,16 @@
       "subject": "sources"
     },
     {
+      "code": "ISSUE-1017",
+      "severity": "medium",
+      "title": "mise: a project misses required tasks",
+      "description": "A mise project (a directory holding a mise config) does not declare the tasks `mise.tasks.required` asks for. When CI runs `mise run \u003ctask\u003e`, the tasks the organization expects (lint, test, a security scan) are the steps that actually run, so a project without them skips those steps. Tasks count from `[tasks]` tables, TOML task files, executable files of the task directories, and parent directories, as `mise run` sees them. Tasks from a remote (`git::`, `oci::`, `zip::`) or templated include are not read, so they never satisfy the requirement.",
+      "remediation": "Declare the missing tasks in the project's `mise.toml` (`[tasks.lint]`) or as executable files in `mise-tasks/`, or list the project's path in `exemptPaths` if it is not meant to run them.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1017",
+      "controlName": "mise-en-place",
+      "subject": "tasks"
+    },
+    {
       "code": "ISSUE-1018",
       "severity": "high",
       "title": "mise: a tool is locked without a download URL or checksum",
@@ -2721,16 +2731,6 @@
       "remediation": "Pin the image using its digest: 'image: registry.example.com/myimage@sha256:abc123...'. You can find the digest with 'docker inspect --format={{.RepoDigests}} \u003cimage\u003e'.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-103",
       "controlName": "containerImageMustNotUseForbiddenTags"
-    },
-    {
-      "code": "ISSUE-1031",
-      "severity": "medium",
-      "title": "mise: a project misses required tasks",
-      "description": "A mise project (a directory holding a mise config) does not declare the tasks `mise.tasks.required` asks for. When CI runs `mise run \u003ctask\u003e`, the tasks the organization expects (lint, test, a security scan) are the steps that actually run, so a project without them skips those steps. Tasks count from `[tasks]` tables, TOML task files, executable files of the task directories, and parent directories, as `mise run` sees them. Tasks from a remote (`git::`, `oci::`, `zip::`) or templated include are not read, so they never satisfy the requirement.",
-      "remediation": "Declare the missing tasks in the project's `mise.toml` (`[tasks.lint]`) or as executable files in `mise-tasks/`, or list the project's path in `exemptPaths` if it is not meant to run them.",
-      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1031",
-      "controlName": "mise-en-place",
-      "subject": "tasks"
     },
     {
       "code": "ISSUE-201",

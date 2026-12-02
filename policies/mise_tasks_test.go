@@ -12,21 +12,13 @@ import (
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 )
 
-// miseTasksCfg is the Rego config of mise-en-place with
-// only the mise tasks check on, requiring groups (DNF).
-func miseTasksCfg(groups ...[]string) map[string]any {
-	anyGroups := make([]any, 0, len(groups))
-	for _, g := range groups {
-		inner := make([]any, 0, len(g))
-		for _, e := range g {
-			inner = append(inner, e)
-		}
-		anyGroups = append(anyGroups, inner)
-	}
+// miseTasksCfg is the Rego config of mise-en-place with only the mise
+// tasks check on, requiring the given tasks.
+func miseTasksCfg(required ...string) map[string]any {
 	return map[string]any{
 		"mise-en-place": map[string]any{
 			"mise": map[string]any{
-				"tasks":          map[string]any{"requiredGroups": anyGroups},
+				"tasks":          map[string]any{"required": required},
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 			},
@@ -34,12 +26,12 @@ func miseTasksCfg(groups ...[]string) map[string]any {
 	}
 }
 
-// miseTaskFindings renders each ISSUE-1031 finding as
+// miseTaskFindings renders each ISSUE-1017 finding as
 // "code file: message".
 func miseTaskFindings(findings []opaengine.Finding) []string {
 	out := []string{}
 	for _, f := range findings {
-		if f.Code != "ISSUE-1031" {
+		if f.Code != "ISSUE-1017" {
 			continue
 		}
 		out = append(out, f.Code+" "+f.File+": "+f.Message)
@@ -48,7 +40,7 @@ func miseTaskFindings(findings []opaengine.Finding) []string {
 	return out
 }
 
-func TestIssue1031_MiseTasks(t *testing.T) {
+func TestIssue1017_MiseTasks(t *testing.T) {
 	engine := opaengine.New()
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load embedded policies: %v", err)
@@ -68,31 +60,19 @@ func TestIssue1031_MiseTasks(t *testing.T) {
 		{
 			name: "a project with every required task passes",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("lint"), task("test"))}},
-			cfg:  miseTasksCfg([]string{"lint", "test"}),
+			cfg:  miseTasksCfg("lint", "test"),
 			want: []string{},
 		},
 		{
-			name: "one group: the finding lists what is missing",
+			name: "the finding lists every missing task",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("lint"))}},
-			cfg:  miseTasksCfg([]string{"lint", "test", "scan"}),
-			want: []string{"ISSUE-1031 mise.toml: `mise.toml` does not declare the required tasks: missing `test` and `scan`"},
-		},
-		{
-			name: "several groups: one satisfied group is enough",
-			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("lint"), task("security-scan"))}},
-			cfg:  miseTasksCfg([]string{"lint", "scan"}, []string{"lint", "security-scan"}),
-			want: []string{},
-		},
-		{
-			name: "several groups: a failure lists each group",
-			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("lint"))}},
-			cfg:  miseTasksCfg([]string{"lint", "scan"}, []string{"lint", "security-scan"}),
-			want: []string{"ISSUE-1031 mise.toml: `mise.toml` declares no group of the required tasks: group 1 misses `scan`, group 2 misses `security-scan`"},
+			cfg:  miseTasksCfg("lint", "test", "scan"),
+			want: []string{"ISSUE-1017 mise.toml: `mise.toml` does not declare the required tasks: missing `test` and `scan`"},
 		},
 		{
 			name: "an alias and a glob satisfy a requirement",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("golangci", "lint"), task("test:unit"))}},
-			cfg:  miseTasksCfg([]string{"lint", "test:*"}),
+			cfg:  miseTasksCfg("lint", "test:*"),
 			want: []string{},
 		},
 		{
@@ -101,8 +81,8 @@ func TestIssue1031_MiseTasks(t *testing.T) {
 				project("mise.toml", task("lint"), task("test")),
 				project("svc/mise.toml", task("lint")),
 			}},
-			cfg:  miseTasksCfg([]string{"lint", "test"}),
-			want: []string{"ISSUE-1031 svc/mise.toml: `svc/mise.toml` does not declare the required tasks: missing `test`"},
+			cfg:  miseTasksCfg("lint", "test"),
+			want: []string{"ISSUE-1017 svc/mise.toml: `svc/mise.toml` does not declare the required tasks: missing `test`"},
 		},
 		{
 			name: "includes that were not read are named, and never satisfy a requirement",
@@ -110,34 +90,34 @@ func TestIssue1031_MiseTasks(t *testing.T) {
 				Path: "mise.toml", Tasks: []ir.MiseTask{task("lint")},
 				UnreadIncludes: []string{"git::https://github.com/org/shared.git//tasks?ref=v1"},
 			}}},
-			cfg:  miseTasksCfg([]string{"lint", "test"}),
-			want: []string{"ISSUE-1031 mise.toml: `mise.toml` does not declare the required tasks: missing `test` (tasks from `git::https://github.com/org/shared.git//tasks?ref=v1` were not read)"},
+			cfg:  miseTasksCfg("lint", "test"),
+			want: []string{"ISSUE-1017 mise.toml: `mise.toml` does not declare the required tasks: missing `test` (tasks from `git::https://github.com/org/shared.git//tasks?ref=v1` were not read)"},
 		},
 		{
 			name: "exemptPaths skips a project",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("examples/a/mise.toml")}},
-			cfg:  withExemptPaths(miseTasksCfg([]string{"lint"}), "examples/**"),
+			cfg:  withExemptPaths(miseTasksCfg("lint"), "examples/**"),
 			want: []string{},
 		},
 		{
 			name: "a glob matches an alias",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml", task("golangci", "lint-go"))}},
-			cfg:  miseTasksCfg([]string{"lint*"}),
+			cfg:  miseTasksCfg("lint*"),
 			want: []string{},
 		},
 		{
 			name: "a project with no task at all",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{project("mise.toml")}},
-			cfg:  miseTasksCfg([]string{"lint"}),
-			want: []string{"ISSUE-1031 mise.toml: `mise.toml` does not declare the required tasks: missing `lint`"},
+			cfg:  miseTasksCfg("lint"),
+			want: []string{"ISSUE-1017 mise.toml: `mise.toml` does not declare the required tasks: missing `lint`"},
 		},
 		{
 			name: "two unread includes are both named",
 			mise: &ir.MiseScan{Projects: []ir.MiseProject{{
 				Path: "mise.toml", UnreadIncludes: []string{"git::a", "oci::b"},
 			}}},
-			cfg:  miseTasksCfg([]string{"lint"}),
-			want: []string{"ISSUE-1031 mise.toml: `mise.toml` does not declare the required tasks: missing `lint` (tasks from `git::a` and `oci::b` were not read)"},
+			cfg:  miseTasksCfg("lint"),
+			want: []string{"ISSUE-1017 mise.toml: `mise.toml` does not declare the required tasks: missing `lint` (tasks from `git::a` and `oci::b` were not read)"},
 		},
 		{
 			name: "the tasks check abstains when its block is absent",

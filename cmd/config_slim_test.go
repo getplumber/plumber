@@ -786,7 +786,7 @@ func TestPinAbsentMiseChecks(t *testing.T) {
 		Lockfile: &configuration.MiseLockfileCheckConfig{},
 		Versions: &configuration.MiseVersionsCheckConfig{},
 		Sources:  &configuration.MiseSourcesCheckConfig{},
-		Tasks:    &configuration.MiseTasksCheckConfig{Required: "lint"},
+		Tasks:    &configuration.MiseTasksCheckConfig{Required: []string{"lint"}},
 	}
 	off := map[interface{}]interface{}{"enabled": false}
 	disabled := false

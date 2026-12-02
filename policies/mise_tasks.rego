@@ -1,10 +1,6 @@
-# mise-tasks — the tasks check of mise-en-place for mise
-# (#254). Every mise project (a directory holding a mise config) must
-# declare the tasks the organization expects, written as
-# pipelineMustIncludeComponent's requirement: DNF groups, the outer list
-# OR, each inner list AND, satisfied as soon as one group is fully
-# present. One finding per project that fails, carrying every group's
-# missing entries, like ISSUE-417.
+# mise-tasks — the tasks check of mise-en-place (#254, #678). Every mise
+# project (a directory holding a mise config) must declare each task of
+# `required`. One finding per project that misses any, naming them.
 #
 # The collector (packagemanager/mise) lists the tasks mise offers in each
 # project: [tasks.<name>] tables, TOML task files, executable file tasks
@@ -29,36 +25,24 @@ _path_exempt(p) if {
 	glob.match(pattern, ["/"], p)
 }
 
-# ISSUE-1031: a project satisfies no group of the requirement.
+# ISSUE-1017: a project misses at least one required task.
 deny contains finding if {
 	_check
-	groups := _check.requiredGroups
-	count(groups) > 0
 	some proj in input.pipeline.mise.projects
 	not _path_exempt(proj.path)
-	not _any_group_satisfied(proj, groups)
-	missing := [_missing_in_group(proj, group) | some group in groups]
+	missing := [required |
+		some required in _check.required
+		not _present(proj, required)
+	]
+	count(missing) > 0
 	finding := {
-		"code":          "ISSUE-1031",
-		"severity":      "medium",
-		"message":       _message(proj, missing),
-		"file":          proj.path,
-		"missingGroups": missing,
+		"code":     "ISSUE-1017",
+		"severity": "medium",
+		"message":  sprintf("`%s` does not declare the required tasks: missing %s%s", [proj.path, _entries_text(missing), _unread_text(proj)]),
+		"file":     proj.path,
+		"missing":  missing,
 	}
 }
-
-_any_group_satisfied(proj, groups) if {
-	some group in groups
-	count(group) > 0
-	every required in group {
-		_present(proj, required)
-	}
-}
-
-_missing_in_group(proj, group) := [required |
-	some required in group
-	not _present(proj, required)
-]
 
 _present(proj, required) if {
 	some task in proj.tasks
@@ -70,16 +54,6 @@ _present(proj, required) if {
 	some alias in task.aliases
 	glob.match(required, null, alias)
 }
-
-_message(proj, missing) := sprintf("%s%s", [_missing_text(proj, missing), _unread_text(proj)])
-
-_missing_text(proj, missing) := msg if {
-	count(missing) == 1
-	msg := sprintf("`%s` does not declare the required tasks: missing %s", [proj.path, _entries_text(missing[0])])
-} else := sprintf("`%s` declares no group of the required tasks: %s", [proj.path, concat(", ", [text |
-	some i in numbers.range(0, count(missing) - 1)
-	text := sprintf("group %d misses %s", [i + 1, _entries_text(missing[i])])
-])])
 
 _entries_text(entries) := concat(" and ", [sprintf("`%s`", [e]) | some e in entries])
 

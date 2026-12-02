@@ -112,7 +112,7 @@ reading the upstream docs.
 | [ISSUE-1016](#issue-1013-to-issue-1016--mise-sources) | `mise-option-untrusted` | medium |
 | [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
 | [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
-| [ISSUE-1031](#issue-1031--mise-tasks-missing) | `mise-tasks-missing` | medium |
+| [ISSUE-1017](#issue-1017--mise-tasks-missing) | `mise-tasks-missing` | medium |
 
 ### Run / output conventions
 
@@ -382,7 +382,7 @@ mise:
 
 ---
 
-## ISSUE-1031 — `mise-tasks-missing`
+## ISSUE-1017 — `mise-tasks-missing`
 
 **Severity:** `medium` • **Control:** `mise-en-place`, configured by the top-level `mise.tasks` block (off unless written)
 
@@ -411,11 +411,9 @@ includes of a `mise.<env>.toml` are left out, and `[settings]`
 are only read when this check is on; a TOML task file that cannot be
 parsed then stops the run, like any other mise file.
 
-The requirement is written like `pipelineMustIncludeComponent`'s: an
-expression (`required`) or the groups written out (`requiredGroups`),
-never both. A required entry matches a task name or alias, globs allowed
-(`lint:*`). One finding per project that satisfies no group, listing what
-each group still misses.
+`required` is a list of tasks. Each entry matches a task name or alias,
+globs allowed (`lint:*`). One finding per project that misses any of
+them, listing what it misses.
 
 It fails closed: tasks from a remote include (`git::`, `oci::`, `zip::`), a
 templated include, a path outside the repository, or an include too large
@@ -423,7 +421,7 @@ to read (over 20,000 files) never satisfy the requirement, and the finding
 names those includes.
 
 ```text
- MED   ISSUE-1031  `svc/api/mise.toml` does not declare the required tasks: missing `test` and `scan`
+ MED   ISSUE-1017  `svc/api/mise.toml` does not declare the required tasks: missing `test` and `scan`
 ```
 
 **Fix.** Declare the missing tasks (`[tasks.test]` in `mise.toml`, or an
@@ -435,8 +433,7 @@ executable `mise-tasks/test`), or list the project's path in
 ```yaml
 mise:
   tasks:
-    required: lint AND test AND (scan OR security-scan)
-    # or: requiredGroups: [[lint, test, scan], [lint, test, security-scan]]
+    required: [lint, test, scan]
 ```
 
 ---

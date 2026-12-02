@@ -176,21 +176,11 @@ mise:
 			wantErr: `unknown key(s) "trustedSources" in mise.sources`,
 		},
 		{
-			name: "a tasks block with an expression is on",
+			name: "a tasks block with a list is on",
 			block: `
 mise:
   tasks:
-    required: lint AND (test OR test:*)`,
-			wantEnabled:  true,
-			wantTasks:    true,
-			wantAnyCheck: true,
-		},
-		{
-			name: "a tasks block with requiredGroups is on",
-			block: `
-mise:
-  tasks:
-    requiredGroups: [[lint, test], ["scan*"]]`,
+    required: [lint, "test:*"]`,
 			wantEnabled:  true,
 			wantTasks:    true,
 			wantAnyCheck: true,
@@ -208,40 +198,39 @@ mise:
 			block: `
 mise:
   tasks: {}`,
-			wantErr: `mise.tasks: set 'required' or 'requiredGroups'`,
+			wantErr: `mise.tasks: set 'required'`,
 		},
 		{
-			name: "an empty group is a config error",
+			name: "an empty list is a config error",
 			block: `
 mise:
   tasks:
-    requiredGroups: [[lint], []]`,
-			wantErr: `mise.tasks: requiredGroups holds an empty group`,
+    required: []`,
+			wantErr: `mise.tasks: set 'required'`,
 		},
 		{
-			name: "a single empty group is a config error",
+			name: "the old expression form is a config error",
 			block: `
 mise:
   tasks:
-    requiredGroups: [[]]`,
-			wantErr: `mise.tasks: requiredGroups holds an empty group`,
+    required: lint AND test`,
+			wantErr: `mise.tasks.required must be a list of task names`,
 		},
 		{
-			name: "a tasks block with both forms is a config error",
+			name: "the old requiredGroups key is a config error",
 			block: `
 mise:
   tasks:
-    required: lint
     requiredGroups: [[lint]]`,
-			wantErr: `mise.tasks: cannot use both 'required' and 'requiredGroups'`,
+			wantErr: `unknown key(s) "requiredGroups" in mise.tasks`,
 		},
 		{
 			name: "an invalid task glob is a config error",
 			block: `
 mise:
   tasks:
-    required: "lint:["`,
-			wantErr: `invalid pattern "lint:[" in mise.tasks`,
+    required: ["lint:["]`,
+			wantErr: `invalid pattern "lint:[" in mise.tasks.required`,
 		},
 		{
 			name: "an unknown mise key is a config error",

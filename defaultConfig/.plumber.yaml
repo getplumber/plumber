@@ -1463,12 +1463,12 @@ mise:
   #   trustedOptions: []
   # Every mise project (a directory holding a mise config) declares the
   # tasks CI is expected to run, as `mise run` sees them there (its own,
-  # its task directories', its parents'). Off by default. Written like
-  # pipelineMustIncludeComponent: `required` (an expression) or
-  # `requiredGroups`; entries match a task name or alias, globs allowed.
+  # its task directories', its parents'). Off by default. `required` is a
+  # list; each entry matches a task name or alias, globs allowed. A project
+  # missing any of them is ISSUE-1017.
   # tasks:
   #   enabled: true
-  #   required: lint AND test AND (scan OR security-scan)
+  #   required: [lint, test]
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
   # Repository paths whose mise files are not checked, for example

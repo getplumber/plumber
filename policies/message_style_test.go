@@ -138,7 +138,7 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// Locked without download data: the platform only when there is one.
 	"ISSUE-1018": {"file", "package"},
 	"ISSUE-1019": {"file"},
-	"ISSUE-1031": {"file"},
+	"ISSUE-1017": {"file"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.
@@ -181,6 +181,9 @@ var dataArrayKinds = map[string]bool{
 	// deletion, creation). A consumer parses them; the message renders
 	// them as clauses.
 	"ISSUE-510.missingProtections": false,
+	// The required task entries a mise project misses (names or globs). A
+	// consumer parses them; the message lists them.
+	"ISSUE-1017.missing": false,
 }
 
 // messageBranches is the render manifest, and the answer to a defect class

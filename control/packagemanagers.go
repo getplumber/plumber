@@ -209,8 +209,7 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 		}
 	}
 	if m.TasksCheckEnabled() {
-		groups, _ := m.Tasks.ResolvedRequiredGroups() // validated at load
-		miseCfg["tasks"] = map[string]any{"requiredGroups": toAnyGroups(groups)}
+		miseCfg["tasks"] = map[string]any{"required": stringsOrEmpty(m.Tasks.Required)}
 	}
 	if m.SourcesCheckEnabled() {
 		sources := map[string]any{

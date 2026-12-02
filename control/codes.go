@@ -264,12 +264,12 @@ const (
 	CodeMiseReplacementUntrusted ErrorCode = "ISSUE-1015"
 	// ISSUE-1016: A mise tool option sets a download URL outside trustedOptions
 	CodeMiseOptionUntrusted ErrorCode = "ISSUE-1016"
+	// ISSUE-1017: A mise project does not declare every task of tasks.required
+	CodeMiseTasksMissing ErrorCode = "ISSUE-1017"
 	// ISSUE-1018: A tool is locked in mise.lock without a download URL or checksum
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
 	CodeMiseLocalConfigCommitted ErrorCode = "ISSUE-1019"
-	// ISSUE-1031: A mise project does not declare the required tasks
-	CodeMiseTasksMissing ErrorCode = "ISSUE-1031"
 )
 
 // Subjects of the mise-en-place codes (ErrorCodeInfo.Subject).

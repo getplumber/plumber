@@ -1281,9 +1281,9 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-1014": "lock the tool from a trusted registry",
 	"ISSUE-1015": "remove the URL replacement, or trust its target",
 	"ISSUE-1016": "let the backend fetch from its own source",
+	"ISSUE-1017": "declare the required tasks",
 	"ISSUE-1018": "lock the tool with its download URL and checksum",
 	"ISSUE-1019": "move the local config into mise.toml and stop committing it",
-	"ISSUE-1031": "declare the required tasks",
 }
 
 // FindingFixFor is the fix of a finding of code read on its own, from
