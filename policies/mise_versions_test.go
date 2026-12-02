@@ -147,6 +147,16 @@ func TestIssue1011_MiseVersions(t *testing.T) {
 			want: []string{"ISSUE-1011 mise.toml node latest"},
 		},
 		{
+			name: "a committed local config is judged",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:  "mise.local.toml",
+				Local: true,
+				Tools: []ir.MiseTool{tool("node", "latest")},
+			}}},
+			cfg:  miseVersionsCfg(defaultForbiddenVersions),
+			want: []string{"ISSUE-1011 mise.local.toml node latest"},
+		},
+		{
 			name: "an empty list passes every readable request but still fails closed with ISSUE-1012",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
 				tool("node", "latest"),

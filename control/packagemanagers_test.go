@@ -119,6 +119,13 @@ func TestScanPackageManagers(t *testing.T) {
 			wantScan: true,
 		},
 		{
+			name:    "the sources check alone reads lockfiles, so a broken one stops the run",
+			mise:    &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{}},
+			root:    t.TempDir(),
+			files:   map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", "mise.lock": "[tools"},
+			wantErr: []string{"mise.lock"},
+		},
+		{
 			name:  "--skip-controls mise-en-place reads nothing, so a broken file does not stop the run",
 			mise:  &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}},
 			root:  t.TempDir(),

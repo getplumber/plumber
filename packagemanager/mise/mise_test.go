@@ -529,6 +529,23 @@ provenance = "github-attestations"
 			}},
 		},
 		{
+			// A local file is personal: it does not pick the layout for
+			// the whole repository.
+			name: "[monorepo] lockfile in a root local config does not pair subprojects with the root lockfile",
+			files: map[string]string{
+				"mise.local.toml": "[monorepo]\nlockfile = true\n",
+				"mise.lock":       lockV5,
+				"svc/mise.toml":   "[tools]\nnode = \"24\"\n",
+			},
+			want: &ir.MiseScan{
+				Configs: []ir.MiseConfig{
+					{Path: "mise.local.toml", Lockfile: ir.MiseLockfile{Path: "mise.local.lock"}, Local: true},
+					{Path: "svc/mise.toml", Lockfile: ir.MiseLockfile{Path: "svc/mise.lock"}, Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+				},
+				LocalConfigs: []string{"mise.local.toml"},
+			},
+		},
+		{
 			name: "vendored, hidden and node_modules directories are skipped",
 			files: map[string]string{
 				"node_modules/x/mise.toml": "[tools]\nnode = \"24\"\n",
