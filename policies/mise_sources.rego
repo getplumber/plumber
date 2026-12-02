@@ -1,18 +1,19 @@
-# mise-sources — the sources check of mise-en-place for
-# mise (#254). Tools must come from an authorized backend, the config must
-# not redirect where mise fetches from, and a tool on an authorized
-# backend must not override its download location.
+# mise-sources — the sources check of mise-en-place (#254, #678). A tool
+# must be trusted (ISSUE-1013), its locked download URL must be a trusted
+# registry (ISSUE-1014), a url_replacements entry must send downloads to
+# a trusted URL (ISSUE-1015), and a tool option that sets a download URL
+# must set a trusted one (ISSUE-1016).
 #
-# A tool's source is its key when the key names a backend
+# A tool's name is its key when the key names a backend
 # ("aqua:jqlang/jq", "github:org/repo"). A shorthand ("terraform") is
-# resolved by mise's registry, so its source is the `backend` of its lock
+# resolved by mise's registry, so its name is the `backend` of its lock
 # entry, which mise keeps even when the registry later moves the tool.
 #
 # Fail closed: a shorthand with no matching lock entry cannot be traced to
-# a source, so it is reported, never passed. exemptPackages (tool keys)
+# a backend, so it is reported, never passed. exemptPackages (tool keys)
 # and exemptPaths (repository paths) are the way out for intentional
 # cases. A config or lockfile that cannot be parsed stops the run before
-# the policies.
+# the policies. .tool-versions is not judged here (ISSUE-1009 covers it).
 package mise_sources
 
 import rego.v1
@@ -47,58 +48,54 @@ _tools contains [cfg, tool] if {
 	not _exempt(tool.name)
 }
 
-# The backend a tool comes from. A key with a backend prefix is its own
-# source; a shorthand takes the backend of its lock entry, without any
+# The full mise name of a tool. A key with a backend prefix is its own
+# name; a shorthand takes the backend of its lock entry, without any
 # bracketed options.
-_source(tool) := tool.name if contains(tool.name, ":")
+_source(tool) := regex.replace(tool.name, `\[[^\]]*\]$`, "") if contains(tool.name, ":")
 
 _source(tool) := regex.replace(tool.locked.backend, `\[[^\]]*\]$`, "") if {
 	not contains(tool.name, ":")
 	tool.locked.backend != ""
 }
 
-_authorized_source(src) if {
-	some pattern in _check.authorizedSources
-	glob.match(lower(pattern), null, lower(src))
+_matches(patterns, value) if {
+	some pattern in patterns
+	glob.match(lower(pattern), null, lower(value))
 }
 
-_authorized_registry(url) if {
-	some pattern in _check.authorizedRegistries
-	glob.match(lower(pattern), null, lower(url))
-}
+_trusted_tool(name) if _matches(_check.trustedTools, name)
 
-# ISSUE-1021: a tool comes from a backend that is not authorized.
+# ISSUE-1013: a tool is not trusted.
 deny contains finding if {
 	_check
 	some [cfg, tool] in _tools
 	src := _source(tool)
-	not _authorized_source(src)
+	not _trusted_tool(src)
 	finding := {
-		"code":     "ISSUE-1021",
+		"code":     "ISSUE-1013",
 		"severity": "high",
-		"message":  sprintf("Tool `%s` in `%s` comes from `%s`, which is not an authorized source", [tool.name, cfg.path, src]),
+		"message":  sprintf("Tool `%s` in `%s` is `%s`, which is not a trusted tool", [tool.name, cfg.path, src]),
 		"file":     cfg.path,
 		"package":  tool.name,
 		"source":   src,
 	}
 }
 
-# ISSUE-1021, fail closed: a shorthand whose backend no lock entry records
-# cannot be traced to a source. When the entry itself is missing and the
-# lockfile check judges the config, that check already reports it
+# ISSUE-1013, fail closed: a shorthand whose backend no lock entry records
+# cannot be traced to a tool name. When the entry itself is missing and
+# the lockfile check judges the config, that check already reports it
 # (ISSUE-1001 or ISSUE-1003), so this rule stays quiet and the gap is
 # reported once. A config whose lockfile is unknown (its root config is
 # exempt and unreadable) is not judged by the lockfile check, so it is
-# reported here. An entry
-# that exists but records no backend is always reported here: no other
-# rule sees it.
+# reported here. An entry that exists but records no backend is always
+# reported here: no other rule sees it.
 deny contains finding if {
 	_check
 	some [cfg, tool] in _tools
 	not _source(tool)
 	not _missing_entry_reported(cfg, tool)
 	finding := {
-		"code":     "ISSUE-1021",
+		"code":     "ISSUE-1013",
 		"severity": "high",
 		"message":  _untraced_message(cfg, tool),
 		"file":     cfg.path,
@@ -109,12 +106,12 @@ deny contains finding if {
 
 _untraced_message(cfg, tool) := msg if {
 	tool.locked
-	msg := sprintf("Tool `%s` in `%s` cannot be traced to a source: its entry in `%s` records no backend", [tool.name, cfg.path, cfg.lockfile.path])
-} else := sprintf("Tool `%s` in `%s` cannot be traced to a source: no entry in `%s` records its backend", [tool.name, cfg.path, cfg.lockfile.path])
+	msg := sprintf("Tool `%s` in `%s` cannot be traced to a backend: its entry in `%s` records none", [tool.name, cfg.path, cfg.lockfile.path])
+} else := sprintf("Tool `%s` in `%s` cannot be traced to a backend: no entry in `%s` records it", [tool.name, cfg.path, cfg.lockfile.path])
 
 # The lockfile check reports this tool's missing lock entry: the check is
-# on, it judges the config (not a local file, lockfiles not turned off),
-# and the tool has no entry.
+# on, it judges the config (not a local file, lockfiles not turned off,
+# lockfile known), and the tool has no entry.
 _missing_entry_reported(cfg, tool) if {
 	_mise.lockfile
 	not cfg.lockfileDisabled
@@ -123,74 +120,62 @@ _missing_entry_reported(cfg, tool) if {
 	not tool.locked
 }
 
-# ISSUE-1021 for .tool-versions, which mise reads but never locks. A tool
-# key with a backend is judged like a config's. A shorthand can't be
-# traced to a source; with the lockfile check on it is ISSUE-1009 already.
+# ISSUE-1014: a trusted tool's lock entry records a download URL outside
+# trustedRegistries: the URL `mise install --locked` downloads. Only
+# checked when trustedRegistries is set. A tool that is not trusted is
+# ISSUE-1013 alone. Configs that share a lockfile give one finding per
+# lock entry and platform.
 deny contains finding if {
-	_check
-	some entry in input.pipeline.mise.toolVersions
-	not _exempt(entry.name)
-	not _path_exempt(entry.path)
-	contains(entry.name, ":")
-	src := regex.replace(entry.name, `\[[^\]]*\]$`, "")
-	not _authorized_source(src)
+	registries := _check.trustedRegistries
+	some [cfg, tool] in _tools
+	_trusted_tool(_source(tool))
+	some platform in tool.locked.platforms
+	platform.url
+	not _matches(registries, platform.url)
 	finding := {
-		"code":     "ISSUE-1021",
+		"code":     "ISSUE-1014",
 		"severity": "high",
-		"message":  sprintf("Tool `%s` in `%s` comes from `%s`, which is not an authorized source", [entry.name, entry.path, src]),
-		"file":     entry.path,
-		"package":  entry.name,
-		"source":   src,
+		"message":  sprintf("`%s` locks `%s` for `%s` from `%s`, which is not a trusted registry", [cfg.lockfile.path, tool.name, platform.platform, platform.url]),
+		"file":     cfg.lockfile.path,
+		"package":  tool.name,
+		"platform": platform.platform,
+		"value":    platform.url,
 	}
 }
 
-deny contains finding if {
-	_check
-	not _mise.lockfile
-	some entry in input.pipeline.mise.toolVersions
-	not _exempt(entry.name)
-	not _path_exempt(entry.path)
-	not contains(entry.name, ":")
-	finding := {
-		"code":     "ISSUE-1021",
-		"severity": "high",
-		"message":  sprintf("Tool `%s` in `%s` cannot be traced to a source: mise never locks .tool-versions", [entry.name, entry.path]),
-		"file":     entry.path,
-		"package":  entry.name,
-	}
-}
-
-# ISSUE-1022: a setting, a [plugins] entry or an [env] index variable
-# redirects fetching to a URL that is not an authorized registry.
+# ISSUE-1015: a url_replacements entry sends downloads to a URL outside
+# trustedReplacement. mise requests the replacement first, while the
+# lockfile keeps the original URL, so ISSUE-1014 cannot see it.
 deny contains finding if {
 	_check
 	some cfg in _configs
 	some setting in cfg.sourceSettings
-	not _authorized_registry(setting.value)
+	setting.name == "url_replacements"
+	not _matches(_check.trustedReplacement, setting.value)
 	finding := {
-		"code":     "ISSUE-1022",
+		"code":     "ISSUE-1015",
 		"severity": "high",
-		"message":  sprintf("`%s` sets `%s` to `%s`, which is not an authorized registry", [cfg.path, setting.name, setting.value]),
+		"message":  sprintf("`%s` replaces download URLs with `%s`, which is not a trusted replacement", [cfg.path, setting.value]),
 		"file":     cfg.path,
 		"setting":  setting.name,
 		"value":    setting.value,
 	}
 }
 
-# ISSUE-1023: a tool on an authorized backend overrides where it is
-# downloaded from, with a URL outside authorizedRegistries (a GitHub
-# Enterprise api_url or an internal mirror listed there passes). A tool on
-# an unauthorized backend is ISSUE-1021 alone.
+# ISSUE-1016: a trusted tool sets an option that points its download at a
+# URL outside trustedOptions (a GitHub Enterprise api_url or an internal
+# mirror listed there passes). A tool that is not trusted is ISSUE-1013
+# alone.
 deny contains finding if {
 	_check
 	some [cfg, tool] in _tools
-	_authorized_source(_source(tool))
+	_trusted_tool(_source(tool))
 	some opt in tool.sourceOptions
-	not _authorized_registry(opt.value)
+	not _matches(_check.trustedOptions, opt.value)
 	finding := {
-		"code":     "ISSUE-1023",
+		"code":     "ISSUE-1016",
 		"severity": "medium",
-		"message":  sprintf("Tool `%s` in `%s` overrides its download location with `%s` = `%s`", [tool.name, cfg.path, opt.name, opt.value]),
+		"message":  sprintf("Tool `%s` in `%s` sets `%s` to `%s`, which is not a trusted option", [tool.name, cfg.path, opt.name, opt.value]),
 		"file":     cfg.path,
 		"package":  tool.name,
 		"option":   opt.name,

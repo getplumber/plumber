@@ -413,11 +413,12 @@ func TestDeclarations_EveryCodeFingerprintIsPinned(t *testing.T) {
 		"ISSUE-1010": "1e1078b769a288a4",
 		"ISSUE-1011": "3ac87b23f2c03bd1",
 		"ISSUE-1012": "0e7d84cac649f0c8",
+		"ISSUE-1013": "18509a9089eb9a5d",
+		"ISSUE-1014": "b847222a4ec4de78",
+		"ISSUE-1015": "e9064c28640ae099",
+		"ISSUE-1016": "281ba79ddfd9a110",
 		"ISSUE-1018": "bcfae9d8b7bc7841",
 		"ISSUE-1019": "af0b2c894ae8e62c",
-		"ISSUE-1021": "663191d2f748c26c",
-		"ISSUE-1022": "884e8da9af8b2d49",
-		"ISSUE-1023": "69a6f3332c3cca43",
 	}
 	codes := identity.DeclaredCodes()
 	if len(golden) != len(codes) {

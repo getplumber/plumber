@@ -1353,18 +1353,25 @@ mise:
       - "sub-*"
       - "prefix:*"
   # Where tools are fetched from. Off by default: write the block to turn
-  # it on. A tool must come from a backend in authorizedSources (a
-  # shorthand such as `terraform` takes the backend its mise.lock entry
-  # records; with no entry it is reported). Settings that redirect
-  # fetching (url_replacements, aqua registries, mirrors, build repos),
-  # [plugins] URLs and [env] index variables (GOPROXY, PIP_INDEX_URL, ...)
-  # must point at authorizedRegistries, and so must a tool option that
-  # overrides its download location (api_url, url, platforms.<p>.url, pypi
-  # indexes).
+  # it on. Globs allowed in every list.
+  #   trustedTools: the tools that may be installed, by full mise name
+  #     (`aqua:jqlang/jq`; a shorthand such as `terraform` takes the
+  #     backend its mise.lock entry records, and with no entry it is
+  #     reported). ISSUE-1013.
+  #   trustedRegistries: the download URLs mise.lock may record, the ones
+  #     `mise install --locked` downloads. Leave it out and they are not
+  #     checked; [] trusts none. ISSUE-1014.
+  #   trustedReplacement: where [settings] url_replacements may send
+  #     downloads. Absent or [] trusts none. ISSUE-1015.
+  #   trustedOptions: the URLs a tool option may set (api_url, url,
+  #     platforms.<p>.url, pip indexes). Absent or [] trusts none.
+  #     ISSUE-1016.
   # sources:
   #   enabled: true
-  #   authorizedSources: ["core:*", "aqua:*", "github:my-org/*"]
-  #   authorizedRegistries: []
+  #   trustedTools: ["core:*", "aqua:*", "github:my-org/*"]
+  #   trustedRegistries: ["https://github.com/*", "https://nodejs.org/*"]
+  #   trustedReplacement: []
+  #   trustedOptions: []
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
   # Repository paths whose mise files are not checked, for example

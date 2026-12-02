@@ -802,10 +802,10 @@ func TestPinAbsentMiseChecks(t *testing.T) {
 		},
 		{
 			name: "a check the source writes is kept as written",
-			src:  map[interface{}]interface{}{"sources": map[interface{}]interface{}{"authorizedSources": []interface{}{"aqua:*"}}},
+			src:  map[interface{}]interface{}{"sources": map[interface{}]interface{}{"trustedTools": []interface{}{"aqua:*"}}},
 			base: on,
 			want: map[interface{}]interface{}{
-				"sources":  map[interface{}]interface{}{"authorizedSources": []interface{}{"aqua:*"}},
+				"sources":  map[interface{}]interface{}{"trustedTools": []interface{}{"aqua:*"}},
 				"lockfile": off,
 				"versions": off,
 			},

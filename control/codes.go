@@ -256,16 +256,18 @@ const (
 	CodeMiseVersionForbidden ErrorCode = "ISSUE-1011"
 	// ISSUE-1012: A mise tool request cannot be read statically (template, empty or unquoted version)
 	CodeMiseVersionUnreadable ErrorCode = "ISSUE-1012"
+	// ISSUE-1013: A mise tool is not in trustedTools
+	CodeMiseToolUntrusted ErrorCode = "ISSUE-1013"
+	// ISSUE-1014: A download URL locked in mise.lock is not in trustedRegistries
+	CodeMiseRegistryUntrusted ErrorCode = "ISSUE-1014"
+	// ISSUE-1015: A mise url_replacements entry sends downloads to a URL outside trustedReplacement
+	CodeMiseReplacementUntrusted ErrorCode = "ISSUE-1015"
+	// ISSUE-1016: A mise tool option sets a download URL outside trustedOptions
+	CodeMiseOptionUntrusted ErrorCode = "ISSUE-1016"
 	// ISSUE-1018: A tool is locked in mise.lock without a download URL or checksum
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
 	CodeMiseLocalConfigCommitted ErrorCode = "ISSUE-1019"
-	// ISSUE-1021: A mise tool comes from a backend that is not authorized
-	CodeMiseSourceUnauthorized ErrorCode = "ISSUE-1021"
-	// ISSUE-1022: A mise setting redirects fetching to a registry that is not authorized
-	CodeMiseFetchRedirected ErrorCode = "ISSUE-1022"
-	// ISSUE-1023: A mise tool option overrides its download location
-	CodeMiseDownloadOverridden ErrorCode = "ISSUE-1023"
 )
 
 // Subjects of the mise-en-place codes (ErrorCodeInfo.Subject).
@@ -1343,35 +1345,46 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		Subject:     SubjectMiseVersions,
 		Role:        RoleHygiene,
 	},
-	CodeMiseSourceUnauthorized: {
-		Code:        CodeMiseSourceUnauthorized,
+	CodeMiseToolUntrusted: {
+		Code:        CodeMiseToolUntrusted,
 		Severity:    SeverityHigh,
-		Title:       "mise: a tool comes from an unauthorized source",
-		Description: "A tool in a mise config comes from a backend that matches no pattern of `authorizedSources`. The backend decides where mise downloads the tool from and what it verifies: aqua ships checksums and provenance from a curated registry, while `github:`, `ubi:`, `http:` or `npm:` fetch whatever the named owner publishes. A tool written without a backend (`terraform = \"1.9.8\"`) takes the backend recorded in its lock entry. When no lock entry records one, Plumber cannot tell where the tool comes from, so it never passes it: the lockfile check reports the missing entry (ISSUE-1001, ISSUE-1003), and this finding is raised when that check does not run or the config turns lockfiles off.",
-		Remediation: "Use an authorized backend (for example `aqua:` or a core tool), add the backend to `authorizedSources` once you have reviewed it, or list the tool in `exemptPackages`. For a tool written without a backend, run `mise lock` so the lockfile records it.",
-		DocURL:      docsBaseURL + string(CodeMiseSourceUnauthorized),
+		Title:       "mise: a tool is not trusted",
+		Description: "A tool in a mise config matches no pattern of `trustedTools`. The pattern is matched against the tool's full mise name: its key when it names a backend (`aqua:jqlang/jq`, `github:org/repo`), or the backend its `mise.lock` entry records for a shorthand (`terraform`). The backend decides where mise downloads the tool from and how it verifies it. A shorthand with no lock entry can't be traced to a backend, so it is reported too.",
+		Remediation: "Install the tool from a trusted backend (for example `aqua:` or a core tool), add it to `trustedTools` once you have reviewed it, or list it in `exemptPackages`.",
+		DocURL:      docsBaseURL + string(CodeMiseToolUntrusted),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseSources,
 		Role:        RoleHygiene,
 	},
-	CodeMiseFetchRedirected: {
-		Code:        CodeMiseFetchRedirected,
+	CodeMiseRegistryUntrusted: {
+		Code:        CodeMiseRegistryUntrusted,
 		Severity:    SeverityHigh,
-		Title:       "mise: a setting redirects where tools are fetched from",
-		Description: "A mise config points mise at a URL that matches no pattern of `authorizedRegistries`: a `[settings]` entry (`url_replacements`, `aqua.registries` or the deprecated `aqua.registry_url`, a mirror such as `node.mirror_url` or `pypi.registry_url`, or a build repository such as `ruby.ruby_build_repo`), a `[plugins]` URL, or an `[env]` index variable (`GOPROXY`, `PIP_INDEX_URL`, `NPM_CONFIG_REGISTRY`, ...). `url_replacements` rewrites every request mise sends, a custom aqua registry decides which download an `aqua:` tool resolves to, and plugins and build repositories are cloned and run. An authorized backend then no longer says where the bytes come from.",
-		Remediation: "Remove the setting, or add the mirror or registry to `authorizedRegistries` once you operate or trust it.",
-		DocURL:      docsBaseURL + string(CodeMiseFetchRedirected),
+		Title:       "mise: a locked download URL is not a trusted registry",
+		Description: "A platform entry of `mise.lock` records a download `url` that matches no pattern of `trustedRegistries`. That is the URL `mise install --locked` downloads, so a change to `mise.lock` alone can point a trusted tool at any host. Checked only when `trustedRegistries` is set.",
+		Remediation: "Run `mise lock` from a trusted source so the lockfile records its URL, or add the registry to `trustedRegistries` once you operate or trust it.",
+		DocURL:      docsBaseURL + string(CodeMiseRegistryUntrusted),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseSources,
 		Role:        RoleHygiene,
 	},
-	CodeMiseDownloadOverridden: {
-		Code:        CodeMiseDownloadOverridden,
+	CodeMiseReplacementUntrusted: {
+		Code:        CodeMiseReplacementUntrusted,
+		Severity:    SeverityHigh,
+		Title:       "mise: a URL replacement is not trusted",
+		Description: "A mise config sets `[settings] url_replacements`, and a replacement URL matches no pattern of `trustedReplacement`. mise sends the download to the replacement first, while `mise.lock` keeps the original URL, so the lockfile alone does not show where tools come from.",
+		Remediation: "Remove the replacement, or add its URL to `trustedReplacement` once you operate or trust the host.",
+		DocURL:      docsBaseURL + string(CodeMiseReplacementUntrusted),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseSources,
+		Role:        RoleHygiene,
+	},
+	CodeMiseOptionUntrusted: {
+		Code:        CodeMiseOptionUntrusted,
 		Severity:    SeverityMedium,
-		Title:       "mise: a tool overrides its download location",
-		Description: "A tool on an authorized backend sets an option that changes where it is downloaded from, to a URL outside `authorizedRegistries`: `api_url` (the github backend then talks to another host and turns off its attestation checks), `url` or `platforms.<os-arch>.url` (that address instead of a release asset), or a pypi/pipx index (`registry_url`, `indexes`, `pipx_args`, `uvx_args`, `install_env`). The backend is authorized, but the bytes come from somewhere else.",
-		Remediation: "Remove the option so the backend fetches from its own source, add the host to `authorizedRegistries` if you operate it (a GitHub Enterprise server, an internal mirror), or list the tool in `exemptPackages` once you have reviewed the URL.",
-		DocURL:      docsBaseURL + string(CodeMiseDownloadOverridden),
+		Title:       "mise: a tool option sets an untrusted URL",
+		Description: "A trusted tool sets an option that changes where it is downloaded from, to a URL that matches no pattern of `trustedOptions`: `api_url` (a GitHub or GitLab server), `url` or `platforms.<platform>.url` (the asset itself), or a pip index (`registry_url`, `indexes`, `pipx_args`, `uvx_args`, `install_env`).",
+		Remediation: "Remove the option so the backend fetches from its own source, add the URL to `trustedOptions` if you operate it (a GitHub Enterprise server, an internal mirror), or list the tool in `exemptPackages` once reviewed.",
+		DocURL:      docsBaseURL + string(CodeMiseOptionUntrusted),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseSources,
 		Role:        RoleHygiene,

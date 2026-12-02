@@ -802,21 +802,7 @@ url = "https://example.com/t"
 			}},
 		},
 		{
-			name: "a setting written both quoted and nested keeps both values",
-			files: map[string]string{
-				"mise.toml": "[settings]\n\"node.mirror_url\" = \"https://ok.example.com/\"\nnode = { mirror_url = \"https://other.example.com/\" }\n",
-			},
-			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
-				Path:     "mise.toml",
-				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
-				SourceSettings: []ir.MiseSetting{
-					{Name: "node.mirror_url", Value: "https://ok.example.com/"},
-					{Name: "node.mirror_url", Value: "https://other.example.com/"},
-				},
-			}}},
-		},
-		{
-			name: "source options in every form, and settings that redirect fetching",
+			name: "source options in every form; of the settings, only url_replacements is kept",
 			files: map[string]string{
 				"mise.toml": `[settings]
 lockfile = false
@@ -883,23 +869,6 @@ platforms.linux-x64.url = "https://example.com/c-linux"
 					}},
 				},
 				SourceSettings: []ir.MiseSetting{
-					{Name: "aqua.registries", Value: "https://github.com/my-org/aqua-registry"},
-					{Name: "aqua.registries", Value: "registry.yaml"},
-					{Name: "aqua.registry_url", Value: "https://example.com/old"},
-					{Name: "conda.channel", Value: "my-channel"},
-					{Name: "dotnet.registry_url", Value: "https://nuget.example.com/v3/index.json"},
-					{Name: "env.GOPROXY", Value: "https://goproxy.example.com"},
-					{Name: "env.PIP_INDEX_URL", Value: "https://pypi.example.com/simple"},
-					{Name: "go.download_mirror", Value: "https://go-mirror.example.com"},
-					{Name: "go.repo", Value: "https://example.com/go"},
-					{Name: "node.mirror_url", Value: "https://node-mirror.example.com/"},
-					{Name: "pipx.registry_url", Value: "https://pipx.example.com/{}/json"},
-					{Name: "plugins.mytool", Value: "https://github.com/someone/asdf-mytool"},
-					{Name: "pypi.registry_url", Value: "https://pypi.example.com/{}/json"},
-					{Name: "python.pyenv_repo", Value: "https://example.com/pyenv"},
-					{Name: "ruby.precompiled_url", Value: "my-org/ruby"},
-					{Name: "ruby.ruby_build_repo", Value: "https://example.com/ruby-build"},
-					{Name: "ruby.ruby_install_repo", Value: "https://example.com/ruby-install"},
 					{Name: "url_replacements", Value: "https://gh-mirror.example.com/"},
 					{Name: "url_replacements", Value: "https://hashicorp-mirror.example.com/"},
 				},

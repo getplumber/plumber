@@ -12,16 +12,21 @@ import (
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 )
 
-// miseSourcesCfg is the Rego config of mise-en-place with
-// only the mise sources check on.
-func miseSourcesCfg(sources, registries []string, exempt ...string) map[string]any {
+// miseSourcesCfg is the Rego config of mise-en-place with only the mise
+// sources check on: trustedTools, no trusted replacement or option, and
+// trustedRegistries absent (not checked).
+func miseSourcesCfg(trustedTools []string, exempt ...string) map[string]any {
 	if exempt == nil {
 		exempt = []string{}
 	}
 	return map[string]any{
 		"mise-en-place": map[string]any{
 			"mise": map[string]any{
-				"sources":        map[string]any{"authorizedSources": sources, "authorizedRegistries": registries},
+				"sources": map[string]any{
+					"trustedTools":       trustedTools,
+					"trustedReplacement": []string{},
+					"trustedOptions":     []string{},
+				},
 				"exemptPackages": exempt,
 				"exemptPaths":    []string{},
 			},
@@ -29,11 +34,19 @@ func miseSourcesCfg(sources, registries []string, exempt ...string) map[string]a
 	}
 }
 
+// withSources sets one key of the sources block of a config built by
+// miseSourcesCfg.
+func withSources(cfg map[string]any, key string, value []string) map[string]any {
+	cfg["mise-en-place"].(map[string]any)["mise"].(map[string]any)["sources"].(map[string]any)[key] = value
+	return cfg
+}
+
 // withLockfileCheck turns the mise lockfile check on in a config built by
 // miseSourcesCfg.
 func withLockfileCheck(cfg map[string]any) map[string]any {
 	cfg["mise-en-place"].(map[string]any)["mise"].(map[string]any)["lockfile"] = map[string]any{
 		"requireChecksums": true, "requireProvenance": []string{}, "requiredPlatforms": []string{},
+		"trustedProvenance": []string{"slsa", "github-attestations", "cosign", "minisign"},
 	}
 	return cfg
 }
@@ -44,12 +57,12 @@ func miseSourceKeys(findings []opaengine.Finding) []string {
 	out := []string{}
 	for _, f := range findings {
 		switch f.Code {
-		case "ISSUE-1001", "ISSUE-1002", "ISSUE-1003", "ISSUE-1009", "ISSUE-1021", "ISSUE-1022", "ISSUE-1023":
+		case "ISSUE-1001", "ISSUE-1002", "ISSUE-1003", "ISSUE-1009", "ISSUE-1013", "ISSUE-1014", "ISSUE-1015", "ISSUE-1016":
 		default:
 			continue
 		}
 		key := f.Code + " " + f.File
-		for _, field := range []string{"package", "source", "setting", "option", "value"} {
+		for _, field := range []string{"package", "source", "platform", "setting", "option", "value"} {
 			if v, ok := f.Data[field].(string); ok {
 				key += " " + v
 			}
@@ -60,16 +73,22 @@ func miseSourceKeys(findings []opaengine.Finding) []string {
 	return out
 }
 
-func TestIssue1021_MiseSources(t *testing.T) {
+func TestIssue1013_MiseSources(t *testing.T) {
 	engine := opaengine.New()
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load embedded policies: %v", err)
 	}
-	authorized := []string{"core:*", "aqua:*", "github:my-org/*"}
-	none := []string{}
+	trusted := []string{"core:*", "aqua:*", "github:my-org/*"}
 	tool := func(name string) ir.MiseTool { return ir.MiseTool{Name: name, Request: "1"} }
 	lockedTo := func(name, backend string) ir.MiseTool {
 		return ir.MiseTool{Name: name, Request: "1", Locked: &ir.MiseLockEntry{Version: "1.0.0", Backend: backend}}
+	}
+	lockedFrom := func(name, backend string, urls ...[2]string) ir.MiseTool {
+		t := lockedTo(name, backend)
+		for _, u := range urls {
+			t.Locked.Platforms = append(t.Locked.Platforms, ir.MiseLockPlatform{Platform: u[0], URL: u[1], Checksum: "sha256:aa"})
+		}
+		return t
 	}
 	withOpts := func(t ir.MiseTool, opts ...ir.MiseToolOption) ir.MiseTool {
 		t.SourceOptions = opts
@@ -83,38 +102,38 @@ func TestIssue1021_MiseSources(t *testing.T) {
 		want []string
 	}{
 		{
-			name: "authorized backends pass, from the key or from the lock entry",
+			name: "trusted tools pass, named by the key or by the lock entry",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
 				tool("aqua:jqlang/jq"), tool("github:my-org/cli"), lockedTo("node", "core:node"), lockedTo("terraform", "aqua:hashicorp/terraform"),
 			)}},
-			cfg:  miseSourcesCfg(authorized, none),
+			cfg:  miseSourcesCfg(trusted),
 			want: []string{},
 		},
 		{
-			name: "an unauthorized backend in the key is ISSUE-1021",
+			name: "a tool outside trustedTools is ISSUE-1013",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(tool("github:someone/tool"), tool("ubi:someone/other"))}},
-			cfg:  miseSourcesCfg(authorized, none),
+			cfg:  miseSourcesCfg(trusted),
 			want: []string{
-				"ISSUE-1021 mise.toml github:someone/tool github:someone/tool",
-				"ISSUE-1021 mise.toml ubi:someone/other ubi:someone/other",
+				"ISSUE-1013 mise.toml github:someone/tool github:someone/tool",
+				"ISSUE-1013 mise.toml ubi:someone/other ubi:someone/other",
 			},
 		},
 		{
 			name: "a shorthand takes its lock entry's backend, options stripped",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(lockedTo("tool", "ubi:someone/tool[exe=tool]"))}},
-			cfg:  miseSourcesCfg(authorized, none),
-			want: []string{"ISSUE-1021 mise.toml tool ubi:someone/tool"},
+			cfg:  miseSourcesCfg(trusted),
+			want: []string{"ISSUE-1013 mise.toml tool ubi:someone/tool"},
 		},
 		{
 			name: "a shorthand with no lock entry fails closed",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(tool("terraform"))}},
-			cfg:  miseSourcesCfg(authorized, none),
-			want: []string{"ISSUE-1021 mise.toml terraform"},
+			cfg:  miseSourcesCfg(trusted),
+			want: []string{"ISSUE-1013 mise.toml terraform"},
 		},
 		{
 			name: "with the lockfile check on, a shorthand with no lock entry is ISSUE-1003 alone",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(tool("terraform"))}},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
+			cfg:  withLockfileCheck(miseSourcesCfg(trusted)),
 			want: []string{"ISSUE-1003 mise.toml terraform"},
 		},
 		{
@@ -125,19 +144,19 @@ func TestIssue1021_MiseSources(t *testing.T) {
 				LockfileDisabled: true,
 				Tools:            []ir.MiseTool{tool("terraform")},
 			}}},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
-			want: []string{"ISSUE-1002 mise.toml", "ISSUE-1021 mise.toml terraform"},
+			cfg:  withLockfileCheck(miseSourcesCfg(trusted)),
+			want: []string{"ISSUE-1002 mise.toml", "ISSUE-1013 mise.toml terraform"},
 		},
 		{
-			name: "sources match case-insensitively",
+			name: "tools match case-insensitively",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(tool("github:My-Org/CLI"))}},
-			cfg:  miseSourcesCfg(authorized, none),
+			cfg:  miseSourcesCfg(trusted),
 			want: []string{},
 		},
 		{
 			name: "exemptPackages skips a tool",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(tool("github:someone/tool"), tool("terraform"))}},
-			cfg:  miseSourcesCfg(authorized, none, "github:someone/*", "terraform"),
+			cfg:  miseSourcesCfg(trusted, "github:someone/*", "terraform"),
 			want: []string{},
 		},
 		{
@@ -147,60 +166,83 @@ func TestIssue1021_MiseSources(t *testing.T) {
 				Tools:          []ir.MiseTool{tool("github:someone/tool")},
 				SourceSettings: []ir.MiseSetting{{Name: "url_replacements", Value: "https://mirror.example.com/"}},
 			}}},
-			cfg:  withExemptPaths(miseSourcesCfg(authorized, none), "examples/**"),
+			cfg:  withExemptPaths(miseSourcesCfg(trusted), "examples/**"),
 			want: []string{},
 		},
 		{
-			name: "every redirecting setting outside authorizedRegistries is ISSUE-1022",
+			name: "trustedRegistries absent: locked URLs are not checked",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
+				lockedFrom("jq", "aqua:jqlang/jq", [2]string{"linux-x64", "https://evil.example/jq"}),
+			)}},
+			cfg:  miseSourcesCfg(trusted),
+			want: []string{},
+		},
+		{
+			name: "a locked URL outside trustedRegistries is ISSUE-1014, one per platform",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(lockedFrom("jq", "aqua:jqlang/jq",
+				[2]string{"linux-x64", "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64"},
+				[2]string{"macos-arm64", "https://evil.example/jq"},
+			))}},
+			cfg:  withSources(miseSourcesCfg(trusted), "trustedRegistries", []string{"https://GitHub.com/*"}),
+			want: []string{"ISSUE-1014 mise.lock jq macos-arm64 https://evil.example/jq"},
+		},
+		{
+			name: "an empty trustedRegistries trusts no URL",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(lockedFrom("node", "core:node", [2]string{"linux-x64", "https://nodejs.org/dist/node.tgz"}))}},
+			cfg:  withSources(miseSourcesCfg(trusted), "trustedRegistries", []string{}),
+			want: []string{"ISSUE-1014 mise.lock node linux-x64 https://nodejs.org/dist/node.tgz"},
+		},
+		{
+			name: "a tool that is not trusted is ISSUE-1013 alone, its URLs are not judged",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(lockedFrom("tool", "ubi:someone/tool", [2]string{"linux-x64", "https://evil.example/t"}))}},
+			cfg:  withSources(miseSourcesCfg(trusted), "trustedRegistries", []string{}),
+			want: []string{"ISSUE-1013 mise.toml tool ubi:someone/tool"},
+		},
+		{
+			name: "configs sharing a lockfile give one ISSUE-1014 per entry and platform",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{
+				miseConfig(lockedFrom("jq", "aqua:jqlang/jq", [2]string{"linux-x64", "https://evil.example/jq"})),
+				{Path: ".mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5}, Tools: []ir.MiseTool{lockedFrom("jq", "aqua:jqlang/jq", [2]string{"linux-x64", "https://evil.example/jq"})}},
+			}},
+			cfg:  withSources(miseSourcesCfg(trusted), "trustedRegistries", []string{}),
+			want: []string{"ISSUE-1014 mise.lock jq linux-x64 https://evil.example/jq"},
+		},
+		{
+			name: "a url_replacements target outside trustedReplacement is ISSUE-1015",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
 				Path: "mise.toml",
 				SourceSettings: []ir.MiseSetting{
-					{Name: "aqua.registries", Value: "https://github.com/my-org/aqua-registry"},
-					{Name: "aqua.registries", Value: "registry.yaml"},
-					{Name: "node.mirror_url", Value: "https://node-mirror.example.com/"},
+					{Name: "url_replacements", Value: "https://GitHub.com/My-Org/mirror/"},
 					{Name: "url_replacements", Value: "https://hashicorp-mirror.example.com/"},
 				},
 			}}},
-			cfg: miseSourcesCfg(authorized, []string{"https://github.com/my-org/*"}),
-			want: []string{
-				"ISSUE-1022 mise.toml aqua.registries registry.yaml",
-				"ISSUE-1022 mise.toml node.mirror_url https://node-mirror.example.com/",
-				"ISSUE-1022 mise.toml url_replacements https://hashicorp-mirror.example.com/",
-			},
+			cfg:  withSources(miseSourcesCfg(trusted), "trustedReplacement", []string{"https://github.com/my-org/*"}),
+			want: []string{"ISSUE-1015 mise.toml url_replacements https://hashicorp-mirror.example.com/"},
 		},
 		{
-			name: "a source option on an authorized backend is ISSUE-1023",
+			name: "a URL option on a trusted tool is ISSUE-1016",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
 				withOpts(tool("github:my-org/cli"), apiURL, ir.MiseToolOption{Name: "platforms.linux-x64.url", Value: "https://example.com/cli"}),
 			)}},
-			cfg: miseSourcesCfg(authorized, none),
+			cfg: miseSourcesCfg(trusted),
 			want: []string{
-				"ISSUE-1023 mise.toml github:my-org/cli api_url https://ghe.example.com/api/v3",
-				"ISSUE-1023 mise.toml github:my-org/cli platforms.linux-x64.url https://example.com/cli",
+				"ISSUE-1016 mise.toml github:my-org/cli api_url https://ghe.example.com/api/v3",
+				"ISSUE-1016 mise.toml github:my-org/cli platforms.linux-x64.url https://example.com/cli",
 			},
 		},
 		{
-			name: "a source option on an unauthorized backend is ISSUE-1021 alone",
+			name: "a URL option on a tool that is not trusted is ISSUE-1013 alone",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(withOpts(tool("github:someone/tool"), apiURL))}},
-			cfg:  miseSourcesCfg(authorized, none),
-			want: []string{"ISSUE-1021 mise.toml github:someone/tool github:someone/tool"},
+			cfg:  miseSourcesCfg(trusted),
+			want: []string{"ISSUE-1013 mise.toml github:someone/tool github:someone/tool"},
 		},
 		{
-			name: "an option URL inside authorizedRegistries passes, case-insensitively",
+			name: "an option URL inside trustedOptions passes, case-insensitively",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
 				withOpts(tool("github:my-org/cli"), ir.MiseToolOption{Name: "api_url", Value: "https://GHE.corp.example/api/v3"}),
 				withOpts(tool("http:internal"), ir.MiseToolOption{Name: "url", Value: "https://downloads.corp.example/tool.tgz"}),
 			)}},
-			cfg:  miseSourcesCfg([]string{"github:my-org/*", "http:*"}, []string{"https://ghe.corp.example/*", "https://downloads.corp.example/*"}),
-			want: []string{},
-		},
-		{
-			name: "a setting inside authorizedRegistries passes, case-insensitively",
-			mise: &ir.MiseScan{Configs: []ir.MiseConfig{{
-				Path:           "mise.toml",
-				SourceSettings: []ir.MiseSetting{{Name: "url_replacements", Value: "https://GitHub.com/My-Org/mirror/"}},
-			}}},
-			cfg:  miseSourcesCfg(authorized, []string{"https://github.com/my-org/*"}),
+			cfg:  withSources(miseSourcesCfg([]string{"github:my-org/*", "http:*"}), "trustedOptions", []string{"https://ghe.corp.example/*", "https://downloads.corp.example/*"}),
 			want: []string{},
 		},
 		{
@@ -208,8 +250,8 @@ func TestIssue1021_MiseSources(t *testing.T) {
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
 				Name: "terraform", Request: "1", Locked: &ir.MiseLockEntry{Version: "1.0.0"},
 			})}},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
-			want: []string{"ISSUE-1021 mise.toml terraform"},
+			cfg:  withLockfileCheck(miseSourcesCfg(trusted)),
+			want: []string{"ISSUE-1013 mise.toml terraform"},
 		},
 		{
 			name: "with the lockfile check on, a missing lockfile is ISSUE-1001 alone",
@@ -218,13 +260,13 @@ func TestIssue1021_MiseSources(t *testing.T) {
 				Lockfile: ir.MiseLockfile{Path: "mise.lock"},
 				Tools:    []ir.MiseTool{tool("terraform")},
 			}}},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
+			cfg:  withLockfileCheck(miseSourcesCfg(trusted)),
 			want: []string{"ISSUE-1001 mise.toml"},
 		},
 		{
 			// The root config is exempt and unreadable, so the lockfile check
 			// does not judge svc/: this check reports the untraced tool.
-			name: "with the lockfile check on, a subproject whose lockfile is unknown is ISSUE-1021 for an untraced shorthand",
+			name: "with the lockfile check on, a subproject whose lockfile is unknown is ISSUE-1013 for an untraced shorthand",
 			mise: &ir.MiseScan{
 				Configs: []ir.MiseConfig{{
 					Path:            "svc/mise.toml",
@@ -233,8 +275,8 @@ func TestIssue1021_MiseSources(t *testing.T) {
 					Tools:           []ir.MiseTool{tool("terraform")},
 				}},
 			},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
-			want: []string{"ISSUE-1021 svc/mise.toml terraform"},
+			cfg:  withLockfileCheck(miseSourcesCfg(trusted)),
+			want: []string{"ISSUE-1013 svc/mise.toml terraform"},
 		},
 		{
 			name: "a local config is judged for sources, never by the lockfile check",
@@ -245,31 +287,21 @@ func TestIssue1021_MiseSources(t *testing.T) {
 				Tools:          []ir.MiseTool{tool("github:evil/x"), tool("terraform")},
 				SourceSettings: []ir.MiseSetting{{Name: "url_replacements", Value: "https://evil.example/"}},
 			}}},
-			cfg: withLockfileCheck(miseSourcesCfg(authorized, none)),
+			cfg: withLockfileCheck(miseSourcesCfg(trusted)),
 			want: []string{
-				"ISSUE-1021 mise.local.toml github:evil/x github:evil/x",
-				"ISSUE-1021 mise.local.toml terraform",
-				"ISSUE-1022 mise.local.toml url_replacements https://evil.example/",
+				"ISSUE-1013 mise.local.toml github:evil/x github:evil/x",
+				"ISSUE-1013 mise.local.toml terraform",
+				"ISSUE-1015 mise.local.toml url_replacements https://evil.example/",
 			},
 		},
 		{
-			name: ".tool-versions: a backend key is judged, a shorthand fails closed without the lockfile check",
+			name: ".tool-versions is not judged by the sources check",
 			mise: &ir.MiseScan{ToolVersions: []ir.MiseToolVersionsEntry{
 				{Path: ".tool-versions", Name: "github:evil-org/tool"},
-				{Path: ".tool-versions", Name: "aqua:jqlang/jq"},
 				{Path: ".tool-versions", Name: "shellcheck"},
 			}},
-			cfg: miseSourcesCfg(authorized, none),
-			want: []string{
-				"ISSUE-1021 .tool-versions github:evil-org/tool github:evil-org/tool",
-				"ISSUE-1021 .tool-versions shellcheck",
-			},
-		},
-		{
-			name: ".tool-versions: with the lockfile check on, a shorthand is ISSUE-1009 alone",
-			mise: &ir.MiseScan{ToolVersions: []ir.MiseToolVersionsEntry{{Path: ".tool-versions", Name: "shellcheck"}}},
-			cfg:  withLockfileCheck(miseSourcesCfg(authorized, none)),
-			want: []string{"ISSUE-1009 .tool-versions shellcheck"},
+			cfg:  miseSourcesCfg(trusted),
+			want: []string{},
 		},
 		{
 			name: "the sources check abstains when its block is absent",

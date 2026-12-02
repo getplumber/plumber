@@ -165,29 +165,65 @@ type MiseSourcesCheckConfig struct {
 	// Enabled turns the check off when false. A present block is enabled.
 	Enabled *bool `yaml:"enabled,omitempty"`
 
-	// AuthorizedSources lists the backends tools may come from, globs
-	// allowed (e.g. "core:*", "aqua:*", "github:my-org/*").
-	AuthorizedSources []string `yaml:"authorizedSources,omitempty"`
+	// TrustedTools lists the tools that may be installed, matched against
+	// the tool's full mise name: its key when it names a backend
+	// ("aqua:jqlang/jq"), the backend its lock entry records for a
+	// shorthand ("terraform" -> "aqua:hashicorp/terraform"). Globs allowed
+	// ("core:*", "github:my-org/*"). ISSUE-1013.
+	TrustedTools []string `yaml:"trustedTools,omitempty"`
 
-	// AuthorizedRegistries lists the URLs the redirecting settings
-	// (url_replacements targets, aqua registries, mirrors) may point at,
-	// globs allowed.
-	AuthorizedRegistries []string `yaml:"authorizedRegistries,omitempty"`
+	// TrustedRegistries lists the download URLs mise.lock may record,
+	// globs allowed ("https://github.com/*"). Nil (the key is absent)
+	// leaves the URLs unchecked; an empty list trusts none. A pointer, so
+	// an empty list survives a YAML round trip. ISSUE-1014.
+	TrustedRegistries *[]string `yaml:"trustedRegistries,omitempty"`
+
+	// TrustedReplacement lists the URLs a `url_replacements` entry may
+	// send downloads to, globs allowed. Absent or empty trusts none.
+	// ISSUE-1015.
+	TrustedReplacement []string `yaml:"trustedReplacement,omitempty"`
+
+	// TrustedOptions lists the URLs a tool option (api_url, url,
+	// platforms.<p>.url, pip indexes) may point at, globs allowed. Absent
+	// or empty trusts none. ISSUE-1016.
+	TrustedOptions []string `yaml:"trustedOptions,omitempty"`
+}
+
+// TrustedRegistriesList returns TrustedRegistries and whether it is set.
+func (c *MiseSourcesCheckConfig) TrustedRegistriesList() ([]string, bool) {
+	if c == nil || c.TrustedRegistries == nil {
+		return nil, false
+	}
+	if *c.TrustedRegistries == nil {
+		return []string{}, true
+	}
+	return *c.TrustedRegistries, true
 }
 
 // UnmarshalYAML rejects unknown sources check keys and invalid globs.
 func (c *MiseSourcesCheckConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise.sources", "enabled", "authorizedSources", "authorizedRegistries"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise.sources", "enabled", "trustedTools", "trustedRegistries", "trustedReplacement", "trustedOptions"); err != nil {
 		return err
 	}
 	type plain MiseSourcesCheckConfig
 	if err := unmarshal((*plain)(c)); err != nil {
 		return err
 	}
-	if err := validateGlobs("mise.sources.authorizedSources", c.AuthorizedSources); err != nil {
-		return err
+	registries, _ := c.TrustedRegistriesList()
+	for _, l := range []struct {
+		key      string
+		patterns []string
+	}{
+		{"mise.sources.trustedTools", c.TrustedTools},
+		{"mise.sources.trustedRegistries", registries},
+		{"mise.sources.trustedReplacement", c.TrustedReplacement},
+		{"mise.sources.trustedOptions", c.TrustedOptions},
+	} {
+		if err := validateGlobs(l.key, l.patterns); err != nil {
+			return err
+		}
 	}
-	return validateGlobs("mise.sources.authorizedRegistries", c.AuthorizedRegistries)
+	return nil
 }
 
 // validateGlobs rejects a pattern the Rego rules cannot match. They use

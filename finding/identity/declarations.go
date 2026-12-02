@@ -278,20 +278,22 @@ var declarations = map[string][]string{
 	"ISSUE-1011": {"file", "package", "request"},
 	// Version not readable statically: keyed on the tool and the request.
 	"ISSUE-1012": {"file", "package", "request"},
+	// Untrusted tool: keyed on the tool. No source: a shorthand whose lock
+	// entry changes backend is the same finding.
+	"ISSUE-1013": {"file", "package"},
+	// Untrusted locked URL: keyed on the lockfile, the tool, the platform
+	// and the URL.
+	"ISSUE-1014": {"file", "package", "platform", "value"},
+	// Untrusted URL replacement: keyed on the setting and its target.
+	"ISSUE-1015": {"file", "setting", "value"},
+	// Untrusted option: keyed on the tool, the option and its URL (two
+	// requests of one tool can set the same option to different URLs).
+	"ISSUE-1016": {"file", "package", "option", "value"},
 	// Locked without download data: keyed on the tool, and the platform
 	// when the entry has platform tables.
 	"ISSUE-1018": {"file", "package", "platform"},
 	// Committed local config: one per file.
 	"ISSUE-1019": {"file"},
-	// Tool from an unauthorized source: keyed on the tool. No source: a
-	// shorthand whose lock entry changes backend is the same finding.
-	"ISSUE-1021": {"file", "package"},
-	// Redirecting setting: keyed on the setting and the URL it points at
-	// (aqua.registries holds several).
-	"ISSUE-1022": {"file", "setting", "value"},
-	// Download override: keyed on the tool, the option and its URL (two
-	// requests of one tool can set the same option to different URLs).
-	"ISSUE-1023": {"file", "package", "option", "value"},
 }
 
 // Declared returns the identity field names declared for code, and whether

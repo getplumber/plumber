@@ -126,8 +126,10 @@ mise:
 			block: `
 mise:
   sources:
-    authorizedSources: ["core:*", "aqua:*"]
-    authorizedRegistries: ["https://github.com/my-org/*"]`,
+    trustedTools: ["core:*", "aqua:*"]
+    trustedRegistries: ["https://github.com/*"]
+    trustedReplacement: ["https://mirror.example.com/*"]
+    trustedOptions: ["https://ghe.example.com/*"]`,
 			wantEnabled:  true,
 			wantSources:  true,
 			wantAnyCheck: true,
@@ -141,20 +143,28 @@ mise:
 			wantEnabled: true,
 		},
 		{
-			name: "an invalid authorizedSources glob is a config error",
+			name: "an invalid trustedTools glob is a config error",
 			block: `
 mise:
   sources:
-    authorizedSources: ["aqua:[x"]`,
-			wantErr: `invalid pattern "aqua:[x" in mise.sources.authorizedSources`,
+    trustedTools: ["aqua:[x"]`,
+			wantErr: `invalid pattern "aqua:[x" in mise.sources.trustedTools`,
 		},
 		{
-			name: "an invalid authorizedRegistries glob is a config error",
+			name: "an invalid trustedRegistries glob is a config error",
 			block: `
 mise:
   sources:
-    authorizedRegistries: ["https://[x"]`,
-			wantErr: `invalid pattern "https://[x" in mise.sources.authorizedRegistries`,
+    trustedRegistries: ["https://[x"]`,
+			wantErr: `invalid pattern "https://[x" in mise.sources.trustedRegistries`,
+		},
+		{
+			name: "the old authorizedSources key is a config error",
+			block: `
+mise:
+  sources:
+    authorizedSources: ["aqua:*"]`,
+			wantErr: `unknown key(s) "authorizedSources" in mise.sources`,
 		},
 		{
 			name: "an unknown sources key is a config error",

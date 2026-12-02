@@ -715,7 +715,7 @@ var sourceOptionNames = []string{"api_url", "pipx_args", "registry_url", "url", 
 
 // indexEnvVars are the environment variables that point a package
 // manager mise runs (go, pip, uv, npm) at another index, or turn off Go's
-// checksum database. They count in [env] and in a tool's install_env.
+// checksum database. They count in a tool's install_env (ISSUE-1016).
 var indexEnvVars = []string{
 	"GONOSUMDB", "GOPROXY", "GOSUMDB",
 	"NPM_CONFIG_REGISTRY",
@@ -811,61 +811,22 @@ func platformURL(platform string, v any) []ir.MiseToolOption {
 	return []ir.MiseToolOption{{Name: "platforms." + platform + ".url", Value: s}}
 }
 
-// sourceSettingNames are the [settings] that redirect where mise fetches
-// from. url_replacements is a table whose values are the targets.
-// Some are git repositories mise clones and runs to build a tool
-// (python.pyenv_repo, ruby.ruby_build_repo, ruby.ruby_install_repo).
-var sourceSettingNames = []string{
-	"aqua.registries",
-	"aqua.registry_url",
-	"conda.channel",
-	"dotnet.registry_url",
-	"go.download_mirror",
-	"go.repo",
-	"node.mirror_url",
-	"pipx.registry_url",
-	"pypi.registry_url",
-	"python.pyenv_repo",
-	"ruby.precompiled_url",
-	"ruby.ruby_build_repo",
-	"ruby.ruby_install_repo",
-	"url_replacements",
-}
-
-// sourceSettings returns one entry per URL that the config's redirecting
-// settings, [plugins] (the repositories mise clones for asdf and vfox
-// tools) and [env] index variables point at, sorted by name then value.
+// sourceSettings returns one entry per target of the config's
+// `[settings] url_replacements` (ISSUE-1015), sorted by value. mise sends
+// a download to the replacement first, and the lockfile keeps the original
+// URL, so only the config shows it. Other settings that point mise at a
+// mirror or a registry are not read: the download URL locked in mise.lock
+// is checked instead (ISSUE-1014).
 func sourceSettings(doc map[string]any) []ir.MiseSetting {
 	var out []ir.MiseSetting
 	if settings, ok := doc["settings"].(map[string]any); ok {
-		for _, name := range sourceSettingNames {
-			for _, v := range settingValues(settings, name) {
-				for _, s := range settingStrings(v) {
-					out = append(out, ir.MiseSetting{Name: name, Value: s})
-				}
+		for _, v := range settingValues(settings, "url_replacements") {
+			for _, s := range settingStrings(v) {
+				out = append(out, ir.MiseSetting{Name: "url_replacements", Value: s})
 			}
 		}
 	}
-	if plugins, ok := doc["plugins"].(map[string]any); ok {
-		for name, v := range plugins {
-			if s, ok := v.(string); ok {
-				out = append(out, ir.MiseSetting{Name: "plugins." + name, Value: s})
-			}
-		}
-	}
-	if env, ok := doc["env"].(map[string]any); ok {
-		for _, k := range indexEnvVars {
-			if s, ok := env[k].(string); ok {
-				out = append(out, ir.MiseSetting{Name: "env." + k, Value: s})
-			}
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Name != out[j].Name {
-			return out[i].Name < out[j].Name
-		}
-		return out[i].Value < out[j].Value
-	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Value < out[j].Value })
 	return out
 }
 

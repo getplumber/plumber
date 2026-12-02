@@ -289,17 +289,37 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 			}},
 		},
 		{
-			name: "sources block",
+			name: "sources block without trustedRegistries leaves the locked URLs unchecked",
 			cfg: &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{
-				AuthorizedSources: []string{"core:*", "aqua:*"},
+				TrustedTools: []string{"core:*", "aqua:*"},
 			}},
 			want: map[string]any{"mise": map[string]any{
 				"required":       false,
 				"exemptPackages": []string{},
 				"exemptPaths":    []string{},
 				"sources": map[string]any{
-					"authorizedSources":    []string{"core:*", "aqua:*"},
-					"authorizedRegistries": []string{},
+					"trustedTools":       []string{"core:*", "aqua:*"},
+					"trustedReplacement": []string{},
+					"trustedOptions":     []string{},
+				},
+			}},
+		},
+		{
+			name: "an empty trustedRegistries is passed on",
+			cfg: &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{
+				TrustedRegistries:  &[]string{},
+				TrustedReplacement: []string{"https://mirror.example/*"},
+				TrustedOptions:     []string{"https://ghe.example/*"},
+			}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"sources": map[string]any{
+					"trustedTools":       []string{},
+					"trustedRegistries":  []string{},
+					"trustedReplacement": []string{"https://mirror.example/*"},
+					"trustedOptions":     []string{"https://ghe.example/*"},
 				},
 			}},
 		},

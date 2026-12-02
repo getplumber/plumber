@@ -81,11 +81,11 @@ func scanPackageManagers(pipeline *ir.NormalizedPipeline, conf *configuration.Co
 			continue
 		}
 		opts.ExemptPaths = append(opts.ExemptPaths, stringsOrEmpty(pc.Mise.ExemptPaths))
-		// The sources check reads the lock entry of a shorthand tool (its
-		// backend) and judges .tool-versions entries too.
-		readsLocks := pc.Mise.LockfileCheckEnabled() || pc.Mise.SourcesCheckEnabled()
-		opts.ToolVersions = opts.ToolVersions || readsLocks
-		opts.Lockfiles = opts.Lockfiles || readsLocks
+		// .tool-versions is read for the lockfile check only (ISSUE-1009).
+		// The sources check reads lock entries: a shorthand's backend and
+		// the locked download URLs.
+		opts.ToolVersions = opts.ToolVersions || pc.Mise.LockfileCheckEnabled()
+		opts.Lockfiles = opts.Lockfiles || pc.Mise.LockfileCheckEnabled() || pc.Mise.SourcesCheckEnabled()
 	}
 	if len(opts.ExemptPaths) == 0 {
 		return nil
@@ -208,10 +208,17 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 		}
 	}
 	if m.SourcesCheckEnabled() {
-		miseCfg["sources"] = map[string]any{
-			"authorizedSources":    stringsOrEmpty(m.Sources.AuthorizedSources),
-			"authorizedRegistries": stringsOrEmpty(m.Sources.AuthorizedRegistries),
+		sources := map[string]any{
+			"trustedTools":       stringsOrEmpty(m.Sources.TrustedTools),
+			"trustedReplacement": stringsOrEmpty(m.Sources.TrustedReplacement),
+			"trustedOptions":     stringsOrEmpty(m.Sources.TrustedOptions),
 		}
+		// Absent trustedRegistries: the locked URLs are not checked, so
+		// the key is left out and ISSUE-1014 abstains.
+		if registries, ok := m.Sources.TrustedRegistriesList(); ok {
+			sources["trustedRegistries"] = registries
+		}
+		miseCfg["sources"] = sources
 	}
 	return map[string]any{"mise": miseCfg}
 }
