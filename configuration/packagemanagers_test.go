@@ -349,3 +349,38 @@ func TestMiseConfigYAMLRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+// An empty trustedRegistries trusts no URL and an absent one checks none:
+// a YAML round trip must not turn the first into the second.
+func TestMiseSourcesConfigYAMLRoundTrip(t *testing.T) {
+	cases := []struct {
+		name    string
+		block   string
+		want    []string
+		wantSet bool
+	}{
+		{name: "an empty trustedRegistries stays set and empty", block: "trustedRegistries: []\n", want: []string{}, wantSet: true},
+		{name: "an absent trustedRegistries stays unset", block: "trustedTools: [\"core:*\"]\n"},
+		{name: "a set trustedRegistries is kept", block: "trustedRegistries: [\"https://github.com/*\"]\n", want: []string{"https://github.com/*"}, wantSet: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var c MiseSourcesCheckConfig
+			if err := yaml.Unmarshal([]byte(tc.block), &c); err != nil {
+				t.Fatal(err)
+			}
+			out, err := yaml.Marshal(&c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var back MiseSourcesCheckConfig
+			if err := yaml.Unmarshal(out, &back); err != nil {
+				t.Fatal(err)
+			}
+			got, set := back.TrustedRegistriesList()
+			if set != tc.wantSet || !slices.Equal(got, tc.want) || (got == nil) != (tc.want == nil) {
+				t.Errorf("after a round trip (%q): TrustedRegistriesList = %#v, %v, want %#v, %v", out, got, set, tc.want, tc.wantSet)
+			}
+		})
+	}
+}

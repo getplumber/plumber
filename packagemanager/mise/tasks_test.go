@@ -237,6 +237,30 @@ includes = [
 			}},
 		},
 		{
+			name: "a parent's task.skip and task.disable_paths apply in a subproject, a subproject's do not reach the parent",
+			files: map[string]string{
+				"mise.toml":        "[settings]\ntask.disable_paths = [\"mise-tasks/off\"]\ntask.skip = [\"fmt\"]\n\n[tasks]\nfmt = \"x\"\nlint = \"x\"\n",
+				"mise-tasks/on":    "#!/bin/sh\n",
+				"mise-tasks/off/x": "#!/bin/sh\n",
+				"svc/mise.toml":    "[settings]\ntask.skip = [\"lint\"]\n\n[tasks]\nfmt = \"x\"\ntest = \"x\"\n",
+			},
+			executables: []string{"mise-tasks/on", "mise-tasks/off/x"},
+			want: []ir.MiseProject{
+				{Dir: "", Path: "mise.toml",
+					Tasks: []ir.MiseTask{
+						{Name: "lint", Source: "mise.toml"},
+						{Name: "on", Source: "mise-tasks/on"},
+					},
+				},
+				{Dir: "svc", Path: "svc/mise.toml",
+					Tasks: []ir.MiseTask{
+						{Name: "on", Source: "mise-tasks/on"},
+						{Name: "test", Source: "svc/mise.toml"},
+					},
+				},
+			},
+		},
+		{
 			name: "past the file cap, the include counts as unread",
 			files: map[string]string{
 				"mise.toml": "[task_config]\nincludes = [\"many\"]\n",
