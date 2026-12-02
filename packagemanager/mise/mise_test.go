@@ -375,6 +375,40 @@ provenance = { slsa = { url = "https://example.com/att" }, github-attestations =
 			}}},
 		},
 		{
+			name: "platforms written as nested tables are read like the quoted form",
+			files: map[string]string{
+				"mise.toml": "[tools]\nage = \"1.3.2\"\n",
+				"mise.lock": `lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3.2"]
+
+[tools.age.platforms.macos-arm64]
+checksum = "sha256:aa"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-darwin-arm64.tar.gz"
+
+[tools.age.platforms.linux-x64]
+checksum = "sha256:bb"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
+provenance = "github-attestations"
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools: []ir.MiseTool{{Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2",
+					Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{
+						{Platform: "linux-x64", URL: "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz", Checksum: "sha256:bb", Provenance: "github-attestations"},
+						{Platform: "macos-arm64", URL: "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-darwin-arm64.tar.gz", Checksum: "sha256:aa"},
+					},
+				}}},
+			}}},
+		},
+		{
 			name: "env, .config and conf.d configs pair with their lockfiles, local files are listed apart",
 			files: map[string]string{
 				"mise.ci.toml":                     "[tools]\nnode = \"24\"\n",
