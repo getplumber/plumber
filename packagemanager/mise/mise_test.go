@@ -340,6 +340,38 @@ provenance = "github-attestations"
 			}}},
 		},
 		{
+			name: "a provenance table with several kinds is read as its kinds, sorted and comma-joined",
+			files: map[string]string{
+				"mise.toml": "[tools]\nage = \"1.3.2\"\n",
+				"mise.lock": `lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3.2"]
+
+[tools.age."platforms.linux-x64"]
+checksum = "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10"
+url = "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz"
+provenance = { slsa = { url = "https://example.com/att" }, github-attestations = { url = "https://example.com/gh" } }
+`,
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{{
+				Path:     "mise.toml",
+				Lockfile: ir.MiseLockfile{Path: "mise.lock", Present: true, Version: 5},
+				Tools: []ir.MiseTool{{Name: "age", Request: "1.3.2", Locked: &ir.MiseLockEntry{
+					Version: "1.3.2",
+					Backend: "aqua:FiloSottile/age",
+					Platforms: []ir.MiseLockPlatform{{
+						Platform:   "linux-x64",
+						URL:        "https://github.com/FiloSottile/age/releases/download/v1.3.2/age-v1.3.2-linux-amd64.tar.gz",
+						Checksum:   "sha256:cbe24006683f8eb669266162894b9a522a1af52f2665fbc63a4bb032ed26ac10",
+						Provenance: "github-attestations,slsa",
+					}},
+				}}},
+			}}},
+		},
+		{
 			name: "env, .config and conf.d configs pair with their lockfiles, local files are listed apart",
 			files: map[string]string{
 				"mise.ci.toml":                     "[tools]\nnode = \"24\"\n",
@@ -543,6 +575,27 @@ provenance = "github-attestations"
 				{Path: "mise.ci.toml", Lockfile: ir.MiseLockfile{Path: "mise.ci.lock"}, LockfileDisabled: true, LockfileDisabledBy: "mise.toml", Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
 				{Path: "mise.toml", Lockfile: ir.MiseLockfile{Path: "mise.lock"}, LockfileDisabled: true},
 				{Path: "svc/mise.toml", Lockfile: ir.MiseLockfile{Path: "svc/mise.lock"}, LockfileDisabled: true, LockfileDisabledBy: "mise.toml", Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+			}},
+		},
+		{
+			// a/ reads true then false, b/ reads false then true: false
+			// wins either way, so a subproject of each inherits it.
+			name: "lockfile = false wins when two configs of one directory disagree",
+			files: map[string]string{
+				"a/.config/mise/config.toml": "[settings]\nlockfile = true\n",
+				"a/mise.toml":                "[settings]\nlockfile = false\n",
+				"a/x/mise.toml":              "[tools]\nnode = \"24\"\n",
+				"b/.config/mise/config.toml": "[settings]\nlockfile = false\n",
+				"b/mise.toml":                "[settings]\nlockfile = true\n",
+				"b/x/mise.toml":              "[tools]\nnode = \"24\"\n",
+			},
+			want: &ir.MiseScan{Configs: []ir.MiseConfig{
+				{Path: "a/.config/mise/config.toml", Lockfile: ir.MiseLockfile{Path: "a/.config/mise/mise.lock"}},
+				{Path: "a/mise.toml", Lockfile: ir.MiseLockfile{Path: "a/mise.lock"}, LockfileDisabled: true},
+				{Path: "a/x/mise.toml", Lockfile: ir.MiseLockfile{Path: "a/x/mise.lock"}, LockfileDisabled: true, LockfileDisabledBy: "a/mise.toml", Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
+				{Path: "b/.config/mise/config.toml", Lockfile: ir.MiseLockfile{Path: "b/.config/mise/mise.lock"}, LockfileDisabled: true},
+				{Path: "b/mise.toml", Lockfile: ir.MiseLockfile{Path: "b/mise.lock"}},
+				{Path: "b/x/mise.toml", Lockfile: ir.MiseLockfile{Path: "b/x/mise.lock"}, LockfileDisabled: true, LockfileDisabledBy: "b/.config/mise/config.toml", Tools: []ir.MiseTool{{Name: "node", Request: "24"}}},
 			}},
 		},
 		{

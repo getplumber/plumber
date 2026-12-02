@@ -66,6 +66,11 @@ func TestScanPackageManagers(t *testing.T) {
 		skip     []string
 		// policies are the platform policies the run collects for.
 		policies []*configuration.PlumberConfig
+		// tracked, when set, makes root a git repository that tracks
+		// these files.
+		tracked []string
+		// wantLocal is the scan's LocalConfigs.
+		wantLocal []string
 	}{
 		{name: "a lockfile check scans the checkout", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "no checkout: no scan", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: ""},
@@ -139,6 +144,15 @@ func TestScanPackageManagers(t *testing.T) {
 			files:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", ".tool-versions": "node 24\n"},
 			wantScan: true,
 		},
+		{
+			name:      "a local config git does not track is left out of the scan",
+			mise:      &configuration.MiseConfig{Required: true},
+			root:      t.TempDir(),
+			files:     map[string]string{"mise.local.toml": "[tools]\n", "svc/mise.local.toml": "[tools]\n"},
+			tracked:   []string{"mise.local.toml"},
+			wantScan:  true,
+			wantLocal: []string{"mise.local.toml"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -149,6 +163,15 @@ func TestScanPackageManagers(t *testing.T) {
 				}
 				if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 					t.Fatal(err)
+				}
+			}
+			if tc.tracked != nil {
+				for _, args := range [][]string{{"init", "-q"}, append([]string{"add", "--"}, tc.tracked...)} {
+					cmd := exec.Command("git", args...)
+					cmd.Dir = tc.root
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("git %v: %v %s", args, err, out)
+					}
 				}
 			}
 			p := &ir.NormalizedPipeline{}
@@ -172,6 +195,9 @@ func TestScanPackageManagers(t *testing.T) {
 			}
 			if got := p.Mise != nil; got != tc.wantScan {
 				t.Errorf("scanned = %v, want %v", got, tc.wantScan)
+			}
+			if p.Mise != nil && (len(p.Mise.LocalConfigs) > 0 || len(tc.wantLocal) > 0) && !reflect.DeepEqual(p.Mise.LocalConfigs, tc.wantLocal) {
+				t.Errorf("LocalConfigs = %v, want %v", p.Mise.LocalConfigs, tc.wantLocal)
 			}
 			if p.Mise != nil && len(p.Mise.ToolVersions) > 0 && tc.policies == nil && !tc.mise.LockfileCheckEnabled() {
 				t.Errorf("ToolVersions = %v, want none without the lockfile check", p.Mise.ToolVersions)
