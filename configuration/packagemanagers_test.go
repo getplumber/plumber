@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v2"
 )
 
 func TestMiseConfigDecoding(t *testing.T) {
@@ -152,6 +154,41 @@ mise:
 				if !slices.Equal(got, tc.wantTrustedProvenance) || (got == nil) != (tc.wantTrustedProvenance == nil) {
 					t.Errorf("TrustedProvenanceOrDefault = %#v, want %#v", got, tc.wantTrustedProvenance)
 				}
+			}
+		})
+	}
+}
+
+// TestMiseConfigYAMLRoundTrip pins that a list whose emptiness means
+// something survives marshal then unmarshal: config slim and the resolver
+// write configs back to YAML, and omitempty drops an empty slice.
+func TestMiseConfigYAMLRoundTrip(t *testing.T) {
+	cases := []struct {
+		name  string
+		block string
+		want  []string
+	}{
+		{name: "an empty trustedProvenance stays empty", block: "trustedProvenance: []\n", want: []string{}},
+		{name: "an absent trustedProvenance stays the default", block: "requireChecksums: true\n", want: DefaultTrustedProvenance},
+		{name: "a set trustedProvenance is kept", block: "trustedProvenance: [slsa]\n", want: []string{"slsa"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var c MiseLockfileCheckConfig
+			if err := yaml.Unmarshal([]byte(tc.block), &c); err != nil {
+				t.Fatal(err)
+			}
+			out, err := yaml.Marshal(&c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var back MiseLockfileCheckConfig
+			if err := yaml.Unmarshal(out, &back); err != nil {
+				t.Fatal(err)
+			}
+			got := back.TrustedProvenanceOrDefault()
+			if !slices.Equal(got, tc.want) || (got == nil) != (tc.want == nil) {
+				t.Errorf("after a round trip (%q): TrustedProvenanceOrDefault = %#v, want %#v", out, got, tc.want)
 			}
 		})
 	}

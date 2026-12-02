@@ -75,8 +75,11 @@ type MiseLockfileCheckConfig struct {
 	RequireProvenance []string `yaml:"requireProvenance,omitempty"`
 
 	// TrustedProvenance lists the provenance kinds a locked download may
-	// record (ISSUE-1005). Unset means DefaultTrustedProvenance.
-	TrustedProvenance []string `yaml:"trustedProvenance,omitempty"`
+	// record (ISSUE-1005). Nil (the key is absent) means
+	// DefaultTrustedProvenance; an empty list trusts no kind. A pointer, so
+	// an empty list survives a YAML round trip (omitempty drops an empty
+	// slice, which would read back as absent and trust every kind).
+	TrustedProvenance *[]string `yaml:"trustedProvenance,omitempty"`
 
 	// RequiredPlatforms lists the platforms (e.g. "linux-x64") every tool
 	// that locks downloads must lock.
@@ -106,7 +109,10 @@ func (c *MiseLockfileCheckConfig) TrustedProvenanceOrDefault() []string {
 	if c == nil || c.TrustedProvenance == nil {
 		return slices.Clone(DefaultTrustedProvenance)
 	}
-	return c.TrustedProvenance
+	if *c.TrustedProvenance == nil {
+		return []string{}
+	}
+	return *c.TrustedProvenance
 }
 
 // rejectUnknownKeys decodes the node as a map and fails on any key not in
