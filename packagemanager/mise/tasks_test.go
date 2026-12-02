@@ -186,6 +186,14 @@ includes = [
 			},
 		},
 		{
+			name: "an include under a file declares nothing, on a checkout as remotely",
+			files: map[string]string{
+				"mise.toml":  "[task_config]\nincludes = [\"tasks.toml/x\"]\n",
+				"tasks.toml": "[lint]\nrun = \"x\"\n",
+			},
+			want: []ir.MiseProject{{Dir: "", Path: "mise.toml"}},
+		},
+		{
 			name: "symlinks are followed inside the repository only",
 			files: map[string]string{
 				"mise.toml":       "[task_config]\nincludes = [\"mise-tasks\", \"esc/tasks\"]\n",
@@ -353,7 +361,7 @@ includes = [
 				maxTaskFiles = tc.budget
 				t.Cleanup(func() { maxTaskFiles = saved })
 			}
-			got, err := Scan(root, Options{Tasks: true, Lockfiles: true, ExemptPaths: tc.exemptPaths})
+			got, err := scanBoth(t, root, Options{Tasks: true, Lockfiles: true, ExemptPaths: tc.exemptPaths}, true)
 			var gotUnreadable []string
 			if re, ok := errors.AsType[*ReadError](err); ok {
 				for _, f := range re.Files {

@@ -1,7 +1,9 @@
 package control
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,8 +13,10 @@ import (
 	"github.com/sirupsen/logrus"
 
 	"github.com/getplumber/plumber/configuration"
+	githubpkg "github.com/getplumber/plumber/github"
 	"github.com/getplumber/plumber/gitlab"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/packagemanager/mise"
 )
 
@@ -48,16 +52,60 @@ func miseLockfileOn() *configuration.MiseConfig {
 	return &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}
 }
 
-// TestRunRegoEngine_Mise drives the GitLab engine entry point over a local
-// checkout: an unreadable mise file stops the run, and a checkout that is
-// not the analyzed ref is never read.
+// memRepo is a remote repository held in memory (path -> content). It
+// records the listings and reads it serves.
+type memRepo struct {
+	files        map[string]string
+	lists, reads int
+}
+
+func (m *memRepo) List(context.Context) ([]repofs.Entry, error) {
+	m.lists++
+	var out []repofs.Entry
+	for p := range m.files {
+		out = append(out, repofs.Entry{Path: p, Mode: 0o644})
+	}
+	return out, nil
+}
+
+func (m *memRepo) Read(_ context.Context, paths []string) (map[string]repofs.Blob, error) {
+	m.reads++
+	out := map[string]repofs.Blob{}
+	for _, p := range paths {
+		if c, ok := m.files[p]; ok {
+			out[p] = repofs.Blob{Data: []byte(c)}
+		}
+	}
+	return out, nil
+}
+
+// swapGitLabRemote serves repo as the remote GitLab project and returns
+// the refs it was opened at.
+func swapGitLabRemote(t *testing.T, repo *memRepo) *[]string {
+	t.Helper()
+	var refs []string
+	orig := newGitLabRemoteFiles
+	newGitLabRemoteFiles = func(_ *configuration.Configuration, ref string) (repofs.Source, error) {
+		refs = append(refs, ref)
+		return repo, nil
+	}
+	t.Cleanup(func() { newGitLabRemoteFiles = orig })
+	return &refs
+}
+
+// TestRunRegoEngine_Mise drives the GitLab engine entry point: a checkout
+// at the analyzed ref is read from disk, where an unreadable mise file
+// stops the run; a checkout at another ref is not read, the project is
+// read through the API at the analyzed ref instead.
 func TestRunRegoEngine_Mise(t *testing.T) {
 	cases := []struct {
 		name        string
 		files       map[string]string
+		remote      map[string]string
 		branch      string
 		wantErr     []string
 		wantScanned bool
+		wantRefs    []string
 	}{
 		{
 			name:    "an unreadable mise file stops the run",
@@ -70,15 +118,26 @@ func TestRunRegoEngine_Mise(t *testing.T) {
 			wantScanned: true,
 		},
 		{
-			name:   "a checkout at another ref than --branch is not read",
-			files:  map[string]string{"mise.toml": "[tools"},
-			branch: "feature",
+			name:        "a checkout at another ref than --branch is not read: the remote project is, at that ref",
+			files:       map[string]string{"mise.toml": "[tools"},
+			remote:      map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n"},
+			branch:      "feature",
+			wantScanned: true,
+			wantRefs:    []string{"feature"},
+		},
+		{
+			name:     "an unreadable remote mise file stops the run too",
+			remote:   map[string]string{"svc/mise.toml": "[tools"},
+			branch:   "feature",
+			wantErr:  []string{"svc/mise.toml"},
+			wantRefs: []string{"feature"},
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			writeMiseFiles(t, root, tc.files)
+			refs := swapGitLabRemote(t, &memRepo{files: tc.remote})
 			conf := &configuration.Configuration{
 				ProjectPath:    "grp/app",
 				Branch:         tc.branch,
@@ -86,8 +145,11 @@ func TestRunRegoEngine_Mise(t *testing.T) {
 				GitRepoRoot:    root,
 				PlumberConfig:  &configuration.PlumberConfig{Version: "2.0", GitLab: &configuration.ProviderConfig{}, Mise: miseLockfileOn()},
 			}
-			result := &AnalysisResult{CiValid: true}
+			result := &AnalysisResult{CiValid: true, AnalyzeBranch: tc.branch}
 			findings, err := runRegoEngine(logrus.NewEntry(logrus.New()), conf, &gitlab.Project{DefaultBranch: "main"}, nil, nil, nil, nil, nil, nil, result)
+			if !reflect.DeepEqual(*refs, tc.wantRefs) {
+				t.Errorf("remote read at %v, want %v", *refs, tc.wantRefs)
+			}
 			if got := readErrorPaths(err); !reflect.DeepEqual(got, tc.wantErr) {
 				t.Fatalf("unreadable files = %v (err %v), want %v", got, err, tc.wantErr)
 			}
@@ -143,6 +205,78 @@ func TestRunGitHubAnalysis_Mise(t *testing.T) {
 				if result != nil {
 					t.Errorf("result = %+v, want nil when the run stops", result)
 				}
+				return
+			}
+			found := false
+			for _, f := range result.Findings {
+				if f.Code == tc.wantCode && f.File == "mise.toml" {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("findings = %v, want %s on mise.toml", result.Findings, tc.wantCode)
+			}
+		})
+	}
+}
+
+// TestRunGitHubAnalysisRemote_Mise drives a remote GitHub run: the mise
+// files are read through the API at the commit the workflows were read
+// at, with one listing and one batched read, and reach the policies; an
+// unreadable one stops the run.
+func TestRunGitHubAnalysisRemote_Mise(t *testing.T) {
+	cases := []struct {
+		name      string
+		remote    map[string]string
+		remoteRev string
+		wantErr   []string
+		wantCode  string
+		wantRev   string
+	}{
+		{
+			name:      "a config without its lockfile reaches the policies",
+			remote:    map[string]string{"mise.toml": "[tools]\nnode = \"24\"\n", "README.md": "x"},
+			remoteRev: "0123abcd",
+			wantCode:  "ISSUE-1001",
+			wantRev:   "0123abcd",
+		},
+		{
+			name:    "an unreadable mise file stops the run",
+			remote:  map[string]string{"mise.toml": "[tools"},
+			wantErr: []string{"mise.toml"},
+			wantRev: "feature-x",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			swapRemoteScan(t, func(host, owner, repo, ref string, enrich, scanMutableExec bool, progressFn githubpkg.ProgressFunc) (*ir.NormalizedPipeline, []error, error) {
+				p, errs, err := remoteScanStub(host, owner, repo, ref, enrich, scanMutableExec, progressFn)
+				p.RemoteRev = tc.remoteRev
+				return p, errs, err
+			})
+			repo := &memRepo{files: tc.remote}
+			var revs []string
+			orig := newGitHubRemoteFiles
+			newGitHubRemoteFiles = func(_, _, _, rev string) (repofs.Source, error) {
+				revs = append(revs, rev)
+				return repo, nil
+			}
+			t.Cleanup(func() { newGitHubRemoteFiles = orig })
+			conf := &configuration.Configuration{
+				ProjectPath:   "owner/repo",
+				PlumberConfig: &configuration.PlumberConfig{Version: "2.0", GitHub: &configuration.ProviderConfig{}, Mise: miseLockfileOn()},
+			}
+			result, err := RunGitHubAnalysisRemote(conf, "owner", "repo", "feature-x")
+			if got := readErrorPaths(err); !reflect.DeepEqual(got, tc.wantErr) {
+				t.Fatalf("unreadable files = %v (err %v), want %v", got, err, tc.wantErr)
+			}
+			if !reflect.DeepEqual(revs, []string{tc.wantRev}) {
+				t.Errorf("remote read at %v, want [%s]", revs, tc.wantRev)
+			}
+			if repo.lists != 1 || repo.reads != 1 {
+				t.Errorf("%d listings and %d reads, want 1 and 1", repo.lists, repo.reads)
+			}
+			if tc.wantErr != nil {
 				return
 			}
 			found := false
@@ -236,6 +370,106 @@ func TestReEvaluateForConfig_Mise(t *testing.T) {
 			}
 			if !reflect.DeepEqual(codes, want) {
 				t.Errorf("mise findings = %v, want %v", codes, want)
+			}
+		})
+	}
+}
+
+// errRepo is a remote repository whose listing or reads fail with err.
+type errRepo struct {
+	listErr, readErr error
+	files            []repofs.Entry
+}
+
+func (e errRepo) List(context.Context) ([]repofs.Entry, error) { return e.files, e.listErr }
+func (e errRepo) Read(context.Context, []string) (map[string]repofs.Blob, error) {
+	return nil, e.readErr
+}
+
+// TestScanPackageManagers_RemoteFailures: a remote that cannot be opened,
+// listed or read stops the run; one too large to read leaves mise-en-place
+// not evaluated (collection_failed) and the run degraded, and every other
+// control still reports.
+func TestScanPackageManagers_RemoteFailures(t *testing.T) {
+	tooLarge := fmt.Errorf("%w: GitHub cannot list the tree", repofs.ErrTooLarge)
+	cases := []struct {
+		name        string
+		open        func() (repofs.Source, error)
+		wantErr     string
+		wantNotRead bool
+	}{
+		{name: "the remote cannot be opened", open: func() (repofs.Source, error) { return nil, errors.New("no token") }, wantErr: "read the mise files: no token"},
+		{name: "the listing fails", open: func() (repofs.Source, error) { return errRepo{listErr: errors.New("502")}, nil }, wantErr: "read the mise files: 502"},
+		{name: "the reads fail", open: func() (repofs.Source, error) {
+			return errRepo{readErr: errors.New("rate limited"), files: []repofs.Entry{{Path: "mise.toml", Mode: 0o644}}}, nil
+		}, wantErr: "read the mise files: rate limited"},
+		{name: "too large to read", open: func() (repofs.Source, error) { return errRepo{listErr: tooLarge}, nil }, wantNotRead: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &ir.NormalizedPipeline{}
+			conf := &configuration.Configuration{PlumberConfig: &configuration.PlumberConfig{Mise: miseLockfileOn()}}
+			err := scanPackageManagers(p, conf, packageSource{remote: tc.open})
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Errorf("error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("error = %v, want none", err)
+			}
+			if p.Mise != nil || (p.MiseNotRead != "") != tc.wantNotRead {
+				t.Errorf("Mise = %v, MiseNotRead = %q; want no scan and a reason", p.Mise, p.MiseNotRead)
+			}
+		})
+	}
+}
+
+// TestRunGitHubAnalysisRemote_MiseTooLarge: a repository too large to
+// read remotely is reported, mise-en-place not evaluated, the run
+// degraded.
+func TestRunGitHubAnalysisRemote_MiseTooLarge(t *testing.T) {
+	swapRemoteScan(t, remoteScanStub)
+	orig := newGitHubRemoteFiles
+	newGitHubRemoteFiles = func(string, string, string, string) (repofs.Source, error) {
+		return errRepo{listErr: fmt.Errorf("%w: GitHub cannot list the tree", repofs.ErrTooLarge)}, nil
+	}
+	t.Cleanup(func() { newGitHubRemoteFiles = orig })
+	conf := &configuration.Configuration{
+		ProjectPath:   "owner/repo",
+		PlumberConfig: &configuration.PlumberConfig{Version: "2.0", GitHub: &configuration.ProviderConfig{}, Mise: miseLockfileOn()},
+	}
+	result, err := RunGitHubAnalysisRemote(conf, "owner", "repo", "main")
+	if err != nil {
+		t.Fatalf("RunGitHubAnalysisRemote: %v", err)
+	}
+	if got := result.NotEvaluable[controlMiseEnPlace]; got != ReasonCollectionFailed {
+		t.Errorf("mise-en-place not evaluable = %q, want %q", got, ReasonCollectionFailed)
+	}
+	if !result.DataCollectionDegraded || !strings.Contains(strings.Join(result.DegradedReasons, "\n"), "mise files were not read") {
+		t.Errorf("degraded = %v %v, want the mise reason", result.DataCollectionDegraded, result.DegradedReasons)
+	}
+}
+
+func TestGitlabMiseRef(t *testing.T) {
+	project := &gitlab.Project{DefaultBranch: "main", LatestHeadCommitSha: "aaa"}
+	cases := []struct {
+		name   string
+		result *AnalysisResult
+		want   string
+	}{
+		{name: "the analyzed commit", result: &AnalysisResult{HeadCommitSha: "bbb", AnalyzeBranch: "feature"}, want: "bbb"},
+		{name: "the default branch at its commit", result: &AnalysisResult{HeadCommitSha: "aaa", AnalyzeBranch: "main"}, want: "aaa"},
+		{name: "a branch whose head could not be fetched is read by name", result: &AnalysisResult{HeadCommitSha: "aaa", AnalyzeBranch: "feature"}, want: "feature"},
+		{name: "no commit known: the analyzed branch", result: &AnalysisResult{HeadCommitSha: "HEAD", AnalyzeBranch: "feature"}, want: "feature"},
+		{name: "nothing known: the default branch", result: &AnalysisResult{}, want: "main"},
+		{name: "no result: the default branch", want: "main"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := gitlabMiseRef(project, tc.result); got != tc.want {
+				t.Errorf("gitlabMiseRef = %q, want %q", got, tc.want)
 			}
 		})
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/gitlab"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/policies"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
@@ -434,10 +435,15 @@ func runRegoEngine(
 	applyGitLabVisibility(pipeline, project)
 	applyGitLabRegistryHost(pipeline, project, conf.GitlabURL)
 	pipeline.TagProtection = gitlab.BuildTagProtection(tagData)
-	if gitlabCheckoutIsAnalyzed(conf) {
-		if err := scanPackageManagers(pipeline, conf); err != nil {
-			return nil, err
-		}
+	// The checkout holds the analyzed ref: read it from disk. Otherwise
+	// read the project at the analyzed commit through the API.
+	src := packageSource{root: conf.GitRepoRoot}
+	if !gitlabCheckoutIsAnalyzed(conf) {
+		ref := gitlabMiseRef(project, result)
+		src = packageSource{remote: func() (repofs.Source, error) { return newGitLabRemoteFiles(conf, ref) }}
+	}
+	if err := scanPackageManagers(pipeline, conf, src); err != nil {
+		return nil, err
 	}
 	// Retained so a later per-policy evaluation can re-run the rules over the
 	// SAME collected data under a different policy's parameters, without

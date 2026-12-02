@@ -1,7 +1,9 @@
 package mise
 
 import (
+	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -10,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 )
 
 // lockV5 is a format 5 mise.lock locking node "24" for two platforms, one
@@ -37,6 +40,103 @@ var nodeLocked = &ir.MiseLockEntry{
 		{Platform: "linux-x64", URL: "https://nodejs.org/dist/v24.21.0/node-v24.21.0-linux-x64.tar.gz", Checksum: "sha256:aa"},
 		{Platform: "macos-arm64", URL: "https://nodejs.org/dist/v24.21.0/node-v24.21.0-darwin-arm64.tar.gz", Provenance: "slsa"},
 	},
+}
+
+// diskSource serves a checkout as a remote repository: List lists every
+// entry, Read reads files and link targets.
+type diskSource struct {
+	root string
+}
+
+func (d *diskSource) List(context.Context) ([]repofs.Entry, error) {
+	var entries []repofs.Entry
+	err := filepath.WalkDir(d.root, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || p == d.root {
+			return nil //nolint:nilerr // an unreadable directory lists nothing
+		}
+		rel := filepath.ToSlash(strings.TrimPrefix(p, d.root+string(filepath.Separator)))
+		info, err := os.Lstat(p)
+		if err != nil {
+			return nil //nolint:nilerr // gone
+		}
+		switch {
+		case e.IsDir():
+			entries = append(entries, repofs.Entry{Path: rel, Mode: fs.ModeDir | 0o755})
+		case info.Mode()&fs.ModeSymlink != 0:
+			entries = append(entries, repofs.Entry{Path: rel, Mode: fs.ModeSymlink | 0o777})
+		case info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0:
+			entries = append(entries, repofs.Entry{Path: rel, Mode: 0o755})
+		case info.Mode().IsRegular():
+			entries = append(entries, repofs.Entry{Path: rel, Mode: 0o644})
+		}
+		return nil
+	})
+	return entries, err
+}
+
+func (d *diskSource) Read(_ context.Context, paths []string) (map[string]repofs.Blob, error) {
+	out := map[string]repofs.Blob{}
+	for _, rel := range paths {
+		p := filepath.Join(d.root, filepath.FromSlash(rel))
+		if target, err := os.Readlink(p); err == nil {
+			out[rel] = repofs.Blob{Data: []byte(filepath.ToSlash(target))}
+			continue
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			out[rel] = repofs.Blob{Err: err}
+			continue
+		}
+		out[rel] = repofs.Blob{Data: data}
+	}
+	return out, nil
+}
+
+// scanRemote scans the checkout at root the way a remote run does: one
+// listing, the Wanted files fetched up front, the rest in rounds.
+func scanRemote(t *testing.T, root string, opts Options) (*ir.MiseScan, error) {
+	t.Helper()
+	ctx := context.Background()
+	src := &diskSource{root: root}
+	entries, err := src.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := repofs.New(entries)
+	if err := f.Fetch(ctx, src, f.Paths(opts.Wanted)); err != nil {
+		t.Fatal(err)
+	}
+	return repofs.Rounds(ctx, f, src, repofs.MaxRounds, func(f *repofs.FS) (*ir.MiseScan, error) { return Scan(f, opts) })
+}
+
+// scanBoth runs Scan on the checkout, and again as a remote read unless
+// remote is false (a case only a checkout has: an unreadable directory,
+// a device), and fails when the two differ.
+func scanBoth(t *testing.T, root string, opts Options, remote bool) (*ir.MiseScan, error) {
+	t.Helper()
+	got, err := Scan(DirFS(root), opts)
+	if !remote {
+		return got, err
+	}
+	rgot, rerr := scanRemote(t, root, opts)
+	if !reflect.DeepEqual(readErrPaths(err), readErrPaths(rerr)) || (err == nil) != (rerr == nil) {
+		t.Errorf("remote scan error = %v, local = %v", rerr, err)
+	} else if !reflect.DeepEqual(got, rgot) {
+		t.Errorf("remote scan =\n%#v\nlocal\n%#v", rgot, got)
+	}
+	return got, err
+}
+
+func readErrPaths(err error) []string {
+	re, ok := errors.AsType[*ReadError](err)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, f := range re.Files {
+		out = append(out, f.Path)
+	}
+	return out
 }
 
 func writeRepo(t *testing.T, files map[string]string) string {
@@ -919,7 +1019,7 @@ platforms.linux-x64.url = "https://example.com/c-linux"
 			if !tc.noLockfiles {
 				opts.Lockfiles = true
 			}
-			got, err := Scan(root, opts)
+			got, err := scanBoth(t, root, opts, len(tc.lockedDirs) == 0)
 			var gotErr []string
 			if re, ok := errors.AsType[*ReadError](err); ok {
 				for _, f := range re.Files {
@@ -1027,7 +1127,7 @@ func TestScanErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := writeRepo(t, tc.files)
-			_, err := Scan(root, tc.opts)
+			_, err := Scan(DirFS(root), tc.opts)
 			if err == nil || !strings.Contains(err.Error(), tc.wantSub) {
 				t.Fatalf("Scan error = %v, want it to contain %q", err, tc.wantSub)
 			}
@@ -1035,5 +1135,44 @@ func TestScanErrors(t *testing.T) {
 				t.Errorf("Scan error %q holds the host path %q", err, root)
 			}
 		})
+	}
+}
+
+func TestOptionsWanted(t *testing.T) {
+	all := Options{Lockfiles: true, ToolVersions: true, Tasks: true}
+	none := Options{}
+	link := fs.ModeSymlink | 0o777
+	cases := []struct {
+		path     string
+		mode     fs.FileMode
+		wantAll  bool
+		wantNone bool
+	}{
+		{path: "mise.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: "svc/.mise.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: ".config/mise/config.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: ".config/mise/conf.d/a.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: "mise.local.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: "mise.dev.local.toml", mode: 0o644, wantAll: true, wantNone: true},
+		{path: "mise.lock", mode: 0o644, wantAll: true},
+		{path: "svc/mise.dev.lock", mode: 0o644, wantAll: true},
+		{path: ".tool-versions", mode: 0o644, wantAll: true},
+		{path: "svc/mise-tasks/build", mode: 0o755, wantAll: true},
+		{path: ".mise/tasks/build", mode: 0o755, wantAll: true},
+		{path: "link", mode: link, wantAll: true, wantNone: true},
+		{path: "config.toml", mode: 0o644},
+		{path: "README.md", mode: 0o644},
+		{path: "svc", mode: fs.ModeDir | 0o755},
+		{path: "node_modules/x/mise.toml", mode: 0o644},
+		{path: "vendor/link", mode: link},
+		{path: ".github/mise-tasks/x", mode: 0o755},
+	}
+	for _, tc := range cases {
+		if got := all.Wanted(tc.path, tc.mode); got != tc.wantAll {
+			t.Errorf("Wanted(%s) with every check = %v, want %v", tc.path, got, tc.wantAll)
+		}
+		if got := none.Wanted(tc.path, tc.mode); got != tc.wantNone {
+			t.Errorf("Wanted(%s) with configs only = %v, want %v", tc.path, got, tc.wantNone)
+		}
 	}
 }

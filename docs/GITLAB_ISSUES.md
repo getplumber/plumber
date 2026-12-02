@@ -64,8 +64,9 @@ absence from this file does not mean a rule doesn't exist — see
 Many teams use [mise](https://mise.jdx.dev) to pin the tools their CI
 runs (terraform, linters, scanners, runtimes). The workflow then shrinks to
 `mise install`, and what CI installs is decided by `mise.toml` and
-`mise.lock`. This check reads both files from the local checkout. It never
-runs mise.
+`mise.lock`. This check reads both files from the local checkout, or,
+without one (a remote `--project` run), from the repository at the analyzed
+commit through the GitHub or GitLab API. It never runs mise.
 
 Every committed mise config is checked, in any directory. The walk skips
 `.git`, `node_modules`, `vendor`, hidden directories other than `.config`
@@ -135,8 +136,22 @@ terraform = "1.9.8"
 **Fix.** Set `[settings] lockfile = true`, run `mise lock`, commit
 `mise.lock`, and install with `mise install --locked` in CI.
 
-**Not evaluated** when there is no local checkout (a remote `--project`
-run). The control never passes on data it did not read. An enabled `mise` block with no check block and no
+**Remote runs.** Plumber lists the repository tree once (GitHub: one
+`git/trees?recursive=1` request; GitLab: the recursive tree, 100 entries a
+page), then reads the mise files in batched GraphQL queries of 50 files
+(GitLab asks the sizes first, so a file over 2 MiB is never downloaded).
+A file only a task include or a symlink reaches is read in a later batch,
+up to 4 more. Two cases fall back to one request per file: a GitHub file
+whose GraphQL text is truncated or not byte-exact (read over the contents
+API), and a GitLab instance that does not answer the `blobs` query (older
+than 13.11). An empty repository has no mise file.
+
+**Not evaluated** when the mise files were not read for the run: a
+repository too large to read remotely (a tree GitHub cannot list in full,
+over 100,000 entries or 7 MB, or more than 5,000 files to fetch) leaves
+the control not evaluated and the run degraded, and a checkout reads it
+in full; in platform mode, a policy that turns mise on over a run that did
+not read them. The control never passes on data it did not read. An enabled `mise` block with no check block and no
 `required: true` reports the control as needing configuration.
 
 **Config.** `mise` is a top-level key of `.plumber.yaml`, next to `gitlab`

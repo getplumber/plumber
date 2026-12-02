@@ -8,6 +8,7 @@ import (
 	"github.com/getplumber/plumber/configuration"
 	githubpkg "github.com/getplumber/plumber/github"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
 )
@@ -622,7 +623,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 	if defaultBranch == "" {
 		defaultBranch = conf.Branch
 	}
-	if err := scanPackageManagers(pipeline, conf); err != nil {
+	if err := scanPackageManagers(pipeline, conf, packageSource{root: conf.GitRepoRoot}); err != nil {
 		return nil, err
 	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
@@ -780,6 +781,17 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 	defaultBranch := pipeline.DefaultBranch
 	if defaultBranch == "" {
 		defaultBranch = ref
+	}
+	// The mise files are read at the commit the workflows were read at.
+	rev := pipeline.RemoteRev
+	if rev == "" {
+		rev = ref
+	}
+	remoteFiles := packageSource{remote: func() (repofs.Source, error) {
+		return newGitHubRemoteFiles(conf.GithubAPIHost, owner, repo, rev)
+	}}
+	if err := scanPackageManagers(pipeline, conf, remoteFiles); err != nil {
+		return nil, err
 	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{

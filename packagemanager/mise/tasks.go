@@ -4,13 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
-	"os"
+	"io/fs"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 
 	"github.com/gobwas/glob"
 	"github.com/pelletier/go-toml/v2"
@@ -135,8 +135,7 @@ func stringList(v any) []string {
 // every read inside the repository, reads each file once, and stops at
 // maxTaskFiles.
 type taskCollector struct {
-	root       string
-	realRoot   string
+	fsys       FS
 	unreadable unreadableSet
 	visited    int
 	// files caches what a file declares, by its resolved path: a TOML
@@ -153,12 +152,8 @@ type taskCollector struct {
 // unknown (only possible under exemptPaths: otherwise the unreadable file
 // stops the run). A TOML task file that cannot be read is added to
 // unreadable, which stops the run too.
-func collectProjects(root string, own map[string]*projectTasks, unknown map[string]bool, unreadable unreadableSet) []ir.MiseProject {
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		realRoot = root
-	}
-	c := &taskCollector{root: root, realRoot: realRoot, unreadable: unreadable, tomlCache: map[string][]ir.MiseTask{}, aliasCache: map[string][]string{}}
+func collectProjects(fsys FS, own map[string]*projectTasks, unknown map[string]bool, unreadable unreadableSet) []ir.MiseProject {
+	c := &taskCollector{fsys: fsys, unreadable: unreadable, tomlCache: map[string][]ir.MiseTask{}, aliasCache: map[string][]string{}}
 
 	dirs := make([]string, 0, len(own))
 	for d := range own {
@@ -333,11 +328,17 @@ func (c *taskCollector) globMatches(pattern string) ([]string, error) {
 // path with nothing at it declares nothing; one that resolves outside the
 // repository is an error, so the include counts as unread.
 func (c *taskCollector) pathTasks(repoPath string, seen map[string]bool) ([]ir.MiseTask, error) {
-	abs := filepath.Join(c.root, filepath.FromSlash(repoPath))
-	if _, err := os.Lstat(abs); err != nil {
-		return nil, nil //nolint:nilerr // nothing there: no task
+	if _, err := c.fsys.Lstat(fsName(repoPath)); err != nil {
+		// ENOTDIR: a path under a file, nothing there either (the remote
+		// FS answers not-exist for it).
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
+			return nil, nil // nothing there: no task
+		}
+		// A path under a link out of the repository (a remote read cannot
+		// look past it) or a directory that cannot be read: unread.
+		return nil, err
 	}
-	real, err := resolveInRepo(c.root, abs)
+	real, err := c.fsys.Resolve(fsName(repoPath))
 	if err != nil {
 		return nil, err
 	}
@@ -345,7 +346,7 @@ func (c *taskCollector) pathTasks(repoPath string, seen map[string]bool) ([]ir.M
 		return nil, nil
 	}
 	seen[real] = true
-	info, err := os.Stat(real)
+	info, err := fs.Stat(c.fsys, real)
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +365,7 @@ func (c *taskCollector) pathTasks(repoPath string, seen map[string]bool) ([]ir.M
 // bounds how many levels below base are visited (-1: no bound). It stops
 // with errTaskBudget past maxTaskFiles.
 func (c *taskCollector) walk(base string, maxDepth int, visit func(repoPath string, isDir bool) error) error {
-	realBase, err := resolveInRepo(c.root, filepath.Join(c.root, filepath.FromSlash(base)))
+	realBase, err := c.fsys.Resolve(fsName(base))
 	if err != nil {
 		return nil //nolint:nilerr // nothing (readable) there
 	}
@@ -374,7 +375,7 @@ func (c *taskCollector) walk(base string, maxDepth int, visit func(repoPath stri
 		if maxDepth >= 0 && depth > maxDepth {
 			return nil
 		}
-		entries, err := os.ReadDir(realDir)
+		entries, err := fs.ReadDir(c.fsys, realDir)
 		if err != nil {
 			return nil //nolint:nilerr // an unreadable directory declares no task
 		}
@@ -387,11 +388,11 @@ func (c *taskCollector) walk(base string, maxDepth int, visit func(repoPath stri
 				return errTaskBudget
 			}
 			repoPath := path.Join(repoDir, e.Name())
-			real, err := resolveInRepo(c.root, filepath.Join(c.root, filepath.FromSlash(repoPath)))
+			real, err := c.fsys.Resolve(repoPath)
 			if err != nil {
 				continue // broken, or out of the repository
 			}
-			info, err := os.Stat(real)
+			info, err := fs.Stat(c.fsys, real)
 			if err != nil {
 				continue
 			}
@@ -419,7 +420,7 @@ func (c *taskCollector) dirTasks(dir string) ([]ir.MiseTask, error) {
 		if isDir {
 			return nil
 		}
-		real, err := resolveInRepo(c.root, filepath.Join(c.root, filepath.FromSlash(repoPath)))
+		real, err := c.fsys.Resolve(repoPath)
 		if err != nil {
 			return nil //nolint:nilerr // checked by walk
 		}
@@ -444,7 +445,7 @@ func (c *taskCollector) dirTasks(dir string) ([]ir.MiseTask, error) {
 func (c *taskCollector) taskFileTasks(repoPath, real string) []ir.MiseTask {
 	cached, ok := c.tomlCache[real]
 	if !ok {
-		doc, err := readTOML(c.root, filepath.Join(c.root, filepath.FromSlash(repoPath)))
+		doc, err := readTOML(c.fsys, repoPath)
 		if err != nil {
 			c.unreadable.add(repoPath, err)
 			c.tomlCache[real] = nil
@@ -464,7 +465,7 @@ func (c *taskCollector) taskFileTasks(repoPath, real string) []ir.MiseTask {
 // fileTask returns the task of one file of a task directory, when mise
 // would load it: a regular, executable file.
 func (c *taskCollector) fileTask(repoPath, real, sub string) (ir.MiseTask, bool) {
-	info, err := os.Stat(real)
+	info, err := fs.Stat(c.fsys, real)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 		return ir.MiseTask{}, false
 	}
@@ -480,7 +481,7 @@ func (c *taskCollector) fileTask(repoPath, real, sub string) (ir.MiseTask, bool)
 	}
 	aliases, ok := c.aliasCache[real]
 	if !ok {
-		aliases = headerAliases(c.root, filepath.Join(c.root, filepath.FromSlash(repoPath)))
+		aliases = headerAliases(c.fsys, repoPath)
 		c.aliasCache[real] = aliases
 	}
 	return ir.MiseTask{Name: strings.ReplaceAll(name, "/", ":"), Aliases: aliases, Source: repoPath}, true
@@ -488,8 +489,8 @@ func (c *taskCollector) fileTask(repoPath, real, sub string) (ir.MiseTask, bool)
 
 // headerAliases reads the alias of a file task's `#MISE alias=...`
 // header lines. Each header line holds TOML.
-func headerAliases(root, p string) []string {
-	data, err := readFile(root, p)
+func headerAliases(fsys FS, name string) []string {
+	data, err := readFile(fsys, name)
 	if err != nil {
 		return nil
 	}
@@ -507,4 +508,12 @@ func headerAliases(root, p string) []string {
 		out = append(out, stringList(kv["alias"])...)
 	}
 	return out
+}
+
+// fsName is the FS name of a repository path, where "" is the root.
+func fsName(repoPath string) string {
+	if repoPath == "" {
+		return "."
+	}
+	return repoPath
 }

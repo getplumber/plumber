@@ -198,7 +198,7 @@ func TestScanPackageManagers(t *testing.T) {
 				CollectionConfigs:  tc.policies,
 				ControlsFilter:     tc.controls,
 				SkipControlsFilter: tc.skip,
-			})
+			}, packageSource{root: tc.root})
 			var gotErr []string
 			if readErr, ok := errors.AsType[*mise.ReadError](err); ok {
 				for _, f := range readErr.Files {
