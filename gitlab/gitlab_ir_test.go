@@ -802,3 +802,25 @@ func TestBuildIncludesCarriesTheProjectOfAProjectInclude(t *testing.T) {
 		t.Errorf("template include Project = %q, want empty", got[1].Project)
 	}
 }
+
+func TestSplitServiceRef(t *testing.T) {
+	const sha = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	cases := []struct {
+		ref  string
+		want ir.Image
+	}{
+		{"docker:27-dind", ir.Image{Name: "docker", Tag: "27-dind"}},
+		{"docker:27-dind@" + sha, ir.Image{Name: "docker", Tag: "27-dind", Digest: sha}},
+		{"docker@" + sha, ir.Image{Name: "docker", Digest: sha}},
+		{"registry.example.com:5000/docker:27-dind@" + sha, ir.Image{Name: "registry.example.com:5000/docker", Tag: "27-dind", Digest: sha}},
+		{"registry.example.com:5000/docker@" + sha, ir.Image{Name: "registry.example.com:5000/docker", Digest: sha}},
+		{"registry.example.com:5000/docker", ir.Image{Name: "registry.example.com:5000/docker"}},
+		{"docker", ir.Image{Name: "docker"}},
+	}
+	for _, tc := range cases {
+		got := splitServiceRef(tc.ref)
+		if got != tc.want {
+			t.Errorf("splitServiceRef(%q) = %+v, want %+v", tc.ref, got, tc.want)
+		}
+	}
+}
