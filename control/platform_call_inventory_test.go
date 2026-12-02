@@ -53,6 +53,8 @@ type gitlabRecorder struct {
 	// pattern in use.
 	tags          string
 	protectedTags string
+	// noCI answers 404 for the project's CI file: a project without one.
+	noCI bool
 }
 
 // jsonOrEmptyList returns body, or `[]` when it is empty.
@@ -147,6 +149,11 @@ func (g *gitlabRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(path, "/repository/commits"):
 		_, _ = fmt.Fprintf(w, `[{"id":%q}]`, g.sha)
 	case strings.Contains(path, "/repository/files/"):
+		if g.noCI {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"404 File Not Found"}`))
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte(rootCIConfig))
 	case strings.HasSuffix(path, "/repository/branches"):
@@ -162,6 +169,11 @@ func (g *gitlabRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// client does not spend its retry budget on it.
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"403 Forbidden"}`))
+			return
+		}
+		if g.noCI && strings.HasSuffix(path, "/repository/branches/main") {
+			// A missing CI file sends the run to check the branch exists.
+			_, _ = w.Write([]byte(`{"name":"main"}`))
 			return
 		}
 		// Single-ref probes (ref-confusion): "not that kind of ref".

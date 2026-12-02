@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sirupsen/logrus"
 
@@ -472,5 +474,31 @@ func TestGitlabMiseRef(t *testing.T) {
 				t.Errorf("gitlabMiseRef = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestRunAnalysis_MiseWithoutCI: a GitLab project without a CI file stops
+// the run early, before the mise files are read. mise-en-place must then
+// report not evaluated, never passed.
+func TestRunAnalysis_MiseWithoutCI(t *testing.T) {
+	srv := httptest.NewServer(&gitlabRecorder{sha: "0123456789abcdef0123456789abcdef01234567", noCI: true})
+	defer srv.Close()
+	conf := configuration.NewDefaultConfiguration()
+	conf.GitlabURL = srv.URL
+	conf.GitlabToken = "glpat-mise"
+	conf.ProjectPath = testProjectPath
+	conf.HTTPClientTimeout = 10 * time.Second
+	conf.GitlabRetryMaxRetries = 0
+	conf.PlumberConfig = &configuration.PlumberConfig{Version: "2.0", GitLab: &configuration.ProviderConfig{}, Mise: miseLockfileOn()}
+
+	result, err := RunAnalysis(conf)
+	if err != nil {
+		t.Fatalf("RunAnalysis: %v", err)
+	}
+	if !result.CiMissing {
+		t.Fatalf("CiMissing = false, want the limited run this test is about")
+	}
+	if got := result.NotEvaluable[controlMiseEnPlace]; got != ReasonLaneNotCollected {
+		t.Errorf("mise-en-place not evaluable = %q, want %q", got, ReasonLaneNotCollected)
 	}
 }

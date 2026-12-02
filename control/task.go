@@ -968,6 +968,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 				l.WithError(err).Warn("Project information fetch failed (network); reporting incomplete data")
 				markDegraded(result, "project information could not be fetched (network or timeout)")
 				result.CiValid = false
+				markPackageManagersGap(result, conf.PlumberConfig)
 				return result, nil
 			}
 			l.WithError(err).Error("Failed to fetch project from GitLab")
@@ -1123,6 +1124,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 			l.WithError(err).Warn("Pipeline Origin data collection failed (network); reporting incomplete data")
 			markDegraded(result, "pipeline configuration could not be fetched (network or timeout)")
 			result.CiValid = false
+			markPackageManagersGap(result, conf.PlumberConfig)
 			return result, nil
 		}
 		l.WithError(err).Error("Pipeline Origin data collection failed")
@@ -1197,9 +1199,11 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 
 	// If limited analysis (CI invalid or missing), return early
 	// Note: when using local CI config, errors are returned directly by the
-	// collector (hard fail) and won't reach this point.
+	// collector (hard fail) and won't reach this point. The mise files were
+	// not read either: mise-en-place reports not evaluated, never passed.
 	if pipelineOriginData.LimitedAnalysis {
 		l.Info("Limited analysis due to CI configuration errors")
+		markPackageManagersGap(result, conf.PlumberConfig)
 		return result, nil
 	}
 
@@ -1216,6 +1220,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 			l.WithError(err).Warn("Pipeline Image data collection failed (network); reporting incomplete data")
 			markDegraded(result, "pipeline image/variable data could not be fetched (network or timeout)")
 			result.CiValid = false
+			markPackageManagersGap(result, conf.PlumberConfig)
 			return result, nil
 		}
 		l.WithError(err).Error("Pipeline Image data collection failed")
