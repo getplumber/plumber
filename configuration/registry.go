@@ -408,7 +408,7 @@ var controlsMeta = map[string]ControlMeta{
 		DisplayName: "mise-en-place",
 		Category:    CategoryPackageManagers,
 		ID:          "CTRL-1001",
-		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, and, when required, that the repository uses mise at all.",
+		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},

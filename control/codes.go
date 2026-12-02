@@ -268,6 +268,8 @@ const (
 	CodeMiseDownloadNotLocked ErrorCode = "ISSUE-1018"
 	// ISSUE-1019: A mise local config (mise.local.toml, ...) is committed
 	CodeMiseLocalConfigCommitted ErrorCode = "ISSUE-1019"
+	// ISSUE-1031: A mise project does not declare the required tasks
+	CodeMiseTasksMissing ErrorCode = "ISSUE-1031"
 )
 
 // Subjects of the mise-en-place codes (ErrorCodeInfo.Subject).
@@ -276,6 +278,7 @@ const (
 	SubjectMisePresence = "presence"
 	SubjectMiseVersions = "versions"
 	SubjectMiseSources  = "sources"
+	SubjectMiseTasks    = "tasks"
 )
 
 // ErrorCodeInfo provides metadata about an issue code.
@@ -1387,6 +1390,17 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		DocURL:      docsBaseURL + string(CodeMiseOptionUntrusted),
 		ControlName: "mise-en-place",
 		Subject:     SubjectMiseSources,
+		Role:        RoleHygiene,
+	},
+	CodeMiseTasksMissing: {
+		Code:        CodeMiseTasksMissing,
+		Severity:    SeverityMedium,
+		Title:       "mise: a project misses required tasks",
+		Description: "A mise project (a directory holding a mise config) does not declare the tasks `mise.tasks.required` asks for. When CI runs `mise run <task>`, the tasks the organization expects (lint, test, a security scan) are the steps that actually run, so a project without them skips those steps. Tasks count from `[tasks]` tables, TOML task files, executable files of the task directories, and parent directories, as `mise run` sees them. Tasks from a remote (`git::`, `oci::`, `zip::`) or templated include are not read, so they never satisfy the requirement.",
+		Remediation: "Declare the missing tasks in the project's `mise.toml` (`[tasks.lint]`) or as executable files in `mise-tasks/`, or list the project's path in `exemptPaths` if it is not meant to run them.",
+		DocURL:      docsBaseURL + string(CodeMiseTasksMissing),
+		ControlName: "mise-en-place",
+		Subject:     SubjectMiseTasks,
 		Role:        RoleHygiene,
 	},
 }

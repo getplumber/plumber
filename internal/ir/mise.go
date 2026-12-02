@@ -14,9 +14,38 @@ type MiseScan struct {
 	// Read only when the lockfile check runs.
 	ToolVersions []MiseToolVersionsEntry `json:"toolVersions,omitempty"`
 	// LocalConfigs lists the mise local configs (mise.local.toml, ...)
-	// committed to the repository, outside exemptPaths. The scan finds
-	// them on disk; the control keeps those git tracks.
+	// committed to the repository (git tracks them), outside exemptPaths.
 	LocalConfigs []string `json:"localConfigs,omitempty"`
+	// Projects lists every mise project directory (one holding a config
+	// mise loads by default) with the tasks mise offers there, in
+	// directory order.
+	Projects []MiseProject `json:"projects,omitempty"`
+}
+
+// MiseProject is a directory holding at least one mise config.
+type MiseProject struct {
+	// Dir is the project directory, relative to the repository root
+	// ("" for the root).
+	Dir string `json:"dir"`
+	// Path is the project's config the findings point at.
+	Path string `json:"path"`
+	// Tasks lists the tasks mise offers in the project: its own and those
+	// of every parent directory's configs, sorted by name.
+	Tasks []MiseTask `json:"tasks,omitempty"`
+	// UnreadIncludes lists the task_config.includes entries, of the
+	// project or a parent, that Plumber cannot read from the checkout:
+	// remote includes (git::, oci::, zip::), templates and paths outside
+	// the repository. Their tasks are not in Tasks.
+	UnreadIncludes []string `json:"unreadIncludes,omitempty"`
+}
+
+// MiseTask is one task: a [tasks.<name>] table, an entry of a TOML task
+// file, or an executable file of a task directory.
+type MiseTask struct {
+	Name    string   `json:"name"`
+	Aliases []string `json:"aliases,omitempty"`
+	// Source is the file that declares the task.
+	Source string `json:"source"`
 }
 
 // MiseConfig is one mise config file (mise.toml, .config/mise/config.toml,

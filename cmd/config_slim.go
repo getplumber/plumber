@@ -180,6 +180,9 @@ func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.Mise
 	if _, ok := out["sources"]; !ok && base.SourcesCheckEnabled() {
 		out["sources"] = map[interface{}]interface{}{"enabled": false}
 	}
+	if _, ok := out["tasks"]; !ok && base.TasksCheckEnabled() {
+		out["tasks"] = map[interface{}]interface{}{"enabled": false}
+	}
 	return out
 }
 

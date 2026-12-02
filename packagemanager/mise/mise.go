@@ -90,6 +90,11 @@ type Options struct {
 	// one that is not tracked is neither read nor listed. Nil treats every
 	// path as tracked.
 	Tracked func(paths []string) []string
+	// Tasks reads the tasks of every mise project: task directories,
+	// TOML task files and includes. Only the tasks check uses them; with
+	// it off they are never opened, so an unreadable task file does not
+	// stop the run.
+	Tasks bool
 }
 
 // UnreadableFile is a mise file that exists but could not be read or
@@ -248,6 +253,7 @@ func Scan(root string, opts Options) (*ir.MiseScan, error) {
 	// lockSettings records each readable config's own
 	// `[settings] lockfile`, for inheritLockfileSetting.
 	var lockSettings []lockSetting
+	own := map[string]*projectTasks{} // project dir -> what its configs declare
 
 	for _, cf := range configs {
 		doc, err := readTOML(root, filepath.Join(root, filepath.FromSlash(cf.rel)))
@@ -301,8 +307,19 @@ func Scan(root string, opts Options) (*ir.MiseScan, error) {
 			declared[cf.projDir][toolName(t.Name)] = true
 		}
 		scan.Configs = append(scan.Configs, mc)
+		// mise loads a mise.<env>.toml only when MISE_ENV names it, so its
+		// tasks are not what `mise run` sees by default.
+		if cf.env == "" || cf.local {
+			if own[cf.projDir] == nil {
+				own[cf.projDir] = &projectTasks{}
+			}
+			own[cf.projDir].addConfig(cf.rel, cf.projDir, cf.local, doc)
+		}
 	}
 	inheritLockfileSetting(scan.Configs, lockSettings)
+	if opts.Tasks {
+		scan.Projects = collectProjects(root, own, unreadableDirs, unreadable)
+	}
 
 	// .tool-versions is also asdf's file: it only says something about
 	// mise when the repository uses mise at all.
@@ -1180,17 +1197,14 @@ func readFile(root, p string) ([]byte, error) {
 	return data, nil
 }
 
-// resolveInRepo returns the file p names: p itself, or the target of a
-// symlink when it resolves inside root. A path with nothing at it keeps
-// its not-exist error; a broken link or a link out of root is an error
-// that is not not-exist, so the file counts as unreadable.
+// resolveInRepo returns where p really is, with every symlink of the path
+// resolved (the file itself or any directory above it), when that is
+// inside root. A path with nothing at it keeps its not-exist error; a
+// broken link or a path that resolves out of root is an error that is not
+// not-exist, so the file counts as unreadable.
 func resolveInRepo(root, p string) (string, error) {
-	info, err := os.Lstat(p)
-	if err != nil {
+	if _, err := os.Lstat(p); err != nil {
 		return "", err
-	}
-	if info.Mode()&fs.ModeSymlink == 0 {
-		return p, nil
 	}
 	target, err := filepath.EvalSymlinks(p)
 	if err != nil {
@@ -1204,7 +1218,7 @@ func resolveInRepo(root, p string) (string, error) {
 	}
 	rel, err := filepath.Rel(realRoot, target)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", errors.New("symlink points outside the repository")
+		return "", errors.New("resolves outside the repository")
 	}
 	return target, nil
 }

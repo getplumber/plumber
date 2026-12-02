@@ -786,8 +786,10 @@ func TestPinAbsentMiseChecks(t *testing.T) {
 		Lockfile: &configuration.MiseLockfileCheckConfig{},
 		Versions: &configuration.MiseVersionsCheckConfig{},
 		Sources:  &configuration.MiseSourcesCheckConfig{},
+		Tasks:    &configuration.MiseTasksCheckConfig{Required: "lint"},
 	}
 	off := map[interface{}]interface{}{"enabled": false}
+	disabled := false
 	cases := []struct {
 		name string
 		src  map[interface{}]interface{}
@@ -798,7 +800,7 @@ func TestPinAbsentMiseChecks(t *testing.T) {
 			name: "every check the source leaves out is pinned off when the base enables it",
 			src:  map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}},
 			base: on,
-			want: map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}, "lockfile": off, "versions": off, "sources": off},
+			want: map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}, "lockfile": off, "versions": off, "sources": off, "tasks": off},
 		},
 		{
 			name: "a check the source writes is kept as written",
@@ -808,7 +810,14 @@ func TestPinAbsentMiseChecks(t *testing.T) {
 				"sources":  map[interface{}]interface{}{"trustedTools": []interface{}{"aqua:*"}},
 				"lockfile": off,
 				"versions": off,
+				"tasks":    off,
 			},
+		},
+		{
+			name: "a check the base turns off is not pinned",
+			src:  map[interface{}]interface{}{},
+			base: &configuration.MiseConfig{Tasks: &configuration.MiseTasksCheckConfig{Enabled: &disabled}},
+			want: map[interface{}]interface{}{},
 		},
 		{
 			name: "nothing is pinned when the base enables no check",

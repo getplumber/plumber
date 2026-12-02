@@ -75,6 +75,7 @@ func TestScanPackageManagers(t *testing.T) {
 		{name: "a lockfile check scans the checkout", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "a versions check alone scans the checkout", mise: &configuration.MiseConfig{Versions: &configuration.MiseVersionsCheckConfig{}}, root: t.TempDir(), wantScan: true},
 		{name: "a sources check alone scans the checkout", mise: &configuration.MiseConfig{Sources: &configuration.MiseSourcesCheckConfig{}}, root: t.TempDir(), wantScan: true},
+		{name: "a tasks check alone scans the checkout", mise: &configuration.MiseConfig{Tasks: &configuration.MiseTasksCheckConfig{Required: "lint"}}, root: t.TempDir(), wantScan: true},
 		{name: "no checkout: no scan", mise: &configuration.MiseConfig{Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: ""},
 		{name: "a missing mise block: no scan", mise: nil, root: t.TempDir()},
 		{name: "a disabled mise block: no scan", mise: &configuration.MiseConfig{Enabled: &off, Lockfile: &configuration.MiseLockfileCheckConfig{}}, root: t.TempDir()},
@@ -328,6 +329,28 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 					"trustedReplacement": []string{"https://mirror.example/*"},
 					"trustedOptions":     []string{"https://ghe.example/*"},
 				},
+			}},
+		},
+		{
+			name: "tasks block",
+			cfg:  &configuration.MiseConfig{Tasks: &configuration.MiseTasksCheckConfig{Required: "lint AND (test OR check)"}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"tasks": map[string]any{"requiredGroups": []any{
+					[]any{"lint", "test"},
+					[]any{"lint", "check"},
+				}},
+			}},
+		},
+		{
+			name: "a disabled tasks block leaves the check out",
+			cfg:  &configuration.MiseConfig{Tasks: &configuration.MiseTasksCheckConfig{Enabled: &off}},
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
 			}},
 		},
 		{

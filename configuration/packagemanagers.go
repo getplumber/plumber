@@ -35,6 +35,10 @@ type MiseConfig struct {
 	// the download location. An absent block does not run.
 	Sources *MiseSourcesCheckConfig `yaml:"sources,omitempty"`
 
+	// Tasks checks that every mise project declares the required tasks.
+	// An absent block does not run.
+	Tasks *MiseTasksCheckConfig `yaml:"tasks,omitempty"`
+
 	// ExemptPackages lists tool keys exempted from every mise check
 	// (globs allowed, e.g. "aqua:my-org/*").
 	ExemptPackages []string `yaml:"exemptPackages,omitempty"`
@@ -47,7 +51,7 @@ type MiseConfig struct {
 
 // UnmarshalYAML rejects unknown mise keys.
 func (c *MiseConfig) UnmarshalYAML(unmarshal func(any) error) error {
-	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "versions", "sources", "exemptPackages", "exemptPaths"); err != nil {
+	if err := rejectUnknownKeys(unmarshal, "mise", "enabled", "required", "lockfile", "versions", "sources", "tasks", "exemptPackages", "exemptPaths"); err != nil {
 		return err
 	}
 	type plain MiseConfig
@@ -63,7 +67,13 @@ func (c *MiseConfig) IsEnabled() bool {
 // AnyCheckEnabled reports whether at least one mise check is on: a check
 // block, or `required`. An enabled mise block with none asserts nothing.
 func (c *MiseConfig) AnyCheckEnabled() bool {
-	return c != nil && (c.Required || c.LockfileCheckEnabled() || c.VersionsCheckEnabled() || c.SourcesCheckEnabled())
+	return c != nil && (c.Required || c.LockfileCheckEnabled() || c.VersionsCheckEnabled() || c.SourcesCheckEnabled() || c.TasksCheckEnabled())
+}
+
+// TasksCheckEnabled reports whether the tasks check runs: its block is
+// present and does not say enabled: false.
+func (c *MiseConfig) TasksCheckEnabled() bool {
+	return c != nil && c.Tasks != nil && (c.Tasks.Enabled == nil || *c.Tasks.Enabled)
 }
 
 // LockfileCheckEnabled reports whether the lockfile check runs: its block
@@ -224,6 +234,62 @@ func (c *MiseSourcesCheckConfig) UnmarshalYAML(unmarshal func(any) error) error 
 		}
 	}
 	return nil
+}
+
+// MiseTasksCheckConfig configures the mise tasks check. The requirement is
+// written like pipelineMustIncludeComponent's: a boolean expression
+// (`required: lint AND test AND (scan OR security-scan)`) or the same
+// groups written out (`requiredGroups`), never both. Each entry is a task
+// name or alias, globs allowed (`lint:*`).
+type MiseTasksCheckConfig struct {
+	// Enabled turns the check off when false. A present block is enabled.
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	// Required is the boolean expression of required tasks.
+	Required string `yaml:"required,omitempty"`
+
+	// RequiredGroups is the requirement in DNF: the outer list is OR, each
+	// inner list is AND.
+	RequiredGroups [][]string `yaml:"requiredGroups,omitempty"`
+}
+
+// UnmarshalYAML rejects unknown tasks check keys, a requirement that does
+// not parse or is missing, and invalid globs.
+func (c *MiseTasksCheckConfig) UnmarshalYAML(unmarshal func(any) error) error {
+	if err := rejectUnknownKeys(unmarshal, "mise.tasks", "enabled", "required", "requiredGroups"); err != nil {
+		return err
+	}
+	type plain MiseTasksCheckConfig
+	if err := unmarshal((*plain)(c)); err != nil {
+		return err
+	}
+	if c.Enabled != nil && !*c.Enabled {
+		return nil
+	}
+	groups, err := c.ResolvedRequiredGroups()
+	if err != nil {
+		return err
+	}
+	if len(groups) == 0 {
+		return fmt.Errorf("mise.tasks: set 'required' or 'requiredGroups'")
+	}
+	for _, g := range groups {
+		if len(g) == 0 {
+			return fmt.Errorf("mise.tasks: requiredGroups holds an empty group, which no project can satisfy")
+		}
+		if err := validateGlobs("mise.tasks", g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ResolvedRequiredGroups returns the requirement as DNF groups.
+func (c *MiseTasksCheckConfig) ResolvedRequiredGroups() ([][]string, error) {
+	if c == nil {
+		return nil, nil
+	}
+	return resolveRequiredGroups("mise.tasks", c.Required, c.RequiredGroups)
 }
 
 // validateGlobs rejects a pattern the Rego rules cannot match. They use

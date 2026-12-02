@@ -44,6 +44,7 @@ absence from this file does not mean a rule doesn't exist — see
 | [ISSUE-1016](#issue-1013-to-issue-1016--mise-sources) | `mise-option-untrusted` | medium |
 | [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
 | [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
+| [ISSUE-1031](#issue-1031--mise-tasks-missing) | `mise-tasks-missing` | medium |
 
 ### Run / output conventions
 
@@ -305,6 +306,65 @@ mise:
     trustedRegistries: ["https://github.com/*", "https://nodejs.org/*"]
     trustedReplacement: []
     trustedOptions: ["https://ghe.example.com/*"]
+```
+
+---
+
+## ISSUE-1031 — `mise-tasks-missing`
+
+**Severity:** `medium` • **Control:** `mise-en-place`, configured by the top-level `mise.tasks` block (off unless written)
+
+When CI runs `mise run <task>`, the tasks a project declares are the steps
+that actually run. This check makes every mise project declare the tasks
+the organization expects.
+
+A mise project is a directory holding a mise config. Its tasks are the
+ones `mise run` sees there:
+- `[tasks.<name>]` tables of its configs
+- TOML task files and executable files of its task directories
+  (`mise-tasks/`, `.mise-tasks/`, `.mise/tasks/`, `.config/mise/tasks/`,
+  `mise/tasks/`, or the paths in `task_config.includes`)
+- the tasks of every parent directory's configs, which mise makes
+  available in subdirectories
+
+A file in a task directory counts only when it is executable, since mise
+loads nothing else. File task names follow mise: `mise-tasks/db/migrate.sh`
+is `db:migrate`, `mise-tasks/test/_default` is `test`. Include paths can use
+`{{ config_root }}` and globs (`*` within a directory, `**` across).
+Symlinks are followed only when they resolve inside the repository.
+
+What `mise run` sees without `MISE_ENV` is what counts: the tasks and
+includes of a `mise.<env>.toml` are left out, and `[settings]`
+`task.disable_paths` and `task.skip` drop the tasks they name. Task files
+are only read when this check is on; a TOML task file that cannot be
+parsed then stops the run, like any other mise file.
+
+The requirement is written like `pipelineMustIncludeComponent`'s: an
+expression (`required`) or the groups written out (`requiredGroups`),
+never both. A required entry matches a task name or alias, globs allowed
+(`lint:*`). One finding per project that satisfies no group, listing what
+each group still misses.
+
+It fails closed: tasks from a remote include (`git::`, `oci::`, `zip::`), a
+templated include, a path outside the repository, or an include too large
+to read (over 20,000 files) never satisfy the requirement, and the finding
+names those includes.
+
+```text
+ MED   ISSUE-1031  `svc/api/mise.toml` does not declare the required tasks: missing `test` and `scan`
+```
+
+**Fix.** Declare the missing tasks (`[tasks.test]` in `mise.toml`, or an
+executable `mise-tasks/test`), or list the project's path in
+`exemptPaths`.
+
+**Config.** Off in `plumber:default`: write the block to turn it on.
+
+```yaml
+mise:
+  tasks:
+    required: lint AND test AND (scan OR security-scan)
+    # or: requiredGroups: [[lint, test, scan], [lint, test, security-scan]]
 ```
 
 ---

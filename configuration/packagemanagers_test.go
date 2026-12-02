@@ -17,6 +17,7 @@ func TestMiseConfigDecoding(t *testing.T) {
 		wantLockfile bool
 		wantVersions bool
 		wantSources  bool
+		wantTasks    bool
 
 		wantExemptPaths []string
 		wantRequired    bool
@@ -175,11 +176,79 @@ mise:
 			wantErr: `unknown key(s) "trustedSources" in mise.sources`,
 		},
 		{
-			name: "an unknown mise key is a config error",
+			name: "a tasks block with an expression is on",
+			block: `
+mise:
+  tasks:
+    required: lint AND (test OR test:*)`,
+			wantEnabled:  true,
+			wantTasks:    true,
+			wantAnyCheck: true,
+		},
+		{
+			name: "a tasks block with requiredGroups is on",
+			block: `
+mise:
+  tasks:
+    requiredGroups: [[lint, test], ["scan*"]]`,
+			wantEnabled:  true,
+			wantTasks:    true,
+			wantAnyCheck: true,
+		},
+		{
+			name: "a disabled tasks block needs no requirement",
+			block: `
+mise:
+  tasks:
+    enabled: false`,
+			wantEnabled: true,
+		},
+		{
+			name: "a tasks block with no requirement is a config error",
 			block: `
 mise:
   tasks: {}`,
-			wantErr: `unknown key(s) "tasks" in mise;`,
+			wantErr: `mise.tasks: set 'required' or 'requiredGroups'`,
+		},
+		{
+			name: "an empty group is a config error",
+			block: `
+mise:
+  tasks:
+    requiredGroups: [[lint], []]`,
+			wantErr: `mise.tasks: requiredGroups holds an empty group`,
+		},
+		{
+			name: "a single empty group is a config error",
+			block: `
+mise:
+  tasks:
+    requiredGroups: [[]]`,
+			wantErr: `mise.tasks: requiredGroups holds an empty group`,
+		},
+		{
+			name: "a tasks block with both forms is a config error",
+			block: `
+mise:
+  tasks:
+    required: lint
+    requiredGroups: [[lint]]`,
+			wantErr: `mise.tasks: cannot use both 'required' and 'requiredGroups'`,
+		},
+		{
+			name: "an invalid task glob is a config error",
+			block: `
+mise:
+  tasks:
+    required: "lint:["`,
+			wantErr: `invalid pattern "lint:[" in mise.tasks`,
+		},
+		{
+			name: "an unknown mise key is a config error",
+			block: `
+mise:
+  npm: {}`,
+			wantErr: `unknown key(s) "npm" in mise;`,
 		},
 		{
 			name: "an invalid forbiddenVersions glob is a config error",
@@ -227,6 +296,9 @@ mise:
 			}
 			if got := pc.Mise.VersionsCheckEnabled(); got != tc.wantVersions {
 				t.Errorf("VersionsCheckEnabled = %v, want %v", got, tc.wantVersions)
+			}
+			if got := pc.Mise.TasksCheckEnabled(); got != tc.wantTasks {
+				t.Errorf("TasksCheckEnabled = %v, want %v", got, tc.wantTasks)
 			}
 			if got := pc.Mise.SourcesCheckEnabled(); got != tc.wantSources {
 				t.Errorf("SourcesCheckEnabled = %v, want %v", got, tc.wantSources)

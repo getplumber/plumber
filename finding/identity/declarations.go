@@ -294,6 +294,8 @@ var declarations = map[string][]string{
 	"ISSUE-1018": {"file", "package", "platform"},
 	// Committed local config: one per file.
 	"ISSUE-1019": {"file"},
+	// Required tasks missing: one finding per project, keyed on its config.
+	"ISSUE-1031": {"file"},
 }
 
 // Declared returns the identity field names declared for code, and whether

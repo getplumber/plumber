@@ -1297,7 +1297,7 @@ github:
 # the same block applies to a GitHub or a GitLab repository. It drives the
 # mise-en-place control. Remove the block, or set
 # `enabled: false`, and nothing is scanned or reported. A check whose
-# block (lockfile, versions, sources) is absent does not run.
+# block (lockfile, versions, sources, tasks) is absent does not run.
 #
 # The files are read from the local checkout. A run without one (a remote
 # --project run) reports the control as not evaluated.
@@ -1372,6 +1372,14 @@ mise:
   #   trustedRegistries: ["https://github.com/*", "https://nodejs.org/*"]
   #   trustedReplacement: []
   #   trustedOptions: []
+  # Every mise project (a directory holding a mise config) declares the
+  # tasks CI is expected to run, as `mise run` sees them there (its own,
+  # its task directories', its parents'). Off by default. Written like
+  # pipelineMustIncludeComponent: `required` (an expression) or
+  # `requiredGroups`; entries match a task name or alias, globs allowed.
+  # tasks:
+  #   enabled: true
+  #   required: lint AND test AND (scan OR security-scan)
   # Tool keys exempted from every mise check, globs allowed.
   exemptPackages: []
   # Repository paths whose mise files are not checked, for example

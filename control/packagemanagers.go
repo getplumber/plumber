@@ -86,6 +86,7 @@ func scanPackageManagers(pipeline *ir.NormalizedPipeline, conf *configuration.Co
 		// the locked download URLs.
 		opts.ToolVersions = opts.ToolVersions || pc.Mise.LockfileCheckEnabled()
 		opts.Lockfiles = opts.Lockfiles || pc.Mise.LockfileCheckEnabled() || pc.Mise.SourcesCheckEnabled()
+		opts.Tasks = opts.Tasks || pc.Mise.TasksCheckEnabled()
 	}
 	if len(opts.ExemptPaths) == 0 {
 		return nil
@@ -206,6 +207,10 @@ func packageManagersEngineConfig(m *configuration.MiseConfig) map[string]any {
 		miseCfg["versions"] = map[string]any{
 			"forbiddenVersions": stringsOrEmpty(m.Versions.ForbiddenVersions),
 		}
+	}
+	if m.TasksCheckEnabled() {
+		groups, _ := m.Tasks.ResolvedRequiredGroups() // validated at load
+		miseCfg["tasks"] = map[string]any{"requiredGroups": toAnyGroups(groups)}
 	}
 	if m.SourcesCheckEnabled() {
 		sources := map[string]any{

@@ -1196,7 +1196,7 @@
         "gitlab",
         "github"
       ],
-      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, and, when required, that the repository uses mise at all.",
+      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
       "requiresConfig": false,
       "issueCodes": [
         "ISSUE-1001",
@@ -1216,7 +1216,8 @@
         "ISSUE-1015",
         "ISSUE-1016",
         "ISSUE-1018",
-        "ISSUE-1019"
+        "ISSUE-1019",
+        "ISSUE-1031"
       ],
       "issueCodeRoles": {
         "ISSUE-1001": "hygiene",
@@ -1236,7 +1237,8 @@
         "ISSUE-1015": "hygiene",
         "ISSUE-1016": "hygiene",
         "ISSUE-1018": "hygiene",
-        "ISSUE-1019": "hygiene"
+        "ISSUE-1019": "hygiene",
+        "ISSUE-1031": "hygiene"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2719,6 +2721,16 @@
       "remediation": "Pin the image using its digest: 'image: registry.example.com/myimage@sha256:abc123...'. You can find the digest with 'docker inspect --format={{.RepoDigests}} \u003cimage\u003e'.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-103",
       "controlName": "containerImageMustNotUseForbiddenTags"
+    },
+    {
+      "code": "ISSUE-1031",
+      "severity": "medium",
+      "title": "mise: a project misses required tasks",
+      "description": "A mise project (a directory holding a mise config) does not declare the tasks `mise.tasks.required` asks for. When CI runs `mise run \u003ctask\u003e`, the tasks the organization expects (lint, test, a security scan) are the steps that actually run, so a project without them skips those steps. Tasks count from `[tasks]` tables, TOML task files, executable files of the task directories, and parent directories, as `mise run` sees them. Tasks from a remote (`git::`, `oci::`, `zip::`) or templated include are not read, so they never satisfy the requirement.",
+      "remediation": "Declare the missing tasks in the project's `mise.toml` (`[tasks.lint]`) or as executable files in `mise-tasks/`, or list the project's path in `exemptPaths` if it is not meant to run them.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1031",
+      "controlName": "mise-en-place",
+      "subject": "tasks"
     },
     {
       "code": "ISSUE-201",
