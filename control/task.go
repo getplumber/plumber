@@ -40,6 +40,7 @@ const controlMRApprovalRulesMinApprovals = "mergeRequestApprovalRulesMustRequire
 const controlMRApprovalRulesCoverAllBranches = "mergeRequestApprovalRulesMustCoverAllProtectedBranches"
 const controlMRApprovalSettings = "mergeRequestApprovalSettingsMustBeCompliant"
 const controlMRSettings = "mergeRequestSettingsMustBeCompliant"
+const controlProjectMemberQuota = "numberOfProjectMembersMustRespectQuota"
 
 // mrApprovalRuleControlEnabled reports whether either merge-request
 // approval-rule control (ISSUE-502/504) is active for this run. Both read the
@@ -185,6 +186,26 @@ func securityPolicyControlEnabled(conf *configuration.Configuration) bool {
 	}
 	c := conf.PlumberConfig.GetProjectMustHaveSecurityPolicySourceConfig()
 	return c != nil && c.IsEnabled() && shouldRunControl(controlSecurityPolicy, conf)
+}
+
+// projectMemberQuotaControlEnabled reports whether the member quota control
+// (ISSUE-507) is active for this run, which is what gates the members
+// collection: a run with the control off makes no members request at all.
+func projectMemberQuotaControlEnabled(conf *configuration.Configuration) bool {
+	if conf == nil || conf.PlumberConfig == nil {
+		return false
+	}
+	c := conf.PlumberConfig.GetNumberOfProjectMembersMustRespectQuotaConfig()
+	return c != nil && c.IsEnabled() && shouldRunControl(controlProjectMemberQuota, conf)
+}
+
+// projectMemberQuotaHasBound reports whether the control is active AND has at
+// least one bound set. Enabled with no bound asserts nothing (config_required),
+// so a listing of up to 20 pages would be fetched for a verdict that cannot
+// exist: the fetch is gated on this, the lane marking on the wider gate above.
+func projectMemberQuotaHasBound(conf *configuration.Configuration) bool {
+	return projectMemberQuotaControlEnabled(conf) &&
+		!configuration.IsUnconfigured(conf.PlumberConfig, configuration.ProviderGitLab, controlProjectMemberQuota)
 }
 
 // protectionDataNeeded reports whether any control needs the GitLab protection
@@ -390,6 +411,100 @@ func collectGitLabTagProtection(l *logrus.Entry, conf *configuration.Configurati
 	return tagData
 }
 
+// attachMemberQuotaOnly is what an early return (a limited analysis, a failed
+// image collection) leaves of the member quota control: its collected data on
+// the result and its own finding, nothing else. The control reads the member
+// listing, never the pipeline, so it is the one verdict such a run can still
+// give; every other control stays unevaluated as before. The rule runs on a
+// pipeline holding only the member counts, and only this control's findings
+// are kept, so no other rule's reading of an empty pipeline can leak in.
+func attachMemberQuotaOnly(l *logrus.Entry, conf *configuration.Configuration, project *gitlab.Project, membersData *gitlab.GitlabMembersAnalysisData, result *AnalysisResult) {
+	result.MembersData = membersData
+	// A control the run does not cover (disabled, or filtered out by
+	// --controls / --skip-controls) gets no reason: its members were never
+	// collected, and marking it would report a failed collection nobody asked for.
+	if !projectMemberQuotaControlEnabled(conf) {
+		return
+	}
+	// Enabled with no bound asserts nothing, whether or not the counts were
+	// read (a served platform lane reads them regardless): config_required,
+	// the mark MarkUnconfiguredControls gives at the end of a full run, which
+	// this early return never reaches.
+	if configuration.IsUnconfigured(conf.PlumberConfig, configuration.ProviderGitLab, controlProjectMemberQuota) {
+		result.MarkNotEvaluable(controlProjectMemberQuota, ReasonConfigRequired)
+		return
+	}
+	if membersData == nil || !membersData.Known {
+		markMemberQuotaUnread(conf, result)
+		return
+	}
+	pipeline := gitlab.ToNormalizedPipeline(conf.ProjectPath, project.DefaultBranch, project.CiConfPath, nil, nil, nil, nil, nil, membersData)
+	findings, failures := evaluatePolicies(l, conf, "gitlab", pipeline)
+	// Only the failures this verdict depends on: a module that declares this
+	// control (narrowed to it, so a module shared with another control marks
+	// only this one) and engine-wide failures that name no control. Another
+	// control's failing module says nothing about a pipeline it never saw.
+	var own []policyFailure
+	for _, f := range failures {
+		if len(f.Controls) == 0 {
+			own = append(own, f)
+			continue
+		}
+		for _, c := range f.Controls {
+			if c == controlProjectMemberQuota {
+				f.Controls = []string{controlProjectMemberQuota}
+				own = append(own, f)
+				break
+			}
+		}
+	}
+	applyPolicyFailures(result, own)
+	for _, f := range findings {
+		if info := LookupCode(ErrorCode(f.Code)); info != nil && info.ControlName == controlProjectMemberQuota {
+			result.Findings = append(result.Findings, f)
+		}
+	}
+}
+
+// markMemberQuotaUnread gives the member quota control a not-evaluable reason
+// when its counts were not read and nothing recorded why. A reason already on
+// the result stands (first reason wins: a standalone unread listing is marked
+// by the collection block). In an engaged platform run the reason is the one
+// the full path gives for the same situation: MarkDegradedSnapshotLanes (the
+// markPlatformLaneGaps mechanism, which this early return never reaches),
+// scoped to this one control so no other control's status changes. Anything
+// that mechanism does not name is a collection that did not complete.
+func markMemberQuotaUnread(conf *configuration.Configuration, result *AnalysisResult) {
+	if _, marked := result.NotEvaluable[controlProjectMemberQuota]; marked {
+		return
+	}
+	if conf.PlatformRun.Engaged() {
+		var own []ControlEntry
+		for _, e := range GitLabControls(conf.PlumberConfig) {
+			if e.ControlName == controlProjectMemberQuota {
+				own = append(own, e)
+			}
+		}
+		result.MarkDegradedSnapshotLanes(own, conf.PlatformRun)
+	}
+	result.MarkNotEvaluable(controlProjectMemberQuota, ReasonCollectionFailed)
+}
+
+// DecidedOffPipeline reports whether the named control got its verdict on a
+// run whose CI configuration was unusable, without reading the pipeline: the
+// member quota control, once its member counts were read or a not-evaluable
+// reason was recorded for it. A summary that lists every control as skipped
+// on such a run exempts exactly these, so the verdict is not hidden.
+func (r *AnalysisResult) DecidedOffPipeline(controlName string) bool {
+	if r == nil || controlName != controlProjectMemberQuota {
+		return false
+	}
+	if _, marked := r.NotEvaluable[controlName]; marked {
+		return true
+	}
+	return r.MembersData != nil && r.MembersData.Known
+}
+
 // runRegoEngine invokes the experimental Rego/OPA rule engine on the
 // GitLab collector outputs and returns the aggregated findings. The
 // legacy Go controls always run and remain authoritative until parity
@@ -406,6 +521,7 @@ func runRegoEngine(
 	variablesData *gitlab.GitlabVariablesAnalysisData,
 	securityPolicyData *gitlab.SecurityPolicyData,
 	tagData *gitlab.GitlabTagProtectionData,
+	membersData *gitlab.GitlabMembersAnalysisData,
 	result *AnalysisResult,
 ) []opaengine.Finding {
 	pipeline := gitlab.ToNormalizedPipeline(
@@ -417,6 +533,7 @@ func runRegoEngine(
 		protectionData,
 		variablesData,
 		securityPolicyData,
+		membersData,
 	)
 	applyGitLabVisibility(pipeline, project)
 	applyGitLabRegistryHost(pipeline, project, conf.GitlabURL)
@@ -655,6 +772,24 @@ func buildEngineConfig(controls *configuration.ControlsConfig, gitlabURL string)
 			entry["minimumRequiredApprovals"] = *c.MinimumRequiredApprovals
 		}
 		cfg["mergeRequestApprovalRulesMustRequireMinimumApprovals"] = entry
+	}
+
+	if c := controls.NumberOfProjectMembersMustRespectQuota; c != nil {
+		entry := map[string]any{}
+		setInt := func(key string, v *int) {
+			if v != nil {
+				entry[key] = *v
+			}
+		}
+		setInt("ownerMin", c.OwnerMin)
+		setInt("ownerMax", c.OwnerMax)
+		setInt("maintainerMin", c.MaintainerMin)
+		setInt("maintainerMax", c.MaintainerMax)
+		setInt("developerMin", c.DeveloperMin)
+		setInt("developerMax", c.DeveloperMax)
+		setInt("totalMin", c.TotalMin)
+		setInt("totalMax", c.TotalMax)
+		cfg["numberOfProjectMembersMustRespectQuota"] = entry
 	}
 
 	if c := controls.MergeRequestApprovalSettingsMustBeCompliant; c != nil {
@@ -1173,11 +1308,41 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 		}
 	}
 
+	// Project members (ISSUE-507): read from the platform snapshot's members
+	// lane when it is served, from GitLab with the run's own token otherwise.
+	// Never with a job token in platform mode: members/all refuses it, and
+	// the lane exists so the run does not have to ask.
+	//
+	// Collected HERE, before the early returns below, because the control
+	// reads the member listing and never the CI file: a project with no valid
+	// .gitlab-ci.yml (a limited analysis) must still get its verdict.
+	var membersData *gitlab.GitlabMembersAnalysisData
+	if anyCollectionConfig(conf, projectMemberQuotaControlEnabled) {
+		result.markLaneCollected(laneGitLabMembers)
+		if fromSnapshot, served := gitlab.MembersFromSnapshot(conf.PlatformRun); served {
+			membersData = fromSnapshot
+		} else if !conf.PlatformRun.Engaged() && anyCollectionConfig(conf, projectMemberQuotaHasBound) {
+			var mErr error
+			membersData, mErr = gitlab.CollectProjectMembers(projectInfo, conf.GitlabToken, conf)
+			// Every unknown outcome (a hard error, a 403/404 folded into
+			// Known=false with no error, or the page cap) leaves the counts
+			// unreadable: say why rather than a bare error status. Only a
+			// network failure additionally degrades a complete run.
+			if mErr != nil || (membersData != nil && !membersData.Known) {
+				result.MarkNotEvaluable(controlProjectMemberQuota, ReasonCollectionFailed)
+			}
+			if mErr != nil && isNetworkError(mErr) {
+				markDegraded(result, degradedReasonMembersPrefix+" (network or timeout)")
+			}
+		}
+	}
+
 	// If limited analysis (CI invalid or missing), return early
 	// Note: when using local CI config, errors are returned directly by the
 	// collector (hard fail) and won't reach this point.
 	if pipelineOriginData.LimitedAnalysis {
 		l.Info("Limited analysis due to CI configuration errors")
+		attachMemberQuotaOnly(l, conf, project, membersData, result)
 		return result, nil
 	}
 
@@ -1194,6 +1359,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 			l.WithError(err).Warn("Pipeline Image data collection failed (network); reporting incomplete data")
 			markDegraded(result, "pipeline image/variable data could not be fetched (network or timeout)")
 			result.CiValid = false
+			attachMemberQuotaOnly(l, conf, project, membersData, result)
 			return result, nil
 		}
 		l.WithError(err).Error("Pipeline Image data collection failed")
@@ -1313,10 +1479,17 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// controlsWithNoPlatformLane instead.
 	tagData := collectGitLabTagProtection(l, conf, result)
 
+	// Project members: read from the platform snapshot's members lane when it
+	// is served, from GitLab with the run's own token otherwise. Never with a
+	// job token in platform mode: members/all refuses it, and the lane exists
+	// so the run does not have to ask.
+	// Project members: collected earlier in the run (membersData, above the
+	// limited-analysis returns), because the control reads no CI file.
+
 	// Rego/OPA rule engine evaluation — the single authoritative
 	// compliance path (the legacy Go controls were retired in
 	// docs/REFACTOR_MULTI_PROVIDER.md §8 Phase A).
-	result.Findings = runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, result)
+	result.Findings = runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, membersData, result)
 	result.ProtectionData = protectionData
 	// An approval-rule control that ran but saw zero rules is the ambiguous
 	// GitLab-Free-vs-premium-with-no-rules case (the approvals API 200-empties
@@ -1339,6 +1512,9 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	result.SecurityPolicyData = securityPolicyData
 	result.SecurityPolicyEvaluable = securityPolicyData != nil && securityPolicyData.Known
 	result.SecurityPolicyTierCaveat = securityPolicyTierCaveatApplies(conf, securityPolicyData)
+	// ISSUE-507 is not-evaluable when the member counts are unknown (never
+	// collected, 403/404, page cap, degraded lane): StatusFor reads MembersData.
+	result.MembersData = membersData
 
 	// Platform mode reads the merged configuration from the platform rather
 	// than resolving it through an API the runner has no rights to. Record
