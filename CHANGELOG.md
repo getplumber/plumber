@@ -1,3 +1,10 @@
+## [0.7.26](https://github.com/getplumber/plumber/compare/v0.7.25...v0.7.26) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** pipelines-must-succeed and all-threads-resolved merge gates on the merge settings control ([#677](https://github.com/getplumber/plumber/issues/677)) ([daa20a9](https://github.com/getplumber/plumber/commit/daa20a9c19b04c6a637943b9fe20f0a8d8dd9a54))
+
 ## [0.7.25](https://github.com/getplumber/plumber/compare/v0.7.24...v0.7.25) (2026-12-03)
 
 
