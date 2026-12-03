@@ -420,6 +420,12 @@ func collectGitLabTagProtection(l *logrus.Entry, conf *configuration.Configurati
 // are kept, so no other rule's reading of an empty pipeline can leak in.
 func attachMemberQuotaOnly(l *logrus.Entry, conf *configuration.Configuration, project *gitlab.Project, membersData *gitlab.GitlabMembersAnalysisData, result *AnalysisResult) {
 	result.MembersData = membersData
+	// A control the run does not cover (disabled, or filtered out by
+	// --controls / --skip-controls) gets no reason: its members were never
+	// collected, and marking it would report a failed collection nobody asked for.
+	if !projectMemberQuotaControlEnabled(conf) {
+		return
+	}
 	// Enabled with no bound asserts nothing, whether or not the counts were
 	// read (a served platform lane reads them regardless): config_required,
 	// the mark MarkUnconfiguredControls gives at the end of a full run, which

@@ -193,3 +193,44 @@ func TestDecidedOffPipeline(t *testing.T) {
 		}
 	}
 }
+
+// A limited analysis must leave the member quota control alone when the run
+// does not cover it: disabled in the config, excluded by --skip-controls, or
+// left out of --controls. Marking it collection_failed would report a failed
+// collection for a control nobody asked for.
+func TestMemberQuotaLimitedPathInactiveControlIsNotMarked(t *testing.T) {
+	disabled := false
+	cases := []struct {
+		name   string
+		mutate func(*configuration.Configuration)
+	}{
+		{"disabled in the config", func(c *configuration.Configuration) {
+			c.PlumberConfig.GetNumberOfProjectMembersMustRespectQuotaConfig().Enabled = &disabled
+		}},
+		{"skipped by --skip-controls", func(c *configuration.Configuration) {
+			c.SkipControlsFilter = []string{controlProjectMemberQuota}
+		}},
+		{"not listed in --controls", func(c *configuration.Configuration) {
+			c.ControlsFilter = []string{"branchMustBeProtected"}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := ciLessServer(t, func(r *gitlabRecorder) { r.noCIFile = true })
+			conf := memberQuotaOnlyConf(t, srv.URL, "      ownerMax: 3\n")
+			tc.mutate(conf)
+			result, err := RunAnalysis(conf)
+			if err != nil {
+				t.Fatalf("analysis failed: %v", err)
+			}
+			if got, marked := result.NotEvaluable[controlProjectMemberQuota]; marked {
+				t.Errorf("NotEvaluable[%s] = %q, want no mark", controlProjectMemberQuota, got)
+			}
+			for _, f := range result.Findings {
+				if f.Code == "ISSUE-507" {
+					t.Errorf("want no ISSUE-507 finding, got %+v", f)
+				}
+			}
+		})
+	}
+}
