@@ -390,6 +390,7 @@ gitlab:
     # rebase_merge; squashOption is one of never, always, default_on,
     # default_off. mergePipelinesEnabled and mergeTrainsEnabled are GitLab
     # Premium/Ultimate (always false on Free, so drop them there).
+    # pipelinesMustSucceed and allThreadsMustBeResolved are the two merge checks of the same page.
     # As above, the expectations ship COMMENTED OUT: an inheriting config can
     # override a value but cannot remove a key, so uncommenting is the only way
     # to opt in to each one. Enabling the control with nothing uncommented
@@ -404,6 +405,8 @@ gitlab:
       # resolveOutdatedDiffDiscussions: true # auto-resolve stale review threads
       # printingMergeRequestLinkEnabled: true
       # removeSourceBranchAfterMerge: true   # clean up the branch after merge
+      # pipelinesMustSucceed: true           # the "Pipelines must succeed" merge check
+      # allThreadsMustBeResolved: true       # the "All threads must be resolved" merge check
     # ===========================================
     # Number of project members must respect a quota
     # ===========================================

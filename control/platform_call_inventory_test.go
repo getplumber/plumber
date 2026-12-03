@@ -474,6 +474,8 @@ func snapshotProjectDetails() *platform.ProjectDetails {
 		ResolveOutdatedDiffDiscussions:  b(false),
 		PrintingMergeRequestLinkEnabled: b(true),
 		RemoveSourceBranchAfterMerge:    b(false),
+		PipelinesMustSucceed:            b(true),
+		AllThreadsMustBeResolved:        b(false),
 	}
 }
 

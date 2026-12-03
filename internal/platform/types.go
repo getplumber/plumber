@@ -208,6 +208,14 @@ type ProjectDetails struct {
 	// remove_source_branch_after_merge setting. Nil on a pre-2026-08-28
 	// snapshot.
 	RemoveSourceBranchAfterMerge *bool `json:"remove_source_branch_after_merge,omitempty"`
+	// PipelinesMustSucceed is GitLab's only_allow_merge_if_pipeline_succeeds
+	// setting. Added 2026-12-02; nil on a snapshot stored before then, and
+	// OPTIONAL for the reader: its absence never hides the eight settings above.
+	PipelinesMustSucceed *bool `json:"only_allow_merge_if_pipeline_succeeds,omitempty"`
+	// AllThreadsMustBeResolved is GitLab's
+	// only_allow_merge_if_all_discussions_are_resolved setting. Added
+	// 2026-12-02; nil on an older snapshot, optional like the field above.
+	AllThreadsMustBeResolved *bool `json:"only_allow_merge_if_all_discussions_are_resolved,omitempty"`
 }
 
 // SecurityPolicyProject is the GitLab security-policy-project linkage

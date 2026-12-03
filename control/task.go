@@ -130,6 +130,27 @@ func mrSettingsControlEnabled(conf *configuration.Configuration) bool {
 	return c != nil && c.IsEnabled() && shouldRunControl(controlMRSettings, conf)
 }
 
+// omitUnreadMergeGates drops from the engine configuration the merge gate
+// expectations (pipelinesMustSucceed, allThreadsMustBeResolved) the project's
+// settings did not carry: the projection holds a false nobody read, and the
+// rule compares only the keys it finds, so the eight settings that were read
+// keep their real deviations and the finding never names an unread gate. The
+// control is marked not evaluable afterwards, only when nothing deviates
+// (markMergeGatesGap). This is the single placement both the run-level and the
+// per-policy evaluation go through.
+func omitUnreadMergeGates(engineCfg map[string]any, pipeline *ir.NormalizedPipeline) {
+	if pipeline == nil || pipeline.MRSettings == nil || len(pipeline.MRSettings.UnreadGates) == 0 {
+		return
+	}
+	entry, ok := engineCfg["mergeRequestSettingsMustBeCompliant"].(map[string]any)
+	if !ok {
+		return
+	}
+	for _, key := range pipeline.MRSettings.UnreadGates {
+		delete(entry, key)
+	}
+}
+
 // mrSettingsPremiumFieldsNeedingUpgrade returns the Premium/Ultimate MR-setting
 // expectations that read as OFF while the config expects them ON (merge trains,
 // merged-results pipelines). These features require a paid tier and the project
@@ -614,7 +635,9 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 	controls := conf.PlumberConfig.ControlsFor(provider)
 	ctx, cancel := context.WithTimeout(context.Background(), opaEvaluateTimeout)
 	defer cancel()
-	findings, failed, err := engine.EvaluateModules(ctx, pipeline, buildEngineConfig(controls, conf.GitlabURL))
+	engineCfg := buildEngineConfig(controls, conf.GitlabURL)
+	omitUnreadMergeGates(engineCfg, pipeline)
+	findings, failed, err := engine.EvaluateModules(ctx, pipeline, engineCfg)
 	if err != nil {
 		// Nothing could run at all (nil pipeline, unbuildable input): the
 		// failure carries no controls, applyPolicyFailures records it as a
@@ -843,6 +866,12 @@ func buildEngineConfig(controls *configuration.ControlsConfig, gitlabURL string)
 		}
 		if c.RemoveSourceBranchAfterMerge != nil {
 			entry["removeSourceBranchAfterMerge"] = *c.RemoveSourceBranchAfterMerge
+		}
+		if c.PipelinesMustSucceed != nil {
+			entry["pipelinesMustSucceed"] = *c.PipelinesMustSucceed
+		}
+		if c.AllThreadsMustBeResolved != nil {
+			entry["allThreadsMustBeResolved"] = *c.AllThreadsMustBeResolved
 		}
 		cfg["mergeRequestSettingsMustBeCompliant"] = entry
 	}
@@ -1529,6 +1558,9 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// standalone run that could not complete one was reporting a pass on it.
 	MarkOwnCollectionGaps(result, GitLabControls(conf.PlumberConfig))
 	markTagProtectionGap(result, GitLabControls(conf.PlumberConfig))
+	// Runs after the findings above exist: the mark depends on whether the
+	// control reports a deviation.
+	markMergeGatesGap(result, conf)
 
 	markPlatformLaneGaps(result, conf)
 

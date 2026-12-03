@@ -161,7 +161,7 @@ var controlsMeta = map[string]ControlMeta{
 		DisplayName:    "MR settings must be compliant",
 		Category:       CategoryAccessAndAuthorization,
 		ID:             "CTRL-506",
-		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal) match the configured policy.",
+		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
 		RequiresConfig: true,
 	},
 	"numberOfProjectMembersMustRespectQuota": {

@@ -271,7 +271,7 @@ func TestToNormalizedPipeline_NilJobInMap(t *testing.T) {
 }
 
 // TestBuildMRSettings covers the MR-settings projection. buildMRSettings copies
-// eight fields straight across from GitLab's project payload, and nothing else
+// ten fields straight across from GitLab's project payload, and nothing else
 // exercises it: every ISSUE-506 test hand-builds an ir.MRSettings and bypasses
 // the projection, so a swapped or mis-pointed field mapping would produce wrong
 // compliance results with the whole suite green. Each field is given a value
@@ -290,14 +290,16 @@ func TestBuildMRSettings(t *testing.T) {
 	// catches a mapping that points at the wrong source field.
 	got := buildMRSettings(&GitlabProtectionAnalysisData{
 		MRSettings: &glab.Project{
-			MergeMethod:                     glab.FastForwardMerge,
-			SquashOption:                    glab.SquashOptionDefaultOn,
-			MergePipelinesEnabled:           true,
-			MergeTrainsEnabled:              false,
-			AllowMergeOnSkippedPipeline:     true,
-			ResolveOutdatedDiffDiscussions:  false,
-			PrintingMergeRequestLinkEnabled: true,
-			RemoveSourceBranchAfterMerge:    false,
+			MergeMethod:                               glab.FastForwardMerge,
+			SquashOption:                              glab.SquashOptionDefaultOn,
+			MergePipelinesEnabled:                     true,
+			MergeTrainsEnabled:                        false,
+			AllowMergeOnSkippedPipeline:               true,
+			ResolveOutdatedDiffDiscussions:            false,
+			PrintingMergeRequestLinkEnabled:           true,
+			RemoveSourceBranchAfterMerge:              false,
+			OnlyAllowMergeIfPipelineSucceeds:          true,
+			OnlyAllowMergeIfAllDiscussionsAreResolved: false,
 		},
 	})
 	if got == nil {
@@ -326,6 +328,12 @@ func TestBuildMRSettings(t *testing.T) {
 	}
 	if got.RemoveSourceBranchAfterMerge {
 		t.Error("RemoveSourceBranchAfterMerge = true, want false (mapped from the wrong field?)")
+	}
+	if !got.PipelinesMustSucceed {
+		t.Error("pipelinesMustSucceed true must survive the projection")
+	}
+	if got.AllThreadsMustBeResolved {
+		t.Error("allThreadsMustBeResolved false must survive the projection")
 	}
 }
 

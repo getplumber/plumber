@@ -56,7 +56,7 @@ var validControlSchema = map[string][]string{
 		"enabled", "mergeMethod", "squashOption", "mergePipelinesEnabled",
 		"mergeTrainsEnabled", "allowMergeOnSkippedPipeline",
 		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
-		"removeSourceBranchAfterMerge",
+		"removeSourceBranchAfterMerge", "pipelinesMustSucceed", "allThreadsMustBeResolved",
 	},
 	"numberOfProjectMembersMustRespectQuota": {
 		"enabled", "ownerMin", "ownerMax", "maintainerMin", "maintainerMax",
@@ -940,6 +940,14 @@ type MRSettingsControlConfig struct {
 	// RemoveSourceBranchAfterMerge is the expected delete-source-branch-after-
 	// merge default.
 	RemoveSourceBranchAfterMerge *bool `yaml:"removeSourceBranchAfterMerge,omitempty"`
+
+	// PipelinesMustSucceed is the expected "Pipelines must succeed" merge
+	// gate (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed *bool `yaml:"pipelinesMustSucceed,omitempty"`
+
+	// AllThreadsMustBeResolved is the expected "All threads must be resolved"
+	// merge gate (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved *bool `yaml:"allThreadsMustBeResolved,omitempty"`
 }
 
 // IsEnabled reports whether the control is enabled. Returns false when the

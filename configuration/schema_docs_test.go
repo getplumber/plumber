@@ -25,8 +25,8 @@ func collectPaths(prefix string, fields []SchemaField, out map[string]bool) {
 // Thomas's 2026-09-22 issues-page review (finding B2) read as noise that
 // says nothing the field name does not, so they were deleted rather than
 // rewritten. The control's own `enabled` keeps its description like every
-// other toggle, and a NINTH field added to this control later must come
-// with one: this is a list, not a prefix. The doc entry itself is still
+// other toggle, and a field added to this control after these (the
+// two merge gates already did) must come with one: this is a list, not a prefix. The doc entry itself is still
 // required either way, so parity in the other direction (an entry for
 // every reflected field) is untouched.
 var descriptionMayBeEmpty = map[string]bool{
