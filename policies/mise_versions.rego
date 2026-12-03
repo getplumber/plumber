@@ -9,7 +9,9 @@
 # empty or unquoted version) is reported too, never passed. exemptPackages
 # (tool keys) and exemptPaths (repository paths) are the way out for
 # intentional cases. A config that cannot be parsed stops the run before
-# the policies.
+# the policies. .tool-versions is not judged here: it is read by the
+# lockfile check only (ISSUE-1009), so with that check off it is not read
+# at all.
 package mise_versions
 
 import rego.v1
