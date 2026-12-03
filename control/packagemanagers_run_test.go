@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -477,28 +478,55 @@ func TestGitlabMiseRef(t *testing.T) {
 	}
 }
 
-// TestRunAnalysis_MiseWithoutCI: a GitLab project without a CI file stops
-// the run early, before the mise files are read. mise-en-place must then
-// report not evaluated, never passed.
+// TestRunAnalysis_MiseWithoutCI: a GitLab run that stops early, before the
+// mise files are read, reports mise-en-place not evaluated, never passed:
+// a project without a CI file (limited analysis), and a network failure
+// while fetching the project, its pipeline configuration or its pipeline
+// variables (degraded run).
 func TestRunAnalysis_MiseWithoutCI(t *testing.T) {
-	srv := httptest.NewServer(&gitlabRecorder{sha: "0123456789abcdef0123456789abcdef01234567", noCI: true})
-	defer srv.Close()
-	conf := configuration.NewDefaultConfiguration()
-	conf.GitlabURL = srv.URL
-	conf.GitlabToken = "glpat-mise"
-	conf.ProjectPath = testProjectPath
-	conf.HTTPClientTimeout = 10 * time.Second
-	conf.GitlabRetryMaxRetries = 0
-	conf.PlumberConfig = &configuration.PlumberConfig{Version: "2.0", GitLab: &configuration.ProviderConfig{}, Mise: miseLockfileOn()}
+	cases := []struct {
+		name         string
+		recorder     *gitlabRecorder
+		wantMissing  bool
+		wantDegraded bool
+		// wantReason pins which early return the run took.
+		wantReason string
+	}{
+		{name: "no CI file", recorder: &gitlabRecorder{noCI: true}, wantMissing: true},
+		{name: "project fetch fails", recorder: &gitlabRecorder{resetOn: "GET /api/v4/projects/:id"}, wantDegraded: true, wantReason: "project information could not be fetched"},
+		// Origin collection turns a failed CI read into a limited analysis
+		// and never returns a network error, so the run's own "pipeline
+		// configuration could not be fetched" return is not reached.
+		{name: "CI file read fails", recorder: &gitlabRecorder{resetOn: "GET /api/v4/projects/:id/repository/files/:file/raw"}, wantDegraded: true, wantReason: "connection reset by peer"},
+		{name: "pipeline image collection fails", recorder: &gitlabRecorder{resetOn: "POST /api/graphql getProjectGroupsVariables"}, wantDegraded: true, wantReason: "pipeline image/variable data could not be fetched"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.recorder.sha = "0123456789abcdef0123456789abcdef01234567"
+			srv := httptest.NewServer(tc.recorder)
+			defer srv.Close()
+			conf := configuration.NewDefaultConfiguration()
+			conf.GitlabURL = srv.URL
+			conf.GitlabToken = "glpat-mise"
+			conf.ProjectPath = testProjectPath
+			conf.HTTPClientTimeout = 10 * time.Second
+			conf.GitlabRetryMaxRetries = 0
+			conf.PlumberConfig = &configuration.PlumberConfig{Version: "2.0", GitLab: &configuration.ProviderConfig{}, Mise: miseLockfileOn()}
 
-	result, err := RunAnalysis(conf)
-	if err != nil {
-		t.Fatalf("RunAnalysis: %v", err)
-	}
-	if !result.CiMissing {
-		t.Fatalf("CiMissing = false, want the limited run this test is about")
-	}
-	if got := result.NotEvaluable[controlMiseEnPlace]; got != ReasonLaneNotCollected {
-		t.Errorf("mise-en-place not evaluable = %q, want %q", got, ReasonLaneNotCollected)
+			result, err := RunAnalysis(conf)
+			if err != nil {
+				t.Fatalf("RunAnalysis: %v", err)
+			}
+			if result.CiMissing != tc.wantMissing || result.DataCollectionDegraded != tc.wantDegraded {
+				t.Fatalf("CiMissing = %v, DataCollectionDegraded = %v (%v); want %v, %v",
+					result.CiMissing, result.DataCollectionDegraded, result.DegradedReasons, tc.wantMissing, tc.wantDegraded)
+			}
+			if tc.wantReason != "" && !slices.ContainsFunc(result.DegradedReasons, func(r string) bool { return strings.Contains(r, tc.wantReason) }) {
+				t.Errorf("DegradedReasons = %q, want one containing %q", result.DegradedReasons, tc.wantReason)
+			}
+			if got := result.NotEvaluable[controlMiseEnPlace]; got != ReasonLaneNotCollected {
+				t.Errorf("mise-en-place not evaluable = %q, want %q", got, ReasonLaneNotCollected)
+			}
+		})
 	}
 }

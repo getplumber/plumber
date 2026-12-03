@@ -17,6 +17,7 @@ package github
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -125,7 +126,7 @@ type readAnswer struct {
 
 // Read implements repofs.Source. A file GitHub does not give exactly
 // (truncated, or text that does not hash to its oid) is read over the
-// contents API; a binary file, or one over 2 MiB, comes back with its
+// git blobs API; a binary file, or one over 2 MiB, comes back with its
 // size and an error or no content, and the caller reports it unreadable.
 func (r *RemoteFiles) Read(ctx context.Context, paths []string) (map[string]repofs.Blob, error) {
 	out := map[string]repofs.Blob{}
@@ -165,9 +166,41 @@ func (r *RemoteFiles) blob(ctx context.Context, p string, b *readAnswer) repofs.
 	if text, ok := b.usable(); ok {
 		return repofs.Blob{Data: []byte(text), Size: b.ByteSize}
 	}
-	data, err := fetchFileContentContext(ctx, r.rest, r.owner, r.repo, p, r.rev)
+	data, err := r.gitBlob(ctx, p, b.Oid)
 	if err != nil {
 		return repofs.Blob{Err: err}
 	}
 	return repofs.Blob{Data: data, Size: int64(len(data))}
+}
+
+// gitBlobAnswer is the answer of the git blobs endpoint.
+type gitBlobAnswer struct {
+	Content  string `json:"content"`
+	Encoding string `json:"encoding"`
+}
+
+// gitBlob reads the blob oid of file p over GET
+// /repos/:o/:r/git/blobs/:oid, which serves up to 100 MB in Base64. The
+// contents API is not used: it gives no content past 1 MiB, and the mise
+// scan reads files up to 2 MiB. The bytes must hash to oid.
+func (r *RemoteFiles) gitBlob(ctx context.Context, p, oid string) ([]byte, error) {
+	if oid == "" {
+		return nil, fmt.Errorf("read %s: GitHub gave no blob oid", p)
+	}
+	endpoint := fmt.Sprintf("repos/%s/%s/git/blobs/%s", url.PathEscape(r.owner), url.PathEscape(r.repo), url.PathEscape(oid))
+	var a gitBlobAnswer
+	if err := r.rest.DoWithContext(ctx, http.MethodGet, endpoint, nil, &a); err != nil {
+		return nil, fmt.Errorf("read %s: %w", p, err)
+	}
+	if a.Encoding != "base64" {
+		return nil, fmt.Errorf("read %s: unexpected blob encoding %q", p, a.Encoding)
+	}
+	data, err := base64.StdEncoding.DecodeString(strings.NewReplacer("\n", "", " ", "").Replace(a.Content))
+	if err != nil {
+		return nil, fmt.Errorf("read %s: decode base64: %w", p, err)
+	}
+	if gitBlobOID(string(data)) != oid {
+		return nil, fmt.Errorf("read %s: content does not match blob %s", p, oid)
+	}
+	return data, nil
 }

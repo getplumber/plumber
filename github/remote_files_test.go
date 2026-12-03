@@ -301,13 +301,18 @@ func TestRemoteFilesListErrors(t *testing.T) {
 }
 
 // TestRemoteFilesReadFallbacks: a file GraphQL does not give exactly is
-// read over the contents API; an alias error or a failed REST read is the
-// file's error; a failed query fails the read.
+// read over the git blobs API, files between 1 and 2 MiB included (the
+// contents API gives no content past 1 MiB); an alias error, a failed REST
+// read or bytes that do not hash to the oid are the file's error; a failed
+// query fails the read.
 func TestRemoteFilesReadFallbacks(t *testing.T) {
 	t.Run("per file", func(t *testing.T) {
+		big := strings.Repeat("a = 1\n", (3<<20)/(2*6))
 		repo := blobRepo{files: map[string]fakeFile{
 			"served.toml": {text: "real\n", served: "mangled\n"},
 			"trunc.toml":  {text: "whole\n", truncated: true},
+			"big.lock":    {text: big, truncated: true},
+			"wrong.toml":  {text: "right\n", served: "mangled\n"},
 		}}
 		gql, _ := stubbedGraphQL(t, func(q graphQLRequest) (string, int) {
 			body, status := repo.respond(q)
@@ -318,13 +323,19 @@ func TestRemoteFilesReadFallbacks(t *testing.T) {
 			return body, status
 		})
 		swapScannedRepoGraphQL(t, gql, nil)
-		contents := `{"content":"` + base64.StdEncoding.EncodeToString([]byte("real\n")) + `","encoding":"base64"}`
-		paths := restRecorder(t, map[string]string{"/repos/o/r/contents/served.toml": contents})
+		gitBlob := func(text string) string {
+			return `{"content":"` + base64.StdEncoding.EncodeToString([]byte(text)) + `","encoding":"base64"}`
+		}
+		paths := restRecorder(t, map[string]string{
+			"/repos/o/r/git/blobs/" + gitBlobOID("real\n"):  gitBlob("real\n"),
+			"/repos/o/r/git/blobs/" + gitBlobOID(big):       gitBlob(big),
+			"/repos/o/r/git/blobs/" + gitBlobOID("right\n"): gitBlob("not right\n"),
+		})
 		r, err := NewRemoteFiles("", "o", "r", "abc")
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := r.Read(context.Background(), []string{"served.toml", "trunc.toml", "failed.toml"})
+		got, err := r.Read(context.Background(), []string{"served.toml", "trunc.toml", "failed.toml", "big.lock", "wrong.toml"})
 		if err != nil {
 			t.Fatalf("Read: %v", err)
 		}
@@ -337,7 +348,19 @@ func TestRemoteFilesReadFallbacks(t *testing.T) {
 		if b := got["failed.toml"]; b.Err == nil || !strings.Contains(b.Err.Error(), "boom") {
 			t.Errorf("failed.toml = %+v, want the alias error", b)
 		}
-		if want := []string{"/repos/o/r/contents/served.toml", "/repos/o/r/contents/trunc.toml"}; !reflect.DeepEqual(*paths, want) {
+		if b := got["big.lock"]; b.Err != nil || len(b.Data) != len(big) || b.Size != int64(len(big)) {
+			t.Errorf("big.lock: %d bytes, size %d, err %v; want the %d bytes of the git blob", len(b.Data), b.Size, b.Err, len(big))
+		}
+		if b := got["wrong.toml"]; b.Err == nil || !strings.Contains(b.Err.Error(), "does not match blob") {
+			t.Errorf("wrong.toml = %+v, want a content mismatch error", b)
+		}
+		want := []string{
+			"/repos/o/r/git/blobs/" + gitBlobOID("real\n"),
+			"/repos/o/r/git/blobs/" + gitBlobOID("whole\n"),
+			"/repos/o/r/git/blobs/" + gitBlobOID(big),
+			"/repos/o/r/git/blobs/" + gitBlobOID("right\n"),
+		}
+		if !reflect.DeepEqual(*paths, want) {
 			t.Errorf("REST paths = %v, want %v", *paths, want)
 		}
 	})
