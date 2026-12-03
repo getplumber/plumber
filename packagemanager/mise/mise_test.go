@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -855,7 +856,8 @@ UNRELATED = "x"
 "github:org/a[api_url=https://ghe.example.com/api/v3,exe=a]" = "1"
 "http:b" = { version = "1", url = "https://example.com/b-{{ version }}.tgz" }
 "http:d" = [{ version = "1", url = "https://a/x" }, { version = "2", url = "https://a/y" }]
-"pipx:black" = { version = "24", registry_url = "https://r.example.com", uvx_args = "--index-url https://u.example.com", pipx_args = "--pip-args=--index-url=https://p.example.com", indexes = [{ name = "x", url = "https://idx.example.com/simple" }], install_env = { PIP_INDEX_URL = "https://env.example.com/simple", CFLAGS = "-O2" } }
+"pipx:black" = { version = "24", registry_url = "https://r.example.com", uvx_args = "--index-url https://u.example.com", pipx_args = "--pip-args=--index-url=https://p.example.com", indexes = [{ name = "x", url = "https://idx.example.com/simple" }], install_env = { PIP_INDEX_URL = "https://env.example.com/simple", UV_EXTRA_INDEX_URL = "https://uv-extra.example.com/simple", "NPM_CONFIG_@acme:registry" = "https://npm.example.com", CFLAGS = "-O2" } }
+"pipx:poetry" = { version = "1.8", pipx_args = "--include-deps --system-site-packages", uvx_args = "--prerelease=allow" }
 
 [tools."github:org/c"]
 version = "3"
@@ -879,11 +881,14 @@ platforms.linux-x64.url = "https://example.com/c-linux"
 					{Name: "http:d", Request: "2", SourceOptions: []ir.MiseToolOption{{Name: "url", Value: "https://a/y"}}},
 					{Name: "pipx:black", Request: "24", SourceOptions: []ir.MiseToolOption{
 						{Name: "indexes", Value: "https://idx.example.com/simple"},
+						{Name: "install_env.NPM_CONFIG_@acme:registry", Value: "https://npm.example.com"},
 						{Name: "install_env.PIP_INDEX_URL", Value: "https://env.example.com/simple"},
-						{Name: "pipx_args", Value: "--pip-args=--index-url=https://p.example.com"},
+						{Name: "install_env.UV_EXTRA_INDEX_URL", Value: "https://uv-extra.example.com/simple"},
+						{Name: "pipx_args", Value: "https://p.example.com"},
 						{Name: "registry_url", Value: "https://r.example.com"},
-						{Name: "uvx_args", Value: "--index-url https://u.example.com"},
+						{Name: "uvx_args", Value: "https://u.example.com"},
 					}},
+					{Name: "pipx:poetry", Request: "1.8"},
 				},
 				SourceSettings: []ir.MiseSetting{
 					{Name: "url_replacements", Value: "https://gh-mirror.example.com/"},
@@ -931,6 +936,36 @@ platforms.linux-x64.url = "https://example.com/c-linux"
 			}
 			if tc.wantErr == nil && !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("Scan =\n%#v\nwant\n%#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestArgURLs(t *testing.T) {
+	cases := []struct {
+		name string
+		args string
+		want []string
+	}{
+		{name: "no URL", args: "--include-deps --system-site-packages"},
+		{name: "uv flag with equals", args: "--prerelease=allow"},
+		{name: "pipx force is not find-links", args: "-f --include-deps"},
+		{name: "index url with space", args: "--index-url https://a.example.com/simple", want: []string{"https://a.example.com/simple"}},
+		{name: "index url with equals", args: "--index-url=https://a.example.com", want: []string{"https://a.example.com"}},
+		{name: "nested in pip-args", args: "--pip-args=--index-url=https://p.example.com", want: []string{"https://p.example.com"}},
+		{name: "quoted pip-args with short flag", args: "--pip-args '-i https://p.example.com --no-cache-dir'", want: []string{"https://p.example.com"}},
+		{name: "value attached to a short flag", args: "--pip-args=-ihttps://evil.example/simple", want: []string{"https://evil.example/simple"}},
+		{name: "abbreviated long flag", args: "--pip-args='--extra-index https://evil.example/simple'", want: []string{"https://evil.example/simple"}},
+		{name: "force then index", args: "--force -i https://x.example.com", want: []string{"https://x.example.com"}},
+		{name: "several URLs", args: "--extra-index-url https://b.example.com --default-index https://c.example.com --find-links https://d.example.com", want: []string{"https://b.example.com", "https://c.example.com", "https://d.example.com"}},
+		{name: "uv named index", args: "--index internal=https://i.example.com/simple", want: []string{"https://i.example.com/simple"}},
+		{name: "unknown scheme kept whole", args: "--index-url weird://host/simple", want: []string{"weird://host/simple"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := argURLs(tc.args)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("argURLs(%q) = %q, want %q", tc.args, got, tc.want)
 			}
 		})
 	}

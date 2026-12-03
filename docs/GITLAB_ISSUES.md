@@ -264,7 +264,17 @@ another host and turns off its attestation checks, `url` and
 `platforms.<os-arch>.url`, which download that address instead of a
 release asset, and the pypi/pipx options `registry_url`, `indexes`,
 `pipx_args`, `uvx_args` and the index variables of `install_env`.
+For `pipx_args` and `uvx_args`, every URL in the arguments is judged on
+its own, whatever flag carries it (`--index-url`, `-i`, `--pip-args`,
+...): an argument with no URL, such as `--include-deps`, is not
+reported. The `install_env`
+variables are pip's, uv's (`UV_INDEX`, `UV_DEFAULT_INDEX`,
+`UV_EXTRA_INDEX_URL`, `UV_INDEX_URL`), Go's proxy and checksum database
+ones, and npm's registry, scoped ones included.
 `asset_pattern` is not reported: it picks an asset of the same release.
+Mirror settings such as `go.download_mirror` or `node.mirror_url` are not
+read. The locked URL (ISSUE-1014) covers binary backends only: a go,
+npm, cargo or pip tool locks no URL.
 
 A tool that is not trusted gets ISSUE-1013 alone: its URLs and options
 are not judged.

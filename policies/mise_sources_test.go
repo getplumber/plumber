@@ -246,6 +246,15 @@ func TestIssue1013_MiseSources(t *testing.T) {
 			want: []string{},
 		},
 		{
+			name: "an index URL from pipx_args is judged alone, so a trusted one passes",
+			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(
+				withOpts(tool("pipx:black"), ir.MiseToolOption{Name: "uvx_args", Value: "https://pypi.corp.example/simple"}),
+				withOpts(tool("pipx:ruff"), ir.MiseToolOption{Name: "pipx_args", Value: "https://evil.example/simple"}),
+			)}},
+			cfg:  withSources(miseSourcesCfg([]string{"pipx:*"}), "trustedOptions", []string{"https://pypi.corp.example/*"}),
+			want: []string{"ISSUE-1016 mise.toml pipx:ruff pipx_args https://evil.example/simple"},
+		},
+		{
 			name: "a lock entry that records no backend fails closed, even with the lockfile check on",
 			mise: &ir.MiseScan{Configs: []ir.MiseConfig{miseConfig(ir.MiseTool{
 				Name: "terraform", Request: "1", Locked: &ir.MiseLockEntry{Version: "1.0.0"},

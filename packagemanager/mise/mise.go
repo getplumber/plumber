@@ -713,14 +713,70 @@ func tools(doc map[string]any) []ir.MiseTool {
 // not one: it picks an asset of the same release.
 var sourceOptionNames = []string{"api_url", "pipx_args", "registry_url", "url", "uvx_args"}
 
+// argOptionNames are the source options that hold a command line rather
+// than a URL. Only the URLs in them count (see argURLs).
+var argOptionNames = []string{"pipx_args", "uvx_args"}
+
+// argURLRe is a URL with a scheme pip, pipx or uv downloads from.
+var argURLRe = regexp.MustCompile(`(?i)(?:git\+)?(?:https?|ssh|file|ftp)://\S+`)
+
+// argURLs returns every URL in a pip, pipx or uv argument string, in
+// order, whatever flag carries it: pip accepts a value attached to a short
+// flag (`-ihttps://...`) and any unambiguous prefix of a long one
+// (`--extra-index`), so flags are not parsed. Tokens are split on spaces,
+// quotes and `=`, which also gives the URL of uv's `--index name=URL`. A
+// token holding `://` with no known scheme is kept whole, so it is judged
+// too (fail closed). An argument with no URL, such as `--include-deps`,
+// gives nothing.
+func argURLs(args string) []string {
+	var out []string
+	split := func(r rune) bool { return unicode.IsSpace(r) || r == '\'' || r == '"' || r == '=' }
+	for _, tok := range strings.FieldsFunc(args, split) {
+		if !strings.Contains(tok, "://") {
+			continue
+		}
+		if u := argURLRe.FindString(tok); u != "" {
+			tok = u
+		}
+		out = append(out, tok)
+	}
+	return out
+}
+
+// sourceOption returns the options a source option name and value give:
+// the value itself, or for pipx_args/uvx_args one option per URL they
+// hold (none when they hold none, as with `--include-deps`).
+func sourceOption(name, value string) []ir.MiseToolOption {
+	if !slices.Contains(argOptionNames, name) {
+		return []ir.MiseToolOption{{Name: name, Value: value}}
+	}
+	var out []ir.MiseToolOption
+	for _, u := range argURLs(value) {
+		out = append(out, ir.MiseToolOption{Name: name, Value: u})
+	}
+	return out
+}
+
 // indexEnvVars are the environment variables that point a package
 // manager mise runs (go, pip, uv, npm) at another index, or turn off Go's
-// checksum database. They count in a tool's install_env (ISSUE-1016).
+// checksum database. They count in a tool's install_env (ISSUE-1016),
+// along with npm's scoped registries (isIndexEnvVar).
 var indexEnvVars = []string{
 	"GONOSUMDB", "GOPROXY", "GOSUMDB",
 	"NPM_CONFIG_REGISTRY",
 	"PIP_EXTRA_INDEX_URL", "PIP_INDEX_URL",
-	"UV_INDEX_URL",
+	"UV_DEFAULT_INDEX", "UV_EXTRA_INDEX_URL", "UV_INDEX", "UV_INDEX_URL",
+}
+
+// isIndexEnvVar reports whether an install_env key is one of
+// indexEnvVars, or an npm scoped registry (`NPM_CONFIG_@scope:registry`,
+// any case, as npm reads it).
+func isIndexEnvVar(k string) bool {
+	if slices.Contains(indexEnvVars, k) {
+		return true
+	}
+	u := strings.ToUpper(k)
+	return strings.HasPrefix(u, "NPM_CONFIG_@") && strings.HasSuffix(u, ":REGISTRY")
 }
 
 // sourceOptions returns the source options of a tool, from its key
@@ -732,7 +788,7 @@ func sourceOptions(key string, v any) []ir.MiseToolOption {
 		for kv := range strings.SplitSeq(strings.Trim(m, "[]"), ",") {
 			k, val, ok := strings.Cut(kv, "=")
 			if k = strings.TrimSpace(k); ok && slices.Contains(sourceOptionNames, k) {
-				out = append(out, ir.MiseToolOption{Name: k, Value: strings.TrimSpace(val)})
+				out = append(out, sourceOption(k, strings.TrimSpace(val))...)
 			}
 		}
 	}
@@ -760,7 +816,7 @@ func tableSourceOptions(v any) []ir.MiseToolOption {
 	case map[string]any:
 		for _, name := range sourceOptionNames {
 			if s, ok := val[name].(string); ok {
-				out = append(out, ir.MiseToolOption{Name: name, Value: s})
+				out = append(out, sourceOption(name, s)...)
 			}
 		}
 		// indexes = [{ name = "x", url = "..." }]: one option per index.
@@ -774,8 +830,8 @@ func tableSourceOptions(v any) []ir.MiseToolOption {
 			}
 		}
 		if env, ok := val["install_env"].(map[string]any); ok {
-			for _, k := range indexEnvVars {
-				if s, ok := env[k].(string); ok {
+			for k, v := range env {
+				if s, ok := v.(string); ok && isIndexEnvVar(k) {
 					out = append(out, ir.MiseToolOption{Name: "install_env." + k, Value: s})
 				}
 			}
@@ -815,8 +871,11 @@ func platformURL(platform string, v any) []ir.MiseToolOption {
 // `[settings] url_replacements` (ISSUE-1015), sorted by value. mise sends
 // a download to the replacement first, and the lockfile keeps the original
 // URL, so only the config shows it. Other settings that point mise at a
-// mirror or a registry are not read: the download URL locked in mise.lock
-// is checked instead (ISSUE-1014).
+// mirror or a registry (go.download_mirror, node.mirror_url,
+// pypi.registry_url, ...) are not read (#678). The download URL locked in
+// mise.lock is checked instead (ISSUE-1014), but only binary backends
+// (aqua, github, gitlab, ubi, http) lock one: a mirror for go, npm, cargo
+// or pip tools is not checked.
 func sourceSettings(doc map[string]any) []ir.MiseSetting {
 	var out []ir.MiseSetting
 	if settings, ok := doc["settings"].(map[string]any); ok {
