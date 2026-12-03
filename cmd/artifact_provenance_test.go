@@ -264,7 +264,7 @@ func TestResolveArtifactRef(t *testing.T) {
 func TestWriteOutputsStampsProvenance(t *testing.T) {
 	// Zero the package-global output paths so no files are written; restore
 	// them afterwards to keep other tests isolated.
-	saved := []*string{&outputFile, &pbomFile, &pbomCycloneDXFile, &sarifFile, &glsastFile, &csvFile, &ocsfFile}
+	saved := []*string{&outputFile, &pbomFile, &pbomCycloneDXFile, &sarifFile, &glsastFile, &junitFile, &csvFile, &ocsfFile}
 	old := make([]string, len(saved))
 	for i, p := range saved {
 		old[i] = *p
