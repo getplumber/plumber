@@ -81,9 +81,10 @@ any_upload(group) if {
 
 # _gate_ranks orders the gate classes ir.ClassifyGates stores on a job
 # (job.gate) from the outsider's side: the lower, the easier to get in.
-# The two strong classes, same_repo and no_outsider (the privileged run
-# never executes the job), share one rank, as in ir's gateStrength.
-_gate_ranks := {"outsider": 0, "unknown": 1, "maintainer_approved": 2, "same_repo": 3, "no_outsider": 3}
+# The strong classes, same_repo, no_outsider (the privileged run never
+# executes the job) and event_blocked (a policy blocks the event), share
+# one rank, as in ir's gateStrength.
+_gate_ranks := {"outsider": 0, "unknown": 1, "maintainer_approved": 2, "same_repo": 3, "no_outsider": 3, "event_blocked": 3}
 
 # merged_gate: the weakest gate among the jobs sharing the name (an
 # outsider let in by one of them is let in), the first in input order on

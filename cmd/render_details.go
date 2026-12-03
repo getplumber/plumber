@@ -78,6 +78,11 @@ type detailedFinding struct {
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string
+	// EventPolicyNote says the finding keeps its severity because the
+	// repository's Actions policies could not be read
+	// (control.markEventPolicyNotes, Data "eventPolicyNote"). Printed
+	// right after GateNote. Empty otherwise.
+	EventPolicyNote string
 	// DetailLines is optional (e.g. ISSUE-505: one headline, several sub-reasons).
 	DetailLines []string
 	// Dismissed mirrors opaengine.Finding.Dismissed (#447): the platform
@@ -612,6 +617,9 @@ func renderFindingBlock(out io.Writer, f detailedFinding, indent, role string) {
 	}
 	if f.GateNote != "" {
 		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.GateNote), colorReset)
+	}
+	if f.EventPolicyNote != "" {
+		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.EventPolicyNote), colorReset)
 	}
 	if f.DocURL != "" {
 		_, _ = fmt.Fprintf(out, "%s %s↳ docs: %s%s\n", indent, colorDim, f.DocURL, colorReset)

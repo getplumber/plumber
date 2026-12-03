@@ -1,0 +1,11 @@
+# The upstream workflow runs on pull_request_target and on pull_request.
+name: CI
+on:
+  pull_request_target:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make lint

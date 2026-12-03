@@ -99,6 +99,8 @@ export GH_TOKEN=ghp_xxxx
 export GITLAB_TOKEN=glpat_xxxx
 ```
 
+On GitHub, Plumber reads the repository's Actions policies (`GET repos/{owner}/{repo}/actions/policies`) to tell whether `pull_request_target` is blocked, and findings that depend on that trigger drop to low when it is. That endpoint needs admin rights on the repository. Without them the scan still runs, severities stay as they are, and on public github.com repositories the affected findings carry a note saying the check was not possible.
+
 ## Run
 
 ```bash
