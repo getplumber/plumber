@@ -1,3 +1,10 @@
+## [0.7.27](https://github.com/getplumber/plumber/compare/v0.7.26...v0.7.27) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** mise-en-place control: lockfile, versions, sources and tasks checks, local and remote (ISSUE-1001 to ISSUE-1019) ([#665](https://github.com/getplumber/plumber/issues/665)) ([4070b97](https://github.com/getplumber/plumber/commit/4070b97b4d8db9998e3fcf2696443456ca7d34c4)), closes [#254](https://github.com/getplumber/plumber/issues/254) [#678](https://github.com/getplumber/plumber/issues/678) [#668](https://github.com/getplumber/plumber/issues/668)
+
 ## [0.7.26](https://github.com/getplumber/plumber/compare/v0.7.25...v0.7.26) (2026-12-03)
 
 
