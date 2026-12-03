@@ -280,6 +280,8 @@ func buildLegacyResult(e control.ControlEntry, result *control.AnalysisResult, p
 		return "mrSettingsResult", buildMRSettingsBlock(common, findings)
 	case "tagMustBeProtected":
 		return "tagProtectionResult", buildTagProtectionBlock(common, result, findings)
+	case "numberOfProjectMembersMustRespectQuota":
+		return "projectMemberQuotaResult", buildProjectMemberQuotaBlock(common, result, findings)
 	}
 	return "", nil
 }
@@ -419,6 +421,30 @@ func buildTagProtectionBlock(c legacyCommon, result *control.AnalysisResult, fin
 			"tagRules":               rules,
 			"tagsChecked":            tags,
 		},
+		"version":   "0.1.0",
+		"ciValid":   c.CiValid,
+		"ciMissing": c.CiMissing,
+		"skipped":   c.Skipped,
+	}
+}
+
+// buildProjectMemberQuotaBlock emits the legacy JSON block for the project
+// member quota control (ISSUE-507). Findings are project-level (no file/job);
+// each issue carries role / currentCount / authorizedMin / authorizedMax from
+// f.Data, preserved by projectFindings. The metrics repeat the four counts the
+// verdict was computed over, or nothing when the listing was not read.
+func buildProjectMemberQuotaBlock(c legacyCommon, result *control.AnalysisResult, findings []opaengine.Finding) map[string]any {
+	metrics := map[string]any{}
+	if result != nil && result.MembersData != nil && result.MembersData.Known {
+		metrics["rolesOutOfQuota"] = len(findings)
+		metrics["owners"] = result.MembersData.Counts.Owners
+		metrics["maintainers"] = result.MembersData.Counts.Maintainers
+		metrics["developers"] = result.MembersData.Counts.Developers
+		metrics["total"] = result.MembersData.Counts.Total
+	}
+	return map[string]any{
+		"issues":    projectFindings(findings, "job"),
+		"metrics":   metrics,
 		"version":   "0.1.0",
 		"ciValid":   c.CiValid,
 		"ciMissing": c.CiMissing,
