@@ -112,6 +112,11 @@ func slimToOverlay(src string) ([]byte, error) {
 				overlay[p] = map[interface{}]interface{}{"controls": diff}
 			}
 		}
+		// mise is top level, not under a provider: an overlay source keeps
+		// its block as written, merged onto the base like any overlay key.
+		if m, ok := rawMap["mise"]; ok {
+			overlay["mise"] = m
+		}
 		return yaml.Marshal(overlay)
 	}
 
@@ -145,7 +150,40 @@ func slimToOverlay(src string) ([]byte, error) {
 			overlay[p] = map[interface{}]interface{}{"controls": diff}
 		}
 	}
+	// mise is top level. A legacy source is a full config, so its mise
+	// block is kept as written, and a source without one turned mise off:
+	// the overlay says so, or it would inherit the base's enabled block.
+	if m, ok := userMap["mise"].(map[interface{}]interface{}); ok {
+		overlay["mise"] = pinAbsentMiseChecks(m, baseCfg.Mise)
+	} else if baseCfg.Mise.IsEnabled() {
+		overlay["mise"] = map[interface{}]interface{}{"enabled": false}
+	}
 	return yaml.Marshal(overlay)
+}
+
+// pinAbsentMiseChecks returns a copy of a legacy source's mise block with
+// every check block the source leaves out written as `{enabled: false}`.
+// In a full config an absent check block does not run, but the overlay is
+// deep-merged onto the base on resolve, so an absent key would inherit the
+// base's enabled block and turn the check on.
+func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.MiseConfig) map[interface{}]interface{} {
+	out := make(map[interface{}]interface{})
+	for k, v := range m {
+		out[k] = v
+	}
+	if _, ok := out["lockfile"]; !ok && base.LockfileCheckEnabled() {
+		out["lockfile"] = map[interface{}]interface{}{"enabled": false}
+	}
+	if _, ok := out["versions"]; !ok && base.VersionsCheckEnabled() {
+		out["versions"] = map[interface{}]interface{}{"enabled": false}
+	}
+	if _, ok := out["sources"]; !ok && base.SourcesCheckEnabled() {
+		out["sources"] = map[interface{}]interface{}{"enabled": false}
+	}
+	if _, ok := out["tasks"]; !ok && base.TasksCheckEnabled() {
+		out["tasks"] = map[interface{}]interface{}{"enabled": false}
+	}
+	return out
 }
 
 // normalizeConfigToMap marshals a loaded *configuration.PlumberConfig back

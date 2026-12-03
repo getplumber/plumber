@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -671,6 +672,94 @@ github:
 	}
 }
 
+// TestSlimToOverlay_MiseSurvivesResolve pins the top-level mise block
+// through slim -> resolve: a legacy source without mise turned it off, and
+// a mise block the source writes is kept.
+func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
+	cases := []struct {
+		name         string
+		src          string
+		wantEnabled  bool
+		wantLockfile bool
+		wantVersions bool
+		// wantForbidden, when set, is the resolved forbiddenVersions list.
+		wantForbidden []string
+		wantExempt    []string
+	}{
+		{
+			name:        "a legacy source without mise stays off",
+			src:         "version: \"2.0\"\ngithub:\n  controls: {}\n",
+			wantEnabled: false,
+		},
+		{
+			name:         "a legacy source keeps its mise block",
+			src:          "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  lockfile: {}\n  exemptPackages: [node]\n",
+			wantEnabled:  true,
+			wantLockfile: true,
+			wantExempt:   []string{"node"},
+		},
+		{
+			name:          "a legacy source keeps its versions block and pins the absent lockfile off",
+			src:           "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  versions:\n    forbiddenVersions: [latest]\n",
+			wantEnabled:   true,
+			wantVersions:  true,
+			wantForbidden: []string{"latest"},
+			wantExempt:    []string{},
+		},
+		{
+			name:         "a legacy source without a lockfile block keeps the check off",
+			src:          "version: \"2.0\"\ngithub:\n  controls: {}\nmise:\n  enabled: true\n",
+			wantEnabled:  true,
+			wantLockfile: false,
+			wantExempt:   []string{},
+		},
+		{
+			name:        "an overlay source keeps enabled: false",
+			src:         "extends: plumber:default\nversion: \"2.0\"\nmise:\n  enabled: false\n",
+			wantEnabled: false,
+		},
+		{
+			name:         "an overlay source without mise inherits the base",
+			src:          "extends: plumber:default\nversion: \"2.0\"\n",
+			wantEnabled:  true,
+			wantLockfile: true,
+			wantVersions: true,
+			wantExempt:   []string{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "src.yaml")
+			if err := os.WriteFile(path, []byte(tc.src), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			out, err := slimToOverlay(path)
+			if err != nil {
+				t.Fatalf("slim: %v", err)
+			}
+			resolved, _, _, err := configuration.LoadPlumberConfigFromBytes(out, "slim-output-for-test")
+			if err != nil {
+				t.Fatalf("resolve slim overlay: %v\n%s", err, out)
+			}
+			if got := resolved.Mise.IsEnabled(); got != tc.wantEnabled {
+				t.Fatalf("mise enabled = %v, want %v\n%s", got, tc.wantEnabled, out)
+			}
+			if got := resolved.Mise.LockfileCheckEnabled(); tc.wantEnabled && got != tc.wantLockfile {
+				t.Errorf("lockfile check enabled = %v, want %v\n%s", got, tc.wantLockfile, out)
+			}
+			if got := resolved.Mise.VersionsCheckEnabled(); tc.wantEnabled && got != tc.wantVersions {
+				t.Errorf("versions check enabled = %v, want %v\n%s", got, tc.wantVersions, out)
+			}
+			if tc.wantForbidden != nil && !equalStringSlices(resolved.Mise.Versions.ForbiddenVersions, tc.wantForbidden) {
+				t.Errorf("forbiddenVersions = %v, want %v\n%s", resolved.Mise.Versions.ForbiddenVersions, tc.wantForbidden, out)
+			}
+			if tc.wantEnabled && !equalStringSlices(resolved.Mise.ExemptPackages, tc.wantExempt) {
+				t.Errorf("exemptPackages = %v, want %v", resolved.Mise.ExemptPackages, tc.wantExempt)
+			}
+		})
+	}
+}
+
 func equalStringSlices(a, b []string) bool {
 	if len(a) != len(b) {
 		return false
@@ -690,4 +779,59 @@ func containsString(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+func TestPinAbsentMiseChecks(t *testing.T) {
+	on := &configuration.MiseConfig{
+		Lockfile: &configuration.MiseLockfileCheckConfig{},
+		Versions: &configuration.MiseVersionsCheckConfig{},
+		Sources:  &configuration.MiseSourcesCheckConfig{},
+		Tasks:    &configuration.MiseTasksCheckConfig{Required: []string{"lint"}},
+	}
+	off := map[interface{}]interface{}{"enabled": false}
+	disabled := false
+	cases := []struct {
+		name string
+		src  map[interface{}]interface{}
+		base *configuration.MiseConfig
+		want map[interface{}]interface{}
+	}{
+		{
+			name: "every check the source leaves out is pinned off when the base enables it",
+			src:  map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}},
+			base: on,
+			want: map[interface{}]interface{}{"exemptPackages": []interface{}{"node"}, "lockfile": off, "versions": off, "sources": off, "tasks": off},
+		},
+		{
+			name: "a check the source writes is kept as written",
+			src:  map[interface{}]interface{}{"sources": map[interface{}]interface{}{"trustedTools": []interface{}{"aqua:*"}}},
+			base: on,
+			want: map[interface{}]interface{}{
+				"sources":  map[interface{}]interface{}{"trustedTools": []interface{}{"aqua:*"}},
+				"lockfile": off,
+				"versions": off,
+				"tasks":    off,
+			},
+		},
+		{
+			name: "a check the base turns off is not pinned",
+			src:  map[interface{}]interface{}{},
+			base: &configuration.MiseConfig{Tasks: &configuration.MiseTasksCheckConfig{Enabled: &disabled}},
+			want: map[interface{}]interface{}{},
+		},
+		{
+			name: "nothing is pinned when the base enables no check",
+			src:  map[interface{}]interface{}{},
+			base: &configuration.MiseConfig{},
+			want: map[interface{}]interface{}{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := pinAbsentMiseChecks(tc.src, tc.base)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got %#v\nwant %#v", got, tc.want)
+			}
+		})
+	}
 }

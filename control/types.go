@@ -323,6 +323,11 @@ type GitHubAnalysisStats struct {
 	VariableBindingsTotal int
 	DebugTraceFound       int
 
+	// Package managers (10xx, mise): the mise configs and the tool
+	// requests they declare, the denominators of the stats block.
+	MiseConfigsTotal int
+	MiseToolsTotal   int
+
 	// Reusable workflow secrets (ISSUE-302).
 	ReusableCalls               int
 	ReusableCallsSecretsInherit int

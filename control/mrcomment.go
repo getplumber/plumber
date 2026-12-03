@@ -200,7 +200,7 @@ func generateMRComment(result *AnalysisResult, pc *configuration.PlumberConfig, 
 	// always zero, under v3.
 	var otherIssues int
 
-	mrEntries := GitLabControls(pc)
+	mrEntries := RunControls(pc, configuration.ProviderGitLab)
 	MarkSkippedByFilter(mrEntries, controlsFilterList, skipControlsList)
 	for _, e := range mrEntries {
 		findings := findingsByControl[e.ControlName]
@@ -683,4 +683,5 @@ var mrCommentControlOrder = []struct {
 	{"pullRequestTargetMustNotCheckoutHead", "pull_request_target workflows must not check out the PR head"},
 	{"workflowMustNotGrantPermissionsWriteAll", "Workflow must not grant write-all permissions"},
 	{"githubActionMustComeFromAuthorizedSources", "Actions must come from authorized sources"},
+	{"mise-en-place", "mise-en-place"},
 }

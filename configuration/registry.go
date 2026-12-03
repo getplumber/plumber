@@ -100,6 +100,7 @@ const (
 	CategoryThirdPartyActions              = "Third-party Actions"
 	CategoryWorkflowTriggersAndPermissions = "Workflow Triggers and Permissions"
 	CategoryRepositoryHygiene              = "Repository Hygiene"
+	CategoryPackageManagers                = "Package Managers and Lockfiles"
 )
 
 // controlsMeta is the canonical registry of every control name the
@@ -401,6 +402,13 @@ var controlsMeta = map[string]ControlMeta{
 		Category:    CategoryCICDSecrets,
 		ID:          "CTRL-305",
 		Description: "Verifies that deploy and release jobs consuming production secrets declare an environment gate.",
+	},
+	"mise-en-place": {
+		Providers:   []string{ProviderGitLab, ProviderGitHub},
+		DisplayName: "mise-en-place",
+		Category:    CategoryPackageManagers,
+		ID:          "CTRL-1001",
+		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},

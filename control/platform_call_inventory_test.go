@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -53,6 +54,29 @@ type gitlabRecorder struct {
 	// pattern in use.
 	tags          string
 	protectedTags string
+	// noCI answers 404 for the project's CI file: a project without one.
+	noCI bool
+	// resetOn is a ledger label ("GET /api/v4/projects/:id") whose request
+	// gets its connection reset: a network failure, which the run reports
+	// as degraded data rather than an error.
+	resetOn string
+}
+
+// reset resets the connection of a request recorded as label when it is
+// resetOn, and reports whether it did.
+func (g *gitlabRecorder) reset(w http.ResponseWriter, label string) bool {
+	if g.resetOn == "" || label != g.resetOn {
+		return false
+	}
+	conn, _, err := w.(http.Hijacker).Hijack()
+	if err != nil {
+		panic(err)
+	}
+	if tcp, ok := conn.(*net.TCPConn); ok {
+		_ = tcp.SetLinger(0) // close with RST: "connection reset by peer"
+	}
+	_ = conn.Close()
+	return true
 }
 
 // jsonOrEmptyList returns body, or `[]` when it is empty.
@@ -132,6 +156,9 @@ func (g *gitlabRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		g.record("POST /api/graphql " + op)
+		if g.reset(w, "POST /api/graphql "+op) {
+			return
+		}
 		g.graphql(w, op, body.Variables)
 		return
 	}
@@ -141,12 +168,20 @@ func (g *gitlabRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	normalized = encodedPath.ReplaceAllString(normalized, "/:id")
 	normalized = numericID.ReplaceAllString(normalized, "/:id$1")
 	g.record(r.Method + " " + normalized)
+	if g.reset(w, r.Method+" "+normalized) {
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case strings.HasSuffix(path, "/repository/commits"):
 		_, _ = fmt.Fprintf(w, `[{"id":%q}]`, g.sha)
 	case strings.Contains(path, "/repository/files/"):
+		if g.noCI {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"404 File Not Found"}`))
+			return
+		}
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte(rootCIConfig))
 	case strings.HasSuffix(path, "/repository/branches"):
@@ -162,6 +197,11 @@ func (g *gitlabRecorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// client does not spend its retry budget on it.
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"message":"403 Forbidden"}`))
+			return
+		}
+		if g.noCI && strings.HasSuffix(path, "/repository/branches/main") {
+			// A missing CI file sends the run to check the branch exists.
+			_, _ = w.Write([]byte(`{"name":"main"}`))
 			return
 		}
 		// Single-ref probes (ref-confusion): "not that kind of ref".

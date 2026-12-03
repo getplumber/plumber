@@ -92,6 +92,19 @@ type NormalizedPipeline struct {
 	// single "Scanning" tick rather than per-file).
 	WorkflowFileCount int `json:"-"`
 
+	// RemoteRev is the git expression (a commit oid, or the ref as the
+	// remote GitHub collector resolved it) the workflows were read at, so
+	// every other remote read (the mise files) reads the same commit.
+	// Empty in local-clone mode. A collector-side record, never part of
+	// the OPA evaluation input.
+	RemoteRev string `json:"-"`
+
+	// MiseNotRead says why the mise files of a remote repository were not
+	// read (too large to read remotely). Mise stays nil and mise-en-place
+	// is reported not evaluated, the run degraded. A collector-side
+	// record, never part of the OPA evaluation input.
+	MiseNotRead string `json:"-"`
+
 	// AnalyzedWorkflows are the GitHub workflow files this scan read, each
 	// with its repo-relative path and content (#443). Carried json:"-" like
 	// WorkflowFileCount above: a collector-side record for the JSON report,
@@ -222,6 +235,13 @@ type NormalizedPipeline struct {
 	// repo root and under common build directories, with each FROM
 	// base-image extracted so policies can check pinning state.
 	Dockerfiles []Dockerfile `json:"dockerfiles,omitempty"`
+
+	// Mise is what the mise collector (packagemanager/mise) read from the
+	// local checkout: every committed mise config, its lockfile and the
+	// tools declared only in .tool-versions. nil when the collector did not
+	// run (no local checkout), so mise-en-place reports
+	// not evaluated instead of passing.
+	Mise *MiseScan `json:"mise,omitempty"`
 
 	// AdvisoryWarnings collects one human-readable line per action whose
 	// known-CVE check could not be completed because the pinned commit

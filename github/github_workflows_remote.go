@@ -74,6 +74,10 @@ func ScanGitHubWorkflowsRemote(host, owner, repo, ref string, enrichActionMetada
 		return nil, nil, fmt.Errorf("list workflows: %w", err)
 	}
 	listing := tree.files
+	pipeline.RemoteRev = tree.rev
+	if tree.commit != "" {
+		pipeline.RemoteRev = tree.commit
+	}
 	if tree.hasLockfile {
 		pipeline.WorkflowLockfilePath = githubWorkflowLockfile
 	}

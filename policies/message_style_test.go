@@ -117,6 +117,28 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// Tag pattern not protected: the pattern.
 	"ISSUE-510": {"tagPattern"},
 	"ISSUE-601": {},
+	// mise (10xx): the config or lockfile, the tool and the platform.
+	"ISSUE-1001": {"file", "lockfile"},
+	"ISSUE-1002": {"file"},
+	"ISSUE-1003": {"file", "package", "lockfile"},
+	"ISSUE-1004": {"file", "package", "platform"},
+	"ISSUE-1005": {"file", "package", "platform", "provenance"},
+	"ISSUE-1006": {"file", "package", "platform"},
+	"ISSUE-1007": {"file", "package", "platform"},
+	"ISSUE-1008": {"file"},
+	"ISSUE-1009": {"file", "package"},
+	// No mise config: a repository-wide singleton.
+	"ISSUE-1010": {},
+	"ISSUE-1011": {"file", "package", "request"},
+	"ISSUE-1012": {"file", "package", "request"},
+	"ISSUE-1013": {"file", "package"},
+	"ISSUE-1014": {"file", "package", "platform", "value"},
+	"ISSUE-1015": {"file", "value"},
+	"ISSUE-1016": {"file", "package", "option", "value"},
+	// Locked without download data: the platform only when there is one.
+	"ISSUE-1018": {"file", "package"},
+	"ISSUE-1019": {"file"},
+	"ISSUE-1017": {"file"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.
@@ -159,6 +181,9 @@ var dataArrayKinds = map[string]bool{
 	// deletion, creation). A consumer parses them; the message renders
 	// them as clauses.
 	"ISSUE-510.missingProtections": false,
+	// The required task entries a mise project misses (names or globs). A
+	// consumer parses them; the message lists them.
+	"ISSUE-1017.missing": false,
 }
 
 // messageBranches is the render manifest, and the answer to a defect class
