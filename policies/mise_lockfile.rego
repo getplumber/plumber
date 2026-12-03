@@ -246,7 +246,9 @@ _present_lockfiles[cfg.lockfile.path] := cfg.lockfile.version if {
 # ISSUE-1009: a tool declared in asdf's .tool-versions and in no mise
 # config of the same directory. mise reads the file but never locks it;
 # declaring the tool in mise only fixes that. .tool-versions is read for
-# this rule only.
+# this rule only. Idiomatic version files (.nvmrc, .node-version,
+# .python-version, ...), which mise reads only for the tools listed in
+# `idiomatic_version_file_enable_tools`, are not read.
 deny contains finding if {
 	_check
 	some entry in input.pipeline.mise.toolVersions

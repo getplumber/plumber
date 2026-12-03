@@ -105,6 +105,9 @@ not stop the run, unless a checked config pairs with that lockfile.
 `.tool-versions` is read for ISSUE-1009 only, so only when the lockfile
 check runs. An asdf plugin name that mise reads as one of its tools
 (`nodejs` for `node`, `golang` for `go`) counts as that tool.
+Idiomatic version files (`.nvmrc`, `.node-version`, `.python-version`
+and the like), which mise reads only for the tools listed in its
+`idiomatic_version_file_enable_tools` setting, are not read.
 
 `[settings] lockfile = false` applies to every config below it that
 does not set `lockfile` itself, as mise applies it. ISSUE-1002 is raised
