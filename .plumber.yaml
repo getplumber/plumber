@@ -1301,3 +1301,100 @@ github:
         - ACTIONS_STEP_DEBUG
         - ACTIONS_RUNNER_DEBUG
 
+# ============================================================================
+# mise (mise-en-place)
+# ============================================================================
+# Top level, like gitlab and github: mise does not depend on the provider,
+# the same block applies to a GitHub or a GitLab repository. It drives the
+# mise-en-place control. Remove the block, or set
+# `enabled: false`, and nothing is scanned or reported. A check whose
+# block (lockfile, versions, sources, tasks) is absent does not run.
+#
+# The files are read from the local checkout. A run without one (a remote
+# --project run) reports the control as not evaluated.
+#
+# Best practice: commit mise.lock with a checksum for every download, and
+# install with `mise install --locked` in CI.
+mise:
+  # Set to false to disable every mise check
+  enabled: true
+  # Set to true to report a repository that commits no mise config
+  # (ISSUE-1010). A .tool-versions file alone does not count.
+  required: false
+  # Every mise config that declares tools has its lockfile committed
+  # (mise.toml -> mise.lock, mise.<env>.toml -> mise.<env>.lock), every tool
+  # request has a matching lock entry, and every locked download carries a
+  # checksum. A request Plumber cannot read statically (a template) or a
+  # format 0 lockfile is reported as not locked. A mise file that cannot
+  # be read or parsed stops the run with an error listing every such
+  # file.
+  lockfile:
+    enabled: true
+    requireChecksums: true
+    # Backends whose locked downloads must record a provenance
+    # (SLSA, cosign, minisign, GitHub attestations), globs allowed.
+    # requireProvenance: ["aqua:*"]
+    # Provenance kinds a locked download may record; any other kind is
+    # reported. Defaults to every kind mise records.
+    # trustedProvenance: [slsa, github-attestations, cosign, minisign]
+    # Platforms every tool that locks downloads must lock.
+    # requiredPlatforms: [linux-x64, linux-arm64]
+    # Oldest accepted lockfile_version.
+    # minimumLockfileVersion: 1
+  # No tool request in a mise config uses a forbidden version (globs).
+  # The request as written is what people review: with `latest`, the
+  # lockfile pins a version, but `mise lock --bump` or `mise upgrade` moves
+  # it with no change in mise.toml (ISSUE-1011). A request Plumber cannot
+  # read statically (a template) is ISSUE-1012. A bare major such as "24" is
+  # not caught by this list. "ref:*" is left out: a ref pinned to a commit
+  # SHA cannot move. Add it to forbid every git ref.
+  versions:
+    enabled: true
+    forbiddenVersions:
+      - latest
+      - lts
+      - "lts/*"
+      - "lts-*"
+      - stable
+      - nightly
+      - beta
+      - "branch:*"
+      - "path:*"
+      - system
+      - "sub-*"
+      - "prefix:*"
+  # Where tools are fetched from. Off by default: write the block to turn
+  # it on. Globs allowed in every list.
+  #   trustedTools: the tools that may be installed, by full mise name
+  #     (`aqua:jqlang/jq`; a shorthand such as `terraform` takes the
+  #     backend its mise.lock entry records, and with no entry it is
+  #     reported). ISSUE-1013.
+  #   trustedRegistries: the download URLs mise.lock may record, the ones
+  #     `mise install --locked` downloads. Leave it out and they are not
+  #     checked; [] trusts none. ISSUE-1014.
+  #   trustedReplacement: where [settings] url_replacements may send
+  #     downloads. Absent or [] trusts none. ISSUE-1015.
+  #   trustedOptions: the URLs a tool option may set (api_url, url,
+  #     platforms.<p>.url, pip indexes). Absent or [] trusts none.
+  #     ISSUE-1016.
+  # sources:
+  #   enabled: true
+  #   trustedTools: ["core:*", "aqua:*", "github:my-org/*"]
+  #   trustedRegistries: ["https://github.com/*", "https://nodejs.org/*"]
+  #   trustedReplacement: []
+  #   trustedOptions: []
+  # Every mise project (a directory holding a mise config) declares the
+  # tasks CI is expected to run, as `mise run` sees them there (its own,
+  # its task directories', its parents'). Off by default. `required` is a
+  # list; each entry matches a task name or alias, globs allowed. A project
+  # missing any of them is ISSUE-1017.
+  # tasks:
+  #   enabled: true
+  #   required: [lint, test]
+  # Tool keys exempted from every mise check, globs allowed.
+  exemptPackages: []
+  # Repository paths whose mise files are not checked, for example
+  # fixtures ("examples/**", "testdata/**"). A file there that cannot be
+  # read does not stop the run. `*` stays within a directory, `**`
+  # crosses directories.
+  exemptPaths: []

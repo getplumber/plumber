@@ -83,6 +83,9 @@ type workflowTree struct {
 	// (refs/heads/x, refs/tags/x, the ref as written, or HEAD); the
 	// composite query reads at the same one.
 	rev string
+	// commit is the oid of the commit rev named when the query read it
+	// (an annotated tag's target), "" when unknown.
+	commit string
 	// files are the .yml/.yaml regular files, sorted by name.
 	files       []treeEntry
 	hasLockfile bool
@@ -161,7 +164,7 @@ func loadWorkflowTree(gql *api.GraphQLClient, owner, repo, ref string) (workflow
 	asked := map[int]bool{}
 	for i, c := range cands {
 		n := strconv.Itoa(i)
-		items = append(items, treeQueryItem{"c" + n, c, "__typename"})
+		items = append(items, treeQueryItem{"c" + n, c, "__typename ... on Commit { oid } ... on Tag { target { oid } }"})
 		if len(cands) == 1 || i < 2 || hexRef.MatchString(ref) {
 			items = append(items, treeQueryItem{"t" + n, c + ":" + githubWorkflowsSubdir, treeFields})
 			asked[i] = true
@@ -194,7 +197,22 @@ func loadWorkflowTree(gql *api.GraphQLClient, owner, repo, ref string) (workflow
 		if ferr := failed["t"+n]; ferr != nil {
 			return workflowTree{}, ferr
 		}
-		return workflowFiles(c, raw), nil
+		tree := workflowFiles(c, raw)
+		// The commit, or the one an annotated tag points at: reading by
+		// oid keeps every later read on the same commit.
+		var commit struct {
+			Oid    string `json:"oid"`
+			Target *struct {
+				Oid string `json:"oid"`
+			} `json:"target"`
+		}
+		if json.Unmarshal(fields["c"+n], &commit) == nil {
+			tree.commit = commit.Oid
+			if tree.commit == "" && commit.Target != nil {
+				tree.commit = commit.Target.Oid
+			}
+		}
+		return tree, nil
 	}
 	if ref == "" {
 		// An empty repository has no default branch commit: no workflows.

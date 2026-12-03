@@ -1,3 +1,4 @@
+CTRL-1001 mise-en-place
 CTRL-101 containerImageMustComeFromAuthorizedSources
 CTRL-102 containerImageMustNotUseForbiddenTags
 CTRL-201 cicdVariablesMustBeProtected

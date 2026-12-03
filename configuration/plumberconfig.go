@@ -179,9 +179,17 @@ func validControlNames() []string {
 	return keys
 }
 
-// ValidControlNames returns all known control names from the configuration schema.
+// topLevelConfigControls are controls configured by a top-level key of
+// .plumber.yaml instead of a block under gitlab.controls or github.controls
+// (mise-en-place: the `mise:` block, #254). They are not
+// valid keys under a provider's controls, but they are valid control names
+// for --controls and --skip-controls.
+var topLevelConfigControls = []string{"mise-en-place"}
+
+// ValidControlNames returns every known control name: the ones configured
+// under a provider's controls and the ones configured by a top-level key.
 func ValidControlNames() []string {
-	names := validControlNames()
+	names := append(validControlNames(), topLevelConfigControls...)
 	sort.Strings(names)
 	return names
 }
@@ -229,6 +237,12 @@ type PlumberConfig struct {
 
 	// GitHub provider section (v2 schema). Same shape as GitLab.
 	GitHub *ProviderConfig `yaml:"github,omitempty"`
+
+	// Mise configures the mise checks of mise-en-place
+	// (#254). It is top level because it does not depend on the provider:
+	// the same block applies to a GitHub or a GitLab repository. Missing
+	// or `enabled: false` turns the checks off.
+	Mise *MiseConfig `yaml:"mise,omitempty"`
 
 	// Controls configuration (legacy v1 schema, top-level).
 	// After a v2 load this is the zero value; after a v1 load convertV1ToV2

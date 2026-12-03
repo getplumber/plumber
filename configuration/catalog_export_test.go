@@ -13,7 +13,7 @@ func TestControlsCatalogIsComplete(t *testing.T) {
 		CategoryCICDSecrets: true, CategoryPipelineComposition: true,
 		CategoryAccessAndAuthorization: true, CategorySecuritySource: true,
 		CategoryThirdPartyActions: true, CategoryWorkflowTriggersAndPermissions: true,
-		CategoryRepositoryHygiene: true,
+		CategoryRepositoryHygiene: true, CategoryPackageManagers: true,
 	}
 	cat := ControlsCatalog()
 	if len(cat) != len(controlsMeta) {

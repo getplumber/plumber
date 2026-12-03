@@ -8,6 +8,7 @@ import (
 	"github.com/getplumber/plumber/configuration"
 	githubpkg "github.com/getplumber/plumber/github"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
 )
@@ -622,6 +623,9 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 	if defaultBranch == "" {
 		defaultBranch = conf.Branch
 	}
+	if err := scanPackageManagers(pipeline, conf, packageSource{root: conf.GitRepoRoot}); err != nil {
+		return nil, err
+	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       conf.ProjectPath,
@@ -653,6 +657,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// Resolve the local clone's HEAD SHA so source links in the report
 	// point at the exact commit being analysed instead of a mutable
@@ -777,6 +782,17 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 	if defaultBranch == "" {
 		defaultBranch = ref
 	}
+	// The mise files are read at the commit the workflows were read at.
+	rev := pipeline.RemoteRev
+	if rev == "" {
+		rev = ref
+	}
+	remoteFiles := packageSource{remote: func() (repofs.Source, error) {
+		return newGitHubRemoteFiles(conf.GithubAPIHost, owner, repo, rev)
+	}}
+	if err := scanPackageManagers(pipeline, conf, remoteFiles); err != nil {
+		return nil, err
+	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       owner + "/" + repo,
@@ -804,6 +820,7 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// An enabled control asserting nothing until its substantive fields are set is not a clean
 	// pass either (#459): it is not_evaluable, config_required, same as any other lane gap. Runs

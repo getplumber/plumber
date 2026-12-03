@@ -12,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/gitlab"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/policies"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
@@ -432,6 +433,18 @@ func collectGitLabTagProtection(l *logrus.Entry, conf *configuration.Configurati
 	return tagData
 }
 
+// gitlabCheckoutIsAnalyzed reports whether the local checkout holds the
+// analyzed project at the analyzed ref, so files can be read from disk:
+// a plain local run (no --branch), or a platform run whose checkout is at
+// the analyzed ref. --branch in a local run names another ref, which the
+// working tree does not hold.
+func gitlabCheckoutIsAnalyzed(conf *configuration.Configuration) bool {
+	useCheckoutInPlatformMode := conf.PlatformRun.Engaged() &&
+		conf.CheckoutIsAnalyzedProject &&
+		gitlab.CheckoutIsAtRef(conf.Branch)
+	return useCheckoutInPlatformMode || (conf.Branch == "" && conf.IsLocalProject)
+}
+
 // attachMemberQuotaOnly is what an early return (a limited analysis, a failed
 // image collection) leaves of the member quota control: its collected data on
 // the result and its own finding, nothing else. The control reads the member
@@ -531,7 +544,8 @@ func (r *AnalysisResult) DecidedOffPipeline(controlName string) bool {
 // legacy Go controls always run and remain authoritative until parity
 // is reached (see phases 2+). On any failure the returned slice is nil
 // and the error is logged at Warn level so the overall analysis still
-// completes.
+// completes. The one error returned is a mise file that cannot be read
+// (scanPackageManagers), which stops the run.
 func runRegoEngine(
 	l *logrus.Entry,
 	conf *configuration.Configuration,
@@ -544,7 +558,7 @@ func runRegoEngine(
 	tagData *gitlab.GitlabTagProtectionData,
 	membersData *gitlab.GitlabMembersAnalysisData,
 	result *AnalysisResult,
-) []opaengine.Finding {
+) ([]opaengine.Finding, error) {
 	pipeline := gitlab.ToNormalizedPipeline(
 		conf.ProjectPath,
 		project.DefaultBranch,
@@ -559,6 +573,16 @@ func runRegoEngine(
 	applyGitLabVisibility(pipeline, project)
 	applyGitLabRegistryHost(pipeline, project, conf.GitlabURL)
 	pipeline.TagProtection = gitlab.BuildTagProtection(tagData)
+	// The checkout holds the analyzed ref: read it from disk. Otherwise
+	// read the project at the analyzed commit through the API.
+	src := packageSource{root: conf.GitRepoRoot}
+	if !gitlabCheckoutIsAnalyzed(conf) {
+		ref := gitlabMiseRef(project, result)
+		src = packageSource{remote: func() (repofs.Source, error) { return newGitLabRemoteFiles(conf, ref) }}
+	}
+	if err := scanPackageManagers(pipeline, conf, src); err != nil {
+		return nil, err
+	}
 	// Retained so a later per-policy evaluation can re-run the rules over the
 	// SAME collected data under a different policy's parameters, without
 	// re-collecting anything from the git host.
@@ -568,7 +592,7 @@ func runRegoEngine(
 	findings, failures := evaluatePolicies(l, conf, "gitlab", pipeline)
 	applyPolicyFailures(result, failures)
 	attachSituation(l, conf, "gitlab", pipeline, result)
-	return findings
+	return findings, nil
 }
 
 // attachSituation runs the situation facts module on pipeline with the same
@@ -584,7 +608,7 @@ func attachSituation(l *logrus.Entry, conf *configuration.Configuration, provide
 	controls := conf.PlumberConfig.ControlsFor(provider)
 	ctx, cancel := context.WithTimeout(context.Background(), opaEvaluateTimeout)
 	defer cancel()
-	sit, err := EvaluateSituation(ctx, pipeline, buildEngineConfig(controls, conf.GitlabURL))
+	sit, err := EvaluateSituation(ctx, pipeline, engineConfigFor(conf.PlumberConfig, controls, conf.GitlabURL))
 	result.Situation = sit
 	// A finding on a job no outsider can make run anchors no path: it is
 	// priced as an individual finding, downgraded, with the note.
@@ -635,7 +659,7 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 	controls := conf.PlumberConfig.ControlsFor(provider)
 	ctx, cancel := context.WithTimeout(context.Background(), opaEvaluateTimeout)
 	defer cancel()
-	engineCfg := buildEngineConfig(controls, conf.GitlabURL)
+	engineCfg := engineConfigFor(conf.PlumberConfig, controls, conf.GitlabURL)
 	omitUnreadMergeGates(engineCfg, pipeline)
 	findings, failed, err := engine.EvaluateModules(ctx, pipeline, engineCfg)
 	if err != nil {
@@ -645,10 +669,11 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 		l.WithError(err).Error("Rego/OPA engine evaluation failed")
 		return empty, []policyFailure{{Module: "engine", Err: err}}
 	}
+	skipControls := skipFilterWithMise(conf.SkipControlsFilter, conf.PlumberConfig)
 	var failures []policyFailure
 	for _, f := range failed {
 		source, _ := engine.ModuleSource(f.Module)
-		affected := activeControls(controlsDeclaredBy([]byte(source)), provider, controls, conf.ControlsFilter, conf.SkipControlsFilter)
+		affected := activeControls(controlsDeclaredBy([]byte(source)), provider, controls, conf.ControlsFilter, skipControls)
 		if len(affected) == 0 {
 			// The failure touches no control this run evaluates (disabled,
 			// filtered out, benched, or not this provider's): the same rule
@@ -660,7 +685,7 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 		l.WithError(f.Err).WithField("policy", f.Module).Error("Policy failed to evaluate; its controls are not evaluable this run")
 		failures = append(failures, policyFailure{Module: f.Module, Err: f.Err, Controls: affected})
 	}
-	findings = FilterFindingsByEnabledControls(findings, provider, controls, conf.ControlsFilter, conf.SkipControlsFilter)
+	findings = FilterFindingsByEnabledControls(findings, provider, controls, conf.ControlsFilter, skipControls)
 	// A nested finding closes on the nested fix, not on the direct
 	// remediation of a reference the user cannot edit (spec section 6,
 	// maintainer review of PR 549): rewritten once here, every output
@@ -1107,6 +1132,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 				l.WithError(err).Warn("Project information fetch failed (network); reporting incomplete data")
 				markDegraded(result, "project information could not be fetched (network or timeout)")
 				result.CiValid = false
+				markPackageManagersGap(result, conf.PlumberConfig)
 				return result, nil
 			}
 			l.WithError(err).Error("Failed to fetch project from GitLab")
@@ -1210,10 +1236,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// taken when the checkout genuinely holds the analyzed ref
 	// (CheckoutIsAtRef): a working tree at a different branch parses just as
 	// cleanly and would be silently wrong.
-	useCheckoutInPlatformMode := conf.PlatformRun.Engaged() &&
-		conf.CheckoutIsAnalyzedProject &&
-		gitlab.CheckoutIsAtRef(conf.Branch)
-	if useCheckoutInPlatformMode || (conf.Branch == "" && conf.IsLocalProject) {
+	if gitlabCheckoutIsAnalyzed(conf) {
 		localCIPath, cErr := gitlab.ResolveWithinRepo(conf.GitRepoRoot, project.CiConfPath)
 		if cErr != nil {
 			l.WithFields(logrus.Fields{
@@ -1265,6 +1288,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 			l.WithError(err).Warn("Pipeline Origin data collection failed (network); reporting incomplete data")
 			markDegraded(result, "pipeline configuration could not be fetched (network or timeout)")
 			result.CiValid = false
+			markPackageManagersGap(result, conf.PlumberConfig)
 			return result, nil
 		}
 		l.WithError(err).Error("Pipeline Origin data collection failed")
@@ -1368,10 +1392,12 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 
 	// If limited analysis (CI invalid or missing), return early
 	// Note: when using local CI config, errors are returned directly by the
-	// collector (hard fail) and won't reach this point.
+	// collector (hard fail) and won't reach this point. The mise files were
+	// not read either: mise-en-place reports not evaluated, never passed.
 	if pipelineOriginData.LimitedAnalysis {
 		l.Info("Limited analysis due to CI configuration errors")
 		attachMemberQuotaOnly(l, conf, project, membersData, result)
+		markPackageManagersGap(result, conf.PlumberConfig)
 		return result, nil
 	}
 
@@ -1389,6 +1415,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 			markDegraded(result, "pipeline image/variable data could not be fetched (network or timeout)")
 			result.CiValid = false
 			attachMemberQuotaOnly(l, conf, project, membersData, result)
+			markPackageManagersGap(result, conf.PlumberConfig)
 			return result, nil
 		}
 		l.WithError(err).Error("Pipeline Image data collection failed")
@@ -1518,7 +1545,11 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// Rego/OPA rule engine evaluation — the single authoritative
 	// compliance path (the legacy Go controls were retired in
 	// docs/REFACTOR_MULTI_PROVIDER.md §8 Phase A).
-	result.Findings = runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, membersData, result)
+	findings, err := runRegoEngine(l, conf, project, pipelineOriginData, pipelineImageData, protectionData, variablesData, securityPolicyData, tagData, membersData, result)
+	if err != nil {
+		return nil, err
+	}
+	result.Findings = findings
 	result.ProtectionData = protectionData
 	// An approval-rule control that ran but saw zero rules is the ambiguous
 	// GitLab-Free-vs-premium-with-no-rules case (the approvals API 200-empties
@@ -1561,6 +1592,7 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// Runs after the findings above exist: the mark depends on whether the
 	// control reports a deviation.
 	markMergeGatesGap(result, conf)
+	markPackageManagersGap(result, conf.PlumberConfig)
 
 	markPlatformLaneGaps(result, conf)
 
