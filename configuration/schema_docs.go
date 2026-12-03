@@ -140,6 +140,12 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.resolveOutdatedDiffDiscussions":  {},
 	"mergeRequestSettingsMustBeCompliant.printingMergeRequestLinkEnabled": {},
 	"mergeRequestSettingsMustBeCompliant.removeSourceBranchAfterMerge":    {},
+	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed": {
+		Description: "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked.",
+	},
+	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved": {
+		Description: "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked.",
+	},
 	"projectMustHaveSecurityPolicySource.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},

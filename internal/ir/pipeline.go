@@ -1112,6 +1112,19 @@ type MRSettings struct {
 	// RemoveSourceBranchAfterMerge is true when the source branch is deleted by
 	// default after merge (GitLab: remove_source_branch_after_merge).
 	RemoveSourceBranchAfterMerge bool `json:"removeSourceBranchAfterMerge"`
+	// PipelinesMustSucceed is true when a merge request can only be merged
+	// with a successful pipeline (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed bool `json:"pipelinesMustSucceed"`
+	// AllThreadsMustBeResolved is true when every thread must be resolved
+	// before a merge (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved bool `json:"allThreadsMustBeResolved"`
+	// UnreadGates names the merge gates (config keys pipelinesMustSucceed,
+	// allThreadsMustBeResolved) whose value above was NOT read: a platform
+	// snapshot stored before they existed carries neither, and the projection
+	// then holds a false nobody read. The control evaluator leaves those keys
+	// out of the comparison (I5). Hidden from the rules (json "-"): they never
+	// see it.
+	UnreadGates []string `json:"-"`
 }
 
 // AnalyzedWorkflow is one GitHub workflow file a scan read, retained for the

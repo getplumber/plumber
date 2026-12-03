@@ -166,7 +166,15 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		return nil
 	}
 	p := protection.MRSettings
+	var unread []string
+	if !protection.PipelinesMustSucceedKnown {
+		unread = append(unread, "pipelinesMustSucceed")
+	}
+	if !protection.AllThreadsMustBeResolvedKnown {
+		unread = append(unread, "allThreadsMustBeResolved")
+	}
 	return &ir.MRSettings{
+		UnreadGates:                     unread,
 		MergeMethod:                     string(p.MergeMethod),
 		SquashOption:                    string(p.SquashOption),
 		MergePipelinesEnabled:           p.MergePipelinesEnabled,
@@ -175,6 +183,8 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		ResolveOutdatedDiffDiscussions:  p.ResolveOutdatedDiffDiscussions,
 		PrintingMergeRequestLinkEnabled: p.PrintingMergeRequestLinkEnabled,
 		RemoveSourceBranchAfterMerge:    p.RemoveSourceBranchAfterMerge,
+		PipelinesMustSucceed:            p.OnlyAllowMergeIfPipelineSucceeds,
+		AllThreadsMustBeResolved:        p.OnlyAllowMergeIfAllDiscussionsAreResolved,
 	}
 }
 

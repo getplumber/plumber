@@ -594,6 +594,29 @@ func TestMRSettingsEnumValidation(t *testing.T) {
 	}
 }
 
+// The two merge gates of 2026-12-02 are plain booleans: no enum, no tier, and
+// they must round-trip through the YAML loader like the eight others.
+func TestMRSettingsMergeGatesLoad(t *testing.T) {
+	cfg, _, _, err := LoadPlumberConfigFromBytes([]byte(`version: "2.0"
+gitlab:
+  controls:
+    mergeRequestSettingsMustBeCompliant:
+      enabled: true
+      pipelinesMustSucceed: true
+      allThreadsMustBeResolved: false
+`), "test")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	c := cfg.GitLab.Controls.MergeRequestSettingsMustBeCompliant
+	if c == nil || c.PipelinesMustSucceed == nil || !*c.PipelinesMustSucceed {
+		t.Fatalf("pipelinesMustSucceed not loaded: %+v", c)
+	}
+	if c.AllThreadsMustBeResolved == nil || *c.AllThreadsMustBeResolved {
+		t.Fatalf("allThreadsMustBeResolved not loaded: %+v", c)
+	}
+}
+
 // The configuration package validates behaviorWhenCommitIsAdded against its
 // own list while the projection emits the ir.MRApprovalBehavior* constants;
 // this pins the two so they cannot drift (a value the projection emits but

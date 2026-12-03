@@ -1817,6 +1817,65 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 	}
 }
 
+// The two merge gates of 2026-12-02 deviate like any other setting and render
+// with GitLab's own labels.
+func TestIssue506_MergeGates(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	cfg := map[string]any{
+		"mergeRequestSettingsMustBeCompliant": map[string]any{
+			"pipelinesMustSucceed":     true,
+			"allThreadsMustBeResolved": true,
+		},
+	}
+	pipeline := &ir.NormalizedPipeline{
+		Provider: ir.ProviderGitLab,
+		MRSettings: &ir.MRSettings{
+			PipelinesMustSucceed:     false,
+			AllThreadsMustBeResolved: true,
+		},
+	}
+	findings, err := evaluateStrict(engine, context.Background(), pipeline, cfg)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if got := countCode(findings, "ISSUE-506"); got != 1 {
+		t.Fatalf("expected 1 ISSUE-506 finding, got %d", got)
+	}
+	for _, f := range findings {
+		if f.Code != "ISSUE-506" {
+			continue
+		}
+		devs := fmt.Sprint(f.Data["deviatingSettings"])
+		if !strings.Contains(devs, "pipelinesMustSucceed") || strings.Contains(devs, "allThreadsMustBeResolved") {
+			t.Errorf("deviatingSettings = %s, want only pipelinesMustSucceed", devs)
+		}
+		if want := "Pipelines must succeed is disabled (expected enabled)"; !strings.Contains(f.Message, want) {
+			t.Errorf("message %q lacks %q", f.Message, want)
+		}
+	}
+
+	// The second gate deviating alone renders its own clause (this also keeps
+	// the message-style corpus lint rendering both subjects).
+	pipeline.MRSettings = &ir.MRSettings{PipelinesMustSucceed: true, AllThreadsMustBeResolved: false}
+	findings, err = evaluateStrict(engine, context.Background(), pipeline, cfg)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if got := countCode(findings, "ISSUE-506"); got != 1 {
+		t.Fatalf("expected 1 ISSUE-506 finding for the threads gate, got %d", got)
+	}
+	for _, f := range findings {
+		if f.Code == "ISSUE-506" {
+			if want := "All threads must be resolved is disabled (expected enabled)"; !strings.Contains(f.Message, want) {
+				t.Errorf("message %q lacks %q", f.Message, want)
+			}
+		}
+	}
+}
+
 // TestIssue504_MRApprovalRulesCoverAllBranches flags a project where no
 // approval rule applies to all protected branches (a singleton finding). It
 // fires on zero rules too (no coverage at all), matching the legacy control,
