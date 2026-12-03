@@ -13,7 +13,9 @@
 # a backend, so it is reported, never passed. exemptPackages (tool keys)
 # and exemptPaths (repository paths) are the way out for intentional
 # cases. A config or lockfile that cannot be parsed stops the run before
-# the policies. .tool-versions is not judged here (ISSUE-1009 covers it).
+# the policies. .tool-versions is not judged here: it is read by the
+# lockfile check only (ISSUE-1009), so with that check off it is not read
+# at all.
 package mise_sources
 
 import rego.v1

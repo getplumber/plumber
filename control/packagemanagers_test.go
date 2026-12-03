@@ -223,6 +223,16 @@ func TestScanPackageManagers(t *testing.T) {
 	}
 }
 
+// miseFromYAML loads a .plumber.yaml mise block, so a case goes through
+// the same decoding as a user's file.
+func miseFromYAML(block string) *configuration.MiseConfig {
+	pc, _, _, err := configuration.LoadPlumberConfigFromBytes([]byte("version: \"2.0\"\ngithub:\n  controls: {}"+block+"\n"), "test")
+	if err != nil {
+		panic(err)
+	}
+	return pc.Mise
+}
+
 func TestPackageManagersEngineConfig(t *testing.T) {
 	on, off := true, false
 	minimum := 3
@@ -258,6 +268,27 @@ func TestPackageManagersEngineConfig(t *testing.T) {
 					"trustedProvenance":      []string{"slsa", "github-attestations", "cosign", "minisign"},
 					"requiredPlatforms":      []string{"linux-x64"},
 					"minimumLockfileVersion": 3,
+				},
+			}},
+		},
+		{
+			name: "lockfile keys loaded from YAML reach the engine",
+			cfg: miseFromYAML(`
+mise:
+  lockfile:
+    requireProvenance: ["aqua:*"]
+    requiredPlatforms: [linux-x64]
+    minimumLockfileVersion: 2`),
+			want: map[string]any{"mise": map[string]any{
+				"required":       false,
+				"exemptPackages": []string{},
+				"exemptPaths":    []string{},
+				"lockfile": map[string]any{
+					"requireChecksums":       true,
+					"requireProvenance":      []string{"aqua:*"},
+					"trustedProvenance":      []string{"slsa", "github-attestations", "cosign", "minisign"},
+					"requiredPlatforms":      []string{"linux-x64"},
+					"minimumLockfileVersion": 2,
 				},
 			}},
 		},

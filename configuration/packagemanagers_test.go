@@ -25,6 +25,10 @@ func TestMiseConfigDecoding(t *testing.T) {
 		// wantTrustedProvenance is TrustedProvenanceOrDefault, checked
 		// when the lockfile check is on.
 		wantTrustedProvenance []string
+		// The lockfile check keys, checked when the lockfile check is on.
+		wantRequireProvenance      []string
+		wantRequiredPlatforms      []string
+		wantMinimumLockfileVersion *int
 	}{
 		{name: "a missing mise block is off", block: ""},
 		{
@@ -45,6 +49,22 @@ mise:
 			wantLockfile:          true,
 			wantAnyCheck:          true,
 			wantTrustedProvenance: DefaultTrustedProvenance,
+		},
+		{
+			name: "the lockfile check keys decode",
+			block: `
+mise:
+  lockfile:
+    requireProvenance: ["aqua:*"]
+    requiredPlatforms: [linux-x64, linux-arm64]
+    minimumLockfileVersion: 2`,
+			wantEnabled:                true,
+			wantLockfile:               true,
+			wantAnyCheck:               true,
+			wantTrustedProvenance:      DefaultTrustedProvenance,
+			wantRequireProvenance:      []string{"aqua:*"},
+			wantRequiredPlatforms:      []string{"linux-x64", "linux-arm64"},
+			wantMinimumLockfileVersion: new(2),
 		},
 		{
 			name: "trustedProvenance replaces the default list",
@@ -309,6 +329,17 @@ mise:
 				got := pc.Mise.Lockfile.TrustedProvenanceOrDefault()
 				if !slices.Equal(got, tc.wantTrustedProvenance) || (got == nil) != (tc.wantTrustedProvenance == nil) {
 					t.Errorf("TrustedProvenanceOrDefault = %#v, want %#v", got, tc.wantTrustedProvenance)
+				}
+				lf := pc.Mise.Lockfile
+				if !slices.Equal(lf.RequireProvenance, tc.wantRequireProvenance) {
+					t.Errorf("RequireProvenance = %#v, want %#v", lf.RequireProvenance, tc.wantRequireProvenance)
+				}
+				if !slices.Equal(lf.RequiredPlatforms, tc.wantRequiredPlatforms) {
+					t.Errorf("RequiredPlatforms = %#v, want %#v", lf.RequiredPlatforms, tc.wantRequiredPlatforms)
+				}
+				if (lf.MinimumLockfileVersion == nil) != (tc.wantMinimumLockfileVersion == nil) ||
+					(lf.MinimumLockfileVersion != nil && *lf.MinimumLockfileVersion != *tc.wantMinimumLockfileVersion) {
+					t.Errorf("MinimumLockfileVersion = %v, want %v", lf.MinimumLockfileVersion, tc.wantMinimumLockfileVersion)
 				}
 			}
 		})
