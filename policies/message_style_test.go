@@ -116,6 +116,9 @@ var gitLabMessageStyleKeys = map[string][]string{
 	"ISSUE-506": {},
 	// Tag pattern not protected: the pattern.
 	"ISSUE-510": {"tagPattern"},
+	// Project member quota: the sentence names the count and the bound in
+	// prose, no technical token to quote.
+	"ISSUE-507": {},
 	"ISSUE-601": {},
 }
 
@@ -269,6 +272,8 @@ var messageBranches = []messageBranch{
 	{"ISSUE-510", "clause update", "tag updates are not blocked", ""},
 	{"ISSUE-510", "clause deletion", "tag deletions are not blocked", ""},
 	{"ISSUE-510", "clause creation", "tag creation is not restricted", ""},
+	{"ISSUE-507", "above maximum", "above the quota maximum of", ""},
+	{"ISSUE-507", "below minimum", "below the quota minimum of", ""},
 	{"ISSUE-601", "nothing linked, no expectation", "is linked to this project", ""},
 	{"ISSUE-601", "nothing linked, expectation set", "is linked (expected", ""},
 	{"ISSUE-601", "wrong project, id only", ") is not the expected one (expected id", ""},

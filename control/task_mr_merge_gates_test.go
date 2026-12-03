@@ -112,7 +112,7 @@ func TestReEvaluateForConfigMergeGatesOnThePlatformPath(t *testing.T) {
 		if !served {
 			t.Fatal("an engaged run must be served from the snapshot")
 		}
-		pipeline := gitlab.ToNormalizedPipeline("group/project", "main", ".gitlab-ci.yml", nil, nil, data, nil, nil)
+		pipeline := gitlab.ToNormalizedPipeline("group/project", "main", ".gitlab-ci.yml", nil, nil, data, nil, nil, nil)
 		result := &AnalysisResult{CiValid: true, Pipeline: pipeline, ProtectionData: data, CollectedLanes: map[string]bool{laneGitLabProtection: true}}
 		scoped, _, ok := ReEvaluateForConfig(result, conf, configuration.ProviderGitLab, policy)
 		if !ok {

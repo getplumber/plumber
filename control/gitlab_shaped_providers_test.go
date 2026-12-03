@@ -73,6 +73,7 @@ var wantLiveGitLab = []string{
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 	"mergeRequestApprovalSettingsMustBeCompliant",
 	"mergeRequestSettingsMustBeCompliant",
+	"numberOfProjectMembersMustRespectQuota",
 	"pipelineMustIncludeComponent",
 	"pipelineMustIncludeTemplate",
 	"pipelineMustNotEnableDebugTrace",

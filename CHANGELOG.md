@@ -1,3 +1,15 @@
+## [0.7.25](https://github.com/getplumber/plumber/compare/v0.7.24...v0.7.25) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** project member quota control (ISSUE-507) ([#504](https://github.com/getplumber/plumber/issues/504)) ([a031f89](https://github.com/getplumber/plumber/commit/a031f898135c7da110529abef394b6460d490d53))
+
+
+### 📚 Documentation
+
+* **readme:** open-source scanner description, Agent line and the scanner vs agent table ([#674](https://github.com/getplumber/plumber/issues/674)) ([95b78ab](https://github.com/getplumber/plumber/commit/95b78ab1e3b05f6b51fb8427c6f18411ea7e7947))
+
 ## [0.7.24](https://github.com/getplumber/plumber/compare/v0.7.23...v0.7.24) (2026-11-30)
 
 
