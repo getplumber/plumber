@@ -96,7 +96,7 @@
             "name": "trustedOwners",
             "type": "array",
             "optional": true,
-            "description": "List of action-owner prefixes exempt from the pin-by-SHA requirement; only owners already inside the workflow's trust boundary should be listed.",
+            "description": "List of action-owner prefixes exempt from the pin-by-SHA requirement, the owner and repository matched case-insensitively; only owners already inside the workflow's trust boundary should be listed.",
             "elem": {
               "type": "string",
               "optional": false
@@ -826,7 +826,7 @@
             "name": "trustedGithubActions",
             "type": "array",
             "optional": true,
-            "description": "Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard.",
+            "description": "Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively.",
             "elem": {
               "type": "string",
               "optional": false
@@ -1840,6 +1840,58 @@
       ],
       "issueCodeRoles": {
         "ISSUE-410": "gate"
+      },
+      "issueCodeEntryKinds": {}
+    },
+    {
+      "id": "CTRL-510",
+      "name": "tagMustBeProtected",
+      "displayName": "Tag must be protected",
+      "category": "Access and Authorization",
+      "providers": [
+        "gitlab",
+        "github"
+      ],
+      "description": "Verifies that release tag patterns in use (configured ones and those workflows trigger on) are protected: tag updates and deletions blocked and tag creation restricted.",
+      "requiresConfig": false,
+      "configSchema": {
+        "control": "tagMustBeProtected",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "toggle": true,
+            "description": "Turns the control on; when false or absent the control is skipped."
+          },
+          {
+            "name": "namePatterns",
+            "type": "array",
+            "optional": true,
+            "description": "List of tag name patterns that must be protected; supports wildcards. Empty or unset (the default): rules on all tags (a GitHub ruleset on ~ALL, a GitLab protected tag `*`) with no exclusion must protect every tag. Otherwise each pattern is checked on its own, once an existing tag matches it or a workflow triggers on it. Workflow tag triggers never add a pattern.",
+            "elem": {
+              "type": "string",
+              "optional": false
+            },
+            "default": "[]"
+          },
+          {
+            "name": "requireCreationRestricted",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "toggle": true,
+            "description": "When true, tag creation must also be restricted, on top of tag updates and deletions being blocked.",
+            "default": "true"
+          }
+        ]
+      },
+      "issueCodes": [
+        "ISSUE-510"
+      ],
+      "issueCodeRoles": {
+        "ISSUE-510": "gate"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2875,6 +2927,15 @@
       "remediation": "Align the project's merge-request settings in Settings \u003e Merge requests with your policy: set the required merge method and squash option, and toggle the merge-train, skipped-pipeline, discussion-resolution, and source-branch-removal options to the expected values.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-506",
       "controlName": "mergeRequestSettingsMustBeCompliant"
+    },
+    {
+      "code": "ISSUE-510",
+      "severity": "critical",
+      "title": "Tag pattern not protected",
+      "description": "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
+      "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rules \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-510",
+      "controlName": "tagMustBeProtected"
     },
     {
       "code": "ISSUE-601",

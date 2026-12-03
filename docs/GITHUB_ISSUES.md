@@ -72,6 +72,7 @@ reading the upstream docs.
 | Code | Name | Severity |
 | :--- | :--- | :--- |
 | [ISSUE-803](#issue-803--excessive-permissions) | `excessive-permissions` | high |
+| [ISSUE-510](#issue-510--tag-unprotected) | `tag-unprotected` | **critical** _(API)_ |
 
 ### Workflow hygiene — `6xx`
 
@@ -95,7 +96,9 @@ reading the upstream docs.
   in a VS Code terminal opens the exact job.
 - Severity counts drive the **Plumber score** (A–E). Rules tagged
   _(API)_ call the GitHub REST API in process via `go-gh` (never the
-  `gh` binary) and stay silent when no token is available.
+  `gh` binary). A GitHub analyze needs a token; with
+  `PLUMBER_DISABLE_GITHUB_API=1` it runs without the API, and these rules
+  stay silent.
 - To turn a rule off, either disable its `ControlName` in
   `.plumber.yaml` or pass `--skip-controls <control-name>`. The
   mapping lives in [`control/codes.go`](../control/codes.go).
@@ -294,7 +297,9 @@ so they are reported as they would be without any lockfile.
 **Config.** Enabled by default in the generated `.plumber.yaml`.
 `trustedOwners: [actions, github]` exempts first-party GitHub-owned
 actions so the initial signal stays focused on the third-party
-surface. Pair with Dependabot
+surface. Owner and repository match without regard to case, as GitHub
+resolves them: `actions` covers `Actions/checkout`. An entry with a
+path below the repository matches that path exactly. Pair with Dependabot
 (`version-update-strategy: sha-and-version`) to keep pins fresh, or
 set `enabled: false` on projects that are not yet ready to migrate.
 
@@ -479,13 +484,15 @@ surface.
 An action is **trusted** when any of these hold:
 
 - `trustGithubOfficialActions` (default `true`) covers `actions/*` and
-  `github/*`, the first-party owners every workflow already trusts.
+  `github/*`, the first-party owners every workflow already trusts,
+  whatever the case of the owner.
 - `trustSameOrgActions` (default `true`) covers actions whose owner is
   the same org/user as the scanned repository — an org's own actions are
   inside its trust boundary. Owner match is case-insensitive; it abstains
   when the scanned repo's owner is unknown.
 - its `owner/repo` matches an entry in `trustedGithubActions` — either
-  an exact `owner/repo` or an `owner/*` whole-org wildcard.
+  an exact `owner/repo` or an `owner/*` whole-org wildcard, matched
+  case-insensitively.
 - `minimumStars` is set and the action's upstream repository has at
   least that many stars. This catches the rename/re-creation squat
   where a once-trusted name is re-registered with no history. It needs
@@ -1877,6 +1884,79 @@ jobs:
 
 ---
 
+## ISSUE-510 — `tag-unprotected`
+
+**Severity:** `critical` (`high` when no workflow runs on a tag push) • **Control:** `tagMustBeProtected`
+
+Tags are in use but anyone with push access can move, delete or create
+them. Tags are what release workflows run on and what consumers pin to,
+so a moved tag ships code nobody reviewed under a name everyone trusts:
+the tj-actions/changed-files compromise re-pointed existing version tags
+to a malicious commit.
+
+Tags are protected when active tag
+[rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+(the repository's own or inherited from the organization) cover them with
+**Restrict updates**, **Restrict deletions** and, unless
+`requireCreationRestricted: false`, **Restrict creations**. The rules may
+come from different rulesets. A ruleset in `evaluate` mode does not
+count: it reports, it does not block.
+
+What must be covered depends on `namePatterns`:
+
+- **Empty (the default):** all tags. The rulesets must target **All tags**
+  (`~ALL`) and exclude nothing; a ruleset on `v*` or `*` does not count.
+  One finding, `tagPattern: "~ALL"`. This is the recommended setup: one
+  ruleset protects every tag, including the ones nobody thought to list.
+- **A list of patterns:** each pattern on its own, one finding per
+  pattern. A ruleset covers a pattern when it targets the pattern itself
+  (or all tags) and every existing tag the pattern matches.
+
+Nothing is checked until tags are in use: the repository has a tag, or a
+workflow runs on tags (for a configured pattern, an existing tag matches
+it or a workflow triggers on exactly it). Workflow `on.push.tags`
+patterns never add a pattern of their own. The finding is critical when
+a workflow runs on a matching tag push (`on.push.tags`,
+`on.push.tags-ignore`, or `on: release`), high otherwise.
+
+```yaml
+# ❌ before — release workflow on v* tags, no tag ruleset
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./publish.sh
+```
+
+**Fix.** Settings > Rules > Rulesets > New tag ruleset: enforcement
+**Active**, target **All tags** (or the configured patterns), enable Restrict creations,
+Restrict updates and Restrict deletions, and add the release automation
+(a GitHub App or the repository admin role) to the bypass list.
+
+**Token.** Listing rulesets and tags needs only **Metadata: read**
+([fine-grained permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-metadata)),
+which every `GITHUB_TOKEN` carries. Without access, or on a GHES version
+without rulesets, the control reports "not evaluated", never a false
+positive.
+
+**Config.**
+
+```yaml
+tagMustBeProtected:
+  enabled: true
+  # Tag name patterns that must be protected, each on its own.
+  # Empty (default): rulesets on All tags (~ALL) must cover every tag.
+  namePatterns: []
+  # Also require tag creation to be restricted
+  requireCreationRestricted: true
+```
+
+---
+
 ## ISSUE-422 — `anonymous-definition`
 
 **Severity:** `low` • **Control:** `workflowsMustHaveExplicitName`
@@ -2327,12 +2407,25 @@ and in `.plumber.yaml`) is declared in
 ### API-backed rules
 
 ISSUE-702 / 703 / 707 / 708 / 709 / 711 / 713 and the ISSUE-714/715/716
-family call the GitHub REST API **in process** via
-`github.com/cli/go-gh`, which reuses the locally stored `gh` token.
+family call the GitHub API **in process** via `github.com/cli/go-gh`,
+which reuses the locally stored `gh` token. The action metadata (archived
+flag, stars, releases, tags, refs, advisories) is read through the GraphQL
+API, many actions per query; on GitHub Enterprise Server the advisories
+and the immutable-release flag are read over REST. On github.com, one
+GraphQL query also reads the scanned repository: its default branch,
+visibility and full name, the branches `branchMustBeProtected` names with
+their protected flag, and the authors of its latest releases. The branch
+listing, protection details, rulesets, environments and Actions runs stay
+on REST, and so does every read of the scanned repository on GitHub
+Enterprise Server. In remote mode (`--project` without a checkout), one
+GraphQL query reads the workflow listing and every workflow file, on
+github.com and GitHub Enterprise Server alike, and one more reads the local
+composite actions the workflows call. A file GitHub does not return in full
+is read over REST.
 Plumber never shells out to the `gh` binary (or any other external
-binary) during analysis — see getplumber/plumber#310. Without
-`gh auth login`, those rules degrade silently (no false positives)
-rather than failing the run.
+binary) during analysis — see getplumber/plumber#310. A GitHub analyze
+needs a token: without one, it stops at startup and says how to set one
+up, since GraphQL has no anonymous access.
 
 Token resolution order: `GH_TOKEN` → `GITHUB_TOKEN` →
 `GH_ENTERPRISE_TOKEN` → the `gh` CLI's per-host token.
@@ -2340,10 +2433,13 @@ Token resolution order: `GH_TOKEN` → `GITHUB_TOKEN` →
 If the action lives in an org behind an IP allow list (which blocks the
 runner's `GITHUB_TOKEN`), set `PLUMBER_METADATA_TOKEN` to a token with
 public-repository read so version resolution still works. Without it
-Plumber falls back to an anonymous read, and if that is rate-limited too
-it skips the check rather than guessing.
+Plumber skips the check and says so, rather than guessing. GraphQL has no
+anonymous access, so there is no anonymous fallback.
 
-Disable them explicitly in sealed CI environments with:
+To analyze a local clone without the GitHub API (sealed CI environments,
+offline runs), switch it off explicitly. The API-backed rules then stay
+silent (no false positives). Remote mode (`--project` without a checkout)
+reads the workflows through the API, so it always needs a token.
 
 ```bash
 export PLUMBER_DISABLE_GITHUB_API=1

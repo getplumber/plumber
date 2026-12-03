@@ -11,32 +11,38 @@
 </p>
 
 <p align="center">
-  <b>CI/CD security scanner for GitHub Actions and GitLab CI</b>
+  <b>Open-source CI/CD security scanner for GitHub Actions and GitLab CI</b><br>
+  The open-source engine behind <a href="https://getplumber.io/?utm_source=github&utm_medium=readme&utm_campaign=oss_scanner">Plumber</a>, the zero-trust security agent for CI/CD.
 </p>
 
 <p align="center">Securing the workflows of:</p>
 <table align="center">
   <tr>
-    <td align="center"><a href="https://github.com/lightpanda-io/browser"><img src="https://avatars.githubusercontent.com/u/145980012?s=96" width="48" height="48" alt="Lightpanda"></a><br><sub><b>Lightpanda</b><br>&#9733; 36k</sub></td>
+    <td align="center"><a href="https://github.com/lightpanda-io/browser"><img src="https://avatars.githubusercontent.com/u/145980012?s=96" width="48" height="48" alt="Lightpanda"></a><br><sub><b>Lightpanda</b><br>&#9733; 41.9k</sub></td>
+    <td align="center"><a href="https://github.com/invoke-ai/InvokeAI"><img src="https://avatars.githubusercontent.com/u/113954515?s=96" width="48" height="48" alt="InvokeAI"></a><br><sub><b>InvokeAI</b><br>&#9733; 29k</sub></td>
     <td align="center"><a href="https://github.com/go-delve/delve"><img src="https://avatars.githubusercontent.com/u/19232073?s=96" width="48" height="48" alt="Delve"></a><br><sub><b>Delve</b><br>&#9733; 24.9k</sub></td>
-    <td align="center"><a href="https://github.com/duplicati/duplicati"><img src="https://avatars.githubusercontent.com/u/8270231?s=96" width="48" height="48" alt="Duplicati"></a><br><sub><b>Duplicati</b><br>&#9733; 15k</sub></td>
+    <td align="center"><a href="https://github.com/duplicati/duplicati"><img src="https://avatars.githubusercontent.com/u/8270231?s=96" width="48" height="48" alt="Duplicati"></a><br><sub><b>Duplicati</b><br>&#9733; 15.1k</sub></td>
+    <td align="center"><a href="https://github.com/libnyanpasu/clash-nyanpasu"><img src="https://avatars.githubusercontent.com/u/159686715?s=96" width="48" height="48" alt="Clash Nyanpasu"></a><br><sub><b>Clash Nyanpasu</b><br>&#9733; 13.3k</sub></td>
     <td align="center"><a href="https://github.com/go-resty/resty"><img src="assets/adopters/resty.png" width="48" height="48" alt="Resty"></a><br><sub><b>Resty</b><br>&#9733; 11.8k</sub></td>
-    <td align="center"><a href="https://github.com/0xJacky/nginx-ui"><img src="assets/adopters/nginx-ui.png" width="48" height="48" alt="nginx-ui"></a><br><sub><b>nginx-ui</b><br>&#9733; 11.5k</sub></td>
-    <td align="center"><a href="https://github.com/bunkerity/bunkerweb"><img src="https://avatars.githubusercontent.com/u/86405535?s=96" width="48" height="48" alt="Bunkerity"></a><br><sub><b>Bunkerity</b><br>&#9733; 11k</sub></td>
-    <td align="center"><a href="https://github.com/Stellarium/stellarium"><img src="https://avatars.githubusercontent.com/u/7320160?s=96" width="48" height="48" alt="Stellarium"></a><br><sub><b>Stellarium</b><br>&#9733; 10k</sub></td>
-    <td align="center"><a href="https://github.com/intuitem/ciso-assistant-community"><img src="https://avatars.githubusercontent.com/u/71849524?s=96" width="48" height="48" alt="intuitem"></a><br><sub><b>intuitem</b><br>&#9733; 4.4k</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="https://github.com/0xJacky/nginx-ui"><img src="assets/adopters/nginx-ui.png" width="48" height="48" alt="nginx-ui"></a><br><sub><b>nginx-ui</b><br>&#9733; 11.7k</sub></td>
+    <td align="center"><a href="https://github.com/bunkerity/bunkerweb"><img src="https://avatars.githubusercontent.com/u/86405535?s=96" width="48" height="48" alt="Bunkerity"></a><br><sub><b>Bunkerity</b><br>&#9733; 11.2k</sub></td>
+    <td align="center"><a href="https://github.com/Stellarium/stellarium"><img src="https://avatars.githubusercontent.com/u/7320160?s=96" width="48" height="48" alt="Stellarium"></a><br><sub><b>Stellarium</b><br>&#9733; 10.1k</sub></td>
+    <td align="center"><a href="https://github.com/intuitem/ciso-assistant-community"><img src="https://avatars.githubusercontent.com/u/71849524?s=96" width="48" height="48" alt="intuitem"></a><br><sub><b>intuitem</b><br>&#9733; 4.6k</sub></td>
     <td align="center"><a href="https://github.com/outscale"><img src="https://avatars.githubusercontent.com/u/8233735?s=96" width="48" height="48" alt="Outscale"></a><br><sub><b>Outscale</b><br>&#9733; &nbsp;</sub></td>
     <td align="center"><a href="https://github.com/telstra"><img src="https://avatars.githubusercontent.com/u/3914896?s=96" width="48" height="48" alt="Telstra"></a><br><sub><b>Telstra</b><br>&#9733; &nbsp;</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  📡 <a href="https://getplumber.io/radar"><b>Plumber Radar</b></a> ➡️ 20k public repos scanned
+  📡 <a href="https://getplumber.io/radar"><b>Plumber Radar</b></a> ➡️ 120k+ public repos scanned<br>
+  🤖 <a href="https://github.com/apps/plumber-agent"><b>Plumber Agent</b></a> ➡️ catches CI/CD risks and proposes fixes right in your pull requests (GitHub App)
 </p>
 
 ---
 
-## What is Plumber?
+## What the scanner does
 
 Plumber scans CI/CD pipelines for risky patterns and security gaps.
 
@@ -98,6 +104,8 @@ export GH_TOKEN=ghp_xxxx
 # GitLab
 export GITLAB_TOKEN=glpat_xxxx
 ```
+
+A GitHub analyze stops at startup without a token. To analyze a local clone without the GitHub API, set `PLUMBER_DISABLE_GITHUB_API=1`: the rules that need the API then stay silent.
 
 On GitHub, Plumber reads the repository's Actions policies (`GET repos/{owner}/{repo}/actions/policies`) to tell whether `pull_request_target` is blocked, and findings that depend on that trigger drop to low when it is. That endpoint needs admin rights on the repository. Without them the scan still runs, severities stay as they are, and on public github.com repositories the affected findings carry a note saying the check was not possible.
 
@@ -161,7 +169,7 @@ include:
       score_push: true
 ```
 
-Add `GITLAB_TOKEN` in **Settings -> CI/CD -> Variables**: `plumber` environment, `read_api` + `read_repository` for scanning, or `api` if you want Plumber to post MR comments or badges.
+Add `GITLAB_TOKEN` in **Settings -> CI/CD -> Variables**: `plumber` environment, `read_api` + `read_repository` for scanning (`read_api` also covers the protected tags `tagMustBeProtected` reads), or `api` if you want Plumber to post MR comments or badges.
 
 **Full guide:** [getplumber.io/docs/cli/gitlab#run-with-the-gitlab-ci-component](https://getplumber.io/docs/cli/gitlab#run-with-the-gitlab-ci-component)
 
@@ -252,6 +260,15 @@ make test
 
 Contributing guide: [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 
+## Scanner vs. Agent
+
+| | **Plumber Scanner (this repo)** | **[Plumber Agent](https://github.com/apps/plumber-agent)** |
+|---|---|---|
+| What it does | Scans workflows and repo settings, reports risky patterns | Continuously fixes the drifts on every PR |
+| Where it runs | Locally, in your CI, or via Docker | GitHub App, installs in one click |
+| Platforms | GitHub Actions, GitLab CI | GitHub |
+| License | MPL-2.0, open source | Hosted service, not open source |
+
 ## Resources
 
 - Website: [getplumber.io](https://getplumber.io)
@@ -260,6 +277,7 @@ Contributing guide: [`CONTRIBUTING.md`](./CONTRIBUTING.md)
 - GitHub Action listing: [Plumber Score](https://github.com/marketplace/actions/plumber-score)
 - GitLab component listing: [CI/CD Catalog](https://gitlab.com/explore/catalog/getplumber/plumber)
 - Security policy: [`SECURITY.md`](./SECURITY.md)
+- Release process: [`docs/RELEASING.md`](./docs/RELEASING.md)
 
 ## License
 
