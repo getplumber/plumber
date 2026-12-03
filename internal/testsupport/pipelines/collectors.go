@@ -124,5 +124,5 @@ func GitLabFromFiles(t testing.TB, files []string) *ir.NormalizedPipeline {
 	if err != nil {
 		t.Fatalf("job images: %v", err)
 	}
-	return gitlab.ToNormalizedPipeline("", "", ".gitlab-ci.yml", origin, &gitlab.GitlabPipelineImageData{Images: images}, nil, nil, nil)
+	return gitlab.ToNormalizedPipeline("", "", ".gitlab-ci.yml", origin, &gitlab.GitlabPipelineImageData{Images: images}, nil, nil, nil, nil)
 }

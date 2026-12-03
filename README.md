@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <b>CI/CD security scanner for GitHub Actions and GitLab CI</b>
+  <b>Open-source CI/CD security scanner for GitHub Actions and GitLab CI</b><br>
+  The open-source engine behind <a href="https://getplumber.io/?utm_source=github&utm_medium=readme&utm_campaign=oss_scanner">Plumber</a>, the zero-trust security agent for CI/CD.
 </p>
 
 <p align="center">Securing the workflows of:</p>
@@ -35,12 +36,13 @@
 </table>
 
 <p align="center">
-  📡 <a href="https://getplumber.io/radar"><b>Plumber Radar</b></a> ➡️ 20k public repos scanned
+  📡 <a href="https://getplumber.io/radar"><b>Plumber Radar</b></a> ➡️ 120k+ public repos scanned<br>
+  🤖 <a href="https://github.com/apps/plumber-agent"><b>Plumber Agent</b></a> ➡️ catches CI/CD risks and proposes fixes right in your pull requests (GitHub App)
 </p>
 
 ---
 
-## What is Plumber?
+## What the scanner does
 
 Plumber scans CI/CD pipelines for risky patterns and security gaps.
 
@@ -255,6 +257,15 @@ make test
 ```
 
 Contributing guide: [`CONTRIBUTING.md`](./CONTRIBUTING.md)
+
+## Scanner vs. Agent
+
+| | **Plumber Scanner (this repo)** | **[Plumber Agent](https://github.com/apps/plumber-agent)** |
+|---|---|---|
+| What it does | Scans workflows and repo settings, reports risky patterns | Continuously fixes the drifts on every PR |
+| Where it runs | Locally, in your CI, or via Docker | GitHub App, installs in one click |
+| Platforms | GitHub Actions, GitLab CI | GitHub |
+| License | MPL-2.0, open source | Hosted service, not open source |
 
 ## Resources
 

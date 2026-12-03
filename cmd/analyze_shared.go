@@ -723,7 +723,9 @@ func buildProviderControlSummariesAndGroups(p provider.Provider, result *control
 				dismissed++
 			}
 		}
-		skipped := e.Skipped || dataCollectionFailed
+		// A control decided without the pipeline (the member quota, on an
+		// invalid CI file) is not part of the blanket skip: its verdict is real.
+		skipped := e.Skipped || (dataCollectionFailed && !result.DecidedOffPipeline(e.ControlName))
 		stats := provider.BuildControlStats(p.Name(), e.ControlName, result, pc, findings)
 		// A control whose lane supplied nothing must not render as passed.
 		//

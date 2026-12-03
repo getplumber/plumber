@@ -70,6 +70,9 @@ func FetchProjectDetails(projectPath string, token string, instanceURL string, c
 	// The merge-request settings ISSUE-506 reads. Already in this response;
 	// projecting them here is what lets an embedding host serve them without
 	// a second call to the same endpoint (#368 ask 4).
+	//
+	// PipelinesMustSucceed and AllThreadsMustBeResolved are part of this same
+	// host-facing set, served to the embedding host like the eight settings before them.
 	project.MergeMethod = string(gitlabProject.MergeMethod)
 	project.SquashOption = string(gitlabProject.SquashOption)
 	project.MergePipelinesEnabled = gitlabProject.MergePipelinesEnabled
@@ -78,6 +81,8 @@ func FetchProjectDetails(projectPath string, token string, instanceURL string, c
 	project.ResolveOutdatedDiffDiscussions = gitlabProject.ResolveOutdatedDiffDiscussions
 	project.PrintingMergeRequestLinkEnabled = gitlabProject.PrintingMergeRequestLinkEnabled
 	project.RemoveSourceBranchAfterMerge = gitlabProject.RemoveSourceBranchAfterMerge
+	project.PipelinesMustSucceed = gitlabProject.OnlyAllowMergeIfPipelineSucceeds
+	project.AllThreadsMustBeResolved = gitlabProject.OnlyAllowMergeIfAllDiscussionsAreResolved
 
 	// Determine group ID if project is in a group
 	if gitlabProject.Namespace != nil && gitlabProject.Namespace.Kind == "group" {

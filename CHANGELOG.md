@@ -1,3 +1,53 @@
+## [0.7.26](https://github.com/getplumber/plumber/compare/v0.7.25...v0.7.26) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** pipelines-must-succeed and all-threads-resolved merge gates on the merge settings control ([#677](https://github.com/getplumber/plumber/issues/677)) ([daa20a9](https://github.com/getplumber/plumber/commit/daa20a9c19b04c6a637943b9fe20f0a8d8dd9a54))
+
+## [0.7.25](https://github.com/getplumber/plumber/compare/v0.7.24...v0.7.25) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** project member quota control (ISSUE-507) ([#504](https://github.com/getplumber/plumber/issues/504)) ([a031f89](https://github.com/getplumber/plumber/commit/a031f898135c7da110529abef394b6460d490d53))
+
+
+### 📚 Documentation
+
+* **readme:** open-source scanner description, Agent line and the scanner vs agent table ([#674](https://github.com/getplumber/plumber/issues/674)) ([95b78ab](https://github.com/getplumber/plumber/commit/95b78ab1e3b05f6b51fb8427c6f18411ea7e7947))
+
+## [0.7.24](https://github.com/getplumber/plumber/compare/v0.7.23...v0.7.24) (2026-11-30)
+
+
+### ✨ Features
+
+* **control:** tag patterns must be protected (tagMustBeProtected, ISSUE-510) ([#581](https://github.com/getplumber/plumber/issues/581)) ([e2b13ab](https://github.com/getplumber/plumber/commit/e2b13ab7ce2014744ac381752c661f7309d30707)), closes [#398](https://github.com/getplumber/plumber/issues/398)
+* **github:** send fewer GitHub requests and read GitHub through GraphQL ([#649](https://github.com/getplumber/plumber/issues/649)) ([53c5406](https://github.com/getplumber/plumber/commit/53c540633738463f41437ef117752243861fd79e)), closes [#618](https://github.com/getplumber/plumber/issues/618) [#637](https://github.com/getplumber/plumber/issues/637) [#618](https://github.com/getplumber/plumber/issues/618)
+
+
+### 🐛 Bug Fixes
+
+* **github:** match trusted owner lists without regard to case ([#629](https://github.com/getplumber/plumber/issues/629)) ([4160592](https://github.com/getplumber/plumber/commit/41605927d9b0529683acf995206816f518e32113)), closes [#623](https://github.com/getplumber/plumber/issues/623)
+
+
+### 🔧 Chores
+
+* code owners only on the action lockfile, owned by the cli team ([#656](https://github.com/getplumber/plumber/issues/656)) ([80c4d31](https://github.com/getplumber/plumber/commit/80c4d31e3c88c2abaea35b02d3fd6e984d24d3f9))
+
+
+### 📚 Documentation
+
+* explain the release process ([#601](https://github.com/getplumber/plumber/issues/601)) ([67557b9](https://github.com/getplumber/plumber/commit/67557b9eb0bb1410230b76ddc99be7f9aafd7279))
+* **readme:** add InvokeAI and Clash Nyanpasu to the adopters row ([#613](https://github.com/getplumber/plumber/issues/613)) ([798fd9f](https://github.com/getplumber/plumber/commit/798fd9f14d3daf22bb8ac8f3f2ea4f5c1cb5172a)), closes [invoke-ai/InvokeAI#9944](https://github.com/invoke-ai/InvokeAI/issues/9944) [#10109](https://github.com/getplumber/plumber/issues/10109) [libnyanpasu/clash-nyanpasu#6286](https://github.com/libnyanpasu/clash-nyanpasu/issues/6286) [#6323](https://github.com/getplumber/plumber/issues/6323) [#6324](https://github.com/getplumber/plumber/issues/6324)
+
+
+### 👷 CI/CD
+
+* keep the corpus under -race, lint through golangci-lint-action, harden the scan gate ([f7960e6](https://github.com/getplumber/plumber/commit/f7960e6f75be9cbe64c209ceb7dda6a1e9e17757))
+* run the corpus without the race detector, cache golangci-lint, scan the image only when it changed ([d69f9ac](https://github.com/getplumber/plumber/commit/d69f9ac84006bf71621a53f76d21c9ecd03c11c6))
+* trust golangci-lint-action in the Plumber action allowlist ([3d71094](https://github.com/getplumber/plumber/commit/3d71094fdf5a962c34b8c46cdeffc2d6bf169d59))
+
 ## [0.7.23](https://github.com/getplumber/plumber/compare/v0.7.22...v0.7.23) (2026-11-07)
 
 

@@ -49,6 +49,13 @@ func degradedReasonIsTagProtection(reason string) bool {
 	return strings.HasPrefix(reason, degradedReasonTagProtectionPrefix)
 }
 
+// degradedReasonIsMembers classifies a DegradedReasons entry as the project
+// members fetch failure, so it taints only ISSUE-507 (through its
+// MembersData.Known check) rather than every CI-file control.
+func degradedReasonIsMembers(reason string) bool {
+	return strings.HasPrefix(reason, degradedReasonMembersPrefix)
+}
+
 // StatusFor derives a control's evaluation status for a run.
 //
 // Order matters: findings trump degradation — when a control found real
@@ -181,6 +188,18 @@ func StatusFor(e ControlEntry, result *AnalysisResult, findingCount int) string 
 		}
 		return StatusPassed
 	}
+	if e.ControlName == "numberOfProjectMembersMustRespectQuota" {
+		// A settings control on the member listing, not the CI file, so the
+		// CiMissing / CiValid check below does not apply. The counts are
+		// authoritative only when the collection ran and the listing was read
+		// (MembersData set, Known=true). nil (never ran) or Known=false (a
+		// 403/404, the page cap, a degraded snapshot lane) means the control
+		// never truly evaluated: an empty findings list must not read as a pass.
+		if result.MembersData == nil || !result.MembersData.Known {
+			return StatusError
+		}
+		return StatusPassed
+	}
 	if e.ControlName == "projectMustHaveSecurityPolicySource" {
 		// Reached only with zero findings (a finding returned Failed above). The
 		// linkage is read over its own API surface; when it could not be read
@@ -217,7 +236,7 @@ func StatusFor(e ControlEntry, result *AnalysisResult, findingCount int) string 
 			}
 			continue
 		}
-		if !degradedReasonIsBranchProtection(r) && !degradedReasonIsVariables(r) && !degradedReasonIsSecurityPolicy(r) && !degradedReasonIsTagProtection(r) && !degradedReasonIsPolicyFailure(r) {
+		if !degradedReasonIsBranchProtection(r) && !degradedReasonIsVariables(r) && !degradedReasonIsSecurityPolicy(r) && !degradedReasonIsTagProtection(r) && !degradedReasonIsMembers(r) && !degradedReasonIsPolicyFailure(r) {
 			return StatusError
 		}
 	}

@@ -204,7 +204,7 @@ func TestDegradedFieldsGateComparesNumerically(t *testing.T) {
 	}
 }
 
-// The 2026-08-27/28 contract additions: project_details (with its eight
+// The 2026-08-27/28 contract additions: project_details (with its
 // OPTIONAL merge settings), security_policy_project, raw_config,
 // merged_yaml_status and ci_errors. This pins the full-body decode: every
 // field the contract now serves must reach the CLI's types, verbatim.
@@ -225,7 +225,9 @@ func TestSnapshotDecodesProjectDetailsSecurityPolicyRawConfigAndMergeStatus(t *t
 	    "allow_merge_on_skipped_pipeline": true,
 	    "resolve_outdated_diff_discussions": false,
 	    "printing_merge_request_link_enabled": true,
-	    "remove_source_branch_after_merge": true
+	    "remove_source_branch_after_merge": true,
+	    "only_allow_merge_if_pipeline_succeeds": true,
+	    "only_allow_merge_if_all_discussions_are_resolved": false
 	  },
 	  "security_policy_project": {
 	    "known": true,
@@ -272,6 +274,10 @@ func TestSnapshotDecodesProjectDetailsSecurityPolicyRawConfigAndMergeStatus(t *t
 		t.Errorf("PrintingMergeRequestLinkEnabled = %v", pd.PrintingMergeRequestLinkEnabled)
 	case pd.RemoveSourceBranchAfterMerge == nil || *pd.RemoveSourceBranchAfterMerge != true:
 		t.Errorf("RemoveSourceBranchAfterMerge = %v", pd.RemoveSourceBranchAfterMerge)
+	case pd.PipelinesMustSucceed == nil || *pd.PipelinesMustSucceed != true:
+		t.Errorf("PipelinesMustSucceed = %v", pd.PipelinesMustSucceed)
+	case pd.AllThreadsMustBeResolved == nil || *pd.AllThreadsMustBeResolved != false:
+		t.Errorf("AllThreadsMustBeResolved = %v", pd.AllThreadsMustBeResolved)
 	}
 
 	sp := d.SecurityPolicyProject
@@ -290,7 +296,7 @@ func TestSnapshotDecodesProjectDetailsSecurityPolicyRawConfigAndMergeStatus(t *t
 }
 
 // project_details on a snapshot stored before 2026-08-28 carries the three
-// required facts but none of the eight merge settings. A required/non-pointer
+// required facts but none of the merge settings. A required/non-pointer
 // decode would fabricate false or zero values for a stale blob; the pointers
 // must all stay nil instead - self-healing arrives on the next refresh, not
 // by guessing now.
@@ -312,8 +318,32 @@ func TestSnapshotProjectDetailsOptionalMergeSettingsAbsentStayNil(t *testing.T) 
 	if pd.MergeMethod != nil || pd.SquashOption != nil || pd.MergePipelinesEnabled != nil ||
 		pd.MergeTrainsEnabled != nil || pd.AllowMergeOnSkippedPipeline != nil ||
 		pd.ResolveOutdatedDiffDiscussions != nil || pd.PrintingMergeRequestLinkEnabled != nil ||
-		pd.RemoveSourceBranchAfterMerge != nil {
+		pd.RemoveSourceBranchAfterMerge != nil || pd.PipelinesMustSucceed != nil ||
+		pd.AllThreadsMustBeResolved != nil {
 		t.Errorf("an absent optional merge setting must decode nil, not a zero value: %+v", pd)
+	}
+}
+
+// The two merge gates are independent on the wire: a body carrying only the
+// pipeline gate decodes it and leaves the thread gate nil (unknown, not false).
+func TestSnapshotProjectDetailsMergeGatesAreIndependent(t *testing.T) {
+	body := `{"schema_version":"2","project_details":{
+	  "default_branch":"main","archived":false,"path_with_namespace":"grp/app",
+	  "only_allow_merge_if_pipeline_succeeds": true
+	}}`
+	var d SnapshotData
+	if err := json.Unmarshal([]byte(body), &d); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	pd := d.ProjectDetails
+	if pd == nil {
+		t.Fatal("ProjectDetails must decode")
+	}
+	if pd.PipelinesMustSucceed == nil || !*pd.PipelinesMustSucceed {
+		t.Errorf("PipelinesMustSucceed = %v, want true", pd.PipelinesMustSucceed)
+	}
+	if pd.AllThreadsMustBeResolved != nil {
+		t.Errorf("AllThreadsMustBeResolved = %v, want nil when absent", pd.AllThreadsMustBeResolved)
 	}
 }
 

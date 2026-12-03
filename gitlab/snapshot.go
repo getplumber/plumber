@@ -149,6 +149,12 @@ func ProtectionFromSnapshot(run *platform.RunContext) (*GitlabProtectionAnalysis
 	// same verdict a failed project fetch produces in standalone mode.
 	if !run.LaneDegraded(platform.DegradedFieldProjectDetails) {
 		data.MRSettings = mrSettingsFromSnapshot(snap.Data.ProjectDetails)
+		// Each gate is known on its own pointer: a snapshot carrying only one
+		// still serves that one.
+		data.PipelinesMustSucceedKnown = snap.Data.ProjectDetails != nil &&
+			snap.Data.ProjectDetails.PipelinesMustSucceed != nil
+		data.AllThreadsMustBeResolvedKnown = snap.Data.ProjectDetails != nil &&
+			snap.Data.ProjectDetails.AllThreadsMustBeResolved != nil
 	}
 
 	return data, true
@@ -189,7 +195,7 @@ func mrSettingsFromSnapshot(details *platform.ProjectDetails) *glab.Project {
 	// glab.Project stays zero on purpose: nothing else reads this value in
 	// platform mode, and filling in a plausible id or name would put
 	// invented facts one refactor away from being believed.
-	return &glab.Project{
+	p := &glab.Project{
 		MergeMethod:                     glab.MergeMethodValue(*details.MergeMethod),
 		SquashOption:                    glab.SquashOptionValue(*details.SquashOption),
 		MergePipelinesEnabled:           *details.MergePipelinesEnabled,
@@ -199,6 +205,19 @@ func mrSettingsFromSnapshot(details *platform.ProjectDetails) *glab.Project {
 		PrintingMergeRequestLinkEnabled: *details.PrintingMergeRequestLinkEnabled,
 		RemoveSourceBranchAfterMerge:    *details.RemoveSourceBranchAfterMerge,
 	}
+	// The two merge gates of 2026-12-02 are optional: a blob stored before them
+	// evaluates the eight settings above as before, and an absent gate reads
+	// false here, with the Known flag of that gate left false. The evaluator then
+	// leaves the gate out of the comparison (control.omitUnreadMergeGates) and
+	// marks the control not evaluable only when nothing deviates and a policy
+	// expects a gate this snapshot did not carry (control.markMergeGatesGap).
+	if details.PipelinesMustSucceed != nil {
+		p.OnlyAllowMergeIfPipelineSucceeds = *details.PipelinesMustSucceed
+	}
+	if details.AllThreadsMustBeResolved != nil {
+		p.OnlyAllowMergeIfAllDiscussionsAreResolved = *details.AllThreadsMustBeResolved
+	}
+	return p
 }
 
 // SecurityPolicyFromSnapshot builds the security-policy-project linkage
@@ -254,6 +273,33 @@ func SecurityPolicyFromSnapshot(run *platform.RunContext) (*SecurityPolicyData, 
 		data.Project = link
 	}
 	return data, true
+}
+
+// MembersFromSnapshot serves the members lane the platform collected, or
+// reports that it cannot. Mirrors SecurityPolicyFromSnapshot: not engaged,
+// no snapshot, an absent lane or a degraded one all answer "not served", and
+// the lane bookkeeping in control/lanes.go names which of those it was.
+func MembersFromSnapshot(run *platform.RunContext) (*GitlabMembersAnalysisData, bool) {
+	if !run.Engaged() {
+		return nil, false
+	}
+	snap := run.Snapshot()
+	if snap.Data == nil || snap.Data.Members == nil {
+		return nil, false
+	}
+	if run.LaneDegraded(platform.DegradedFieldMembers) {
+		return nil, false
+	}
+	m := snap.Data.Members
+	return &GitlabMembersAnalysisData{
+		Known: true,
+		Counts: MemberCounts{
+			Owners:      m.Owners,
+			Maintainers: m.Maintainers,
+			Developers:  m.Developers,
+			Total:       m.Total,
+		},
+	}, true
 }
 
 // snapshotVariableTypeFile is the GraphQL variableType GitLab reports for a

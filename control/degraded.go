@@ -107,6 +107,10 @@ func invalidWorkflowDegradedReason(count int) string {
 	return fmt.Sprintf("%d workflow file(s) %s", count, invalidWorkflowDegradedSuffix)
 }
 
+// degradedReasonMembersPrefix is the shared prefix of the degraded reason the
+// members collection records on a network failure (ISSUE-507).
+const degradedReasonMembersPrefix = "project members could not be fetched"
+
 // degradedReasonsFromGitHubCollection builds the human-readable list of
 // collection failures behind a degraded GitHub run (#220). partialCount
 // is the number of workflow files that could not be read or fetched and

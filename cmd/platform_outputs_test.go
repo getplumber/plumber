@@ -73,6 +73,48 @@ func TestPlatformUnionResult_OnlyThePoliciesFindings(t *testing.T) {
 	}
 }
 
+// One policy cannot read its merge gates from a pre-gate snapshot, another
+// found a real ISSUE-506 deviation: the union reports the control failed,
+// whatever order the runs come in.
+func TestPlatformUnionResult_MergeGatesMarkYieldsToAFinding(t *testing.T) {
+	gap := policyRun{Applied: true, Result: &control.AnalysisResult{
+		NotEvaluable: map[string]string{"mergeRequestSettingsMustBeCompliant": control.ReasonSnapshotLacksMergeGates},
+	}}
+	deviation := policyRun{Applied: true, Result: &control.AnalysisResult{
+		Findings: []opaengine.Finding{{Code: "ISSUE-506", Message: "Merge method is \"Merge commit\"", Fingerprint: "mr"}},
+	}}
+
+	for name, runs := range map[string][]policyRun{
+		"gap first":       {gap, deviation},
+		"deviation first": {deviation, gap},
+	} {
+		t.Run(name, func(t *testing.T) {
+			union := platformUnionResult(&control.AnalysisResult{}, runs)
+
+			if reason, marked := union.NotEvaluable["mergeRequestSettingsMustBeCompliant"]; marked {
+				t.Errorf("control still marked %q next to a real ISSUE-506 finding", reason)
+			}
+			if len(union.Findings) != 1 {
+				t.Errorf("findings = %d, want the one deviation", len(union.Findings))
+			}
+		})
+	}
+}
+
+// With no finding on the control, the merge-gate mark stays: no policy
+// could judge the gates, so the control must not read as a clean pass.
+func TestPlatformUnionResult_MergeGatesMarkStaysWithoutAFinding(t *testing.T) {
+	gap := policyRun{Applied: true, Result: &control.AnalysisResult{
+		NotEvaluable: map[string]string{"mergeRequestSettingsMustBeCompliant": control.ReasonSnapshotLacksMergeGates},
+	}}
+
+	union := platformUnionResult(&control.AnalysisResult{}, []policyRun{gap, {Applied: true, Result: &control.AnalysisResult{}}})
+
+	if union.NotEvaluable["mergeRequestSettingsMustBeCompliant"] != control.ReasonSnapshotLacksMergeGates {
+		t.Errorf("NotEvaluable = %#v, want the merge-gate mark kept", union.NotEvaluable)
+	}
+}
+
 // Spec s5 for SARIF: each result names the policies that reported it.
 func TestBuildSARIF_PlatformMode_ResultCarriesPolicyNames(t *testing.T) {
 	union := platformUnionResult(debugTraceResult(), twoPolicyRuns(t))

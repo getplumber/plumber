@@ -149,7 +149,7 @@ func TestRunRegoEngine_Mise(t *testing.T) {
 				PlumberConfig:  &configuration.PlumberConfig{Version: "2.0", GitLab: &configuration.ProviderConfig{}, Mise: miseLockfileOn()},
 			}
 			result := &AnalysisResult{CiValid: true, AnalyzeBranch: tc.branch}
-			findings, err := runRegoEngine(logrus.NewEntry(logrus.New()), conf, &gitlab.Project{DefaultBranch: "main"}, nil, nil, nil, nil, nil, nil, result)
+			findings, err := runRegoEngine(logrus.NewEntry(logrus.New()), conf, &gitlab.Project{DefaultBranch: "main"}, nil, nil, nil, nil, nil, nil, nil, result)
 			if !reflect.DeepEqual(*refs, tc.wantRefs) {
 				t.Errorf("remote read at %v, want %v", *refs, tc.wantRefs)
 			}

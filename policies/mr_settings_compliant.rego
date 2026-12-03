@@ -1,6 +1,7 @@
 # mr-settings-compliant — flag a project whose merge-request/merge settings do
 # not match the operator's configured expectations (GitLab: Settings > Merge
 # requests — merge method, squash policy, merge trains, source-branch removal,
+# the pipelines-must-succeed and all-threads-must-be-resolved merge checks,
 # and related options). GitLab-only singleton finding (one per project); the
 # legacy platform's identity was empty, so the identity here is the code alone —
 # changing WHICH settings deviate does not re-key the finding.
@@ -23,7 +24,9 @@
 # absent here — when the project payload could not be read; the rule abstains
 # then, so the control reports not-evaluable, not a pass. Merge trains and
 # merged-results pipelines are GitLab Premium/Ultimate (false on Free); the
-# other settings exist on every tier, so no tier caveat applies to this control.
+# other settings, the two merge checks (pipelines must succeed, all threads must
+# be resolved) included, exist on every tier (Free too), so no tier caveat
+# applies to this control.
 package mr_settings_compliant
 
 import rego.v1
@@ -41,6 +44,8 @@ _labels := {
 	"resolveOutdatedDiffDiscussions": "Resolving outdated diff discussions is",
 	"printingMergeRequestLinkEnabled": "Printing the merge request link on push is",
 	"removeSourceBranchAfterMerge": "Removing the source branch after merge is",
+	"pipelinesMustSucceed": "Pipelines must succeed is",
+	"allThreadsMustBeResolved": "All threads must be resolved is",
 }
 
 # The two enum settings travel as GitLab API tokens, meaningless to a reader
