@@ -58,12 +58,16 @@ type runnerGlob struct {
 	glob   *capdecl.Glob
 }
 
-// compileRunnerGlobs compiles patterns after normalizing their expressions. Configuration
-// load already refused a pattern that does not compile, so one failing here is skipped.
-func compileRunnerGlobs(patterns []string) []runnerGlob {
+// compileRunnerGlobs compiles patterns after normalizing their expressions, lowercased when
+// fold is set (GitHub, whose runner labels ignore case). Configuration load already refused
+// a pattern that does not compile, so one failing here is skipped.
+func compileRunnerGlobs(patterns []string, fold bool) []runnerGlob {
 	var out []runnerGlob
 	for _, p := range patterns {
 		p = normalizeExpressions(p)
+		if fold {
+			p = strings.ToLower(p)
+		}
 		if g, err := capdecl.CompileGlob(p); err == nil {
 			out = append(out, runnerGlob{source: p, glob: g})
 		}
@@ -85,16 +89,19 @@ type runnerEntry struct {
 	group  *runnerGlob
 }
 
-func compileRunnerRule(c *configuration.AuthorizedRunnersControlConfig) runnerRule {
+// compileRunnerRule compiles the configuration for one provider: on GitHub (fold) the
+// patterns are lowercased, since GitHub matches runner labels and groups ignoring case;
+// GitLab tags are case-sensitive and kept as written.
+func compileRunnerRule(c *configuration.AuthorizedRunnersControlConfig, fold bool) runnerRule {
 	r := runnerRule{
 		capabilities: c.ScopeCapabilities(),
-		forbidden:    compileRunnerGlobs(c.ForbiddenLabels),
+		forbidden:    compileRunnerGlobs(c.ForbiddenLabels, fold),
 		forbidHosted: c.ForbidGithubOrGitlabHostedRunners,
 	}
 	for _, e := range c.AuthorizedRunners {
-		entry := runnerEntry{labels: compileRunnerGlobs(e.Labels)}
+		entry := runnerEntry{labels: compileRunnerGlobs(e.Labels, fold)}
 		if e.Group != "" {
-			if g := compileRunnerGlobs([]string{e.Group}); len(g) == 1 {
+			if g := compileRunnerGlobs([]string{e.Group}, fold); len(g) == 1 {
 				entry.group = &g[0]
 			}
 		}
@@ -103,10 +110,13 @@ func compileRunnerRule(c *configuration.AuthorizedRunnersControlConfig) runnerRu
 	return r
 }
 
-// label is one label a runner asks for: its text, expressions normalized, and the literal
-// text before its first expression and after its last (the whole text when it holds none).
+// label is one label a runner asks for: its text as written (expressions normalized), the
+// text it is matched on (lowercased on GitHub, whose labels ignore case), and the literal
+// match text before its first expression and after its last (the whole text when it holds
+// none).
 type label struct {
 	text       string
+	match      string
 	expression bool
 	prefix     string
 	suffix     string
@@ -124,14 +134,19 @@ var numericContexts = map[string]bool{
 	"${{ github.run_attempt }}": true,
 }
 
-func newLabel(text string, span *regexp.Regexp) label {
+// newLabel reads one label; fold lowercases the text it is matched on (GitHub).
+func newLabel(text string, span *regexp.Regexp, fold bool) label {
 	text = normalizeExpressions(text)
-	l := label{text: text, prefix: text, suffix: text}
-	if locs := span.FindAllStringIndex(text, -1); len(locs) > 0 {
+	match := text
+	if fold {
+		match = strings.ToLower(text)
+	}
+	l := label{text: text, match: match, prefix: match, suffix: match}
+	if locs := span.FindAllStringIndex(match, -1); len(locs) > 0 {
 		l.expression = true
-		l.prefix = text[:locs[0][0]]
-		l.suffix = text[locs[len(locs)-1][1]:]
-		l.digits = len(locs) == 1 && numericContexts[text[locs[0][0]:locs[0][1]]]
+		l.prefix = match[:locs[0][0]]
+		l.suffix = match[locs[len(locs)-1][1]:]
+		l.digits = len(locs) == 1 && numericContexts[match[locs[0][0]:locs[0][1]]]
 	}
 	return l
 }
@@ -139,7 +154,7 @@ func newLabel(text string, span *regexp.Regexp) label {
 // matches reports whether g matches the label as written (an expression label is matched
 // on its text: `runs-on=*` matches `runs-on=${{ github.run_id }}`).
 func (l label) matches(g runnerGlob) bool {
-	return g.glob.Match(l.text)
+	return g.glob.Match(l.match)
 }
 
 // couldMatch reports whether some value of the label's expressions could make g match it:
@@ -225,8 +240,8 @@ type runnerAsk struct {
 
 // hostedGlobs are the labels of the runners GitHub and GitLab.com operate.
 var (
-	githubHostedGlobs = compileRunnerGlobs([]string{"ubuntu-*", "windows-*", "macos-*"})
-	gitlabHostedGlobs = compileRunnerGlobs([]string{"saas-*"})
+	githubHostedGlobs = compileRunnerGlobs([]string{"ubuntu-*", "windows-*", "macos-*"}, true)
+	gitlabHostedGlobs = compileRunnerGlobs([]string{"saas-*"}, false)
 )
 
 // runnerJudge judges the runners of one pipeline under one rule.
@@ -387,7 +402,7 @@ func runnerAsks(job ir.Job, provider string) (asks []runnerAsk, ok bool) {
 	if provider == configuration.ProviderGitLab {
 		var a runnerAsk
 		for _, t := range job.Tags {
-			a.labels = append(a.labels, newLabel(t, glVariableSpan))
+			a.labels = append(a.labels, newLabel(t, glVariableSpan, false))
 		}
 		return []runnerAsk{a}, true
 	}
@@ -409,10 +424,10 @@ func runnerAsks(job ir.Job, provider string) (asks []runnerAsk, ok bool) {
 func githubAsk(labels []ir.RunnerLabel, group string, matrix map[string]string) runnerAsk {
 	a := runnerAsk{matrix: matrix}
 	for _, l := range labels {
-		a.labels = append(a.labels, newLabel(l.Label, ghExpressionSpan))
+		a.labels = append(a.labels, newLabel(l.Label, ghExpressionSpan, true))
 	}
 	if group != "" {
-		g := newLabel(group, ghExpressionSpan)
+		g := newLabel(group, ghExpressionSpan, true)
 		a.group = &g
 	}
 	return a
@@ -441,7 +456,11 @@ func runnerVerdicts(c *configuration.AuthorizedRunnersControlConfig, pipeline *i
 	if pipeline == nil || !c.IsEnabled() || !c.HasRule() {
 		return nil
 	}
-	judge := runnerJudge{rule: compileRunnerRule(c), provider: provider, gitlabSaaS: isGitlabSaaS(gitlabURL)}
+	judge := runnerJudge{
+		rule:       compileRunnerRule(c, provider == configuration.ProviderGitHub),
+		provider:   provider,
+		gitlabSaaS: isGitlabSaaS(gitlabURL),
+	}
 	var out []runnerVerdict
 	for _, job := range pipeline.Jobs {
 		if strings.HasPrefix(job.Name, ".") {

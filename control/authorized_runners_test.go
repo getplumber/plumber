@@ -21,8 +21,13 @@ func glTags(tags ...string) runnerAsk {
 	return a[0]
 }
 
+// ruleOf compiles a GitHub rule (patterns folded); gitlabRuleOf a GitLab one.
 func ruleOf(c configuration.AuthorizedRunnersControlConfig) runnerRule {
-	return compileRunnerRule(&c)
+	return compileRunnerRule(&c, true)
+}
+
+func gitlabRuleOf(c configuration.AuthorizedRunnersControlConfig) runnerRule {
+	return compileRunnerRule(&c, false)
 }
 
 // The verdict of one runner under one rule, on the cases of plumber#680: the on-demand
@@ -39,6 +44,14 @@ func TestRunnerJudgeVerdict(t *testing.T) {
 		AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"runs-on=${{github.run_id}}"}}},
 	})
 	hostedOnly := ruleOf(configuration.AuthorizedRunnersControlConfig{ForbidGithubOrGitlabHostedRunners: true})
+	corp := configuration.AuthorizedRunnersControlConfig{
+		AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"corp", "linux"}}},
+		ForbiddenLabels:   []string{"*-gpu"},
+	}
+	corpGroup := ruleOf(configuration.AuthorizedRunnersControlConfig{
+		AuthorizedRunners: []configuration.AuthorizedRunner{{Group: "corp-*"}},
+	})
+	ghGroup := func(group string) runnerAsk { return githubAsk(nil, group, nil) }
 	type want struct{ status, reason string }
 	tests := map[string]struct {
 		judge runnerJudge
@@ -91,6 +104,39 @@ func TestRunnerJudgeVerdict(t *testing.T) {
 			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitLab},
 			ask:   glTags(),
 		},
+		"github labels ignore case: authorized": {
+			judge: runnerJudge{rule: ruleOf(corp), provider: configuration.ProviderGitHub},
+			ask:   ghLabels("self-hosted", "Corp", "Linux"),
+		},
+		"github labels ignore case: forbidden": {
+			judge: runnerJudge{rule: ruleOf(corp), provider: configuration.ProviderGitHub},
+			ask:   ghLabels("self-hosted", "corp", "linux", "Big-GPU"),
+			want:  want{runnerUnauthorized, "and `Big-GPU` is a forbidden label"},
+		},
+		"github labels ignore case: hosted": {
+			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitHub},
+			ask:   ghLabels("Ubuntu-Latest"),
+			want:  want{runnerUnauthorized, "which a GitHub-hosted runner can pick up"},
+		},
+		"gitlab tags keep their case": {
+			judge: runnerJudge{rule: gitlabRuleOf(corp), provider: configuration.ProviderGitLab},
+			ask:   glTags("Corp", "Linux"),
+			want:  want{runnerUnauthorized, "which satisfies no authorized runner"},
+		},
+		"group from an expression": {
+			judge: runnerJudge{rule: corpGroup, provider: configuration.ProviderGitHub},
+			ask:   ghGroup("${{ inputs.g }}"),
+			want:  want{runnerUnknowable, "whose expressions decide whether it is an authorized runner"},
+		},
+		"group not authorized": {
+			judge: runnerJudge{rule: corpGroup, provider: configuration.ProviderGitHub},
+			ask:   ghGroup("other"),
+			want:  want{runnerUnauthorized, "which satisfies no authorized runner"},
+		},
+		"group authorized": {
+			judge: runnerJudge{rule: corpGroup, provider: configuration.ProviderGitHub},
+			ask:   ghGroup("Corp-Runners"),
+		},
 		"gitlab variable tag could be hosted": {
 			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitLab, gitlabSaaS: true},
 			ask:   glTags("$RUNNER"),
@@ -130,8 +176,8 @@ func TestLabelCouldMatch(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.label+" ~ "+tc.pattern, func(t *testing.T) {
-			l := newLabel(tc.label, ghExpressionSpan)
-			if got := l.couldMatch(compileRunnerGlobs([]string{tc.pattern})[0]); got != tc.want {
+			l := newLabel(tc.label, ghExpressionSpan, true)
+			if got := l.couldMatch(compileRunnerGlobs([]string{tc.pattern}, true)[0]); got != tc.want {
 				t.Errorf("couldMatch = %v, want %v", got, tc.want)
 			}
 		})

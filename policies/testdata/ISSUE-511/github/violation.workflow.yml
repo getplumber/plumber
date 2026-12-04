@@ -16,6 +16,14 @@ jobs:
       - run: ./deploy.sh
         env:
           TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+  gpu-mixed-case:
+    runs-on: [self-hosted, Corp, Linux, Big-GPU]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  hosted-mixed-case:
+    runs-on: Ubuntu-Latest
+    steps:
+      - uses: hashicorp/vault-action@v3
   other:
     runs-on: [self-hosted, other]
     permissions:

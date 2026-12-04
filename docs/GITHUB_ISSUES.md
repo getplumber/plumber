@@ -2259,7 +2259,7 @@ Limits: a label shows where a job is routed, not who owns the runner (a
 maintainer can register a runner with any tag, a repository admin a
 self-hosted runner with any label); a runner `group` is stronger.
 
-On GitHub the runner is the job's `runs-on:` labels and `group:`. On-demand
+On GitHub the runner is the job's `runs-on:` labels and `group:`, matched ignoring case as GitHub does (GitLab tags keep their case). On-demand
 runners started in your own cloud account are addressed by `key=value`
 labels, one of them built from the run id; the single-string form
 `runs-on=${{ github.run_id }}/runner=8cpu` is split into its labels. A job

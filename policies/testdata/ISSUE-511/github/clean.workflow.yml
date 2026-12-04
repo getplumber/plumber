@@ -5,6 +5,10 @@ jobs:
     runs-on: [self-hosted, corp, linux]
     steps:
       - uses: hashicorp/vault-action@v3
+  corp-mixed-case:
+    runs-on: [self-hosted, Corp, LINUX]
+    steps:
+      - uses: hashicorp/vault-action@v3
   on-demand:
     runs-on:
       - runs-on=${{ github.run_id }}

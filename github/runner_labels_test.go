@@ -1,7 +1,9 @@
 package github
 
 import (
+	"fmt"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/getplumber/plumber/internal/ir"
@@ -201,6 +203,34 @@ jobs:
 		t.Run(name, func(t *testing.T) {
 			if got := byName[name].RunnerMatrix; !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestRunnerMatrixCap pins both sides of maxMatrixCombinations: a runs-on reading a matrix
+// axis of 64 distinct values lists 64 runners, one of 65 lists none, so the label stands
+// alone as a single runner an expression decides.
+func TestRunnerMatrixCap(t *testing.T) {
+	for _, n := range []int{maxMatrixCombinations, maxMatrixCombinations + 1} {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			values := make([]string, n)
+			for i := range values {
+				values[i] = fmt.Sprintf("runner-%d", i)
+			}
+			workflow := "name: CI\non: push\njobs:\n  wide:\n    runs-on: ${{ matrix.os }}\n" +
+				"    strategy:\n      matrix:\n        os: [" + strings.Join(values, ", ") + "]\n" +
+				"    steps: [{run: make}]\n"
+			jobs, err := parseGitHubWorkflowJobs([]byte(workflow), "ci", ".github/workflows/ci.yml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := n
+			if n > maxMatrixCombinations {
+				want = 0
+			}
+			if got := len(jobs[0].RunnerMatrix); got != want {
+				t.Errorf("RunnerMatrix lists %d runners, want %d", got, want)
 			}
 		})
 	}

@@ -56,8 +56,10 @@ func TestIssue511_512_JobsAuthorizedRunners(t *testing.T) {
 			name: "github unauthorized", provider: configuration.ProviderGitHub,
 			file: "ISSUE-511/github/violation.workflow.yml", config: runnerRuleConfig(),
 			want: []string{
-				"ISSUE-511 violation.workflow/gpu", "ISSUE-511 violation.workflow/group", "ISSUE-511 violation.workflow/group-labels",
-				"ISSUE-511 violation.workflow/hosted", "ISSUE-511 violation.workflow/matrix", "ISSUE-511 violation.workflow/matrix",
+				"ISSUE-511 violation.workflow/gpu", "ISSUE-511 violation.workflow/gpu-mixed-case",
+				"ISSUE-511 violation.workflow/group", "ISSUE-511 violation.workflow/group-labels",
+				"ISSUE-511 violation.workflow/hosted", "ISSUE-511 violation.workflow/hosted-mixed-case",
+				"ISSUE-511 violation.workflow/matrix", "ISSUE-511 violation.workflow/matrix",
 				"ISSUE-511 violation.workflow/other",
 			},
 		},
