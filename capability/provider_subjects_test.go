@@ -102,6 +102,14 @@ func TestGithubExpressionRefs(t *testing.T) {
 			},
 			want: []string{"github.token", "secrets.DEPLOY_KEY"},
 		},
+		"a workflow-level env secret counts for every job": {
+			job: ir.Job{
+				Variables: map[string]string{"SENTRY_AUTH_TOKEN": "${{ secrets.SENTRY_AUTH_TOKEN }}"},
+				EnvValues: []string{"${{ secrets.SENTRY_AUTH_TOKEN }}"},
+				Scripts:   []string{"npm run lint"},
+			},
+			want: []string{"secrets.SENTRY_AUTH_TOKEN"},
+		},
 		"conditions and registry passwords": {
 			job: ir.Job{
 				If:        "${{ secrets.ENABLED != '' }}",

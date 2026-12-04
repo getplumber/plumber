@@ -78,6 +78,9 @@ func compileRunnerGlobs(patterns []string, fold bool) []runnerGlob {
 // runnerRule is the control's configuration, compiled.
 type runnerRule struct {
 	capabilities []string // nil: every job
+	// authorize: authorizedRunners is configured, so a runner must satisfy one of entries,
+	// even when no entry survived compiling (then nothing is authorized).
+	authorize    bool
 	entries      []runnerEntry
 	forbidden    []runnerGlob
 	forbidHosted bool
@@ -97,13 +100,26 @@ func compileRunnerRule(c *configuration.AuthorizedRunnersControlConfig, fold boo
 		capabilities: c.ScopeCapabilities(),
 		forbidden:    compileRunnerGlobs(c.ForbiddenLabels, fold),
 		forbidHosted: c.ForbidGithubOrGitlabHostedRunners,
+		authorize:    len(c.AuthorizedRunners) > 0,
 	}
 	for _, e := range c.AuthorizedRunners {
 		entry := runnerEntry{labels: compileRunnerGlobs(e.Labels, fold)}
+		// An entry with a pattern that does not compile is dropped whole: with the pattern
+		// skipped it would ask for less than written, and a group-only entry would ask for
+		// nothing and authorize every runner. Configuration load refuses such a pattern
+		// already; this keeps the matcher safe on its own.
+		if len(entry.labels) != len(e.Labels) {
+			continue
+		}
 		if e.Group != "" {
-			if g := compileRunnerGlobs([]string{e.Group}, fold); len(g) == 1 {
-				entry.group = &g[0]
+			g := compileRunnerGlobs([]string{e.Group}, fold)
+			if len(g) != 1 {
+				continue
 			}
+			entry.group = &g[0]
+		}
+		if len(entry.labels) == 0 && entry.group == nil {
+			continue
 		}
 		r.entries = append(r.entries, entry)
 	}
@@ -279,7 +295,7 @@ func (j runnerJudge) verdict(a runnerAsk) (status, reason string) {
 			}
 		}
 	}
-	if len(j.rule.entries) > 0 {
+	if j.rule.authorize {
 		possible := false
 		for _, e := range j.rule.entries {
 			switch j.satisfies(e, a) {

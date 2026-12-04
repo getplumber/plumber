@@ -36,6 +36,10 @@ func TestAuthorizedRunnersControlConfig_Validate(t *testing.T) {
 			config: AuthorizedRunnersControlConfig{AuthorizedRunners: []AuthorizedRunner{{Labels: []string{"corp["}}}},
 			want:   `pattern "corp[" is not a valid glob`,
 		},
+		"invalid group glob": {
+			config: AuthorizedRunnersControlConfig{AuthorizedRunners: []AuthorizedRunner{{Labels: []string{"linux"}}, {Group: "corp["}}},
+			want:   `authorizedRunners[1]: pattern "corp[" is not a valid glob`,
+		},
 		"invalid forbidden glob": {
 			config: AuthorizedRunnersControlConfig{ForbiddenLabels: []string{`gpu\`}},
 			want:   "forbiddenLabels: pattern",

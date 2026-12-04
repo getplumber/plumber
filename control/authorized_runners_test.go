@@ -138,6 +138,20 @@ func TestRunnerJudgeVerdict(t *testing.T) {
 			judge: runnerJudge{rule: corpGroup, provider: configuration.ProviderGitHub},
 			ask:   ghGroup("Corp-Runners"),
 		},
+		"a group that does not compile authorizes nothing": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners: []configuration.AuthorizedRunner{{Group: "corp["}},
+			}), provider: configuration.ProviderGitHub},
+			ask:  ghGroup("corp-a"),
+			want: want{runnerUnauthorized, "which satisfies no authorized runner"},
+		},
+		"a label that does not compile drops its entry": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"linux", "corp["}}},
+			}), provider: configuration.ProviderGitHub},
+			ask:  ghLabels("linux"),
+			want: want{runnerUnauthorized, "which satisfies no authorized runner"},
+		},
 		"gitlab variable tag could be hosted": {
 			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitLab, gitlabSaaS: true},
 			ask:   glTags("$RUNNER"),

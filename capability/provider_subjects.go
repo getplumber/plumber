@@ -92,6 +92,11 @@ func githubPermissions(p any) []string {
 // workflow. `secrets: inherit` hands every secret over, so it reads as the bare `secrets`.
 // `secrets.GITHUB_TOKEN` is not a subject: it is the automatic token every job holds
 // whatever its YAML says, so it never tells what a job does.
+//
+// A workflow-level `env:` value is read for every job on purpose, unlike a workflow-level
+// permissions block (githubPermissions): the runner puts that secret's value in each job's
+// environment, so every job really holds it, while a permission is only a grant the job may
+// never use.
 func githubExpressionRefs(j ir.Job) []string {
 	seen := map[string]bool{}
 	var out []string
