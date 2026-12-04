@@ -1553,8 +1553,12 @@ func (st *initWizardState) toPlumberConfig() *configuration.PlumberConfig {
 
 		// Provider-independent: mise is a top-level block. It is the
 		// shipped default's, so the wizard and the default cannot drift.
+		// The default ships it disabled; picking package managers turns it
+		// on, and a present block with no `enabled` key is enabled.
 		if compSelected(st, compPackageManagers) {
-			cfg.Mise = embeddedDefault().Mise
+			m := *embeddedDefault().Mise
+			m.Enabled = nil
+			cfg.Mise = &m
 		}
 
 		// GitHub-only composition checks.

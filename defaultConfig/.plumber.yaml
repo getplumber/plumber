@@ -1414,9 +1414,10 @@ github:
 # ============================================================================
 # Top level, like gitlab and github: mise does not depend on the provider,
 # the same block applies to a GitHub or a GitLab repository. It drives the
-# mise-en-place control. Remove the block, or set
-# `enabled: false`, and nothing is scanned or reported. A check whose
-# block (lockfile, versions, sources, tasks) is absent does not run.
+# mise-en-place control. Ships disabled: set `enabled: true` to run the
+# lockfile and versions checks below. While it is disabled, nothing is
+# scanned or reported. A check whose block (lockfile, versions, sources,
+# tasks) is absent does not run.
 #
 # The files are read from the local checkout. A run without one (a remote
 # --project run) reports the control as not evaluated.
@@ -1424,8 +1425,8 @@ github:
 # Best practice: commit mise.lock with a checksum for every download, and
 # install with `mise install --locked` in CI.
 mise:
-  # Set to false to disable every mise check
-  enabled: true
+  # Set to true to enable the mise checks
+  enabled: false
   # Set to true to report a repository that commits no mise config
   # (ISSUE-1010). A .tool-versions file alone does not count.
   required: false
