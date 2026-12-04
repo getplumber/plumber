@@ -1044,7 +1044,7 @@ func TestSnapshotLanesEvaluateMergeSettingsAndSecurityPolicy(t *testing.T) {
 	// read as the labels GitLab shows ("merge" -> Merge commit, "ff" ->
 	// Fast-forward merge) since the 2026-09-22 issues-page review, message
 	// rule 5: no API enum value reaches a reader.
-	const wantClause = `Merge method is "Merge commit" (expected "Fast-forward merge")`
+	const wantClause = `Merge method: "Merge commit" (expected "Fast-forward merge")`
 	for _, f := range result.Findings {
 		if f.Code == "ISSUE-506" && !strings.Contains(f.Message, wantClause) {
 			t.Errorf("ISSUE-506 does not report the served merge method (%q): %q", wantClause, f.Message)

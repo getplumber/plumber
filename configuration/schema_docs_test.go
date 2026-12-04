@@ -21,23 +21,26 @@ func collectPaths(prefix string, fields []SchemaField, out map[string]bool) {
 }
 
 // descriptionMayBeEmpty is the CLOSED list of fields allowed to carry no
-// Description: the eight mergeRequestSettingsMustBeCompliant expectations
-// Thomas's 2026-09-22 issues-page review (finding B2) read as noise that
-// says nothing the field name does not, so they were deleted rather than
-// rewritten. The control's own `enabled` keeps its description like every
-// other toggle, and a field added to this control after these (the
-// two merge gates already did) must come with one: this is a list, not a prefix. The doc entry itself is still
-// required either way, so parity in the other direction (an entry for
-// every reflected field) is untouched.
+// Description: the ten mergeRequestSettingsMustBeCompliant expectations.
+// Each stands for one setting of GitLab's Merge requests settings page, and a
+// description would only repeat that setting's own label (review ruling of
+// 2026-09-22, finding B2, for the first eight; extended on 2026-12-04 to the
+// two merge checks, so every surface that lists the ten shows them the same
+// way). The control's own `enabled` keeps its description like every other
+// toggle. This is a list, not a prefix: a field added to this control later
+// must be added here on purpose or come with a description. The doc entry
+// itself is still required either way.
 var descriptionMayBeEmpty = map[string]bool{
 	"mergeRequestSettingsMustBeCompliant.mergeMethod":                     true,
-	"mergeRequestSettingsMustBeCompliant.squashOption":                    true,
 	"mergeRequestSettingsMustBeCompliant.mergePipelinesEnabled":           true,
 	"mergeRequestSettingsMustBeCompliant.mergeTrainsEnabled":              true,
-	"mergeRequestSettingsMustBeCompliant.allowMergeOnSkippedPipeline":     true,
 	"mergeRequestSettingsMustBeCompliant.resolveOutdatedDiffDiscussions":  true,
 	"mergeRequestSettingsMustBeCompliant.printingMergeRequestLinkEnabled": true,
 	"mergeRequestSettingsMustBeCompliant.removeSourceBranchAfterMerge":    true,
+	"mergeRequestSettingsMustBeCompliant.squashOption":                    true,
+	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed":            true,
+	"mergeRequestSettingsMustBeCompliant.allowMergeOnSkippedPipeline":     true,
+	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved":        true,
 }
 
 // The reflected structure and the authored prose are welded together: a
@@ -56,6 +59,9 @@ func TestFieldDocsParity(t *testing.T) {
 			continue
 		}
 		if descriptionMayBeEmpty[path] {
+			if strings.TrimSpace(doc.Description) != "" {
+				t.Errorf("field %s is listed as description-free and carries one: the ten merge request settings read the same everywhere", path)
+			}
 			continue
 		}
 		if strings.TrimSpace(doc.Description) == "" {

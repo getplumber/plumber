@@ -1103,7 +1103,7 @@
       "providers": [
         "gitlab"
       ],
-      "description": "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
+      "description": "Verifies that the project's merge request settings, named as on GitLab's Merge requests settings page (merge method, merged results pipelines, merge trains, outdated diff threads, the merge request link on push, the \"Delete source branch\" default, squash commits when merging, and the pipeline, skipped pipeline and thread merge checks), match the configured policy.",
       "requiresConfig": true,
       "configSchema": {
         "control": "mergeRequestSettingsMustBeCompliant",
@@ -1123,20 +1123,8 @@
             "nullable": true,
             "enum": [
               "merge",
-              "ff",
-              "rebase_merge"
-            ]
-          },
-          {
-            "name": "squashOption",
-            "type": "string",
-            "optional": true,
-            "nullable": true,
-            "enum": [
-              "never",
-              "always",
-              "default_on",
-              "default_off"
+              "rebase_merge",
+              "ff"
             ]
           },
           {
@@ -1152,12 +1140,6 @@
             "optional": true,
             "nullable": true,
             "tier": "premium"
-          },
-          {
-            "name": "allowMergeOnSkippedPipeline",
-            "type": "bool",
-            "optional": true,
-            "nullable": true
           },
           {
             "name": "resolveOutdatedDiffDiscussions",
@@ -1178,18 +1160,34 @@
             "nullable": true
           },
           {
+            "name": "squashOption",
+            "type": "string",
+            "optional": true,
+            "nullable": true,
+            "enum": [
+              "never",
+              "default_off",
+              "default_on",
+              "always"
+            ]
+          },
+          {
             "name": "pipelinesMustSucceed",
             "type": "bool",
             "optional": true,
-            "nullable": true,
-            "description": "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked."
+            "nullable": true
+          },
+          {
+            "name": "allowMergeOnSkippedPipeline",
+            "type": "bool",
+            "optional": true,
+            "nullable": true
           },
           {
             "name": "allThreadsMustBeResolved",
             "type": "bool",
             "optional": true,
-            "nullable": true,
-            "description": "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked."
+            "nullable": true
           }
         ]
       },
@@ -3269,8 +3267,8 @@
       "code": "ISSUE-506",
       "severity": "medium",
       "title": "MR settings are not compliant",
-      "description": "The project's merge-request/merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates, and related options) do not match the configured expectations, so merges can happen in a way the policy does not allow.",
-      "remediation": "Align the project's merge-request settings in Settings \u003e Merge requests with your policy: set the required merge method and squash option, toggle the merge-train, skipped-pipeline, discussion-resolution and source-branch-removal options, and set the \"Pipelines must succeed\" and \"All threads must be resolved\" merge checks to the expected values.",
+      "description": "The project's merge request settings, named as on GitLab's Merge requests settings page (merge method, merged results pipelines, merge trains, outdated diff threads, the merge request link on push, the Delete source branch default, squash commits when merging, and the pipeline, skipped pipeline and thread merge checks), do not match the configured expectations, so merges can happen in a way the policy does not allow.",
+      "remediation": "Align the project's merge-request settings in Settings \u003e Merge requests with your policy: set the Merge method, the merge options (Enable merged results pipelines, Enable merge trains, the outdated diff threads and merge request link options, the Delete source branch default), Squash commits when merging, and the merge checks (Pipelines must succeed, Skipped pipelines are considered successful, All threads must be resolved) to the expected values.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-506",
       "controlName": "mergeRequestSettingsMustBeCompliant"
     },

@@ -162,7 +162,7 @@ var controlsMeta = map[string]ControlMeta{
 		DisplayName:    "MR settings must be compliant",
 		Category:       CategoryAccessAndAuthorization,
 		ID:             "CTRL-506",
-		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
+		Description:    "Verifies that the project's merge request settings, named as on GitLab's Merge requests settings page (merge method, merged results pipelines, merge trains, outdated diff threads, the merge request link on push, the \"Delete source branch\" default, squash commits when merging, and the pipeline, skipped pipeline and thread merge checks), match the configured policy.",
 		RequiresConfig: true,
 	},
 	"numberOfProjectMembersMustRespectQuota": {

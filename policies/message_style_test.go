@@ -271,27 +271,26 @@ var messageBranches = []messageBranch{
 	{"ISSUE-505", "reason merge access level", "Merge access level", ""},
 	{"ISSUE-505", "reason push access level", "Push access level", ""},
 	{"ISSUE-506", "merge method label Merge commit", `"Merge commit"`, ""},
+	{"ISSUE-506", "merge method label Merge commit with semi-linear history", `"Merge commit with semi-linear history"`, ""},
 	{"ISSUE-506", "merge method label Fast-forward merge", `"Fast-forward merge"`, ""},
-	{"ISSUE-506", "merge method label Rebase and merge", `"Rebase and merge"`, ""},
-	{"ISSUE-506", "squash label Never", `"Never"`, ""},
-	{"ISSUE-506", "squash label Always", `"Always"`, ""},
-	{"ISSUE-506", "squash label Allow, on by default", `"Allow, on by default"`, ""},
-	{"ISSUE-506", "squash label Allow, off by default", `"Allow, off by default"`, ""},
+	{"ISSUE-506", "squash label Do not allow", `"Do not allow"`, ""},
+	{"ISSUE-506", "squash label Allow", `"Allow"`, ""},
+	{"ISSUE-506", "squash label Encourage", `"Encourage"`, ""},
+	{"ISSUE-506", "squash label Require", `"Require"`, ""},
 	{"ISSUE-506", "boolean rendered enabled", "(expected enabled)", ""},
 	// One entry per setting ISSUE-506 can name, so the corpus has to render
-	// every subject. Four of these reached no fixture until this round; the
-	// keys are held against the rule's own _labels map by
+	// every label. The keys are held against the rule's own _labels map by
 	// TestIssue506LabelsMatchTheManifest, so a setting added later cannot slip past.
-	{"ISSUE-506", "subject mergeMethod", "Merge method is", ""},
-	{"ISSUE-506", "subject squashOption", "Squash is", ""},
-	{"ISSUE-506", "subject mergePipelinesEnabled", "Merged results pipelines are", ""},
-	{"ISSUE-506", "subject mergeTrainsEnabled", "Merge trains are", ""},
-	{"ISSUE-506", "subject allowMergeOnSkippedPipeline", "Merging on a skipped pipeline is", ""},
-	{"ISSUE-506", "subject resolveOutdatedDiffDiscussions", "Resolving outdated diff discussions is", ""},
-	{"ISSUE-506", "subject printingMergeRequestLinkEnabled", "Printing the merge request link on push is", ""},
-	{"ISSUE-506", "subject removeSourceBranchAfterMerge", "Removing the source branch after merge is", ""},
-	{"ISSUE-506", "subject pipelinesMustSucceed", "Pipelines must succeed is", ""},
-	{"ISSUE-506", "subject allThreadsMustBeResolved", "All threads must be resolved is", ""},
+	{"ISSUE-506", "label mergeMethod", "Merge method: ", ""},
+	{"ISSUE-506", "label mergePipelinesEnabled", "Enable merged results pipelines: ", ""},
+	{"ISSUE-506", "label mergeTrainsEnabled", "Enable merge trains: ", ""},
+	{"ISSUE-506", "label resolveOutdatedDiffDiscussions", "Automatically resolve merge request diff threads when they become outdated: ", ""},
+	{"ISSUE-506", "label printingMergeRequestLinkEnabled", "Show link to create or view a merge request when pushing from the command line: ", ""},
+	{"ISSUE-506", "label removeSourceBranchAfterMerge", "Enable \"Delete source branch\" option by default: ", ""},
+	{"ISSUE-506", "label squashOption", "Squash commits when merging: ", ""},
+	{"ISSUE-506", "label pipelinesMustSucceed", "Pipelines must succeed: ", ""},
+	{"ISSUE-506", "label allowMergeOnSkippedPipeline", "Skipped pipelines are considered successful: ", ""},
+	{"ISSUE-506", "label allThreadsMustBeResolved", "All threads must be resolved: ", ""},
 	{"ISSUE-510", "nothing protected", "` is not protected.", ""},
 	{"ISSUE-510", "partly protected", "` is not fully protected, ", ""},
 	{"ISSUE-510", "clause update", "tag updates are not blocked", ""},
@@ -319,22 +318,41 @@ type messageBranch struct {
 func (b messageBranch) key() string { return b.code + " " + b.what }
 
 // issue506SubjectLabels is the authored expectation of the ten settings
-// ISSUE-506 can name, as the message renders each one. It is checked against
-// the rule's own _labels map (TestIssue506LabelsMatchTheManifest) so a setting
-// added to the Rego later shows up here, and every entry is required to be
-// rendered by the corpus through the manifest above, so adding one without a
-// fixture fails rather than shipping unverified prose.
+// ISSUE-506 can name, as the message renders each one: the setting named the
+// way GitLab's Merge requests settings page names it (the label opening each
+// clause, before the colon). It is checked against the rule's own _labels map
+// (TestIssue506LabelsMatchTheManifest) so a setting added to the Rego later
+// shows up here, and every entry is required to be rendered by the corpus
+// through the manifest above, so adding one without a fixture fails rather
+// than shipping unverified prose.
 var issue506SubjectLabels = map[string]string{
-	"mergeMethod":                     "Merge method is",
-	"squashOption":                    "Squash is",
-	"mergePipelinesEnabled":           "Merged results pipelines are",
-	"mergeTrainsEnabled":              "Merge trains are",
-	"allowMergeOnSkippedPipeline":     "Merging on a skipped pipeline is",
-	"resolveOutdatedDiffDiscussions":  "Resolving outdated diff discussions is",
-	"printingMergeRequestLinkEnabled": "Printing the merge request link on push is",
-	"removeSourceBranchAfterMerge":    "Removing the source branch after merge is",
-	"pipelinesMustSucceed":            "Pipelines must succeed is",
-	"allThreadsMustBeResolved":        "All threads must be resolved is",
+	"mergeMethod":                     "Merge method",
+	"mergePipelinesEnabled":           "Enable merged results pipelines",
+	"mergeTrainsEnabled":              "Enable merge trains",
+	"resolveOutdatedDiffDiscussions":  "Automatically resolve merge request diff threads when they become outdated",
+	"printingMergeRequestLinkEnabled": "Show link to create or view a merge request when pushing from the command line",
+	"removeSourceBranchAfterMerge":    `Enable "Delete source branch" option by default`,
+	"squashOption":                    "Squash commits when merging",
+	"pipelinesMustSucceed":            "Pipelines must succeed",
+	"allowMergeOnSkippedPipeline":     "Skipped pipelines are considered successful",
+	"allThreadsMustBeResolved":        "All threads must be resolved",
+}
+
+// issue506PageOrder is GitLab's order of the same ten settings on its Merge
+// requests settings page. The rule declares it once (_setting_order) and
+// derives the clauses and deviatingSettings from it; TestIssue506OrderMatchesTheRule
+// holds the two copies together.
+var issue506PageOrder = []string{
+	"mergeMethod",
+	"mergePipelinesEnabled",
+	"mergeTrainsEnabled",
+	"resolveOutdatedDiffDiscussions",
+	"printingMergeRequestLinkEnabled",
+	"removeSourceBranchAfterMerge",
+	"squashOption",
+	"pipelinesMustSucceed",
+	"allowMergeOnSkippedPipeline",
+	"allThreadsMustBeResolved",
 }
 
 // apiOnlyTokens are the raw wire values rule 5 keeps out of user-facing prose.
@@ -377,16 +395,16 @@ var enumClauseAllowlists = []enumClause{
 	{
 		code:    "ISSUE-506",
 		what:    "merge method",
-		anchor:  "Merge method is ",
-		pattern: regexp.MustCompile(`Merge method is "([^"]*)" \(expected "([^"]*)"\)`),
-		allowed: []string{"Merge commit", "Fast-forward merge", "Rebase and merge"},
+		anchor:  "Merge method: ",
+		pattern: regexp.MustCompile(`Merge method: "([^"]*)" \(expected "([^"]*)"\)`),
+		allowed: []string{"Merge commit", "Merge commit with semi-linear history", "Fast-forward merge"},
 	},
 	{
 		code:    "ISSUE-506",
 		what:    "squash option",
-		anchor:  "Squash is ",
-		pattern: regexp.MustCompile(`Squash is "([^"]*)" \(expected "([^"]*)"\)`),
-		allowed: []string{"Never", "Always", "Allow, on by default", "Allow, off by default"},
+		anchor:  "Squash commits when merging: ",
+		pattern: regexp.MustCompile(`Squash commits when merging: "([^"]*)" \(expected "([^"]*)"\)`),
+		allowed: []string{"Do not allow", "Allow", "Encourage", "Require"},
 	},
 	{
 		code:    "ISSUE-503",
@@ -422,17 +440,27 @@ var guidanceMarkers = []string{
 	"restrict ",
 }
 
-// settingNamesWithGuidanceWords are GitLab setting names (lower case, as the
-// ISSUE-506 labels render them) that contain a guidance marker by their own
-// wording. They are removed before rule 4 reads the message.
+// settingNamesWithGuidanceWords are the GitLab setting names ISSUE-506 renders
+// as the label of a clause (as the clause opens, lower case, with its colon)
+// that contain a guidance marker by their own wording: GitLab calls the merge
+// checks "Pipelines must succeed" and "All threads must be resolved", and the
+// merge options "Enable merged results pipelines", "Enable merge trains" and
+// "Enable "Delete source branch" option by default". The subject is GitLab's
+// own setting name, quoted verbatim from its page, not an order given to the
+// reader, so these are removed before rule 4 reads the message. They are
+// compared against the message template, in which a double-quoted span is
+// blanked, hence the last entry's shape.
 var settingNamesWithGuidanceWords = []string{
-	"pipelines must succeed is",
-	"all threads must be resolved is",
+	"pipelines must succeed:",
+	"all threads must be resolved:",
+	"enable merged results pipelines:",
+	"enable merge trains:",
+	`enable "_" option by default:`,
 }
 
 // settingNameExemptCode is the only code whose messages render those names as
 // the subject of a clause. The exemption is keyed to it so another code saying
-// "all threads must be resolved is required" still fails rule 4.
+// "all threads must be resolved: required" still fails rule 4.
 const settingNameExemptCode = "ISSUE-506"
 
 // typographicGlyphs are the code points the repo bans everywhere (em dash, en
@@ -916,7 +944,7 @@ func TestMessageStyleChecker(t *testing.T) {
 		{
 			name:     "a raw enum value is rule 5",
 			code:     "ISSUE-506",
-			message:  "Merge request settings do not match the policy: merge method is merge (expected ff).",
+			message:  "Merge request settings do not match the policy: Merge method: merge (expected ff).",
 			wantRule: "rule 5",
 		},
 		{
@@ -934,7 +962,7 @@ func TestMessageStyleChecker(t *testing.T) {
 		{
 			name:    "the ISSUE-506 labels we chose pass on both sides",
 			code:    "ISSUE-506",
-			message: `Merge request settings do not match the policy: Merge method is "Merge commit" (expected "Fast-forward merge"), Squash is "Allow, off by default" (expected "Never"), Merge trains are disabled (expected enabled).`,
+			message: `Merge request settings do not match the policy: Merge method: "Merge commit" (expected "Fast-forward merge"), Enable merge trains: disabled (expected enabled), Squash commits when merging: "Allow" (expected "Do not allow").`,
 		},
 		{
 			name: "a merge method GitLab adds later is caught on the actual side",
@@ -942,19 +970,19 @@ func TestMessageStyleChecker(t *testing.T) {
 			// The value the API serves is never seen by config validation, and
 			// the rule renders an unmapped token verbatim. No denylist entry
 			// matches "semi_linear": the allowlist is what catches it.
-			message:  `Merge request settings do not match the policy: Merge method is "semi_linear" (expected "Fast-forward merge").`,
+			message:  `Merge request settings do not match the policy: Merge method: "semi_linear" (expected "Fast-forward merge").`,
 			wantRule: "rule 5",
 		},
 		{
 			name:     "an unmapped squash option is caught on the expected side too",
 			code:     "ISSUE-506",
-			message:  `Merge request settings do not match the policy: Squash is "Never" (expected "default_off").`,
+			message:  `Merge request settings do not match the policy: Squash commits when merging: "Do not allow" (expected "default_off").`,
 			wantRule: "rule 5",
 		},
 		{
 			name:     "a clause that stops rendering in the checkable shape is caught",
 			code:     "ISSUE-506",
-			message:  `Merge request settings do not match the policy: Merge method is Merge commit, wanted Fast-forward merge.`,
+			message:  `Merge request settings do not match the policy: Merge method: Merge commit, wanted Fast-forward merge.`,
 			wantRule: "rule 5",
 		},
 		{
@@ -1010,7 +1038,7 @@ func TestMessageStyleChecker(t *testing.T) {
 		{
 			name:    "a machine-contract array is left alone",
 			code:    "ISSUE-506",
-			message: `Merge request settings do not match the policy: Merge method is "Merge commit" (expected "Fast-forward merge").`,
+			message: `Merge request settings do not match the policy: Merge method: "Merge commit" (expected "Fast-forward merge").`,
 			// Config key names, not prose: they must not be asked for a capital.
 			arrays: map[string][]string{
 				"deviatingSettings": {"mergeMethod", "mergeTrainsEnabled"},
@@ -1035,12 +1063,12 @@ func TestMessageStyleChecker(t *testing.T) {
 		{
 			name:    "ISSUE-506 may name the merge check whose own wording holds a guidance marker",
 			code:    "ISSUE-506",
-			message: "Merge request settings do not match the policy: Pipelines must succeed is disabled (expected enabled), All threads must be resolved is disabled (expected enabled).",
+			message: `Merge request settings do not match the policy: Enable merge trains: disabled (expected enabled), Enable "Delete source branch" option by default: enabled (expected disabled), Pipelines must succeed: disabled (expected enabled), All threads must be resolved: disabled (expected enabled).`,
 		},
 		{
 			name:     "another code saying the same words is still caught by rule 4",
 			code:     "ISSUE-505",
-			message:  "Branch `main` has non-compliant protection settings: All threads must be resolved is required.",
+			message:  "Branch `main` has non-compliant protection settings: All threads must be resolved: required.",
 			values:   map[string]string{"branchName": "main"},
 			wantRule: "rule 4",
 		},
@@ -1117,7 +1145,8 @@ func TestIssue506LabelsMatchTheManifest(t *testing.T) {
 }
 
 // regoStringMapEntries pulls the `"key": "value",` pairs out of a top-level
-// Rego string map. Deliberately textual: loading and evaluating the module to
+// Rego string map (a value is a double-quoted string or a backquoted raw
+// string, the latter for a label that itself holds double quotes). Deliberately textual: loading and evaluating the module to
 // read one constant would make the test depend on the evaluator it is meant to
 // check the source of. Mirrors extractRegoUnsafePatterns in rules_test.go.
 func regoStringMapEntries(t *testing.T, source, name string) map[string]string {
@@ -1131,11 +1160,39 @@ func regoStringMapEntries(t *testing.T, source, name string) map[string]string {
 		t.Fatalf("%s: no closing brace found", name)
 	}
 	out := map[string]string{}
-	entry := regexp.MustCompile(`"([^"]+)":\s*"([^"]*)"`)
+	entry := regexp.MustCompile("\"([^\"]+)\":\\s*(?:\"([^\"]*)\"|`([^`]*)`)")
 	for _, m := range entry.FindAllStringSubmatch(source[start:start+end], -1) {
-		out[m[1]] = m[2]
+		out[m[1]] = m[2] + m[3]
 	}
 	return out
+}
+
+// TestIssue506OrderMatchesTheRule holds the rule's one ordered array of the ten
+// settings (_setting_order, from which both the clauses and deviatingSettings
+// derive) to GitLab's page order declared here. The rules_test.go case that
+// deviates on all ten pins the rendered result; this one pins the source, so a
+// reordering or a setting added to the array fails with the offending key.
+func TestIssue506OrderMatchesTheRule(t *testing.T) {
+	source, err := policies.FS.ReadFile("mr_settings_compliant.rego")
+	if err != nil {
+		t.Fatalf("read the rule: %v", err)
+	}
+	text := string(source)
+	start := strings.Index(text, "_setting_order := [")
+	if start < 0 {
+		t.Fatal("_setting_order not found: the array moved or changed shape, and this test is now asserting nothing")
+	}
+	end := strings.Index(text[start:], "\n]")
+	if end < 0 {
+		t.Fatal("_setting_order: no closing bracket found")
+	}
+	var got []string
+	for _, m := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(text[start:start+end], -1) {
+		got = append(got, m[1])
+	}
+	if !slices.Equal(got, issue506PageOrder) {
+		t.Errorf("_setting_order = %v, want GitLab's page order %v", got, issue506PageOrder)
+	}
 }
 
 // TestMessageStyleScopeIsComplete pins that the lint covers every issue code

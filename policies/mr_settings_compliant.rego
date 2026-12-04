@@ -31,26 +31,45 @@ package mr_settings_compliant
 
 import rego.v1
 
-# The settings the control can check, mapping each key to the subject of its
-# clause in the finding message: the setting named the way GitLab's own merge
-# request settings page names it, with the verb that agrees with it. Listed
-# once so the deviation set and the message cannot drift apart.
+# The settings the control can check, in the order of GitLab's own Merge
+# requests settings page (Settings > Merge requests): Merge method, then the
+# Merge options, then Squash commits when merging, then the Merge checks. The
+# finding's clauses and its deviatingSettings array both derive from this one
+# array, so they cannot drift apart. A setting named outside it is never
+# dropped: it follows the ten, in sorted order (_all_names).
+_setting_order := [
+	"mergeMethod",
+	"mergePipelinesEnabled",
+	"mergeTrainsEnabled",
+	"resolveOutdatedDiffDiscussions",
+	"printingMergeRequestLinkEnabled",
+	"removeSourceBranchAfterMerge",
+	"squashOption",
+	"pipelinesMustSucceed",
+	"allowMergeOnSkippedPipeline",
+	"allThreadsMustBeResolved",
+]
+
+# The label opening each clause of the finding message: the setting named
+# exactly as GitLab's own Merge requests settings page names it. One entry per
+# element of _setting_order. A key with no entry here renders as its own name.
 _labels := {
-	"mergeMethod": "Merge method is",
-	"squashOption": "Squash is",
-	"mergePipelinesEnabled": "Merged results pipelines are",
-	"mergeTrainsEnabled": "Merge trains are",
-	"allowMergeOnSkippedPipeline": "Merging on a skipped pipeline is",
-	"resolveOutdatedDiffDiscussions": "Resolving outdated diff discussions is",
-	"printingMergeRequestLinkEnabled": "Printing the merge request link on push is",
-	"removeSourceBranchAfterMerge": "Removing the source branch after merge is",
-	"pipelinesMustSucceed": "Pipelines must succeed is",
-	"allThreadsMustBeResolved": "All threads must be resolved is",
+	"mergeMethod": "Merge method",
+	"mergePipelinesEnabled": "Enable merged results pipelines",
+	"mergeTrainsEnabled": "Enable merge trains",
+	"resolveOutdatedDiffDiscussions": "Automatically resolve merge request diff threads when they become outdated",
+	"printingMergeRequestLinkEnabled": "Show link to create or view a merge request when pushing from the command line",
+	"removeSourceBranchAfterMerge": `Enable "Delete source branch" option by default`,
+	"squashOption": "Squash commits when merging",
+	"pipelinesMustSucceed": "Pipelines must succeed",
+	"allowMergeOnSkippedPipeline": "Skipped pipelines are considered successful",
+	"allThreadsMustBeResolved": "All threads must be resolved",
 }
 
 # The two enum settings travel as GitLab API tokens, meaningless to a reader
 # of the issues page, which shows this message verbatim. Each value is
-# rendered as the label GitLab itself shows for it.
+# rendered as the option name GitLab itself shows for it on its Merge requests
+# settings page.
 #
 # The maps cover every token GitLab defines today. Config validation rejects
 # an unknown one on the EXPECTED side at load time; the ACTUAL side comes from
@@ -65,14 +84,14 @@ _labels := {
 _merge_method_labels := {
 	"merge": "Merge commit",
 	"ff": "Fast-forward merge",
-	"rebase_merge": "Rebase and merge",
+	"rebase_merge": "Merge commit with semi-linear history",
 }
 
 _squash_labels := {
-	"never": "Never",
-	"always": "Always",
-	"default_on": "Allow, on by default",
-	"default_off": "Allow, off by default",
+	"never": "Do not allow",
+	"default_off": "Allow",
+	"default_on": "Encourage",
+	"always": "Require",
 }
 
 deny contains finding if {
@@ -93,22 +112,34 @@ deny contains finding if {
 	}
 }
 
-# _deviations returns the sorted list of setting names whose configured
-# expectation does not equal the project's actual value. A setting absent from
-# the config is not checked: its cfg lookup is undefined and the row drops.
-_deviations(settings, cfg) := sort([name |
-	some name, actual in settings
+# _all_names is every setting name the rule can compare, in page order: the ten
+# of _setting_order, then any other name the projection carries, sorted, so a
+# setting this array has not learned yet is still reported and in a stable place.
+_all_names := array.concat(_setting_order, sort([name |
+	some name, _ in input.pipeline.mrSettings
+	not name in _ordered_set
+]))
+
+_ordered_set := {name | some name in _setting_order}
+
+# _deviations returns the list, in page order, of setting names whose
+# configured expectation does not equal the project's actual value. A setting
+# absent from the config is not checked: its cfg lookup is undefined and the
+# row drops (this is also how omitUnreadMergeGates, in control/, removes a gate
+# the snapshot did not carry before this rule runs).
+_deviations(settings, cfg) := [name |
+	some name in _all_names
+	actual := settings[name]
 	expected := cfg[name]
 	expected != actual
-])
+]
 
-# _clause renders one deviation as a human-readable "<subject> <actual>
-# (expected <expected>)" phrase, e.g. `Merge method is "Merge commit"
-# (expected "Fast-forward merge")` or `Merge trains are disabled (expected
-# enabled)`.
+# _clause renders one deviation as a human-readable "<GitLab label>: <actual>
+# (expected <expected>)" phrase, e.g. `Merge method: "Merge commit" (expected
+# "Fast-forward merge")` or `Enable merge trains: disabled (expected enabled)`.
 _clause(name, settings, cfg) := sprintf(
-	"%s %s (expected %s)",
-	[_labels[name], _value_text(name, settings[name]), _value_text(name, cfg[name])],
+	"%s: %s (expected %s)",
+	[object.get(_labels, name, name), _value_text(name, settings[name]), _value_text(name, cfg[name])],
 )
 
 # _value_text renders one setting value as a reader sees it in GitLab: the two

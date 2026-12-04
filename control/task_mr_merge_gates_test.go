@@ -149,7 +149,7 @@ func TestReEvaluateForConfigMergeGatesOnThePlatformPath(t *testing.T) {
 		if n != 1 {
 			t.Fatalf("want one ISSUE-506 finding, got %d", n)
 		}
-		if want := "Pipelines must succeed is disabled (expected enabled)"; !strings.Contains(msg, want) {
+		if want := "Pipelines must succeed: disabled (expected enabled)"; !strings.Contains(msg, want) {
 			t.Fatalf("message %q lacks %q", msg, want)
 		}
 	})

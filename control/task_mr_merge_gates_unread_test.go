@@ -37,7 +37,7 @@ func TestReEvaluateForConfigUnreadGates(t *testing.T) {
 			name:      "both gates read are compared normally",
 			pipelines: boolPtrT(false), threads: boolPtrT(false),
 			cfg:   configuration.MRSettingsControlConfig{PipelinesMustSucceed: boolPtrT(true), AllThreadsMustBeResolved: boolPtrT(true)},
-			wantN: 1, wantDev: []string{"allThreadsMustBeResolved", "pipelinesMustSucceed"},
+			wantN: 1, wantDev: []string{"pipelinesMustSucceed", "allThreadsMustBeResolved"},
 		},
 		{
 			name:      "only one gate carried: a policy expecting only that gate evaluates",
