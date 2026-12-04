@@ -162,14 +162,18 @@ func slimToOverlay(src string) ([]byte, error) {
 }
 
 // pinAbsentMiseChecks returns a copy of a legacy source's mise block with
-// every check block the source leaves out written as `{enabled: false}`.
-// In a full config an absent check block does not run, but the overlay is
-// deep-merged onto the base on resolve, so an absent key would inherit the
-// base's enabled block and turn the check on.
+// every check block the source leaves out written as `{enabled: false}`,
+// and `enabled: true` when it leaves out `enabled` and the base is off.
+// In a full config an absent check block does not run and a present mise
+// block is enabled, but the overlay is deep-merged onto the base on
+// resolve, so an absent key would inherit the base's value.
 func pinAbsentMiseChecks(m map[interface{}]interface{}, base *configuration.MiseConfig) map[interface{}]interface{} {
 	out := make(map[interface{}]interface{})
 	for k, v := range m {
 		out[k] = v
+	}
+	if _, ok := out["enabled"]; !ok && !base.IsEnabled() {
+		out["enabled"] = true
 	}
 	if _, ok := out["lockfile"]; !ok && base.LockfileCheckEnabled() {
 		out["lockfile"] = map[interface{}]interface{}{"enabled": false}

@@ -15,15 +15,19 @@ import (
 
 // shippedForbiddenVersions returns the forbiddenVersions list of
 // plumber:default, so the cases below pin the shipped list: dropping a
-// pattern from defaultConfig/.plumber.yaml fails them.
+// pattern from defaultConfig/.plumber.yaml fails them. mise ships
+// disabled, with the versions block ready for `enabled: true`.
 func shippedForbiddenVersions(t *testing.T) []string {
 	t.Helper()
 	pc, _, _, err := configuration.LoadPlumberConfigFromBytes([]byte("extends: plumber:default\nversion: \"2.0\"\n"), "test")
 	if err != nil {
 		t.Fatalf("load plumber:default: %v", err)
 	}
+	if pc.Mise.IsEnabled() {
+		t.Fatal("plumber:default turns mise on, want it shipped disabled")
+	}
 	if !pc.Mise.VersionsCheckEnabled() {
-		t.Fatal("plumber:default does not turn the mise versions check on")
+		t.Fatal("plumber:default does not ship the mise versions check block")
 	}
 	return pc.Mise.Versions.ForbiddenVersions
 }

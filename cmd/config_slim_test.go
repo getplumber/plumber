@@ -719,8 +719,13 @@ func TestSlimToOverlay_MiseSurvivesResolve(t *testing.T) {
 			wantEnabled: false,
 		},
 		{
-			name:         "an overlay source without mise inherits the base",
-			src:          "extends: plumber:default\nversion: \"2.0\"\n",
+			name:        "an overlay source without mise inherits the disabled base",
+			src:         "extends: plumber:default\nversion: \"2.0\"\n",
+			wantEnabled: false,
+		},
+		{
+			name:         "an overlay source with enabled: true runs the shipped checks",
+			src:          "extends: plumber:default\nversion: \"2.0\"\nmise:\n  enabled: true\n",
 			wantEnabled:  true,
 			wantLockfile: true,
 			wantVersions: true,
