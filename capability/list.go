@@ -109,7 +109,8 @@ func WrapperRoot(conf *configuration.Configuration) string {
 //   - each job's Capabilities, with every field, the provider fields of plumber#680
 //     included: the per-job facts the controls read in their Rego input;
 //   - the pipeline's BillCapabilities, with the bill's fields only (BillFields), which
-//     Bill returns for the bill.
+//     Bill returns for the bill;
+//   - the pipeline's DeclaredCapabilities, the names of the list.
 //
 // A job that matches none is left with none. A later call on the same pipeline (a
 // per-policy evaluation, the bill) does nothing (CapabilitiesAnnotated). A nil pipeline is
@@ -120,7 +121,12 @@ func Annotate(pipe *ir.NormalizedPipeline, conf *configuration.Configuration) {
 	}
 	pipe.CapabilitiesAnnotated = true
 	l := logrus.WithField("context", "capability")
-	decls := Compile(ListFor(conf, l), func(msg string) { l.Warn(msg) })
+	list := ListFor(conf, l)
+	pipe.DeclaredCapabilities = nil
+	for _, d := range list {
+		pipe.DeclaredCapabilities = append(pipe.DeclaredCapabilities, d.Name)
+	}
+	decls := Compile(list, func(msg string) { l.Warn(msg) })
 	root, wrappers := WrapperRoot(conf), map[string][]string{}
 	byJob := map[string][]ir.Capability{}
 	for _, m := range recognize(pipe, root, decls, wrappers) {

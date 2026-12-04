@@ -18,7 +18,7 @@ func githubPipe() *ir.NormalizedPipeline {
 }
 
 // Annotate sets each job's capabilities from the run's list, every field included, records
-// the bill's entries (bill fields only), and runs once per pipeline.
+// the bill's entries (bill fields only) and the list's names, and runs once per pipeline.
 func TestAnnotate(t *testing.T) {
 	pipe := githubPipe()
 	Annotate(pipe, &configuration.Configuration{})
@@ -26,12 +26,14 @@ func TestAnnotate(t *testing.T) {
 	type want struct {
 		deploy, build []ir.Capability
 		bill          []ir.JobCapability
+		declared      []string
 	}
 	w := want{
-		deploy: []ir.Capability{{Name: "secret_detection", Tool: "gitleaks", Evidence: EvidenceCommands}, {Name: "secrets_access", Tool: "oidc", Evidence: EvidenceGithubPermissions}},
-		bill:   []ir.JobCapability{{Job: "ci/deploy", Capability: ir.Capability{Name: "secret_detection", Tool: "gitleaks", Evidence: EvidenceCommands}}},
+		deploy:   []ir.Capability{{Name: "secret_detection", Tool: "gitleaks", Evidence: EvidenceCommands}, {Name: "secrets_access", Tool: "oidc", Evidence: EvidenceGithubPermissions}},
+		bill:     []ir.JobCapability{{Job: "ci/deploy", Capability: ir.Capability{Name: "secret_detection", Tool: "gitleaks", Evidence: EvidenceCommands}}},
+		declared: []string{"secret_detection", "secrets_access"},
 	}
-	if got := (want{pipe.Jobs[0].Capabilities, pipe.Jobs[1].Capabilities, pipe.BillCapabilities}); !reflect.DeepEqual(got, w) {
+	if got := (want{pipe.Jobs[0].Capabilities, pipe.Jobs[1].Capabilities, pipe.BillCapabilities, pipe.DeclaredCapabilities}); !reflect.DeepEqual(got, w) {
 		t.Fatalf("got %+v, want %+v", got, w)
 	}
 

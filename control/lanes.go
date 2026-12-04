@@ -1,6 +1,7 @@
 package control
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/getplumber/plumber/configuration"
@@ -132,6 +133,13 @@ const (
 	// unchecked (I5). Real deviations of the settings that were read are
 	// still reported. It clears when the snapshot refreshes.
 	ReasonSnapshotLacksMergeGates = "snapshot_lacks_merge_gates"
+
+	// ReasonCapabilityUndeclared marks jobsMustRunOnAuthorizedRunners when
+	// its appliesTo names a capability the run's effective capability list
+	// does not declare (a typo, or a platform list without the built-in
+	// secrets_access): no job can carry it, so the control would pass every
+	// job without checking one.
+	ReasonCapabilityUndeclared = "capability_undeclared"
 )
 
 // controlsRequiringIncludeAttribution lists the GitLab controls whose
@@ -445,7 +453,32 @@ func MarkUnconfiguredControls(result *AnalysisResult, entries []ControlEntry, pc
 			result.MarkNotEvaluable(e.ControlName, ReasonConfigRequired)
 		}
 	}
+	markUndeclaredRunnerScope(result, pc, provider)
 	result.DropNotEvaluableFindings()
+}
+
+// markUndeclaredRunnerScope marks jobsMustRunOnAuthorizedRunners not evaluable
+// (ReasonCapabilityUndeclared) when its appliesTo names a capability the
+// run's effective list does not declare: it never passes a job it did not
+// check. Nothing is marked before the pipeline's capabilities were recognized.
+func markUndeclaredRunnerScope(result *AnalysisResult, pc *configuration.PlumberConfig, provider string) {
+	c := pc.ControlsFor(provider).JobsMustRunOnAuthorizedRunners
+	if !c.IsEnabled() {
+		return
+	}
+	pipe := result.Pipeline
+	if pipe == nil {
+		pipe = result.GitHubPipeline
+	}
+	if pipe == nil || !pipe.CapabilitiesAnnotated {
+		return
+	}
+	for _, name := range c.ScopeCapabilities() {
+		if !slices.Contains(pipe.DeclaredCapabilities, name) {
+			result.MarkNotEvaluable(controlAuthorizedRunners, ReasonCapabilityUndeclared)
+			return
+		}
+	}
 }
 
 // upstreamProbesFailed reports whether this run failed to complete a

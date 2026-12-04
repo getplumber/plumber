@@ -828,6 +828,7 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 		job.Tags = tags
 	}
 	job.Keywords = jobKeywords(rawJob)
+	job.RunnerMatrix = runnerMatrix(job.Tags, parsed.Parallel)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}

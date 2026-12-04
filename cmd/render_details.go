@@ -1106,6 +1106,8 @@ func buildGitHubControlStats(controlName string, stats *control.GitHubAnalysisSt
 			})
 		}
 		return lines
+	case "jobsMustRunOnAuthorizedRunners":
+		return runnerRuleStats(findings)
 	}
 	return nil
 }
@@ -1496,6 +1498,8 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 		return []statLine{
 			{Label: "Security Policy Not Linked", Value: fmt.Sprintf("%d", findingsCount)},
 		}
+	case "jobsMustRunOnAuthorizedRunners":
+		return runnerRuleStats(findings)
 	}
 	return nil
 }
@@ -1954,5 +1958,23 @@ func packageManagersStatLines(configs, tools, issues int) []statLine {
 		{Label: "mise Configs Checked", Value: fmt.Sprintf("%d", configs)},
 		{Label: "mise Tools Checked", Value: fmt.Sprintf("%d", tools)},
 		{Label: "Issues Found", Value: fmt.Sprintf("%d", issues)},
+	}
+}
+
+// runnerRuleStats renders jobsMustRunOnAuthorizedRunners' stat lines: the
+// runners refused (ISSUE-511) and the ones an expression decides (ISSUE-512).
+func runnerRuleStats(findings []opaengine.Finding) []statLine {
+	unauthorized, unknowable := 0, 0
+	for _, f := range findings {
+		switch f.Code {
+		case string(control.CodeRunnerUnauthorized):
+			unauthorized++
+		case string(control.CodeRunnerUnknowable):
+			unknowable++
+		}
+	}
+	return []statLine{
+		{Label: "Unauthorized Runners", Value: fmt.Sprintf("%d", unauthorized)},
+		{Label: "Runners Decided At Run Time", Value: fmt.Sprintf("%d", unknowable)},
 	}
 }

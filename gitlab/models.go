@@ -276,6 +276,9 @@ type GitlabJob struct {
 	// alternative to `script:` where each step invokes a GitLab
 	// Function via `func:` (or the deprecated `step:` alias).
 	Run interface{} `yaml:"run,omitempty"`
+	// Parallel holds the `parallel:` keyword: a job count, or `matrix:`, the
+	// variables each parallel job runs with (runnerMatrix reads it).
+	Parallel interface{} `yaml:"parallel,omitempty"`
 }
 
 type Image struct {

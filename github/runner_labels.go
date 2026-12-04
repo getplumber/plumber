@@ -1,6 +1,8 @@
 package github
 
 import (
+	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/getplumber/plumber/internal/ir"
@@ -111,4 +113,61 @@ func stringKeyed(v any) map[string]any {
 		return out
 	}
 	return nil
+}
+
+// runnerMatrix expands a job's runs-on labels and group once per combination of its matrix
+// when they read `${{ matrix.KEY }}`: each matrix value is written in, a combination without
+// a value for a key it reads keeps the expression, and a label holding another expression
+// keeps it too. Each combination carries only the matrix values its runner reads, so
+// combinations that ask for the same runner are listed once, sorted by their labels. Nil
+// when the runner reads no matrix value, the matrix is computed at run time, or more than
+// maxMatrixCombinations distinct runners would be listed.
+func runnerMatrix(labels []ir.RunnerLabel, group string, section map[string]any) []ir.RunnerCombination {
+	reads := matrixValueExpr.MatchString(group)
+	for _, l := range labels {
+		reads = reads || matrixValueExpr.MatchString(l.Label)
+	}
+	if !reads {
+		return nil
+	}
+	combos := matrixCombinations(section)
+	if len(combos) == 0 {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []ir.RunnerCombination
+	for _, combo := range combos {
+		used := map[string]string{}
+		expand := func(s string) string {
+			return matrixValueExpr.ReplaceAllStringFunc(s, func(expr string) string {
+				key := matrixValueExpr.FindStringSubmatch(expr)[1]
+				v, ok := combo[key]
+				if !ok {
+					return expr
+				}
+				used[key] = v
+				return v
+			})
+		}
+		rc := ir.RunnerCombination{Group: expand(group)}
+		rc.GroupExpression = strings.Contains(rc.Group, "${{")
+		for _, l := range labels {
+			s := expand(l.Label)
+			rc.Labels = append(rc.Labels, ir.RunnerLabel{Label: s, Expression: strings.Contains(s, "${{")})
+		}
+		rc.Matrix = used
+		key := fmt.Sprint(rc.Group, rc.Labels)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, rc)
+	}
+	if len(out) > maxMatrixCombinations {
+		return nil
+	}
+	sort.SliceStable(out, func(a, b int) bool {
+		return fmt.Sprint(out[a].Labels, out[a].Group) < fmt.Sprint(out[b].Labels, out[b].Group)
+	})
+	return out
 }
