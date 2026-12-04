@@ -107,6 +107,8 @@ export GITLAB_TOKEN=glpat_xxxx
 
 A GitHub analyze stops at startup without a token. To analyze a local clone without the GitHub API, set `PLUMBER_DISABLE_GITHUB_API=1`: the rules that need the API then stay silent.
 
+On GitHub, Plumber reads the repository's Actions policies (`GET repos/{owner}/{repo}/actions/policies`) to tell whether `pull_request_target` is blocked, and findings that depend on that trigger drop to low when it is. That endpoint needs admin rights on the repository. Without them the scan still runs, severities stay as they are, and on public github.com repositories the affected findings carry a note saying the check was not possible.
+
 ## Run
 
 ```bash

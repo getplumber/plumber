@@ -28,6 +28,10 @@ const (
 	// event action the trigger never produces), so it only runs on the
 	// repository's own events, never on one an outsider starts.
 	GateNoOutsider GateClass = "no_outsider"
+	// GateEventBlocked means an Actions policy (or GitHub's default rule)
+	// blocks the job's pull_request_target, so the privileged run never
+	// starts. Reason is the note, BlockedNote.
+	GateEventBlocked GateClass = "event_blocked"
 	// GateUnknown means the facts available do not determine whether an
 	// outsider can make the job run.
 	GateUnknown GateClass = "unknown"

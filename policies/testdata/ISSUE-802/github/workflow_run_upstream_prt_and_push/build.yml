@@ -1,0 +1,11 @@
+# The second upstream workflow runs on push only.
+name: Build
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make build

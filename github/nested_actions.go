@@ -160,6 +160,10 @@ func definitionFetcherForHost(host string, client *GitHubMetadataClient) *defini
 	return newDefinitionFetcher(nil, client)
 }
 
+// IsGitHubDotCom reports whether host names github.com: empty, github.com
+// or api.github.com.
+func IsGitHubDotCom(host string) bool { return !isEnterpriseHost(host) }
+
 // isEnterpriseHost reports whether host names an API other than github.com.
 func isEnterpriseHost(host string) bool {
 	h := strings.ToLower(strings.TrimSpace(host))

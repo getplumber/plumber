@@ -786,6 +786,8 @@ untrustedTriggersMustNotWriteCache:
 `releaseWorkflowsMustNotRestoreUntrustedCache`, the previous name of this
 control, is ignored with a warning. Run `plumber config migrate` to rename it.
 
+When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout). It applies when every risky trigger of the job, its own or one inherited from a caller, is blocked.
+
 ---
 
 ## ISSUE-706 — `dockerfile-unpinned-base`
@@ -1337,6 +1339,8 @@ signal in false positives.
   run: echo "Title is $TITLE"
 ```
 
+When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout).
+
 ---
 
 ## ISSUE-208 — `insecure-commands`
@@ -1424,6 +1428,8 @@ does **not** make these safe:
 A single-line value (title, ref) written to `$GITHUB_ENV` stays silent:
 with no newline it cannot open a second variable line. `toJSON(...)`
 also neutralises the newline and stays silent.
+
+When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout).
 
 ---
 
@@ -1549,6 +1555,8 @@ jobs:
 Same risk class as ISSUE-207 template-injection, but the dump form
 is worse: one line leaks the whole field set rather than one
 field.
+
+When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout).
 
 ---
 
@@ -2089,7 +2097,7 @@ head). Untrusted code then executes with the base repo's secrets and
 token — the same exploit class as the March 2025 tj-actions compromise
 (CVE-2025-30066).
 
-The `pull_request_target` case is covered by [ISSUE-804](#issue-804--pull-request-target-with-head-checkout)
+A `pull_request_target` job is covered by [ISSUE-804](#issue-804--pull-request-target-with-head-checkout)
 (`pullRequestTargetMustNotCheckoutHead`) — same exploit class, dedicated
 rule, no double-firing.
 
@@ -2136,6 +2144,8 @@ still anchors a path, but at the High ceiling, Medium instead when
 the checkout also only ever pulls the commit the maintainer
 approved: the gate narrows who gets in, it does not clear the finding.
 
+When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout). The same applies to a `workflow_run` job when every untrusted event of the upstream workflows it relies on is a blocked `pull_request_target`.
+
 ---
 
 ## ISSUE-804 — `pull-request-target-with-head-checkout`
@@ -2177,15 +2187,17 @@ jobs:
 ```
 
 A job-level `if:` that restricts the job to same-repository pull
-requests — `github.event.pull_request.head.repo.full_name ==
-github.repository`, or a `head.repo.fork` check — is recognised as a
-valid mitigation: fork-controlled code never runs, so a job carrying
-such a guard is not flagged.
+requests (`github.event.pull_request.head.repo.full_name ==
+github.repository`, or a `head.repo.fork` check) is recognised as a
+valid mitigation: fork-controlled code never runs. The job still produces
+a finding, downgraded to low, so the guard is visible in the report.
 
 A job this rule still flags, gated behind a label or another
 maintainer action, holds its attack path at the High ceiling instead
 of Critical, Medium when the job also only ever checks out the
 commit the maintainer approved.
+
+When a GitHub Actions policy blocks `pull_request_target` for the workflow, the finding drops to low and keeps its place in the report, with the note `pull_request_target is blocked by an Actions policy (<evidence>)`. It anchors no attack path. The evidence is the policy name and source, or `GitHub default rule`. Plumber decides this from `GET repos/{owner}/{repo}/actions/policies`, which needs admin rights on the repository. GitHub's default rule is inferred: from 2026-12-02 it blocks `pull_request_target` on a public github.com repository that has no policy with a "Restrict events" rule. Any such policy lifts it for every workflow, whatever its mode or the files it targets, so the finding then keeps its severity unless an active policy targeting the workflow leaves `pull_request_target` out. A policy without a "Restrict events" rule doesn't lift it. A job that also listens on another privileged trigger, such as `issue_comment`, keeps the severity that trigger gives it. A job that also listens on `pull_request` still drops to low, because a fork's `pull_request` run gets no secrets and a read-only token. On a public github.com repository where the policies can't be read, the severity is unchanged and the finding carries a note saying the check needs admin rights.
 
 ---
 
