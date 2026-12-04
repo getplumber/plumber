@@ -1,3 +1,10 @@
+## [0.7.28](https://github.com/getplumber/plumber/compare/v0.7.27...v0.7.28) (2026-12-04)
+
+
+### 🐛 Bug Fixes
+
+* **control:** ship mise-en-place disabled in the default config ([#685](https://github.com/getplumber/plumber/issues/685)) ([2a86723](https://github.com/getplumber/plumber/commit/2a86723d4e314888a2f5afb01426baae4066e1c3)), closes [#254](https://github.com/getplumber/plumber/issues/254)
+
 ## [0.7.27](https://github.com/getplumber/plumber/compare/v0.7.26...v0.7.27) (2026-12-03)
 
 
