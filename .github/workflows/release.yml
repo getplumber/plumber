@@ -7,7 +7,8 @@ name: Release & Publish
 #   release      the real semantic-release: the release commit pins that
 #                digest in templates/plumber.yml, then the tag is created
 #   docker-tags  put X.Y.Z, X.Y, X and latest on that same digest
-#   binaries, upload-release, homebrew, propagate: unchanged, after the tag
+#   binaries, upload-release, homebrew, discord, propagate: unchanged, after
+#                the tag
 #
 # The image is built BEFORE the tag so that the commit a release tag points
 # at carries, in templates/plumber.yml, the digest of the image of that same
@@ -588,6 +589,69 @@ jobs:
           git add Formula/
           git commit -m "Update to v${VERSION}"
           git push
+
+  discord:
+    name: Announce on Discord
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    # After the release page and the Docker tags exist, so every link in the
+    # message resolves when it lands. Nothing depends on this job: a Discord
+    # outage never holds the release, and "Re-run failed jobs" posts again.
+    needs: [release, docker-tags, upload-release]
+    if: needs.release.outputs.new_release_published == 'true'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      # The notes carry arbitrary commit text: they reach the script through
+      # a file, and the script builds the JSON with jq, so nothing from a
+      # commit is ever interpolated into a command or a document. The role
+      # id is a repository variable (not a secret: it is public in Discord);
+      # unset, nobody is pinged. The payload is printed: it holds the public
+      # release notes and nothing else.
+      - name: Build the message
+        env:
+          VERSION: ${{ needs.release.outputs.new_release_version }}
+          NOTES: ${{ needs.release.outputs.new_release_notes }}
+          DISCORD_RELEASE_ROLE_ID: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
+        run: |
+          printf '%s' "$NOTES" > notes.md
+          bash scripts/release-discord-payload.sh "$VERSION" notes.md > payload.json
+          jq . payload.json
+
+      # The webhook URL is the credential: it goes through the environment,
+      # never through a command line, and only a discord.com webhook URL is
+      # accepted, so a mis-set secret cannot post the notes elsewhere. With
+      # no secret the job skips, which lets a fork run the pipeline. curl
+      # retries transient failures only (timeouts, 429, 5xx) and honours
+      # Discord's Retry-After. ?wait=true makes Discord confirm the message;
+      # ?with_components=true lets a channel webhook carry the link buttons
+      # (without it Discord drops them silently).
+      - name: Post to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::notice::DISCORD_RELEASE_WEBHOOK_URL is not set: no announcement"
+            exit 0
+          fi
+          if ! [[ "$WEBHOOK_URL" =~ ^https://discord\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]]; then
+            echo "::error::DISCORD_RELEASE_WEBHOOK_URL is not a Discord webhook URL"
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 30 --retry 3 \
+            -H 'Content-Type: application/json' \
+            --data @payload.json \
+            -o response.json \
+            "${WEBHOOK_URL}?wait=true&with_components=true"
+          jq -r '"posted message \(.id) in channel \(.channel_id)"' response.json
 
   propagate:
     name: Propagate Release
