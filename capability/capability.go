@@ -24,7 +24,7 @@ const (
 
 // BillEvidence is the evidence a bill may carry: the closed set the platform accepts in a
 // pushed bill (spec 4.4). The provider fields of plumber#680 are outside it until the
-// platform learns them, so the bill recognizes with these fields only (see Recognize).
+// platform learns them, so the bill recognizes with these fields only (see BillFields).
 var BillEvidence = []string{
 	EvidenceImages,
 	EvidenceGitlabIncludeTemplate,

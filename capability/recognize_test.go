@@ -22,7 +22,7 @@ func job(name string, image string, scripts ...string) ir.Job {
 	return j
 }
 
-// imageOf splits a reference the way the collector does for the fields Recognize reads.
+// imageOf splits a reference the way the collector does for the fields recognize reads.
 func imageOf(ref string) *ir.Image {
 	registry, name := "docker.io", ref
 	if i := indexRegistry(ref); i >= 0 {
@@ -49,6 +49,11 @@ func must(t *testing.T, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// recognizeFresh is recognize with a wrapper cache of its own.
+func recognizeFresh(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled) []Match {
+	return recognize(pipe, repoRoot, decls, map[string][]string{})
 }
 
 // builtin compiles the CLI's built-in list; it never warns.
@@ -91,7 +96,7 @@ func TestRecognize_Spec43_Images(t *testing.T) {
 		job("docker-run", "docker:27", `docker run --rm -v "$PWD:/pwd" --entrypoint gitleaks zricethezav/gitleaks:v8 detect`),
 		job("crane", "docker:27", "docker run --rm gcr.io/go-containerregistry/crane copy zricethezav/gitleaks:v8 x"),
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"var-tag":    {"secret_detection", "var-tag", "gitleaks", EvidenceImages},
 		"ghcr":       {"secret_detection", "ghcr", "gitleaks", EvidenceImages},
 		"docker-run": {"secret_detection", "docker-run", "gitleaks", EvidenceImages},
@@ -100,7 +105,7 @@ func TestRecognize_Spec43_Images(t *testing.T) {
 
 	// The subject is exactly <registry>/<name>: an anchored pattern names it whole.
 	exact := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "gitleaks", Images: []string{"docker.io/zricethezav/gitleaks"}})
-	assertMatchesByJob(t, Recognize(pipe, "", exact), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", exact), map[string]Match{
 		"var-tag":    {"secret_detection", "var-tag", "gitleaks", EvidenceImages},
 		"docker-run": {"secret_detection", "docker-run", "gitleaks", EvidenceImages},
 	})
@@ -117,7 +122,7 @@ func TestRecognize_Spec43_Images_Builtin(t *testing.T) {
 		job("gitlab", "registry.gitlab.com/security-products/secrets:6", "/analyzer run"),
 		job("docker-alpine", "docker:27", "docker run alpine:3 echo"),
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"by-image":        {"secret_detection", "by-image", "gitleaks", EvidenceImages},
 		"by-image-digest": {"secret_detection", "by-image-digest", "gitleaks", EvidenceImages},
 		"trufflehog-ghcr": {"secret_detection", "trufflehog-ghcr", "trufflehog", EvidenceImages},
@@ -159,7 +164,7 @@ func TestRecognize_Spec43_IncludeTemplateAndComponent(t *testing.T) {
 		capdecl.Recognizer{Tool: "tpl", GitlabIncludeTemplate: []string{"Jobs/Secret-Detection*"}},
 		capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{"*/secret-detection/*"}},
 	)
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"tpl-job":     {"secret_detection", "tpl-job", "tpl", EvidenceGitlabIncludeTemplate},
 		"comp-job":    {"secret_detection", "comp-job", "comp", EvidenceGitlabIncludeComponent},
 		"plumber-tpl": {"secret_detection", "plumber-tpl", "tpl", EvidenceGitlabIncludeTemplate},
@@ -171,12 +176,12 @@ func TestRecognize_Spec43_IncludeTemplateAndComponent(t *testing.T) {
 		capdecl.Recognizer{Tool: "tpl", GitlabIncludeTemplate: []string{"gitlab.com/*"}},
 		capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{"Jobs/*", "*/secret-detection/*"}},
 	)
-	assertMatchesByJob(t, Recognize(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:2], Includes: pipe.Includes}, "", crossed), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:2], Includes: pipe.Includes}, "", crossed), map[string]Match{
 		"comp-job": {"secret_detection", "comp-job", "comp", EvidenceGitlabIncludeComponent},
 	})
 
 	// The built-in list names GitLab's own template and component.
-	assertMatchesByJob(t, Recognize(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:2], Includes: pipe.Includes}, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:2], Includes: pipe.Includes}, "", builtin(t)), map[string]Match{
 		"tpl-job":  {"secret_detection", "tpl-job", "gitlab-secret-detection", EvidenceGitlabIncludeTemplate},
 		"comp-job": {"secret_detection", "comp-job", "gitlab-secret-detection", EvidenceGitlabIncludeComponent},
 	})
@@ -203,13 +208,13 @@ func TestRecognize_Spec43_IncludeComponentVersionNeverInSubject(t *testing.T) {
 	}
 	for _, pattern := range []string{bare, "*/acme/ci/*"} {
 		decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{pattern}})
-		assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+		assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 			"comp-job": {"secret_detection", "comp-job", "comp", EvidenceGitlabIncludeComponent},
 		})
 	}
 	for _, pattern := range []string{"*@1.0.0", "*@~latest"} {
 		decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{pattern}})
-		if got := Recognize(pipe, "", decls); len(got) != 0 {
+		if got := recognizeFresh(pipe, "", decls); len(got) != 0 {
 			t.Fatalf("pattern %q: got %+v, want nothing: the version is never in the subject", pattern, got)
 		}
 	}
@@ -230,7 +235,7 @@ func TestRecognize_Spec43_IncludeComponentVersionEitherSide(t *testing.T) {
 		},
 	}
 	decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{bare}})
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"comp-job": {"secret_detection", "comp-job", "comp", EvidenceGitlabIncludeComponent},
 	})
 }
@@ -257,24 +262,24 @@ func TestRecognize_Spec43_IncludeProject(t *testing.T) {
 	}
 	for _, pattern := range []string{"security/ci-templates", "*/ci-templates"} {
 		decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "corp", GitlabIncludeProject: []string{pattern}})
-		assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+		assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 			"proj-job": {"secret_detection", "proj-job", "corp", EvidenceGitlabIncludeProject},
 		})
 	}
 	for _, pattern := range []string{"*secrets.yml*", "*v2*", "*@*"} {
 		decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "corp", GitlabIncludeProject: []string{pattern}})
-		if got := Recognize(pipe, "", decls); len(got) != 0 {
+		if got := recognizeFresh(pipe, "", decls); len(got) != 0 {
 			t.Fatalf("pattern %q: got %+v, want nothing: the file and the ref are never the project subject", pattern, got)
 		}
 	}
 	// The kinds never cross: a project pattern never reaches a component or template
 	// subject, and a component pattern never reaches the project.
 	crossed := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "comp", GitlabIncludeComponent: []string{"*"}, GitlabIncludeTemplate: []string{"templates/*"}})
-	if got := Recognize(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:1], Includes: pipe.Includes}, "", crossed); len(got) != 0 {
+	if got := recognizeFresh(&ir.NormalizedPipeline{Jobs: pipe.Jobs[:1], Includes: pipe.Includes}, "", crossed); len(got) != 0 {
 		t.Fatalf("got %+v, want nothing: a project include is neither a template nor a component subject", got)
 	}
 	// The built-in list declares no project pattern: a project-defined job is not recognized.
-	if got := Recognize(pipe, "", builtin(t)); len(got) != 0 {
+	if got := recognizeFresh(pipe, "", builtin(t)); len(got) != 0 {
 		t.Fatalf("got %+v, want nothing from the built-in list", got)
 	}
 	for _, r := range Builtin()[0].Recognizers {
@@ -306,10 +311,10 @@ func TestRecognize_Spec43_ReportTypes(t *testing.T) {
 		{Name: "sast", Image: imageOf("alpine:3"), Scripts: []string{"./run-scanner"}, ReportTypes: []string{"sast"}},
 	}}
 	decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "gl", GitlabReportTypes: []string{"secret_detection"}})
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"secrets": {"secret_detection", "secrets", "gl", EvidenceGitlabReportTypes},
 	})
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"secrets": {"secret_detection", "secrets", "gitlab-secret-detection", EvidenceGitlabReportTypes},
 	})
 }
@@ -339,7 +344,7 @@ func TestRecognize_Spec43_Commands_Builtin(t *testing.T) {
 		job("ggshield-legacy", "alpine", "ggshield scan ci"),
 		job("none", "alpine", "make test"),
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"sudo":            {"secret_detection", "sudo", "gitleaks", EvidenceCommands},
 		"npx":             {"secret_detection", "npx", "gitleaks", EvidenceCommands},
 		"module":          {"secret_detection", "module", "detect-secrets", EvidenceCommands},
@@ -371,16 +376,16 @@ func TestRecognize_Spec43_WrapperScript(t *testing.T) {
 		job("bash", "alpine:3.20", "make prep && bash ci/secrets.sh --fast"),
 	}}
 	decls := compiled(t, "secret_detection", capdecl.Recognizer{Tool: "trufflehog", Commands: []string{"*trufflehog*"}})
-	assertMatchesByJob(t, Recognize(pipe, root, decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, root, decls), map[string]Match{
 		"wrapper": {"secret_detection", "wrapper", "trufflehog", EvidenceWrapperScript},
 	})
-	assertMatchesByJob(t, Recognize(pipe, root, builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, root, builtin(t)), map[string]Match{
 		"wrapper":  {"secret_detection", "wrapper", "trufflehog", EvidenceWrapperScript},
 		"block-cd": {"secret_detection", "block-cd", "detect-secrets", EvidenceWrapperScript},
 		"bash":     {"secret_detection", "bash", "detect-secrets", EvidenceWrapperScript},
 	})
 	// An empty root (the checkout is not the analyzed project at its ref) turns the subject off.
-	if got := Recognize(pipe, "", builtin(t)); len(got) != 0 {
+	if got := recognizeFresh(pipe, "", builtin(t)); len(got) != 0 {
 		t.Fatalf("got %+v, want no wrapper evidence without a root", got)
 	}
 }
@@ -394,7 +399,7 @@ func TestRecognize_Spec43_WrapperScript_LauncherWithOptions(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Jobs: []ir.Job{
 		job("flagged", "alpine:3.20", "bash -x ci/scan.sh"),
 	}}
-	assertMatchesByJob(t, Recognize(pipe, root, builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, root, builtin(t)), map[string]Match{
 		"flagged": {"secret_detection", "flagged", "gitleaks", EvidenceWrapperScript},
 	})
 }
@@ -420,7 +425,7 @@ func TestRecognize_Spec43_WrapperScript_NeverFails(t *testing.T) {
 		job("commented-after", "alpine", "echo hi # ./ci/scan.sh"),
 	}}
 	hook := capturedLog(t)
-	if got := Recognize(pipe, root, builtin(t)); len(got) != 0 {
+	if got := recognizeFresh(pipe, root, builtin(t)); len(got) != 0 {
 		t.Fatalf("got %+v, want no match: absent, escaping, unreadable, oversized, second-level and commented scripts yield no evidence", got)
 	}
 	assertDebugLinesNameJobAndPathOnly(t, hook, "gitleaks detect")
@@ -482,7 +487,7 @@ func TestRecognize_Spec43_WrapperScript_SymlinkOutsideTheRootIsNotRead(t *testin
 	}
 	pipe := &ir.NormalizedPipeline{Jobs: []ir.Job{job("wrapper", "alpine", "./ci/scan.sh")}}
 	hook := capturedLog(t)
-	if got := Recognize(pipe, root, builtin(t)); len(got) != 0 {
+	if got := recognizeFresh(pipe, root, builtin(t)); len(got) != 0 {
 		t.Fatalf("got %+v, want no match: a symlink out of the root is never read", got)
 	}
 	assertDebugLinesNameJobAndPathOnly(t, hook, "outside-content")
@@ -508,7 +513,7 @@ func TestRecognize_Spec43_WrapperScript_ExactlyAtCapIsRead(t *testing.T) {
 	copy(data[len(data)-len(tail):], tail)
 	must(t, os.WriteFile(filepath.Join(root, "atcap.sh"), data, 0o755))
 	pipe := &ir.NormalizedPipeline{Jobs: []ir.Job{job("atcap", "alpine", "./atcap.sh")}}
-	got := Recognize(pipe, root, builtin(t))
+	got := recognizeFresh(pipe, root, builtin(t))
 	if len(got) != 1 || got[0] != (Match{"secret_detection", "atcap", "gitleaks", EvidenceWrapperScript}) {
 		t.Fatalf("got %+v, want one gitleaks match by wrapper script: a script of exactly the cap is read", got)
 	}
@@ -543,7 +548,7 @@ func TestRecognize_Spec43_FieldPrecedence(t *testing.T) {
 		},
 		Includes: []ir.Include{{Kind: "template", Source: tpl}, {Kind: "component", Source: comp}, {Kind: "project", Source: projFile, Project: "g/proj"}},
 	}
-	assertMatchesByJob(t, Recognize(pipe, root, compiled(t, "secret_detection", rec)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, root, compiled(t, "secret_detection", rec)), map[string]Match{
 		"a-image":     {"secret_detection", "a-image", "t", EvidenceImages},
 		"b-template":  {"secret_detection", "b-template", "t", EvidenceGitlabIncludeTemplate},
 		"c-component": {"secret_detection", "c-component", "t", EvidenceGitlabIncludeComponent},
@@ -557,7 +562,7 @@ func TestRecognize_Spec43_FieldPrecedence(t *testing.T) {
 // Spec 4.3: a job whose image and script both say gitleaks records images.
 func TestRecognize_Spec43_ImageBeforeCommandInOneRecognizer(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Jobs: []ir.Job{job("both", "zricethezav/gitleaks:v8", "gitleaks detect")}}
-	got := Recognize(pipe, "", builtin(t))
+	got := recognizeFresh(pipe, "", builtin(t))
 	if len(got) != 1 || got[0] != (Match{"secret_detection", "both", "gitleaks", EvidenceImages}) {
 		t.Fatalf("got %+v, want one gitleaks match by images", got)
 	}
@@ -572,20 +577,20 @@ func TestRecognize_Spec43_RecognizerOrder(t *testing.T) {
 		capdecl.Recognizer{Tool: "first", Commands: []string{"*scan*"}},
 		capdecl.Recognizer{Tool: "second", Commands: []string{"*scan*"}},
 	)
-	if got := Recognize(pipe, "", same); len(got) != 1 || got[0] != (Match{"secret_detection", "job", "first", EvidenceCommands}) {
+	if got := recognizeFresh(pipe, "", same); len(got) != 1 || got[0] != (Match{"secret_detection", "job", "first", EvidenceCommands}) {
 		t.Fatalf("got %+v, want one match naming the first recognizer", got)
 	}
 	listBeatsField := compiled(t, "secret_detection",
 		capdecl.Recognizer{Tool: "a", Commands: []string{"*run-scan*"}},
 		capdecl.Recognizer{Tool: "b", Images: []string{"*b-image*"}},
 	)
-	if got := Recognize(pipe, "", listBeatsField); len(got) != 1 || got[0] != (Match{"secret_detection", "job", "a", EvidenceCommands}) {
+	if got := recognizeFresh(pipe, "", listBeatsField); len(got) != 1 || got[0] != (Match{"secret_detection", "job", "a", EvidenceCommands}) {
 		t.Fatalf("got %+v, want one match naming a by commands: the earlier recognizer wins", got)
 	}
 	// Within a recognizer, patterns are tried in their order: the first that matches names the
 	// tool when none is declared.
 	twoPatterns := compiled(t, "secret_detection", capdecl.Recognizer{Commands: []string{"*--all*", "*run-scan*"}})
-	if got := Recognize(pipe, "", twoPatterns); len(got) != 1 || got[0].Tool != "*--all*" {
+	if got := recognizeFresh(pipe, "", twoPatterns); len(got) != 1 || got[0].Tool != "*--all*" {
 		t.Fatalf("got %+v, want the first matching pattern as the tool", got)
 	}
 }
@@ -598,7 +603,7 @@ func TestRecognize_Spec43_TwoCapabilitiesOneJob(t *testing.T) {
 		job("zeta", "alpine", "gitleaks detect && trufflehog git file://. && semgrep ci"),
 		job("alpha", "alpine", "trufflehog git file://."),
 	}}
-	got := Recognize(pipe, "", decls)
+	got := recognizeFresh(pipe, "", decls)
 	want := []Match{
 		{"secret_detection", "alpha", "trufflehog", EvidenceCommands},
 		{"sast", "zeta", "semgrep", EvidenceCommands},
@@ -622,7 +627,7 @@ func TestRecognize_Spec43_ToolFallsBackToThePattern(t *testing.T) {
 		job("secrets", "alpine", "corp-scan secrets --all"),
 		job("deps", "alpine", "corp-scan deps"),
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"secrets": {"secret_detection", "secrets", "*corp-scan secrets*", EvidenceCommands},
 	})
 }
@@ -633,17 +638,17 @@ func TestRecognize_Spec43_HiddenJobsAreSkipped(t *testing.T) {
 		job(".secret-analyzer", "alpine", "gitleaks detect"),
 		job("secret_detection", "alpine", "gitleaks detect"),
 	}}
-	got := Recognize(pipe, "", builtin(t))
+	got := recognizeFresh(pipe, "", builtin(t))
 	if len(got) != 1 || got[0].Job != "secret_detection" {
 		t.Fatalf("got %+v, want exactly one entry for secret_detection: a hidden job carries no capability", got)
 	}
 }
 
 func TestRecognize_NilAndEmpty(t *testing.T) {
-	if got := Recognize(nil, "", builtin(t)); got != nil {
+	if got := recognizeFresh(nil, "", builtin(t)); got != nil {
 		t.Fatalf("nil pipeline: got %+v", got)
 	}
-	if got := Recognize(&ir.NormalizedPipeline{Jobs: []ir.Job{job("a", "zricethezav/gitleaks", "x")}}, "", nil); got != nil {
+	if got := recognizeFresh(&ir.NormalizedPipeline{Jobs: []ir.Job{job("a", "zricethezav/gitleaks", "x")}}, "", nil); got != nil {
 		t.Fatalf("no capability: got %+v", got)
 	}
 }
@@ -661,7 +666,7 @@ func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
 		{Name: "token-only", Variables: map[string]string{"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}},
 		{Name: "build", Uses: []ir.Action{{Uses: "actions/checkout@v4"}}, Permissions: map[string]string{"contents": "read"}},
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"vault":  {"secrets_access", "vault", "vault", EvidenceGithubActions},
 		"nested": {"secrets_access", "nested", "azure-key-vault", EvidenceGithubActions},
 		"oidc":   {"secrets_access", "oidc", "oidc", EvidenceGithubPermissions},
@@ -670,7 +675,7 @@ func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
 	})
 
 	pipe.Provider = ir.ProviderGitLab
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"cli": {"secrets_access", "cli", "vault", EvidenceCommands},
 	})
 }
@@ -682,7 +687,7 @@ func TestRecognize_GithubActionsPatternIgnoresCase(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
 		{Name: "vault", Uses: []ir.Action{{Uses: "hashicorp/vault-action@v3"}}},
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"vault": {"secrets_access", "vault", "vault", EvidenceGithubActions},
 	})
 }
@@ -695,7 +700,7 @@ func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
 		{Name: "oidc", Keywords: []string{"id_tokens", "script"}},
 		{Name: "build", Keywords: []string{"script", "tags"}},
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
 		"secrets": {"secrets_access", "secrets", "gitlab-secrets", EvidenceGitlabKeywords},
 		"oidc":    {"secrets_access", "oidc", "oidc", EvidenceGitlabKeywords},
 	})
@@ -715,32 +720,32 @@ func TestBillFields(t *testing.T) {
 		{Name: "keyword-only", Keywords: []string{"secrets"}},
 		{Name: "both", Keywords: []string{"secrets"}, Scripts: []string{"vault kv get ci/app"}},
 	}}
-	assertMatchesByJob(t, Recognize(pipe, "", BillFields(decls)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", BillFields(decls)), map[string]Match{
 		"both": {"secrets_access", "both", "vault", EvidenceCommands},
 	})
-	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
 		"keyword-only": {"secrets_access", "keyword-only", "vault", EvidenceGitlabKeywords},
 		"both":         {"secrets_access", "both", "vault", EvidenceGitlabKeywords},
 	})
 }
 
-// recognizeWithin fails t unless Recognize, without a repository root, returns within 2 s.
+// recognizeWithin fails t unless recognize, without a repository root, returns within 2 s.
 func recognizeWithin(t *testing.T, pipe *ir.NormalizedPipeline, decls []Compiled) []Match {
 	t.Helper()
 	return recognizeWithinRoot(t, pipe, "", decls)
 }
 
-// recognizeWithinRoot fails t unless Recognize under root (the wrapper_script subject on
+// recognizeWithinRoot fails t unless recognize under root (the wrapper_script subject on
 // when root is set) returns within 2 s.
 func recognizeWithinRoot(t *testing.T, pipe *ir.NormalizedPipeline, root string, decls []Compiled) []Match {
 	t.Helper()
 	var got []Match
 	done := make(chan struct{})
-	go func() { got = Recognize(pipe, root, decls); close(done) }()
+	go func() { got = recognizeFresh(pipe, root, decls); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatal("Recognize on a 256 KiB script entry took over 2 s")
+		t.Fatal("recognize on a 256 KiB script entry took over 2 s")
 	}
 	return got
 }
@@ -763,7 +768,7 @@ func TestRecognize_Spec43_LongLinesAreBounded(t *testing.T) {
 
 // Spec 4.3: a pattern is the user's and a subject any developer's script line, so a user
 // pattern with several literal runs never makes matching super-linear: each of these pairs
-// is decided well within 2 s through Recognize.
+// is decided well within 2 s through recognize.
 func TestRecognize_Spec43_UserPatternsAreBounded(t *testing.T) {
 	const size = 256 << 10
 	for _, c := range []struct{ pattern, line string }{
@@ -805,7 +810,7 @@ func TestRecognize_Spec43_WrapperScript_EveryLineOfAnEntry(t *testing.T) {
 	must(t, os.WriteFile(filepath.Join(root, "ci", "setup.sh"), []byte("apk add git\n"), 0o755))
 	must(t, os.WriteFile(filepath.Join(root, "ci", "scan.sh"), []byte("gitleaks detect --source .\n"), 0o755))
 	pipe := &ir.NormalizedPipeline{Jobs: []ir.Job{job("block", "alpine", "./ci/setup.sh\n./ci/scan.sh\n")}}
-	assertMatchesByJob(t, Recognize(pipe, root, builtin(t)), map[string]Match{
+	assertMatchesByJob(t, recognizeFresh(pipe, root, builtin(t)), map[string]Match{
 		"block": {"secret_detection", "block", "gitleaks", EvidenceWrapperScript},
 	})
 }

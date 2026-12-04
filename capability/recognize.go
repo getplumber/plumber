@@ -25,7 +25,7 @@ const (
 	includeKindProject   = "project"
 )
 
-// Recognize returns one Match per (job, capability) over pipe (spec 4.3), sorted by job then
+// recognize returns one Match per (job, capability) over pipe (spec 4.3), sorted by job then
 // kind. Hidden jobs (a dot-prefixed name) are skipped. For each capability, its recognizers
 // are tried in list order, each recognizer's fields in their precedence order (images,
 // gitlab_include_template, gitlab_include_component, gitlab_include_project,
@@ -35,13 +35,9 @@ const (
 // hit names the tool (the recognizer's, else the pattern's text) and the evidence (the
 // field's name). repoRoot is the checkout root wrapper scripts are read under; the caller
 // passes it only when the checkout is the analyzed project at its ref, and an empty root
-// turns the wrapper_script subject off. A nil pipeline or an empty list yields nil.
-func Recognize(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled) []Match {
-	return recognize(pipe, repoRoot, decls, map[string][]string{})
-}
-
-// recognize is Recognize reading each wrapper script through wrappers, a cache of the
-// lines read so far that several recognitions of one pipeline can share.
+// turns the wrapper_script subject off. Each wrapper script is read through wrappers, a cache
+// of the lines read so far that several recognitions of one pipeline share (Annotate). A nil
+// pipeline or an empty list yields nil.
 func recognize(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled, wrappers map[string][]string) []Match {
 	if pipe == nil || len(decls) == 0 {
 		return nil
@@ -121,7 +117,7 @@ func stripComponentVersion(id string) string {
 
 // jobSubjects holds the subjects of one job, computed once; the wrapper scripts' lines are
 // read lazily, the first time a recognizer reaches the wrapper_script field, and each file at
-// most once per Recognize call (the wrappers cache).
+// most once per recognition (the shared wrappers cache) (the wrappers cache).
 type jobSubjects struct {
 	job       string
 	images    []string
@@ -262,7 +258,7 @@ func (s *jobSubjects) of(field string) []string {
 
 // wrapperLines returns the lines of every wrapper script the job's entries run (every
 // qualifying call of every entry, each script once per job), one level only (a script the
-// wrapper itself calls is never followed), each file read at most once per Recognize call.
+// wrapper itself calls is never followed), each file read at most once per recognition (the shared wrappers cache).
 func (s *jobSubjects) wrapperLines() []string {
 	if s.readDone || s.repoRoot == "" {
 		return s.wrapped
