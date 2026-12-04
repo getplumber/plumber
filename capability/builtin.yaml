@@ -36,14 +36,19 @@ capabilities:
         commands: ["*az keyvault secret show*"]
       - tool: 1password
         github_actions: ["1password/load-secrets-action"]
+        commands: ["op read *", "* op read *", "*(op read *", "op item get *", "* op item get *", "*(op item get *", "op inject *", "* op inject *", "op run *", "* op run *"]
       - tool: bitwarden
         github_actions: ["bitwarden/sm-action"]
+        commands: ["*bws secret get*", "bw get *", "* bw get *", "*(bw get *"]
       - tool: doppler
         github_actions: ["dopplerhq/secrets-fetch-action"]
+        commands: ["*doppler secrets get*", "*doppler secrets download*", "*doppler run *"]
       - tool: infisical
         github_actions: ["infisical/secrets-action"]
+        commands: ["*infisical secrets get*", "*infisical export*", "*infisical run *"]
       - tool: conjur
         github_actions: ["cyberark/conjur-action"]
+        commands: ["*conjur variable get*", "*conjur variable value*", "summon *", "* summon *"]
       - tool: gitlab-secrets
         gitlab_keywords: ["secrets"]
       - tool: oidc

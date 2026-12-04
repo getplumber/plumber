@@ -141,7 +141,9 @@ func newJobSubjects(j ir.Job, provider ir.Provider, kinds map[string]includeOrig
 	s := &jobSubjects{job: j.Name, reports: j.ReportTypes, keywords: j.Keywords, entries: j.Scripts, repoRoot: repoRoot, wrappers: wrappers}
 	if provider == ir.ProviderGitHub {
 		s.actions = githubActionRefs(j)
-		s.perms = githubPermissions(j.Permissions)
+		if !j.PermissionsInherited {
+			s.perms = githubPermissions(j.Permissions)
+		}
 		s.exprRefs = githubExpressionRefs(j)
 	}
 	if j.Image != nil {

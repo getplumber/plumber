@@ -654,13 +654,15 @@ func TestRecognize_NilAndEmpty(t *testing.T) {
 }
 
 // The secrets_access built-in (plumber#680) on a GitHub pipeline: a secret-fetching action
-// (nested ones included), the OIDC token permission and a secret expression each reveal it;
-// GITHUB_TOKEN alone does not. The GitHub subjects are read on a GitHub pipeline only.
+// (nested ones included), the OIDC token permission of the job's own block and a secret
+// expression each reveal it; GITHUB_TOKEN alone does not, nor does the OIDC permission a
+// workflow-level block grants every job. The GitHub subjects are read on a GitHub pipeline only.
 func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
 		{Name: "vault", Uses: []ir.Action{{Uses: "hashicorp/vault-action@v3", With: map[string]any{"url": "${{ vars.VAULT_ADDR }}"}}}},
 		{Name: "nested", Uses: []ir.Action{{Uses: "./.github/actions/fetch"}, {Uses: "Azure/get-keyvault-secrets@v1", Nested: true}}},
 		{Name: "oidc", Permissions: map[string]string{"id-token": "write"}},
+		{Name: "inherited-oidc", Permissions: map[string]string{"id-token": "write"}, PermissionsInherited: true},
 		{Name: "expr", Variables: map[string]string{"TOKEN": "${{ secrets.DEPLOY_TOKEN }}"}},
 		{Name: "cli", Scripts: []string{"vault kv get -field=token ci/app"}},
 		{Name: "token-only", Variables: map[string]string{"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}},
@@ -704,6 +706,55 @@ func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
 		"secrets": {"secrets_access", "secrets", "gitlab-secrets", EvidenceGitlabKeywords},
 		"oidc":    {"secrets_access", "oidc", "oidc", EvidenceGitlabKeywords},
 	})
+}
+
+// The secret stores' CLIs reveal secrets_access on any provider, through the commands
+// subject: a GitLab script line and a GitHub run: line alike. A short binary name inside
+// another word (`loop read`) does not.
+func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
+	lines := map[string]string{
+		"op-read":       "export DB=$(op read op://Production/db/password)",
+		"op-item":       "op item get deploy-key --fields password",
+		"op-run":        "op run --env-file=.env -- ./deploy.sh",
+		"bws":           "bws secret get 7a3c0e1d-0000-0000-0000-000000000000",
+		"bw":            "TOKEN=$(bw get password registry)",
+		"doppler-get":   "doppler secrets get DB_URL --plain",
+		"doppler-run":   "doppler run -- ./deploy.sh",
+		"infisical-get": "infisical secrets get DB_URL --plain",
+		"infisical-run": "infisical run --env=prod -- ./deploy.sh",
+		"conjur":        "conjur variable get -i prod/db/password",
+		"summon":        "summon --provider summon-conjur ./deploy.sh",
+		"loop-read":     "while loop read x; do echo $x; done",
+	}
+	want := map[string]Match{
+		"op-read":       {"secrets_access", "op-read", "1password", EvidenceCommands},
+		"op-item":       {"secrets_access", "op-item", "1password", EvidenceCommands},
+		"op-run":        {"secrets_access", "op-run", "1password", EvidenceCommands},
+		"bws":           {"secrets_access", "bws", "bitwarden", EvidenceCommands},
+		"bw":            {"secrets_access", "bw", "bitwarden", EvidenceCommands},
+		"doppler-get":   {"secrets_access", "doppler-get", "doppler", EvidenceCommands},
+		"doppler-run":   {"secrets_access", "doppler-run", "doppler", EvidenceCommands},
+		"infisical-get": {"secrets_access", "infisical-get", "infisical", EvidenceCommands},
+		"infisical-run": {"secrets_access", "infisical-run", "infisical", EvidenceCommands},
+		"conjur":        {"secrets_access", "conjur", "conjur", EvidenceCommands},
+		"summon":        {"secrets_access", "summon", "conjur", EvidenceCommands},
+	}
+	for _, provider := range []ir.Provider{ir.ProviderGitLab, ir.ProviderGitHub} {
+		t.Run(string(provider), func(t *testing.T) {
+			pipe := &ir.NormalizedPipeline{Provider: provider}
+			for name, line := range lines {
+				pipe.Jobs = append(pipe.Jobs, ir.Job{Name: name, Scripts: []string{line}})
+			}
+			got := recognizeFresh(pipe, "", builtin(t))
+			var secrets []Match
+			for _, m := range got {
+				if m.Kind == "secrets_access" {
+					secrets = append(secrets, m)
+				}
+			}
+			assertMatchesByJob(t, secrets, want)
+		})
+	}
 }
 
 // BillFields keeps the fields the platform accepts in a bill (spec 4.4) and empties the

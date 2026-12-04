@@ -42,9 +42,11 @@ func githubActionRefs(j ir.Job) []string {
 }
 
 // githubPermissions is the github_permissions subject of a job: one `<scope>:<level>` per
-// scope its effective permissions name, sorted. `write-all` and `read-all` expand to every
-// scope (githubScopes) at that level. A job with no permissions block, its own or its
-// workflow's, runs with the repository's default token, which the YAML does not show: no
+// scope its own permissions block names, sorted. `write-all` and `read-all` expand to every
+// scope (githubScopes) at that level. The caller passes the job's own block only: a
+// workflow-level block reaches every job of the workflow, so like `secrets.GITHUB_TOKEN` it
+// tells nothing about what one job does (a workflow granting `id-token: write` for its
+// deploy job would otherwise mark its lint job too). A job with no block of its own has no
 // subject.
 func githubPermissions(p any) []string {
 	var out []string

@@ -1103,6 +1103,7 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 		job.Permissions = normalizeGitHubPermissions(jobPerms)
 	} else if wfCtx.perms != nil {
 		job.Permissions = normalizeGitHubPermissions(wfCtx.perms)
+		job.PermissionsInherited = true
 	}
 	if scripts, scriptIfs := extractGitHubRunScripts(section["steps"]); len(scripts) > 0 {
 		job.Scripts = scripts

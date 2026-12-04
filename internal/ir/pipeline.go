@@ -496,6 +496,12 @@ type Job struct {
 	// be a string shortcut ("write-all", "read-all") or a map of scope
 	// names to access level — policies are expected to handle both.
 	Permissions any `json:"permissions,omitempty"`
+	// PermissionsInherited is true when Permissions is the workflow-level
+	// block, the job declaring none of its own (GitHub). A grant made once
+	// for every job tells nothing about what this job does, so the
+	// github_permissions capability recognizer reads the job's own block
+	// only. Never part of the rules' input.
+	PermissionsInherited bool `json:"-"`
 
 	// Triggers are the event names under which the enclosing workflow runs
 	// (for GitHub Actions, the `on:` section of the workflow file). The
