@@ -710,7 +710,9 @@ func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
 
 // The secret stores' CLIs reveal secrets_access on any provider, through the commands
 // subject: a GitLab script line and a GitHub run: line alike. An SSM parameter read without
-// --with-decryption is not a secret. A short binary name inside
+// --with-decryption is not a secret, nor is a kubectl get secret that prints no data (no
+// -o), nor a secretproviderclass. A flag between the binary and its subcommand
+// (kubectl -n prod, vault -namespace=team, aws --region) is tolerated. A short binary name inside
 // another word (`loop read`) does not.
 func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 	lines := map[string]string{
@@ -732,6 +734,17 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"ssm-path":      "aws ssm get-parameters-by-path --path /prod --recursive --with-decryption",
 		"ssm-plain":     "aws ssm get-parameter --name /prod/app/region",
 		"kubectl":       "kubectl get secret db-credentials -o jsonpath='{.data.password}'",
+		"kubectl-ns":    "kubectl -n production get secret db -o yaml",
+		"kubectl-ns-2":  "kubectl get -n production secret db --output=json",
+		"kubectl-all":   "kubectl get secrets -A -o yaml",
+		"kubectl-list":  "kubectl get secrets -A",
+		"kubectl-csi":   "kubectl get secretproviderclass vault-db",
+		"vault-ns":      "vault -namespace=team kv get -field=token secret/data/app",
+		"vault-read-ns": "vault -namespace=team read -field=value secret/app",
+		"ssm-region":    "aws --region eu-west-1 ssm get-parameter --name /prod/db --with-decryption",
+		"sm-profile":    "aws --profile prod secretsmanager get-secret-value --secret-id db",
+		"gcloud-proj":   "gcloud --project prod secrets versions access latest --secret=db",
+		"az-sub":        "az --subscription prod keyvault secret show --vault-name kv --name db",
 		"loop-read":     "while loop read x; do echo $x; done",
 	}
 	want := map[string]Match{
@@ -752,6 +765,15 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"ssm":           {"secrets_access", "ssm", "aws-ssm-parameter-store", EvidenceCommands},
 		"ssm-path":      {"secrets_access", "ssm-path", "aws-ssm-parameter-store", EvidenceCommands},
 		"kubectl":       {"secrets_access", "kubectl", "kubernetes-secrets", EvidenceCommands},
+		"kubectl-ns":    {"secrets_access", "kubectl-ns", "kubernetes-secrets", EvidenceCommands},
+		"kubectl-ns-2":  {"secrets_access", "kubectl-ns-2", "kubernetes-secrets", EvidenceCommands},
+		"kubectl-all":   {"secrets_access", "kubectl-all", "kubernetes-secrets", EvidenceCommands},
+		"vault-ns":      {"secrets_access", "vault-ns", "vault", EvidenceCommands},
+		"vault-read-ns": {"secrets_access", "vault-read-ns", "vault", EvidenceCommands},
+		"ssm-region":    {"secrets_access", "ssm-region", "aws-ssm-parameter-store", EvidenceCommands},
+		"sm-profile":    {"secrets_access", "sm-profile", "aws-secrets-manager", EvidenceCommands},
+		"gcloud-proj":   {"secrets_access", "gcloud-proj", "gcp-secret-manager", EvidenceCommands},
+		"az-sub":        {"secrets_access", "az-sub", "azure-key-vault", EvidenceCommands},
 	}
 	for _, provider := range []ir.Provider{ir.ProviderGitLab, ir.ProviderGitHub} {
 		t.Run(string(provider), func(t *testing.T) {

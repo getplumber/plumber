@@ -24,18 +24,18 @@ capabilities:
     recognizers:
       - tool: vault
         github_actions: ["hashicorp/vault-action"]
-        commands: ["*vault kv get*", "*vault read*"]
+        commands: ["*vault *kv get*", "*vault read *", "*vault -* read *"]
       - tool: aws-secrets-manager
         github_actions: ["aws-actions/aws-secretsmanager-get-secrets"]
-        commands: ["*aws secretsmanager get-secret-value*"]
+        commands: ["*aws *secretsmanager get-secret-value*"]
       - tool: aws-ssm-parameter-store
-        commands: ["*aws ssm get-parameter*--with-decryption*"]
+        commands: ["*aws *ssm get-parameter*--with-decryption*"]
       - tool: gcp-secret-manager
         github_actions: ["google-github-actions/get-secretmanager-secrets"]
-        commands: ["*gcloud secrets versions access*"]
+        commands: ["*gcloud *secrets versions access*"]
       - tool: azure-key-vault
         github_actions: ["azure/get-keyvault-secrets"]
-        commands: ["*az keyvault secret show*"]
+        commands: ["*az *keyvault secret show*"]
       - tool: 1password
         github_actions: ["1password/load-secrets-action"]
         commands: ["op read *", "* op read *", "*(op read *", "*`op read *", "op item get *", "* op item get *", "*(op item get *", "*`op item get *", "op inject *", "* op inject *", "op run *", "* op run *"]
@@ -52,7 +52,7 @@ capabilities:
         github_actions: ["cyberark/conjur-action"]
         commands: ["*conjur variable get*", "*conjur variable value*", "summon *", "* summon *", "*(summon *", "*`summon *"]
       - tool: kubernetes-secrets
-        commands: ["*kubectl get secret*"]
+        commands: ["*kubectl *get secret[ s/]*-o*", "*kubectl *get -* secret[ s/]*-o*"]
       - tool: gitlab-secrets
         gitlab_keywords: ["secrets"]
       - tool: oidc
