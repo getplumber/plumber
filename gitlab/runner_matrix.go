@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"sort"
 	"strings"
@@ -98,21 +99,21 @@ func parallelMatrix(parallel any) []map[string]string {
 			if len(values) == 0 {
 				continue
 			}
-			next := make([]map[string]string, 0, len(jobs)*len(values))
+			// Bounded before anything is built: both factors stay within
+			// maxRunnerMatrixJobs, so the product cannot overflow, and a matrix
+			// GitLab would refuse is never expanded.
+			if len(values) > maxRunnerMatrixJobs || len(out)+len(jobs)*len(values) > maxRunnerMatrixJobs {
+				return nil
+			}
+			var next []map[string]string
 			for _, j := range jobs {
 				for _, v := range values {
-					c := make(map[string]string, len(j)+1)
-					for k, jv := range j {
-						c[k] = jv
-					}
+					c := maps.Clone(j)
 					c[name] = v
 					next = append(next, c)
 				}
 			}
 			jobs = next
-			if len(out)+len(jobs) > maxRunnerMatrixJobs {
-				return nil
-			}
 		}
 		out = append(out, jobs...)
 	}

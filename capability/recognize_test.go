@@ -709,7 +709,8 @@ func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
 }
 
 // The secret stores' CLIs reveal secrets_access on any provider, through the commands
-// subject: a GitLab script line and a GitHub run: line alike. A short binary name inside
+// subject: a GitLab script line and a GitHub run: line alike. An SSM parameter read without
+// --with-decryption is not a secret. A short binary name inside
 // another word (`loop read`) does not.
 func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 	lines := map[string]string{
@@ -727,6 +728,10 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"op-backtick":   "TOKEN=`op read op://Production/registry/token`",
 		"bw-backtick":   "TOKEN=`bw get password registry`",
 		"summon-sub":    "OUT=`summon ./print-env.sh`",
+		"ssm":           "aws ssm get-parameter --name /prod/db/password --with-decryption --query Parameter.Value",
+		"ssm-path":      "aws ssm get-parameters-by-path --path /prod --recursive --with-decryption",
+		"ssm-plain":     "aws ssm get-parameter --name /prod/app/region",
+		"kubectl":       "kubectl get secret db-credentials -o jsonpath='{.data.password}'",
 		"loop-read":     "while loop read x; do echo $x; done",
 	}
 	want := map[string]Match{
@@ -744,6 +749,9 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"op-backtick":   {"secrets_access", "op-backtick", "1password", EvidenceCommands},
 		"bw-backtick":   {"secrets_access", "bw-backtick", "bitwarden", EvidenceCommands},
 		"summon-sub":    {"secrets_access", "summon-sub", "conjur", EvidenceCommands},
+		"ssm":           {"secrets_access", "ssm", "aws-ssm-parameter-store", EvidenceCommands},
+		"ssm-path":      {"secrets_access", "ssm-path", "aws-ssm-parameter-store", EvidenceCommands},
+		"kubectl":       {"secrets_access", "kubectl", "kubernetes-secrets", EvidenceCommands},
 	}
 	for _, provider := range []ir.Provider{ir.ProviderGitLab, ir.ProviderGitHub} {
 		t.Run(string(provider), func(t *testing.T) {

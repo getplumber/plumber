@@ -28,6 +28,8 @@ capabilities:
       - tool: aws-secrets-manager
         github_actions: ["aws-actions/aws-secretsmanager-get-secrets"]
         commands: ["*aws secretsmanager get-secret-value*"]
+      - tool: aws-ssm-parameter-store
+        commands: ["*aws ssm get-parameter*--with-decryption*"]
       - tool: gcp-secret-manager
         github_actions: ["google-github-actions/get-secretmanager-secrets"]
         commands: ["*gcloud secrets versions access*"]
@@ -49,6 +51,8 @@ capabilities:
       - tool: conjur
         github_actions: ["cyberark/conjur-action"]
         commands: ["*conjur variable get*", "*conjur variable value*", "summon *", "* summon *", "*(summon *", "*`summon *"]
+      - tool: kubernetes-secrets
+        commands: ["*kubectl get secret*"]
       - tool: gitlab-secrets
         gitlab_keywords: ["secrets"]
       - tool: oidc

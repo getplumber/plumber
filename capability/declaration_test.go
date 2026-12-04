@@ -196,7 +196,7 @@ func TestBuiltin(t *testing.T) {
 	}
 	wantTools := [][]string{
 		{"gitleaks", "betterleaks", "trufflehog", "detect-secrets", "ggshield", "gitlab-secret-detection"},
-		{"vault", "aws-secrets-manager", "gcp-secret-manager", "azure-key-vault", "1password", "bitwarden", "doppler", "infisical", "conjur", "gitlab-secrets", "oidc", "github-secrets"},
+		{"vault", "aws-secrets-manager", "aws-ssm-parameter-store", "gcp-secret-manager", "azure-key-vault", "1password", "bitwarden", "doppler", "infisical", "conjur", "kubernetes-secrets", "gitlab-secrets", "oidc", "github-secrets"},
 	}
 	for i, want := range wantTools {
 		var tools []string
