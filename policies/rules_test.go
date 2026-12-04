@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -1693,7 +1694,7 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 		}
 		// The message reads as current-vs-expected prose with the labels GitLab
 		// itself shows, never the API enum values (2026-09-22 review, rule 5).
-		for _, want := range []string{`Merge method is "Merge commit" (expected "Fast-forward merge")`, "Merge trains are disabled (expected enabled)"} {
+		for _, want := range []string{`Merge method: "Merge commit" (expected "Fast-forward merge")`, "Enable merge trains: disabled (expected enabled)"} {
 			if !strings.Contains(f.Message, want) {
 				t.Errorf("message should read as current-vs-expected prose containing %q, got %q", want, f.Message)
 			}
@@ -1705,8 +1706,8 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 	// went unchecked until the message-style lint started requiring every
 	// allowlisted clause to be rendered (PR #484 review). Both sides are
 	// GitLab API tokens, and both have to read as the labels GitLab's own
-	// settings page shows: "never" is Never, "default_off" is
-	// Allow, off by default.
+	// settings page shows: "never" is Do not allow, "default_off" is
+	// Allow.
 	squashCfg := map[string]any{
 		"mergeRequestSettingsMustBeCompliant": map[string]any{"squashOption": "default_off"},
 	}
@@ -1725,7 +1726,7 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 		if f.Code != "ISSUE-506" {
 			continue
 		}
-		const wantClause = `Squash is "Never" (expected "Allow, off by default")`
+		const wantClause = `Squash commits when merging: "Do not allow" (expected "Allow")`
 		if !strings.Contains(f.Message, wantClause) {
 			t.Errorf("the squash clause must render both sides as GitLab's own labels, want %q in %q", wantClause, f.Message)
 		}
@@ -1735,8 +1736,7 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 	// projection where all eight settings deviate at once. Four of the eight
 	// subjects (merged results pipelines, merging on a skipped pipeline,
 	// resolving outdated diff discussions, printing the merge request link)
-	// and three of the seven enum labels (Rebase and merge, Always, Allow, on
-	// by default) reached no fixture before this case, so their wording was
+	// and three of the seven enum labels (semi-linear history, Require, Encourage) reached no fixture before this case, so their wording was
 	// never held to the message rules (PR #484 re-review). The lint's
 	// messageBranches manifest keeps it that way: each of these is an entry
 	// there, and an entry the corpus stops rendering is a failure.
@@ -1774,14 +1774,14 @@ func TestIssue506_MRSettingsCompliant(t *testing.T) {
 			continue
 		}
 		for _, want := range []string{
-			`Merge method is "Rebase and merge" (expected "Fast-forward merge")`,
-			`Squash is "Always" (expected "Allow, on by default")`,
-			"Merged results pipelines are disabled (expected enabled)",
-			"Merge trains are disabled (expected enabled)",
-			"Merging on a skipped pipeline is disabled (expected enabled)",
-			"Resolving outdated diff discussions is disabled (expected enabled)",
-			"Printing the merge request link on push is disabled (expected enabled)",
-			"Removing the source branch after merge is disabled (expected enabled)",
+			`Merge method: "Merge commit with semi-linear history" (expected "Fast-forward merge")`,
+			`Squash commits when merging: "Require" (expected "Encourage")`,
+			"Enable merged results pipelines: disabled (expected enabled)",
+			"Enable merge trains: disabled (expected enabled)",
+			"Skipped pipelines are considered successful: disabled (expected enabled)",
+			"Automatically resolve merge request diff threads when they become outdated: disabled (expected enabled)",
+			"Show link to create or view a merge request when pushing from the command line: disabled (expected enabled)",
+			`Enable "Delete source branch" option by default: disabled (expected enabled)`,
 		} {
 			if !strings.Contains(f.Message, want) {
 				t.Errorf("missing clause %q in %q", want, f.Message)
@@ -1852,7 +1852,7 @@ func TestIssue506_MergeGates(t *testing.T) {
 		if !strings.Contains(devs, "pipelinesMustSucceed") || strings.Contains(devs, "allThreadsMustBeResolved") {
 			t.Errorf("deviatingSettings = %s, want only pipelinesMustSucceed", devs)
 		}
-		if want := "Pipelines must succeed is disabled (expected enabled)"; !strings.Contains(f.Message, want) {
+		if want := "Pipelines must succeed: disabled (expected enabled)"; !strings.Contains(f.Message, want) {
 			t.Errorf("message %q lacks %q", f.Message, want)
 		}
 	}
@@ -1869,7 +1869,120 @@ func TestIssue506_MergeGates(t *testing.T) {
 	}
 	for _, f := range findings {
 		if f.Code == "ISSUE-506" {
-			if want := "All threads must be resolved is disabled (expected enabled)"; !strings.Contains(f.Message, want) {
+			if want := "All threads must be resolved: disabled (expected enabled)"; !strings.Contains(f.Message, want) {
+				t.Errorf("message %q lacks %q", f.Message, want)
+			}
+		}
+	}
+}
+
+// The page-order pin. One input deviates on all ten settings; the sentence and
+// the deviatingSettings array must both come in the order of GitLab's Merge
+// requests settings page (Merge method, Merge options, Squash commits when
+// merging, Merge checks), never alphabetical, and each clause carries GitLab's
+// own label.
+func TestIssue506_AllTenSettingsInGitLabPageOrder(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	cfg := map[string]any{
+		"mergeRequestSettingsMustBeCompliant": map[string]any{
+			"mergeMethod":                     "rebase_merge",
+			"mergePipelinesEnabled":           true,
+			"mergeTrainsEnabled":              true,
+			"resolveOutdatedDiffDiscussions":  true,
+			"printingMergeRequestLinkEnabled": true,
+			"removeSourceBranchAfterMerge":    false,
+			"squashOption":                    "always",
+			"pipelinesMustSucceed":            true,
+			"allowMergeOnSkippedPipeline":     true,
+			"allThreadsMustBeResolved":        true,
+		},
+	}
+	pipeline := &ir.NormalizedPipeline{
+		Provider: ir.ProviderGitLab,
+		MRSettings: &ir.MRSettings{
+			MergeMethod:                  "ff",
+			SquashOption:                 "default_off",
+			RemoveSourceBranchAfterMerge: true,
+			// Every other boolean is false against a configured true.
+		},
+	}
+	findings, err := evaluateStrict(engine, context.Background(), pipeline, cfg)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if got := countCode(findings, "ISSUE-506"); got != 1 {
+		t.Fatalf("expected 1 ISSUE-506 finding, got %d", got)
+	}
+	const wantMessage = "Merge request settings do not match the policy: " +
+		`Merge method: "Fast-forward merge" (expected "Merge commit with semi-linear history"), ` +
+		"Enable merged results pipelines: disabled (expected enabled), " +
+		"Enable merge trains: disabled (expected enabled), " +
+		"Automatically resolve merge request diff threads when they become outdated: disabled (expected enabled), " +
+		"Show link to create or view a merge request when pushing from the command line: disabled (expected enabled), " +
+		`Enable "Delete source branch" option by default: enabled (expected disabled), ` +
+		`Squash commits when merging: "Allow" (expected "Require"), ` +
+		"Pipelines must succeed: disabled (expected enabled), " +
+		"Skipped pipelines are considered successful: disabled (expected enabled), " +
+		"All threads must be resolved: disabled (expected enabled)."
+	wantOrder := []any{
+		"mergeMethod", "mergePipelinesEnabled", "mergeTrainsEnabled",
+		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
+		"removeSourceBranchAfterMerge", "squashOption", "pipelinesMustSucceed",
+		"allowMergeOnSkippedPipeline", "allThreadsMustBeResolved",
+	}
+	for _, f := range findings {
+		if f.Code != "ISSUE-506" {
+			continue
+		}
+		if f.Message != wantMessage {
+			t.Errorf("message =\n%s\nwant\n%s", f.Message, wantMessage)
+		}
+		if got := f.Data["deviatingSettings"]; !reflect.DeepEqual(got, wantOrder) {
+			t.Errorf("deviatingSettings = %v, want %v", got, wantOrder)
+		}
+	}
+}
+
+// An enum value GitLab adds later arrives unmapped on the actual side and
+// renders as itself in quotes, never dropped and never mapped to something it
+// is not.
+func TestIssue506_UnmappedEnumRendersAsItself(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	// This fixture renders an unmapped token on purpose, which is exactly what
+	// the message-style lint exists to reject in the corpus (rule 5). Keep it
+	// out of the corpus: the lint's own cases cover the rejection.
+	observer := opaengine.FindingsObserver
+	opaengine.FindingsObserver = nil
+	defer func() { opaengine.FindingsObserver = observer }()
+	cfg := map[string]any{
+		"mergeRequestSettingsMustBeCompliant": map[string]any{"mergeMethod": "ff", "squashOption": "default_on"},
+	}
+	pipeline := &ir.NormalizedPipeline{
+		Provider:   ir.ProviderGitLab,
+		MRSettings: &ir.MRSettings{MergeMethod: "semi_linear_v2", SquashOption: "sometimes"},
+	}
+	findings, err := evaluateStrict(engine, context.Background(), pipeline, cfg)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	if got := countCode(findings, "ISSUE-506"); got != 1 {
+		t.Fatalf("expected 1 ISSUE-506 finding, got %d", got)
+	}
+	for _, f := range findings {
+		if f.Code != "ISSUE-506" {
+			continue
+		}
+		for _, want := range []string{
+			`Merge method: "semi_linear_v2" (expected "Fast-forward merge")`,
+			`Squash commits when merging: "sometimes" (expected "Encourage")`,
+		} {
+			if !strings.Contains(f.Message, want) {
 				t.Errorf("message %q lacks %q", f.Message, want)
 			}
 		}

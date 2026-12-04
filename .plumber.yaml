@@ -257,25 +257,26 @@ gitlab:
     # ===========================================
     # MR settings must be compliant
     # ===========================================
-    # Requires the project's merge-request/merge settings (Settings > Merge
-    # requests) to match the values below exactly. Every field is optional:
-    # remove any you don't want enforced. mergeMethod is one of merge, ff,
-    # rebase_merge; squashOption is one of never, always, default_on,
-    # default_off. mergePipelinesEnabled and mergeTrainsEnabled are GitLab
-    # Premium/Ultimate (always false on Free, so drop them there).
-    # pipelinesMustSucceed and allThreadsMustBeResolved are the two merge checks of the same page.
+    # Requires the project's merge request settings (Settings > Merge
+    # requests) to match the values below exactly. The keys follow the order of
+    # that page and each comment names the setting as GitLab does. Every field
+    # is optional: remove any you don't want enforced. mergeMethod is one of
+    # merge, rebase_merge, ff; squashOption is one of never, default_off,
+    # default_on, always (GitLab's option names are beside each key below).
+    # mergePipelinesEnabled and mergeTrainsEnabled are GitLab Premium/Ultimate
+    # (always false on Free, so drop them there).
     mergeRequestSettingsMustBeCompliant:
       enabled: false
-      mergeMethod: ff                      # linear history, no merge commits
-      squashOption: default_on             # squash to one commit by default
-      mergePipelinesEnabled: true          # run the pipeline on the merged result
-      mergeTrainsEnabled: false
-      allowMergeOnSkippedPipeline: false   # never merge when CI was skipped
-      resolveOutdatedDiffDiscussions: true # auto-resolve stale review threads
-      printingMergeRequestLinkEnabled: true
-      removeSourceBranchAfterMerge: true   # clean up the branch after merge
-      # pipelinesMustSucceed: true           # the "Pipelines must succeed" merge check
-      # allThreadsMustBeResolved: true       # the "All threads must be resolved" merge check
+      mergeMethod: ff                        # "Merge method": merge = "Merge commit", rebase_merge = "Merge commit with semi-linear history", ff = "Fast-forward merge"
+      mergePipelinesEnabled: true            # "Enable merged results pipelines"
+      mergeTrainsEnabled: false              # "Enable merge trains"
+      resolveOutdatedDiffDiscussions: true   # "Automatically resolve merge request diff threads when they become outdated"
+      printingMergeRequestLinkEnabled: true  # "Show link to create or view a merge request when pushing from the command line"
+      removeSourceBranchAfterMerge: true     # "Enable "Delete source branch" option by default"
+      squashOption: default_on               # "Squash commits when merging": never = "Do not allow", default_off = "Allow", default_on = "Encourage", always = "Require"
+      # pipelinesMustSucceed: true             # "Pipelines must succeed"
+      allowMergeOnSkippedPipeline: false     # "Skipped pipelines are considered successful"
+      # allThreadsMustBeResolved: true         # "All threads must be resolved"
     # ===========================================
     # Number of project members must respect a quota
     # ===========================================

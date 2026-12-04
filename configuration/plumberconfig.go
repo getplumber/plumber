@@ -53,10 +53,10 @@ var validControlSchema = map[string][]string{
 		"behaviorWhenCommitIsAdded",
 	},
 	"mergeRequestSettingsMustBeCompliant": {
-		"enabled", "mergeMethod", "squashOption", "mergePipelinesEnabled",
-		"mergeTrainsEnabled", "allowMergeOnSkippedPipeline",
+		"enabled", "mergeMethod", "mergePipelinesEnabled", "mergeTrainsEnabled",
 		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
-		"removeSourceBranchAfterMerge", "pipelinesMustSucceed", "allThreadsMustBeResolved",
+		"removeSourceBranchAfterMerge", "squashOption", "pipelinesMustSucceed",
+		"allowMergeOnSkippedPipeline", "allThreadsMustBeResolved",
 	},
 	"numberOfProjectMembersMustRespectQuota": {
 		"enabled", "ownerMin", "ownerMax", "maintainerMin", "maintainerMax",
@@ -925,42 +925,50 @@ type MRSettingsControlConfig struct {
 	// Enabled controls whether this check runs.
 	Enabled *bool `yaml:"enabled,omitempty"`
 
-	// MergeMethod is the expected merge method: "merge", "ff", or
-	// "rebase_merge". Any other value fails config validation.
+	// The fields follow the order of GitLab's Merge requests settings page, and
+	// each comment names the setting by the label GitLab shows for it.
+
+	// MergeMethod is the expected "Merge method": "merge" (GitLab: "Merge
+	// commit"), "rebase_merge" ("Merge commit with semi-linear history") or
+	// "ff" ("Fast-forward merge"). Any other value fails config validation.
 	MergeMethod *string `yaml:"mergeMethod,omitempty"`
 
-	// SquashOption is the expected squash policy: "never", "always",
-	// "default_on", or "default_off". Any other value fails config validation.
-	SquashOption *string `yaml:"squashOption,omitempty"`
-
-	// MergePipelinesEnabled is the expected merged-results-pipelines setting.
+	// MergePipelinesEnabled is the expected "Enable merged results pipelines"
+	// setting.
 	MergePipelinesEnabled *bool `yaml:"mergePipelinesEnabled,omitempty"`
 
-	// MergeTrainsEnabled is the expected merge-trains setting.
+	// MergeTrainsEnabled is the expected "Enable merge trains" setting.
 	MergeTrainsEnabled *bool `yaml:"mergeTrainsEnabled,omitempty"`
 
-	// AllowMergeOnSkippedPipeline is the expected "allow merge when the
-	// pipeline is skipped" setting.
-	AllowMergeOnSkippedPipeline *bool `yaml:"allowMergeOnSkippedPipeline,omitempty"`
-
-	// ResolveOutdatedDiffDiscussions is the expected auto-resolve-outdated-
-	// discussions setting.
+	// ResolveOutdatedDiffDiscussions is the expected "Automatically resolve
+	// merge request diff threads when they become outdated" setting.
 	ResolveOutdatedDiffDiscussions *bool `yaml:"resolveOutdatedDiffDiscussions,omitempty"`
 
-	// PrintingMergeRequestLinkEnabled is the expected print-MR-link-on-push
-	// setting.
+	// PrintingMergeRequestLinkEnabled is the expected "Show link to create or
+	// view a merge request when pushing from the command line" setting.
 	PrintingMergeRequestLinkEnabled *bool `yaml:"printingMergeRequestLinkEnabled,omitempty"`
 
-	// RemoveSourceBranchAfterMerge is the expected delete-source-branch-after-
-	// merge default.
+	// RemoveSourceBranchAfterMerge is the expected "Enable "Delete source
+	// branch" option by default" setting.
 	RemoveSourceBranchAfterMerge *bool `yaml:"removeSourceBranchAfterMerge,omitempty"`
 
+	// SquashOption is the expected "Squash commits when merging" policy:
+	// "never" (GitLab: "Do not allow"), "default_off" ("Allow"), "default_on"
+	// ("Encourage") or "always" ("Require"). Any other value fails config
+	// validation.
+	SquashOption *string `yaml:"squashOption,omitempty"`
+
 	// PipelinesMustSucceed is the expected "Pipelines must succeed" merge
-	// gate (GitLab: only_allow_merge_if_pipeline_succeeds).
+	// check (GitLab: only_allow_merge_if_pipeline_succeeds).
 	PipelinesMustSucceed *bool `yaml:"pipelinesMustSucceed,omitempty"`
 
+	// AllowMergeOnSkippedPipeline is the expected "Skipped pipelines are
+	// considered successful" merge check (GitLab:
+	// allow_merge_on_skipped_pipeline).
+	AllowMergeOnSkippedPipeline *bool `yaml:"allowMergeOnSkippedPipeline,omitempty"`
+
 	// AllThreadsMustBeResolved is the expected "All threads must be resolved"
-	// merge gate (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	// merge check (GitLab: only_allow_merge_if_all_discussions_are_resolved).
 	AllThreadsMustBeResolved *bool `yaml:"allThreadsMustBeResolved,omitempty"`
 }
 

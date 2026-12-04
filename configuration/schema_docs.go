@@ -124,11 +124,15 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
+	// The ten expectations, in the order of GitLab's Merge requests settings
+	// page (Merge method, Merge options, Squash commits when merging, Merge
+	// checks). None carries a description: each key stands for one GitLab
+	// setting whose own label says all there is to say (review ruling of
+	// 2026-09-22, finding B2, extended on 2026-12-04 to the two merge checks so
+	// every surface that lists the ten shows them the same way). The default
+	// configuration file names each setting by its GitLab label.
 	"mergeRequestSettingsMustBeCompliant.mergeMethod": {
-		Enum: []string{"merge", "ff", "rebase_merge"},
-	},
-	"mergeRequestSettingsMustBeCompliant.squashOption": {
-		Enum: []string{"never", "always", "default_on", "default_off"},
+		Enum: []string{"merge", "rebase_merge", "ff"},
 	},
 	"mergeRequestSettingsMustBeCompliant.mergePipelinesEnabled": {
 		Tier: TierPremium,
@@ -136,16 +140,15 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.mergeTrainsEnabled": {
 		Tier: TierPremium,
 	},
-	"mergeRequestSettingsMustBeCompliant.allowMergeOnSkippedPipeline":     {},
 	"mergeRequestSettingsMustBeCompliant.resolveOutdatedDiffDiscussions":  {},
 	"mergeRequestSettingsMustBeCompliant.printingMergeRequestLinkEnabled": {},
 	"mergeRequestSettingsMustBeCompliant.removeSourceBranchAfterMerge":    {},
-	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed": {
-		Description: "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked.",
+	"mergeRequestSettingsMustBeCompliant.squashOption": {
+		Enum: []string{"never", "default_off", "default_on", "always"},
 	},
-	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved": {
-		Description: "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked.",
-	},
+	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed":        {},
+	"mergeRequestSettingsMustBeCompliant.allowMergeOnSkippedPipeline": {},
+	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved":    {},
 	"numberOfProjectMembersMustRespectQuota.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
