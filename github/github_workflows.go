@@ -583,6 +583,32 @@ func mergedEnv(workflowEnv map[string]string, section map[string]any) map[string
 	return out
 }
 
+// envValues lists every value of the workflow-level, job-level and step-level
+// env maps, in that order (each map's keys sorted), nothing overwritten: the
+// values mergedEnv drops when a later block reuses a name are kept here.
+func envValues(workflowEnv map[string]string, section map[string]any) []string {
+	blocks := []map[string]string{workflowEnv, normalizeGitHubEnv(section["env"])}
+	if steps, ok := section["steps"].([]any); ok {
+		for _, s := range steps {
+			if step, ok := ghCastStringMap(s); ok {
+				blocks = append(blocks, normalizeGitHubEnv(step["env"]))
+			}
+		}
+	}
+	var out []string
+	for _, b := range blocks {
+		keys := make([]string, 0, len(b))
+		for k := range b {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			out = append(out, b[k])
+		}
+	}
+	return out
+}
+
 // annotateUses attaches line numbers and comment pins to extracted uses refs.
 func annotateUses(uses []ir.Action, usesLines []int, usesComments map[string]string) {
 	for k := range uses {
@@ -1072,6 +1098,7 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 	} else if len(runsOn) > 0 {
 		job.RunsOn = runsOn
 	}
+	job.RunnerLabels, job.RunnerGroup, job.RunnerGroupExpression = parseGitHubRunnerLabels(section["runs-on"])
 	if jobPerms, present := section["permissions"]; present {
 		job.Permissions = normalizeGitHubPermissions(jobPerms)
 	} else if wfCtx.perms != nil {
@@ -1089,6 +1116,7 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 	if env := mergedEnv(wfCtx.env, section); env != nil {
 		job.Variables = env
 	}
+	job.EnvValues = envValues(wfCtx.env, section)
 	if uses := extractGitHubUses(section["steps"]); len(uses) > 0 {
 		annotateUses(uses, wfCtx.usesLines[jobName], wfCtx.usesComments)
 		job.Uses = uses

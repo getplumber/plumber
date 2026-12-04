@@ -285,14 +285,15 @@ func TestRecognize_Spec43_IncludeProject(t *testing.T) {
 }
 
 // Spec 4.3: the compiled fields follow the precedence order, gitlab_include_component before
-// gitlab_include_project before gitlab_report_types.
+// gitlab_include_project before gitlab_report_types, the provider fields of plumber#680
+// before commands.
 func TestCompile_Spec43_FieldOrder(t *testing.T) {
 	c := compiled(t, "x", capdecl.Recognizer{Commands: []string{"*"}})
 	var names []string
 	for _, f := range c[0].Recognizers[0].Fields {
 		names = append(names, f.Name)
 	}
-	want := []string{EvidenceImages, EvidenceGitlabIncludeTemplate, EvidenceGitlabIncludeComponent, EvidenceGitlabIncludeProject, EvidenceGitlabReportTypes, EvidenceCommands, EvidenceWrapperScript}
+	want := []string{EvidenceImages, EvidenceGitlabIncludeTemplate, EvidenceGitlabIncludeComponent, EvidenceGitlabIncludeProject, EvidenceGitlabReportTypes, EvidenceGitlabKeywords, EvidenceGithubActions, EvidenceGithubPermissions, EvidenceGithubExpressions, EvidenceCommands, EvidenceWrapperScript}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Fatalf("fields = %v, want %v", names, want)
 	}
@@ -645,6 +646,82 @@ func TestRecognize_NilAndEmpty(t *testing.T) {
 	if got := Recognize(&ir.NormalizedPipeline{Jobs: []ir.Job{job("a", "zricethezav/gitleaks", "x")}}, "", nil); got != nil {
 		t.Fatalf("no capability: got %+v", got)
 	}
+}
+
+// The secrets_access built-in (plumber#680) on a GitHub pipeline: a secret-fetching action
+// (nested ones included), the OIDC token permission and a secret expression each reveal it;
+// GITHUB_TOKEN alone does not. The GitHub subjects are read on a GitHub pipeline only.
+func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
+	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
+		{Name: "vault", Uses: []ir.Action{{Uses: "hashicorp/vault-action@v3", With: map[string]any{"url": "${{ vars.VAULT_ADDR }}"}}}},
+		{Name: "nested", Uses: []ir.Action{{Uses: "./.github/actions/fetch"}, {Uses: "Azure/get-keyvault-secrets@v1", Nested: true}}},
+		{Name: "oidc", Permissions: map[string]string{"id-token": "write"}},
+		{Name: "expr", Variables: map[string]string{"TOKEN": "${{ secrets.DEPLOY_TOKEN }}"}},
+		{Name: "cli", Scripts: []string{"vault kv get -field=token ci/app"}},
+		{Name: "token-only", Variables: map[string]string{"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}},
+		{Name: "build", Uses: []ir.Action{{Uses: "actions/checkout@v4"}}, Permissions: map[string]string{"contents": "read"}},
+	}}
+	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+		"vault":  {"secrets_access", "vault", "vault", EvidenceGithubActions},
+		"nested": {"secrets_access", "nested", "azure-key-vault", EvidenceGithubActions},
+		"oidc":   {"secrets_access", "oidc", "oidc", EvidenceGithubPermissions},
+		"expr":   {"secrets_access", "expr", "github-secrets", EvidenceGithubExpressions},
+		"cli":    {"secrets_access", "cli", "vault", EvidenceCommands},
+	})
+
+	pipe.Provider = ir.ProviderGitLab
+	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+		"cli": {"secrets_access", "cli", "vault", EvidenceCommands},
+	})
+}
+
+// A github_actions pattern written with capitals, as GitHub displays an owner, matches the
+// lowercased subject: owner and repository names ignore case.
+func TestRecognize_GithubActionsPatternIgnoresCase(t *testing.T) {
+	decls := compiled(t, "secrets_access", capdecl.Recognizer{Tool: "vault", GithubActions: []string{"HashiCorp/Vault-Action"}})
+	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
+		{Name: "vault", Uses: []ir.Action{{Uses: "hashicorp/vault-action@v3"}}},
+	}}
+	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+		"vault": {"secrets_access", "vault", "vault", EvidenceGithubActions},
+	})
+}
+
+// The secrets_access built-in on a GitLab pipeline: the secrets: and id_tokens: keywords,
+// the job's own or inherited from default: (the collector lists both in Keywords).
+func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
+	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitLab, Jobs: []ir.Job{
+		{Name: "secrets", Keywords: []string{"script", "secrets"}},
+		{Name: "oidc", Keywords: []string{"id_tokens", "script"}},
+		{Name: "build", Keywords: []string{"script", "tags"}},
+	}}
+	assertMatchesByJob(t, Recognize(pipe, "", builtin(t)), map[string]Match{
+		"secrets": {"secrets_access", "secrets", "gitlab-secrets", EvidenceGitlabKeywords},
+		"oidc":    {"secrets_access", "oidc", "oidc", EvidenceGitlabKeywords},
+	})
+}
+
+// BillFields keeps the fields the platform accepts in a bill (spec 4.4) and empties the
+// provider fields of plumber#680, so a bill never carries an evidence the platform refuses:
+// a job only a provider field reveals is left out, one a bill field also reveals is billed
+// on that field. Its input is left as it was.
+func TestBillFields(t *testing.T) {
+	decls := compiled(t, "secrets_access", capdecl.Recognizer{
+		Tool:           "vault",
+		GitlabKeywords: []string{"secrets"},
+		Commands:       []string{"*vault kv get*"},
+	})
+	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitLab, Jobs: []ir.Job{
+		{Name: "keyword-only", Keywords: []string{"secrets"}},
+		{Name: "both", Keywords: []string{"secrets"}, Scripts: []string{"vault kv get ci/app"}},
+	}}
+	assertMatchesByJob(t, Recognize(pipe, "", BillFields(decls)), map[string]Match{
+		"both": {"secrets_access", "both", "vault", EvidenceCommands},
+	})
+	assertMatchesByJob(t, Recognize(pipe, "", decls), map[string]Match{
+		"keyword-only": {"secrets_access", "keyword-only", "vault", EvidenceGitlabKeywords},
+		"both":         {"secrets_access", "both", "vault", EvidenceGitlabKeywords},
+	})
 }
 
 // recognizeWithin fails t unless Recognize, without a repository root, returns within 2 s.

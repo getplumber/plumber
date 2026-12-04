@@ -26,7 +26,7 @@ func TestDeclaration_DecodeYAMLStrict_JSONTolerant(t *testing.T) {
 	}
 	// Spec 4.6 (ruling): the served JSON is decoded tolerantly, an unknown key ignored and
 	// the known fields kept, so a newer platform's field never drops the list.
-	tolerant, err := DecodeJSON([]byte(`[{"name":"a","future":1,"recognizers":[{"github_actions":["x"],"commands":["y"]}]}]`))
+	tolerant, err := DecodeJSON([]byte(`[{"name":"a","future":1,"recognizers":[{"github_future_field":["x"],"commands":["y"]}]}]`))
 	if err != nil || len(tolerant) != 1 || tolerant[0].Name != "a" || !reflect.DeepEqual(tolerant[0].Recognizers[0].Commands, []string{"y"}) {
 		t.Fatalf("an unknown JSON key must be ignored and the known fields kept, got %v %+v", err, tolerant)
 	}
@@ -150,16 +150,21 @@ func TestBuiltin(t *testing.T) {
 	for i, d := range b {
 		names[i] = d.Name
 	}
-	if len(names) != 1 || names[0] != "secret_detection" {
-		t.Fatalf("Builtin() names = %v, want exactly [secret_detection]", names)
+	if want := []string{"secret_detection", "secrets_access"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("Builtin() names = %v, want exactly %v", names, want)
 	}
-	var tools []string
-	for _, r := range b[0].Recognizers {
-		tools = append(tools, r.Tool)
+	wantTools := [][]string{
+		{"gitleaks", "betterleaks", "trufflehog", "detect-secrets", "ggshield", "gitlab-secret-detection"},
+		{"vault", "aws-secrets-manager", "gcp-secret-manager", "azure-key-vault", "1password", "bitwarden", "doppler", "infisical", "conjur", "gitlab-secrets", "oidc", "github-secrets"},
 	}
-	want := []string{"gitleaks", "betterleaks", "trufflehog", "detect-secrets", "ggshield", "gitlab-secret-detection"}
-	if !reflect.DeepEqual(tools, want) {
-		t.Fatalf("Builtin() tools = %v, want %v in order", tools, want)
+	for i, want := range wantTools {
+		var tools []string
+		for _, r := range b[i].Recognizers {
+			tools = append(tools, r.Tool)
+		}
+		if !reflect.DeepEqual(tools, want) {
+			t.Fatalf("Builtin() %s tools = %v, want %v in order", b[i].Name, tools, want)
+		}
 	}
 	if err := Validate(Builtin()); err != nil {
 		t.Fatalf("Validate(Builtin()) = %v, want nil", err)
@@ -181,13 +186,13 @@ func TestEffective(t *testing.T) {
 
 	sast := Declaration{Name: "sast", Recognizers: []capdecl.Recognizer{{Tool: "semgrep", Commands: []string{"*semgrep*"}}}}
 	got := Effective([]Declaration{sast})
-	if len(got) != 2 || got[0].Name != "sast" || got[1].Name != "secret_detection" {
-		t.Fatalf("Effective([sast]) = %+v, want [sast, secret_detection]", got)
+	if len(got) != 3 || got[0].Name != "sast" || got[1].Name != "secret_detection" || got[2].Name != "secrets_access" {
+		t.Fatalf("Effective([sast]) = %+v, want [sast, secret_detection, secrets_access]", got)
 	}
 
 	narrowed := Declaration{Name: "secret_detection", Recognizers: []capdecl.Recognizer{{Tool: "corp-scanner", Commands: []string{"*corp-scanner*"}}}}
 	got = Effective([]Declaration{narrowed})
-	if len(got) != 1 || got[0].Name != "secret_detection" || len(got[0].Recognizers) != 1 || got[0].Recognizers[0].Tool != "corp-scanner" {
+	if len(got) != 2 || got[0].Name != "secret_detection" || len(got[0].Recognizers) != 1 || got[0].Recognizers[0].Tool != "corp-scanner" {
 		t.Fatalf("Effective([narrowed secret_detection]) = %+v, want exactly the user's own declaration", got)
 	}
 	for _, r := range got[0].Recognizers {

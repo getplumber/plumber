@@ -439,11 +439,10 @@ func TestBuildIncludesExposesTemplateIdentityWhenFilePathDiffersFromTheTagName(t
 // 2026-09-23-dependencies-graph-design section 5: the push's `bom` names a
 // job's runner_tags, and the CLI is the only parser of CI configuration).
 //
-// The merged YAML is what is read, so a `tags:` inherited from `default:` is
-// already applied by GitLab and counts like a job-level one. The list is
-// de-duplicated and sorted so the wire order never depends on authoring
-// order, and a job with no `tags:` keeps a nil slice rather than an empty
-// one, which is what keeps the key out of the JSON.
+// The list is de-duplicated and sorted so the wire order never depends on
+// authoring order, and a job with no `tags:` keeps a nil slice rather than
+// an empty one, which is what keeps the key out of the JSON. The `default:`
+// inheritance is TestBuildJobs_DefaultTagsAndKeywords's.
 func TestBuildJobs_RunnerTags(t *testing.T) {
 	const merged = `
 build:
@@ -474,6 +473,76 @@ lint:
 	}
 	if got := byName["lint"].Tags; got != nil {
 		t.Errorf("lint.Tags = %#v, want nil: a job with no tags: keyword claims no runner tag", got)
+	}
+}
+
+// TestBuildJobs_DefaultTagsAndKeywords pins what a job inherits from
+// `default:`, which GitLab's merged configuration leaves where it was
+// written: the tags, unless the job sets its own (an empty list included) or
+// its `inherit:` turns them off, and the keyword names the gitlab_keywords
+// capability recognizer reads (its own keys plus the inherited ones).
+func TestBuildJobs_DefaultTagsAndKeywords(t *testing.T) {
+	const merged = `
+default:
+  tags: [corp, linux]
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  retry: 1
+plain:
+  script: [make]
+own-tags:
+  script: [make]
+  tags: [gpu]
+no-tags:
+  script: [make]
+  tags: []
+inherit-none:
+  script: [make]
+  inherit:
+    default: false
+inherit-list:
+  script: [make]
+  inherit:
+    default: [id_tokens]
+secrets:
+  script: [make]
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+`
+	type want struct {
+		tags     []string
+		keywords []string
+	}
+	tests := map[string]want{
+		"plain":        {[]string{"corp", "linux"}, []string{"id_tokens", "retry", "script", "tags"}},
+		"own-tags":     {[]string{"gpu"}, []string{"id_tokens", "retry", "script", "tags"}},
+		"no-tags":      {nil, []string{"id_tokens", "retry", "script", "tags"}},
+		"inherit-none": {nil, []string{"inherit", "script"}},
+		"inherit-list": {nil, []string{"id_tokens", "inherit", "script"}},
+		"secrets":      {[]string{"corp", "linux"}, []string{"id_tokens", "retry", "script", "secrets", "tags"}},
+	}
+	conf, err := ParseGitlabCIConf([]byte(merged))
+	if err != nil {
+		t.Fatalf("merged fixture does not parse: %v", err)
+	}
+	jobMap := map[string]*GitlabPipelineJobData{}
+	for name := range tests {
+		jobMap[name] = &GitlabPipelineJobData{Name: name}
+	}
+	origin := &GitlabPipelineOriginData{JobMap: jobMap, MergedConf: conf}
+	byName := map[string]ir.Job{}
+	for _, j := range buildJobs(origin, nil, ".gitlab-ci.yml", nil) {
+		byName[j.Name] = j
+	}
+	for name, w := range tests {
+		t.Run(name, func(t *testing.T) {
+			j := byName[name]
+			if got := (want{j.Tags, j.Keywords}); !reflect.DeepEqual(got, w) {
+				t.Errorf("got %+v, want %+v", got, w)
+			}
+		})
 	}
 }
 

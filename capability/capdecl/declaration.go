@@ -29,10 +29,11 @@ type Declaration struct {
 }
 
 // Recognizer is a set of pattern lists that reveal one tool. A field is provider-neutral
-// (Images, Commands) or GitLab-prefixed (GitlabReportTypes, GitlabIncludeTemplate,
-// GitlabIncludeComponent, GitlabIncludeProject); each is optional, but a recognizer carries
-// at least one pattern across them (Validate checks this). Tool is optional; when absent the
-// matched pattern names the tool on the edge (spec 4.3).
+// (Images, Commands), GitLab-prefixed (GitlabReportTypes, GitlabIncludeTemplate,
+// GitlabIncludeComponent, GitlabIncludeProject, GitlabKeywords) or GitHub-prefixed
+// (GithubActions, GithubPermissions, GithubExpressions); each is optional, but a recognizer
+// carries at least one pattern across them (Validate checks this). Tool is optional; when
+// absent the matched pattern names the tool on the edge (spec 4.3).
 type Recognizer struct {
 	Tool                   string   `yaml:"tool,omitempty" json:"tool,omitempty"`
 	Images                 []string `yaml:"images,omitempty" json:"images,omitempty"`
@@ -41,6 +42,19 @@ type Recognizer struct {
 	GitlabIncludeTemplate  []string `yaml:"gitlab_include_template,omitempty" json:"gitlab_include_template,omitempty"`
 	GitlabIncludeComponent []string `yaml:"gitlab_include_component,omitempty" json:"gitlab_include_component,omitempty"`
 	GitlabIncludeProject   []string `yaml:"gitlab_include_project,omitempty" json:"gitlab_include_project,omitempty"`
+	// GitlabKeywords are globs on the names of the keywords a GitLab job carries, its own or
+	// inherited from default: (`secrets`, `id_tokens`).
+	GitlabKeywords []string `yaml:"gitlab_keywords,omitempty" json:"gitlab_keywords,omitempty"`
+	// GithubActions are globs on each `uses:` reference of a GitHub job with its `@ref`
+	// stripped: its steps, the steps of the composite actions they pull in, and the reusable
+	// workflow a caller job runs (`hashicorp/vault-action`).
+	GithubActions []string `yaml:"github_actions,omitempty" json:"github_actions,omitempty"`
+	// GithubPermissions are globs on a GitHub job's effective token permissions, one subject
+	// per scope as `<scope>:<level>` (`id-token:write`).
+	GithubPermissions []string `yaml:"github_permissions,omitempty" json:"github_permissions,omitempty"`
+	// GithubExpressions are globs on each context reference a `${{ }}` expression of a
+	// GitHub job reads, in its scripts, env and step inputs (`secrets.VAULT_TOKEN`).
+	GithubExpressions []string `yaml:"github_expressions,omitempty" json:"github_expressions,omitempty"`
 }
 
 // yamlDocument is the wrapper .plumber.yaml and the built-in list decode: a top-level
@@ -166,7 +180,7 @@ func Validate(decls []Declaration) error {
 // CLI knows, calling dropped with the capability's name and the recognizer's index in the
 // declared list for each one. It is for the served list only, after DecodeJSON and before
 // Validate (spec 4.6): a recognizer the platform accepted with only a field of a platform
-// newer than this CLI (a future github_actions) decodes here with zero patterns, and
+// newer than this CLI (a future github_workflow_files) decodes here with zero patterns, and
 // Validate would otherwise refuse the whole org list. A capability left with no recognizer
 // keeps its name, which is the disable gesture (spec 4.2). The input is not modified.
 func PruneEmptyRecognizers(decls []Declaration, dropped func(capability string, index int)) []Declaration {
@@ -200,10 +214,11 @@ type declaredField struct {
 	patterns []string
 }
 
-// fieldsOf lists a recognizer's pattern fields in the spec's precedence order (4.3):
-// images, gitlab_include_template, gitlab_include_component, gitlab_include_project,
-// gitlab_report_types, commands. wrapper_script is not a field of its own: it shares the
-// commands patterns (spec 4.3).
+// fieldsOf lists a recognizer's pattern fields in their precedence order (spec 4.3, the
+// provider fields of plumber#680 inserted before commands): images, gitlab_include_template,
+// gitlab_include_component, gitlab_include_project, gitlab_report_types, gitlab_keywords,
+// github_actions, github_permissions, github_expressions, commands. wrapper_script is not a
+// field of its own: it shares the commands patterns (spec 4.3).
 func fieldsOf(r Recognizer) []declaredField {
 	return []declaredField{
 		{"images", r.Images},
@@ -211,6 +226,10 @@ func fieldsOf(r Recognizer) []declaredField {
 		{"gitlab_include_component", r.GitlabIncludeComponent},
 		{"gitlab_include_project", r.GitlabIncludeProject},
 		{"gitlab_report_types", r.GitlabReportTypes},
+		{"gitlab_keywords", r.GitlabKeywords},
+		{"github_actions", r.GithubActions},
+		{"github_permissions", r.GithubPermissions},
+		{"github_expressions", r.GithubExpressions},
 		{"commands", r.Commands},
 	}
 }

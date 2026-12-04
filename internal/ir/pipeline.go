@@ -105,6 +105,17 @@ type NormalizedPipeline struct {
 	// record, never part of the OPA evaluation input.
 	MiseNotRead string `json:"-"`
 
+	// CapabilitiesAnnotated is true once capability.Annotate set every
+	// job's Capabilities and BillCapabilities, so a later call (a
+	// per-policy evaluation, the bill) neither recognizes nor warns about
+	// the list again.
+	CapabilitiesAnnotated bool `json:"-"`
+	// BillCapabilities are the capability entries of the bill
+	// (capability.Bill): recognized with the fields the platform accepts
+	// in a bill only, sorted by job then name. Never part of the rules'
+	// input.
+	BillCapabilities []JobCapability `json:"-"`
+
 	// AnalyzedWorkflows are the GitHub workflow files this scan read, each
 	// with its repo-relative path and content (#443). Carried json:"-" like
 	// WorkflowFileCount above: a collector-side record for the JSON report,
@@ -366,14 +377,31 @@ type Job struct {
 	// container image. A docker:// step a composite action pulls in is not
 	// listed. Empty when the job writes no docker:// step.
 	StepImages []Image `json:"stepImages,omitempty"`
-	// Tags are the job's runner tags (GitLab's `tags:` keyword), read off
-	// the merged configuration so a tag inherited from `default:` counts
-	// exactly as a job-level one does. Sorted and de-duplicated, so the
-	// order never depends on how the pipeline was authored. Empty for a job
-	// that names no tag, which is the honest answer: the job runs on
-	// whichever runner the instance picks, and no tag is claimed for it.
-	Tags    []string `json:"tags,omitempty"`
-	Scripts []string `json:"scripts,omitempty"`
+	// Tags are the job's runner tags (GitLab's `tags:` keyword): its own,
+	// else the ones under `default:` unless its `inherit:` turns them off.
+	// GitLab's merged configuration leaves `default:` where it was written,
+	// so the collector applies it (see jobTags). Sorted and de-duplicated,
+	// so the order never depends on how the pipeline was authored. Empty
+	// for a job that names no tag, which is the honest answer: the job runs
+	// on whichever runner the instance picks, and no tag is claimed for it.
+	Tags []string `json:"tags,omitempty"`
+	// Keywords are the names of the keywords a GitLab job carries, its own
+	// and those it inherits from `default:` (`secrets`, `id_tokens`,
+	// `tags`), sorted. The gitlab_keywords capability recognizer reads
+	// them. Empty on GitHub.
+	Keywords []string `json:"keywords,omitempty"`
+	// Capabilities are what the run's capability list recognizes in the job
+	// (capability.Annotate), set before the controls run so a rule can
+	// scope itself to "jobs that read secrets". Empty when none matches.
+	Capabilities []Capability `json:"capabilities,omitempty"`
+	// EnvValues are every value of the workflow's, the job's and each
+	// step's `env:` blocks (GitHub), in that order, before a later block
+	// overwrites a name in Variables: the github_expressions capability
+	// recognizer reads them, so a secret one step reads under a name
+	// another step reuses is still seen. A collector-side record, never
+	// part of the rules' input.
+	EnvValues []string `json:"-"`
+	Scripts   []string `json:"scripts,omitempty"`
 	// ScriptBlocks names the source block ("before_script", "script",
 	// "after_script") for each entry of Scripts, in the same order.
 	// Lets script-scanning policies surface where the offending line
@@ -504,6 +532,21 @@ type Job struct {
 	// runner label from either, so it sets nothing for the runner on
 	// such a job.
 	RunsOnExpression bool `json:"runsOnExpression,omitempty"`
+	// RunnerLabels are the job's `runs-on:` labels as written (GitHub
+	// Actions), each with an expression flag, so a label holding
+	// `${{ ... }}` never hides the literal ones next to it. It reads the
+	// string, list and `{group, labels}` forms, and splits the on-demand
+	// runner string form (`runs-on=${{ github.run_id }}/runner=2cpu`) at
+	// each `/` outside an expression when every segment is key=value.
+	// RunsOn and RunsOnExpression above keep their meaning for their own
+	// readers.
+	RunnerLabels []RunnerLabel `json:"runnerLabels,omitempty"`
+	// RunnerGroup is the `group:` of the `runs-on:` object form, as
+	// written; empty when the job names none.
+	RunnerGroup string `json:"runnerGroup,omitempty"`
+	// RunnerGroupExpression is true when RunnerGroup holds a `${{ ... }}`
+	// expression.
+	RunnerGroupExpression bool `json:"runnerGroupExpression,omitempty"`
 
 	// PushBranches, PushBranchesIgnore, PushTags and PushTagsIgnore carry
 	// GitHub's `on.push.branches` / `branches-ignore` / `tags` /
@@ -668,6 +711,30 @@ type Environment struct {
 	PreventSelfReview bool   `json:"preventSelfReview,omitempty"`
 	WaitTimer         int    `json:"waitTimer,omitempty"`
 	BranchPolicy      bool   `json:"branchPolicy,omitempty"`
+}
+
+// Capability is one capability a job carries: the declared name
+// (`secrets_access`), the tool that revealed it (the recognizer's tool, else
+// the pattern that matched) and the evidence (the recognizer field that
+// matched, `github_actions`).
+type Capability struct {
+	Name     string `json:"name"`
+	Tool     string `json:"tool"`
+	Evidence string `json:"evidence"`
+}
+
+// JobCapability is one capability of one job, named.
+type JobCapability struct {
+	Job string `json:"job"`
+	Capability
+}
+
+// RunnerLabel is one `runs-on:` label of a GitHub job as written. Expression
+// is true when it holds a `${{ ... }}` expression, whole
+// (`${{ matrix.os }}`) or in part (`runs-on=${{ github.run_id }}`).
+type RunnerLabel struct {
+	Label      string `json:"label"`
+	Expression bool   `json:"expression,omitempty"`
 }
 
 // ReusableCaller is one call of a reusable workflow, as seen from a job of

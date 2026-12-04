@@ -824,9 +824,10 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 	if svc := extractGitLabServices(parsed.Services); len(svc) > 0 {
 		job.Services = svc
 	}
-	if tags := extractGitLabTags(parsed.Tags); len(tags) > 0 {
+	if tags := extractGitLabTags(jobTags(parsed, conf)); len(tags) > 0 {
 		job.Tags = tags
 	}
+	job.Keywords = jobKeywords(rawJob, parsed, conf)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}
@@ -1291,6 +1292,38 @@ func jobCache(job GitlabJob, conf *GitlabCIConf) any {
 		return conf.Default.Cache
 	}
 	return conf.Cache
+}
+
+// jobTags is the tags: a job runs with: its own, including an empty list,
+// else the ones under default: unless its inherit: turns them off. Like
+// cache:, GitLab's merged configuration leaves default: where it was
+// written, so without this a runner tag set once for the whole pipeline
+// would be invisible.
+func jobTags(job GitlabJob, conf *GitlabCIConf) any {
+	if job.Tags != nil || !inheritsDefault(job.Inherit, "tags") {
+		return job.Tags
+	}
+	return conf.Default.Tags
+}
+
+// jobKeywords names the keywords a job carries, sorted: the keys of its own
+// merged block, and each keyword of default: it inherits (inheritsDefault)
+// without setting it itself.
+func jobKeywords(raw any, job GitlabJob, conf *GitlabCIConf) []string {
+	own := yamlMap(raw)
+	seen := make(map[string]bool, len(own))
+	var out []string
+	for k := range own {
+		seen[k] = true
+		out = append(out, k)
+	}
+	for _, k := range conf.Default.keywords() {
+		if !seen[k] && inheritsDefault(job.Inherit, k) {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // inheritsDefault reads a job's inherit: block for one default: keyword:

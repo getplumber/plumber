@@ -1,6 +1,7 @@
 package gitlab
 
 import (
+	"sort"
 	"time"
 )
 
@@ -378,4 +379,52 @@ type CIConfDefault struct {
 	// Cache is the default cache every job that declares none of its own
 	// runs with (enrichFromMergedConf applies it).
 	Cache interface{} `yaml:"cache,omitempty"`
+	// Tags are the default runner tags every job that declares none of its
+	// own runs with (jobTags applies them).
+	Tags interface{} `yaml:"tags,omitempty"`
+	// Other holds the rest of the block (`id_tokens`, `services`, `retry`,
+	// ...), keyed by keyword, so a job's inherited keywords can be named
+	// (jobKeywords) without a typed field for each.
+	Other map[string]interface{} `yaml:",inline"`
+}
+
+// mergeFrom fills each keyword d does not set yet with other's: the
+// multi-document merge's first-document-wins rule, applied keyword by
+// keyword. It never compares the struct with ==: Image, Cache and Tags are
+// interfaces that can hold a map, and == on an interface holding a map
+// panics.
+func (d *CIConfDefault) mergeFrom(other CIConfDefault) {
+	if d.Image == nil {
+		d.Image = other.Image
+	}
+	if d.Cache == nil {
+		d.Cache = other.Cache
+	}
+	if d.Tags == nil {
+		d.Tags = other.Tags
+	}
+	for k, v := range other.Other {
+		if _, set := d.Other[k]; set {
+			continue
+		}
+		if d.Other == nil {
+			d.Other = map[string]interface{}{}
+		}
+		d.Other[k] = v
+	}
+}
+
+// keywords names the keywords the block sets, sorted.
+func (d CIConfDefault) keywords() []string {
+	var out []string
+	for k, v := range map[string]interface{}{"image": d.Image, "cache": d.Cache, "tags": d.Tags} {
+		if v != nil {
+			out = append(out, k)
+		}
+	}
+	for k := range d.Other {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
