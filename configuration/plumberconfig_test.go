@@ -452,6 +452,7 @@ func TestValidControlNames(t *testing.T) {
 		"githubActionMustComeFromAuthorizedSources",
 		"includesMustBeUpToDate",
 		"includesMustNotUseForbiddenVersions",
+		"jobsMustRunOnAuthorizedRunners",
 		"mergeRequestApprovalRulesMustCoverAllProtectedBranches",
 		"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 		"mergeRequestApprovalSettingsMustBeCompliant",

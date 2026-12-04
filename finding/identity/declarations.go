@@ -197,6 +197,10 @@ var declarations = map[string][]string{
 	"ISSUE-510": {"tagPattern"},
 	// Project member quota: one finding per role outside its bounds, keyed on the role name (owner, maintainer, developer, total). The counts and bounds are data: a change in how far outside the quota a role sits does not re-key the finding. Same identity as the v1 platform's role-quota issue.
 	"ISSUE-507": {"role"},
+	// Job runs on a runner that is not authorized: one finding per job and runner it asks for (one per matrix combination asking for a different runner), keyed on the runner (its labels, then its group, as written). Why the runner is refused is data only.
+	"ISSUE-511": {"file", "job", "runner"},
+	// Job's runner cannot be known before it runs: keyed like ISSUE-511, on the job and the runner as written.
+	"ISSUE-512": {"file", "job", "runner"},
 	// Security policy project not linked: singleton finding (one per project); the platform IdOnly was empty, so the identity is the code alone.
 	"ISSUE-601": {},
 	// Workflow has no explicit name: one finding per workflow file, keyed on the file (benched, not yet live: declaration provisional, revisit on unbench). Renumbered from 601 when the security-policy control took 601 (#417).

@@ -165,6 +165,14 @@ var controlsMeta = map[string]ControlMeta{
 		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
 		RequiresConfig: true,
 	},
+	"jobsMustRunOnAuthorizedRunners": {
+		Providers:      []string{ProviderGitLab, ProviderGitHub},
+		DisplayName:    "Jobs must run on authorized runners",
+		Category:       CategoryAccessAndAuthorization,
+		ID:             "CTRL-511",
+		Description:    "Verifies that the jobs in scope (by default the jobs that read secrets) ask for an authorized runner: GitLab tags, GitHub runs-on labels or runner group, never a forbidden label or a runner GitHub or GitLab.com operates.",
+		RequiresConfig: true,
+	},
 	"numberOfProjectMembersMustRespectQuota": {
 		Providers:      []string{ProviderGitLab},
 		DisplayName:    "Number of project members must respect a quota",

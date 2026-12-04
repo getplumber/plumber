@@ -2,6 +2,7 @@ package capability
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/getplumber/plumber/capability/capdecl"
 )
@@ -14,12 +15,14 @@ type Compiled struct {
 
 // CompiledRecognizer is one compiled recognizer: the declared tool (empty when the
 // recognizer did not name one, in which case the matched pattern names the tool on the edge,
-// spec 4.3) and its seven evidence fields, in the precedence order a matcher tries them in
-// (spec 4.3): images, gitlab_include_template, gitlab_include_component,
-// gitlab_include_project, gitlab_report_types, commands, wrapper_script.
+// spec 4.3) and its evidence fields, in the precedence order a matcher tries them in
+// (spec 4.3, the provider fields of plumber#680 before commands): images,
+// gitlab_include_template, gitlab_include_component, gitlab_include_project,
+// gitlab_report_types, gitlab_keywords, github_actions, github_permissions,
+// github_expressions, commands, wrapper_script.
 type CompiledRecognizer struct {
 	Tool   string
-	Fields [7]CompiledField
+	Fields []CompiledField
 }
 
 // CompiledField is one evidence field of a compiled recognizer: its name (the bill's
@@ -55,12 +58,16 @@ func Compile(decls []Declaration, warn func(string)) []Compiled {
 			commands := compileField(d.Name, r.Tool, EvidenceCommands, r.Commands, warn)
 			cr := CompiledRecognizer{
 				Tool: r.Tool,
-				Fields: [7]CompiledField{
+				Fields: []CompiledField{
 					compileField(d.Name, r.Tool, EvidenceImages, r.Images, warn),
 					compileField(d.Name, r.Tool, EvidenceGitlabIncludeTemplate, r.GitlabIncludeTemplate, warn),
 					compileField(d.Name, r.Tool, EvidenceGitlabIncludeComponent, r.GitlabIncludeComponent, warn),
 					compileField(d.Name, r.Tool, EvidenceGitlabIncludeProject, r.GitlabIncludeProject, warn),
 					compileField(d.Name, r.Tool, EvidenceGitlabReportTypes, r.GitlabReportTypes, warn),
+					compileField(d.Name, r.Tool, EvidenceGitlabKeywords, r.GitlabKeywords, warn),
+					compileField(d.Name, r.Tool, EvidenceGithubActions, lowered(r.GithubActions), warn),
+					compileField(d.Name, r.Tool, EvidenceGithubPermissions, r.GithubPermissions, warn),
+					compileField(d.Name, r.Tool, EvidenceGithubExpressions, r.GithubExpressions, warn),
 					commands,
 					{Name: EvidenceWrapperScript, Patterns: commands.Patterns},
 				},
@@ -68,6 +75,17 @@ func Compile(decls []Declaration, warn func(string)) []Compiled {
 			c.Recognizers = append(c.Recognizers, cr)
 		}
 		out = append(out, c)
+	}
+	return out
+}
+
+// lowered returns patterns lowercased: the github_actions subject is lowercased (GitHub
+// owner and repository names ignore case), so a pattern written `HashiCorp/vault-action`, as
+// GitHub displays it, must match it too.
+func lowered(patterns []string) []string {
+	out := make([]string, len(patterns))
+	for i, p := range patterns {
+		out[i] = strings.ToLower(p)
 	}
 	return out
 }

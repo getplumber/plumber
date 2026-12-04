@@ -436,6 +436,11 @@ an edited file as new findings.
   bounds: a quota edit or a membership change moves the data, not the
   identity, so the platform issue survives both. This matches the v1
   platform's `{role}` identity for the same control.
+- ISSUE-511 and ISSUE-512 (a job's runner not authorized, or decided at run
+  time) key on the file, the job and the **runner as written** (`runner`: its
+  labels, then `group=<group>`), so each matrix combination asking for a
+  different runner is its own finding. Why the runner is refused (a forbidden
+  label, a hosted runner, no authorized entry) is data, not identity.
 - **A declared field holding a non-string is skipped, not coerced**, and
   renders as an empty pair, the same as an absent key. A JSON round trip turns
   a numeric `tag: 7` into a float64, so this is reachable from real payload.
