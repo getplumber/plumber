@@ -70,7 +70,7 @@ func TestIssue511_512_JobsAuthorizedRunners(t *testing.T) {
 		{
 			name: "gitlab.com unauthorized", provider: configuration.ProviderGitLab, gitlabURL: "https://gitlab.com",
 			file: "ISSUE-511/gitlab/violation.gitlab-ci.yml", config: runnerRuleConfig(),
-			want: []string{"ISSUE-511 corp-only", "ISSUE-511 saas", "ISSUE-511 untagged"},
+			want: []string{"ISSUE-511 corp-only", "ISSUE-511 matrix", "ISSUE-511 saas", "ISSUE-511 untagged"},
 		},
 		{
 			name: "gitlab clean, default tags inherited", provider: configuration.ProviderGitLab, gitlabURL: "https://gitlab.com",

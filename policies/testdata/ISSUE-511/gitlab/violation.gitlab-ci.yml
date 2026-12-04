@@ -15,3 +15,10 @@ corp-only:
   tags: [corp]
   script:
     - vault kv get -field=token ci/app
+matrix:
+  parallel:
+    matrix:
+      - RUNNER: [corp, gpu]
+  tags: [linux, $RUNNER]
+  script:
+    - vault kv get -field=token ci/app

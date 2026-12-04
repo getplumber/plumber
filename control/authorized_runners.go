@@ -396,10 +396,20 @@ func (j runnerJudge) satisfies(e runnerEntry, a runnerAsk) int {
 }
 
 // runnerAsks returns the runners a job asks for: one per matrix combination when its
-// runs-on reads matrix values, else one. ok is false for a job that runs on no runner of
+// runs-on (GitHub) or tags (GitLab parallel:matrix) read matrix values, else one. ok is false for a job that runs on no runner of
 // its own (a GitHub job calling a reusable workflow: the called jobs are judged).
 func runnerAsks(job ir.Job, provider string) (asks []runnerAsk, ok bool) {
 	if provider == configuration.ProviderGitLab {
+		if len(job.RunnerMatrix) > 0 {
+			for _, c := range job.RunnerMatrix {
+				a := runnerAsk{matrix: c.Matrix}
+				for _, l := range c.Labels {
+					a.labels = append(a.labels, newLabel(l.Label, glVariableSpan, false))
+				}
+				asks = append(asks, a)
+			}
+			return asks, true
+		}
 		var a runnerAsk
 		for _, t := range job.Tags {
 			a.labels = append(a.labels, newLabel(t, glVariableSpan, false))

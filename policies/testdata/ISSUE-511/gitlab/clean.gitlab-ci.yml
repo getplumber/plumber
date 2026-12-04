@@ -13,6 +13,14 @@ own:
       aud: https://vault.example.com
   script:
     - ./deploy.sh
+matrix:
+  parallel:
+    matrix:
+      - RUNNER: corp
+        SHARD: [1, 2, 3]
+  tags: [linux, "${RUNNER}"]
+  script:
+    - vault kv get -field=token ci/app
 no-secrets:
   tags: [saas-linux-small-amd64]
   script:

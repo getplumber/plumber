@@ -580,7 +580,7 @@ maintainer can register a runner with any tag, a repository admin a
 self-hosted runner with any label); a runner `group` is stronger.
 
 On GitLab the runner is the job's `tags:`, its own or inherited from
-`default:`. On gitlab.com a job that names no tag can be picked up by
+`default:`. A tag reading a `parallel:matrix` variable (`tags: [$RUNNER]`) is judged once per runner the matrix asks for. On gitlab.com a job that names no tag can be picked up by
 GitLab's hosted runners, and so can one whose tags are all `saas-*`; on a
 self-managed instance the hosted rule never fires. CI/CD variables from
 the project settings reach every job without any keyword in the YAML, so

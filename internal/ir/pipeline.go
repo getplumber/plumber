@@ -558,12 +558,14 @@ type Job struct {
 	// expression.
 	RunnerGroupExpression bool `json:"runnerGroupExpression,omitempty"`
 	// RunnerMatrix is the runner each combination of the job's matrix asks
-	// for, when its `runs-on:` labels or group read `${{ matrix.KEY }}`:
-	// RunnerLabels and RunnerGroup with each matrix value written in,
-	// identical combinations listed once, sorted. A label holding another
-	// expression keeps it. Empty when `runs-on:` reads no matrix value, or
-	// the matrix is computed at run time or runs more combinations than the
-	// collector lists; RunnerLabels then stand alone.
+	// for: on GitHub when its `runs-on:` labels or group read
+	// `${{ matrix.KEY }}` (RunnerLabels and RunnerGroup with each value
+	// written in), on GitLab when its tags read a `parallel:matrix`
+	// variable (Tags with each value written in). Identical combinations are
+	// listed once, sorted. A label holding another expression keeps it.
+	// Empty when the runner reads no matrix value, or the matrix is computed
+	// at run time or runs more combinations than the collector lists; the
+	// labels or tags then stand alone.
 	RunnerMatrix []RunnerCombination `json:"runnerMatrix,omitempty"`
 
 	// PushBranches, PushBranchesIgnore, PushTags and PushTagsIgnore carry

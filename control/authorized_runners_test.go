@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/getplumber/plumber/capability"
 	"github.com/getplumber/plumber/configuration"
 	"github.com/getplumber/plumber/internal/ir"
 )
@@ -272,6 +273,34 @@ func TestMarkUndeclaredRunnerScope(t *testing.T) {
 				CapabilitiesAnnotated: tc.annotated,
 				DeclaredCapabilities:  []string{"secret_detection", "secrets_access"},
 			}}
+			markUndeclaredRunnerScope(result, pc, configuration.ProviderGitHub)
+			if got := result.NotEvaluable[controlAuthorizedRunners]; got != tc.want {
+				t.Errorf("reason = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// The producer and the consumer of DeclaredCapabilities together: after the real
+// capability.Annotate, the default secrets_access scope is declared and the control stays
+// evaluable, while an undeclared one is marked.
+func TestMarkUndeclaredRunnerScope_AfterAnnotate(t *testing.T) {
+	on := true
+	tests := map[string]struct {
+		scope *configuration.RunnerRuleScope
+		want  string
+	}{
+		"default scope":         {},
+		"undeclared capability": {scope: &configuration.RunnerRuleScope{Capabilities: []string{"code_signing"}}, want: ReasonCapabilityUndeclared},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			pc := &configuration.PlumberConfig{GitHub: &configuration.ProviderConfig{Controls: configuration.ControlsConfig{
+				JobsMustRunOnAuthorizedRunners: &configuration.AuthorizedRunnersControlConfig{Enabled: &on, AppliesTo: tc.scope, ForbidGithubOrGitlabHostedRunners: true},
+			}}}
+			pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub}
+			capability.Annotate(pipe, &configuration.Configuration{PlumberConfig: pc})
+			result := &AnalysisResult{GitHubPipeline: pipe}
 			markUndeclaredRunnerScope(result, pc, configuration.ProviderGitHub)
 			if got := result.NotEvaluable[controlAuthorizedRunners]; got != tc.want {
 				t.Errorf("reason = %q, want %q", got, tc.want)
