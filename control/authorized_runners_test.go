@@ -134,6 +134,29 @@ func TestRunnerJudgeVerdict(t *testing.T) {
 			ask:   ghGroup("other"),
 			want:  want{runnerUnauthorized, "which satisfies no authorized runner"},
 		},
+		"hosted runner refused even when an entry authorizes it": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners:                 []configuration.AuthorizedRunner{{Labels: []string{"ubuntu-*"}}},
+				ForbidGithubOrGitlabHostedRunners: true,
+			}), provider: configuration.ProviderGitHub},
+			ask:  ghLabels("ubuntu-latest"),
+			want: want{runnerUnauthorized, "which a GitHub-hosted runner can pick up"},
+		},
+		"gitlab.com hosted runner refused even when an entry authorizes it": {
+			judge: runnerJudge{rule: gitlabRuleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners:                 []configuration.AuthorizedRunner{{Labels: []string{"saas-*"}}},
+				ForbidGithubOrGitlabHostedRunners: true,
+			}), provider: configuration.ProviderGitLab, gitlabSaaS: true},
+			ask:  glTags("saas-linux-small-amd64"),
+			want: want{runnerUnauthorized, "which a GitLab.com hosted runner can pick up"},
+		},
+		"a label hosted runners lack keeps an authorized job off them": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners:                 []configuration.AuthorizedRunner{{Labels: []string{"corp", "linux"}}},
+				ForbidGithubOrGitlabHostedRunners: true,
+			}), provider: configuration.ProviderGitHub},
+			ask: ghLabels("corp", "linux", "ubuntu-latest"),
+		},
 		"group authorized": {
 			judge: runnerJudge{rule: corpGroup, provider: configuration.ProviderGitHub},
 			ask:   ghGroup("Corp-Runners"),

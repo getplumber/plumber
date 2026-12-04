@@ -38,6 +38,9 @@ jobs:
   group-only:
     runs-on: {group: "${{ vars.GROUP }}"}
     steps: [{run: make}]
+  group-one-label:
+    runs-on: {group: corp-runners, labels: ubuntu-latest}
+    steps: [{run: make}]
   matrix:
     runs-on: ${{ matrix.os }}
     strategy: {matrix: {os: [ubuntu-latest]}}
@@ -94,6 +97,11 @@ func TestParseGitHubRunnerLabels(t *testing.T) {
 		"ci/group-only": {
 			group:      "${{ vars.GROUP }}",
 			groupExpr:  true,
+			runsOnExpr: true,
+		},
+		"ci/group-one-label": {
+			labels:     []ir.RunnerLabel{{Label: "ubuntu-latest"}},
+			group:      "corp-runners",
 			runsOnExpr: true,
 		},
 		"ci/matrix": {
