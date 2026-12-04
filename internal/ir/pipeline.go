@@ -385,10 +385,10 @@ type Job struct {
 	// for a job that names no tag, which is the honest answer: the job runs
 	// on whichever runner the instance picks, and no tag is claimed for it.
 	Tags []string `json:"tags,omitempty"`
-	// Keywords are the names of the keywords a GitLab job carries, its own
-	// and those it inherits from `default:` (`secrets`, `id_tokens`,
-	// `tags`), sorted. The gitlab_keywords capability recognizer reads
-	// them. Empty on GitHub.
+	// Keywords are the names of the keywords of a GitLab job's own block
+	// (`secrets`, `id_tokens`, `tags`), sorted; one inherited from
+	// `default:` is not listed, since it reaches every job. The
+	// gitlab_keywords capability recognizer reads them. Empty on GitHub.
 	Keywords []string `json:"keywords,omitempty"`
 	// Capabilities are what the run's capability list recognizes in the job
 	// (capability.Annotate), set before the controls run so a rule can

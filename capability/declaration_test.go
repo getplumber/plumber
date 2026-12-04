@@ -35,6 +35,47 @@ func TestDeclaration_DecodeYAMLStrict_JSONTolerant(t *testing.T) {
 	}
 }
 
+// A recognizer carrying only one of the provider fields of plumber#680 decodes from the
+// served JSON and from YAML under its key, passes Validate, and survives
+// PruneEmptyRecognizers: each field counts as a pattern (fieldsOf), so a provider-only org
+// override is never refused or pruned.
+func TestDeclaration_ProviderOnlyRecognizers(t *testing.T) {
+	tests := map[string]struct {
+		pattern string
+		want    capdecl.Recognizer
+	}{
+		"gitlab_keywords":    {"secrets", capdecl.Recognizer{GitlabKeywords: []string{"secrets"}}},
+		"github_actions":     {"my-org/custom-vault", capdecl.Recognizer{GithubActions: []string{"my-org/custom-vault"}}},
+		"github_permissions": {"id-token:write", capdecl.Recognizer{GithubPermissions: []string{"id-token:write"}}},
+		"github_expressions": {"secrets.*", capdecl.Recognizer{GithubExpressions: []string{"secrets.*"}}},
+	}
+	for key, tc := range tests {
+		t.Run(key, func(t *testing.T) {
+			pattern, want := tc.pattern, tc.want
+			fromJSON, err := DecodeJSON([]byte(fmt.Sprintf(`[{"name":"custom","recognizers":[{%q:[%q]}]}]`, key, pattern)))
+			if err != nil {
+				t.Fatalf("json: %v", err)
+			}
+			fromYAML, err := DecodeYAML([]byte(fmt.Sprintf("capabilities:\n  - name: custom\n    recognizers:\n      - %s: [%q]\n", key, pattern)))
+			if err != nil {
+				t.Fatalf("yaml: %v", err)
+			}
+			for _, decls := range [][]Declaration{fromJSON, fromYAML} {
+				if !reflect.DeepEqual(decls[0].Recognizers[0], want) {
+					t.Fatalf("decoded %+v, want %+v", decls[0].Recognizers[0], want)
+				}
+				if err := Validate(decls); err != nil {
+					t.Fatalf("Validate = %v, want nil", err)
+				}
+				pruned := PruneEmptyRecognizers(decls, func(string, int) { t.Fatal("the recognizer was pruned") })
+				if len(pruned[0].Recognizers) != 1 {
+					t.Fatalf("pruned to %+v", pruned)
+				}
+			}
+		})
+	}
+}
+
 // Spec 4.2 bounds and the name grammar, each refused with the violation named.
 func TestValidate_Bounds(t *testing.T) {
 	validDecl := Declaration{Name: "secret_detection", Recognizers: []capdecl.Recognizer{{Tool: "gitleaks", Images: []string{"*gitleaks*"}}}}

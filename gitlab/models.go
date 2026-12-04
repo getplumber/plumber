@@ -1,7 +1,6 @@
 package gitlab
 
 import (
-	"sort"
 	"time"
 )
 
@@ -383,8 +382,8 @@ type CIConfDefault struct {
 	// own runs with (jobTags applies them).
 	Tags interface{} `yaml:"tags,omitempty"`
 	// Other holds the rest of the block (`id_tokens`, `services`, `retry`,
-	// ...), keyed by keyword, so a job's inherited keywords can be named
-	// (jobKeywords) without a typed field for each.
+	// ...), keyed by keyword, so the multi-document merge keeps every
+	// keyword without a typed field for each.
 	Other map[string]interface{} `yaml:",inline"`
 }
 
@@ -412,19 +411,4 @@ func (d *CIConfDefault) mergeFrom(other CIConfDefault) {
 		}
 		d.Other[k] = v
 	}
-}
-
-// keywords names the keywords the block sets, sorted.
-func (d CIConfDefault) keywords() []string {
-	var out []string
-	for k, v := range map[string]interface{}{"image": d.Image, "cache": d.Cache, "tags": d.Tags} {
-		if v != nil {
-			out = append(out, k)
-		}
-	}
-	for k := range d.Other {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

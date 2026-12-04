@@ -392,11 +392,12 @@ build:
 	type want struct {
 		image    any
 		tags     any
-		keywords []string
 		retry    any
+		idTokens bool
 	}
-	got := want{conf.Default.Image, conf.Default.Tags, conf.Default.keywords(), conf.Default.Other["retry"]}
-	w := want{"node:20", []any{"corp"}, []string{"id_tokens", "image", "retry", "tags"}, 1}
+	_, idTokens := conf.Default.Other["id_tokens"]
+	got := want{conf.Default.Image, conf.Default.Tags, conf.Default.Other["retry"], idTokens}
+	w := want{"node:20", []any{"corp"}, 1, true}
 	if !reflect.DeepEqual(got, w) {
 		t.Errorf("got %+v, want %+v", got, w)
 	}

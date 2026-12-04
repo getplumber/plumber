@@ -827,7 +827,7 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 	if tags := extractGitLabTags(jobTags(parsed, conf)); len(tags) > 0 {
 		job.Tags = tags
 	}
-	job.Keywords = jobKeywords(rawJob, parsed, conf)
+	job.Keywords = jobKeywords(rawJob)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}
@@ -1306,21 +1306,15 @@ func jobTags(job GitlabJob, conf *GitlabCIConf) any {
 	return conf.Default.Tags
 }
 
-// jobKeywords names the keywords a job carries, sorted: the keys of its own
-// merged block, and each keyword of default: it inherits (inheritsDefault)
-// without setting it itself.
-func jobKeywords(raw any, job GitlabJob, conf *GitlabCIConf) []string {
+// jobKeywords names the keywords of a job's own merged block, sorted. A
+// keyword it inherits from default: is left out: default: reaches every job,
+// so an id_tokens set once there tells nothing about what one job does (the
+// GitHub side reads a job's own permissions block for the same reason).
+func jobKeywords(raw any) []string {
 	own := yamlMap(raw)
-	seen := make(map[string]bool, len(own))
-	var out []string
+	out := make([]string, 0, len(own))
 	for k := range own {
-		seen[k] = true
 		out = append(out, k)
-	}
-	for _, k := range conf.Default.keywords() {
-		if !seen[k] && inheritsDefault(job.Inherit, k) {
-			out = append(out, k)
-		}
 	}
 	sort.Strings(out)
 	return out

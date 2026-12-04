@@ -724,6 +724,9 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"infisical-run": "infisical run --env=prod -- ./deploy.sh",
 		"conjur":        "conjur variable get -i prod/db/password",
 		"summon":        "summon --provider summon-conjur ./deploy.sh",
+		"op-backtick":   "TOKEN=`op read op://Production/registry/token`",
+		"bw-backtick":   "TOKEN=`bw get password registry`",
+		"summon-sub":    "OUT=`summon ./print-env.sh`",
 		"loop-read":     "while loop read x; do echo $x; done",
 	}
 	want := map[string]Match{
@@ -738,6 +741,9 @@ func TestRecognize_SecretsAccess_CLIs(t *testing.T) {
 		"infisical-run": {"secrets_access", "infisical-run", "infisical", EvidenceCommands},
 		"conjur":        {"secrets_access", "conjur", "conjur", EvidenceCommands},
 		"summon":        {"secrets_access", "summon", "conjur", EvidenceCommands},
+		"op-backtick":   {"secrets_access", "op-backtick", "1password", EvidenceCommands},
+		"bw-backtick":   {"secrets_access", "bw-backtick", "bitwarden", EvidenceCommands},
+		"summon-sub":    {"secrets_access", "summon-sub", "conjur", EvidenceCommands},
 	}
 	for _, provider := range []ir.Provider{ir.ProviderGitLab, ir.ProviderGitHub} {
 		t.Run(string(provider), func(t *testing.T) {

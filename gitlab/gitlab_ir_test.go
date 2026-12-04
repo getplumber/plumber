@@ -479,8 +479,9 @@ lint:
 // TestBuildJobs_DefaultTagsAndKeywords pins what a job inherits from
 // `default:`, which GitLab's merged configuration leaves where it was
 // written: the tags, unless the job sets its own (an empty list included) or
-// its `inherit:` turns them off, and the keyword names the gitlab_keywords
-// capability recognizer reads (its own keys plus the inherited ones).
+// its `inherit:` turns them off. The keyword names the gitlab_keywords
+// capability recognizer reads are the job's own keys only: an id_tokens set
+// under default: reaches every job, so it is not listed.
 func TestBuildJobs_DefaultTagsAndKeywords(t *testing.T) {
 	const merged = `
 default:
@@ -516,12 +517,12 @@ secrets:
 		keywords []string
 	}
 	tests := map[string]want{
-		"plain":        {[]string{"corp", "linux"}, []string{"id_tokens", "retry", "script", "tags"}},
-		"own-tags":     {[]string{"gpu"}, []string{"id_tokens", "retry", "script", "tags"}},
-		"no-tags":      {nil, []string{"id_tokens", "retry", "script", "tags"}},
+		"plain":        {[]string{"corp", "linux"}, []string{"script"}},
+		"own-tags":     {[]string{"gpu"}, []string{"script", "tags"}},
+		"no-tags":      {nil, []string{"script", "tags"}},
 		"inherit-none": {nil, []string{"inherit", "script"}},
-		"inherit-list": {nil, []string{"id_tokens", "inherit", "script"}},
-		"secrets":      {[]string{"corp", "linux"}, []string{"id_tokens", "retry", "script", "secrets", "tags"}},
+		"inherit-list": {nil, []string{"inherit", "script"}},
+		"secrets":      {[]string{"corp", "linux"}, []string{"script", "secrets"}},
 	}
 	conf, err := ParseGitlabCIConf([]byte(merged))
 	if err != nil {
