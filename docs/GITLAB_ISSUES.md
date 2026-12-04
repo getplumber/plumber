@@ -21,6 +21,8 @@ absence from this file does not mean a rule doesn't exist — see
 | Code | Name | Severity |
 | :--- | :--- | :--- |
 | [ISSUE-510](#issue-510--tag-unprotected) | `tag-unprotected` | **critical** |
+| [ISSUE-511](#issue-511-issue-512--runner-unauthorized-runner-unknowable) | `runner-unauthorized` | high |
+| [ISSUE-512](#issue-511-issue-512--runner-unauthorized-runner-unknowable) | `runner-unknowable` | high |
 
 ### Package managers and lockfiles — `10xx` (mise)
 
@@ -536,6 +538,78 @@ functionMustComeFromAuthorizedSources:
   # Additional trusted function source URLs and patterns (wildcards
   # supported), e.g. registry.example.com/platform-team/*
   trustedFunctions: []
+```
+
+---
+
+## ISSUE-511, ISSUE-512 — `runner-unauthorized`, `runner-unknowable`
+
+**Severity:** `high` • **Control:** `jobsMustRunOnAuthorizedRunners` (opt-in, needs configuration)
+
+The jobs the rule applies to must ask for an authorized runner. By default
+those are the jobs that read secrets: the built-in `secrets_access`
+capability (`plumber capabilities defaults` lists what reveals it). Set
+`appliesTo.capabilities` to other capabilities (for example a
+`code_signing` one you declare), or `appliesTo.allJobs: true` for every job.
+
+A job passes when the runner it asks for satisfies at least one
+`authorizedRunners` entry (every label of the entry matches a label the job
+asks for, and `group` matches its runner group), asks for no
+`forbiddenLabels` label, and, with `forbidGithubOrGitlabHostedRunners`,
+cannot be picked up by a runner GitHub or GitLab.com operates. Patterns are
+globs where only `*`, `?`, `[...]` and `\` are special, so `$`, `{` and `}`
+are literal.
+
+- **ISSUE-511** (`runner-unauthorized`): the runner satisfies no authorized
+  entry, asks for a forbidden label, or is one GitHub or GitLab.com
+  operates.
+- **ISSUE-512** (`runner-unknowable`): an expression decides the answer. A
+  label holding an expression is matched on its text as written, so
+  `runs-on=*` covers `runs-on=${{ github.run_id }}`, and such a label never
+  turns into `ubuntu-latest`. The finding only fires when no entry is
+  satisfied without guessing an expression's value, or an expression could
+  hold a forbidden or hosted label.
+
+One finding per job, and per matrix combination when the runner comes from
+`${{ matrix.* }}` (the matrix is expanded). A capability named in
+`appliesTo` that the effective capability list does not declare makes the
+control "not evaluated", and `plumber config view` warns about it.
+
+Limits: a label shows where a job is routed, not who owns the runner (a
+maintainer can register a runner with any tag, a repository admin a
+self-hosted runner with any label); a runner `group` is stronger.
+
+On GitLab the runner is the job's `tags:`, its own or inherited from
+`default:`. On gitlab.com a job that names no tag can be picked up by
+GitLab's hosted runners, and so can one whose tags are all `saas-*`; on a
+self-managed instance the hosted rule never fires. CI/CD variables from
+the project settings reach every job without any keyword in the YAML, so
+scoping on `secrets_access` does not cover them: use `allJobs: true`.
+
+```yaml
+# ❌ reads a Vault secret on any runner that takes untagged jobs
+deploy:
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+  script:
+    - ./deploy.sh
+```
+
+**Fix.** Give the job the tags of an authorized runner (`tags: [corp,
+linux]`), or set them once under `default:`.
+
+**Config.**
+
+```yaml
+jobsMustRunOnAuthorizedRunners:
+  enabled: true
+  appliesTo:
+    capabilities: [secrets_access]
+  authorizedRunners:
+    - labels: [corp, linux]
+  forbiddenLabels: ["*-gpu"]
+  forbidGithubOrGitlabHostedRunners: true
 ```
 
 ---

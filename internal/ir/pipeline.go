@@ -115,6 +115,10 @@ type NormalizedPipeline struct {
 	// in a bill only, sorted by job then name. Never part of the rules'
 	// input.
 	BillCapabilities []JobCapability `json:"-"`
+	// DeclaredCapabilities are the names of the run's effective capability
+	// list (capability.Annotate), so a control scoped to a capability can
+	// tell a name no job carries from a name nothing declares.
+	DeclaredCapabilities []string `json:"-"`
 
 	// AnalyzedWorkflows are the GitHub workflow files this scan read, each
 	// with its repo-relative path and content (#443). Carried json:"-" like
@@ -553,6 +557,14 @@ type Job struct {
 	// RunnerGroupExpression is true when RunnerGroup holds a `${{ ... }}`
 	// expression.
 	RunnerGroupExpression bool `json:"runnerGroupExpression,omitempty"`
+	// RunnerMatrix is the runner each combination of the job's matrix asks
+	// for, when its `runs-on:` labels or group read `${{ matrix.KEY }}`:
+	// RunnerLabels and RunnerGroup with each matrix value written in,
+	// identical combinations listed once, sorted. A label holding another
+	// expression keeps it. Empty when `runs-on:` reads no matrix value, or
+	// the matrix is computed at run time or runs more combinations than the
+	// collector lists; RunnerLabels then stand alone.
+	RunnerMatrix []RunnerCombination `json:"runnerMatrix,omitempty"`
 
 	// PushBranches, PushBranchesIgnore, PushTags and PushTagsIgnore carry
 	// GitHub's `on.push.branches` / `branches-ignore` / `tags` /
@@ -741,6 +753,16 @@ type JobCapability struct {
 type RunnerLabel struct {
 	Label      string `json:"label"`
 	Expression bool   `json:"expression,omitempty"`
+}
+
+// RunnerCombination is the runner one matrix combination of a GitHub job
+// asks for (Job.RunnerMatrix). Matrix holds the values written into its
+// labels and group, keyed by matrix key.
+type RunnerCombination struct {
+	Matrix          map[string]string `json:"matrix"`
+	Labels          []RunnerLabel     `json:"labels,omitempty"`
+	Group           string            `json:"group,omitempty"`
+	GroupExpression bool              `json:"groupExpression,omitempty"`
 }
 
 // ReusableCaller is one call of a reusable workflow, as seen from a job of

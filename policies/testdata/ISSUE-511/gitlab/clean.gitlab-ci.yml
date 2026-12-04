@@ -1,0 +1,23 @@
+default:
+  tags: [corp, linux]
+inherited:
+  script:
+    - make deploy
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+own:
+  tags: [corp, linux, docker]
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  script:
+    - ./deploy.sh
+no-secrets:
+  tags: [saas-linux-small-amd64]
+  script:
+    - make test
+.hidden:
+  tags: [saas-linux-small-amd64]
+  script:
+    - vault kv get ci/app

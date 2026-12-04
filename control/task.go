@@ -665,6 +665,7 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 	defer cancel()
 	engineCfg := engineConfigFor(conf.PlumberConfig, controls, conf.GitlabURL)
 	omitUnreadMergeGates(engineCfg, pipeline)
+	engineCfg = addRunnerVerdicts(engineCfg, controls, pipeline, provider, conf.GitlabURL)
 	findings, failed, err := engine.EvaluateModules(ctx, pipeline, engineCfg)
 	if err != nil {
 		// Nothing could run at all (nil pipeline, unbuildable input): the

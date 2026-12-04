@@ -119,6 +119,10 @@ var gitLabMessageStyleKeys = map[string][]string{
 	// Project member quota: the sentence names the count and the bound in
 	// prose, no technical token to quote.
 	"ISSUE-507": {},
+	// Unauthorized or unknowable runner: the job (each label is quoted in the
+	// runner phrase; the runner key itself is an identity string).
+	"ISSUE-511": {"job"},
+	"ISSUE-512": {"job"},
 	"ISSUE-601": {},
 	// mise (10xx): the config or lockfile, the tool and the platform.
 	"ISSUE-1001": {"file", "lockfile"},
@@ -299,6 +303,19 @@ var messageBranches = []messageBranch{
 	{"ISSUE-510", "clause creation", "tag creation is not restricted", ""},
 	{"ISSUE-507", "above maximum", "above the quota maximum of", ""},
 	{"ISSUE-507", "below minimum", "below the quota minimum of", ""},
+	{"ISSUE-511", "forbidden label", "` is a forbidden label.", ""},
+	{"ISSUE-511", "github hosted", "which a GitHub-hosted runner can pick up.", ""},
+	{"ISSUE-511", "gitlab.com hosted", "which a GitLab.com hosted runner can pick up.", ""},
+	{"ISSUE-511", "no tag", "asks for no runner tag, ", ""},
+	{"ISSUE-511", "no authorized entry", "which satisfies no authorized runner.", ""},
+	{"ISSUE-511", "matrix combination", " in the matrix combination `", ""},
+	{"ISSUE-511", "group alone", "asks for the runner group `other-runners`, ", ""},
+	{"ISSUE-511", "group with labels", "` with the labels `", ""},
+	{"ISSUE-511", "one label", "asks for the runner label `", ""},
+	{"ISSUE-511", "several labels", "asks for the runner labels `", ""},
+	{"ISSUE-512", "could be forbidden", "` could hold a forbidden label.", ""},
+	{"ISSUE-512", "could be hosted", "could pick up depending on its expressions.", ""},
+	{"ISSUE-512", "entry undecided", "whose expressions decide whether it is an authorized runner.", ""},
 	{"ISSUE-601", "nothing linked, no expectation", "is linked to this project", ""},
 	{"ISSUE-601", "nothing linked, expectation set", "is linked (expected", ""},
 	{"ISSUE-601", "wrong project, id only", ") is not the expected one (expected id", ""},

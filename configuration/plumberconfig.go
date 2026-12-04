@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/getplumber/plumber/capability/capdecl"
 	defaultconfig "github.com/getplumber/plumber/defaultConfig"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
@@ -57,6 +58,9 @@ var validControlSchema = map[string][]string{
 		"mergeTrainsEnabled", "allowMergeOnSkippedPipeline",
 		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
 		"removeSourceBranchAfterMerge", "pipelinesMustSucceed", "allThreadsMustBeResolved",
+	},
+	"jobsMustRunOnAuthorizedRunners": {
+		"enabled", "appliesTo", "authorizedRunners", "forbiddenLabels", "forbidGithubOrGitlabHostedRunners",
 	},
 	"numberOfProjectMembersMustRespectQuota": {
 		"enabled", "ownerMin", "ownerMax", "maintainerMin", "maintainerMax",
@@ -389,6 +393,12 @@ type ControlsConfig struct {
 	// bounds (ISSUE-507). Every bound is optional; an unset bound asserts
 	// nothing.
 	NumberOfProjectMembersMustRespectQuota *ProjectMemberQuotaControlConfig `yaml:"numberOfProjectMembersMustRespectQuota,omitempty"`
+
+	// JobsMustRunOnAuthorizedRunners control configuration (GitLab +
+	// GitHub). Jobs in scope (by default the ones that read secrets, the
+	// secrets_access capability) must ask for an authorized runner: GitLab
+	// tags, GitHub runs-on labels and group (ISSUE-511, ISSUE-512).
+	JobsMustRunOnAuthorizedRunners *AuthorizedRunnersControlConfig `yaml:"jobsMustRunOnAuthorizedRunners,omitempty"`
 
 	// ProjectMustHaveSecurityPolicySource control configuration (GitLab only).
 	// Requires the project to link the expected GitLab security policy project
@@ -842,6 +852,121 @@ func (c *ProjectMemberQuotaControlConfig) validateBounds() error {
 		if p.min != nil && p.max != nil && *p.min > *p.max {
 			return fmt.Errorf("numberOfProjectMembersMustRespectQuota: %s (%d) exceeds %s (%d)", p.minName, *p.min, p.maxName, *p.max)
 		}
+	}
+	return nil
+}
+
+// DefaultRunnerRuleCapability is the capability jobsMustRunOnAuthorizedRunners applies to
+// when appliesTo names none: the jobs that read secrets.
+const DefaultRunnerRuleCapability = "secrets_access"
+
+// AuthorizedRunnersControlConfig configures jobsMustRunOnAuthorizedRunners (ISSUE-511,
+// ISSUE-512), on both providers. A job in scope (AppliesTo) passes when the runner it asks
+// for satisfies at least one AuthorizedRunners entry, asks for no ForbiddenLabels label, and
+// cannot be picked up by a runner GitHub or GitLab.com operates
+// (ForbidGithubOrGitlabHostedRunners). At least one of the three rules must be set: a block
+// with none asserts nothing.
+type AuthorizedRunnersControlConfig struct {
+	// Enabled controls whether this check runs.
+	Enabled *bool `yaml:"enabled,omitempty"`
+	// AppliesTo selects the jobs the rule applies to. Unset: the jobs with the
+	// secrets_access capability.
+	AppliesTo *RunnerRuleScope `yaml:"appliesTo,omitempty"`
+	// AuthorizedRunners are the runners a job may ask for; a job passes when it satisfies
+	// at least one entry.
+	AuthorizedRunners []AuthorizedRunner `yaml:"authorizedRunners,omitempty"`
+	// ForbiddenLabels are globs; a job asking for a label one matches fails, even when an
+	// AuthorizedRunners entry passes it.
+	ForbiddenLabels []string `yaml:"forbiddenLabels,omitempty"`
+	// ForbidGithubOrGitlabHostedRunners fails a job that a runner GitHub or GitLab.com
+	// operates could pick up: every label it asks for is one of theirs (GitHub ubuntu-*,
+	// windows-*, macos-*; GitLab.com saas-*), or, on gitlab.com, it names no tag.
+	ForbidGithubOrGitlabHostedRunners bool `yaml:"forbidGithubOrGitlabHostedRunners,omitempty"`
+}
+
+// RunnerRuleScope selects the jobs jobsMustRunOnAuthorizedRunners applies to: the jobs
+// carrying any of Capabilities, or every job with AllJobs. The two are exclusive.
+type RunnerRuleScope struct {
+	Capabilities []string `yaml:"capabilities,omitempty"`
+	AllJobs      bool     `yaml:"allJobs,omitempty"`
+}
+
+// AuthorizedRunner is one authorized runner. A job satisfies it when it asks for every
+// label of Labels (globs, each matched against the labels the job asks for) and, when Group
+// is set, for a runner group Group matches (a glob; GitHub's `runs-on: {group: ...}`, never
+// satisfied on GitLab). At least one of the two is set.
+type AuthorizedRunner struct {
+	Labels []string `yaml:"labels,omitempty"`
+	Group  string   `yaml:"group,omitempty"`
+}
+
+// IsEnabled reports whether the control is enabled. Returns false when the
+// wrapper or the field is nil, the same convention as every other IsEnabled().
+func (c *AuthorizedRunnersControlConfig) IsEnabled() bool {
+	if c == nil || c.Enabled == nil {
+		return false
+	}
+	return *c.Enabled
+}
+
+// ScopeCapabilities returns the capabilities the rule applies to: appliesTo's, else
+// secrets_access. Nil when appliesTo selects every job.
+func (c *AuthorizedRunnersControlConfig) ScopeCapabilities() []string {
+	if c == nil {
+		return nil
+	}
+	if c.AppliesTo != nil {
+		if c.AppliesTo.AllJobs {
+			return nil
+		}
+		if len(c.AppliesTo.Capabilities) > 0 {
+			return c.AppliesTo.Capabilities
+		}
+	}
+	return []string{DefaultRunnerRuleCapability}
+}
+
+// HasRule reports whether at least one of the three rules is set.
+func (c *AuthorizedRunnersControlConfig) HasRule() bool {
+	return c != nil && (len(c.AuthorizedRunners) > 0 || len(c.ForbiddenLabels) > 0 || c.ForbidGithubOrGitlabHostedRunners)
+}
+
+// validate rejects AT CONFIG LOAD what would make the control assert something other than
+// what the operator wrote: appliesTo naming capabilities and allJobs together, an
+// authorized entry with neither labels nor group, a pattern that is not a valid glob (the
+// capability glob dialect: `*`, `?`, `[...]` and `\x` are special, so `$`, `{` and `}` in
+// `runs-on=${{ github.run_id }}` are literal), and an enabled block that sets appliesTo
+// but none of the rules. A block with nothing set at all is left to the config_required
+// lane (IsUnconfigured).
+func (c *AuthorizedRunnersControlConfig) validate() error {
+	if c == nil {
+		return nil
+	}
+	const key = "jobsMustRunOnAuthorizedRunners"
+	if s := c.AppliesTo; s != nil && s.AllJobs && len(s.Capabilities) > 0 {
+		return fmt.Errorf("%s.appliesTo: set capabilities or allJobs, not both", key)
+	}
+	for i, e := range c.AuthorizedRunners {
+		if len(e.Labels) == 0 && e.Group == "" {
+			return fmt.Errorf("%s.authorizedRunners[%d]: set labels, group or both", key, i)
+		}
+		patterns := e.Labels
+		if e.Group != "" {
+			patterns = append(append([]string(nil), patterns...), e.Group)
+		}
+		for _, p := range patterns {
+			if _, err := capdecl.CompileGlob(p); err != nil {
+				return fmt.Errorf("%s.authorizedRunners[%d]: pattern %q is not a valid glob: %v", key, i, p, err)
+			}
+		}
+	}
+	for _, p := range c.ForbiddenLabels {
+		if _, err := capdecl.CompileGlob(p); err != nil {
+			return fmt.Errorf("%s.forbiddenLabels: pattern %q is not a valid glob: %v", key, p, err)
+		}
+	}
+	if c.IsEnabled() && c.AppliesTo != nil && !c.HasRule() {
+		return fmt.Errorf("%s: set at least one of authorizedRunners, forbiddenLabels or forbidGithubOrGitlabHostedRunners", key)
 	}
 	return nil
 }
@@ -1561,6 +1686,9 @@ func validateControlsConfig(c *ControlsConfig) error {
 		return err
 	}
 	if err := c.NumberOfProjectMembersMustRespectQuota.validateBounds(); err != nil {
+		return err
+	}
+	if err := c.JobsMustRunOnAuthorizedRunners.validate(); err != nil {
 		return err
 	}
 	return nil

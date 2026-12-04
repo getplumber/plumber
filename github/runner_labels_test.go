@@ -143,3 +143,65 @@ func TestSplitKeyValueLabels(t *testing.T) {
 		})
 	}
 }
+
+// TestRunnerMatrix pins the runner of each matrix combination: matrix values written into the
+// labels and group, identical runners listed once, another expression kept, and nothing when
+// the runner reads no matrix value or the matrix is computed at run time.
+func TestRunnerMatrix(t *testing.T) {
+	const workflow = `name: CI
+on: push
+jobs:
+  os:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, corp-linux]
+        node: [20, 22]
+    steps: [{run: make}]
+  mixed:
+    runs-on: [self-hosted, "${{ matrix.size }}", "pool=${{ inputs.pool }}"]
+    strategy: {matrix: {size: [large]}}
+    steps: [{run: make}]
+  group:
+    runs-on: {group: "${{ matrix.group }}"}
+    strategy: {matrix: {group: [corp-a]}}
+    steps: [{run: make}]
+  computed:
+    runs-on: ${{ matrix.os }}
+    strategy: {matrix: "${{ fromJSON(needs.setup.outputs.m) }}"}
+    steps: [{run: make}]
+  plain:
+    runs-on: ubuntu-latest
+    strategy: {matrix: {node: [20]}}
+    steps: [{run: make}]
+`
+	tests := map[string][]ir.RunnerCombination{
+		"ci/os": {
+			{Matrix: map[string]string{"os": "corp-linux"}, Labels: []ir.RunnerLabel{{Label: "corp-linux"}}},
+			{Matrix: map[string]string{"os": "ubuntu-latest"}, Labels: []ir.RunnerLabel{{Label: "ubuntu-latest"}}},
+		},
+		"ci/mixed": {
+			{Matrix: map[string]string{"size": "large"}, Labels: []ir.RunnerLabel{
+				{Label: "self-hosted"}, {Label: "large"}, {Label: "pool=${{ inputs.pool }}", Expression: true},
+			}},
+		},
+		"ci/group":    {{Matrix: map[string]string{"group": "corp-a"}, Group: "corp-a"}},
+		"ci/computed": nil,
+		"ci/plain":    nil,
+	}
+	jobs, err := parseGitHubWorkflowJobs([]byte(workflow), "ci", ".github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]ir.Job{}
+	for _, j := range jobs {
+		byName[j.Name] = j
+	}
+	for name, want := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := byName[name].RunnerMatrix; !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}

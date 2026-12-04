@@ -1099,6 +1099,7 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 		job.RunsOn = runsOn
 	}
 	job.RunnerLabels, job.RunnerGroup, job.RunnerGroupExpression = parseGitHubRunnerLabels(section["runs-on"])
+	job.RunnerMatrix = runnerMatrix(job.RunnerLabels, job.RunnerGroup, section)
 	if jobPerms, present := section["permissions"]; present {
 		job.Permissions = normalizeGitHubPermissions(jobPerms)
 	} else if wfCtx.perms != nil {
