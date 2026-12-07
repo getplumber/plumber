@@ -579,8 +579,10 @@ configured pattern) with **Allowed to create** set to Maintainers (or a
 narrower set).
 
 **Token.** `read_api`, to list protected tags and tags. Without it the
-control reports "not evaluated", never a false positive. Not evaluated
-in platform mode yet: the platform snapshot carries no tag data.
+control reports "not evaluated", never a false positive. In platform
+mode the control reads the snapshot's `tag_protection` lane instead of
+asking GitLab; it is not evaluated when the platform predates the lane
+(`lane_not_served`) or failed to collect it (`snapshot_lane_degraded`).
 
 **Config.**
 

@@ -1549,9 +1549,10 @@ func TestObservationsReachTheSameVerdictAsProbing(t *testing.T) {
 	probedFindings, probedGaps := verdicts(false)
 	observedFindings, observedGaps := verdicts(true)
 
-	// The one gap that differs by design, and not about includes: the
-	// snapshot carries no tag lane, so platform mode never reads tag
-	// protection and the control says so (controlsWithNoPlatformLane).
+	// The one gap that differs by design, and not about includes: this
+	// fixture's snapshot predates the tag_protection lane, so platform mode
+	// never reads tag protection and the control says so
+	// (lanesWhoseAbsenceIsNotServed).
 	if got := observedGaps[controlTagMustBeProtected]; got != ReasonLaneNotServed {
 		t.Errorf("platform mode: %s = %q, want %q", controlTagMustBeProtected, got, ReasonLaneNotServed)
 	}
