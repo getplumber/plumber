@@ -262,7 +262,7 @@ func junitSuite(e control.ControlEntry, findings []opaengine.Finding, result *co
 	suite := junitTestSuite{
 		Name:      e.DisplayName,
 		Time:      "0",
-		TestCases: make([]junitTestCase, 0, max(1, len(findings)+1)),
+		TestCases: make([]junitTestCase, 0, len(findings)),
 	}
 	status := control.StatusFor(e, result, len(findings))
 
@@ -304,7 +304,7 @@ func buildJUnitDocument(entries []control.ControlEntry, result *control.Analysis
 	doc := junitTestSuites{
 		Name:   junitRootName,
 		Time:   "0",
-		Suites: make([]junitTestSuite, 0, len(entries)+1),
+		Suites: make([]junitTestSuite, 0, len(entries)),
 	}
 	if result == nil {
 		return doc
