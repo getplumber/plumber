@@ -1,3 +1,10 @@
+## [0.7.29](https://github.com/getplumber/plumber/compare/v0.7.28...v0.7.29) (2026-12-07)
+
+
+### ✨ Features
+
+* **platform:** tagMustBeProtected reads the tag_protection snapshot lane in platform mode ([#692](https://github.com/getplumber/plumber/issues/692)) ([75716ee](https://github.com/getplumber/plumber/commit/75716ee199c854a957481107436ee9f1d20bf952))
+
 ## [0.7.28](https://github.com/getplumber/plumber/compare/v0.7.27...v0.7.28) (2026-12-04)
 
 
