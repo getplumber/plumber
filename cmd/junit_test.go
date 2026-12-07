@@ -147,9 +147,10 @@ func TestWriteJUnitToFile_RoundTrip(t *testing.T) {
 			Code: "ISSUE-701", Message: "unpinned action ]]> watch out", File: "ci.yml", Line: 3,
 		}},
 	}
-	// ISSUE-701 belongs to a GitHub control; using the matching catalog is
-	// what makes the finding part of a suite instead of a cross-provider one.
-	p := &provider.GitHubProvider{}
+	// ISSUE-701 belongs to a GitHub control, which the GitLab catalog does
+	// not list: the finding must land in the uncategorized suite as a
+	// failure rather than be dropped, even with every GitLab control off.
+	p := &provider.GitLabProvider{}
 	conf := &configuration.Configuration{PlumberConfig: noControlsPC(t)}
 
 	if err := writeJUnitToFile(p, result, conf, path, nil); err != nil {
@@ -170,12 +171,12 @@ func TestWriteJUnitToFile_RoundTrip(t *testing.T) {
 	for _, s := range doc.Suites {
 		for _, tc := range s.TestCases {
 			if tc.Failure != nil && strings.Contains(tc.Failure.Body, "unpinned action ]]> watch out") {
-				found = true
+				found = s.Name == junitUncategorized
 			}
 		}
 	}
 	if !found {
-		t.Errorf("failure body did not survive the round trip:\n%s", data)
+		t.Errorf("failure body did not survive the round trip in the uncategorized suite:\n%s", data)
 	}
 }
 
@@ -294,29 +295,145 @@ func TestJUnitErrorReasonMatchesCSV(t *testing.T) {
 	}
 }
 
-func TestJUnitCaseName_FirstLineTruncatedAndDismissed(t *testing.T) {
+func TestJUnitCaseName_FirstLineTruncated(t *testing.T) {
 	long := strings.Repeat("x", 100) + "\nsecond line is dropped"
-	f := opaengine.Finding{Code: "ISSUE-701", Message: long, Dismissed: true}
+	f := opaengine.Finding{Code: "ISSUE-701", Message: long, Fingerprint: "0123456789abcdef", Dismissed: true}
 	name := junitCaseName(f)
 
 	if strings.Contains(name, "\n") || strings.Contains(name, "second line") {
 		t.Errorf("name kept the second line: %q", name)
 	}
-	if runes := []rune(name); len(runes) > junitNameMax+len("ISSUE-701:  (dismissed)")+1 {
+	if runes := []rune(name); len(runes) > junitNameMax+len("ISSUE-701:  [01234567]")+1 {
 		t.Errorf("name not truncated: %q", name)
 	}
-	if !strings.HasPrefix(name, "ISSUE-701: ") || !strings.HasSuffix(name, " (dismissed)") {
-		t.Errorf("name = %q, want code prefix and (dismissed) marker", name)
+	if !strings.HasPrefix(name, "ISSUE-701: ") || !strings.HasSuffix(name, " [01234567]") {
+		t.Errorf("name = %q, want code prefix and fingerprint suffix", name)
+	}
+	if strings.Contains(name, "dismissed") {
+		t.Errorf("name = %q, dismissal must not change the name GitLab matches on", name)
 	}
 }
 
-func TestJUnitDocument_MarksDegradedRun(t *testing.T) {
-	doc := buildJUnitDocument(nil, &control.AnalysisResult{CiValid: true, DataCollectionDegraded: true})
-	if doc.Properties == nil || len(doc.Properties.Properties) != 1 {
-		t.Fatalf("properties = %+v, want one degraded property", doc.Properties)
+// GitLab matches base and head test cases by name. A new finding with the
+// same code and message, arriving first, must not rename the existing ones;
+// messages that differ only past the truncation must still get distinct names.
+func TestJUnitCaseNames_StableAcrossRuns(t *testing.T) {
+	entries := []control.ControlEntry{{DisplayName: "Actions must be pinned", ControlName: "actionsMustBePinnedByCommitSha"}}
+	ci := opaengine.Finding{Code: "ISSUE-701", Message: "unpinned action", File: "ci.yml", Line: 3, Fingerprint: "aaaaaaaa11111111"}
+	other := opaengine.Finding{Code: "ISSUE-701", Message: "unpinned action", File: "other.yml", Line: 9, Fingerprint: "bbbbbbbb22222222"}
+	added := opaengine.Finding{Code: "ISSUE-701", Message: "unpinned action", File: "a.yml", Line: 1, Fingerprint: "cccccccc33333333"}
+
+	names := func(findings ...opaengine.Finding) map[string]string {
+		byFile := map[string]string{}
+		for _, tc := range buildJUnitDocument(entries, &control.AnalysisResult{CiValid: true, Findings: findings}).Suites[0].TestCases {
+			byFile[tc.File] = tc.Name
+		}
+		return byFile
 	}
-	p := doc.Properties.Properties[0]
+	base := names(ci, other)
+	head := names(added, ci, other)
+	for _, file := range []string{"ci.yml", "other.yml"} {
+		if base[file] != head[file] {
+			t.Errorf("%s renamed between runs: %q -> %q", file, base[file], head[file])
+		}
+	}
+
+	// Without a fingerprint, messages that differ only past the truncation
+	// fall back to file:line instead of an order-based counter.
+	prefix := strings.Repeat("p", junitNameMax)
+	doc := buildJUnitDocument(entries, &control.AnalysisResult{CiValid: true, Findings: []opaengine.Finding{
+		{Code: "ISSUE-701", Message: prefix + " job-a", File: "ci.yml", Line: 3},
+		{Code: "ISSUE-701", Message: prefix + " job-b", File: "ci.yml", Line: 7},
+	}})
+	got := []string{doc.Suites[0].TestCases[0].Name, doc.Suites[0].TestCases[1].Name}
+	if !strings.HasSuffix(got[0], "(ci.yml:3)") || !strings.HasSuffix(got[1], "(ci.yml:7)") {
+		t.Errorf("unstamped findings should fall back to file:line, got %q", got)
+	}
+}
+
+// A dismissed finding is a skipped case, not a failure, so the widget's
+// failed count leaves out what the platform has suppressed.
+func TestJUnitDismissedFindingIsSkipped(t *testing.T) {
+	entries := []control.ControlEntry{{DisplayName: "Actions must be pinned", ControlName: "actionsMustBePinnedByCommitSha"}}
+	result := &control.AnalysisResult{CiValid: true, Findings: []opaengine.Finding{
+		{Code: "ISSUE-701", Message: "open one", Fingerprint: "aaaaaaaa11111111"},
+		{Code: "ISSUE-701", Message: "dismissed one", Fingerprint: "bbbbbbbb22222222", Dismissed: true},
+	}}
+
+	doc := buildJUnitDocument(entries, result)
+	s := doc.Suites[0]
+	if s.Tests != 2 || s.Failures != 1 || s.Skipped != 1 {
+		t.Fatalf("counts = tests %d / failures %d / skipped %d, want 2/1/1", s.Tests, s.Failures, s.Skipped)
+	}
+	dismissed := s.TestCases[1]
+	if dismissed.Failure != nil || dismissed.Skipped == nil {
+		t.Fatalf("dismissed case = %+v, want <skipped> only", dismissed)
+	}
+	if !strings.Contains(dismissed.Skipped.Body, junitDismissed) || !strings.Contains(dismissed.Skipped.Body, "dismissed one") {
+		t.Errorf("dismissed body = %q, want the reason and the finding detail", dismissed.Skipped.Body)
+	}
+}
+
+// A control turned off in the configuration reports only its skipped case,
+// as CSV writes only its summary row, even when the result holds findings.
+func TestJUnitSkippedControlEmitsNoFailures(t *testing.T) {
+	entries := []control.ControlEntry{{DisplayName: "Actions must be pinned", ControlName: "actionsMustBePinnedByCommitSha", Skipped: true}}
+	result := &control.AnalysisResult{CiValid: true, Findings: []opaengine.Finding{{Code: "ISSUE-701", Message: "unpinned action"}}}
+
+	s := buildJUnitDocument(entries, result).Suites
+	if len(s) != 1 {
+		t.Fatalf("suites = %d, want 1 (a skipped control's finding is not uncategorized)", len(s))
+	}
+	if s[0].Tests != 1 || s[0].Skipped != 1 || s[0].Failures != 0 {
+		t.Errorf("counts = tests %d / failures %d / skipped %d, want 1/0/1", s[0].Tests, s[0].Failures, s[0].Skipped)
+	}
+}
+
+// A finding whose control is registered but absent from entries (the other
+// provider's catalog, or a control no applied policy declares) is kept in
+// the uncategorized suite, not dropped.
+func TestJUnitFindingOutsideCatalogIsUncategorized(t *testing.T) {
+	entries := []control.ControlEntry{{DisplayName: "Clean control", ControlName: "cleanControl"}}
+	result := &control.AnalysisResult{CiValid: true, Findings: []opaengine.Finding{{Code: "ISSUE-701", Message: "unpinned action"}}}
+
+	doc := buildJUnitDocument(entries, result)
+	if len(doc.Suites) != 2 || doc.Suites[1].Name != junitUncategorized {
+		t.Fatalf("suites = %+v, want the control plus %q", doc.Suites, junitUncategorized)
+	}
+	if tc := doc.Suites[1].TestCases[0]; tc.Failure == nil || tc.Failure.Type != "ISSUE-701" {
+		t.Errorf("finding outside the catalog not surfaced: %+v", tc)
+	}
+	if doc.Failures != 1 {
+		t.Errorf("root failures = %d, want 1", doc.Failures)
+	}
+}
+
+func TestBuildJUnitDocument_NilResult(t *testing.T) {
+	doc := buildJUnitDocument([]control.ControlEntry{{DisplayName: "Clean control", ControlName: "cleanControl"}}, nil)
+	if len(doc.Suites) != 0 || doc.Tests != 0 {
+		t.Errorf("nil result produced suites: %+v", doc)
+	}
+}
+
+// The degraded marker sits on each <testsuite>: the common JUnit schema
+// allows <properties> there and not under the root <testsuites>.
+func TestJUnitDocument_MarksDegradedRun(t *testing.T) {
+	entries := []control.ControlEntry{{DisplayName: "Clean control", ControlName: "cleanControl"}}
+	doc := buildJUnitDocument(entries, &control.AnalysisResult{CiValid: true, DataCollectionDegraded: true})
+	props := doc.Suites[0].Properties
+	if props == nil || len(props.Properties) != 1 {
+		t.Fatalf("properties = %+v, want one degraded property", props)
+	}
+	p := props.Properties[0]
 	if p.Name != "degraded" || p.Value != "true" {
 		t.Errorf("property = %+v, want degraded=true", p)
+	}
+
+	data, err := xml.Marshal(doc)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Index(string(data), "<properties>") < strings.Index(string(data), "<testsuite ") {
+		t.Errorf("<properties> must be inside <testsuite>, not under the root:\n%s", data)
 	}
 }

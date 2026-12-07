@@ -27,21 +27,33 @@ import (
 //     link as content;
 //   - a clean control gets a single passing <testcase>, so an empty suite
 //     still shows up in the widget;
-//   - a skipped or not-evaluable control gets a <testcase> with a <skipped>
-//     element, explaining why. Reporting a false pass there would be worse
-//     than reporting nothing. A not-evaluable control can still carry real
-//     findings (e.g. a policy evaluation failure, #489), so those are emitted
-//     as failures NEXT TO the skipped case rather than mistaken for a clean
-//     pass or silently dropped.
+//   - a skipped control gets only a <testcase> with a <skipped> element
+//     explaining why, the way CSV writes a single row for it: a control the
+//     configuration turned off has no failures to report;
+//   - a not-evaluable control gets the same skipped case, since reporting a
+//     false pass there would be worse than reporting nothing. It can still
+//     carry real findings (e.g. a policy evaluation failure, #489), so those
+//     are emitted as failures NEXT TO the skipped case;
+//   - a finding dismissed on the platform is a <skipped> case under its usual
+//     name, so it leaves the failed count without changing identity;
+//   - a finding whose control is not in the catalog (an unregistered code, a
+//     code of the other provider, a control no applied policy declares) goes
+//     to a trailing "Uncategorized findings" suite rather than being dropped.
 //
 // Even a run with no controls writes a valid (empty) <testsuites> document,
 // so a GitLab artifact upload never fails with "missing report".
 
 const (
-	junitRootName       = "Plumber"
-	junitUncategorized  = "Uncategorized findings"
-	junitPassingCase    = "ok"
-	junitSkippedCase    = "skipped"
+	junitRootName      = "Plumber"
+	junitUncategorized = "Uncategorized findings"
+	junitPassingCase   = "ok"
+	junitSkippedCase   = "skipped"
+	junitDismissed     = "dismissed on the Plumber platform"
+	// junitFingerprintLen is how much of the finding fingerprint goes into
+	// the testcase name. GitLab matches base and head test cases by name, so
+	// the name needs an identifier that stays the same between runs, and 8
+	// hex characters keep it short enough for one widget row.
+	junitFingerprintLen = 8
 	junitDefaultDocBase = "https://getplumber.io/docs/cli/issues/"
 	// junitNameMax caps a finding's message in the testcase name. GitLab
 	// renders the name as a single row in the Test summary widget, where a
@@ -53,21 +65,21 @@ const (
 // junitTestSuites is the document root. GitLab ignores the count attributes
 // on the suites but other JUnit consumers do not, so they are kept accurate.
 type junitTestSuites struct {
-	XMLName    xml.Name         `xml:"testsuites"`
-	Name       string           `xml:"name,attr"`
-	Tests      int              `xml:"tests,attr"`
-	Failures   int              `xml:"failures,attr"`
-	Errors     int              `xml:"errors,attr"`
-	Skipped    int              `xml:"skipped,attr"`
-	Time       string           `xml:"time,attr"`
-	Properties *junitProperties `xml:"properties,omitempty"`
-	Suites     []junitTestSuite `xml:"testsuite"`
+	XMLName  xml.Name         `xml:"testsuites"`
+	Name     string           `xml:"name,attr"`
+	Tests    int              `xml:"tests,attr"`
+	Failures int              `xml:"failures,attr"`
+	Errors   int              `xml:"errors,attr"`
+	Skipped  int              `xml:"skipped,attr"`
+	Time     string           `xml:"time,attr"`
+	Suites   []junitTestSuite `xml:"testsuite"`
 }
 
 // junitProperties marks a run whose data collection was incomplete. SARIF
 // stamps a failed invocation and GLSAST a failed scan for that case; JUnit has
-// no standard status field, so the same signal rides as a root-level property
-// (the <properties> element is part of the JUnit XML subset consumers parse).
+// no standard status field, so the same signal rides as a property. The common
+// JUnit schema allows <properties> only inside <testsuite>, so every suite
+// carries it rather than the root.
 type junitProperties struct {
 	Properties []junitProperty `xml:"property"`
 }
@@ -78,13 +90,14 @@ type junitProperty struct {
 }
 
 type junitTestSuite struct {
-	Name      string          `xml:"name,attr"`
-	Tests     int             `xml:"tests,attr"`
-	Failures  int             `xml:"failures,attr"`
-	Errors    int             `xml:"errors,attr"`
-	Skipped   int             `xml:"skipped,attr"`
-	Time      string          `xml:"time,attr"`
-	TestCases []junitTestCase `xml:"testcase"`
+	Name       string           `xml:"name,attr"`
+	Tests      int              `xml:"tests,attr"`
+	Failures   int              `xml:"failures,attr"`
+	Errors     int              `xml:"errors,attr"`
+	Skipped    int              `xml:"skipped,attr"`
+	Time       string           `xml:"time,attr"`
+	Properties *junitProperties `xml:"properties,omitempty"`
+	TestCases  []junitTestCase  `xml:"testcase"`
 }
 
 type junitTestCase struct {
@@ -115,9 +128,9 @@ type junitSkipped struct {
 }
 
 // junitUniqueName keeps testcase names unique within the report: GitLab
-// ignores a testcase whose name it has already seen, so two findings with
-// the same code and message at different locations would otherwise collapse
-// into one row in the widget.
+// ignores a testcase whose name it has already seen. Finding names already
+// carry a stable identifier (see junitCaseName), so the order-based counter
+// here is only a last resort for findings that are identical in every field.
 func junitUniqueName(base string, used map[string]bool) string {
 	name := base
 	for n := 2; used[name]; n++ {
@@ -174,8 +187,17 @@ func junitFailureBody(f opaengine.Finding) string {
 // then only the first line of the message, truncated. GitLab shows the name
 // as one row in the Test summary widget, so a multiline or very long message
 // would make that row unreadable; the complete text stays in the <failure>
-// body. Dismissed findings carry the platform's marker so a suppressed
-// finding is not read as a plain, still-open failure (CSV/OCSF carry it too).
+// body.
+//
+// GitLab compares the base and head pipelines' test cases by name, so the
+// name ends with an identifier that does not depend on the order findings
+// arrive in: the start of the fingerprint, which is line-independent and is
+// the same value SARIF, GLSAST and CSV carry. A finding without one falls
+// back to its file:line. Two findings with the same code and message, or
+// with messages that differ only past the truncation, so stay apart and keep
+// their names between runs. Dismissal is not part of the name: it is the
+// case's status (see junitFindingCase), so dismissing a finding does not
+// change its identity.
 func junitCaseName(f opaengine.Finding) string {
 	name := f.Code
 	msg := f.Message
@@ -189,20 +211,52 @@ func junitCaseName(f opaengine.Finding) string {
 	if msg != "" {
 		name += ": " + msg
 	}
-	if f.Dismissed {
-		name += " (dismissed)"
-	}
 	if name == "" {
 		name = junitUncategorized
 	}
+	switch {
+	case f.Fingerprint != "":
+		fp := f.Fingerprint
+		if len(fp) > junitFingerprintLen {
+			fp = fp[:junitFingerprintLen]
+		}
+		name += " [" + fp + "]"
+	case f.File != "" && f.Line > 0:
+		name += fmt.Sprintf(" (%s:%d)", reportFilePath(f.File), f.Line)
+	case f.File != "":
+		name += " (" + reportFilePath(f.File) + ")"
+	}
 	return name
+}
+
+// junitFindingCase turns one finding into a testcase: a <failure> for an
+// open finding, a <skipped> for one the platform has dismissed, so a
+// suppressed finding does not count as a failed test in the widget.
+func junitFindingCase(f opaengine.Finding, className string, used map[string]bool) junitTestCase {
+	tc := junitTestCase{
+		Name:      junitUniqueName(junitCaseName(f), used),
+		ClassName: className,
+		File:      reportFilePath(f.File),
+		Time:      "0",
+	}
+	if f.Dismissed {
+		tc.Skipped = &junitSkipped{Message: junitDismissed, Body: junitDismissed + "\n\n" + junitFailureBody(f)}
+		return tc
+	}
+	tc.Failure = &junitFailure{
+		Type:    f.Code,
+		Message: f.Message,
+		Body:    junitFailureBody(f),
+	}
+	return tc
 }
 
 // junitSuite runs one control's verdict into a suite. StatusFor is computed
 // FIRST, exactly as buildCSV does: a control whose own data lane failed is
 // not evaluable in either direction, and that must win over the findings
-// count. Findings are still emitted as failures when present (a policy
-// evaluation failure keeps them, #489), but a skipped case is placed beside
+// count. A skipped control reports only its skipped case, as CSV writes only
+// its summary row. A not-evaluable control still reports its findings (a
+// policy evaluation failure keeps them, #489), with a skipped case beside
 // them so a module that never fully ran is never reported as a clean pass.
 func junitSuite(e control.ControlEntry, findings []opaengine.Finding, result *control.AnalysisResult, used map[string]bool) junitTestSuite {
 	suite := junitTestSuite{
@@ -212,21 +266,10 @@ func junitSuite(e control.ControlEntry, findings []opaengine.Finding, result *co
 	}
 	status := control.StatusFor(e, result, len(findings))
 
-	// Every finding is surfaced, regardless of status. A violation found on
-	// partial data is still a violation; the skipped case below carries the
-	// "could not verify" caveat when the control did not fully evaluate.
-	for _, f := range findings {
-		suite.TestCases = append(suite.TestCases, junitTestCase{
-			Name:      junitUniqueName(junitCaseName(f), used),
-			ClassName: e.DisplayName,
-			File:      reportFilePath(f.File),
-			Time:      "0",
-			Failure: &junitFailure{
-				Type:    f.Code,
-				Message: f.Message,
-				Body:    junitFailureBody(f),
-			},
-		})
+	if status == control.StatusFailed || status == control.StatusError {
+		for _, f := range findings {
+			suite.TestCases = append(suite.TestCases, junitFindingCase(f, e.DisplayName, used))
+		}
 	}
 
 	switch status {
@@ -258,24 +301,38 @@ func junitSuite(e control.ControlEntry, findings []opaengine.Finding, result *co
 // into a JUnit document. entries comes from outputControlEntries so platform
 // mode describes the applied policies' controls, exactly as CSV and OCSF do.
 func buildJUnitDocument(entries []control.ControlEntry, result *control.AnalysisResult) junitTestSuites {
-	findingsByControl := control.FindingsByControl(result.Findings)
 	doc := junitTestSuites{
 		Name:   junitRootName,
 		Time:   "0",
 		Suites: make([]junitTestSuite, 0, len(entries)+1),
 	}
-	if result != nil && result.DataCollectionDegraded {
-		doc.Properties = &junitProperties{Properties: []junitProperty{{Name: "degraded", Value: "true"}}}
+	if result == nil {
+		return doc
 	}
+	findingsByControl := control.FindingsByControl(result.Findings)
 	usedNames := map[string]bool{}
 
+	inCatalog := make(map[string]bool, len(entries))
 	for _, e := range entries {
+		inCatalog[e.ControlName] = true
 		doc.Suites = append(doc.Suites, junitSuite(e, findingsByControl[e.ControlName], result, usedNames))
 	}
-	// A finding whose code is not in the registry has no control to group
-	// under. Surface it in a trailing suite rather than dropping it: every
-	// other finding-derived artifact keeps such findings too.
-	if uncategorized := findingsByControl[""]; len(uncategorized) > 0 {
+	// A finding whose control is not in entries has no suite to go to: its
+	// code is not in the registry, belongs to the other provider's catalog,
+	// or (platform mode) to a control no applied policy declares. Surface it
+	// in a trailing suite rather than dropping it, as SARIF and GLSAST keep
+	// it. Walking result.Findings keeps the run's order.
+	var uncategorized []opaengine.Finding
+	for _, f := range result.Findings {
+		name := ""
+		if info := control.LookupCode(control.ErrorCode(f.Code)); info != nil {
+			name = info.ControlName
+		}
+		if name == "" || !inCatalog[name] {
+			uncategorized = append(uncategorized, f)
+		}
+	}
+	if len(uncategorized) > 0 {
 		doc.Suites = append(doc.Suites, junitSuite(
 			control.ControlEntry{DisplayName: junitUncategorized, ControlName: ""},
 			uncategorized, result, usedNames,
@@ -284,6 +341,9 @@ func buildJUnitDocument(entries []control.ControlEntry, result *control.Analysis
 
 	for i := range doc.Suites {
 		s := &doc.Suites[i]
+		if result.DataCollectionDegraded {
+			s.Properties = &junitProperties{Properties: []junitProperty{{Name: "degraded", Value: "true"}}}
+		}
 		s.Tests = len(s.TestCases)
 		doc.Tests += s.Tests
 		for _, tc := range s.TestCases {
