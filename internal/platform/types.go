@@ -260,8 +260,12 @@ type MemberCounts struct {
 // SnapshotTagProtection is the tag_protection lane (2026-12-07,
 // tagMustBeProtected): the project's existing tag names and its protected
 // tags, as the platform collected them with the CLI's own
-// gitlab.FetchProjectTagProtectionData and stored unchanged, so this decoding
-// mirrors that encoding.
+// gitlab.FetchProjectTagProtectionData: the VALUES unchanged, under the
+// snake_case keys of this type. The platform re-encodes them field by field
+// (the gitlab package's own structs encode camelCase, createAccessLevels and
+// accessLevel; a raw store of those would decode here as no create level at
+// all, and every rule would then read as restricted, a false pass). The
+// platform's contract test decodes its own encoding with this type.
 //
 // Tags are the existing tag names (refs/tags/ stripped), most recently
 // updated first, capped at 10 pages of 100; TagsTruncated is true when the

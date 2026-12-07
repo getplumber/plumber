@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/getplumber/plumber/configuration"
 	"github.com/getplumber/plumber/internal/platform"
@@ -90,6 +91,14 @@ func TestPlatformRunWithTagLaneServedAndProtectedIsClean(t *testing.T) {
 	if reason, marked := result.NotEvaluable[controlTagMustBeProtected]; marked {
 		t.Errorf("a served lane must not mark the control not evaluable, got %q", reason)
 	}
+	// Zero findings alone would also come from a reader that returned nothing: the status says
+	// the control was evaluated and passed, not that it was skipped.
+	if got := StatusFor(ControlEntry{ControlName: controlTagMustBeProtected}, result, 0); got != StatusPassed {
+		t.Errorf("StatusFor = %q, want %q (the served lane must be evaluated)", got, StatusPassed)
+	}
+	if tp := result.evaluatedPipeline().TagProtectionOrNil(); tp == nil || !tp.Known {
+		t.Errorf("the evaluated pipeline must carry a Known tag protection read from the lane, got %+v", tp)
+	}
 }
 
 // A project with a tag and no protected tag, served as empty protections, is
@@ -131,7 +140,7 @@ func TestPlatformRunWithDegradedTagLaneIsSnapshotLaneDegraded(t *testing.T) {
 
 // A carried previous value beside the degraded identifier is not served
 // either: the identifier wins.
-func TestPlatformRunWithDegradedTagLaneIgnoresACarriedValue(t *testing.T) {
+func TestPlatformRunWithDegradedTagLaneIgnoresAStaleValueBesideTheIdentifier(t *testing.T) {
 	result, _ := tagLaneRun(t, &platform.SnapshotTagProtection{Tags: []string{"v1.0.0"}}, true)
 	if got := result.NotEvaluable[controlTagMustBeProtected]; got != ReasonSnapshotLaneDegraded {
 		t.Errorf("NotEvaluable[%s] = %q, want %q", controlTagMustBeProtected, got, ReasonSnapshotLaneDegraded)
@@ -210,4 +219,32 @@ func TestTagProtectionLaneBookkeeping(t *testing.T) {
 			t.Errorf("reason = %q, want %q", got, ReasonLaneNotCollected)
 		}
 	})
+}
+
+// A lane the platform CARRIED from a previous pass (carried_fields.tag_protection, never in
+// degraded_fields under ruling R1) reads as present, exactly like the other carried lanes.
+func TestPlatformRunWithCarriedTagLaneIsEvaluated(t *testing.T) {
+	rec := &gitlabRecorder{sha: "0123456789abcdef0123456789abcdef01234567"}
+	srv := httptest.NewServer(rec)
+	defer srv.Close()
+
+	conf := inventoryConf(t, srv.URL)
+	conf.PlumberConfig.GitLab.Controls.TagMustBeProtected.NamePatterns = []string{"v*"}
+	run := platformSnapshot(t, rec.sha)
+	run.Context.Snapshot.Data.TagProtection = &platform.SnapshotTagProtection{
+		Tags:        []string{"v1.0.0"},
+		Protections: []platform.SnapshotTagProtectionRule{},
+	}
+	run.Context.Snapshot.Data.CarriedFields = map[string]time.Time{platform.DegradedFieldTagProtection: time.Now().Add(-time.Hour)}
+	conf.PlatformRun = run
+	result, err := RunAnalysis(conf)
+	if err != nil {
+		t.Fatalf("analysis failed: %v", err)
+	}
+	if got := issue510Count(result); got != 1 {
+		t.Errorf("ISSUE-510 findings = %d, want 1 from the carried lane", got)
+	}
+	if reason, marked := result.NotEvaluable[controlTagMustBeProtected]; marked {
+		t.Errorf("a carried lane must read as present, got not evaluable %q", reason)
+	}
 }
