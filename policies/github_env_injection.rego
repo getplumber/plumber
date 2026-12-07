@@ -35,6 +35,7 @@ package github_env_injection
 
 import rego.v1
 
+import data.lib.expression
 import data.lib.location
 
 # KEEP IN SYNC with policies/template_injection.rego::unsafe_patterns
@@ -182,14 +183,9 @@ _heredoc_to_sink(script, varname, sinkpatterns) if {
 # elsewhere in the expression (`format('{0} {1}', github.event.comment.body,
 # toJSON(github.sha))`) leaves the field raw.
 _untrusted(s, patterns) if {
-	some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, s, -1)
-	_matches(_without_tojson(e), patterns)
+	some e in expression.find(s)
+	_matches(expression.raw(e), patterns)
 }
-
-# _without_tojson: the expression with each toJSON(...) call removed, so
-# what is left is what reaches the output raw. A call with nested
-# parentheses (toJSON(format(...))) is left in place and still flagged.
-_without_tojson(e) := regex.replace(e, `(?i)\btojson\s*\((?:'(?:''|[^'])*'|[^'()}])*\)`, "")
 
 _finding(jobname, varname, subject, line, msg) := {
 	"code":         "ISSUE-209",
@@ -252,15 +248,15 @@ _direct_subject(job) := s if {
 		some script in job.scripts
 		some line in split(script, "\n")
 		_matches(line, sink_patterns)
-		some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, line, -1)
-		_matches(_without_tojson(e), unsafe_patterns)
+		some e in expression.find(line)
+		_matches(expression.raw(e), unsafe_patterns)
 	})
 } else := ""
 
 # _value_subject: the untrusted expression an env: binding holds.
 _value_subject(value) := s if {
 	s := min({trim_space(trim_prefix(e, "${{")) |
-		some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, value, -1)
-		_matches(_without_tojson(e), unsafe_patterns)
+		some e in expression.find(value)
+		_matches(expression.raw(e), unsafe_patterns)
 	})
 } else := ""

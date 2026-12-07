@@ -18,6 +18,7 @@ package template_injection
 
 import rego.v1
 
+import data.lib.expression
 import data.lib.location
 
 # Regex patterns matching template expressions whose value is
@@ -36,6 +37,11 @@ import data.lib.location
 # a match stays inside one `${{ … }}` expression (an unrelated safe
 # expression on the same line cannot trigger one) while a `}` in a
 # literal such as format('{0}', …) does not end it (#631).
+#
+# The patterns are lowercase and use dots: they match an expression after
+# lib.expression.normalize, which lowercases it and turns ['name'] into
+# .name, so github.event.issue.Title and github.event.comment['body']
+# match too.
 unsafe_patterns := [
 	# Titles and bodies — issue, pull_request, comment, review,
 	# discussion.
@@ -69,7 +75,7 @@ deny contains finding if {
 	script := job.scripts[j]
 	lines := split(script, "\n")
 	some li
-	some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, lines[li], -1)
+	some e in expression.find(lines[li])
 	_injected(job, lines, li, e)
 	finding := {
 		"code":     "ISSUE-207",
@@ -87,7 +93,7 @@ _job_line(job) := location.first({location.script_line(job, j, li) |
 	some j, script in job.scripts
 	lines := split(script, "\n")
 	some li, line in lines
-	some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, line, -1)
+	some e in expression.find(line)
 	_injected(job, lines, li, e)
 })
 
@@ -99,7 +105,7 @@ _job_subject(job) := s if {
 		some script in job.scripts
 		lines := split(script, "\n")
 		some li, line in lines
-		some e in regex.find_n(`\$\{\{(?:'(?:''|[^'])*'|[^'}])*`, line, -1)
+		some e in expression.find(line)
 		_injected(job, lines, li, e)
 	})
 } else := ""
@@ -119,7 +125,7 @@ _injected(job, lines, li, e) if {
 # github.ref_name }}` on a push-only workflow expands to the pushed
 # branch: a constant nobody outside the repository writes.
 _expression_controlled(job, e) if {
-	_matches_unsafe(e)
+	_matches_unsafe(expression.normalize(e))
 	not _pull_request_fields_only_without_pull_request(job, e)
 }
 
@@ -127,7 +133,7 @@ _pull_request_fields_only_without_pull_request(job, e) if {
 	triggers := {t | some t in object.get(job, "triggers", [])}
 	count(triggers) > 0
 	count(triggers & _pull_request_payload_events) == 0
-	stripped := regex.replace(e, `github\.event\.pull_request\.[A-Za-z0-9_.]*|github\.head_ref\b`, "")
+	stripped := regex.replace(expression.normalize(e), `github\.event\.pull_request\.[A-Za-z0-9_.]*|github\.head_ref\b`, "")
 	not _matches_unsafe(stripped)
 }
 
@@ -163,13 +169,8 @@ _matches_unsafe(line) if {
 # toJSON(github.sha))`) leaves the field raw.
 _safe_sink(lines, li, e) if {
 	_inside_quoted_heredoc(lines, li)
-	not _matches_unsafe(_without_tojson(e))
+	not _matches_unsafe(expression.raw(e))
 }
-
-# _without_tojson: the expression with each toJSON(...) call removed, so
-# what is left is what reaches the shell raw. A call with nested
-# parentheses (toJSON(format(...))) is left in place and still flagged.
-_without_tojson(e) := regex.replace(e, `(?i)\btojson\s*\((?:'(?:''|[^'])*'|[^'()}])*\)`, "")
 
 # Line li is inside a quoted heredoc when an earlier line opens one
 # (<<"WORD" / <<'WORD', optionally <<-) and a later line closes it with
