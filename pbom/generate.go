@@ -212,7 +212,8 @@ func (g *Generator) processJobResources() []JobResources {
 //
 // The registry is prefixed only when the name does not already carry it,
 // which is what keeps a reference the collector already normalised from
-// growing a duplicated host.
+// growing a duplicated host. A reference with both a tag and a digest keeps
+// both (name:tag@digest), as the pipeline wrote it.
 func containerImageRefFrom(img ir.Image) ContainerImageRef {
 	out := ContainerImageRef{
 		Registry:   img.Registry,
@@ -228,11 +229,11 @@ func containerImageRefFrom(img ir.Image) ContainerImageRef {
 	if img.Registry != "" && !strings.HasPrefix(ref, img.Registry+"/") {
 		ref = img.Registry + "/" + ref
 	}
-	switch {
-	case img.Digest != "":
-		ref += "@" + img.Digest
-	case img.Tag != "":
+	if img.Tag != "" {
 		ref += ":" + img.Tag
+	}
+	if img.Digest != "" {
+		ref += "@" + img.Digest
 	}
 	out.Image = ref
 	return out

@@ -209,6 +209,25 @@ func TestJobServiceRefCarriesRegistryAndDigest(t *testing.T) {
 // registry, name and tag describe a variable rather than an image. The
 // document already refuses to publish a verdict about such an image
 // (ImageComplianceFor); carrying the flag lets the platform push refuse to
+// TestJobServiceRefKeepsTheTagNextToTheDigest covers a service written as
+// name:tag@digest: Image keeps both, so the tag the pipeline names is not
+// dropped from the document when a digest pins it.
+func TestJobServiceRefKeepsTheTagNextToTheDigest(t *testing.T) {
+	jobs := []ir.Job{{
+		Name:     "build",
+		Services: []ir.Image{{Name: "docker", Tag: "27-dind", Digest: "sha256:abc"}},
+	}}
+	got := NewGenerator("group/app", 7, "https://gitlab.example.com", "main").
+		WithJobResources(jobs).
+		Generate(nil, nil)
+	if len(got.Jobs) != 1 || len(got.Jobs[0].Services) != 1 {
+		t.Fatalf("Jobs = %#v, want one job with one service", got.Jobs)
+	}
+	if img := got.Jobs[0].Services[0].Image; img != "docker:27-dind@sha256:abc" {
+		t.Errorf("service ref Image = %q, want docker:27-dind@sha256:abc", img)
+	}
+}
+
 // publish it as a dependency at all.
 func TestProcessImagesCarriesTheUnresolvedFlag(t *testing.T) {
 	imageData := &gitlab.GitlabPipelineImageData{
