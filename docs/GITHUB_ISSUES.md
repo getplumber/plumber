@@ -2268,7 +2268,7 @@ jobs:
       - run: ./publish.sh
 ```
 
-**Fix.** Settings > Rules > Rulesets > New tag ruleset: enforcement
+**Fix.** Settings > Rulesets > Rulesets > New tag ruleset: enforcement
 **Active**, target **All tags** (or the configured patterns), enable Restrict creations,
 Restrict updates and Restrict deletions, and add the release automation
 (a GitHub App or the repository admin role) to the bypass list.
