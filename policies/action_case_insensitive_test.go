@@ -151,4 +151,24 @@ func TestRequiredActionIgnoresOwnerCase(t *testing.T) {
 			t.Errorf("%s: %d ISSUE-417 findings, want %d", tc.uses, got, tc.want)
 		}
 	}
+
+	// A required name with its own @ref is a config mistake: it never
+	// matches, so any ref of the action leaves ISSUE-417 raised. A local
+	// action path keeps its case.
+	for _, tc := range []struct{ required, uses string }{
+		{"MyOrg/Security-Scan@v2", "myorg/security-scan@v1"},
+		{"./Tools/scan", "./tools/scan"},
+	} {
+		cfg := map[string]any{"workflowMustIncludeRequiredActions": map[string]any{
+			"requiredGroups": []any{[]any{tc.required}},
+		}}
+		p := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{{Name: "ci/scan", Uses: []ir.Action{{Uses: tc.uses}}}}}
+		findings, err := evaluateStrict(engine, context.Background(), p, cfg)
+		if err != nil {
+			t.Fatalf("evaluate: %v", err)
+		}
+		if got := countCode(findings, "ISSUE-417"); got != 1 {
+			t.Errorf("required %s, uses %s: %d ISSUE-417 findings, want 1", tc.required, tc.uses, got)
+		}
+	}
 }

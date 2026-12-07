@@ -7,8 +7,15 @@ import rego.v1
 
 # canonical_name lowers the owner and repository segments of a `uses:` value
 # (or bare `owner/repo[/subpath]` name) and preserves any trailing subpath.
+# A local action (`./path`) keeps its case: a path on disk is case-sensitive.
+canonical_name(uses) := spec if {
+	spec := split(uses, "@")[0]
+	startswith(spec, "./")
+}
+
 canonical_name(uses) := concat("/", array.concat([lower(parts[0]), lower(parts[1])], array.slice(parts, 2, count(parts)))) if {
 	spec := split(uses, "@")[0]
+	not startswith(spec, "./")
 	parts := split(spec, "/")
 	count(parts) >= 2
 }

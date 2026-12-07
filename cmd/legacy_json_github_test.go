@@ -400,3 +400,13 @@ func TestCachePoisoningJSONBlock(t *testing.T) {
 		}
 	}
 }
+
+// TestLegacyActionRefMatches pins the legacy JSON matcher to the same cases
+// as actionRefMatches, so both outputs agree with the ISSUE-417 policy.
+func TestLegacyActionRefMatches(t *testing.T) {
+	for _, tc := range actionRefMatchCases {
+		if got := _actionRefMatches(tc.reference, tc.required); got != tc.want {
+			t.Errorf("_actionRefMatches(%q, %q) = %t, want %t", tc.reference, tc.required, got, tc.want)
+		}
+	}
+}

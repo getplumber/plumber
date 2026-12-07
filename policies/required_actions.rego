@@ -109,12 +109,16 @@ _required_present(required) if {
 #   - exact match: `org/repo` == `org/repo`
 #   - prefix-with-slash: `org/repo/scan` starts with `org/repo/`
 # The slash guard prevents `org/repo-other` from accidentally
-# matching `org/repo`.
+# matching `org/repo`. A required name that carries its own `@ref`
+# never matches, so the finding points at the config mistake instead
+# of accepting any ref.
 _ref_matches(reference, required) if {
+	not contains(required, "@")
 	_norm(_strip_ref(reference)) == _norm(required)
 }
 
 _ref_matches(reference, required) if {
+	not contains(required, "@")
 	startswith(_norm(_strip_ref(reference)), sprintf("%s/", [_norm(required)]))
 }
 

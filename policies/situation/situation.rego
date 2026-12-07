@@ -1445,6 +1445,10 @@ token_write_state(job) := "proven" if {
 	gitlab_contents_write(job)
 } else := "unknown"
 
+# Action names here compare by lowering the whole `uses:` value, not by
+# lib.actions.canonical_name (which keeps a subpath's case): this module is
+# compiled alone (control/situation.go), so it cannot import data.lib.actions.
+# The two agree as long as the names listed here have no subpath.
 persisted_credentials(job) := "proven" if {
 	input.pipeline.provider == "github"
 	some action in object.get(job, "uses", [])

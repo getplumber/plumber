@@ -12,6 +12,8 @@ func TestActionName(t *testing.T) {
 		{"github/codeql-action/init@v3", "github/codeql-action/init"},
 		{"MyOrg/Repo", "myorg/repo"},
 		{"docker", "docker"},
+		{"./Tools/scan", "./Tools/scan"},
+		{"docker://Org/Image:1", "docker://Org/Image:1"},
 		{"", ""},
 	} {
 		if got := ActionName(tc.uses); got != tc.want {
