@@ -257,6 +257,49 @@ type MemberCounts struct {
 	Total       int `json:"total"`
 }
 
+// SnapshotTagProtection is the tag_protection lane (2026-12-07,
+// tagMustBeProtected): the project's existing tag names and its protected
+// tags, as the platform collected them with the CLI's own
+// gitlab.FetchProjectTagProtectionData: the VALUES unchanged, under the
+// snake_case keys of this type. The platform re-encodes them field by field
+// (the gitlab package's own structs encode camelCase, createAccessLevels and
+// accessLevel; a raw store of those would decode here as no create level at
+// all, and every rule would then read as restricted, a false pass). The
+// platform's contract test decodes its own encoding with this type.
+//
+// Tags are the existing tag names (refs/tags/ stripped), most recently
+// updated first, capped at 10 pages of 100; TagsTruncated is true when the
+// cap was hit. Protections are the protected tags, whose create levels hold
+// ROLE entries only (user, group and deploy-key entries are dropped at
+// collection, exactly as a standalone run does).
+//
+// Present whenever both listings succeeded, empty lists included: a project
+// with no tag and no protected tag is a determined answer. Absent with
+// DegradedFieldTagProtection in DegradedFields when either listing failed or
+// the protected tags outran the cap (snapshot_lane_degraded). Absent WITHOUT
+// that identifier means the platform predates the lane (lane_not_served).
+// Read by tagMustBeProtected through gitlab.TagProtectionFromSnapshot.
+type SnapshotTagProtection struct {
+	Tags          []string                    `json:"tags"`
+	TagsTruncated bool                        `json:"tags_truncated"`
+	Protections   []SnapshotTagProtectionRule `json:"protections"`
+}
+
+// SnapshotTagProtectionRule is one protected tag: an exact name or a `*`
+// wildcard, and the roles allowed to create matching tags.
+type SnapshotTagProtectionRule struct {
+	Name               string                         `json:"name"`
+	CreateAccessLevels []SnapshotTagCreateAccessLevel `json:"create_access_levels"`
+}
+
+// SnapshotTagCreateAccessLevel is one role entry of a protected tag's create
+// access: GitLab's numeric level (40 Maintainers, 30 Developers, 0 No one)
+// and its label.
+type SnapshotTagCreateAccessLevel struct {
+	AccessLevel            int    `json:"access_level"`
+	AccessLevelDescription string `json:"access_level_description"`
+}
+
 // SnapshotData is the collected project settings the platform serves from
 // its own cache. Every field is optional: a collection that degraded stays
 // honestly absent rather than being fabricated as a zero value.
@@ -325,6 +368,11 @@ type SnapshotData struct {
 
 	// Members is the per-role member count lane. See MemberCounts.
 	Members *MemberCounts `json:"members,omitempty"`
+
+	// TagProtection is the tag names and protected tags lane. See
+	// SnapshotTagProtection. Nil on a platform that predates it, or when the
+	// collection failed (paired with DegradedFieldTagProtection).
+	TagProtection *SnapshotTagProtection `json:"tag_protection,omitempty"`
 
 	// RawConfig is the RAW, un-merged root CI config file exactly as
 	// fetched, at CiConfigPath on the default branch. Present whenever the
@@ -401,6 +449,10 @@ const (
 	// (a permission failure, a listing past the platform's page cap, or a
 	// transport failure). The quota control reports not_evaluable.
 	DegradedFieldMembers = "members"
+	// DegradedFieldTagProtection means the tag names or the protected tags
+	// could not be listed, or the protected tags outran the page cap. The
+	// tag protection control reports not_evaluable.
+	DegradedFieldTagProtection = "tag_protection"
 )
 
 // SnapshotSchemaV2 is the first schema version whose DegradedFields absence

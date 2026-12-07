@@ -302,6 +302,45 @@ func MembersFromSnapshot(run *platform.RunContext) (*GitlabMembersAnalysisData, 
 	}, true
 }
 
+// TagProtectionFromSnapshot serves the tag_protection lane the platform
+// collected, or reports that it cannot. Mirrors MembersFromSnapshot: not
+// engaged, no snapshot data, an absent lane or a degraded one all answer
+// "not served", and the lane bookkeeping in control/lanes.go names which of
+// those it was.
+//
+// The platform stores the return values of FetchProjectTagProtectionData
+// unchanged, so the lane maps straight back onto GitlabTagProtectionData and
+// BuildTagProtection reads it exactly as it reads a standalone collection.
+func TagProtectionFromSnapshot(run *platform.RunContext) (*GitlabTagProtectionData, bool) {
+	if !run.Engaged() {
+		return nil, false
+	}
+	snap := run.Snapshot()
+	if snap.Data == nil || snap.Data.TagProtection == nil {
+		return nil, false
+	}
+	if run.LaneDegraded(platform.DegradedFieldTagProtection) {
+		return nil, false
+	}
+	lane := snap.Data.TagProtection
+	data := &GitlabTagProtectionData{
+		Known:         true,
+		Tags:          lane.Tags,
+		TagsTruncated: lane.TagsTruncated,
+	}
+	for _, p := range lane.Protections {
+		rule := TagProtection{Name: p.Name}
+		for _, a := range p.CreateAccessLevels {
+			rule.CreateAccessLevels = append(rule.CreateAccessLevels, BranchProtectionAccessLevel{
+				AccessLevel:            a.AccessLevel,
+				AccessLevelDescription: a.AccessLevelDescription,
+			})
+		}
+		data.Protections = append(data.Protections, rule)
+	}
+	return data, true
+}
+
 // snapshotVariableTypeFile is the GraphQL variableType GitLab reports for a
 // file-type CI/CD variable.
 const snapshotVariableTypeFile = "FILE"

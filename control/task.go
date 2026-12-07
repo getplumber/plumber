@@ -409,16 +409,22 @@ func applyGitLabRegistryHost(pipeline *ir.NormalizedPipeline, project *gitlab.Pr
 }
 
 // collectGitLabTagProtection reads the tag protection for
-// tagMustBeProtected when its lane is collected and the run is not a
-// platform run. nil means not fetched. A failed read returns Known=false:
-// a network failure also degrades the run, a permission failure only
-// leaves the control not evaluated (markTagProtectionGap).
+// tagMustBeProtected when its lane is collected. A platform run reads the
+// snapshot's tag_protection lane and never asks GitLab (a job token cannot
+// list the protected tags); a missing or degraded lane returns nil and the
+// lane markers (MarkDegradedSnapshotLanes) say which it was. Otherwise nil
+// means not fetched. A failed read returns Known=false: a network failure
+// also degrades the run, a permission failure only leaves the control not
+// evaluated (markTagProtectionGap).
 func collectGitLabTagProtection(l *logrus.Entry, conf *configuration.Configuration, result *AnalysisResult) *gitlab.GitlabTagProtectionData {
 	if !anyCollectionConfig(conf, tagProtectionControlEnabledFor(configuration.ProviderGitLab)) {
 		return nil
 	}
 	result.markLaneCollected(laneGitLabTagProtection)
 	if conf.PlatformRun.Engaged() {
+		if fromSnapshot, served := gitlab.TagProtectionFromSnapshot(conf.PlatformRun); served {
+			return fromSnapshot
+		}
 		return nil
 	}
 	tagData, err := gitlab.CollectGitlabTagProtection(conf.ProjectPath, conf.GitlabToken, conf)
@@ -1529,10 +1535,11 @@ func RunAnalysis(conf *configuration.Configuration) (*AnalysisResult, error) {
 	// Tag protection (ISSUE-510) is read on its own, outside the protection
 	// collection, for the same reason as the security-policy linkage: a
 	// failure there must not cost the branch and approval controls their
-	// data, nor theirs this one. The platform snapshot carries no tag lane
-	// yet, so platform mode never fetches it (a CI job token holds no rights
-	// to it either): the control reports lane_not_served through
-	// controlsWithNoPlatformLane instead.
+	// data, nor theirs this one. Platform mode reads the snapshot's
+	// tag_protection lane and never fetches it (a CI job token holds no
+	// rights to it either): a platform that predates the lane makes the
+	// control report lane_not_served, a failed collection
+	// snapshot_lane_degraded (snapshotLaneControls).
 	tagData := collectGitLabTagProtection(l, conf, result)
 
 	// Project members: read from the platform snapshot's members lane when it

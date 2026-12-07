@@ -76,8 +76,8 @@ func TestCollectGitlabTagProtection(t *testing.T) {
 		conf := &configuration.Configuration{GitlabURL: srv.URL, HTTPClientTimeout: 30 * time.Second}
 
 		data, err := CollectGitlabTagProtection("group/project", "tok", conf)
-		if !errors.Is(err, errProtectedTagsTruncated) {
-			t.Fatalf("want errProtectedTagsTruncated, got %v", err)
+		if !errors.Is(err, ErrProtectedTagsTruncated) {
+			t.Fatalf("want ErrProtectedTagsTruncated, got %v", err)
 		}
 		if data == nil || data.Known {
 			t.Fatalf("want Known=false, got %+v", data)
