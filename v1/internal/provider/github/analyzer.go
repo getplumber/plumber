@@ -27,7 +27,7 @@ type Analyzer struct {
 func NewAnalyzer(log zerolog.Logger, path, branch string, names []string) (*Analyzer, error) {
 	owner, repo, ok := strings.Cut(path, "/")
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
-		return nil, fmt.Errorf("a GitHub target is github.com/owner/repo (got %q)", "github.com/"+path)
+		return nil, fmt.Errorf("a GitHub target is github.com/owner/repo (got %q)", Host+"/"+path)
 	}
 	selected, err := policy.Select(controls(schemagithub.Default()), names)
 	if err != nil {

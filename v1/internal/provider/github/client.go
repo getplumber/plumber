@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strings"
+	"path"
 	"time"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
@@ -46,7 +46,7 @@ func NewClient(log zerolog.Logger, owner, repo, branch string) *Client {
 	return &Client{log: log, owner: owner, repo: repo, branch: branch}
 }
 
-func (c *Client) String() string { return "github.com/" + c.owner + "/" + c.repo }
+func (c *Client) String() string { return Host + "/" + c.owner + "/" + c.repo }
 
 // workflowsQuery reads the commit of a ref and every file of its
 // .github/workflows, with their text, in one request. GitHub truncates the
@@ -66,47 +66,57 @@ type workflowsData struct {
 			OID string `json:"oid"`
 		} `json:"commit"`
 		Workflows *struct {
-			Entries []struct {
-				Name   string `json:"name"`
-				Type   string `json:"type"`
-				Object struct {
-					Text        *string `json:"text"`
-					IsTruncated bool    `json:"isTruncated"`
-					IsBinary    bool    `json:"isBinary"`
-				} `json:"object"`
-			} `json:"entries"`
+			Entries []treeEntry `json:"entries"`
 		} `json:"workflows"`
 	} `json:"repository"`
+}
+
+// treeEntry is one entry of .github/workflows in the workflows query.
+type treeEntry struct {
+	Name   string `json:"name"`
+	Type   string `json:"type"`
+	Object struct {
+		Text        *string `json:"text"`
+		IsTruncated bool    `json:"isTruncated"`
+		IsBinary    bool    `json:"isBinary"`
+	} `json:"object"`
+}
+
+// isWorkflow reports whether e is a workflow file: a text blob whose name
+// ends in .yml or .yaml. Fetch skips the others, so a large file that is
+// not a workflow costs no REST request.
+func (e treeEntry) isWorkflow() bool {
+	ext := path.Ext(e.Name)
+	return e.Type == "blob" && !e.Object.IsBinary && e.Object.Text != nil && (ext == ".yml" || ext == ".yaml")
 }
 
 // Fetch returns the workflow files of the client's repository at its branch,
 // or at the default branch when the branch is empty.
 func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
-	owner, repo, branch := c.owner, c.repo, c.branch
 	// A bare name resolves like `git rev-parse`, where a tag of the same
 	// name wins over the branch, so the branch is named in full.
 	ref := "HEAD"
-	if branch != "" {
-		ref = "refs/heads/" + branch
+	if c.branch != "" {
+		ref = "refs/heads/" + c.branch
 	}
 	gql, rest, err := c.apiClients()
 	if err != nil {
 		return nil, err
 	}
 	var data workflowsData
-	vars := map[string]any{"owner": owner, "name": repo, "commit": ref, "tree": ref + ":" + WorkflowsDir}
+	vars := map[string]any{"owner": c.owner, "name": c.repo, "commit": ref, "tree": ref + ":" + WorkflowsDir}
 	if err := gql.DoWithContext(ctx, workflowsQuery, vars, &data); err != nil {
-		return nil, fmt.Errorf("read the workflows of %s/%s: %w", owner, repo, err)
+		return nil, fmt.Errorf("read the workflows of %s/%s: %w", c.owner, c.repo, err)
 	}
 	r := data.Repository
 	switch {
 	case r == nil:
-		return nil, fmt.Errorf("repository %s/%s not found, or the token can't read it", owner, repo)
+		return nil, fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
 	case r.Commit == nil || r.Commit.OID == "":
-		if branch == "" {
-			return nil, fmt.Errorf("%s/%s has no commit on its default branch", owner, repo)
+		if c.branch == "" {
+			return nil, fmt.Errorf("%s/%s has no commit on its default branch", c.owner, c.repo)
 		}
-		return nil, fmt.Errorf("%s/%s has no branch %s", owner, repo, branch)
+		return nil, fmt.Errorf("%s/%s has no branch %s", c.owner, c.repo, c.branch)
 	}
 	s := &snapshot.Snapshot{Commit: r.Commit.OID, Files: map[string][]byte{}}
 	c.log.Debug().Str("target", c.String()).Str("commit", s.Commit).Msg("fetched")
@@ -114,7 +124,7 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 		return s, nil // no .github/workflows
 	}
 	for _, e := range r.Workflows.Entries {
-		if e.Type != "blob" || e.Object.IsBinary || e.Object.Text == nil {
+		if !e.isWorkflow() {
 			continue
 		}
 		p := WorkflowsDir + "/" + e.Name
@@ -132,16 +142,16 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 }
 
 // raw reads one file at commit through REST, for a blob GraphQL truncated.
-func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, path, commit string) ([]byte, error) {
+func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, file, commit string) ([]byte, error) {
 	p := fmt.Sprintf("repos/%s/%s/contents/%s?ref=%s", url.PathEscape(c.owner), url.PathEscape(c.repo),
-		escapePath(path), url.QueryEscape(commit))
+		(&url.URL{Path: file}).EscapedPath(), url.QueryEscape(commit))
 	resp, err := rest.RequestWithContext(ctx, http.MethodGet, p, nil)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
+		return nil, fmt.Errorf("read %s: %w", file, err)
 	}
 	data, err := io.ReadAll(resp.Body)
 	if err = errors.Join(err, resp.Body.Close()); err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
+		return nil, fmt.Errorf("read %s: %w", file, err)
 	}
 	return data, nil
 }
@@ -171,14 +181,6 @@ func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
 		return nil, nil, err
 	}
 	return gql, rest, nil
-}
-
-func escapePath(p string) string {
-	parts := strings.Split(p, "/")
-	for i, s := range parts {
-		parts[i] = url.PathEscape(s)
-	}
-	return strings.Join(parts, "/")
 }
 
 // token returns the client's Token, or else the token of GITHUB_TOKEN, or else GH_TOKEN.

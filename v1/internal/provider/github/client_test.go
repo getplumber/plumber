@@ -103,6 +103,8 @@ const fetchData = `{"repository": {
     {"name": "ci.yml", "type": "blob", "object": {"text": "jobs: {}\n", "isTruncated": false, "isBinary": false}},
     {"name": "big.yml", "type": "blob", "object": {"text": "jo", "isTruncated": true, "isBinary": false}},
     {"name": "logo.png", "type": "blob", "object": {"text": null, "isTruncated": false, "isBinary": true}},
+    {"name": "big.json", "type": "blob", "object": {"text": "{", "isTruncated": true, "isBinary": false}},
+    {"name": "notes.md", "type": "blob", "object": {"text": "x", "isTruncated": false, "isBinary": false}},
     {"name": "sub", "type": "tree", "object": {}}
   ]}
 }}`
@@ -146,7 +148,7 @@ func TestClientFetch(t *testing.T) {
 		want   want
 	}{
 		{
-			name:   "text blobs, a truncated one read again, no binary or directory",
+			name:   "YAML blobs, a truncated one read again, nothing else",
 			data:   fetchData,
 			raw:    map[string]string{"/repos/o/r/contents/.github/workflows/big.yml?ref=abc": "jobs: {big: {}}\n"},
 			branch: "issue-102",
@@ -322,25 +324,37 @@ func TestClientRaw(t *testing.T) {
 	}
 }
 
-func TestEscapePath(t *testing.T) {
+func TestTreeEntryIsWorkflow(t *testing.T) {
 	t.Parallel()
+	text := "x"
+	blob := func(name string) treeEntry {
+		e := treeEntry{Name: name, Type: "blob"}
+		e.Object.Text = &text
+		return e
+	}
+	binary := blob("a.yml")
+	binary.Object.IsBinary = true
+	noText := blob("a.yml")
+	noText.Object.Text = nil
 	type want struct {
-		path string
+		workflow bool
 	}
 	tests := []struct {
-		name string
-		path string
-		want want
+		name  string
+		entry treeEntry
+		want  want
 	}{
-		{name: "nothing to escape", path: ".github/workflows/ci.yml", want: want{path: ".github/workflows/ci.yml"}},
-		{name: "space and question mark", path: "a b/c?.yml", want: want{path: "a%20b/c%3F.yml"}},
-		{name: "percent", path: "100%.yml", want: want{path: "100%25.yml"}},
-		{name: "empty", path: "", want: want{path: ""}},
+		{name: ".yml", entry: blob("ci.yml"), want: want{workflow: true}},
+		{name: ".yaml", entry: blob("ci.yaml"), want: want{workflow: true}},
+		{name: "other extension", entry: blob("big.json")},
+		{name: "directory", entry: treeEntry{Name: "sub.yml", Type: "tree"}},
+		{name: "binary", entry: binary},
+		{name: "no text", entry: noText},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.path, escapePath(tt.path))
+			assert.Equal(t, tt.want.workflow, tt.entry.isWorkflow())
 		})
 	}
 }
