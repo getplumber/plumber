@@ -3,7 +3,6 @@
 package snapshot
 
 import (
-	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -24,26 +23,18 @@ type Snapshot struct {
 func (s *Snapshot) ReadFile(name string) ([]byte, error) {
 	data, ok := s.Files[name]
 	if !ok {
-		return nil, fmt.Errorf("read %s: %w", name, fs.ErrNotExist)
+		return nil, &fs.PathError{Op: "read", Path: name, Err: fs.ErrNotExist}
 	}
 	return data, nil
 }
 
-// ReadDir returns the paths of the files directly in dir whose base name
-// matches pattern (path.Match syntax), sorted.
-func (s *Snapshot) ReadDir(dir, pattern string) ([]string, error) {
+// ReadDir returns the paths of the files directly in dir, sorted.
+func (s *Snapshot) ReadDir(dir string) []string {
 	var paths []string
 	for _, p := range slices.Sorted(maps.Keys(s.Files)) {
-		if path.Dir(p) != dir {
-			continue
-		}
-		ok, err := path.Match(pattern, path.Base(p))
-		if err != nil {
-			return nil, fmt.Errorf("match %q: %w", pattern, err)
-		}
-		if ok {
+		if path.Dir(p) == dir {
 			paths = append(paths, p)
 		}
 	}
-	return paths, nil
+	return paths
 }

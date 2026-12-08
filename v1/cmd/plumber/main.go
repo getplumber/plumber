@@ -31,10 +31,11 @@ func main() {
 // its code: the command already printed and logged what it had to. Any other
 // error is printed to w and exits with output.Failure.
 func exitCode(err error, w io.Writer) int {
-	if err == nil {
+	plumberErr, ok := errors.AsType[*output.PlumberError](err)
+	switch {
+	case err == nil:
 		return output.Success
-	}
-	if plumberErr, ok := errors.AsType[*output.PlumberError](err); ok {
+	case ok:
 		return plumberErr.Code
 	}
 	_, _ = fmt.Fprintf(w, "The command is terminated due to an error: %v\n", err) //nolint:errcheck // nowhere left to report a failed write to stderr

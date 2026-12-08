@@ -24,10 +24,7 @@ func (f files) ReadFile(name string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-func (f files) ReadDir(dir, pattern string) ([]string, error) {
-	if pattern == "[" {
-		return nil, errors.New("bad pattern")
-	}
+func (f files) ReadDir(dir string) []string {
 	var out []string
 	for p := range f {
 		if path.Dir(p) == dir {
@@ -35,20 +32,15 @@ func (f files) ReadDir(dir, pattern string) ([]string, error) {
 		}
 	}
 	slices.Sort(out)
-	return out, nil
+	return out
 }
 
-// failing fails ReadDir when list is nil, and every ReadFile.
+// failing lists list and fails every ReadFile.
 type failing struct{ list []string }
 
 func (failing) ReadFile(string) ([]byte, error) { return nil, errors.New("read") }
 
-func (f failing) ReadDir(string, string) ([]string, error) {
-	if f.list == nil {
-		return nil, errors.New("list")
-	}
-	return f.list, nil
-}
+func (f failing) ReadDir(string) []string { return f.list }
 
 func TestInputProblems(t *testing.T) {
 	t.Parallel()
@@ -124,7 +116,6 @@ func TestLoad(t *testing.T) {
 				error:     assert.NoError,
 			},
 		},
-		{name: "failing ReadDir", files: failing{}, want: want{error: errorContains("list")}},
 		{name: "failing ReadFile", files: failing{list: []string{".github/workflows/ci.yml"}}, want: want{error: errorContains("read")}},
 	}
 	for _, tt := range tests {

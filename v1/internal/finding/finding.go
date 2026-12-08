@@ -26,7 +26,8 @@ type Finding struct {
 	Message string `json:"message"`
 }
 
-// Sort sorts findings by file, line, code and job, the order of the report.
+// Sort sorts findings by file, line, code, job and image, the order of the
+// report.
 func Sort(findings []Finding) {
 	slices.SortFunc(findings, func(a, b Finding) int {
 		return cmp.Or(

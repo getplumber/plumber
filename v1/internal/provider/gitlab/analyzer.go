@@ -36,7 +36,7 @@ func NewAnalyzer(log zerolog.Logger, host, path, branch string, names []string) 
 }
 
 // Run analyzes the project. It fetches the CI configuration through the client,
-// which checks the token, parses them, logging the nodes it left out as
+// which checks the token, parses it, logging the nodes it left out as
 // warnings, and runs the controls of the analyzer in one policy evaluation.
 // The findings come back sorted, each with its control's path.
 func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {
@@ -51,9 +51,5 @@ func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {
 	for _, msg := range in.Problems() {
 		a.log.Warn().Msg(msg)
 	}
-	findings, err := policy.Eval(ctx, policy.Input{Document: in, Controls: a.controls})
-	if err != nil {
-		return nil, err
-	}
-	return findings, nil
+	return policy.Eval(ctx, policy.Input{Document: in, Controls: a.controls})
 }

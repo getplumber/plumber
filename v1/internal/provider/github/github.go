@@ -16,7 +16,7 @@ const WorkflowsDir = ".github/workflows"
 // Files reads the files of one commit. *snapshot.Snapshot implements it.
 type Files interface {
 	ReadFile(name string) ([]byte, error)
-	ReadDir(dir, pattern string) ([]string, error)
+	ReadDir(dir string) []string
 }
 
 // Github is the document the GitHub policies read.
@@ -52,12 +52,8 @@ func (g *Github) Problems() []string {
 // input. A file that is not valid YAML is left out, and its parse error
 // becomes one of the Problems.
 func Load(files Files) (*Github, error) {
-	paths, err := files.ReadDir(WorkflowsDir, "*")
-	if err != nil {
-		return nil, err
-	}
 	g := &Github{Workflows: []*model.Workflow{}}
-	for _, p := range paths {
+	for _, p := range files.ReadDir(WorkflowsDir) {
 		if ext := path.Ext(p); ext != ".yml" && ext != ".yaml" {
 			continue
 		}

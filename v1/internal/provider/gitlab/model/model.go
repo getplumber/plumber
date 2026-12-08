@@ -179,9 +179,8 @@ func (c *Config) chain(name string, seen []string) (nodes []*yaml.Node, complete
 		return nil, false
 	}
 	seen = append(seen, name)
-	nodes, complete = []*yaml.Node{node}, true
 	bases, resolved := c.resolve(yamldoc.Value(node, "extends"))
-	complete = complete && resolved
+	nodes, complete = []*yaml.Node{node}, resolved
 	for _, base := range slices.Backward(extends(bases)) {
 		more, ok := c.chain(base, seen)
 		nodes = append(nodes, more...)

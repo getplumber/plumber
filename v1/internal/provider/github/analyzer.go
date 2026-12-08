@@ -52,9 +52,5 @@ func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {
 	for _, msg := range in.Problems() {
 		a.log.Warn().Msg(msg)
 	}
-	findings, err := policy.Eval(ctx, policy.Input{Document: in, Controls: a.controls})
-	if err != nil {
-		return nil, err
-	}
-	return findings, nil
+	return policy.Eval(ctx, policy.Input{Document: in, Controls: a.controls})
 }

@@ -45,10 +45,10 @@ func (g *Gitlab) Problems() []string {
 // configuration with no job.
 func Load(files Files) (*Gitlab, error) {
 	data, err := files.ReadFile(CIConfigPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return &Gitlab{CI: &model.Config{Path: CIConfigPath, Jobs: []model.Job{}}}, nil
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// No CI file: parsed as an empty file, it gives a configuration with no job.
+	case err != nil:
 		return nil, err
 	}
 	c, err := model.Parse(CIConfigPath, data)

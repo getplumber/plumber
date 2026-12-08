@@ -49,31 +49,24 @@ func TestSnapshotReadFile(t *testing.T) {
 func TestSnapshotReadDir(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		error assert.ErrorAssertionFunc
 		files []string
 	}
 	tests := []struct {
-		name    string
-		dir     string
-		pattern string
-		want    want
+		name string
+		dir  string
+		want want
 	}{
 		{
-			name:    "files directly in the directory, sorted",
-			dir:     ".github/workflows",
-			pattern: "*.yml",
-			want:    want{error: assert.NoError, files: []string{".github/workflows/ci.yml", ".github/workflows/release.yml"}},
+			name: "files directly in the directory, sorted",
+			dir:  ".github/workflows",
+			want: want{files: []string{".github/workflows/ci.yml", ".github/workflows/release.yml"}},
 		},
-		{name: "no file matches", dir: ".github/workflows", pattern: "*.yaml", want: want{error: assert.NoError}},
-		{name: "empty directory", dir: "docs", pattern: "*", want: want{error: assert.NoError}},
-		{name: "bad pattern", dir: ".github/workflows", pattern: "[", want: want{error: assert.Error}},
+		{name: "empty directory", dir: "docs"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := testSnapshot().ReadDir(tt.dir, tt.pattern)
-			tt.want.error(t, err)
-			assert.Equal(t, tt.want.files, got)
+			assert.Equal(t, tt.want.files, testSnapshot().ReadDir(tt.dir))
 		})
 	}
 }

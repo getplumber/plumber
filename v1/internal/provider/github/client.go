@@ -31,8 +31,6 @@ type Client struct {
 	owner, repo string
 	branch      string // empty for the default branch
 
-	// Host is the GitHub host; empty means github.com.
-	Host string
 	// Token authenticates the requests; empty means the one of the
 	// environment (see token).
 	Token string
@@ -157,7 +155,7 @@ func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
 		return nil, nil, err
 	}
 	opts := ghapi.ClientOptions{
-		Host:         cmp.Or(c.Host, Host),
+		Host:         Host,
 		AuthToken:    tok,
 		Transport:    c.Transport,
 		Timeout:      timeout,

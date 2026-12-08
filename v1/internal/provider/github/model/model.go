@@ -65,10 +65,10 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	w := &Workflow{Path: path, Jobs: []Job{}}
 	var doc yaml.Node
 	err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc)
-	if errors.Is(err, io.EOF) {
+	switch {
+	case errors.Is(err, io.EOF):
 		return w, nil // an empty file has no job
-	}
-	if err != nil {
+	case err != nil:
 		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	root := yamldoc.Resolve(doc.Content[0])
@@ -76,7 +76,7 @@ func Parse(path string, data []byte) (*Workflow, error) {
 		w.problem(root, "a workflow is a mapping")
 		return w, nil
 	}
-	jobs := value(root, "jobs")
+	jobs := yamldoc.Value(root, "jobs")
 	if jobs == nil {
 		return w, nil
 	}
@@ -96,11 +96,11 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 		w.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
 		return j
 	}
-	j.Container = w.container(value(node, "container"))
+	j.Container = w.container(yamldoc.Value(node, "container"))
 	if c := j.Container; c != nil {
-		c.Resolved = expandMatrixRef(c.Ref, matrixCombinations(value(node, "strategy")))
+		c.Resolved = expandMatrixRef(c.Ref, matrixCombinations(yamldoc.Value(node, "strategy")))
 	}
-	steps := value(node, "steps")
+	steps := yamldoc.Value(node, "steps")
 	if steps == nil {
 		return j
 	}
@@ -115,7 +115,7 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 			continue
 		}
 		step := Step{Line: s.Line}
-		if uses := value(s, "uses"); uses != nil {
+		if uses := yamldoc.Value(s, "uses"); uses != nil {
 			if uses.Kind == yaml.ScalarNode {
 				step.Uses, step.Line = uses.Value, uses.Line
 			} else {
@@ -133,7 +133,7 @@ func (w *Workflow) container(node *yaml.Node) *Image {
 		return nil
 	}
 	if node.Kind == yaml.MappingNode {
-		node = value(node, "image")
+		node = yamldoc.Value(node, "image")
 		if node == nil {
 			return nil
 		}
@@ -147,10 +147,4 @@ func (w *Workflow) container(node *yaml.Node) *Image {
 
 func (w *Workflow) problem(node *yaml.Node, msg string) {
 	w.Problems = append(w.Problems, yamldoc.Problem{Line: node.Line, Message: msg})
-}
-
-// value returns the value of key in the mapping m, or nil (see
-// yamldoc.Value).
-func value(m *yaml.Node, key string) *yaml.Node {
-	return yamldoc.Value(m, key)
 }

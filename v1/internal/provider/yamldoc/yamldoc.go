@@ -41,36 +41,17 @@ const maxMergeDepth = 16
 // null. A key of m itself wins over one that a merge key brings, and among
 // merged mappings the first one listed wins, as YAML defines it.
 func Value(m *yaml.Node, key string) *yaml.Node {
-	return value(m, key, 0)
-}
-
-func value(m *yaml.Node, key string, depth int) *yaml.Node {
-	if m.Kind != yaml.MappingNode || depth > maxMergeDepth {
-		return nil
-	}
-	var merges []*yaml.Node
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		k, v := m.Content[i], Resolve(m.Content[i+1])
-		switch {
-		case isMerge(k):
-			if v.Kind == yaml.SequenceNode {
-				merges = append(merges, v.Content...)
-			} else {
-				merges = append(merges, v)
-			}
-		case k.Value == key:
-			if IsNull(v) {
-				return nil
-			}
-			return v
+	var out *yaml.Node
+	walk(m, map[string]bool{}, 0, func(k, v *yaml.Node) bool {
+		if k.Value != key {
+			return true
 		}
-	}
-	for _, merged := range merges {
-		if v := value(Resolve(merged), key, depth+1); v != nil {
-			return v
+		if !IsNull(v) {
+			out = v
 		}
-	}
-	return nil
+		return false
+	})
+	return out
 }
 
 // isMerge reports whether the key k is a merge key.
@@ -89,12 +70,19 @@ func IsNull(n *yaml.Node) bool {
 // Value. A merged key comes with its own node, at its line in the mapping it
 // comes from.
 func Pairs(m *yaml.Node, yield func(key, value *yaml.Node)) {
-	pairs(m, yield, map[string]bool{}, 0)
+	walk(m, map[string]bool{}, 0, func(k, v *yaml.Node) bool {
+		yield(k, v)
+		return true
+	})
 }
 
-func pairs(m *yaml.Node, yield func(key, value *yaml.Node), seen map[string]bool, depth int) {
+// walk calls yield with the pairs of m in the order Pairs gives, skipping a
+// key already seen, until yield returns false. It returns false when yield
+// stopped it. Merges nest at most maxMergeDepth deep, so a mapping that
+// merges itself ends.
+func walk(m *yaml.Node, seen map[string]bool, depth int, yield func(key, value *yaml.Node) bool) bool {
 	if m.Kind != yaml.MappingNode || depth > maxMergeDepth {
-		return
+		return true
 	}
 	var merges []*yaml.Node
 	for i := 0; i+1 < len(m.Content); i += 2 {
@@ -108,10 +96,15 @@ func pairs(m *yaml.Node, yield func(key, value *yaml.Node), seen map[string]bool
 			}
 		case !seen[k.Value]:
 			seen[k.Value] = true
-			yield(k, v)
+			if !yield(k, v) {
+				return false
+			}
 		}
 	}
 	for _, merged := range merges {
-		pairs(Resolve(merged), yield, seen, depth+1)
+		if !walk(Resolve(merged), seen, depth+1, yield) {
+			return false
+		}
 	}
+	return true
 }
