@@ -38,6 +38,9 @@ var validControlSchema = map[string][]string{
 		"allowForcePush", "codeOwnerApprovalRequired",
 		"minMergeAccessLevel", "minPushAccessLevel",
 	},
+	"tagMustBeProtected": {
+		"enabled", "namePatterns", "requireCreationRestricted",
+	},
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals": {
 		"enabled", "minimumRequiredApprovals",
 	},
@@ -53,7 +56,11 @@ var validControlSchema = map[string][]string{
 		"enabled", "mergeMethod", "squashOption", "mergePipelinesEnabled",
 		"mergeTrainsEnabled", "allowMergeOnSkippedPipeline",
 		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
-		"removeSourceBranchAfterMerge",
+		"removeSourceBranchAfterMerge", "pipelinesMustSucceed", "allThreadsMustBeResolved",
+	},
+	"numberOfProjectMembersMustRespectQuota": {
+		"enabled", "ownerMin", "ownerMax", "maintainerMin", "maintainerMax",
+		"developerMin", "developerMax", "totalMin", "totalMax",
 	},
 	"cicdVariablesMustBeProtected": {
 		"enabled",
@@ -172,9 +179,17 @@ func validControlNames() []string {
 	return keys
 }
 
-// ValidControlNames returns all known control names from the configuration schema.
+// topLevelConfigControls are controls configured by a top-level key of
+// .plumber.yaml instead of a block under gitlab.controls or github.controls
+// (mise-en-place: the `mise:` block, #254). They are not
+// valid keys under a provider's controls, but they are valid control names
+// for --controls and --skip-controls.
+var topLevelConfigControls = []string{"mise-en-place"}
+
+// ValidControlNames returns every known control name: the ones configured
+// under a provider's controls and the ones configured by a top-level key.
 func ValidControlNames() []string {
-	names := validControlNames()
+	names := append(validControlNames(), topLevelConfigControls...)
 	sort.Strings(names)
 	return names
 }
@@ -222,6 +237,12 @@ type PlumberConfig struct {
 
 	// GitHub provider section (v2 schema). Same shape as GitLab.
 	GitHub *ProviderConfig `yaml:"github,omitempty"`
+
+	// Mise configures the mise checks of mise-en-place
+	// (#254). It is top level because it does not depend on the provider:
+	// the same block applies to a GitHub or a GitLab repository. Missing
+	// or `enabled: false` turns the checks off.
+	Mise *MiseConfig `yaml:"mise,omitempty"`
 
 	// Controls configuration (legacy v1 schema, top-level).
 	// After a v2 load this is the zero value; after a v1 load convertV1ToV2
@@ -323,6 +344,11 @@ type ControlsConfig struct {
 	// BranchMustBeProtected control configuration
 	BranchMustBeProtected *BranchProtectionControlConfig `yaml:"branchMustBeProtected,omitempty"`
 
+	// TagMustBeProtected control configuration: release tag patterns must
+	// be immutable (update and deletion blocked) with creation restricted
+	// (ISSUE-510).
+	TagMustBeProtected *TagProtectionControlConfig `yaml:"tagMustBeProtected,omitempty"`
+
 	// MergeRequestApprovalRulesMustRequireMinimumApprovals control
 	// configuration (GitLab only). Flags approval rules covering all
 	// protected branches that require fewer approvals than the configured
@@ -357,6 +383,12 @@ type ControlsConfig struct {
 	// merge trains, source-branch removal, etc.) against per-setting optional
 	// expectations for exact equality (ISSUE-506).
 	MergeRequestSettingsMustBeCompliant *MRSettingsControlConfig `yaml:"mergeRequestSettingsMustBeCompliant,omitempty"`
+
+	// NumberOfProjectMembersMustRespectQuota control configuration (GitLab
+	// only). Flags a role whose member count falls outside its configured
+	// bounds (ISSUE-507). Every bound is optional; an unset bound asserts
+	// nothing.
+	NumberOfProjectMembersMustRespectQuota *ProjectMemberQuotaControlConfig `yaml:"numberOfProjectMembersMustRespectQuota,omitempty"`
 
 	// ProjectMustHaveSecurityPolicySource control configuration (GitLab only).
 	// Requires the project to link the expected GitLab security policy project
@@ -744,6 +776,76 @@ func (c *MRApprovalRulesMinApprovalsControlConfig) IsEnabled() bool {
 	return *c.Enabled
 }
 
+// ProjectMemberQuotaControlConfig configures the GitLab project member quota
+// check (ISSUE-507). GitLab-only.
+//
+// Counts come from GET /projects/:id/members/all: everyone with effective
+// access, each user once at their highest level, access-token bots excluded.
+// Owner is level 50, Maintainer 40, Developer 30; Total is every non-bot
+// member at any level. Bounds are inclusive and every bound is optional: a
+// nil bound asserts nothing, so `totalMax: 20` alone is a complete
+// configuration. The keys are the v1 platform's, unchanged, so a v1 policy
+// maps onto this block 1:1.
+type ProjectMemberQuotaControlConfig struct {
+	// Enabled controls whether this check runs.
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	OwnerMin      *int `yaml:"ownerMin,omitempty"`
+	OwnerMax      *int `yaml:"ownerMax,omitempty"`
+	MaintainerMin *int `yaml:"maintainerMin,omitempty"`
+	MaintainerMax *int `yaml:"maintainerMax,omitempty"`
+	DeveloperMin  *int `yaml:"developerMin,omitempty"`
+	DeveloperMax  *int `yaml:"developerMax,omitempty"`
+	TotalMin      *int `yaml:"totalMin,omitempty"`
+	TotalMax      *int `yaml:"totalMax,omitempty"`
+}
+
+// IsEnabled reports whether the control is enabled. Returns false when the
+// wrapper or the field is nil, the same convention as every other IsEnabled().
+func (c *ProjectMemberQuotaControlConfig) IsEnabled() bool {
+	if c == nil || c.Enabled == nil {
+		return false
+	}
+	return *c.Enabled
+}
+
+// validateBounds rejects a negative bound and a min above its max AT CONFIG
+// LOAD. A negative maximum would flag every project and an inverted pair
+// would flag every count, both deterministic but never what the operator
+// meant; refusing the file is the honest answer (spec 4.2).
+func (c *ProjectMemberQuotaControlConfig) validateBounds() error {
+	if c == nil {
+		return nil
+	}
+	type pair struct {
+		minName, maxName string
+		min, max         *int
+	}
+	pairs := []pair{
+		{"ownerMin", "ownerMax", c.OwnerMin, c.OwnerMax},
+		{"maintainerMin", "maintainerMax", c.MaintainerMin, c.MaintainerMax},
+		{"developerMin", "developerMax", c.DeveloperMin, c.DeveloperMax},
+		{"totalMin", "totalMax", c.TotalMin, c.TotalMax},
+	}
+	for _, p := range pairs {
+		// A slice, not a map: the first error reported must be the same on
+		// every run (min, then max, in the pair order above).
+		named := []struct {
+			name string
+			v    *int
+		}{{p.minName, p.min}, {p.maxName, p.max}}
+		for _, n := range named {
+			if n.v != nil && *n.v < 0 {
+				return fmt.Errorf("numberOfProjectMembersMustRespectQuota.%s: must be at least 0 (got %d)", n.name, *n.v)
+			}
+		}
+		if p.min != nil && p.max != nil && *p.min > *p.max {
+			return fmt.Errorf("numberOfProjectMembersMustRespectQuota: %s (%d) exceeds %s (%d)", p.minName, *p.min, p.maxName, *p.max)
+		}
+	}
+	return nil
+}
+
 // MRApprovalSettingsControlConfig configures the GitLab merge-request
 // approval-settings check (ISSUE-503). GitLab-only. Every expectation is
 // optional: an unset field is not checked. The booleans check only when set
@@ -852,6 +954,14 @@ type MRSettingsControlConfig struct {
 	// RemoveSourceBranchAfterMerge is the expected delete-source-branch-after-
 	// merge default.
 	RemoveSourceBranchAfterMerge *bool `yaml:"removeSourceBranchAfterMerge,omitempty"`
+
+	// PipelinesMustSucceed is the expected "Pipelines must succeed" merge
+	// gate (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed *bool `yaml:"pipelinesMustSucceed,omitempty"`
+
+	// AllThreadsMustBeResolved is the expected "All threads must be resolved"
+	// merge gate (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved *bool `yaml:"allThreadsMustBeResolved,omitempty"`
 }
 
 // IsEnabled reports whether the control is enabled. Returns false when the
@@ -963,6 +1073,50 @@ type BranchProtectionControlConfig struct {
 
 	// MinPushAccessLevel minimum access level required to push (0=No one, 30=Developer, 40=Maintainer)
 	MinPushAccessLevel *int `yaml:"minPushAccessLevel,omitempty"`
+}
+
+// TagProtectionControlConfig configuration for the tag protection control
+type TagProtectionControlConfig struct {
+	// Enabled controls whether this check runs
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	// NamePatterns is a list of tag name patterns that must be protected
+	// (supports wildcards), each checked on its own. Empty or unset (the
+	// default) requires instead that rules on all tags (a GitHub ruleset
+	// on ~ALL, a GitLab protected tag `*`) protect every tag.
+	NamePatterns []string `yaml:"namePatterns,omitempty"`
+
+	// RequireCreationRestricted, when true (the default), also requires
+	// tag creation to be restricted, on top of update and deletion.
+	RequireCreationRestricted *bool `yaml:"requireCreationRestricted,omitempty"`
+}
+
+// IsEnabled returns whether the control is enabled
+// Returns false if not properly configured
+func (c *TagProtectionControlConfig) IsEnabled() bool {
+	if c == nil || c.Enabled == nil {
+		return false
+	}
+	return *c.Enabled
+}
+
+// EffectiveNamePatterns returns the configured tag patterns, or an empty
+// (non-nil) list when namePatterns is unset: empty selects the all-tags
+// check.
+func (c *TagProtectionControlConfig) EffectiveNamePatterns() []string {
+	if c == nil || c.NamePatterns == nil {
+		return []string{}
+	}
+	return c.NamePatterns
+}
+
+// IsCreationRestrictionRequired reports whether tag creation must be
+// restricted. Defaults to true when unset.
+func (c *TagProtectionControlConfig) IsCreationRestrictionRequired() bool {
+	if c == nil || c.RequireCreationRestricted == nil {
+		return true
+	}
+	return *c.RequireCreationRestricted
 }
 
 // HardcodedJobsControlConfig configuration for the hardcoded jobs control
@@ -1406,6 +1560,9 @@ func validateControlsConfig(c *ControlsConfig) error {
 	if err := c.MergeRequestSettingsMustBeCompliant.validateEnums(); err != nil {
 		return err
 	}
+	if err := c.NumberOfProjectMembersMustRespectQuota.validateBounds(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -1509,6 +1666,15 @@ func (c *PlumberConfig) GetMergeRequestApprovalRulesMustRequireMinimumApprovalsC
 		return nil
 	}
 	return c.ControlsFor("gitlab").MergeRequestApprovalRulesMustRequireMinimumApprovals
+}
+
+// GetNumberOfProjectMembersMustRespectQuotaConfig returns the control
+// configuration. Returns nil if not configured.
+func (c *PlumberConfig) GetNumberOfProjectMembersMustRespectQuotaConfig() *ProjectMemberQuotaControlConfig {
+	if c == nil {
+		return nil
+	}
+	return c.ControlsFor("gitlab").NumberOfProjectMembersMustRespectQuota
 }
 
 func (c *PlumberConfig) GetMergeRequestApprovalRulesMustCoverAllProtectedBranchesConfig() *EnabledOnlyControlConfig {

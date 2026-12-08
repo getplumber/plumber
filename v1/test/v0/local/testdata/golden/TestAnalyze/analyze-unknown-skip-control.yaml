@@ -26,6 +26,8 @@ stderr: |+
     - mergeRequestApprovalRulesMustRequireMinimumApprovals
     - mergeRequestApprovalSettingsMustBeCompliant
     - mergeRequestSettingsMustBeCompliant
+    - mise-en-place
+    - numberOfProjectMembersMustRespectQuota
     - pipelineMustIncludeComponent
     - pipelineMustIncludeTemplate
     - pipelineMustNotEnableDebugTrace
@@ -38,6 +40,7 @@ stderr: |+
     - pullRequestTargetMustNotCheckoutHead
     - reusableWorkflowsMustNotInheritSecrets
     - securityJobsMustNotBeWeakened
+    - tagMustBeProtected
     - untrustedTriggersMustNotWriteCache
     - workflowMustIncludeRequiredActions
     - workflowMustNotExportEntireSecretsContext

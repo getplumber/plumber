@@ -197,7 +197,7 @@ func TestBuildSecurityPolicyProject(t *testing.T) {
 }
 
 func TestToNormalizedPipeline_Empty(t *testing.T) {
-	pipeline := ToNormalizedPipeline("group/project", "main", "", nil, nil, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("group/project", "main", "", nil, nil, nil, nil, nil, nil)
 	if pipeline.Provider != ir.ProviderGitLab {
 		t.Fatalf("expected provider gitlab, got %q", pipeline.Provider)
 	}
@@ -227,7 +227,7 @@ func TestToNormalizedPipeline_JobsAndImages(t *testing.T) {
 		},
 	}
 
-	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, images, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, images, nil, nil, nil, nil)
 
 	if got := len(pipeline.Jobs); got != 3 {
 		t.Fatalf("expected 3 jobs, got %d", got)
@@ -261,7 +261,7 @@ func TestToNormalizedPipeline_NilJobInMap(t *testing.T) {
 		},
 	}
 
-	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, nil, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, nil, nil, nil, nil, nil)
 	if got := len(pipeline.Jobs); got != 1 {
 		t.Fatalf("expected 1 job (nil entry skipped), got %d", got)
 	}
@@ -271,7 +271,7 @@ func TestToNormalizedPipeline_NilJobInMap(t *testing.T) {
 }
 
 // TestBuildMRSettings covers the MR-settings projection. buildMRSettings copies
-// eight fields straight across from GitLab's project payload, and nothing else
+// ten fields straight across from GitLab's project payload, and nothing else
 // exercises it: every ISSUE-506 test hand-builds an ir.MRSettings and bypasses
 // the projection, so a swapped or mis-pointed field mapping would produce wrong
 // compliance results with the whole suite green. Each field is given a value
@@ -290,14 +290,16 @@ func TestBuildMRSettings(t *testing.T) {
 	// catches a mapping that points at the wrong source field.
 	got := buildMRSettings(&GitlabProtectionAnalysisData{
 		MRSettings: &glab.Project{
-			MergeMethod:                     glab.FastForwardMerge,
-			SquashOption:                    glab.SquashOptionDefaultOn,
-			MergePipelinesEnabled:           true,
-			MergeTrainsEnabled:              false,
-			AllowMergeOnSkippedPipeline:     true,
-			ResolveOutdatedDiffDiscussions:  false,
-			PrintingMergeRequestLinkEnabled: true,
-			RemoveSourceBranchAfterMerge:    false,
+			MergeMethod:                               glab.FastForwardMerge,
+			SquashOption:                              glab.SquashOptionDefaultOn,
+			MergePipelinesEnabled:                     true,
+			MergeTrainsEnabled:                        false,
+			AllowMergeOnSkippedPipeline:               true,
+			ResolveOutdatedDiffDiscussions:            false,
+			PrintingMergeRequestLinkEnabled:           true,
+			RemoveSourceBranchAfterMerge:              false,
+			OnlyAllowMergeIfPipelineSucceeds:          true,
+			OnlyAllowMergeIfAllDiscussionsAreResolved: false,
 		},
 	})
 	if got == nil {
@@ -326,6 +328,12 @@ func TestBuildMRSettings(t *testing.T) {
 	}
 	if got.RemoveSourceBranchAfterMerge {
 		t.Error("RemoveSourceBranchAfterMerge = true, want false (mapped from the wrong field?)")
+	}
+	if !got.PipelinesMustSucceed {
+		t.Error("pipelinesMustSucceed true must survive the projection")
+	}
+	if got.AllThreadsMustBeResolved {
+		t.Error("allThreadsMustBeResolved false must survive the projection")
 	}
 }
 
@@ -800,5 +808,27 @@ func TestBuildIncludesCarriesTheProjectOfAProjectInclude(t *testing.T) {
 	}
 	if got[1].Project != "" {
 		t.Errorf("template include Project = %q, want empty", got[1].Project)
+	}
+}
+
+func TestToNormalizedPipelineProjectsMemberCounts(t *testing.T) {
+	known := &GitlabMembersAnalysisData{Known: true, Counts: MemberCounts{Owners: 2, Maintainers: 3, Developers: 4, Total: 11}}
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, known)
+	if !pipeline.ProjectMembersKnown || pipeline.ProjectMembers == nil {
+		t.Fatalf("a known collection must project: %+v", pipeline.ProjectMembers)
+	}
+	if pipeline.ProjectMembers.Owners != 2 || pipeline.ProjectMembers.Total != 11 {
+		t.Fatalf("counts = %+v", pipeline.ProjectMembers)
+	}
+
+	unknown := &GitlabMembersAnalysisData{Known: false}
+	pipeline = ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, unknown)
+	if pipeline.ProjectMembersKnown || pipeline.ProjectMembers != nil {
+		t.Fatalf("an unknown collection must project nothing: known=%v counts=%+v", pipeline.ProjectMembersKnown, pipeline.ProjectMembers)
+	}
+
+	pipeline = ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, nil)
+	if pipeline.ProjectMembersKnown || pipeline.ProjectMembers != nil {
+		t.Fatal("no collection must project nothing")
 	}
 }

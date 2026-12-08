@@ -129,6 +129,9 @@ stdout: |
         codeOwnerApprovalRequired: false
         minMergeAccessLevel: 30
         minPushAccessLevel: 40
+      tagMustBeProtected:
+        enabled: true
+        requireCreationRestricted: true
       mergeRequestApprovalRulesMustRequireMinimumApprovals:
         enabled: false
         minimumRequiredApprovals: 1
@@ -141,6 +144,8 @@ stdout: |
       mergeRequestApprovalSettingsMustBeCompliant:
         enabled: false
       mergeRequestSettingsMustBeCompliant:
+        enabled: false
+      numberOfProjectMembersMustRespectQuota:
         enabled: false
       projectMustHaveSecurityPolicySource:
         enabled: false
@@ -249,6 +254,9 @@ stdout: |
         defaultMustBeProtected: true
         allowForcePush: false
         codeOwnerApprovalRequired: false
+      tagMustBeProtected:
+        enabled: true
+        requireCreationRestricted: true
       externalRefsMustNotCollide:
         enabled: true
       pipelineMustNotEnableDebugTrace:
@@ -444,23 +452,6 @@ stdout: |
         - qltysh/*
         - flatpak/*
         - peter-evans/*
-        - azure/*
-        - sonarsource/*
-        - datadog/*
-        - jetbrains/*
-        - shopify/*
-        - gitguardian/*
-        - checkmarx/*
-        - qualys/*
-        - circleci-public/*
-        - virtuslab/*
-        - nuget/*
-        - determinatesystems/*
-        - 1password/*
-        - apple-Actions/*
-        - embarkstudios/*
-        - pyo3/*
-        - homebrew/*
       workflowMustNotInjectUserInputInScripts:
         enabled: true
       workflowMustNotWriteUntrustedContentToGitHubEnv:
@@ -493,5 +484,25 @@ stdout: |
         enabled: true
       workflowMustIncludeRequiredActions:
         enabled: false
+  mise:
+    enabled: false
+    lockfile:
+      enabled: true
+      requireChecksums: true
+    versions:
+      enabled: true
+      forbiddenVersions:
+      - latest
+      - lts
+      - lts/*
+      - lts-*
+      - stable
+      - nightly
+      - beta
+      - branch:*
+      - path:*
+      - system
+      - sub-*
+      - prefix:*
 stderr: |
   time="<TIME>" level=info msg="Loading configuration from file" action=LoadPlumberConfig configPath=overlay.plumber.yaml

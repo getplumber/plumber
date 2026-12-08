@@ -23,7 +23,7 @@ type GitLabProvider struct{}
 func (p *GitLabProvider) Name() string { return "gitlab" }
 
 func (p *GitLabProvider) Controls(pc *configuration.PlumberConfig) []control.ControlEntry {
-	return control.GitLabControls(pc)
+	return control.RunControls(pc, configuration.ProviderGitLab)
 }
 
 func (p *GitLabProvider) ComputeCompliance(result *control.AnalysisResult, conf *configuration.Configuration) (float64, int) {
@@ -44,7 +44,7 @@ func (p *GitLabProvider) ComputeCompliance(result *control.AnalysisResult, conf 
 	}
 	passed := 0
 	controlCount := 0
-	entries := control.GitLabControls(conf.PlumberConfig)
+	entries := control.RunControls(conf.PlumberConfig, configuration.ProviderGitLab)
 	control.MarkSkippedByFilter(entries, conf.ControlsFilter, conf.SkipControlsFilter)
 	for _, e := range entries {
 		if e.Skipped {

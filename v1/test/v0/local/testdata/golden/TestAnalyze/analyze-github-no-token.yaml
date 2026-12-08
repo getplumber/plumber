@@ -1,20 +1,10 @@
 command: plumber analyze --provider github --project a/b
 exit: 2
-stdout: |2+
-
-    ██████╗ ██╗     ██╗   ██╗ ███╗   ███╗██████╗ ███████╗██████╗
-    ██╔══██╗██║     ██║   ██║ ████╗ ████║██╔══██╗██╔════╝██╔══██╗
-    ██████╔╝██║     ██║   ██║ ██╔████╔██║██████╔╝█████╗  ██████╔╝
-    ██╔═══╝ ██║     ██║   ██║ ██║╚██╔╝██║██╔══██╗██╔══╝  ██╔══██╗
-    ██║     ███████╗╚██████╔╝ ██║ ╚═╝ ██║██████╔╝███████╗██║  ██║
-    ╚═╝     ╚══════╝ ╚═════╝  ╚═╝     ╚═╝╚═════╝ ╚══════╝╚═╝  ╚═╝
-    CI/CD Security Scanner  vdev
-    Share your feedback: https://getplumber.io/discord
-
+stdout: ""
 stderr: |
-  No .plumber.yaml found; using Plumber's built-in default configuration.
-  Generate your own with 'plumber config generate' ('plumber config init' for the interactive wizard); see the default with 'plumber config view'.
-  Error: GitHub authentication required for upstream-fetch mode (--github-url). Set up one of:
-    export GH_TOKEN=<token>          # personal token (see README §Step 3 for scope guidance)
-    export GITHUB_TOKEN=<token>      # auto-set in GitHub Actions runners
-    gh auth login                    # recommended for local dev
+  Error: GitHub analyze needs a token. Set up one of:
+    export GH_TOKEN=<token>             # personal token (see README §Authenticate for scope guidance)
+    export GITHUB_TOKEN=<token>         # auto-set in GitHub Actions runners
+    export GH_ENTERPRISE_TOKEN=<token>  # GitHub Enterprise Server
+    gh auth login                       # recommended for local dev
+  To analyze a local clone without the GitHub API (workflow-content controls only), set PLUMBER_DISABLE_GITHUB_API=1

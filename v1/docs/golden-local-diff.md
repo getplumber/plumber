@@ -13,7 +13,7 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 14 | 2 | 0 | 88 |
+| 14 | 2 | 0 | 87 |
 
 ## Changed
 
@@ -34,32 +34,17 @@ stderr:
 
 `$ plumber analyze github.com/a/b` (v0: `$ plumber analyze --provider github --project a/b`), exit 2
 
-The rewrite has no `--provider` or `--project` yet, so the row passes the target `github.com/a/b`. It reads only `GITHUB_TOKEN` or `GH_TOKEN`: no banner, no config notice, no `gh auth token` fallback.
-
-stdout:
-
-```diff
--
--   ██████╗ ██╗     ██╗   ██╗ ███╗   ███╗██████╗ ███████╗██████╗
--   ██╔══██╗██║     ██║   ██║ ████╗ ████║██╔══██╗██╔════╝██╔══██╗
--   ██████╔╝██║     ██║   ██║ ██╔████╔██║██████╔╝█████╗  ██████╔╝
--   ██╔═══╝ ██║     ██║   ██║ ██║╚██╔╝██║██╔══██╗██╔══╝  ██╔══██╗
--   ██║     ███████╗╚██████╔╝ ██║ ╚═╝ ██║██████╔╝███████╗██║  ██║
--   ╚═╝     ╚══════╝ ╚═════╝  ╚═╝     ╚═╝╚═════╝ ╚══════╝╚═╝  ╚═╝
--   CI/CD Security Scanner  vdev
--   Share your feedback: https://getplumber.io/discord
--
-```
+The rewrite has no `--provider` or `--project` yet, so the row passes the target `github.com/a/b`. It reads only `GITHUB_TOKEN` or `GH_TOKEN`, as one zerolog line: no `GH_ENTERPRISE_TOKEN`, no `gh auth token` fallback and no `PLUMBER_DISABLE_GITHUB_API` hint.
 
 stderr:
 
 ```diff
-- No .plumber.yaml found; using Plumber's built-in default configuration.
-- Generate your own with 'plumber config generate' ('plumber config init' for the interactive wizard); see the default with 'plumber config view'.
-- Error: GitHub authentication required for upstream-fetch mode (--github-url). Set up one of:
--   export GH_TOKEN=<token>          # personal token (see README §Step 3 for scope guidance)
--   export GITHUB_TOKEN=<token>      # auto-set in GitHub Actions runners
--   gh auth login                    # recommended for local dev
+- Error: GitHub analyze needs a token. Set up one of:
+-   export GH_TOKEN=<token>             # personal token (see README §Authenticate for scope guidance)
+-   export GITHUB_TOKEN=<token>         # auto-set in GitHub Actions runners
+-   export GH_ENTERPRISE_TOKEN=<token>  # GitHub Enterprise Server
+-   gh auth login                       # recommended for local dev
+- To analyze a local clone without the GitHub API (workflow-content controls only), set PLUMBER_DISABLE_GITHUB_API=1
 + ␛[31mERR␛[0m ␛[1mGitHub needs a token: export GITHUB_TOKEN or GH_TOKEN␛[0m
 ```
 
@@ -122,6 +107,8 @@ stderr:
 -   - mergeRequestApprovalRulesMustRequireMinimumApprovals
 -   - mergeRequestApprovalSettingsMustBeCompliant
 -   - mergeRequestSettingsMustBeCompliant
+-   - mise-en-place
+-   - numberOfProjectMembersMustRespectQuota
 -   - pipelineMustIncludeComponent
 -   - pipelineMustIncludeTemplate
 -   - pipelineMustNotEnableDebugTrace
@@ -134,6 +121,7 @@ stderr:
 -   - pullRequestTargetMustNotCheckoutHead
 -   - reusableWorkflowsMustNotInheritSecrets
 -   - securityJobsMustNotBeWeakened
+-   - tagMustBeProtected
 -   - untrustedTriggersMustNotWriteCache
 -   - workflowMustIncludeRequiredActions
 -   - workflowMustNotExportEntireSecretsContext
@@ -302,38 +290,39 @@ stdout:
 +   plumber analyze TARGET [flags]
 
   Flags:
--       --badge                   Create/update a Plumber compliance badge on the project (requires api scope; only runs on default branch) (env: PLUMBER_ANALYZE_BADGE)
--       --branch string           Branch to analyze (defaults to project's default branch) (env: PLUMBER_ANALYZE_BRANCH)
--       --ci-config-path string   Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml) (env: PLUMBER_ANALYZE_CI_CONFIG_PATH)
--       --config string           Path to .plumber.yaml config file (env: PLUMBER_ANALYZE_CONFIG) (default ".plumber.yaml")
--       --controls string         Run only listed controls (comma-separated) (env: PLUMBER_ANALYZE_CONTROLS)
--       --csv string              Write CSV results to file (env: PLUMBER_ANALYZE_CSV)
--       --fail-warnings           Treat configuration warnings as errors (exit 2) (env: PLUMBER_ANALYZE_FAIL_WARNINGS)
--       --github-url string       GitHub Enterprise Server API host (empty = api.github.com) (env: PLUMBER_ANALYZE_GITHUB_URL)
--       --gitlab-url string       GitLab instance URL (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_GITLAB_URL)
--       --glsast string           Write a GitLab SAST report (gl-sast-report.json) to file (for the GitLab Security Dashboard / MR widget) (env: PLUMBER_ANALYZE_GLSAST)
--   -h, --help                    help for analyze
--       --min-points float        Minimum Plumber Score points to pass, 0-100 (default 100: any finding fails) (env: PLUMBER_ANALYZE_MIN_POINTS) (default 100)
--       --min-score string        Minimum Plumber Score letter to pass, A-E (e.g. B fails on C, D, E) (env: PLUMBER_ANALYZE_MIN_SCORE)
--       --mr-comment              Post/update a compliance comment on the merge request (requires api scope token; only works in merge request pipelines) (env: PLUMBER_ANALYZE_MR_COMMENT)
--       --no-controls             Run no controls at all: collect the pipeline and write the requested inventory artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, and never fail the gate (env: PLUMBER_ANALYZE_NO_CONTROLS)
--       --ocsf string             Write OCSF Compliance Finding results (JSON array) to file (for OCSF-consuming tools and GRC platforms) (env: PLUMBER_ANALYZE_OCSF)
--   -o, --output string           Write JSON results to file (env: PLUMBER_ANALYZE_OUTPUT)
--       --pbom string             Write PBOM (Pipeline Bill of Materials) to file (env: PLUMBER_ANALYZE_PBOM)
--       --pbom-cyclonedx string   Write PBOM in CycloneDX format (for security tool integration) (env: PLUMBER_ANALYZE_PBOM_CYCLONEDX)
--       --platform string         Plumber platform base URL; turns on platform mode (policies and collected data come from the platform) and pushes this run's full results there over CI OIDC, taking precedence over --score-push (env: PLUMBER_ANALYZE_PLATFORM)
--       --platform-allow-http     Allow --platform to be plain http for a non-loopback host; without it, http to anything but localhost/127.0.0.0/8/::1 is refused before any credential is sent (env: PLUMBER_ANALYZE_PLATFORM_ALLOW_HTTP)
--       --print                   Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected (env: PLUMBER_ANALYZE_PRINT) (default true)
--       --project string          Project path (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_PROJECT)
--       --provider string         Force provider: 'github' or 'gitlab' (overrides auto-detection; host still auto-detected) (env: PLUMBER_ANALYZE_PROVIDER)
--       --sarif string            Write SARIF 2.1.0 results to file (for GitHub Code Scanning / GitLab Security Dashboard) (env: PLUMBER_ANALYZE_SARIF)
--       --score                   Banner: letter score, points, bar, severity counts on stdout; points + score in JSON, PBOM, CycloneDX; badge shows letter when set (env: PLUMBER_ANALYZE_SCORE)
--       --score-endpoint string   Score service base URL (default https://score.getplumber.io); override only for a self-hosted score service (env: PLUMBER_ANALYZE_SCORE_ENDPOINT)
--       --score-point             Like --score plus full points breakdown in stdout and MR comment; overrides --score when both are set (env: PLUMBER_ANALYZE_SCORE_POINT)
--       --score-profile string    Scoring formula: v4 (attack paths, default) or v3 (per-code severities) (env: PLUMBER_ANALYZE_SCORE_PROFILE) (default "v4")
--       --score-push              Publish this repo's Plumber Score to the hosted badge service (CI only; needs a CI OIDC id-token, so a local run is a no-op) (env: PLUMBER_ANALYZE_SCORE_PUSH)
--       --skip-controls string    Skip listed controls (comma-separated) (env: PLUMBER_ANALYZE_SKIP_CONTROLS)
--       --threshold float         Deprecated: minimum percentage of passing controls, 0-100; use --min-points / --min-score instead (env: PLUMBER_ANALYZE_THRESHOLD) (default 100)
+-       --badge                               Create/update a Plumber compliance badge on the project (requires api scope; only runs on default branch) (env: PLUMBER_ANALYZE_BADGE)
+-       --branch string                       Branch to analyze (defaults to project's default branch) (env: PLUMBER_ANALYZE_BRANCH)
+-       --ci-config-path string               Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml) (env: PLUMBER_ANALYZE_CI_CONFIG_PATH)
+-       --config string                       Path to .plumber.yaml config file (env: PLUMBER_ANALYZE_CONFIG) (default ".plumber.yaml")
+-       --controls string                     Run only listed controls (comma-separated) (env: PLUMBER_ANALYZE_CONTROLS)
+-       --csv string                          Write CSV results to file (env: PLUMBER_ANALYZE_CSV)
+-       --debug string[="plumber-debug.md"]   Write a markdown report of every GitHub request and the rate limit to file (bare --debug: plumber-debug.md) (env: PLUMBER_ANALYZE_DEBUG)
+-       --fail-warnings                       Treat configuration warnings as errors (exit 2) (env: PLUMBER_ANALYZE_FAIL_WARNINGS)
+-       --github-url string                   GitHub Enterprise Server API host (empty = api.github.com) (env: PLUMBER_ANALYZE_GITHUB_URL)
+-       --gitlab-url string                   GitLab instance URL (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_GITLAB_URL)
+-       --glsast string                       Write a GitLab SAST report (gl-sast-report.json) to file (for the GitLab Security Dashboard / MR widget) (env: PLUMBER_ANALYZE_GLSAST)
+-   -h, --help                                help for analyze
+-       --min-points float                    Minimum Plumber Score points to pass, 0-100 (default 100: any finding fails) (env: PLUMBER_ANALYZE_MIN_POINTS) (default 100)
+-       --min-score string                    Minimum Plumber Score letter to pass, A-E (e.g. B fails on C, D, E) (env: PLUMBER_ANALYZE_MIN_SCORE)
+-       --mr-comment                          Post/update a compliance comment on the merge request (requires api scope token; only works in merge request pipelines) (env: PLUMBER_ANALYZE_MR_COMMENT)
+-       --no-controls                         Run no controls at all: collect the pipeline and write the requested inventory artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, and never fail the gate (env: PLUMBER_ANALYZE_NO_CONTROLS)
+-       --ocsf string                         Write OCSF Compliance Finding results (JSON array) to file (for OCSF-consuming tools and GRC platforms) (env: PLUMBER_ANALYZE_OCSF)
+-   -o, --output string                       Write JSON results to file (env: PLUMBER_ANALYZE_OUTPUT)
+-       --pbom string                         Write PBOM (Pipeline Bill of Materials) to file (env: PLUMBER_ANALYZE_PBOM)
+-       --pbom-cyclonedx string               Write PBOM in CycloneDX format (for security tool integration) (env: PLUMBER_ANALYZE_PBOM_CYCLONEDX)
+-       --platform string                     Plumber platform base URL; turns on platform mode (policies and collected data come from the platform) and pushes this run's full results there over CI OIDC, taking precedence over --score-push (env: PLUMBER_ANALYZE_PLATFORM)
+-       --platform-allow-http                 Allow --platform to be plain http for a non-loopback host; without it, http to anything but localhost/127.0.0.0/8/::1 is refused before any credential is sent (env: PLUMBER_ANALYZE_PLATFORM_ALLOW_HTTP)
+-       --print                               Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected (env: PLUMBER_ANALYZE_PRINT) (default true)
+-       --project string                      Project path (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_PROJECT)
+-       --provider string                     Force provider: 'github' or 'gitlab' (overrides auto-detection; host still auto-detected) (env: PLUMBER_ANALYZE_PROVIDER)
+-       --sarif string                        Write SARIF 2.1.0 results to file (for GitHub Code Scanning / GitLab Security Dashboard) (env: PLUMBER_ANALYZE_SARIF)
+-       --score                               Banner: letter score, points, bar, severity counts on stdout; points + score in JSON, PBOM, CycloneDX; badge shows letter when set (env: PLUMBER_ANALYZE_SCORE)
+-       --score-endpoint string               Score service base URL (default https://score.getplumber.io); override only for a self-hosted score service (env: PLUMBER_ANALYZE_SCORE_ENDPOINT)
+-       --score-point                         Like --score plus full points breakdown in stdout and MR comment; overrides --score when both are set (env: PLUMBER_ANALYZE_SCORE_POINT)
+-       --score-profile string                Scoring formula: v4 (attack paths, default) or v3 (per-code severities) (env: PLUMBER_ANALYZE_SCORE_PROFILE) (default "v4")
+-       --score-push                          Publish this repo's Plumber Score to the hosted badge service (CI only; needs a CI OIDC id-token, so a local run is a no-op) (env: PLUMBER_ANALYZE_SCORE_PUSH)
+-       --skip-controls string                Skip listed controls (comma-separated) (env: PLUMBER_ANALYZE_SKIP_CONTROLS)
+-       --threshold float                     Deprecated: minimum percentage of passing controls, 0-100; use --min-points / --min-score instead (env: PLUMBER_ANALYZE_THRESHOLD) (default 100)
 -
 - Global Flags:
 -   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
@@ -531,7 +520,7 @@ dev
 
 The commands not rewritten yet, and the rows the rewrite leaves out.
 
-- TestAnalyze (9): `analyze-bad-min-points`, `analyze-bad-min-score`, `analyze-bad-provider`, `analyze-bad-score-profile`, `analyze-bad-threshold`, `analyze-missing-config`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`, `analyze-unknown-skip-control`
+- TestAnalyze (8): `analyze-bad-min-points`, `analyze-bad-min-score`, `analyze-bad-provider`, `analyze-bad-score-profile`, `analyze-bad-threshold`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`, `analyze-unknown-skip-control`
 - TestCompletion (9): `completion`, `completion-bash`, `completion-bash-no-descriptions`, `completion-fish`, `completion-fish-no-descriptions`, `completion-powershell`, `completion-powershell-no-descriptions`, `completion-zsh`, `completion-zsh-no-descriptions`
 - TestConfig (32): `config`, `config-diff`, `config-diff-no-color`, `config-generate`, `config-generate-exists`, `config-generate-force`, `config-generate-force-short`, `config-generate-overlay`, `config-init-force-output`, `config-init-no-terminal`, `config-init-short-flags`, `config-migrate`, `config-migrate-in-place`, `config-migrate-output`, `config-migrate-up-to-date`, `config-resolve`, `config-resolve-short-output`, `config-resolve-to-file`, `config-slim`, `config-slim-short-output`, `config-slim-to-file`, `config-validate-fail-warnings`, `config-validate-invalid-yaml`, `config-validate-legacy`, `config-validate-missing`, `config-validate-ok`, `config-validate-warning`, `config-view-default-file`, `config-view-explain`, `config-view-no-color`, `config-view-no-file`, `config-view-overlay`
 - TestExplain (11): `explain-all`, `explain-all-json`, `explain-attack-all-from-run`, `explain-attack-from-run`, `explain-attack-no-cache`, `explain-attack-project-no-cache`, `explain-code`, `explain-code-json`, `explain-list`, `explain-list-json`, `explain-unknown-code`

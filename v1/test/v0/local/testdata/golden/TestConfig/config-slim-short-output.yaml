@@ -6,4 +6,24 @@ stderr: |
 files:
   slim.yaml: |
     extends: plumber:default
+    mise:
+      enabled: false
+      lockfile:
+        enabled: true
+        requireChecksums: true
+      versions:
+        enabled: true
+        forbiddenVersions:
+        - latest
+        - lts
+        - lts/*
+        - lts-*
+        - stable
+        - nightly
+        - beta
+        - branch:*
+        - path:*
+        - system
+        - sub-*
+        - prefix:*
     version: "2.0"

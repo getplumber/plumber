@@ -114,6 +114,9 @@ type Project struct {
 	// (#368 ask 4). MergeMethod and SquashOption are GitLab typed strings
 	// upstream; they are plain strings here because nothing in this repo
 	// compares them as anything else.
+	//
+	// The two merge gates after RemoveSourceBranchAfterMerge are part of this
+	// same host-facing set, for the same reason.
 	MergeMethod                     string `json:"mergeMethod"`
 	SquashOption                    string `json:"squashOption"`
 	MergePipelinesEnabled           bool   `json:"mergePipelinesEnabled"`
@@ -122,6 +125,13 @@ type Project struct {
 	ResolveOutdatedDiffDiscussions  bool   `json:"resolveOutdatedDiffDiscussions"`
 	PrintingMergeRequestLinkEnabled bool   `json:"printingMergeRequestLinkEnabled"`
 	RemoveSourceBranchAfterMerge    bool   `json:"removeSourceBranchAfterMerge"`
+	// PipelinesMustSucceed is GitLab's only_allow_merge_if_pipeline_succeeds
+	// ("Pipelines must succeed" on the merge request settings page).
+	PipelinesMustSucceed bool `json:"pipelinesMustSucceed"`
+	// AllThreadsMustBeResolved is GitLab's
+	// only_allow_merge_if_all_discussions_are_resolved ("All threads must be
+	// resolved" on the merge request settings page).
+	AllThreadsMustBeResolved bool `json:"allThreadsMustBeResolved"`
 }
 
 // ProjectLanguage represents a programming language used in a project

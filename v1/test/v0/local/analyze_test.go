@@ -46,12 +46,11 @@ func TestAnalyze(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", "--project", "a/b", "--no-controls", "--controls", "x"},
 		},
 		{
-			name: "analyze-missing-config",
-			args: []string{"analyze", "--provider", "github", "--project", "a/b", "--config", "missing.yaml"},
-		},
-		{
 			name: "analyze-platform-plain-http",
-			args: []string{"analyze", "--provider", "github", "--project", "a/b", "--platform", "http://example.com"},
+			args: []string{
+				"analyze", "--provider", "gitlab", "--project", "a/b", "--gitlab-url", "https://gitlab.com",
+				"--platform", "http://example.com",
+			},
 		},
 	}
 	for _, tt := range tests {

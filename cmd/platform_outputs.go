@@ -270,6 +270,16 @@ func platformUnionResult(result *control.AnalysisResult, runs []policyRun) *cont
 			union.Findings = append(union.Findings, entry)
 		}
 	}
+	// The merge-gate mark is one policy's verdict: that policy's gates could
+	// not be read. When another policy found a real deviation on the same
+	// control, the control failed, and the mark must not report it as not
+	// evaluated.
+	for _, f := range union.Findings {
+		info := control.LookupCode(control.ErrorCode(f.Code))
+		if info != nil && union.NotEvaluable[info.ControlName] == control.ReasonSnapshotLacksMergeGates {
+			delete(union.NotEvaluable, info.ControlName)
+		}
+	}
 	return &union
 }
 
