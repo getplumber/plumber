@@ -70,8 +70,8 @@ skills reads the file and applies it.
    merging `release/v1` into `main`.
 5. The suite is a firewall for the refactoring, not a coverage gate: a row exists because a
    behavior is worth protecting. `test/v0` runs the old CLI, in two packages, `test/v0/local` and
-   `test/v0/e2e`. `test/v1/local` runs the rewrite (`v1/cmd/plumber`) and mirrors
-   `test/v0/local`: same file names, test names, row names and golden paths, so
+   `test/v0/e2e`. `test/v1/local` and `test/v1/e2e` run the rewrite (`v1/cmd/plumber`) and
+   mirror them: same file names, test names, row names and golden paths, so
    `diff -r test/v0/local test/v1/local` shows what the rewrite changes. Every file is a
    `_test.go`. Each package has its own copy of the code they share (building the binary, the
    sandbox, the text diff), because a test file can't be imported by another package. In a local
@@ -81,13 +81,14 @@ skills reads the file and applies it.
 6. Local rows only cover inputs that make no backend request (`version`, `--help`, `catalog`,
    `explain`, `capabilities`, `config …`, `score-compare`, `completion`, usage errors, and
    `analyze` inputs rejected before any request). They run with no token and every proxy pointed
-   at a closed port, so a row that tries the network fails. The e2e tests (`test/v0/e2e`) are one test
-   per ISSUE code, run against the provider's fixture repository with a token, behind the `e2e`
+   at a closed port, so a row that tries the network fails. The e2e tests (`test/v0/e2e` and
+   `test/v1/e2e`) are one test per ISSUE code, run against the provider's fixture repository with a token, behind the `e2e`
    build tag (see "e2e rows").
 7. Every row has a golden file: `test/<v0|v1>/local/testdata/golden/<Test>/<name>.yaml`, or
-   `test/v0/e2e/testdata/<provider>/golden/<Test>/<name>.yaml`. A row without one fails.
-8. Run `make -C v1 lint` before you open a PR. It must report 0 issues. Use the golangci-lint
-   version `.github/workflows/v1.yml` pins (v2.15.0). Fix what it reports. A `//nolint` names one
+   `test/<v0|v1>/e2e/testdata/<provider>/golden/<Test>/<name>.yaml`. A row without one fails.
+8. Run `make -C v1 lint` before you open a PR. It must report 0 issues, and it also lints the Rego
+   (Regal, `opa fmt`, `opa check --strict`). Use the golangci-lint version
+   `.github/workflows/v1.yml` pins (v2.15.0). Fix what it reports. A `//nolint` names one
    linter and says why.
 9. Every change belongs to an issue: one issue per change, one PR per issue. Issues live in
    `getplumber/monorepo`, on the [board](https://github.com/orgs/getplumber/projects/1/views/18)
@@ -110,15 +111,18 @@ From the repository root (`v1/Makefile`):
 make -C v1 test-integration     # test/v0/local and test/v1/local. Offline, no token. Run before every push.
 make -C v1 test-integration-v0  # test/v0/local only (the old CLI).
 make -C v1 test-integration-v1  # test/v1/local only (the rewrite).
-make -C v1 golden-diff          # regenerates docs/golden-diff.md after a golden change.
-make -C v1 test-e2e-github      # TestGitHub* of test/v0/e2e. Needs GITHUB_TOKEN (or GH_TOKEN) exported, see "e2e rows".
-make -C v1 test-e2e-gitlab      # TestGitLab* of test/v0/e2e. Needs GITLAB_TOKEN exported, see "e2e rows".
-make -C v1 test-e2e             # all of test/v0/e2e, both tokens.
-make -C v1 lint                 # golangci-lint with v1/.golangci.yml. Run before every PR.
+make -C v1 golden-diff          # regenerates docs/golden-local-diff.md and docs/golden-e2e-diff.md after a golden change.
+make -C v1 test-e2e-github      # TestGitHub* of test/v0/e2e and test/v1/e2e. Needs GITHUB_TOKEN (or GH_TOKEN) exported, see "e2e rows".
+make -C v1 test-e2e-gitlab      # TestGitLab* of both e2e suites. Needs GITLAB_TOKEN exported, see "e2e rows".
+make -C v1 test-e2e             # both e2e suites, both tokens.
+make -C v1 test-e2e-v1-github   # TestGitHub* of test/v1/e2e only (the rewrite); test-e2e-v1-gitlab for GitLab.
+make -C v1 test-rego            # opa test of the policies, failing below 100% coverage. Needs opa (brew install opa).
+make -C v1 lint                 # golangci-lint with v1/.golangci.yml, then Regal, opa fmt and opa check. Needs regal and opa (brew install opa regal). Run before every PR.
 ```
 
 After a change that only touches one provider, run its target. Run one test with
-`go test -tags cli,e2e -run TestGitHubIssue102 ./test/v0/e2e` (from `v1/`). The e2e tests fail when
+`go test -tags cli,e2e -run TestGitHubIssue102 ./test/v0/e2e` (from `v1/`), or `./test/v1/e2e` for
+the rewrite. The e2e tests fail when
 their token isn't exported, even though the fixture repositories are public: plumber needs a
 token to analyze a remote repository. They have the `e2e` build tag, so `test-integration` never
 runs them.
@@ -130,22 +134,46 @@ runs them.
 ```
 v1/
   AGENTS.md, CLAUDE.md, README.md
-  Makefile                       targets test-integration, test-e2e(-github|-gitlab) and lint
+  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint
   .gitignore                     re-includes cmd/plumber/, which the root .gitignore's `plumber` matches
   .golangci.yml                  golangci-lint v2 config for v1/ (`cli` and `e2e` build tags, depguard)
-  cmd/plumber/                   main: fills the build info, runs `cli.Execute`, exits 1 on an error
-  internal/cli/                  root command (rootCommand and its zerolog logger, as in golangci-lint); one package per command group (version/)
-  internal/log/                  zerolog logger: level from PLUMBER_LOG_LEVEL, colored, no timestamp
-  internal/tools/goldendiff/     writes docs/golden-diff.md; notes.go says why each v1 golden differs.
-                                 Deleted at the switch (step 15 of docs/project-structure.md), with test/v0
+  cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
+  internal/cli/                  root command (rootCommand, as in golangci-lint); one package per command group (analyze/,
+                                 which picks the provider's Analyzer, prints the report and keeps the exit code, and version/)
+  internal/finding/              the finding type and its sort order
+  internal/log/                  zerolog logger the root builds: level from PLUMBER_LOG_LEVEL, colored, no timestamp
+  internal/output/               error.go: the exit codes and PlumberError, which carries a command's code up to main
+  internal/output/json/          the JSON report
+  internal/policy/               runs a list of controls on a document in one OPA evaluation of data.plumber.deny
+                                 (Eval takes an Input: a Document and its Controls); control.go holds
+                                 the engine's model, Control (path and config), and Select, which picks the
+                                 --controls ones
+    policies/                    embedded Rego: .regal/ config, plumber/ (the entrypoint),
+                                 github/ and gitlab/ (<topic>/<control>/ with its _test.rego and testdata/), lib/
+                                 (shared functions)
+  internal/provider/github/      the GitHub Analyzer: fetches the workflows in one GraphQL query through go-gh
+                                 (client.go), reads them into the GitHub policy input and runs the controls, which
+                                 controls.go maps from the schema; model/ holds the typed workflow
+  internal/provider/gitlab/      the GitLab Analyzer: fetches .gitlab-ci.yml through client-go's REST services
+                                 (client.go), reads it into the GitLab policy input and runs the controls, which
+                                 controls.go maps from the schema; model/ holds the typed CI config
+  internal/provider/snapshot/    the files a provider fetched at one commit
+  internal/provider/yamldoc/     YAML node helpers of the models: aliases, merge keys, nulls, problems
+  internal/schema/               structs and constructors only: the controls each provider runs, with their
+                                 configuration; github/ and gitlab/ hold the typed controls and Default()
+  internal/tools/goldendiff/     writes docs/golden-local-diff.md and docs/golden-e2e-diff.md; notes.go says why each v1
+                                 golden differs. Deleted at the switch (step 15 of docs/project-structure.md), with test/v0
   docs/
     analyze-flow.md              sequence diagrams of the rewritten analyze
     drafts/
       repository-graph.md        not adopted: a repository graph as the Rego input, and when to move to it
     feature-inventory.md         every command, flag, output and config key, with keep/drop decisions
-    golden-diff.md               generated: how each golden of test/v1/local differs from test/v0/local
+    golden-local-diff.md         generated: how each golden of test/v1/local differs from test/v0/local
+    golden-e2e-diff.md           generated: how each golden of test/v1/e2e differs from test/v0/e2e
+    new-features.md              what v1 adds or changes compared with v0, built or planned
     project-structure.md         comparison with kubectl, helm, golangci-lint and terraform, target layout, public API,
                                  configuration, documentation, rewrite order
+    superpowers/                 specs/ (designs) and plans/ (implementation plans) of a change
   test/
     v0/                          the suites of the old CLI (repository root)
       local/                     package local: every input that makes no backend request
@@ -178,6 +206,8 @@ v1/
     v1/
       local/                     package local of the rewrite (v1/cmd/plumber): the files, tests, rows and
                                  golden paths of v0/local for the commands rewritten so far
+      e2e/                       package e2e of the rewrite: the files, tests, rows and golden paths of
+                                 v0/e2e for the controls rewritten so far
 ```
 
 ## Adding a case
@@ -191,9 +221,10 @@ v1/
   golden names it has in `test/v0/local`, so the two compare file by file. `test/v0` keeps its
   rows until the switch, and a sync from `main` refreshes its goldens.
 - Add its golden file, `testdata/golden/<Test>/<name>.yaml` in the same package.
-- After changing a golden of either local suite, run `make -C v1 golden-diff` and commit
-  `docs/golden-diff.md`. A v1 golden that differs from v0, or has no v0 namesake, needs a note in
-  `internal/tools/goldendiff/notes.go` saying why. The unit tests fail when the document is out of
+- After changing a golden of any suite, run `make -C v1 golden-diff` and commit
+  `docs/golden-local-diff.md` and `docs/golden-e2e-diff.md`. A v1 golden that differs from v0, or has
+  no v0 namesake, needs a note in `internal/tools/goldendiff/notes.go` saying why: `notes()` for
+  the local suite, `e2eNotes()` for the e2e one. The unit tests fail when a document is out of
   date or a note is missing.
 - When you remove a row, delete its golden file: nothing else reports it.
 - An ISSUE code that a provider must raise is an e2e row (next section). Inputs that need a
@@ -211,7 +242,7 @@ or component. A GitHub row costs about 7 API requests.
 The fixtures are the `issue-<number>` branches of the fixture repositories, and the project
 doesn't keep a copy: edit a branch there, then refresh its golden files.
 
-Both providers have the same shape, in `test/v0/e2e`:
+Both providers have the same shape, in `test/v0/e2e` and `test/v1/e2e`:
 
 - Each code has its own test, `TestGitHubIssue<number>` in `github_test.go` or
   `TestGitLabIssue<number>` in `gitlab_test.go`. Its table has one `e2eCase` row per
@@ -225,6 +256,12 @@ Both providers have the same shape, in `test/v0/e2e`:
 - To add a code: create its `issue-<number>` branch on the fixture repository, with a comment that
   names the code, add its test to the provider's file, and write the golden file from a run you
   have read.
+- A control rewritten under `v1/` gets its rows in `test/v1/e2e`, with the test, row and golden
+  names they have in `test/v0/e2e`. A row passes only the flags the rewrite has so far (no
+  `--config` before step 7), and its golden differs from v0's: the rewrite's report holds only the
+  findings. Each difference has a note in `e2eNotes()`, shown in `docs/golden-e2e-diff.md`. The
+  rewrite reads the fixture in about one GraphQL query per row on GitHub and three REST calls on
+  GitLab, so its rows need read access and nothing more.
 - Rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab) also read the fixture projects'
   settings. Keep `main` protected without code owner approval on both. On GitLab, keep merge
   commits, let committers approve and link no security policy project.
@@ -233,7 +270,8 @@ Both providers have the same shape, in `test/v0/e2e`:
   Maintainer role on the fixture project. With less, these rows run but report the settings as
   unknown, and their goldens differ.
 - The e2e tests run one at a time, never in parallel: gitlab.com throttles (429) as soon as two
-  analyses run at once. In CI, a concurrency group per provider keeps one run active at a time.
+  analyses run at once. The make targets pass `-p 1`, so `test/v0/e2e` and `test/v1/e2e` don't run
+  at the same time either. In CI, a concurrency group per provider keeps one run active at a time.
   The CLI retries a throttled GitLab request itself (`gitlab/retry.go`), and the runner reruns a
   row up to 3 times, a minute apart, when the CLI runs out of retries or GitHub's secondary rate
   limit stops it. A run that wrote its report and exited 0 or 1 is never rerun. GitHub's hourly
@@ -265,7 +303,9 @@ Also missing:
 
 - `.github/workflows/v1.yml`: the only CI of `release/v1`, on pushes and PRs to `release/v1`. Jobs: build and
   unit tests (`go build ./...`, `go test ./...`), one job per local suite (`cli-v0-local` and
-  `cli-v1-local`), one e2e job per provider (off for
+  `cli-v1-local`), `rego` (`make -C v1 test-rego lint-rego` on the opa and regal that
+  `open-policy-agent/setup-opa` and `setup-regal` install, pinned by SHA in the workflow, since
+  `actions.lock` and the root `.plumber.yaml` come from `main`), one e2e job per provider (off for
   now with `if: false && …`; on, each passes its `PLUMBER_E2E_<PROVIDER>_TOKEN` secret as
   `GITHUB_TOKEN` or `GITLAB_TOKEN` and skips fork PRs), golangci-lint on `v1/`
   through `golangci/golangci-lint-action` (same version and arguments as `make -C v1 lint`), and

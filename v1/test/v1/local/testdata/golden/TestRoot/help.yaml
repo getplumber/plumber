@@ -10,6 +10,7 @@ stdout: |
     plumber [command]
 
   Available Commands:
+    analyze     Analyze the CI/CD configuration of a repository
     completion  Generate the autocompletion script for the specified shell
     help        Help about any command
     version     Display the plumber version

@@ -1,4 +1,4 @@
 command: plumber bogus
-exit: 1
+exit: 2
 stdout: ""
-stderr: "\e[31mERR\e[0m \e[1munknown command \"bogus\" for \"plumber\"\e[0m\n"
+stderr: "The command is terminated due to an error: unknown command \"bogus\" for \"plumber\"\n"

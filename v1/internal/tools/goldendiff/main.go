@@ -1,13 +1,15 @@
-// Command goldendiff writes docs/golden-diff.md: how each golden file of the
-// rewrite's suite (test/v1/local) differs from its namesake in the old CLI's
-// suite (test/v0/local). Run it with `make -C v1 golden-diff`.
+// Command goldendiff writes two documents. docs/golden-local-diff.md says how each
+// golden file of the rewrite's local suite (test/v1/local) differs from its
+// namesake in the old CLI's (test/v0/local), and docs/golden-e2e-diff.md does
+// the same for the e2e suites (test/v1/e2e and test/v0/e2e). Run it with
+// `make -C v1 golden-diff`.
 //
-// Files are compared on what the command printed and returned, decoded from
-// YAML, so a change of quoting style doesn't show. Every changed or new golden
-// needs a note in notes.go that says why; the command fails without one.
+// Files are compared on what they record, decoded from YAML, so a change of
+// quoting style doesn't show. Every changed or new golden needs a note in
+// notes.go that says why; the command fails without one.
 //
 // The tool only serves the refactoring. It is deleted at the switch (step 15
-// of docs/project-structure.md), with test/v0, docs/golden-diff.md and the
+// of docs/project-structure.md), with test/v0, both documents and the
 // golden-diff target.
 package main
 
@@ -32,13 +34,16 @@ func main() {
 	}
 }
 
-// run parses args, reads both golden trees and writes the document.
+// run parses args, reads the golden trees and writes both documents.
 func run(args []string) error {
 	flags := flag.NewFlagSet("goldendiff", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // run returns the parse error; main prints it
-	v0Dir := flags.String("v0", "test/v0/local/testdata/golden", "golden files of the old CLI")
-	v1Dir := flags.String("v1", "test/v1/local/testdata/golden", "golden files of the rewrite")
-	out := flags.String("o", "docs/golden-diff.md", "document to write")
+	v0Dir := flags.String("v0", "test/v0/local/testdata/golden", "local golden files of the old CLI")
+	v1Dir := flags.String("v1", "test/v1/local/testdata/golden", "local golden files of the rewrite")
+	out := flags.String("o", "docs/golden-local-diff.md", "document to write for the local suites")
+	e2eV0Dir := flags.String("e2e-v0", "test/v0/e2e/testdata", "e2e test data of the old CLI")
+	e2eV1Dir := flags.String("e2e-v1", "test/v1/e2e/testdata", "e2e test data of the rewrite")
+	e2eOut := flags.String("e2e-o", "docs/golden-e2e-diff.md", "document to write for the e2e suites")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -54,7 +59,22 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(*out, []byte(doc), 0o644) //nolint:gosec // a docs file, readable by everyone
+	e2eV0, err := loadE2E(*e2eV0Dir)
+	if err != nil {
+		return err
+	}
+	e2eV1, err := loadE2E(*e2eV1Dir)
+	if err != nil {
+		return err
+	}
+	e2eDoc, err := renderE2E(e2eV0, e2eV1, e2eNotes())
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(*out, []byte(doc), 0o644); err != nil { //nolint:gosec // a docs file, readable by everyone
+		return err
+	}
+	return os.WriteFile(*e2eOut, []byte(e2eDoc), 0o644) //nolint:gosec // a docs file, readable by everyone
 }
 
 // golden holds the fields of a golden file, as the suites write them.
@@ -97,23 +117,7 @@ func load(root string) (map[string]golden, error) {
 // render returns the document. Every changed or new golden needs a note, and
 // every note a changed or new golden.
 func render(v0, v1 map[string]golden, notes map[string]string) (string, error) {
-	var changed, added, same, onlyV0 []string
-	for _, k := range slices.Sorted(maps.Keys(v1)) {
-		old, ok := v0[k]
-		switch {
-		case !ok:
-			added = append(added, k)
-		case equal(old, v1[k]):
-			same = append(same, k)
-		default:
-			changed = append(changed, k)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(v0)) {
-		if _, ok := v1[k]; !ok {
-			onlyV0 = append(onlyV0, k)
-		}
-	}
+	changed, added, same, onlyV0 := classify(v0, v1, equal)
 	if err := checkNotes(slices.Concat(changed, added), notes); err != nil {
 		return "", err
 	}
@@ -167,6 +171,28 @@ This document, like ` + "`test/v0`" + `, goes away at the switch (step 15 of
 
 `
 
+// classify sorts the keys of v0 and v1 into the goldens that changed, those
+// new in v1, those identical, and those only in v0, each list sorted.
+func classify[G any](v0, v1 map[string]G, equal func(a, b G) bool) (changed, added, same, onlyV0 []string) {
+	for _, k := range slices.Sorted(maps.Keys(v1)) {
+		old, ok := v0[k]
+		switch {
+		case !ok:
+			added = append(added, k)
+		case equal(old, v1[k]):
+			same = append(same, k)
+		default:
+			changed = append(changed, k)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(v0)) {
+		if _, ok := v1[k]; !ok {
+			onlyV0 = append(onlyV0, k)
+		}
+	}
+	return changed, added, same, onlyV0
+}
+
 // checkNotes fails when a changed or new golden has no note, or a note names
 // a golden that is neither.
 func checkNotes(keys []string, notes map[string]string) error {
@@ -194,18 +220,7 @@ func equal(a, b golden) bool {
 }
 
 func writeChanged(b *strings.Builder, key string, old, cur golden, note string) {
-	fmt.Fprintf(b, "\n### %s\n\n", key)
-	if old.Command == cur.Command {
-		fmt.Fprintf(b, "`$ %s`", cur.Command)
-	} else {
-		fmt.Fprintf(b, "`$ %s` (v0: `$ %s`)", cur.Command, old.Command)
-	}
-	if old.Exit == cur.Exit {
-		fmt.Fprintf(b, ", exit %d\n\n", cur.Exit)
-	} else {
-		fmt.Fprintf(b, ", exit %d (v0: %d)\n\n", cur.Exit, old.Exit)
-	}
-	fmt.Fprintf(b, "%s\n", note)
+	writeCall(b, key, old.Command, cur.Command, old.Exit, cur.Exit, note)
 	for _, f := range []struct{ name, old, cur string }{
 		{"stdout", old.Stdout, cur.Stdout},
 		{"stderr", old.Stderr, cur.Stderr},
@@ -213,17 +228,40 @@ func writeChanged(b *strings.Builder, key string, old, cur golden, note string) 
 		if f.old == f.cur {
 			continue
 		}
-		fmt.Fprintf(b, "\n%s:\n\n```diff\n", f.name)
-		for _, l := range collapse(diffLines(lines(f.old), lines(f.cur))) {
-			b.WriteString(strings.TrimRight(fmt.Sprintf("%c %s", l.op, visible(l.text)), " ") + "\n")
-		}
-		b.WriteString("```\n")
+		fmt.Fprintf(b, "\n%s:\n\n", f.name)
+		writeDiff(b, f.old, f.cur)
 	}
 	for _, p := range slices.Sorted(maps.Keys(cur.Files)) {
 		if old.Files[p] != cur.Files[p] {
 			fmt.Fprintf(b, "\nThe file `%s` differs.\n", p)
 		}
 	}
+}
+
+// writeCall writes the heading of a changed golden: its key, the command and
+// exit code with v0's where they differ, and the note.
+func writeCall(b *strings.Builder, key, oldCommand, command string, oldExit, exit int, note string) {
+	fmt.Fprintf(b, "\n### %s\n\n", key)
+	if oldCommand == command {
+		fmt.Fprintf(b, "`$ %s`", command)
+	} else {
+		fmt.Fprintf(b, "`$ %s` (v0: `$ %s`)", command, oldCommand)
+	}
+	if oldExit == exit {
+		fmt.Fprintf(b, ", exit %d\n\n", exit)
+	} else {
+		fmt.Fprintf(b, ", exit %d (v0: %d)\n\n", exit, oldExit)
+	}
+	fmt.Fprintf(b, "%s\n", note)
+}
+
+// writeDiff writes the collapsed line diff of old and cur in a diff block.
+func writeDiff(b *strings.Builder, old, cur string) {
+	b.WriteString("```diff\n")
+	for _, l := range collapse(diffLines(lines(old), lines(cur))) {
+		b.WriteString(strings.TrimRight(fmt.Sprintf("%c %s", l.op, visible(l.text)), " ") + "\n")
+	}
+	b.WriteString("```\n")
 }
 
 func writeAdded(b *strings.Builder, key string, cur golden, note string) {
@@ -240,7 +278,9 @@ func writeAdded(b *strings.Builder, key string, cur golden, note string) {
 	}
 }
 
-// writeGrouped lists keys under their test, one line per test.
+// writeGrouped lists keys under their test, one line per test. The row is
+// what follows the last slash, so "<provider>/<Test>/<row>" groups by
+// provider and test.
 func writeGrouped(b *strings.Builder, keys []string) {
 	if len(keys) == 0 {
 		b.WriteString("None.\n")
@@ -248,7 +288,8 @@ func writeGrouped(b *strings.Builder, keys []string) {
 	}
 	groups := map[string][]string{}
 	for _, k := range keys {
-		test, row, _ := strings.Cut(k, "/")
+		i := strings.LastIndex(k, "/")
+		test, row := k[:max(i, 0)], k[i+1:]
 		groups[test] = append(groups[test], "`"+row+"`")
 	}
 	for _, test := range slices.Sorted(maps.Keys(groups)) {

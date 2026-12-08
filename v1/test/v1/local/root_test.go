@@ -11,7 +11,7 @@ func TestRoot(t *testing.T) {
 	tests := []cliCase{
 		{name: "help", args: []string{"help"}},
 		{name: "unknown-command", args: []string{"bogus"}},
-		{name: "unknown-flag", args: []string{"version", "--nope"}},
+		{name: "unknown-flag", args: []string{"analyze", "--nope"}},
 		{name: "version", args: []string{"version"}},
 		{name: "version-flag-unsupported", args: []string{"--version"}},
 		{name: "version-json", args: []string{"version", "--json"}},

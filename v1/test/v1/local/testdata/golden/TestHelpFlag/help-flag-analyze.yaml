@@ -1,0 +1,21 @@
+command: plumber analyze --help
+exit: 0
+stdout: |
+  Analyze reads TARGET at a branch through the provider's API and checks its
+  CI/CD configuration: the GitHub Actions workflows of a GitHub repository,
+  the .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as
+  github.com/owner/repo or gitlab.com/group/project. It writes the findings as
+  JSON, and exits 1 when there are any and 2 when the analysis fails.
+
+  The token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from
+  GITLAB_TOKEN for gitlab.com.
+
+  Usage:
+    plumber analyze TARGET [flags]
+
+  Flags:
+        --branch string      Branch to analyze (defaults to the repository's default branch)
+        --controls strings   Run only the listed controls (comma-separated)
+    -o, --output string      Write the JSON report to this file instead of stdout
+    -h, --help               help for analyze
+stderr: ""

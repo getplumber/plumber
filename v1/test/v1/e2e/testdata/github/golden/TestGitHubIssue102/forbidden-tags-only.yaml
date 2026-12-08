@@ -1,0 +1,29 @@
+command: plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls container.image_must_not_use_forbidden_tags -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "control": "container.image_must_not_use_forbidden_tags",
+        "file": ".github/workflows/ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
+        "severity": "medium",
+        "tag": "latest"
+      },
+      {
+        "code": "ISSUE-103",
+        "control": "container.image_must_not_use_forbidden_tags",
+        "file": ".github/workflows/ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses image `node:latest` without a digest.",
+        "severity": "high",
+        "tag": "latest"
+      }
+    ]
+  }

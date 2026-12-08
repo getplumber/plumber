@@ -10,6 +10,7 @@ func TestHelpFlag(t *testing.T) {
 	t.Parallel()
 	tests := []cliCase{
 		{name: "help-flag", args: []string{"--help"}},
+		{name: "help-flag-analyze", args: []string{"analyze", "--help"}},
 		{name: "help-flag-help", args: []string{"help", "--help"}},
 		{name: "help-flag-version", args: []string{"version", "--help"}},
 	}
