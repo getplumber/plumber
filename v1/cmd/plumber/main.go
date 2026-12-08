@@ -3,12 +3,16 @@
 package main
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"runtime/debug"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/cli"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
+	"github.com/getplumber/plumber/v1/internal/output"
 )
 
 // Set by -X ldflags on release builds.
@@ -19,9 +23,22 @@ var (
 )
 
 func main() {
-	if cli.Execute(buildInfo()) != nil {
-		os.Exit(1) // Execute already logged the error.
+	os.Exit(exitCode(cli.Execute(buildInfo()), os.Stderr))
+}
+
+// exitCode returns the exit code of the process for the error of the
+// command line, as golangci-lint's main does. An *output.PlumberError gives
+// its code: the command already printed and logged what it had to. Any other
+// error is printed to w and exits with output.Failure.
+func exitCode(err error, w io.Writer) int {
+	if err == nil {
+		return output.Success
 	}
+	if plumberErr, ok := errors.AsType[*output.PlumberError](err); ok {
+		return plumberErr.Code
+	}
+	_, _ = fmt.Fprintf(w, "The command is terminated due to an error: %v\n", err) //nolint:errcheck // nowhere left to report a failed write to stderr
+	return output.Failure
 }
 
 // buildInfo returns the build info of the binary: the ldflags values, with

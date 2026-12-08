@@ -8,7 +8,7 @@ The decisions are applied as each command is rewritten under `v1/`, in the order
 [project-structure.md](project-structure.md) (rule 2 of [AGENTS.md](../AGENTS.md) forbids editing
 `cmd/`). v1 is a major release: the new binary drops what this file removes or deprecates, with no
 warning release first (see [Removals in v1](#removals-in-v1)). Bugs found on the way are listed at the end; they are fixed on `main`, like any fix
-outside `v1/`.
+outside `v1/`. [new-features.md](new-features.md) lists what v1 adds or changes, built or planned.
 
 Column meanings:
 

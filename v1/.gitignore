@@ -1,3 +1,5 @@
 # The root .gitignore ignores "plumber" (the built binary), which also
 # matches this directory. A binary built inside it stays ignored.
 !/cmd/plumber/
+# The same pattern matches the entrypoint policy package, plumber.rego.
+!/internal/policy/policies/plumber/

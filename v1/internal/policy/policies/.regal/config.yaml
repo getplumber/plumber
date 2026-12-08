@@ -1,0 +1,13 @@
+# Regal config of the policies (docs/project-structure.md, "Policies"). Every
+# rule is on at the error level. A rule turned off here, or an inline
+# `# regal ignore:<rule>`, names one rule and says why, like a //nolint.
+rules:
+  default:
+    level: error
+  custom:
+    # Tests are named test_<case> and need no title or description.
+    missing-metadata:
+      level: error
+      ignore:
+        files:
+          - "*_test.rego"

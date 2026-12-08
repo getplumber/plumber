@@ -1,0 +1,18 @@
+command: plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls container.image_must_not_use_forbidden_tags -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-103",
+        "control": "container.image_must_not_use_forbidden_tags",
+        "file": ".gitlab-ci.yml",
+        "image": "node:22",
+        "job": "build",
+        "line": 3,
+        "message": "Job `build` uses image `node:22` without a digest.",
+        "severity": "high",
+        "tag": "22"
+      }
+    ]
+  }

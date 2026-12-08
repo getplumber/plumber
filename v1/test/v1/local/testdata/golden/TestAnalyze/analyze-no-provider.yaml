@@ -1,0 +1,4 @@
+command: plumber analyze
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: analyze takes one target, <host>/<path> such as github.com/owner/repo (got 0 arguments)\n"

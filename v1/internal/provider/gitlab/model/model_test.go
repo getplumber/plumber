@@ -1,0 +1,598 @@
+package model
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
+)
+
+// node returns the root node of the YAML document src, or nil when src is
+// empty.
+func node(t *testing.T, src string) *yaml.Node {
+	t.Helper()
+	if src == "" {
+		return nil
+	}
+	var doc yaml.Node
+	require.NoError(t, yaml.Unmarshal([]byte(src), &doc))
+	return yamldoc.Resolve(doc.Content[0])
+}
+
+// config returns the parsed configuration src without the problems Parse
+// found, so a test sees only those of the method it calls.
+func config(t *testing.T, src string) *Config {
+	t.Helper()
+	c, err := Parse(".gitlab-ci.yml", []byte(src))
+	require.NoError(t, err)
+	c.Problems = nil
+	return c
+}
+
+// deepExtends returns a configuration where build extends .ja, which
+// extends .jb, and so on down to .jm, which has the image: 13 levels below
+// build, more than GitLab follows. Each job has its name as id.
+func deepExtends() string {
+	var b strings.Builder
+	for i := range 12 {
+		name, base := ".j"+string(rune('a'+i)), ".j"+string(rune('a'+i+1))
+		b.WriteString(name + ":\n  id: " + name + "\n  extends: " + base + "\n")
+	}
+	b.WriteString(".jm:\n  id: .jm\n  image: deep:1\nbuild:\n  id: build\n  extends: .ja\n")
+	return b.String()
+}
+
+// job returns a job that inherits the default image, as most do.
+func job(name string, line int, img *Image) Job {
+	return Job{Name: name, Line: line, Image: img, InheritDefaultImage: true}
+}
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		dflt     *Image // Default
+		jobs     []Job
+		problems []yamldoc.Problem
+		error    assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "empty", yaml: "", want: want{jobs: []Job{}, error: assert.NoError}},
+		{name: "invalid YAML", yaml: "build: [\n", want: want{error: assert.Error}},
+		{name: "invalid second document", yaml: "a: 1\n---\nb: [\n", want: want{error: assert.Error}},
+		{
+			name: "reference in a loop",
+			yaml: ".a:\n  image: !reference [.a, image]\nbuild:\n  extends: .a\n",
+			want: want{
+				jobs:  []Job{{Name: "build", Line: 3, InheritDefaultImage: true, Unresolved: true}},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "extends deeper than GitLab follows",
+			yaml: deepExtends(),
+			want: want{
+				jobs:  []Job{{Name: "build", Line: 40, InheritDefaultImage: true, Unresolved: true}},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "job image string",
+			yaml: "---\nbuild:\n  image: node:latest\n  script:\n  - node --version\n",
+			want: want{
+				jobs:  []Job{job("build", 2, &Image{Ref: "node:latest", Line: 3})},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "image object, hidden job and keywords",
+			yaml: "stages: [build]\nvariables: {A: b}\n.tmpl:\n  image: x\nbuild:\n  image:\n    name: node:22\n    entrypoint: ['']\ntest:\n  script: [echo]\n",
+			want: want{
+				jobs:  []Job{job("build", 5, &Image{Ref: "node:22", Line: 7}), job("test", 9, nil)},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "default image",
+			yaml: "default:\n  image: ruby:3\nimage: old:1\nbuild:\n  script: [x]\n",
+			want: want{
+				dflt:  &Image{Ref: "ruby:3", Line: 2},
+				jobs:  []Job{job("build", 4, nil)},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "top-level image",
+			yaml: "image: old:1\nbuild:\n  script: [x]\n",
+			want: want{
+				dflt:  &Image{Ref: "old:1", Line: 1},
+				jobs:  []Job{job("build", 2, nil)},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "spec header",
+			yaml: "spec:\n  inputs: {}\n---\nbuild:\n  image: node:20\n",
+			want: want{
+				jobs:  []Job{job("build", 4, &Image{Ref: "node:20", Line: 5})},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "image object without name",
+			yaml: "build:\n  image:\n    entrypoint: ['']\n",
+			want: want{
+				jobs:  []Job{job("build", 1, nil)},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "null image",
+			yaml: "default:\n  image: ~\nbuild:\n  image: null\n",
+			want: want{
+				jobs:  []Job{job("build", 3, nil)},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "jobs a top-level merge key brings",
+			yaml: ".t: &t\n  k:\n    image: b:latest\n    script: x\n<<: *t\nown:\n  image: c:1\n",
+			want: want{
+				jobs:  []Job{job("own", 6, &Image{Ref: "c:1", Line: 7}), job("k", 2, &Image{Ref: "b:latest", Line: 3})},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "merge key",
+			yaml: ".base: &base\n  image: node:latest\nbuild:\n  <<: *base\n  script: [x]\n",
+			want: want{
+				jobs:  []Job{job("build", 3, &Image{Ref: "node:latest", Line: 2})},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "extends",
+			yaml: ".a:\n  image: a:1\n.b:\n  extends: .a\n  image: b:1\nfrom-a:\n  extends: .a\nfrom-b:\n  extends: [.b]\nlast-wins:\n  extends: [.b, .a]\nown-wins:\n  extends: .b\n  image: own:1\n",
+			want: want{
+				jobs: []Job{
+					job("from-a", 6, &Image{Ref: "a:1", Line: 2}),
+					job("from-b", 8, &Image{Ref: "b:1", Line: 5}),
+					job("last-wins", 10, &Image{Ref: "a:1", Line: 2}),
+					job("own-wins", 12, &Image{Ref: "own:1", Line: 14}),
+				},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "extends merges the image mapping",
+			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image:\n    entrypoint: ['']\n",
+			want: want{
+				jobs:  []Job{job("build", 3, &Image{Ref: "a:1", Line: 2})},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "extends a job the file doesn't have, or in a loop",
+			yaml: "build:\n  extends: .included\nloop:\n  extends: loop\nlist:\n  extends: [.a, 1, [x]]\n.a:\n  image: a:1\n",
+			want: want{
+				jobs: []Job{
+					{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true},
+					{Name: "loop", Line: 3, InheritDefaultImage: true, Unresolved: true},
+					{Name: "list", Line: 5, Image: &Image{Ref: "a:1", Line: 8}, InheritDefaultImage: true, Unresolved: true},
+				},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "trigger and inherit",
+			yaml: `.t:
+  trigger: other/project
+deploy:
+  extends: .t
+no-default:
+  inherit:
+    default: false
+some-defaults:
+  inherit:
+    default: [retry, tags]
+with-image:
+  inherit:
+    default: [image]
+variables-only:
+  inherit:
+    variables: false
+all:
+  inherit:
+    default: true
+`,
+			want: want{
+				jobs: []Job{
+					{Name: "deploy", Line: 3, InheritDefaultImage: true, Trigger: true},
+					{Name: "no-default", Line: 5},
+					{Name: "some-defaults", Line: 8},
+					job("with-image", 11, nil),
+					job("variables-only", 14, nil),
+					job("all", 17, nil),
+				},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "reference",
+			yaml: ".a:\n  image: a:1\n.b:\n  image: !reference [.a, image]\nbuild:\n  image: !reference [.b, image]\nname:\n  image:\n    name: !reference [.a, image]\nmissing:\n  image: !reference [.included, image]\n",
+			want: want{
+				jobs: []Job{
+					job("build", 5, &Image{Ref: "a:1", Line: 2}),
+					job("name", 7, &Image{Ref: "a:1", Line: 2}),
+					{Name: "missing", Line: 10, InheritDefaultImage: true, Unresolved: true},
+				},
+				error: assert.NoError,
+			},
+		},
+		{
+			name: "wrong shapes",
+			yaml: "build: [x]\n.t:\n  image: [y]\ntest:\n  extends: .t\nlint:\n  extends: .t\n",
+			want: want{
+				jobs:     []Job{job("test", 4, nil), job("lint", 6, nil)},
+				problems: []yamldoc.Problem{{Line: 1, Message: "job build is a mapping"}, {Line: 3, Message: "an image is a string"}},
+				error:    assert.NoError,
+			},
+		},
+		{
+			name: "root not a mapping",
+			yaml: "- a\n",
+			want: want{
+				jobs:     []Job{},
+				problems: []yamldoc.Problem{{Line: 1, Message: "a CI configuration is a mapping"}},
+				error:    assert.NoError,
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := Parse(".gitlab-ci.yml", []byte(tt.yaml))
+			if !tt.want.error(t, err) || err != nil {
+				return
+			}
+			assert.Equal(t, tt.want.dflt, c.Default)
+			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.problems, c.Problems)
+		})
+	}
+}
+
+func TestRoot(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		doc   string // value of the key doc in the returned document
+		ok    bool
+		error assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "empty file", want: want{error: assert.NoError}},
+		{name: "one document", yaml: "doc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
+		{name: "spec header, then the configuration", yaml: "spec: {}\ndoc: one\n---\ndoc: two\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "two documents, no spec in the first", yaml: "doc: one\n---\ndoc: two\n", want: want{doc: "one", ok: true, error: assert.NoError}},
+		{name: "spec alone is the configuration", yaml: "spec: {}\ndoc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
+		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "invalid YAML", yaml: "doc: [\n", want: want{error: assert.Error}},
+		{name: "invalid second document", yaml: "doc: one\n---\ndoc: [\n", want: want{error: assert.Error}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok, err := root([]byte(tt.yaml))
+			if !tt.want.error(t, err) || !assert.Equal(t, tt.want.ok, ok) || !ok {
+				return
+			}
+			doc := yamldoc.Value(got, "doc")
+			require.NotNil(t, doc, "root() returned no document with the key doc")
+			assert.Equal(t, tt.want.doc, doc.Value)
+		})
+	}
+}
+
+func TestConfigJob(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		job Job
+	}
+	tests := []struct {
+		name string
+		yaml string // the job to read is build
+		want want
+	}{
+		{name: "no image", yaml: "build:\n  script: [x]\n", want: want{job: job("build", 1, nil)}},
+		{name: "own image", yaml: "build:\n  image: node:22\n", want: want{job: job("build", 1, &Image{Ref: "node:22", Line: 2})}},
+		{
+			name: "image of the job it extends",
+			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n",
+			want: want{job: job("build", 3, &Image{Ref: "a:1", Line: 2})},
+		},
+		{
+			name: "own image wins",
+			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image: own:1\n",
+			want: want{job: job("build", 3, &Image{Ref: "own:1", Line: 5})},
+		},
+		{
+			name: "trigger of the job it extends",
+			yaml: ".t:\n  trigger: other/project\nbuild:\n  extends: .t\n",
+			want: want{job: Job{Name: "build", Line: 3, InheritDefaultImage: true, Trigger: true}},
+		},
+		{name: "inherits no default", yaml: "build:\n  inherit:\n    default: false\n", want: want{job: Job{Name: "build", Line: 1}}},
+		{
+			name: "own inherit wins over the one it extends",
+			yaml: ".a:\n  inherit:\n    default: false\nbuild:\n  extends: .a\n  inherit:\n    default: true\n",
+			want: want{job: job("build", 4, nil)},
+		},
+		{
+			name: "extends a job the file doesn't have",
+			yaml: "build:\n  extends: .included\n",
+			want: want{job: Job{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+		},
+		{
+			name: "image that references a job the file doesn't have",
+			yaml: "build:\n  image: !reference [.included, image]\n",
+			want: want{job: Job{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := config(t, tt.yaml)
+			var key *yaml.Node
+			yamldoc.Pairs(c.root, func(k, _ *yaml.Node) {
+				if k.Value == "build" {
+					key = k
+				}
+			})
+			assert.Equal(t, tt.want.job, c.job(key))
+		})
+	}
+}
+
+func TestConfigChain(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		ids      []string // of the chain
+		complete bool
+	}
+	tests := []struct {
+		name string
+		yaml string // each job has its name as id
+		job  string
+		want want
+	}{
+		{name: "no extends", yaml: "build:\n  id: build\n", job: "build", want: want{ids: []string{"build"}, complete: true}},
+		{
+			name: "one base",
+			yaml: ".a:\n  id: .a\nbuild:\n  id: build\n  extends: .a\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".a"}, complete: true},
+		},
+		{
+			name: "the last base of a list comes first, each with its own bases",
+			yaml: ".a:\n  id: .a\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, complete: true},
+		},
+		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}}},
+		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}}},
+		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}}},
+		{name: "job the file doesn't have", yaml: "build:\n  id: build\n", job: "nope"},
+		{name: "job that is no mapping", yaml: "build: [x]\n", job: "build"},
+		{
+			name: "deeper than maxExtends",
+			yaml: deepExtends(),
+			job:  "build",
+			want: want{ids: []string{"build", ".ja", ".jb", ".jc", ".jd", ".je", ".jf", ".jg", ".jh", ".ji", ".jj", ".jk"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			nodes, complete := config(t, tt.yaml).chain(tt.job, nil)
+			var got []string
+			for _, n := range nodes {
+				got = append(got, yamldoc.Value(n, "id").Value)
+			}
+			assert.Equal(t, tt.want.ids, got)
+			assert.Equal(t, tt.want.complete, complete)
+		})
+	}
+}
+
+func TestExtends(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		names []string
+	}
+	tests := []struct {
+		name string
+		yaml string // the value of extends; empty for a job without one
+		want want
+	}{
+		{name: "no extends"},
+		{name: "string", yaml: ".a\n", want: want{names: []string{".a"}}},
+		{name: "list", yaml: "[.a, .b]\n", want: want{names: []string{".a", ".b"}}},
+		{name: "list items that are no string are dropped", yaml: "[.a, 1, [x], {y: z}]\n", want: want{names: []string{".a", "1"}}},
+		{name: "empty list", yaml: "[]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.names, extends(node(t, tt.yaml)))
+		})
+	}
+}
+
+func TestInheritsDefaultImage(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		inherits bool
+	}
+	tests := []struct {
+		name string
+		yaml string // the value of inherit
+		want want
+	}{
+		{name: "default: false", yaml: "default: false\n"},
+		{name: "default: true", yaml: "default: true\n", want: want{inherits: true}},
+		{name: "default: False, YAML 1.1 false", yaml: "default: False\n", want: want{inherits: false}},
+		{name: "default: FALSE, YAML 1.1 false", yaml: "default: FALSE\n", want: want{inherits: false}},
+		{name: "default: no, YAML 1.1 false", yaml: "default: no\n", want: want{inherits: false}},
+		{name: "default: No, YAML 1.1 false", yaml: "default: No\n", want: want{inherits: false}},
+		{name: "default: NO, YAML 1.1 false", yaml: "default: NO\n", want: want{inherits: false}},
+		{name: "default: off, YAML 1.1 false", yaml: "default: off\n", want: want{inherits: false}},
+		{name: "default: Off, YAML 1.1 false", yaml: "default: Off\n", want: want{inherits: false}},
+		{name: "default: OFF, YAML 1.1 false", yaml: "default: OFF\n", want: want{inherits: false}},
+		{name: "default: yes", yaml: "default: yes\n", want: want{inherits: true}},
+		{name: "quoted false is a string, not a boolean", yaml: "default: 'false'\n", want: want{inherits: true}},
+		{name: "list without image", yaml: "default: [retry, tags]\n"},
+		{name: "list with image", yaml: "default: [retry, image]\n", want: want{inherits: true}},
+		{name: "empty list", yaml: "default: []\n"},
+		{name: "no default key", yaml: "variables: false\n", want: want{inherits: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.inherits, inheritsDefaultImage(node(t, tt.yaml)))
+		})
+	}
+}
+
+func TestConfigImage(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		image    *Image
+		resolved bool
+		problems []yamldoc.Problem
+	}
+	tests := []struct {
+		name string
+		yaml string // the image to read is the one of .j
+		want want
+	}{
+		{name: "no image", yaml: ".j:\n  script: [x]\n", want: want{resolved: true}},
+		{name: "string", yaml: ".j:\n  image: node:22\n", want: want{image: &Image{Ref: "node:22", Line: 2}, resolved: true}},
+		{
+			name: "mapping with a name",
+			yaml: ".j:\n  image:\n    name: node:22\n    entrypoint: ['']\n",
+			want: want{image: &Image{Ref: "node:22", Line: 3}, resolved: true},
+		},
+		{name: "mapping without a name", yaml: ".j:\n  image:\n    entrypoint: ['']\n", want: want{resolved: true}},
+		{
+			name: "sequence",
+			yaml: ".j:\n  image: [y]\n",
+			want: want{resolved: true, problems: []yamldoc.Problem{{Line: 2, Message: "an image is a string"}}},
+		},
+		{
+			name: "reference",
+			yaml: ".a:\n  image: a:1\n.j:\n  image: !reference [.a, image]\n",
+			want: want{image: &Image{Ref: "a:1", Line: 2}, resolved: true},
+		},
+		{
+			name: "name that is a reference",
+			yaml: ".a:\n  image: a:1\n.j:\n  image:\n    name: !reference [.a, image]\n",
+			want: want{image: &Image{Ref: "a:1", Line: 2}, resolved: true},
+		},
+		{name: "reference to a job the file doesn't have", yaml: ".j:\n  image: !reference [.included, image]\n"},
+		{name: "name that references a job the file doesn't have", yaml: ".j:\n  image:\n    name: !reference [.included, image]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := config(t, tt.yaml)
+			got, resolved := c.image(yamldoc.Value(yamldoc.Value(c.root, ".j"), "image"))
+			assert.Equal(t, tt.want.image, got)
+			assert.Equal(t, tt.want.resolved, resolved)
+			assert.Equal(t, tt.want.problems, c.Problems)
+		})
+	}
+}
+
+func TestConfigResolve(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		value    string // of the node returned; empty for nil
+		resolved bool
+	}
+	tests := []struct {
+		name string
+		yaml string // the node to resolve is the value of .in
+		want want
+	}{
+		{name: "no node", yaml: ".a: 1\n", want: want{resolved: true}},
+		{name: "not a reference", yaml: ".in: plain\n", want: want{value: "plain", resolved: true}},
+		{name: "reference", yaml: ".a:\n  image: a:1\n.in: !reference [.a, image]\n", want: want{value: "a:1", resolved: true}},
+		{
+			name: "reference to a reference",
+			yaml: ".a:\n  image: a:1\n.b:\n  image: !reference [.a, image]\n.in: !reference [.b, image]\n",
+			want: want{value: "a:1", resolved: true},
+		},
+		{name: "reference tag on a string is left alone", yaml: ".in: !reference plain\n", want: want{value: "plain", resolved: true}},
+		{name: "job the file doesn't have", yaml: ".in: !reference [.included, image]\n"},
+		{name: "key the job doesn't have", yaml: ".a:\n  script: [x]\n.in: !reference [.a, image]\n"},
+		{name: "reference to itself", yaml: ".in: !reference [.in]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := config(t, tt.yaml)
+			node, resolved := c.resolve(yamldoc.Value(c.root, ".in"))
+			got := ""
+			if node != nil {
+				got = node.Value
+			}
+			assert.Equal(t, tt.want.value, got)
+			assert.Equal(t, tt.want.resolved, resolved)
+		})
+	}
+}
+
+func TestConfigProblem(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		problems []yamldoc.Problem
+	}
+	tests := []struct {
+		name  string
+		lines []int // line of the node of each call
+		want  want
+	}{
+		{name: "the line of the node and the message", lines: []int{3}, want: want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}}}},
+		{
+			name:  "in the order of the calls",
+			lines: []int{7, 3},
+			want:  want{problems: []yamldoc.Problem{{Line: 7, Message: "m"}, {Line: 3, Message: "m"}}},
+		},
+		{
+			// Two jobs that extend the same template report its problem once.
+			name:  "the same problem once",
+			lines: []int{3, 3, 7, 3},
+			want:  want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}, {Line: 7, Message: "m"}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := &Config{}
+			for _, line := range tt.lines {
+				c.problem(&yaml.Node{Line: line}, "m")
+			}
+			assert.Equal(t, tt.want.problems, c.Problems)
+		})
+	}
+}

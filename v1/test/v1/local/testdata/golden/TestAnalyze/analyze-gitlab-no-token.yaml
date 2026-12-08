@@ -1,0 +1,4 @@
+command: plumber analyze gitlab.com/a/b
+exit: 2
+stdout: ""
+stderr: "\u001b[31mERR\u001b[0m \u001b[1mGitLab needs a token: export GITLAB_TOKEN\u001b[0m\n"

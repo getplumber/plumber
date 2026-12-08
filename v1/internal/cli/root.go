@@ -4,21 +4,28 @@
 package cli
 
 import (
+	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
-	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/getplumber/plumber/v1/internal/cli/analyze"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
 
 // Execute builds the root command, runs it with the arguments of the process
-// and returns the error that ended it, already logged.
+// and returns the error that ended it, for main. It prints nothing itself:
+// each command prints its output and logs. An interrupt or a termination
+// signal cancels the context of the command, so a request under way stops.
 func Execute(info version.BuildInfo) error {
 	setupEnv()
-	return newRootCommand(info).Execute()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return newRootCommand(info).Execute(ctx)
 }
 
 // setupEnv configures the global viper to read the environment variables of
@@ -32,15 +39,16 @@ func setupEnv() {
 
 type rootCommand struct {
 	cmd *cobra.Command
-	log zerolog.Logger
 }
 
-// newRootCommand returns the root command with its subcommands. Command output
-// goes to cobra's writers (os.Stdout and os.Stderr unless a test sets others),
-// logs to c.log on os.Stderr, at the level PLUMBER_LOG_LEVEL sets. It keeps no
-// state outside what it returns, so a test can build it as often as it needs.
+// newRootCommand returns the root command with its subcommands. It builds
+// the logger, on stderr at the level PLUMBER_LOG_LEVEL sets, and passes it to
+// the commands that log, as golangci-lint does. Command output goes to
+// cobra's writers (os.Stdout and os.Stderr unless a test sets others). It
+// keeps no state outside what it returns, so a test can build it as often as
+// it needs.
 func newRootCommand(info version.BuildInfo) *rootCommand {
-	c := &rootCommand{log: log.New(os.Stderr)}
+	c := &rootCommand{}
 
 	rootCmd := &cobra.Command{
 		Use:   "plumber",
@@ -49,7 +57,7 @@ func newRootCommand(info version.BuildInfo) *rootCommand {
 patterns and security gaps: GitHub Actions workflows, GitLab CI pipelines with their
 includes, and the repository settings. It reports the findings and a score.`,
 		Args: cobra.NoArgs,
-		// Execute logs the error that ends a command, and an error prints no
+		// main prints the error that ends a command, and an error prints no
 		// usage, as in golangci-lint.
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -57,18 +65,15 @@ includes, and the repository settings. It reports the findings and a score.`,
 			return cmd.Help()
 		},
 	}
-	// A command that logs takes c.log in its constructor.
-	rootCmd.AddCommand(version.NewCmd(info))
+	logger := log.New(os.Stderr)
+	rootCmd.AddCommand(analyze.NewCmd(logger), version.NewCmd(info))
 
 	c.cmd = rootCmd
 	return c
 }
 
-// Execute runs the root command and logs the error that ends it.
-func (c *rootCommand) Execute() error {
-	err := c.cmd.Execute()
-	if err != nil {
-		c.log.Error().Msg(err.Error())
-	}
-	return err
+// Execute runs the root command with ctx and returns the error that ended
+// it, cobra's own errors included.
+func (c *rootCommand) Execute(ctx context.Context) error {
+	return c.cmd.ExecuteContext(ctx)
 }

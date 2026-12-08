@@ -45,9 +45,9 @@ What Plumber takes:
   `v1/.golangci.yml`.
 - golangci-lint's configuration: viper, hand-written structs, a checked-in JSON Schema and a
   validator (see [Configuration](#configuration)).
-- [go-git](https://github.com/go-git/go-git) to read a repository the same way on GitHub and
-  GitLab, cloned in memory (see [Repository access](#repository-access)). None of the projects
-  above needs this; it comes from what Plumber analyzes.
+- The providers' GraphQL APIs, batched, to read only the files a run needs (see
+  [Repository access](#repository-access)). None of the projects above needs this; it comes from
+  what Plumber analyzes.
 - Golden files next to the unit tests, like helm, and the black-box suite in `v1/test`, like
   golangci-lint's `test/` and terraform's `e2etest`.
 - A reference generated from the cobra tree, like kubectl and helm, so the docs can't drift from
@@ -120,16 +120,18 @@ v1/
       version/
     log/                     the zerolog logger, its level from PLUMBER_LOG_LEVEL
     preflight/               checks the token and rights the chosen options need
-    gitrepo/                 go-git: open a local clone, clone a remote in memory at a ref, read files
+    gitrepo/                 go-git: open a local clone to read its remote, branch and HEAD
     provider/
       github/                parse, resolve and read settings; model/ holds the typed workflow
       gitlab/                the same for GitLab, on top of pkg/gitlab; model/ holds the typed CI config
-    control/                 selects controls and runs OPA
+    schema/                  the controls of each provider, typed, with their configuration and defaults
+    policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
         .regal/              Regal config
-        schemas/             input schemas for opa check --strict
-        github/ gitlab/      one policy set per provider, each policy with its _test.rego and testdata/
-        lib/                 Rego functions both sets share, with their tests
+        plumber/             the entrypoint, data.plumber.deny
+        github/ gitlab/      one policy set per provider: <topic>/<control>/ with its policy,
+                             _test.rego and testdata/
+        lib/                 Rego functions both sets share, one directory per topic, with their tests
     finding/                 findings and attack paths
     score/                   the score and its gates
     output/                  one package per format
@@ -172,12 +174,13 @@ Rules for the new code:
 - A command writes its output to cobra's writers (`cmd.OutOrStdout()`, `cmd.ErrOrStderr()`). Logs
   go through the zerolog logger of `internal/log`, which the root command builds on stderr, at the
   level `PLUMBER_LOG_LEVEL` sets (`debug`, `info` by default, `warn` or `error`), colored. A
-  command that logs takes the logger in its constructor, as golangci-lint's commands do, and the
-  root logs the error that ends a command. `internal/cli/root.go` sets up the global viper, once in
+  command that logs takes the logger in its constructor, as golangci-lint's commands do. `internal/cli/root.go` sets up the global viper, once in
   `Execute` (prefix `PLUMBER`, environment variables). Other files and packages read it with
   `viper.Get…`, and nothing else writes to it, since viper isn't safe for concurrent writes.
-- An error that ends a command carries its exit code (one type in `internal/cli`), and `main` is
-  the only place that calls `os.Exit`.
+- The root command prints nothing. Each command prints its output and logs. `analyze` keeps its
+  exit code as golangci-lint's `run` command does and returns it as an `output.PlumberError`.
+  `main` is the only place that calls `os.Exit`: with that code, or with 1 after printing any
+  other error, as golangci-lint's `main` does. v0's other exit codes come later.
 - Each package has its unit tests and its `testdata/` next to it. Golden files of unit tests use
   one helper; the black-box suite keeps its own copy, as rule 5 of [AGENTS.md](../AGENTS.md) says.
 
@@ -198,8 +201,8 @@ Rules for the new code:
 `platform/score` imports nothing from the CLI.
 
 `pkg/gitlab` keeps the API calls the platform makes for settings and the merged CI config. The
-platform could later read files through `internal/gitrepo` as well; it gets a `pkg/` home when a
-platform call needs it, like any other package.
+platform could later read files through the providers' fetchers as well; they get a `pkg/` home
+when a platform call needs them, like any other package.
 
 Rules for `pkg/`:
 
@@ -265,20 +268,29 @@ Tests, besides the parity test:
 
 ## Repository access
 
-The content of a repository comes through [go-git](https://github.com/go-git/go-git), the same way
-on GitHub and GitLab: the CI files, the local includes, the workflow files and the files a control
-reads. On GitHub, the actions and reusable workflows of other repositories come the same way.
-GitLab's includes don't (see below).
+The content of a GitHub repository comes through GitHub's GraphQL API: the workflow files and the
+files a control reads. GitHub asks for every file it needs in as few queries as it can, one batch
+per round, instead of one REST request per file. REST is the fallback only where GraphQL has no
+field for what a run needs, such as a blob whose text GraphQL truncates. A GitLab project has one
+CI file, so GitLab reads it through client-go's typed REST services instead of a hand-written
+query. On GitHub, the actions and reusable workflows of other repositories come
+the same way. GitLab's includes don't (see below).
 
-- A remote repository is cloned at the ref to analyze (a branch, a tag or a commit), with depth 1
-  and a single ref, into memory storage (`memory.NewStorage()`). There is no worktree: files are
-  read from the commit's tree, and nothing is written to disk.
-- A run caches each clone, so a project referenced many times at the same ref is cloned once.
+- GitHub: one query on `repository` reads the commit of the ref (`object(expression: "<ref>")`)
+  and every entry of `.github/workflows` with its text (`object(expression:
+  "<ref>:.github/workflows")`). A blob GraphQL marks `isTruncated` is read through the REST
+  contents API at that commit.
+- GitLab: three client-go calls. `Projects.GetProject` gives the default branch,
+  `Branches.GetBranch` gives the commit of the branch, and `RepositoryFiles.GetRawFile` reads
+  `.gitlab-ci.yml` at that commit. A 404 on the file means the project has none.
+- A run reads the files at one commit, the one the provider returns, and caches what it fetched, so a
+  project referenced many times at the same ref is read once.
 - Imported material is read only with `--resolve-depth`, and the settings APIs are called only
   with `--sanity`. By default a run reads the target's own files and nothing else.
 - `--resolve-depth` takes a number of levels or `max`. `max` goes until nothing is left to fetch or
   the run reaches its budget of 100 fetched actions and reusable workflows, as today
-  (`github/nested_actions.go`). Past the budget, the run is degraded.
+  (`github/nested_actions.go`). Past the budget, the run is degraded. Each level fetches the
+  references it found in one query, with one aliased field per repository and ref.
 - GitLab merges the includes itself. With `--resolve-depth`, the GitLab provider sends the CI file
   to the `ciConfig` GraphQL query, as today's CLI does (`gitlab/request.go`), and gets it back with
   every remote, project, template and component include merged. One more `ciConfig` call per
@@ -287,64 +299,97 @@ GitLab's includes don't (see below).
   a warning.
 - A local run opens the clone on disk with go-git (`PlainOpen`) to read its remote, branch and
   `HEAD`. The `git` binary is not needed.
-- HTTPS clones authenticate with the provider token.
-- The provider APIs stay for what git doesn't carry: branch protection, project settings, CI/CD
-  variables, merge request approvals, security policies, GitHub's environments, workflow states and
-  default token permissions, and GitLab's merged CI configuration (above).
+- The queries authenticate with the provider token. go-gh (`github.com/cli/go-gh/v2`) posts them to
+  GitHub, and client-go (`gitlab.com/gitlab-org/api/client-go`) to GitLab, which also retries a
+  throttled request. Each request gives up after 60 seconds, and an HTTP status or a GraphQL error
+  becomes an error that quotes what the provider answered. A tag with a branch's name can't take
+  its place: GitHub asks for `refs/heads/<branch>`, and GitLab goes through the branches API,
+  which knows only branches.
+- The same APIs carry what git doesn't: branch protection, project settings, CI/CD variables,
+  merge request approvals, security policies, GitHub's environments, workflow states and default
+  token permissions, and GitLab's merged CI configuration (above).
 
-The rewrite starts on go-git v5 (v5.19.3 is the latest stable on 2026-11-19) and moves to v6 when
-it is final; v6.0.0-beta.1 is out. Filtered fetch (`blob:none`), which go-git lists as partly
-supported, would cut the memory a large repository needs.
-
-The risk is the memory a clone takes. A depth-1 clone of one branch still fetches every file of
-that commit, not only the CI files, and the largest projects (gitlab-org/gitlab, nodejs/node) have
-big trees. Step 2 measures it on the ten [reference repositories](#reference-repositories) before
-anything else is built on go-git, against a budget set beforehand: under 1 GiB of peak memory and
-under 60 seconds per clone, on a standard GitHub-hosted runner. The numbers are recorded in this
-section. If one repository misses the budget, all of `gitrepo` moves to one fallback, a filtered
-fetch (`blob:none`) that fetches blobs on demand, or the provider API. It never keeps one path for
-some repositories and another for the rest.
+Step 2 first cloned the target with go-git (depth 1, a single ref, memory storage), and measured
+it on the ten [reference repositories](#reference-repositories) against a budget of 1 GiB of peak
+memory and 60 seconds per clone. On 2026-11-26, on an Apple M5 laptop, nodejs/node peaked at
+1065 MiB and gitlab-org/gitlab at 2067 MiB: a clone fetches every file of the commit to read a
+few CI files. The filtered fetch (`blob:none`) that would have cut it isn't in go-git v5.19.3's
+`CloneOptions`. A clone into a temporary directory stayed under the memory budget but took 79 s on
+gitlab-org/gitlab. So remote repositories are read through the API, which fetches only the files a
+run reads.
 
 ## Policies
 
 The Rego policies follow the [Rego style guide](https://github.com/open-policy-agent/rego-style-guide),
 and [Regal](https://github.com/open-policy-agent/regal) enforces it.
 
-- Regal reads `.regal/config.yaml` at the root of `control/policies/`, with every rule on. A rule
+- Regal reads `.regal/config.yaml` at the root of `policy/policies/`, with every rule on. A rule
   turned off in the config, or an inline `# regal ignore:<rule>`, names one rule and says why, like
   a `//nolint`.
 - Files are formatted with `opa fmt` (Rego v1 syntax) and pass `opa check --strict`.
-- A package matches its directory: `plumber.github.<control>`, `plumber.gitlab.<control>`,
-  `plumber.lib.<topic>`.
-- Each policy declares its input schema in `# METADATA`, as the style guide suggests: SchemaStore's
-  `github-workflow.json` or GitLab's `ci.json`, extended with what the CLI adds (source locations,
-  resolved imports, `settings`). The schemas live in `control/policies/schemas/`, so
-  `opa check --strict` fails a policy that reads a field the provider doesn't have.
-- Every rule that raises a finding has metadata annotations: title, description, and custom fields
-  for the ISSUE code, the control key and the severity. The catalog step decides whether
-  `pkg/catalog` reads the codes from these annotations instead of from Go.
+- A package matches its directory, as Regal's `directory-package-mismatch` requires. A control's
+  package is its path in the provider's schema (`internal/schema/<provider>`):
+  `github.container.image_must_not_use_forbidden_tags` in
+  `github/container/image_must_not_use_forbidden_tags/` holds the control at the JSON path
+  `container.image_must_not_use_forbidden_tags` of `schema/github.Github`. Shared functions are
+  `lib.<topic>` in `lib/<topic>/`, and the entrypoint is `plumber` in `plumber/`.
+- Each analyzer makes one evaluation, of `data.plumber.deny`, through `policy.Eval`, which takes a
+  `policy.Input`: a `Document` and its `Controls`. The document is the provider's typed document
+  (`internal/provider/<provider>`, `Github` or `Gitlab`, built from `model/`), and its
+  `Provider()` returns `github` or `gitlab`. The Rego input is `{provider, document, controls}`,
+  which OPA encodes from a Go struct. The controls are the ones to run: all of them, or the
+  `--controls` ones. Each is a `policy.Control`, a path and a config. `plumber.rego` runs the
+  policy of each control with the document as its input and the control's config as
+  `input.config`, and adds the control's path to each finding. It has one rule per provider,
+  because a `data[provider]` lookup could reach `data.plumber` itself, which the compiler rejects
+  as recursive.
+- A control's policy maps the document to the arguments of a `policies/lib` function, and the
+  function returns the findings: code, severity, file, line and message. A control is named by
+  that path (`container.image_must_not_use_forbidden_tags`) on the CLI and in the report, and Go
+  sorts the findings. The policy engine has its own model, apart from the schema, the way an API
+  keeps its own model: the schema (`internal/schema/<provider>`) is the model `.plumber.yaml`
+  fills, and each provider's `controls.go` maps it to a `[]policy.Control`, one line per control.
+  A control the schema leaves unset is turned off: it keeps its place in the list with a nil
+  config, so `--controls` knows its name and says it is turned off, and it doesn't run.
+  The schema can then change for the config file without reaching the Rego. A test checks that the
+  mapping covers every control of the schema, at its JSON path, and that each path has a policy.
+  `policy.Select` keeps the `--controls` ones.
+- Policies declare no input schema. A schema would be a third hand-written copy of the model,
+  next to the Go structs and the official schemas their names follow, and nothing would keep it in
+  sync. The Rego tests, at 100% coverage, check what a policy reads.
+- Every rule that raises a finding has metadata annotations: title, description, `entrypoint: true`,
+  and custom fields for the control key and, for each ISSUE code it raises, the code and its
+  severity. The catalog step decides whether `pkg/catalog` reads the codes from these annotations
+  instead of from Go. Regal's `missing-metadata` rule is on for every file but the `_test.rego`
+  ones.
 
 Policies are tested in Rego, never from Go:
 
 - Each policy has a `_test.rego` next to it. Its `test_` rules feed small provider documents from
-  the policy's `testdata/` with `with input as`.
+  the policy's `testdata/inputs.yaml`, one per key. `opa test` loads that file as data at the
+  policy's path, so a test reads it as `policy.testdata.<case>` (Regal can't resolve that
+  reference, so it carries a `# regal ignore:unresolved-reference`), and applies
+  `with input as` in the test rule itself.
 - Every rule has at least one case that raises its finding and one that doesn't.
-- `opa test --coverage` reports the coverage, and the target fails below the minimum the first
-  policy PR sets.
+- `opa test --coverage` reports the coverage, and `make -C v1 test-rego` fails below 100%, the
+  minimum the first policy PR set.
 - Go tests check only the wiring: the embed, the loading, and how an OPA result becomes a finding.
 
-opa and regal are pinned binaries: the make targets download them into `v1/bin` (not committed),
-and CI installs them with `open-policy-agent/setup-opa` and `setup-regal` pinned by SHA. Nothing is
-added to go.mod for them. The opa binary has the version of the OPA library that go.mod requires
-(v1.21.2 today), so the tests run on the evaluator the CLI embeds. On 2026-11-19 the latest
+opa and regal are installed with `brew install opa regal`, and the make targets run the ones on
+PATH. CI installs them with `open-policy-agent/setup-opa` and `setup-regal`, pinned by SHA, at the
+versions `v1.yml` sets. Nothing is added to go.mod for them. In CI, opa has the version of the OPA
+library that go.mod requires (v1.21.2 today), so the tests run on the evaluator the CLI embeds.
+Brew installs the latest opa, which can be newer, so CI is the reference. On 2026-11-19 the latest
 releases are opa v1.22.4 and regal v0.43.0.
 
-The first policy PR adds the config, the schemas, the binaries and these commands:
+The first policy PR adds the config, the binaries and these commands:
 
 - `make -C v1 lint` also runs `regal lint`, `opa fmt --list` (it fails on any file to format) and
   `opa check --strict`.
 - `make -C v1 test-rego` runs `opa test --coverage`.
-- `v1.yml` runs both, with the new actions pinned by SHA and `actions.lock` regenerated.
+- `v1.yml` runs both in its `rego` job. The actions are pinned by SHA in the workflow itself, as
+  `golangci-lint-action` is: `actions.lock` and the root `.plumber.yaml` come from `main` and
+  stay as they are (rule 2 of [AGENTS.md](../AGENTS.md)).
 
 ## Documentation
 
@@ -426,8 +471,8 @@ e2e suite. Its rows run one at a time with the e2e retry rules. It never runs on
 `make -C v1 test-corpus` (or `test-corpus-github`, `test-corpus-gitlab`) by hand before an analyze
 step merges. A daily run waits for monorepo#651, like the e2e suite.
 
-The new CLI clones the pinned commit itself through `internal/gitrepo`, so its side of a row
-analyzes exactly that commit. The harness step settles how the old binary is pinned: it checks
+The new CLI reads the pinned ref through the provider API and checks the commit it gets, so its
+side of a row analyzes exactly that commit. The harness step settles how the old binary is pinned: it checks
 whether `--branch <tag>` works on both providers, and whether a run inside a shallow clone with a
 token reads the checked-out files or the default branch through the API.
 
@@ -455,15 +500,17 @@ The steps:
    [AGENTS.md](../AGENTS.md)), which the new dependencies need.
 2. Tracer: one control, `containerImageMustNotUseForbiddenTags`, end to end on both providers. It
    is static and exists on both, so it tries each choice of this layout before the smaller commands
-   build on it: `internal/gitrepo` clones the target, each provider builds its typed
-   model, `policies/gitlab` and `policies/github` call one function of `policies/lib`, and the
-   findings come out as JSON. `analyze` takes only what the e2e rows of that control pass (the
-   target, `--branch`, `--controls`, `-o`), and those rows switch to the new binary. This PR brings
-   the Regal config, the schemas, the pinned opa and regal binaries, their make targets and the CI
-   job (see [Policies](#policies)). It also measures go-git on the ten
-   [reference repositories](#reference-repositories) against the budget of
-   [Repository access](#repository-access). What it teaches goes back into this document before
-   step 3.
+   build on it: each provider fetches the target's CI files (one GraphQL query on GitHub, three
+   client-go REST calls on GitLab) and builds its
+   typed model, `policies/gitlab` and `policies/github` call one function of `policies/lib`, and
+   the findings come out as JSON. `analyze` takes only what the e2e rows of that control pass (the
+   target, `--branch`, `--controls`, `-o`), and those rows get their namesakes in `test/v1/e2e`,
+   which runs the new binary. `docs/golden-e2e-diff.md` says how each of their goldens differs.
+   This PR brings the Regal config, the opa and regal make
+   targets and the CI job (see [Policies](#policies)). It measured go-git clones on the ten
+   [reference repositories](#reference-repositories), which missed the memory budget, so remote
+   repositories are read through the API (see [Repository access](#repository-access)). What it
+   teaches goes back into this document before step 3.
 3. Config model: `pkg/config/plumber.schema.json` for the current keys of `.plumber.yaml`, with the
    inventory's decisions and the `analyze:` section (see [Configuration](#configuration)), the Go
    types, the parity test and the validation. No command reads it yet.
@@ -494,12 +541,19 @@ The steps:
       include from one in the project's own files;
     - sanity: the settings, with their policies.
 
-    Each PR switches the `TestGitLabIssue*` rows of its controls to the new binary, passing
-    `--resolve-depth` or `--sanity` where the row needs them. `pkg/identity` comes with the first
+    Each PR adds the `TestGitLabIssue*` rows of its controls to `test/v1/e2e`, passing
+    `--resolve-depth` or `--sanity` where the row needs them, with a note per golden in
+    `docs/golden-e2e-diff.md`. The tracer's GitLab model already expands what one file settles:
+    anchors, merge keys, `extends`, `!reference`, `inherit: default` and `trigger` jobs. It marks a
+    job that extends or references a job from an include as unresolved, and such a job doesn't
+    take the default image. Still to do: includes, CI/CD variables (a reference that holds one is
+    skipped) and the custom CI configuration path of the project settings. `pkg/identity` comes with the first
     findings the platform reads. The platform moves from `gitlab` and `finding/identity`.
-12. GitHub provider: the same stages for GitHub (actions and reusable workflows, cloned with
-    go-git, in resolve; protection, rulesets, environments, workflow states, default token
-    permissions and settings in sanity) and `TestGitHubIssue*`.
+12. GitHub provider: the same stages for GitHub (actions and reusable workflows, fetched in
+    batched GraphQL queries, in resolve; protection, rulesets, environments, workflow states, default token
+    permissions and settings in sanity) and `TestGitHubIssue*`. The tracer's GitHub model already
+    resolves a container written with matrix values to the image of each combination, with the
+    rules of the old CLI (`github/github_matrix.go`).
 13. Outputs: one PR per format (json, csv, sarif, ocsf, glsast, pbom), each with its offline rows.
     The JSON report gets a schema version key and the three scores, and loses the v0.2.x blocks.
 14. Guides import: the 8 site pages copied to `v1/docs/user/` as Markdown, brought up to date with
@@ -508,8 +562,8 @@ The steps:
 15. Switch: the release build and the integrations (`action.yml`, `templates/plumber.yml`,
     `Dockerfile`) use `v1/cmd/plumber`, releases attach the docs bundle, the suite drops the old
     binary, and the old packages are deleted. The comparison with the old CLI goes with them:
-    `test/v0`, `internal/tools/goldendiff`, `docs/golden-diff.md` and the `golden-diff` target of
-    the Makefile. The Action and the component default to
+    `test/v0`, `internal/tools/goldendiff`, `docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and
+    the `golden-diff` target of the Makefile. The Action and the component default to
     `--resolve-depth=max` and `--sanity`, so their users keep what today's CLI checks. `go.mod`
     moves to the latest Go release in its `go` directive and drops its `toolchain` line. This step
     changes paths outside `v1/`, so it needs its own decision on rule 2 of
@@ -517,10 +571,24 @@ The steps:
     the other way around (rules 3 and 4 of AGENTS.md).
 16. Site switch, in getplumber.io: the site loads the bundle of a pinned release, deletes the moved
     pages, the CLI part of `issues.ts` and `controlIds.ts`, and redirects the URLs that change.
+17. mise: `v1/mise.toml` pins the tools v1 needs with [mise](https://mise.jdx.dev/): Go,
+    golangci-lint, opa and regal, at the versions `v1.yml` uses. `mise install` then replaces
+    `brew install opa regal` and a golangci-lint installed by hand. The Makefile targets keep their
+    names and run the pinned tools. The step decides whether `v1.yml` installs them through
+    `jdx/mise-action` or keeps its setup actions, with a check that both pin the same versions.
+    The file lives in `v1/` until the switch (rule 2 of [AGENTS.md](../AGENTS.md)).
+18. Checks of zizmor and poutine: Plumber should end up with almost the same checks as
+    [zizmor](https://github.com/zizmorcore/zizmor) and
+    [poutine](https://github.com/boostsecurityio/poutine). The step starts with an inventory in
+    `v1/docs/` of zizmor's audits and poutine's rules. Each one is mapped to the control that
+    already covers it, to a new control, or to the reason it is left out. zizmor reads GitHub
+    Actions only, and poutine also reads GitLab CI. The missing controls then come one family per
+    PR, each with its Rego tests and its e2e fixture. Plumber keeps its own ISSUE codes and report.
 
 Every PR of steps 11 to 13 runs the corpus target of its provider and lists each new expected
 difference in its description.
 
 Steps 11 and 12 can run in either order, and 13 can start as soon as one provider is done. The new
 layout is done when step 15 merges with no regression caught by the suite or the corpus, and the
-docs move is done with step 16.
+docs move is done with step 16. Step 17 depends on no other step and can run at any time. Step 18
+comes last: it needs both providers (steps 11 and 12) and the switch.

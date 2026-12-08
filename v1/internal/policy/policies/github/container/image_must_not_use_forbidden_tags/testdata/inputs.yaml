@@ -1,0 +1,66 @@
+# Inputs of policy_test.rego, one per key: the typed workflows that
+# internal/provider/github/model builds, and the control's config.
+config: &config
+  tags: [latest]
+  must_be_pinned_by_digest: true
+container_forbidden_tag:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          container: {ref: "node:latest", line: 9}
+          steps:
+            - {line: 11}
+container_pinned:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          container: {ref: "node:22@sha256:0123", line: 9}
+docker_step:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          steps:
+            - {uses: "actions/checkout@v6", line: 9}
+            - {uses: "docker://alpine:3", line: 10}
+expression:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          container: {ref: "${{ matrix.image }}", line: 9}
+matrix:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          container:
+            ref: "${{ matrix.image }}"
+            line: 12
+            resolved: ["node:22@sha256:0123", "node:latest"]
+empty_container:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - id: build
+          line: 7
+          container: {ref: "", line: 9}
+no_image:
+  config: *config
+  workflows:
+    - path: .github/workflows/ci.yml
+      jobs:
+        - {id: build, line: 7}

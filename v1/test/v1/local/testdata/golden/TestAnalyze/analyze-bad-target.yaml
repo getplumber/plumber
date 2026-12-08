@@ -1,0 +1,4 @@
+command: plumber analyze notaurl::x
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: a target is <host>/<path>, such as github.com/owner/repo (got \"notaurl::x\")\n"

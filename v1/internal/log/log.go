@@ -1,5 +1,5 @@
-// Package log builds the zerolog logger of the CLI. A command that logs
-// takes the logger in its constructor.
+// Package log builds the zerolog logger of the CLI. The root command builds
+// it and passes it to the commands that log.
 package log
 
 import (

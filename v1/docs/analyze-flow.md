@@ -9,7 +9,8 @@ A run has five stages before evaluation:
 
 1. Preflight: check that the run can do what it is asked to do, such as a token that is set and
    has the rights the options need.
-2. Source: a local run reads the clone on disk; a remote run clones the project in memory.
+2. Source: a local run reads the clone on disk; a remote run fetches the files it needs through
+   the provider's GraphQL API.
 3. Static analysis of the workflows or `.gitlab-ci.yml`. This is the default and needs nothing
    else.
 4. Resolve, with `--resolve-depth=N` or `max`: fetch the imported material (actions, reusable
@@ -41,7 +42,7 @@ sequenceDiagram
     participant C as pkg/config
     participant PF as preflight
     participant P as provider/github or gitlab
-    participant K as control
+    participant K as schema and policy
     participant S as score
     participant O as output
     participant PB as publish
@@ -63,7 +64,7 @@ sequenceDiagram
     opt sanity
         A->>P: Settings(project)
     end
-    A->>K: Evaluate(document, selected controls)
+    A->>K: Evaluate(document, provider schema)
     K-->>A: findings
     A->>S: Score(findings, profile)
     S-->>A: score and attack paths
@@ -137,9 +138,10 @@ On GitHub, reading settings needs Administration read on the repository. On GitL
 
 ## Source and static analysis
 
-A remote project is cloned at the ref (a branch, a tag or a commit) with depth 1, into memory, as
-[Repository access](project-structure.md#repository-access) describes. A local project is read from
-disk. The provider reads its CI files from the tree, validates them against the official schema
+A remote project is read at the ref (a branch, a tag or a commit) through the provider's API,
+which returns the commit and the CI files (one GraphQL query on GitHub, three client-go REST calls
+on GitLab), as [Repository access](project-structure.md#repository-access)
+describes. A local project is read from disk. The provider reads its CI files, validates them against the official schema
 (SchemaStore's `github-workflow.json`, GitLab's `ci.json`) and expands them. Each node keeps its
 file and line. A node that doesn't match the schema gives a warning and is kept as untyped; parsing
 goes on.
@@ -150,24 +152,23 @@ sequenceDiagram
     participant A as cli/analyze
     participant P as provider/github or gitlab
     participant G as gitrepo
-    participant H as git host
+    participant API as provider GraphQL API
 
     A->>P: Source(target, ref)
     alt remote
-        P->>G: Clone(url, ref, token)
-        G->>H: fetch ref, depth 1
-        H-->>G: pack
-        G-->>P: tree in memory
+        P->>API: one query: commit of ref, CI files with their text
+        API-->>P: commit, files
     else local
         P->>G: Open(path)
         G-->>P: tree on disk
     end
     A->>P: Parse()
     alt GitHub
-        P->>G: read .github/workflows/*
+        P->>P: read .github/workflows/*
         P->>P: validate each workflow against github-workflow.json, warn on a mismatch
     else GitLab
-        P->>G: read .gitlab-ci.yml and local includes
+        P->>API: local includes not fetched yet, one query per level
+        P->>P: read .gitlab-ci.yml and local includes
         P->>P: validate against ci.json, warn on a mismatch
         P->>P: expand extends, default, !reference, anchors
     end
@@ -181,7 +182,8 @@ sequenceDiagram
 recorded as unresolved, so a policy can tell "not fetched" from "absent".
 
 On GitHub, the provider fetches actions and reusable workflows level by level, down to N or, with
-`max`, until nothing is left. Each repository and ref is cloned once per run. A run fetches at most
+`max`, until nothing is left. Each level is one GraphQL query with an aliased field per repository
+and ref, and each repository and ref is fetched once per run. A run fetches at most
 100 of them, as today; past that budget the rest stays unresolved and the run is degraded.
 
 On GitLab, the server merges the includes, as in today's CLI: the provider sends the CI file to the
@@ -195,19 +197,15 @@ sequenceDiagram
     autonumber
     participant A as cli/analyze
     participant P as provider/github or gitlab
-    participant G as gitrepo
-    participant H as git host
     participant API as provider API
 
     A->>P: Resolve(document, depth)
     alt GitHub
         loop level 1 to N, or until nothing is left with max
-            P->>P: imports of this level
-            loop each repo@ref not seen yet, within the budget of 100
-                P->>G: Clone(repo, ref)
-                G->>H: fetch ref, depth 1
-                H-->>G: pack
-                G-->>P: tree, cached for the run
+            P->>P: imports of this level not seen yet, within the budget of 100
+            P->>API: one query, an aliased field per repo@ref
+            API-->>P: action.yml or the workflow of each, cached for the run
+            loop each fetched import
                 P->>P: parse action.yml or the workflow
                 P->>P: attach it with its origin and level
             end
@@ -263,8 +261,11 @@ sequenceDiagram
 
 ## Evaluation, score, outputs and exit code
 
-`control` selects the controls from the config and the `--controls`, `--skip-controls` and
-`--no-controls` flags, then evaluates the provider's policies on the document. A control that
+`schema` builds the provider's schema from the config: its controls, with their
+configuration. The provider maps it to the policy engine's list of controls, and the
+`--controls`, `--skip-controls` and `--no-controls` flags filter that list. `policy` then
+evaluates `data.plumber.deny` once on the document with that list next to it, and
+`plumber.rego` runs the policy of each control in the list. A control that
 needs resolved imports or settings reports "not run" when its stage was off, never "passed".
 
 A run has three scores, plus the overall score of today:
@@ -284,7 +285,7 @@ sequenceDiagram
     autonumber
     participant M as main
     participant A as cli/analyze
-    participant K as control
+    participant K as schema and policy
     participant F as finding
     participant S as score
     participant O as output
@@ -292,8 +293,8 @@ sequenceDiagram
     participant X as score service or platform
 
     A->>K: Evaluate(document, config, filters)
-    K->>K: select controls
-    K->>K: OPA on policies/provider with policies/lib
+    K->>K: map the provider schema to the list of controls and keep the selected ones
+    K->>K: one OPA evaluation of data.plumber.deny (policies/provider with policies/lib)
     K-->>A: raw findings, controls not run
     A->>F: Finalize(findings)
     F->>F: links, fingerprints, dismissals

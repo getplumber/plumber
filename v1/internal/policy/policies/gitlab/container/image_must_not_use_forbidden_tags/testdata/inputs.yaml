@@ -1,0 +1,52 @@
+# Inputs of policy_test.rego, one per key: the typed CI configuration that
+# internal/provider/gitlab/model builds, and the control's config.
+config: &config
+  tags: [latest]
+  must_be_pinned_by_digest: true
+job_forbidden_tag:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - {name: build, line: 2, inherit_default_image: true, image: {ref: "node:latest", line: 3}}
+default_image:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    default: {ref: "ruby:3", line: 2}
+    jobs:
+      - {name: build, line: 4, inherit_default_image: true}
+      - {name: test, line: 6, inherit_default_image: true, image: {ref: "node@sha256:0123", line: 7}}
+default_not_taken:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    default: {ref: "ruby:3", line: 2}
+    jobs:
+      - {name: deploy, line: 4, inherit_default_image: true, trigger: true}
+      - {name: no-default, line: 6, inherit_default_image: false}
+      - {name: from-include, line: 8, inherit_default_image: true, unresolved: true}
+unresolved_with_image:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - {name: build, line: 2, inherit_default_image: true, unresolved: true, image: {ref: "node:22", line: 3}}
+untagged:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - {name: build, line: 2, inherit_default_image: true, image: {ref: "node", line: 3}}
+variable:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - {name: build, line: 2, inherit_default_image: true, image: {ref: "$CI_REGISTRY_IMAGE:latest", line: 3}}
+no_image:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - {name: build, line: 2, inherit_default_image: true}

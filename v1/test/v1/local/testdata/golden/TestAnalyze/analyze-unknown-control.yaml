@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b --controls bogusControl
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: unknown control names: bogusControl (valid: container.image_must_not_use_forbidden_tags)\n"

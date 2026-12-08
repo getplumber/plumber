@@ -1,0 +1,40 @@
+# Inputs of plumber_test.rego, one per key: {provider, document, controls}, as
+# policy.Eval builds them.
+workflows: &workflows
+  - path: .github/workflows/ci.yml
+    jobs:
+      - id: build
+        line: 7
+        container: {ref: "node:latest", line: 9}
+ci: &ci
+  path: .gitlab-ci.yml
+  jobs:
+    - {name: build, line: 2, inherit_default_image: true, image: {ref: "node:latest", line: 3}}
+one_control:
+  provider: github
+  document: {workflows: *workflows}
+  controls:
+    - path: container.image_must_not_use_forbidden_tags
+      config: {tags: [latest], must_be_pinned_by_digest: false}
+config_reaches_policy:
+  provider: github
+  document: {workflows: *workflows}
+  controls:
+    - path: container.image_must_not_use_forbidden_tags
+      config: {tags: [], must_be_pinned_by_digest: true}
+no_controls:
+  provider: github
+  document: {workflows: *workflows}
+  controls: []
+gitlab:
+  provider: gitlab
+  document: {ci: *ci}
+  controls:
+    - path: container.image_must_not_use_forbidden_tags
+      config: {tags: [latest], must_be_pinned_by_digest: false}
+other_provider_controls:
+  provider: gitlab
+  document: {workflows: *workflows}
+  controls:
+    - path: container.image_must_not_use_forbidden_tags
+      config: {tags: [latest], must_be_pinned_by_digest: true}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/viper"
+	"github.com/stretchr/testify/assert"
 )
 
 // Lines as zerolog's ConsoleWriter colors them: the level in its color and
@@ -26,14 +27,17 @@ func setLevel(t *testing.T, value string) {
 }
 
 func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
+	type want struct {
+		log string
+	}
 	tests := []struct {
 		name  string
 		level string // value of log_level
-		want  string
+		want  want
 	}{
-		{name: "unset", want: colorInfo + colorWarn + colorError},
-		{name: "debug", level: "debug", want: colorDebug + colorInfo + colorWarn + colorError},
-		{name: "error", level: "error", want: colorError},
+		{name: "unset", want: want{log: colorInfo + colorWarn + colorError}},
+		{name: "debug", level: "debug", want: want{log: colorDebug + colorInfo + colorWarn + colorError}},
+		{name: "error", level: "error", want: want{log: colorError}},
 	}
 	for _, tt := range tests { //nolint:paralleltest // writes the global viper
 		t.Run(tt.name, func(t *testing.T) {
@@ -44,34 +48,34 @@ func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
 			logger.Info().Msg("info")
 			logger.Warn().Msg("warn")
 			logger.Error().Msg("error")
-			if got := out.String(); got != tt.want {
-				t.Errorf("log = %q, want %q", got, tt.want)
-			}
+			assert.Equal(t, tt.want.log, out.String())
 		})
 	}
 }
 
 func TestLevel(t *testing.T) { //nolint:paralleltest // writes the global viper
+	type want struct {
+		level zerolog.Level
+	}
 	tests := []struct {
+		name  string
 		value string // value of log_level
-		want  zerolog.Level
+		want  want
 	}{
-		{value: "debug", want: zerolog.DebugLevel},
-		{value: "info", want: zerolog.InfoLevel},
-		{value: "warn", want: zerolog.WarnLevel},
-		{value: "error", want: zerolog.ErrorLevel},
-		{value: "DEBUG", want: zerolog.DebugLevel},
-		{value: "Warn", want: zerolog.WarnLevel},
-		{value: "", want: zerolog.InfoLevel},
-		{value: "trace", want: zerolog.InfoLevel},
-		{value: "nope", want: zerolog.InfoLevel},
+		{name: "debug", value: "debug", want: want{level: zerolog.DebugLevel}},
+		{name: "info", value: "info", want: want{level: zerolog.InfoLevel}},
+		{name: "warn", value: "warn", want: want{level: zerolog.WarnLevel}},
+		{name: "error", value: "error", want: want{level: zerolog.ErrorLevel}},
+		{name: "upper case", value: "DEBUG", want: want{level: zerolog.DebugLevel}},
+		{name: "mixed case", value: "Warn", want: want{level: zerolog.WarnLevel}},
+		{name: "unset is info", value: "", want: want{level: zerolog.InfoLevel}},
+		{name: "trace is not a level of the CLI", value: "trace", want: want{level: zerolog.InfoLevel}},
+		{name: "unknown is info", value: "nope", want: want{level: zerolog.InfoLevel}},
 	}
 	for _, tt := range tests { //nolint:paralleltest // writes the global viper
-		t.Run(tt.value, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			setLevel(t, tt.value)
-			if got := level(); got != tt.want {
-				t.Errorf("level() with log_level=%q = %v, want %v", tt.value, got, tt.want)
-			}
+			assert.Equal(t, tt.want.level, level())
 		})
 	}
 }

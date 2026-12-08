@@ -35,8 +35,8 @@ type versionCommand struct {
 	info BuildInfo
 }
 
-// NewCmd returns the version command, which writes info to the output of
-// the command: one line, JSON with --json, or the version alone with --short.
+// NewCmd returns the version command, which prints info: one line, JSON
+// with --json, or the version alone with --short.
 func NewCmd(info BuildInfo) *cobra.Command {
 	c := &versionCommand{info: info}
 
@@ -60,7 +60,6 @@ func NewCmd(info BuildInfo) *cobra.Command {
 
 func (c *versionCommand) execute(cmd *cobra.Command, _ []string) error {
 	out := cmd.OutOrStdout()
-
 	switch {
 	case c.opts.JSON:
 		return json.NewEncoder(out).Encode(c.info)
