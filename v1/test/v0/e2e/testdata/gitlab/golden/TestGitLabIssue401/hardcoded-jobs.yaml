@@ -406,6 +406,18 @@ report: |
       "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
     },
     "projectId": 88292493,
+    "projectMemberQuotaResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "numberOfProjectMembersMustRespectQuota",
+      "issues": [],
+      "metrics": {},
+      "name": "Number of project members must respect a quota",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
     "projectPath": "getplumber/examples/plumber-cli-e2e",
     "requiredComponentsResult": {
       "category": "Pipeline Composition",
@@ -472,6 +484,22 @@ report: |
         "projectWithoutExpectedSecurityPolicy": 0
       },
       "name": "Project must have a security policy source",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "tagProtectionResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "tagMustBeProtected",
+      "issues": [],
+      "metrics": {
+        "tagRules": 0,
+        "tagsChecked": 0,
+        "unprotectedTagPatterns": 0
+      },
+      "name": "Tag must be protected",
       "skipped": true,
       "status": "skipped",
       "version": "0.1.0"

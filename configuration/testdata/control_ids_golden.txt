@@ -1,3 +1,4 @@
+CTRL-1001 mise-en-place
 CTRL-101 containerImageMustComeFromAuthorizedSources
 CTRL-102 containerImageMustNotUseForbiddenTags
 CTRL-201 cicdVariablesMustBeProtected
@@ -44,6 +45,8 @@ CTRL-502 mergeRequestApprovalRulesMustRequireMinimumApprovals
 CTRL-503 mergeRequestApprovalSettingsMustBeCompliant
 CTRL-504 mergeRequestApprovalRulesMustCoverAllProtectedBranches
 CTRL-506 mergeRequestSettingsMustBeCompliant
+CTRL-507 numberOfProjectMembersMustRespectQuota
+CTRL-510 tagMustBeProtected
 CTRL-601 projectMustHaveSecurityPolicySource
 CTRL-701 actionsMustBePinnedByCommitSha
 CTRL-702 actionsMustNotBeArchived

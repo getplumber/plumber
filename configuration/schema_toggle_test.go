@@ -51,6 +51,7 @@ func TestSchemaExportsToggleOnBehaviorSwitches(t *testing.T) {
 		{"securityJobsMustNotBeWeakened", []string{"allowFailureMustBeFalse", "enabled"}},
 		{"securityJobsMustNotBeWeakened", []string{"rulesMustNotBeRedefined", "enabled"}},
 		{"securityJobsMustNotBeWeakened", []string{"whenMustNotBeManual", "enabled"}},
+		{"tagMustBeProtected", []string{"requireCreationRestricted"}},
 	}
 	for _, tc := range toggles {
 		f := fieldAt(t, tc.control, tc.path...)
@@ -83,6 +84,8 @@ func TestSchemaExpectationBooleansStayNonToggle(t *testing.T) {
 	}{
 		{"mergeRequestSettingsMustBeCompliant", []string{"mergePipelinesEnabled"}},
 		{"mergeRequestSettingsMustBeCompliant", []string{"removeSourceBranchAfterMerge"}},
+		{"mergeRequestSettingsMustBeCompliant", []string{"pipelinesMustSucceed"}},
+		{"mergeRequestSettingsMustBeCompliant", []string{"allThreadsMustBeResolved"}},
 		{"mergeRequestApprovalSettingsMustBeCompliant", []string{"preventApprovalByAuthor"}},
 		{"branchMustBeProtected", []string{"allowForcePush"}},
 		{"branchMustBeProtected", []string{"codeOwnerApprovalRequired"}},

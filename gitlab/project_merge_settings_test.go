@@ -41,7 +41,9 @@ func TestFetchProjectDetailsProjectsMergeSettings(t *testing.T) {
 			"allow_merge_on_skipped_pipeline": true,
 			"resolve_outdated_diff_discussions": true,
 			"printing_merge_request_link_enabled": true,
-			"remove_source_branch_after_merge": true
+			"remove_source_branch_after_merge": true,
+			"only_allow_merge_if_pipeline_succeeds": true,
+			"only_allow_merge_if_all_discussions_are_resolved": true
 		}`))
 	}))
 	defer srv.Close()
@@ -65,6 +67,8 @@ func TestFetchProjectDetailsProjectsMergeSettings(t *testing.T) {
 		"ResolveOutdatedDiffDiscussions":  project.ResolveOutdatedDiffDiscussions,
 		"PrintingMergeRequestLinkEnabled": project.PrintingMergeRequestLinkEnabled,
 		"RemoveSourceBranchAfterMerge":    project.RemoveSourceBranchAfterMerge,
+		"PipelinesMustSucceed":            project.PipelinesMustSucceed,
+		"AllThreadsMustBeResolved":        project.AllThreadsMustBeResolved,
 	} {
 		if !got {
 			t.Errorf("%s was not projected from the API response", name)

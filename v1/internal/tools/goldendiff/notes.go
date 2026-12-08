@@ -10,7 +10,8 @@ func notes() map[string]string {
 			"that shape instead of a GitLab project, on main's error line, as in `TestRoot/unknown-command`.",
 		"TestAnalyze/analyze-github-no-token": "The rewrite has no `--provider` or `--project` yet, so the row " +
 			"passes the target `github.com/a/b`. It reads only `GITHUB_TOKEN` or " +
-			"`GH_TOKEN`: no banner, no config notice, no `gh auth token` fallback.",
+			"`GH_TOKEN`, as one zerolog line: no `GH_ENTERPRISE_TOKEN`, no `gh auth token` " +
+			"fallback and no `PLUMBER_DISABLE_GITHUB_API` hint.",
 		"TestAnalyze/analyze-gitlab-no-token": "The row passes the target `gitlab.com/a/b` instead of " +
 			"`--provider gitlab --project a/b --gitlab-url`. Same token, new error text.",
 		"TestAnalyze/analyze-no-provider": "The rewrite needs a target: it doesn't read the git remote of " +

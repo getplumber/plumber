@@ -134,6 +134,9 @@ files:
           codeOwnerApprovalRequired: false
           minMergeAccessLevel: 30
           minPushAccessLevel: 40
+        tagMustBeProtected:
+          enabled: true
+          requireCreationRestricted: true
         mergeRequestApprovalRulesMustRequireMinimumApprovals:
           enabled: false
           minimumRequiredApprovals: 1
@@ -146,6 +149,8 @@ files:
         mergeRequestApprovalSettingsMustBeCompliant:
           enabled: false
         mergeRequestSettingsMustBeCompliant:
+          enabled: false
+        numberOfProjectMembersMustRespectQuota:
           enabled: false
         projectMustHaveSecurityPolicySource:
           enabled: false
@@ -254,6 +259,9 @@ files:
           defaultMustBeProtected: true
           allowForcePush: false
           codeOwnerApprovalRequired: false
+        tagMustBeProtected:
+          enabled: true
+          requireCreationRestricted: true
         externalRefsMustNotCollide:
           enabled: true
         pipelineMustNotEnableDebugTrace:
@@ -449,23 +457,6 @@ files:
           - qltysh/*
           - flatpak/*
           - peter-evans/*
-          - azure/*
-          - sonarsource/*
-          - datadog/*
-          - jetbrains/*
-          - shopify/*
-          - gitguardian/*
-          - checkmarx/*
-          - qualys/*
-          - circleci-public/*
-          - virtuslab/*
-          - nuget/*
-          - determinatesystems/*
-          - 1password/*
-          - apple-Actions/*
-          - embarkstudios/*
-          - pyo3/*
-          - homebrew/*
         workflowMustNotInjectUserInputInScripts:
           enabled: true
         workflowMustNotWriteUntrustedContentToGitHubEnv:
@@ -498,3 +489,23 @@ files:
           enabled: true
         workflowMustIncludeRequiredActions:
           enabled: false
+    mise:
+      enabled: false
+      lockfile:
+        enabled: true
+        requireChecksums: true
+      versions:
+        enabled: true
+        forbiddenVersions:
+        - latest
+        - lts
+        - lts/*
+        - lts-*
+        - stable
+        - nightly
+        - beta
+        - branch:*
+        - path:*
+        - system
+        - sub-*
+        - prefix:*

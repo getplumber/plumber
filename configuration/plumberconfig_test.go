@@ -456,6 +456,8 @@ func TestValidControlNames(t *testing.T) {
 		"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 		"mergeRequestApprovalSettingsMustBeCompliant",
 		"mergeRequestSettingsMustBeCompliant",
+		"mise-en-place",
+		"numberOfProjectMembersMustRespectQuota",
 		"pipelineMustIncludeComponent",
 		"pipelineMustIncludeTemplate",
 		"pipelineMustNotEnableDebugTrace",
@@ -468,6 +470,7 @@ func TestValidControlNames(t *testing.T) {
 		"pullRequestTargetMustNotCheckoutHead",
 		"reusableWorkflowsMustNotInheritSecrets",
 		"securityJobsMustNotBeWeakened",
+		"tagMustBeProtected",
 		"untrustedTriggersMustNotWriteCache",
 		"workflowMustIncludeRequiredActions",
 		"workflowMustNotExportEntireSecretsContext",
@@ -487,6 +490,39 @@ func TestValidControlNames(t *testing.T) {
 		if names[i] != expected[i] {
 			t.Fatalf("ValidControlNames()[%d] = %q, want %q", i, names[i], expected[i])
 		}
+	}
+}
+
+// tagMustBeProtected has no default pattern: unset and empty both give a
+// non-nil empty list, which the rule reads as "rules on all tags". A nil
+// would reach Rego as null. requireCreationRestricted defaults to on.
+func TestTagProtectionControlConfigDefaults(t *testing.T) {
+	var nilCfg *TagProtectionControlConfig
+	if got := nilCfg.EffectiveNamePatterns(); got == nil || len(got) != 0 {
+		t.Errorf("nil config EffectiveNamePatterns() = %#v, want []string{}", got)
+	}
+	if !nilCfg.IsCreationRestrictionRequired() {
+		t.Error("nil config must require creation to be restricted")
+	}
+
+	unset := &TagProtectionControlConfig{}
+	if got := unset.EffectiveNamePatterns(); got == nil || len(got) != 0 {
+		t.Errorf("unset namePatterns EffectiveNamePatterns() = %#v, want []string{}", got)
+	}
+
+	empty := &TagProtectionControlConfig{NamePatterns: []string{}}
+	if got := empty.EffectiveNamePatterns(); len(got) != 0 {
+		t.Errorf("explicit empty namePatterns EffectiveNamePatterns() = %v, want []", got)
+	}
+
+	custom := &TagProtectionControlConfig{NamePatterns: []string{"release-*"}}
+	if got := custom.EffectiveNamePatterns(); len(got) != 1 || got[0] != "release-*" {
+		t.Errorf("custom namePatterns EffectiveNamePatterns() = %v, want [release-*]", got)
+	}
+
+	off := false
+	if (&TagProtectionControlConfig{RequireCreationRestricted: &off}).IsCreationRestrictionRequired() {
+		t.Error("requireCreationRestricted: false must turn the creation requirement off")
 	}
 }
 
@@ -557,6 +593,29 @@ func TestMRSettingsEnumValidation(t *testing.T) {
 	err = mk(func(c *MRSettingsControlConfig) { c.SquashOption = strPtr("sometimes") }).Validate()
 	if err == nil || !strings.Contains(err.Error(), "sometimes") || !strings.Contains(err.Error(), "default_off") {
 		t.Fatalf("an unknown squashOption must fail validation naming the bad value and the accepted set, got %v", err)
+	}
+}
+
+// The two merge gates of 2026-12-02 are plain booleans: no enum, no tier, and
+// they must round-trip through the YAML loader like the eight others.
+func TestMRSettingsMergeGatesLoad(t *testing.T) {
+	cfg, _, _, err := LoadPlumberConfigFromBytes([]byte(`version: "2.0"
+gitlab:
+  controls:
+    mergeRequestSettingsMustBeCompliant:
+      enabled: true
+      pipelinesMustSucceed: true
+      allThreadsMustBeResolved: false
+`), "test")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	c := cfg.GitLab.Controls.MergeRequestSettingsMustBeCompliant
+	if c == nil || c.PipelinesMustSucceed == nil || !*c.PipelinesMustSucceed {
+		t.Fatalf("pipelinesMustSucceed not loaded: %+v", c)
+	}
+	if c.AllThreadsMustBeResolved == nil || *c.AllThreadsMustBeResolved {
+		t.Fatalf("allThreadsMustBeResolved not loaded: %+v", c)
 	}
 }
 

@@ -81,6 +81,12 @@ const degradedReasonVariablesPrefix = "CI/CD variables could not be fetched"
 // keeps every unrelated control from flipping to error over it.
 const degradedReasonSecurityPolicyPrefix = "security policy project could not be fetched"
 
+// degradedReasonTagProtectionPrefix is the shared prefix of the tag
+// protection fetch degraded reason, on both providers. Same contract as the
+// prefixes above: StatusFor's degradedReasonIsTagProtection carve-out keeps
+// a failed tag fetch from flipping every unrelated control to error.
+const degradedReasonTagProtectionPrefix = "tag protection could not be fetched"
+
 // invalidWorkflowDegradedSuffix is the fixed tail of the "could not be
 // parsed" degraded reason, after the varying file count. It is the
 // contract between invalidWorkflowDegradedReason (the one writer, used
@@ -100,6 +106,10 @@ const invalidWorkflowDegradedSuffix = "could not be parsed and were skipped (ena
 func invalidWorkflowDegradedReason(count int) string {
 	return fmt.Sprintf("%d workflow file(s) %s", count, invalidWorkflowDegradedSuffix)
 }
+
+// degradedReasonMembersPrefix is the shared prefix of the degraded reason the
+// members collection records on a network failure (ISSUE-507).
+const degradedReasonMembersPrefix = "project members could not be fetched"
 
 // degradedReasonsFromGitHubCollection builds the human-readable list of
 // collection failures behind a degraded GitHub run (#220). partialCount

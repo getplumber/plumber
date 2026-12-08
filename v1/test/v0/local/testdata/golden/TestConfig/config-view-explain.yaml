@@ -36,7 +36,6 @@ stdout: |2-
         - '*trivy*'
         - '*trufflehog*'
         - 1Password/*
-        - 1password/*
         - ACTIONS_RUNNER_DEBUG
         - ACTIONS_STEP_DEBUG
         - Azure/*
@@ -86,14 +85,12 @@ stdout: |2-
         - ansible/*
         - anthropics/*
         - apache/*
-        - apple-Actions/*
         - apple-actions/*
         - aquasecurity/*
         - arduino/*
         - astral-sh/*
         - atlassian/*
         - aws-actions/*
-        - azure/*
         - bazel-contrib/*
         - biomejs/*
         - bridgecrewio/*
@@ -106,9 +103,7 @@ stdout: |2-
         - chainguard-dev/*
         - changesets/*
         - checkmarx-ts/*
-        - checkmarx/*
         - chromaui/*
-        - circleci-public/*
         - cloudflare/*
         - codecov/*
         - codspeedhq/*
@@ -120,12 +115,10 @@ stdout: |2-
         - dart-lang/*
         - dast
         - dast_*
-        - datadog/*
         - denoland/*
         - dependabot
         - dependabot/*
         - depot/*
-        - determinatesystems/*
         - dev
         - dev
         - dev
@@ -195,7 +188,6 @@ stdout: |2-
         - docker.io/zricethezav/*
         - docker/*
         - earthly/*
-        - embarkstudios/*
         - emscripten-core/*
         - erlef/*
         - expo/*
@@ -222,7 +214,6 @@ stdout: |2-
         - ghcr.io/streetsidesoftware/*
         - ghcr.io/tcort/*
         - ghcr.io/terraform-linters/*
-        - gitguardian/*
         - github
         - gitlab.com/getplumber/*
         - gitleaks/*
@@ -242,11 +233,9 @@ stdout: |2-
         - hashicorp/*
         - haskell-actions/*
         - helm/*
-        - homebrew/*
         - honeycombio/*
         - ibm/*
         - in-toto/*
-        - jetbrains/*
         - jfrog-fastci/*
         - jfrog/*
         - julia-actions/*
@@ -275,7 +264,6 @@ stdout: |2-
         - netlify/*
         - newrelic/*
         - nix-community/*
-        - nuget/*
         - nvcr.io/nvidia/*
         - ocaml/*
         - octokit/*
@@ -294,10 +282,8 @@ stdout: |2-
         - production
         - production
         - pulumi/*
-        - pyo3/*
         - pypa/*
         - qltysh/*
-        - qualys/*
         - quay.io/buildah/*
         - quay.io/centos/*
         - quay.io/containers/*
@@ -325,13 +311,11 @@ stdout: |2-
         - scientific-python/*
         - secret_detection
         - semgrep/*
-        - shopify/*
         - signpath/*
         - sigstore/*
         - slackapi/*
         - slsa-framework/*
         - snyk/*
-        - sonarsource/*
         - sonatype-nexus-community/*
         - sonatype/*
         - staging
@@ -343,7 +327,6 @@ stdout: |2-
         - tenable/*
         - trufflesecurity/*
         - veracode/*
-        - virtuslab/*
         - voidzero-dev/*
         - zaproxy/*
         - zizmorcore/*
@@ -375,6 +358,9 @@ stdout: |2-
         enabled: false
         enabled: false
         enabled: false
+        enabled: false
+        enabled: true
+        enabled: true
         enabled: true
         enabled: true
         enabled: true
@@ -420,6 +406,8 @@ stdout: |2-
         minimumStars: 20000
         namePatterns:
         namePatterns:
+        requireCreationRestricted: true
+        requireCreationRestricted: true
         rulesMustNotBeRedefined:
         rulesMustNotBeRedefined:
         securityJobPatterns:
@@ -455,8 +443,20 @@ stdout: |2-
       - '*zricethezav/gitleaks*'
       - Jobs/Secret-Detection*
       - Security/Secret-Detection*
+      - beta
+      - branch:*
+      - latest
+      - lts
+      - lts-*
+      - lts/*
+      - nightly
+      - path:*
+      - prefix:*
       - registry.gitlab.com/security-products/secrets*
       - secret_detection
+      - stable
+      - sub-*
+      - system
       actionRefsMustExistUpstream:
       actionsMustBePinnedByCommitSha:
       actionsMustNotBeArchived:
@@ -476,8 +476,11 @@ stdout: |2-
       containerImageMustComeFromAuthorizedSources:
       containerImageMustNotUseForbiddenTags:
       containerImageMustNotUseForbiddenTags:
+      enabled: true
+      enabled: true
       externalRefsMustNotCollide:
       externalRefsMustNotCollide:
+      forbiddenVersions:
       functionMustComeFromAuthorizedSources:
       githubActionMustComeFromAuthorizedSources:
       gitlab_include_component:
@@ -494,6 +497,7 @@ stdout: |2-
       mergeRequestApprovalRulesMustRequireMinimumApprovals:
       mergeRequestApprovalSettingsMustBeCompliant:
       mergeRequestSettingsMustBeCompliant:
+      numberOfProjectMembersMustRespectQuota:
       pipelineMustIncludeComponent:
       pipelineMustIncludeTemplate:
       pipelineMustNotEnableDebugTrace:
@@ -507,9 +511,12 @@ stdout: |2-
       pipelineMustNotUseUnsafeVariableExpansion:
       projectMustHaveSecurityPolicySource:
       pullRequestTargetMustNotCheckoutHead:
+      requireChecksums: true
       reusableWorkflowsMustNotInheritSecrets:
       securityJobsMustNotBeWeakened:
       securityJobsMustNotBeWeakened:
+      tagMustBeProtected:
+      tagMustBeProtected:
       untrustedTriggersMustNotWriteCache:
       workflowMustIncludeRequiredActions:
       workflowMustNotExportEntireSecretsContext:
@@ -527,11 +534,15 @@ stdout: |2-
     - tool: trufflehog
     controls:
     controls:
+    enabled: false
+    lockfile:
     recognizers:
+    versions:
   - name: secret_detection
   capabilities:
   github:
   gitlab:
+  mise:
   version: "2.0"
 stderr: |2-
 
@@ -552,6 +563,7 @@ stderr: |2-
     github.controls.pullRequestTargetMustNotCheckoutHead                   base
     github.controls.reusableWorkflowsMustNotInheritSecrets                 base
     github.controls.securityJobsMustNotBeWeakened                          base
+    github.controls.tagMustBeProtected                                     base
     github.controls.untrustedTriggersMustNotWriteCache                     base
     github.controls.workflowMustIncludeRequiredActions                     base
     github.controls.workflowMustNotExportEntireSecretsContext              base
@@ -575,6 +587,7 @@ stderr: |2-
     gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals   base
     gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant            base
     gitlab.controls.mergeRequestSettingsMustBeCompliant                    base
+    gitlab.controls.numberOfProjectMembersMustRespectQuota                 base
     gitlab.controls.pipelineMustIncludeComponent                           base
     gitlab.controls.pipelineMustIncludeTemplate                            base
     gitlab.controls.pipelineMustNotEnableDebugTrace                        overlay
@@ -585,4 +598,5 @@ stderr: |2-
     gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion              base
     gitlab.controls.projectMustHaveSecurityPolicySource                    base
     gitlab.controls.securityJobsMustNotBeWeakened                          base
+    gitlab.controls.tagMustBeProtected                                     base
   Provenance (base = inherited from plumber:default, overlay = set in your file):

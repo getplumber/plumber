@@ -1,4 +1,4 @@
-command: plumber analyze --provider github --project a/b --platform http://example.com
+command: plumber analyze --provider gitlab --project a/b --gitlab-url https://gitlab.com --platform http://example.com
 exit: 2
 stdout: |2+
 

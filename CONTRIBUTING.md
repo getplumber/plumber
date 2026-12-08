@@ -174,6 +174,10 @@ export GITLAB_TOKEN=glpat-xxxx
 # With debug output
 ./plumber analyze --verbose
 
+# Markdown report of every GitHub request and the rate limit (plumber-debug.md,
+# or --debug=path.md)
+./plumber analyze --debug
+
 # Lower the score gate for testing (--threshold is deprecated and
 # cannot be combined with --min-points / --min-score)
 ./plumber analyze --min-points 50
@@ -457,6 +461,7 @@ Skip if your rule only reads fields the IR already exposes (jobs, scripts, trigg
   - `7xx` reserved for GitHub-specific supply-chain
   - `8xx` reserved for GitHub-specific triggers
   - `9xx` reserved for repo / dependabot artefacts
+  - `10xx` and up: package managers, one hundred-block per package manager (`10xx` is mise, under the `mise-en-place` control). Inside a block, codes take the next number in sequence whatever check raises them, and each one sets a `subject` (for mise: `lockfile`, `presence`, `versions`, `sources`, `tasks`) so the codes of one check can be filtered together. A new package manager takes the next free block, in the "Package Managers and Lockfiles" category. Its config is a top-level key of `.plumber.yaml` named after the package manager (`mise:`), not a block under `gitlab.controls` or `github.controls`: a package manager does not depend on the provider.
   Pick the next free number; existing assignments live in the constants block at the top of `codes.go`.
 - [ ] **Registry entry** — `errorCodeRegistry` map entry:
   ```go

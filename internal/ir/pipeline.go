@@ -25,6 +25,11 @@ type NormalizedPipeline struct {
 	Branches      []Branch          `json:"branches,omitempty"`
 	Dependabot    *DependabotConfig `json:"dependabot,omitempty"`
 
+	// TagProtection is the repository's tag protection rules and its
+	// existing tag names, read by tagMustBeProtected (ISSUE-510). nil when
+	// the collection did not run, so the rule abstains.
+	TagProtection *TagProtection `json:"tagProtection,omitempty"`
+
 	// WorkflowStates maps a GitHub Actions workflow file's path, exactly
 	// as the workflows listing endpoint returns it (e.g.
 	// ".github/workflows/ci.yml", matching Job.OriginFile), to its state
@@ -86,6 +91,19 @@ type NormalizedPipeline struct {
 	// Stays zero in local-clone mode (the local scanner reports a
 	// single "Scanning" tick rather than per-file).
 	WorkflowFileCount int `json:"-"`
+
+	// RemoteRev is the git expression (a commit oid, or the ref as the
+	// remote GitHub collector resolved it) the workflows were read at, so
+	// every other remote read (the mise files) reads the same commit.
+	// Empty in local-clone mode. A collector-side record, never part of
+	// the OPA evaluation input.
+	RemoteRev string `json:"-"`
+
+	// MiseNotRead says why the mise files of a remote repository were not
+	// read (too large to read remotely). Mise stays nil and mise-en-place
+	// is reported not evaluated, the run degraded. A collector-side
+	// record, never part of the OPA evaluation input.
+	MiseNotRead string `json:"-"`
 
 	// AnalyzedWorkflows are the GitHub workflow files this scan read, each
 	// with its repo-relative path and content (#443). Carried json:"-" like
@@ -213,10 +231,33 @@ type NormalizedPipeline struct {
 	// repository's SECURITY.md file (a GitHub-oriented, unrelated control).
 	SecurityPolicyProject *SecurityPolicyProjectState `json:"securityPolicyProject,omitempty"`
 
+	// ProjectMembers are the project's member counts per role, projected from
+	// the members collection (GitLab: GET /projects/:id/members/all, everyone
+	// with effective access, access-token bots excluded). Provider-neutral on
+	// purpose: a GitHub collaborators lane can fill the same counts later. nil
+	// when the counts were not collected. Read by the
+	// numberOfProjectMembersMustRespectQuota control (ISSUE-507).
+	ProjectMembers *MemberCounts `json:"projectMembers,omitempty"`
+
+	// ProjectMembersKnown is true when the member listing was read
+	// authoritatively (a zero count then means "nobody holds that role", a
+	// real state the rule reasons about). False when the listing could not be
+	// read (a 403/404, a page cap exceeded, a degraded snapshot lane), so the
+	// control reports not-evaluable rather than a false verdict. Mirrors
+	// MRApprovalRulesKnown.
+	ProjectMembersKnown bool `json:"projectMembersKnown,omitempty"`
+
 	// Dockerfiles lists every Dockerfile the collector scanned at the
 	// repo root and under common build directories, with each FROM
 	// base-image extracted so policies can check pinning state.
 	Dockerfiles []Dockerfile `json:"dockerfiles,omitempty"`
+
+	// Mise is what the mise collector (packagemanager/mise) read from the
+	// local checkout: every committed mise config, its lockfile and the
+	// tools declared only in .tool-versions. nil when the collector did not
+	// run (no local checkout), so mise-en-place reports
+	// not evaluated instead of passing.
+	Mise *MiseScan `json:"mise,omitempty"`
 
 	// AdvisoryWarnings collects one human-readable line per action whose
 	// known-CVE check could not be completed because the pinned commit
@@ -940,6 +981,62 @@ type Branch struct {
 	ProtectionDetailsKnown    bool   `json:"protectionDetailsKnown,omitempty"`
 }
 
+// TagProtection is what tagMustBeProtected reads: the provider's tag
+// protection rules and the repository's existing tags. Known is false when
+// either could not be read authoritatively (missing token scope, a 404 on
+// an instance without rulesets), and the rule then abstains rather than
+// flag every pattern: no data never reads as "no protection".
+//
+// Patterns in Include, Exclude and Tags share one glob dialect, matched
+// with "/" as the separator: `*` stops at a slash, `**` crosses it. Each
+// collector translates its provider's own wildcard syntax into it
+// (GitHub's fnmatch already stops at a slash; GitLab's `*` does not, so it
+// becomes `**`), so the rule never has to know which provider it reads.
+type TagProtection struct {
+	Known bool                `json:"known"`
+	Rules []TagProtectionRule `json:"rules,omitempty"`
+	// Tags are the existing tag names, refs/tags/ stripped. The listing
+	// is capped; TagsTruncated says the cap was hit, which can only hide
+	// a finding (a matching tag not seen), never invent one.
+	Tags          []string `json:"tags,omitempty"`
+	TagsTruncated bool     `json:"tagsTruncated,omitempty"`
+}
+
+// TagProtectionOrNil returns p.TagProtection, nil-safe on p.
+func (p *NormalizedPipeline) TagProtectionOrNil() *TagProtection {
+	if p == nil {
+		return nil
+	}
+	return p.TagProtection
+}
+
+// TagProtectionRule is one rule protecting tags: a GitLab protected tag,
+// or an active GitHub tag ruleset (repository or inherited from the
+// organization). Rules are judged per protection across all of them, the
+// way GitHub layers rulesets: one rule blocking updates and another
+// restricting creation on the same pattern together protect it.
+type TagProtectionRule struct {
+	// ID is the protected tag's name on GitLab, the ruleset id on GitHub.
+	ID     string `json:"id"`
+	Name   string `json:"name,omitempty"`
+	Source string `json:"source"`
+	// Include and Exclude are the tag name patterns the rule targets,
+	// in the shared glob dialect above.
+	Include           []string `json:"include"`
+	Exclude           []string `json:"exclude,omitempty"`
+	BlocksUpdate      bool     `json:"blocksUpdate"`
+	BlocksDeletion    bool     `json:"blocksDeletion"`
+	RestrictsCreation bool     `json:"restrictsCreation"`
+}
+
+// TagProtectionRule.Source values.
+const (
+	TagRuleSourceProtectedTag        = "protected_tag"
+	TagRuleSourceRepositoryRuleset   = "repository_ruleset"
+	TagRuleSourceOrganizationRuleset = "organization_ruleset"
+	TagRuleSourceEnterpriseRuleset   = "enterprise_ruleset"
+)
+
 // MRApprovalRule is one merge-request approval rule (GitLab: Settings >
 // Merge requests > Approval rules). It carries the rule's stable identity
 // and the fields the approval-rule controls check: how many approvals it
@@ -1051,6 +1148,29 @@ type MRSettings struct {
 	// RemoveSourceBranchAfterMerge is true when the source branch is deleted by
 	// default after merge (GitLab: remove_source_branch_after_merge).
 	RemoveSourceBranchAfterMerge bool `json:"removeSourceBranchAfterMerge"`
+	// PipelinesMustSucceed is true when a merge request can only be merged
+	// with a successful pipeline (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed bool `json:"pipelinesMustSucceed"`
+	// AllThreadsMustBeResolved is true when every thread must be resolved
+	// before a merge (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved bool `json:"allThreadsMustBeResolved"`
+	// UnreadGates names the merge gates (config keys pipelinesMustSucceed,
+	// allThreadsMustBeResolved) whose value above was NOT read: a platform
+	// snapshot stored before they existed carries neither, and the projection
+	// then holds a false nobody read. The control evaluator leaves those keys
+	// out of the comparison (I5). Hidden from the rules (json "-"): they never
+	// see it.
+	UnreadGates []string `json:"-"`
+}
+
+// MemberCounts are a project's member counts per role. Total counts every
+// member at any level (Guests and Reporters included), the three named roles
+// count exactly that role; a user appears once, at their highest level.
+type MemberCounts struct {
+	Owners      int `json:"owners"`
+	Maintainers int `json:"maintainers"`
+	Developers  int `json:"developers"`
+	Total       int `json:"total"`
 }
 
 // AnalyzedWorkflow is one GitHub workflow file a scan read, retained for the

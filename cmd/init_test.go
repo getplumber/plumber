@@ -207,7 +207,7 @@ func starterWizardConfig() *configuration.PlumberConfig {
 		TrustedURLsText:                 strings.Join(defaultTrustedURLs(), "\n"),
 		AuthorizedActionsUsePlumberList: true,
 		CompositionChoices: []string{
-			compHardcoded, compUpToDate, compForbidden, compRefCollision, compAuthorizedComponents, compAuthorizedFunctions, compSecurity, compScripts, compJobVars, compDinD,
+			compHardcoded, compUpToDate, compForbidden, compRefCollision, compAuthorizedComponents, compAuthorizedFunctions, compSecurity, compScripts, compJobVars, compDinD, compPackageManagers,
 			compActionPin, compAuthorizedActions, compDangerousTriggers, compPRTargetHead, compCheckoutPersist, compDeclarePermissions, compWorkflowValid, compReusableSecrets, compOverprovSecrets, compTemplateInjection,
 			compEnvInjection, compWriteAllPerms, compRefConfusion, compArchivedActions, compKnownCVEs, compImpostorCommit, compMutableRemoteExec, compCachePoisoning, compDebugTraceGitHub,
 		},
@@ -639,6 +639,41 @@ func TestStarterPlumberConfigGitHubMatchesCuratedDefaults(t *testing.T) {
 	} else if src.MinimumStars != defaultTrustedActionsMinimumStars() || len(src.TrustedGithubActions) == 0 {
 		t.Errorf("starter authorized-actions should ship the curated allowlist + star floor, got stars=%d list=%d", src.MinimumStars, len(src.TrustedGithubActions))
 	}
+}
+
+// TestInitWizardMiseBlock locks the compPackageManagers -> top-level mise
+// mapping in toPlumberConfig. The GitLab/GitHub parity tests only read
+// provider controls, so without this a dropped mise block would turn
+// mise-en-place off for every config init user while the
+// suite stayed green.
+func TestInitWizardMiseBlock(t *testing.T) {
+	t.Run("the starter config writes an enabled mise block with the lockfile and versions checks", func(t *testing.T) {
+		cfg := starterWizardConfig()
+		if !cfg.Mise.IsEnabled() || !cfg.Mise.LockfileCheckEnabled() || !cfg.Mise.VersionsCheckEnabled() {
+			t.Fatalf("mise = %+v, want enabled with the lockfile and versions checks on", cfg.Mise)
+		}
+		out, err := yaml.Marshal(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var written configuration.PlumberConfig
+		if err := yaml.Unmarshal(out, &written); err != nil {
+			t.Fatalf("reload written config: %v", err)
+		}
+		if !written.Mise.IsEnabled() || !written.Mise.LockfileCheckEnabled() || !written.Mise.VersionsCheckEnabled() {
+			t.Fatalf("written config lost the mise block:\n%s", out)
+		}
+	})
+	t.Run("not selecting package managers leaves mise out", func(t *testing.T) {
+		st := &initWizardState{
+			Providers:          []string{"github"},
+			Categories:         []string{catComposition},
+			CompositionChoices: []string{compArchivedActions},
+		}
+		if cfg := st.toPlumberConfig(); cfg.Mise != nil {
+			t.Fatalf("mise = %+v, want nil", cfg.Mise)
+		}
+	})
 }
 
 // TestInitWizardEnablesImpostorCommit locks the compImpostorCommit ->

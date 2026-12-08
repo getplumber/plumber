@@ -71,10 +71,12 @@ func controlsConfigIsZero(c ControlsConfig) bool {
 	return c.ContainerImageMustNotUseForbiddenTags == nil &&
 		c.ContainerImageMustComeFromAuthorizedSources == nil &&
 		c.BranchMustBeProtected == nil &&
+		c.TagMustBeProtected == nil &&
 		c.MergeRequestApprovalRulesMustRequireMinimumApprovals == nil &&
 		c.MergeRequestApprovalRulesMustCoverAllProtectedBranches == nil &&
 		c.MergeRequestApprovalSettingsMustBeCompliant == nil &&
 		c.MergeRequestSettingsMustBeCompliant == nil &&
+		c.NumberOfProjectMembersMustRespectQuota == nil &&
 		c.CicdVariablesMustBeProtected == nil &&
 		c.CicdVariablesMustBeMasked == nil &&
 		c.ProjectMustHaveSecurityPolicySource == nil &&
@@ -105,10 +107,12 @@ func controlsConfigEqual(a, b ControlsConfig) bool {
 	return a.ContainerImageMustNotUseForbiddenTags == b.ContainerImageMustNotUseForbiddenTags &&
 		a.ContainerImageMustComeFromAuthorizedSources == b.ContainerImageMustComeFromAuthorizedSources &&
 		a.BranchMustBeProtected == b.BranchMustBeProtected &&
+		a.TagMustBeProtected == b.TagMustBeProtected &&
 		a.MergeRequestApprovalRulesMustRequireMinimumApprovals == b.MergeRequestApprovalRulesMustRequireMinimumApprovals &&
 		a.MergeRequestApprovalRulesMustCoverAllProtectedBranches == b.MergeRequestApprovalRulesMustCoverAllProtectedBranches &&
 		a.MergeRequestApprovalSettingsMustBeCompliant == b.MergeRequestApprovalSettingsMustBeCompliant &&
 		a.MergeRequestSettingsMustBeCompliant == b.MergeRequestSettingsMustBeCompliant &&
+		a.NumberOfProjectMembersMustRespectQuota == b.NumberOfProjectMembersMustRespectQuota &&
 		a.CicdVariablesMustBeProtected == b.CicdVariablesMustBeProtected &&
 		a.CicdVariablesMustBeMasked == b.CicdVariablesMustBeMasked &&
 		a.ProjectMustHaveSecurityPolicySource == b.ProjectMustHaveSecurityPolicySource &&

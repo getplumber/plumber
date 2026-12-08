@@ -485,6 +485,22 @@ report: |
       "status": "skipped",
       "version": "0.1.0"
     },
+    "tagProtectionResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "tagMustBeProtected",
+      "issues": [],
+      "metrics": {
+        "tagRules": 0,
+        "tagsChecked": 0,
+        "unprotectedTagPatterns": 0
+      },
+      "name": "Tag must be protected",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
     "templateInjectionResult": {
       "category": "CI/CD Variables",
       "ciMissing": false,

@@ -43,6 +43,7 @@ const (
 	compScripts              = "Detect unverified script execution (curl|bash, base64|bash, |sh, …)"
 	compJobVars              = "Detect sensitive variables overridden in pipeline YAML"
 	compDinD                 = "Detect Docker-in-Docker (dind) usage"
+	compPackageManagers      = "Require committed package manager lockfiles with checksums and pinned versions (mise)"
 
 	// GitHub-applicable composition checks (new). The cross-provider ones
 	// (security jobs, DinD) reuse compSecurity / compDinD above.
@@ -903,7 +904,7 @@ func compositionOptionsForProviders(providers []string) []string {
 	if hasGitLab {
 		out = append(out, compHardcoded, compUpToDate, compForbidden, compRefCollision, compAuthorizedComponents, compAuthorizedFunctions)
 	}
-	out = append(out, compSecurity, compDinD)
+	out = append(out, compSecurity, compDinD, compPackageManagers)
 	if hasGitLab {
 		out = append(out, compScripts, compJobVars)
 	}
@@ -1056,6 +1057,23 @@ func defaultBranchPatterns() string {
 	return ""
 }
 
+// defaultTagProtection is the tagMustBeProtected block the wizard writes
+// with the access controls, enabled. The wizard asks nothing about it.
+// The embedded default lists no pattern, which requires rules on all tags
+// (the recommended setup); an empty list is omitted from the YAML, and an
+// absent namePatterns means the same thing.
+func defaultTagProtection() *configuration.TagProtectionControlConfig {
+	var patterns []string
+	if c := defaultGitLabControls().TagMustBeProtected; c != nil && len(c.NamePatterns) > 0 {
+		patterns = c.NamePatterns
+	}
+	return &configuration.TagProtectionControlConfig{
+		Enabled:                   boolPtrInit(true),
+		NamePatterns:              patterns,
+		RequireCreationRestricted: boolPtrInit(true),
+	}
+}
+
 // defaultTrustedActionsMinimumStars sources the star floor for
 // githubActionMustComeFromAuthorizedSources from the embedded default.
 func defaultTrustedActionsMinimumStars() int {
@@ -1099,7 +1117,7 @@ func defaultGitHubTrustedActionOwners() []string {
 func runAnalyzeAuthHint(providers []string) string {
 	switch {
 	case len(providers) == 1 && providers[0] == "github":
-		return "no token needed for local-clone scan; export GH_TOKEN or run `gh auth login` for full results"
+		return "requires GH_TOKEN in the environment or `gh auth login`"
 	case len(providers) == 1 && providers[0] == "gitlab":
 		return "requires GITLAB_TOKEN in the environment"
 	default:
@@ -1300,6 +1318,7 @@ func (st *initWizardState) applyAccessControls(gl, gh *configuration.ProviderCon
 			MinMergeAccessLevel:       intPtrInit(parseIntInit(st.BranchMinMergeAccessLevel, 30)),
 			MinPushAccessLevel:        intPtrInit(parseIntInit(st.BranchMinPushAccessLevel, 40)),
 		}
+		gl.Controls.TagMustBeProtected = defaultTagProtection()
 		if st.MRApprovalMinEnabled {
 			gl.Controls.MergeRequestApprovalRulesMustRequireMinimumApprovals = &configuration.MRApprovalRulesMinApprovalsControlConfig{
 				Enabled:                  boolPtrInit(true),
@@ -1336,6 +1355,7 @@ func (st *initWizardState) applyAccessControls(gl, gh *configuration.ProviderCon
 			AllowForcePush:            boolPtrInit(st.BranchAllowForcePush),
 			CodeOwnerApprovalRequired: boolPtrInit(st.BranchCodeOwnerApprovalRequiredGitHub),
 		}
+		gh.Controls.TagMustBeProtected = defaultTagProtection()
 	}
 }
 
@@ -1529,6 +1549,16 @@ func (st *initWizardState) toPlumberConfig() *configuration.PlumberConfig {
 			if gh != nil {
 				gh.Controls.PipelineMustNotUseDockerInDocker = block
 			}
+		}
+
+		// Provider-independent: mise is a top-level block. It is the
+		// shipped default's, so the wizard and the default cannot drift.
+		// The default ships it disabled; picking package managers turns it
+		// on, and a present block with no `enabled` key is enabled.
+		if compSelected(st, compPackageManagers) {
+			m := *embeddedDefault().Mise
+			m.Enabled = nil
+			cfg.Mise = &m
 		}
 
 		// GitHub-only composition checks.

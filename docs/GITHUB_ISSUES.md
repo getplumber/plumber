@@ -72,6 +72,7 @@ reading the upstream docs.
 | Code | Name | Severity |
 | :--- | :--- | :--- |
 | [ISSUE-803](#issue-803--excessive-permissions) | `excessive-permissions` | high |
+| [ISSUE-510](#issue-510--tag-unprotected) | `tag-unprotected` | **critical** _(API)_ |
 
 ### Workflow hygiene — `6xx`
 
@@ -89,16 +90,366 @@ reading the upstream docs.
 | [ISSUE-904](#issue-904--sast-workflow-missing) | `sast-workflow-missing` | low |
 | [ISSUE-905](#issue-905--security-policy-missing) | `security-policy-missing` | low |
 
+### Package managers and lockfiles — `10xx` (mise)
+
+| Code | Name | Severity |
+| :--- | :--- | :--- |
+| [ISSUE-1001](#issue-10xx--mise-en-place) | `mise-lockfile-missing` | high |
+| [ISSUE-1002](#issue-10xx--mise-en-place) | `mise-lockfile-disabled` | high |
+| [ISSUE-1003](#issue-10xx--mise-en-place) | `mise-tool-not-locked` | high |
+| [ISSUE-1004](#issue-10xx--mise-en-place) | `mise-checksum-missing` | high |
+| [ISSUE-1005](#issue-10xx--mise-en-place) | `mise-provenance-untrusted` | medium |
+| [ISSUE-1006](#issue-10xx--mise-en-place) | `mise-provenance-missing` | medium |
+| [ISSUE-1007](#issue-10xx--mise-en-place) | `mise-platform-not-locked` | low |
+| [ISSUE-1008](#issue-10xx--mise-en-place) | `mise-lockfile-outdated-format` | low |
+| [ISSUE-1009](#issue-10xx--mise-en-place) | `mise-tool-versions-unlocked` | medium |
+| [ISSUE-1010](#issue-10xx--mise-en-place) | `mise-missing` | medium |
+| [ISSUE-1011](#issue-1011-and-issue-1012--mise-versions) | `mise-version-forbidden` | high |
+| [ISSUE-1012](#issue-1011-and-issue-1012--mise-versions) | `mise-version-unreadable` | high |
+| [ISSUE-1013](#issue-1013-to-issue-1016--mise-sources) | `mise-tool-untrusted` | high |
+| [ISSUE-1014](#issue-1013-to-issue-1016--mise-sources) | `mise-registry-untrusted` | high |
+| [ISSUE-1015](#issue-1013-to-issue-1016--mise-sources) | `mise-replacement-untrusted` | high |
+| [ISSUE-1016](#issue-1013-to-issue-1016--mise-sources) | `mise-option-untrusted` | medium |
+| [ISSUE-1018](#issue-10xx--mise-en-place) | `mise-download-not-locked` | high |
+| [ISSUE-1019](#issue-10xx--mise-en-place) | `mise-local-config-committed` | high |
+| [ISSUE-1017](#issue-1017--mise-tasks-missing) | `mise-tasks-missing` | medium |
+
 ### Run / output conventions
 
 - Every finding prints a clickable `↳ at <file>:<line>` — `Ctrl+click`
   in a VS Code terminal opens the exact job.
 - Severity counts drive the **Plumber score** (A–E). Rules tagged
   _(API)_ call the GitHub REST API in process via `go-gh` (never the
-  `gh` binary) and stay silent when no token is available.
+  `gh` binary). A GitHub analyze needs a token; with
+  `PLUMBER_DISABLE_GITHUB_API=1` it runs without the API, and these rules
+  stay silent.
 - To turn a rule off, either disable its `ControlName` in
   `.plumber.yaml` or pass `--skip-controls <control-name>`. The
   mapping lives in [`control/codes.go`](../control/codes.go).
+
+---
+
+## ISSUE-10xx — `mise-en-place`
+
+**Control:** `mise-en-place`, configured by the top-level `mise` block
+
+Many teams use [mise](https://mise.jdx.dev) to pin the tools their CI
+runs (terraform, linters, scanners, runtimes). The workflow then shrinks to
+`mise install`, and what CI installs is decided by `mise.toml` and
+`mise.lock`. This check reads both files from the local checkout, or,
+without one (a remote `--project` run), from the repository at the analyzed
+commit through the GitHub or GitLab API. It never runs mise.
+
+Every committed mise config is checked, in any directory. The walk skips
+`.git`, `node_modules`, `vendor`, hidden directories other than `.config`
+and `.mise`. A mise local config (`*.local.toml`) that git tracks is
+ISSUE-1019; this check does not judge it as a config, but the versions
+and sources checks do, since mise loads it. An untracked one, a
+developer's own, is not read at all. Each config pairs with the
+lockfile next to it (`mise.toml` and `mise.lock`, `mise.<env>.toml` and
+`mise.<env>.lock`, a `conf.d/` fragment and the `mise.lock` of the
+directory holding `conf.d/`). When the root config sets
+`[monorepo] lockfile = true`, subproject configs pair with the root
+lockfiles.
+
+Codes are numbered in sequence across the control. Each one has a
+`subject` in the catalog, so the codes of one check can be filtered
+together.
+
+| Code | Subject | Finding | Severity |
+| :--- | :--- | :--- | :--- |
+| ISSUE-1001 | lockfile | A config declares `[tools]` but its lockfile is not committed | high |
+| ISSUE-1002 | lockfile | A config sets `[settings] lockfile = false` | high |
+| ISSUE-1003 | lockfile | A tool request has no lock entry whose `specifiers` contain it | high |
+| ISSUE-1004 | lockfile | A locked download has a `url` but no `checksum` (`requireChecksums`) | high |
+| ISSUE-1005 | lockfile | A locked download records a `provenance` kind outside `trustedProvenance` | medium |
+| ISSUE-1006 | lockfile | A locked download of a backend in `requireProvenance` has no `provenance` | medium |
+| ISSUE-1007 | lockfile | A tool that locks downloads misses a platform in `requiredPlatforms` | low |
+| ISSUE-1008 | lockfile | `lockfile_version` is below `minimumLockfileVersion` | low |
+| ISSUE-1009 | lockfile | A tool is declared in asdf's `.tool-versions` and in no mise config of the same directory | medium |
+| ISSUE-1010 | presence | `required: true` and the repository has no mise config | medium |
+| ISSUE-1018 | lockfile | A tool is locked with no download data (`requireChecksums`): a binary backend (aqua, github, gitlab, ubi, http) with no platform table, or a platform with neither `url` nor `checksum` | high |
+| ISSUE-1019 | lockfile | A mise local config (`mise.local.toml`, `mise.<env>.local.toml`, `config.local.toml`, `conf.d/*.local.toml`) is committed; [mise says it must not be](https://mise.jdx.dev/glossary.html#mise-local-toml) | high |
+
+ISSUE-1003 fails closed. A request Plumber cannot read statically (a
+`{{ ... }}` template), an unquoted version (`node = 24`, which mise
+itself rejects) and a format 0 lockfile (it records no `specifiers`)
+are reported as not locked, never passed.
+
+A mise file that cannot be read stops the run with an error and no
+report: a config or lockfile that is not valid TOML, a file over 2 MiB,
+or a symlink that points outside the repository, at a device, or
+nowhere. Plumber reads every mise file first, then lists every file that
+failed in one error. A symlink that resolves to a file inside the
+repository is followed, as mise follows it. Files under `exemptPaths` do
+not stop the run, unless a checked config pairs with that lockfile.
+
+`.tool-versions` is read for ISSUE-1009 only, so only when the lockfile
+check runs. An asdf plugin name that mise reads as one of its tools
+(`nodejs` for `node`, `golang` for `go`) counts as that tool.
+Idiomatic version files (`.nvmrc`, `.node-version`, `.python-version`
+and the like), which mise reads only for the tools listed in its
+`idiomatic_version_file_enable_tools` setting, are not read.
+
+`[settings] lockfile = false` applies to every config below it that
+does not set `lockfile` itself, as mise applies it. ISSUE-1002 is raised
+on the config that sets it. A subproject that inherits it is only
+reported itself when that config is under `exemptPaths`. ISSUE-1010 needs `required: true`; a `.tool-versions` file
+alone does not count as a mise config.
+List the tool in `exemptPackages`, or the path in `exemptPaths` (for
+example `examples/**` for fixtures), when the exception is intentional.
+
+```toml
+# ❌ before: mise.toml with no mise.lock committed (ISSUE-1001)
+[tools]
+terraform = "1.9.8"
+```
+
+**Fix.** Set `[settings] lockfile = true`, run `mise lock`, commit
+`mise.lock`, and install with `mise install --locked` in CI.
+
+**Remote runs.** Plumber lists the repository tree once (GitHub: one
+`git/trees?recursive=1` request; GitLab: the recursive tree, 100 entries a
+page), then reads the mise files in batched GraphQL queries of 50 files
+(GitLab asks the sizes first, so a file over 2 MiB is never downloaded).
+A file only a task include or a symlink reaches is read in a later batch,
+up to 4 more. Two cases fall back to one request per file: a GitHub file
+whose GraphQL text is truncated or not byte-exact (read over the contents
+API), and a GitLab instance that does not answer the `blobs` query (older
+than 13.11). An empty repository has no mise file.
+
+**Not evaluated** when the mise files were not read for the run: a
+repository too large to read remotely (a tree GitHub cannot list in full,
+over 100,000 entries or 7 MB, or more than 5,000 files to fetch) leaves
+the control not evaluated and the run degraded, and a checkout reads it
+in full; in platform mode, a policy that turns mise on over a run that did
+not read them. The control never passes on data it did not read. An enabled `mise` block with no check block and no
+`required: true` reports the control as needing configuration.
+
+**Config.** `mise` is a top-level key of `.plumber.yaml`, next to `gitlab`
+and `github`, because it does not depend on the provider. When the block
+is missing or sets `enabled: false`, Plumber reads no mise file and
+reports nothing. `requireChecksums` is on unless set to `false`.
+`trustedProvenance` defaults to every kind mise records (`slsa`,
+`github-attestations`, `cosign`, `minisign`).
+
+```yaml
+version: "2.0"
+gitlab:
+  controls: ...
+github:
+  controls: ...
+mise:
+  enabled: true
+  required: false     # true: a repository with no mise config is ISSUE-1010
+  lockfile:
+    enabled: true
+    requireChecksums: true
+    # requireProvenance: ["aqua:*"]
+    # trustedProvenance: [slsa, github-attestations, cosign, minisign]
+    # requiredPlatforms: [linux-x64, linux-arm64]
+    # minimumLockfileVersion: 1
+  exemptPackages: []
+  exemptPaths: []     # globs: `*` within a directory, `**` across
+```
+
+---
+
+## ISSUE-1011 and ISSUE-1012 — `mise-versions`
+
+**Severity:** `high` • **Control:** `mise-en-place`, configured by the top-level `mise.versions` block
+
+A tool request in a mise config matches a pattern of `forbiddenVersions`
+(globs). The check reads the request as written in the config, where
+people review it. With `latest`, the lockfile still pins a version, but
+the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves
+it with no change in `mise.toml`, so nobody reviews the new version.
+
+| Code | Finding | Severity |
+| :--- | :--- | :--- |
+| ISSUE-1011 | A tool request matches a pattern of `forbiddenVersions` | high |
+| ISSUE-1012 | A tool request cannot be read statically: a `{{ ... }}` template, an empty or unquoted version | high |
+
+The check covers the same configs as the lockfile check, with or without
+a lockfile. It fails closed: a request Plumber cannot read statically
+can't be checked against `forbiddenVersions`, so it is ISSUE-1012, never
+passed. A mise
+config that cannot be parsed stops the run, as for the lockfile check. The
+versions check alone reads no lockfile and no `.tool-versions`, so an
+unreadable one does not stop it.
+`exemptPackages` and `exemptPaths` apply as for the lockfile check.
+
+```toml
+# ❌ before: mise.toml
+[tools]
+terraform = "latest"
+node = "lts"
+
+# ✅ after
+[tools]
+terraform = "1.9.8"
+node = "24.11.1"
+```
+
+**Fix.** Write an exact version, run `mise lock`, and commit both files.
+
+**Config.** The list below is the `plumber:default` one. It does not catch
+a bare major such as `node = "24"`, which mise resolves to the newest
+`24.x` when it locks. It leaves out `ref:*` on purpose: a ref pinned to a
+commit SHA cannot move. Add `"ref:*"` to forbid every git ref, branches
+and tags included.
+
+```yaml
+mise:
+  versions:
+    enabled: true
+    forbiddenVersions: [latest, lts, "lts/*", "lts-*", stable, nightly, beta, "branch:*", "path:*", system, "sub-*", "prefix:*"]
+```
+
+---
+
+## ISSUE-1013 to ISSUE-1016 — `mise-sources`
+
+**Control:** `mise-en-place`, configured by the top-level `mise.sources` block (off unless written)
+
+Where mise fetches a tool from depends on the tool, the URL its lockfile
+records, and any redirect the config sets. This check holds each of them
+to a list kept outside the repository.
+
+| Code | Finding | Severity |
+| :--- | :--- | :--- |
+| ISSUE-1013 | A tool matches no `trustedTools` pattern | high |
+| ISSUE-1014 | A download URL locked in `mise.lock` matches no `trustedRegistries` pattern | high |
+| ISSUE-1015 | A `[settings] url_replacements` target matches no `trustedReplacement` pattern | high |
+| ISSUE-1016 | A trusted tool sets a URL option that matches no `trustedOptions` pattern | medium |
+
+**ISSUE-1013.** `trustedTools` is matched against the tool's full mise
+name. A tool key with a backend (`aqua:jqlang/jq`, `github:org/repo`) is
+its own name. A shorthand (`terraform = "1.9.8"`) is resolved by mise's
+registry, so Plumber takes the `backend` its `mise.lock` entry records.
+A shorthand with no matching lock entry can't be traced to a backend, and
+is never passed. When the lockfile check runs, it reports the missing
+entry (ISSUE-1001 or ISSUE-1003), so ISSUE-1013 stays quiet and the gap
+is reported once. With the lockfile check off, for a config that sets
+`lockfile = false`, or for one whose lockfile is unknown (its root
+config is exempt and unreadable), the tool is ISSUE-1013. A committed
+`*.local.toml` is judged like any other config. `.tool-versions` is not
+judged here: ISSUE-1009 covers it.
+
+**ISSUE-1014.** Each platform entry of `mise.lock` records the `url`
+`mise install --locked` downloads, so a change to `mise.lock` alone can
+point a trusted tool at any host. Every recorded URL of a trusted tool
+must match `trustedRegistries`. Leave the key out and the URLs are not
+checked; `[]` trusts none.
+
+**ISSUE-1015.** mise sends a download to its `url_replacements` target
+first, while `mise.lock` keeps the original URL, so the lockfile alone
+does not show it. A replacement set from the pipeline
+(`MISE_URL_REPLACEMENTS`) is not read yet.
+
+**ISSUE-1016** covers `api_url`, which points the github backend at
+another host and turns off its attestation checks, `url` and
+`platforms.<os-arch>.url`, which download that address instead of a
+release asset, and the pypi/pipx options `registry_url`, `indexes`,
+`pipx_args`, `uvx_args` and the index variables of `install_env`.
+For `pipx_args` and `uvx_args`, every URL in the arguments is judged on
+its own, whatever flag carries it (`--index-url`, `-i`, `--pip-args`,
+...): an argument with no URL, such as `--include-deps`, is not
+reported. The `install_env`
+variables are pip's, uv's (`UV_INDEX`, `UV_DEFAULT_INDEX`,
+`UV_EXTRA_INDEX_URL`, `UV_INDEX_URL`), Go's proxy and checksum database
+ones, and npm's registry, scoped ones included.
+`asset_pattern` is not reported: it picks an asset of the same release.
+Mirror settings such as `go.download_mirror` or `node.mirror_url` are not
+read. The locked URL (ISSUE-1014) covers binary backends only: a go,
+npm, cargo or pip tool locks no URL.
+
+A tool that is not trusted gets ISSUE-1013 alone: its URLs and options
+are not judged.
+
+```toml
+# ❌ before: mise.toml
+[settings.url_replacements]
+"https://releases.hashicorp.com/" = "https://mirror.example.com/"   # ISSUE-1015
+
+[tools]
+"github:someone/tool" = "1.2.3"                                     # ISSUE-1013
+"github:my-org/cli" = { version = "2.0.0", api_url = "https://ghe.example.com/api/v3" }  # ISSUE-1016
+```
+
+**Fix.** Install a trusted tool, drop the replacement or the option, or
+add it to the matching list once you have reviewed it. `exemptPackages`
+and `exemptPaths` apply as for the other mise checks. A mise file that
+cannot be read stops the run.
+
+**Config.** Off in `plumber:default`: write the block to turn it on.
+Patterns are globs, matched case-insensitively.
+
+```yaml
+mise:
+  sources:
+    enabled: true
+    trustedTools: ["core:*", "aqua:*", "github:my-org/*"]
+    trustedRegistries: ["https://github.com/*", "https://nodejs.org/*"]
+    trustedReplacement: []
+    trustedOptions: ["https://ghe.example.com/*"]
+```
+
+---
+
+## ISSUE-1017 — `mise-tasks-missing`
+
+**Severity:** `medium` • **Control:** `mise-en-place`, configured by the top-level `mise.tasks` block (off unless written)
+
+When CI runs `mise run <task>`, the tasks a project declares are the steps
+that actually run. This check makes every mise project declare the tasks
+the organization expects.
+
+A mise project is a directory holding a mise config. Its tasks are the
+ones `mise run` sees there:
+- `[tasks.<name>]` tables of its configs
+- TOML task files and executable files of its task directories
+  (`mise-tasks/`, `.mise-tasks/`, `.mise/tasks/`, `.config/mise/tasks/`,
+  `mise/tasks/`, or the paths in `task_config.includes`)
+- the tasks of every parent directory's configs, which mise makes
+  available in subdirectories
+
+A file in a task directory counts only when it is executable, since mise
+loads nothing else. File task names follow mise: `mise-tasks/db/migrate.sh`
+is `db:migrate`, `mise-tasks/test/_default` is `test`. Include paths can use
+`{{ config_root }}` and globs (`*` within a directory, `**` across).
+Symlinks are followed only when they resolve inside the repository.
+
+What `mise run` sees without `MISE_ENV` is what counts: the tasks and
+includes of a `mise.<env>.toml` are left out, and `[settings]`
+`task.disable_paths` and `task.skip` drop the tasks they name. Task files
+are only read when this check is on; a TOML task file that cannot be
+parsed then stops the run, like any other mise file.
+
+`required` is a list of tasks. Each entry matches a task name or alias,
+globs allowed (`lint:*`). One finding per project that misses any of
+them, listing what it misses.
+
+It fails closed: tasks from a remote include (`git::`, `oci::`, `zip::`), a
+templated include, a path outside the repository, or an include too large
+to read (over 20,000 files) never satisfy the requirement, and the finding
+names those includes.
+
+```text
+ MED   ISSUE-1017  `svc/api/mise.toml` does not declare the required tasks: missing `test` and `scan`
+```
+
+**Fix.** Declare the missing tasks (`[tasks.test]` in `mise.toml`, or an
+executable `mise-tasks/test`), or list the project's path in
+`exemptPaths`.
+
+**Config.** Off in `plumber:default`: write the block to turn it on.
+
+```yaml
+mise:
+  tasks:
+    required: [lint, test, scan]
+```
 
 ---
 
@@ -294,7 +645,9 @@ so they are reported as they would be without any lockfile.
 **Config.** Enabled by default in the generated `.plumber.yaml`.
 `trustedOwners: [actions, github]` exempts first-party GitHub-owned
 actions so the initial signal stays focused on the third-party
-surface. Pair with Dependabot
+surface. Owner and repository match without regard to case, as GitHub
+resolves them: `actions` covers `Actions/checkout`. An entry with a
+path below the repository matches that path exactly. Pair with Dependabot
 (`version-update-strategy: sha-and-version`) to keep pins fresh, or
 set `enabled: false` on projects that are not yet ready to migrate.
 
@@ -477,13 +830,15 @@ surface.
 An action is **trusted** when any of these hold:
 
 - `trustGithubOfficialActions` (default `true`) covers `actions/*` and
-  `github/*`, the first-party owners every workflow already trusts.
+  `github/*`, the first-party owners every workflow already trusts,
+  whatever the case of the owner.
 - `trustSameOrgActions` (default `true`) covers actions whose owner is
   the same org/user as the scanned repository — an org's own actions are
   inside its trust boundary. Owner match is case-insensitive; it abstains
   when the scanned repo's owner is unknown.
 - its `owner/repo` matches an entry in `trustedGithubActions` — either
-  an exact `owner/repo` or an `owner/*` whole-org wildcard.
+  an exact `owner/repo` or an `owner/*` whole-org wildcard, matched
+  case-insensitively.
 - `minimumStars` is set and the action's upstream repository has at
   least that many stars. This catches the rename/re-creation squat
   where a once-trusted name is re-registered with no history. It needs
@@ -1865,6 +2220,79 @@ jobs:
 
 ---
 
+## ISSUE-510 — `tag-unprotected`
+
+**Severity:** `critical` (`high` when no workflow runs on a tag push) • **Control:** `tagMustBeProtected`
+
+Tags are in use but anyone with push access can move, delete or create
+them. Tags are what release workflows run on and what consumers pin to,
+so a moved tag ships code nobody reviewed under a name everyone trusts:
+the tj-actions/changed-files compromise re-pointed existing version tags
+to a malicious commit.
+
+Tags are protected when active tag
+[rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+(the repository's own or inherited from the organization) cover them with
+**Restrict updates**, **Restrict deletions** and, unless
+`requireCreationRestricted: false`, **Restrict creations**. The rules may
+come from different rulesets. A ruleset in `evaluate` mode does not
+count: it reports, it does not block.
+
+What must be covered depends on `namePatterns`:
+
+- **Empty (the default):** all tags. The rulesets must target **All tags**
+  (`~ALL`) and exclude nothing; a ruleset on `v*` or `*` does not count.
+  One finding, `tagPattern: "~ALL"`. This is the recommended setup: one
+  ruleset protects every tag, including the ones nobody thought to list.
+- **A list of patterns:** each pattern on its own, one finding per
+  pattern. A ruleset covers a pattern when it targets the pattern itself
+  (or all tags) and every existing tag the pattern matches.
+
+Nothing is checked until tags are in use: the repository has a tag, or a
+workflow runs on tags (for a configured pattern, an existing tag matches
+it or a workflow triggers on exactly it). Workflow `on.push.tags`
+patterns never add a pattern of their own. The finding is critical when
+a workflow runs on a matching tag push (`on.push.tags`,
+`on.push.tags-ignore`, or `on: release`), high otherwise.
+
+```yaml
+# ❌ before — release workflow on v* tags, no tag ruleset
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: ./publish.sh
+```
+
+**Fix.** Settings > Rules > Rulesets > New tag ruleset: enforcement
+**Active**, target **All tags** (or the configured patterns), enable Restrict creations,
+Restrict updates and Restrict deletions, and add the release automation
+(a GitHub App or the repository admin role) to the bypass list.
+
+**Token.** Listing rulesets and tags needs only **Metadata: read**
+([fine-grained permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-metadata)),
+which every `GITHUB_TOKEN` carries. Without access, or on a GHES version
+without rulesets, the control reports "not evaluated", never a false
+positive.
+
+**Config.**
+
+```yaml
+tagMustBeProtected:
+  enabled: true
+  # Tag name patterns that must be protected, each on its own.
+  # Empty (default): rulesets on All tags (~ALL) must cover every tag.
+  namePatterns: []
+  # Also require tag creation to be restricted
+  requireCreationRestricted: true
+```
+
+---
+
 ## ISSUE-422 — `anonymous-definition`
 
 **Severity:** `low` • **Control:** `workflowsMustHaveExplicitName`
@@ -2315,12 +2743,25 @@ and in `.plumber.yaml`) is declared in
 ### API-backed rules
 
 ISSUE-702 / 703 / 707 / 708 / 709 / 711 / 713 and the ISSUE-714/715/716
-family call the GitHub REST API **in process** via
-`github.com/cli/go-gh`, which reuses the locally stored `gh` token.
+family call the GitHub API **in process** via `github.com/cli/go-gh`,
+which reuses the locally stored `gh` token. The action metadata (archived
+flag, stars, releases, tags, refs, advisories) is read through the GraphQL
+API, many actions per query; on GitHub Enterprise Server the advisories
+and the immutable-release flag are read over REST. On github.com, one
+GraphQL query also reads the scanned repository: its default branch,
+visibility and full name, the branches `branchMustBeProtected` names with
+their protected flag, and the authors of its latest releases. The branch
+listing, protection details, rulesets, environments and Actions runs stay
+on REST, and so does every read of the scanned repository on GitHub
+Enterprise Server. In remote mode (`--project` without a checkout), one
+GraphQL query reads the workflow listing and every workflow file, on
+github.com and GitHub Enterprise Server alike, and one more reads the local
+composite actions the workflows call. A file GitHub does not return in full
+is read over REST.
 Plumber never shells out to the `gh` binary (or any other external
-binary) during analysis — see getplumber/plumber#310. Without
-`gh auth login`, those rules degrade silently (no false positives)
-rather than failing the run.
+binary) during analysis — see getplumber/plumber#310. A GitHub analyze
+needs a token: without one, it stops at startup and says how to set one
+up, since GraphQL has no anonymous access.
 
 Token resolution order: `GH_TOKEN` → `GITHUB_TOKEN` →
 `GH_ENTERPRISE_TOKEN` → the `gh` CLI's per-host token.
@@ -2328,10 +2769,13 @@ Token resolution order: `GH_TOKEN` → `GITHUB_TOKEN` →
 If the action lives in an org behind an IP allow list (which blocks the
 runner's `GITHUB_TOKEN`), set `PLUMBER_METADATA_TOKEN` to a token with
 public-repository read so version resolution still works. Without it
-Plumber falls back to an anonymous read, and if that is rate-limited too
-it skips the check rather than guessing.
+Plumber skips the check and says so, rather than guessing. GraphQL has no
+anonymous access, so there is no anonymous fallback.
 
-Disable them explicitly in sealed CI environments with:
+To analyze a local clone without the GitHub API (sealed CI environments,
+offline runs), switch it off explicitly. The API-backed rules then stay
+silent (no false positives). Remote mode (`--project` without a checkout)
+reads the workflows through the API, so it always needs a token.
 
 ```bash
 export PLUMBER_DISABLE_GITHUB_API=1

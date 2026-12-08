@@ -1,7 +1,26 @@
 command: plumber explain --list
 exit: 0
 stdout: |
+  ISSUE-1001  mise: tools are declared and the lockfile is not committed
+  ISSUE-1002  mise: lockfiles are turned off
+  ISSUE-1003  mise: a tool is not locked
+  ISSUE-1004  mise: a tool is locked without a checksum
+  ISSUE-1005  mise: a tool is locked with an untrusted provenance
+  ISSUE-1006  mise: a tool is locked without a provenance
+  ISSUE-1007  mise: a required platform is not locked
+  ISSUE-1008  mise: the lockfile format is older than the minimum
+  ISSUE-1009  mise: a tool is declared in asdf's .tool-versions
   ISSUE-101   Untrusted image source
+  ISSUE-1010  mise: the repository has no mise config
+  ISSUE-1011  mise: a tool uses a forbidden version
+  ISSUE-1012  mise: a tool version cannot be read statically
+  ISSUE-1013  mise: a tool is not trusted
+  ISSUE-1014  mise: a locked download URL is not a trusted registry
+  ISSUE-1015  mise: a URL replacement is not trusted
+  ISSUE-1016  mise: a tool option sets an untrusted URL
+  ISSUE-1017  mise: a project misses required tasks
+  ISSUE-1018  mise: a tool is locked without a download URL or checksum
+  ISSUE-1019  mise: a local config is committed
   ISSUE-102   Forbidden container image tag
   ISSUE-103   Container image is not pinned by digest
   ISSUE-201   CI/CD settings variable is not protected
@@ -53,6 +72,8 @@ stdout: |
   ISSUE-504   No approval rule covers all protected branches
   ISSUE-505   Branch protection configuration not compliant
   ISSUE-506   MR settings are not compliant
+  ISSUE-507   Project member count is outside its role quota
+  ISSUE-510   Tag pattern not protected
   ISSUE-601   Missing security policy source on project
   ISSUE-701   Third-party action reference is not pinned by commit SHA
   ISSUE-702   Action is hosted in an archived repository

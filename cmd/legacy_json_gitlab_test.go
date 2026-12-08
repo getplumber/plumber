@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/getplumber/plumber/control"
+	"github.com/getplumber/plumber/gitlab"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 	"github.com/getplumber/plumber/internal/ir"
 )
@@ -366,5 +368,176 @@ func TestAuthorizedSourcesJSONBlocks(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestTagProtectionJSONBlock locks the tagMustBeProtected (ISSUE-510)
+// results.json block on both providers. An unrouted control falls through
+// to ("", nil) and its block silently leaves results.json; the metrics
+// must also come from whichever pipeline carries the collection and stay
+// 0 when the provider could not be read.
+func TestTagProtectionJSONBlock(t *testing.T) {
+	entry := control.ControlEntry{DisplayName: "Tag pattern must be protected", ControlName: "tagMustBeProtected"}
+	findings := []opaengine.Finding{{
+		Code: "ISSUE-510",
+		Data: map[string]any{"tagPattern": "v*", "missingProtections": []any{"update", "deletion", "creation"}},
+	}}
+	known := func() *ir.TagProtection {
+		return &ir.TagProtection{
+			Known: true,
+			Rules: []ir.TagProtectionRule{{ID: "1"}, {ID: "2"}},
+			Tags:  []string{"v1", "v2", "v3"},
+		}
+	}
+	cases := map[string]struct {
+		build  func(*control.AnalysisResult, []opaengine.Finding) (string, any)
+		result func(*ir.TagProtection) *control.AnalysisResult
+	}{
+		"gitlab": {
+			build: func(r *control.AnalysisResult, f []opaengine.Finding) (string, any) {
+				return buildLegacyResult(entry, r, nil, f)
+			},
+			result: func(tp *ir.TagProtection) *control.AnalysisResult {
+				return &control.AnalysisResult{CiValid: true, Pipeline: &ir.NormalizedPipeline{TagProtection: tp}}
+			},
+		},
+		"github": {
+			build: func(r *control.AnalysisResult, f []opaengine.Finding) (string, any) {
+				return buildLegacyResultGitHub(entry, r, nil, f)
+			},
+			result: func(tp *ir.TagProtection) *control.AnalysisResult {
+				return &control.AnalysisResult{CiValid: true, GitHubPipeline: &ir.NormalizedPipeline{TagProtection: tp}}
+			},
+		},
+	}
+	for provider, tc := range cases {
+		t.Run(provider, func(t *testing.T) {
+			name, block := tc.build(tc.result(known()), findings)
+			if name != "tagProtectionResult" {
+				t.Fatalf("block name = %q, want tagProtectionResult (dispatch dropped the block)", name)
+			}
+			m, ok := block.(map[string]any)
+			if !ok {
+				t.Fatalf("block is %T, want map[string]any", block)
+			}
+			issues, ok := m["issues"].([]map[string]any)
+			if !ok || len(issues) != 1 || issues[0]["code"] != "ISSUE-510" {
+				t.Fatalf("issues = %v, want the one ISSUE-510 finding", m["issues"])
+			}
+			if issues[0]["tagPattern"] != "v*" {
+				t.Errorf("issue lost tagPattern; got keys %v", issues[0])
+			}
+			metrics := m["metrics"].(map[string]any)
+			if metrics["unprotectedTagPatterns"] != 1 || metrics["tagRules"] != 2 || metrics["tagsChecked"] != 3 {
+				t.Errorf("metrics = %v, want 1 unprotected pattern, 2 rules, 3 tags", metrics)
+			}
+
+			// An unreadable collection reports no counts.
+			_, unknownBlock := tc.build(tc.result(&ir.TagProtection{Known: false, Tags: []string{"v1"}}), findings)
+			um := unknownBlock.(map[string]any)["metrics"].(map[string]any)
+			if um["tagRules"] != 0 || um["tagsChecked"] != 0 {
+				t.Errorf("unknown collection metrics = %v, want tagRules and tagsChecked at 0", um)
+			}
+
+			// A clean run still emits the block: a missing block reads as a
+			// control that never ran.
+			cleanName, cleanBlock := tc.build(tc.result(known()), nil)
+			if cleanName != "tagProtectionResult" || cleanBlock == nil {
+				t.Fatalf("clean run: name=%q block=%v, want tagProtectionResult with a non-nil block", cleanName, cleanBlock)
+			}
+		})
+	}
+}
+
+// TestProjectMemberQuotaJSONBlock is the ISSUE-507 twin of
+// TestMRSettingsJSONBlock: it pins the dispatch route, the legacy block name
+// external consumers parse, and the metrics/issues shape for the member
+// quota control.
+func TestProjectMemberQuotaJSONBlock(t *testing.T) {
+	result := &control.AnalysisResult{
+		MembersData: &gitlab.GitlabMembersAnalysisData{
+			Known:  true,
+			Counts: gitlab.MemberCounts{Owners: 4, Maintainers: 1, Developers: 2, Total: 9},
+		},
+	}
+	entry := control.ControlEntry{
+		DisplayName: "Number of project members must respect a quota",
+		ControlName: "numberOfProjectMembersMustRespectQuota",
+	}
+	findings := []opaengine.Finding{{
+		Code:    "ISSUE-507",
+		Message: "The project has 4 owners, above the quota maximum of 3.",
+		Data: map[string]any{
+			"role":          "owner",
+			"currentCount":  4,
+			"authorizedMax": 3,
+		},
+	}}
+
+	name, block := buildLegacyResult(entry, result, nil, findings)
+	if name != "projectMemberQuotaResult" {
+		t.Fatalf("507 block name = %q, want projectMemberQuotaResult (dispatch dropped the block)", name)
+	}
+	m, ok := block.(map[string]any)
+	if !ok {
+		t.Fatalf("507 block is %T, want map[string]any", block)
+	}
+	issues, ok := m["issues"].([]map[string]any)
+	if !ok || len(issues) != 1 {
+		t.Fatalf("507 issues = %v, want exactly 1 entry", m["issues"])
+	}
+	if issues[0]["code"] != "ISSUE-507" {
+		t.Errorf("507 issue code = %v, want ISSUE-507", issues[0]["code"])
+	}
+	if issues[0]["role"] != "owner" {
+		t.Errorf("507 issue role = %v, want owner", issues[0]["role"])
+	}
+	if fmt.Sprint(issues[0]["currentCount"]) != "4" {
+		t.Errorf("507 issue currentCount = %v, want 4", issues[0]["currentCount"])
+	}
+	if fmt.Sprint(issues[0]["authorizedMax"]) != "3" {
+		t.Errorf("507 issue authorizedMax = %v, want 3", issues[0]["authorizedMax"])
+	}
+	if _, present := issues[0]["authorizedMin"]; present {
+		t.Errorf("507 issue authorizedMin must be absent, got %v", issues[0]["authorizedMin"])
+	}
+	metrics, ok := m["metrics"].(map[string]any)
+	if !ok {
+		t.Fatalf("507 metrics is %T, want map[string]any", m["metrics"])
+	}
+	if metrics["rolesOutOfQuota"] != 1 || metrics["owners"] != 4 || metrics["total"] != 9 {
+		t.Fatalf("507 metrics = %v", metrics)
+	}
+	if metrics["maintainers"] != 1 {
+		t.Errorf("507 metrics maintainers = %v, want 1 (got %v)", metrics["maintainers"], metrics)
+	}
+	if metrics["developers"] != 2 {
+		t.Errorf("507 metrics developers = %v, want 2 (got %v)", metrics["developers"], metrics)
+	}
+
+	// The listing was not read (nil MembersData): the count metrics must be
+	// absent, not zeroed, so a consumer cannot mistake "not evaluated" for a
+	// clean project.
+	unreadableName, unreadableBlock := buildLegacyResult(entry, &control.AnalysisResult{}, nil, nil)
+	if unreadableName != "projectMemberQuotaResult" {
+		t.Fatalf("507 unreadable: name=%q, want projectMemberQuotaResult", unreadableName)
+	}
+	um, ok := unreadableBlock.(map[string]any)
+	if !ok {
+		t.Fatalf("507 unreadable block is %T, want map[string]any", unreadableBlock)
+	}
+	umetrics := um["metrics"].(map[string]any)
+	if _, present := umetrics["owners"]; present {
+		t.Errorf("507 unreadable metrics must omit counts, got %v", umetrics)
+	}
+	// rolesOutOfQuota: 0 would read as a clean project when the listing was
+	// never read (a 403, the page cap), so it is omitted with the counts.
+	if _, present := umetrics["rolesOutOfQuota"]; present {
+		t.Errorf("507 unreadable metrics must omit rolesOutOfQuota, got %v", umetrics)
+	}
+	notKnown := &control.AnalysisResult{MembersData: &gitlab.GitlabMembersAnalysisData{Known: false}}
+	_, nkBlock := buildLegacyResult(entry, notKnown, nil, nil)
+	if _, present := nkBlock.(map[string]any)["metrics"].(map[string]any)["rolesOutOfQuota"]; present {
+		t.Errorf("507 with Known=false must omit rolesOutOfQuota")
 	}
 }

@@ -78,6 +78,18 @@ var controlFieldDocs = map[string]FieldDoc{
 	"branchMustBeProtected.minPushAccessLevel": {
 		Description: "Minimum access level required to push (0 = No one, 30 = Developer, 40 = Maintainer).",
 	},
+	"tagMustBeProtected.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
+	"tagMustBeProtected.namePatterns": {
+		Description: "List of tag name patterns that must be protected; supports wildcards. Empty or unset (the default): rules on all tags (a GitHub ruleset on ~ALL, a GitLab protected tag `*`) with no exclusion must protect every tag. Otherwise each pattern is checked on its own, once an existing tag matches it or a workflow triggers on it. Workflow tag triggers never add a pattern.",
+		Default:     "[]",
+	},
+	"tagMustBeProtected.requireCreationRestricted": {
+		Description: "When true, tag creation must also be restricted, on top of tag updates and deletions being blocked.",
+		Default:     "true",
+		Toggle:      true,
+	},
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
@@ -128,6 +140,39 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.resolveOutdatedDiffDiscussions":  {},
 	"mergeRequestSettingsMustBeCompliant.printingMergeRequestLinkEnabled": {},
 	"mergeRequestSettingsMustBeCompliant.removeSourceBranchAfterMerge":    {},
+	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed": {
+		Description: "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked.",
+	},
+	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved": {
+		Description: "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked.",
+	},
+	"numberOfProjectMembersMustRespectQuota.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
+	"numberOfProjectMembersMustRespectQuota.ownerMin": {
+		Description: "Fewest members with the Owner role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.ownerMax": {
+		Description: "Most members with the Owner role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.maintainerMin": {
+		Description: "Fewest members with the Maintainer role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.maintainerMax": {
+		Description: "Most members with the Maintainer role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.developerMin": {
+		Description: "Fewest members with the Developer role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.developerMax": {
+		Description: "Most members with the Developer role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.totalMin": {
+		Description: "Fewest members at any role the project must have, access-token bots excluded. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.totalMax": {
+		Description: "Most members at any role the project may have, access-token bots excluded. Unset asserts nothing.",
+	},
 	"projectMustHaveSecurityPolicySource.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
@@ -241,7 +286,7 @@ var controlFieldDocs = map[string]FieldDoc{
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
 	"actionsMustBePinnedByCommitSha.trustedOwners": {
-		Description: "List of action-owner prefixes exempt from the pin-by-SHA requirement; only owners already inside the workflow's trust boundary should be listed.",
+		Description: "List of action-owner prefixes exempt from the pin-by-SHA requirement, the owner and repository matched case-insensitively; only owners already inside the workflow's trust boundary should be listed.",
 	},
 	"componentMustComeFromAuthorizedSources.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
@@ -293,7 +338,7 @@ var controlFieldDocs = map[string]FieldDoc{
 		Default:     "0",
 	},
 	"githubActionMustComeFromAuthorizedSources.trustedGithubActions": {
-		Description: "Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard.",
+		Description: "Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively.",
 	},
 	"githubActionMustComeFromAuthorizedSources.includePlumberDefaults": {
 		Description: "In overlay mode, unions Plumber's curated default trusted list with trustedGithubActions; set false to trust only the listed entries; ignored in legacy mode.",
