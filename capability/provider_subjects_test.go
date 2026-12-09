@@ -112,10 +112,10 @@ func TestGithubExpressionRefs(t *testing.T) {
 		},
 		"conditions and registry passwords": {
 			job: ir.Job{
-				If:        "${{ secrets.ENABLED != '' }}",
-				ScriptIfs: []string{"", "${{ vars.RUN }}"},
-				Image:     &ir.Image{Name: "private/app", CredentialsPassword: "${{ secrets.REG_PW }}"},
-				Services:  []ir.Image{{Name: "db", CredentialsPassword: "${{ secrets.DB_REG_PW }}"}},
+				If:               "${{ secrets.ENABLED != '' }}",
+				ScriptIfs:        []string{"", "${{ vars.RUN }}"},
+				Image:            &ir.Image{Name: "private/app", CredentialsPassword: "${{ secrets.REG_PW }}"},
+				ServicePasswords: []string{"${{ secrets.DB_REG_PW }}"},
 			},
 			want: []string{"secrets.enabled", "vars.run", "secrets.reg_pw", "secrets.db_reg_pw"},
 		},

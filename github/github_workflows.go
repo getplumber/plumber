@@ -1137,6 +1137,7 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 		job.Variables = env
 	}
 	job.EnvValues = envValues(wfCtx.env, section)
+	job.ServicePasswords = servicePasswords(section)
 	if uses := extractGitHubUses(section["steps"]); len(uses) > 0 {
 		annotateUses(uses, wfCtx.usesLines[jobName], wfCtx.usesComments)
 		job.Uses = uses
@@ -1756,6 +1757,27 @@ func normalizeGitHubPermissions(v any) any {
 // `${{ secrets.X }}` templates, which stay as strings) is forwarded on
 // the IR so policies can distinguish a hard-coded literal from a
 // secret reference.
+// servicePasswords lists the `credentials.password` of each of the job's
+// `services:` that sets one, services sorted by name.
+func servicePasswords(section map[string]any) []string {
+	services, ok := ghCastStringMap(section["services"])
+	if !ok {
+		return nil
+	}
+	names := make([]string, 0, len(services))
+	for name := range services {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var out []string
+	for _, name := range names {
+		if svc, ok := parseGitHubContainer(services[name]); ok && svc.CredentialsPassword != "" {
+			out = append(out, svc.CredentialsPassword)
+		}
+	}
+	return out
+}
+
 func parseGitHubContainer(v any) (ir.Image, bool) {
 	switch c := v.(type) {
 	case string:

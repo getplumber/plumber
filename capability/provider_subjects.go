@@ -88,8 +88,8 @@ func githubPermissions(p any) []string {
 // whole context is read (`toJSON(secrets)`, `secrets[matrix.name]`), in order, each once.
 // The texts read are its scripts, every env value of the workflow, the job, its container,
 // its services and its steps (EnvValues, before a later block overwrites a name), its
-// conditions, its step inputs, its container registry password, and the inputs and secrets
-// it hands a reusable workflow. `secrets: inherit` hands every secret over, so it reads as the bare `secrets`.
+// conditions, its step inputs, its container and service registry passwords, and the inputs
+// and secrets it hands a reusable workflow. `secrets: inherit` hands every secret over, so it reads as the bare `secrets`.
 // `secrets.GITHUB_TOKEN` is not a subject: it is the automatic token every job holds
 // whatever its YAML says, so it never tells what a job does. Each reference is lowercased:
 // GitHub reads context and property names ignoring case (`SECRETS.X` is `secrets.x`), and
@@ -130,8 +130,8 @@ func githubExpressionRefs(j ir.Job) []string {
 	if j.Image != nil {
 		scan(j.Image.CredentialsPassword)
 	}
-	for _, svc := range j.Services {
-		scan(svc.CredentialsPassword)
+	for _, pw := range j.ServicePasswords {
+		scan(pw)
 	}
 	for _, a := range j.Uses {
 		scan(a.If)

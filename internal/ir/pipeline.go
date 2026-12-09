@@ -406,6 +406,12 @@ type Job struct {
 	// another step reuses is still seen. A collector-side record, never
 	// part of the rules' input.
 	EnvValues []string `json:"-"`
+	// ServicePasswords are the `credentials.password` values of a GitHub
+	// job's `services:`, services sorted by name: the github_expressions
+	// capability recognizer reads them. The GitHub collector does not
+	// read services into Services, so they are kept here. A
+	// collector-side record, never part of the rules' input.
+	ServicePasswords []string `json:"-"`
 	Scripts   []string `json:"scripts,omitempty"`
 	// ScriptBlocks names the source block ("before_script", "script",
 	// "after_script") for each entry of Scripts, in the same order.
@@ -941,8 +947,8 @@ type MutableRemoteExec struct {
 
 // Image references a container image (job image, service, step base).
 // CredentialsPassword carries the literal value of the image's
-// `credentials.password` field (GitHub Actions `jobs.*.container`; the
-// GitHub collector does not read `services.*` into Services). It is the raw YAML string — `${{ secrets.X }}`
+// `credentials.password` field (GitHub Actions `jobs.*.container`; a
+// service's goes to Job.ServicePasswords). It is the raw YAML string — `${{ secrets.X }}`
 // expressions come through as the template itself, so policies can
 // distinguish a secret reference from a hard-coded literal.
 type Image struct {
