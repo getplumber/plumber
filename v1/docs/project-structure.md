@@ -43,8 +43,8 @@ What Plumber takes:
   consumer and puts everything in `internal/`.
 - Import rules checked by a tool, as kubernetes does with `import-boss`: here, `depguard` in
   `v1/.golangci.yml`.
-- golangci-lint's configuration: viper, hand-written structs, a checked-in JSON Schema and a
-  validator (see [Configuration](#configuration)).
+- golangci-lint's configuration: viper and hand-written structs, without its JSON Schema (see
+  [Configuration](#configuration)).
 - The providers' GraphQL APIs, batched, to read only the files a run needs (see
   [Repository access](#repository-access)). None of the projects above needs this; it comes from
   what Plumber analyzes.
@@ -226,7 +226,12 @@ the first `pkg/` package. The `v1/` directory stays in the import paths after th
 ## Configuration
 
 The model of `.plumber.yaml` is the Go types of `pkg/config`, written by hand, with a doc comment
-on every field. There is no JSON Schema: the CLI, the platform and the docs read these types.
+on every field. The CLI, the platform and the docs read these types.
+
+Decision of 2026-12-09 ([monorepo#794](https://github.com/getplumber/monorepo/issues/794)): there is
+no JSON Schema of the file. The first design had one, with a validation stage before viper and a
+parity test against the Go types. All three were removed, so the types are the only model. Editors
+get no schema for the file, and allowed values are checked in Go where a check exists.
 
 Every key of the file is snake_case, and its `version` is `3.0`. A control sits at its path in its
 provider's section, `github.container.image_must_not_use_forbidden_tags`: the name the CLI, the
