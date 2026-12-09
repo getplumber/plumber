@@ -64,11 +64,11 @@ skills reads the file and applies it.
 4. Until v1 ships, a maintainer merges `main` into `release/v1` by hand, through a PR:
    `git switch -c sync/main-into-release-v1 origin/release/v1 && git merge origin/main`, then `gh pr create --base release/v1`.
    `.github/workflows/v1.yml` runs the suite on that PR. A red result means a command, flag, output
-   format or control changed on `main`: add or refresh the rows before merging. A change of
-   `defaultConfig/.plumber.yaml` turns the test of `docs/default-config-diff.md` red: copy the change
-   into the Go default of `v1/pkg/config` (the `default<Topic>` function of the control's topic file,
-   the file of the mise check, or `default.go`), or add a note, then run
-   `make -C v1 default-config-diff`. On a conflict in a
+   format or control changed on `main`: add or refresh the rows before merging. No test covers
+   `defaultConfig/.plumber.yaml`, so look at its diff in every sync. Copy a change into the Go default
+   of `v1/pkg/config` (the `default<Topic>` function of the control's topic file, the file of the mise
+   check, or `default.go`), and regenerate `docs/default-config-diff.md` (see "Comparison with the
+   old CLI"). On a conflict in a
    workflow's `pull_request` trigger, keep release/v1's `branches: [main]`. Once v1 ships, the
    sync stops and goes the other way: `main` holds the released code, and a maintainer releases by
    merging `release/v1` into `main`.
@@ -115,8 +115,6 @@ From the repository root (`v1/Makefile`):
 make -C v1 test-integration     # test/v0/local and test/v1/local. Offline, no token. Run before every push.
 make -C v1 test-integration-v0  # test/v0/local only (the old CLI).
 make -C v1 test-integration-v1  # test/v1/local only (the rewrite).
-make -C v1 golden-diff          # regenerates docs/golden-local-diff.md and docs/golden-e2e-diff.md after a golden change.
-make -C v1 default-config-diff  # regenerates docs/default-config-diff.md after a change of either default config.
 make -C v1 test-e2e-github      # TestGitHub* of test/v0/e2e and test/v1/e2e. Needs GITHUB_TOKEN (or GH_TOKEN) exported, see "e2e rows".
 make -C v1 test-e2e-gitlab      # TestGitLab* of both e2e suites. Needs GITLAB_TOKEN exported, see "e2e rows".
 make -C v1 test-e2e             # both e2e suites, both tokens.
@@ -139,8 +137,7 @@ runs them.
 ```
 v1/
   AGENTS.md, CLAUDE.md, README.md
-  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint,
-                                 golden-diff, default-config-diff
+  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint
   .gitignore                     re-includes cmd/plumber/, which the root .gitignore's `plumber` matches
   .golangci.yml                  golangci-lint v2 config for v1/ (`cli` and `e2e` build tags, depguard)
   cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
@@ -170,11 +167,6 @@ v1/
                                  controls.go maps from pkg/config/gitlab; model/ holds the typed CI config
   internal/provider/snapshot/    the files a provider fetched at one commit
   internal/provider/yamldoc/     YAML node helpers of the models: aliases, merge keys, nulls, problems
-  internal/tools/goldendiff/     writes docs/golden-local-diff.md and docs/golden-e2e-diff.md; notes.go says why each v1
-                                 golden differs. Deleted at the switch (step 15 of docs/project-structure.md), with test/v0
-  internal/tools/defaultdiff/    writes docs/default-config-diff.md; names.go maps v0's control keys to v1's paths, notes.go
-                                 says why each entry differs. Deleted at the switch
-  internal/tools/textdiff/       what both tools share: the line diff, Classify and CheckNotes
   docs/
     analyze-flow.md              sequence diagrams of the rewritten analyze
     drafts/
@@ -234,14 +226,20 @@ v1/
   golden names it has in `test/v0/local`, so the two compare file by file. `test/v0` keeps its
   rows until the switch, and a sync from `main` refreshes its goldens.
 - Add its golden file, `testdata/golden/<Test>/<name>.yaml` in the same package.
-- After changing a golden of any suite, run `make -C v1 golden-diff` and commit
-  `docs/golden-local-diff.md` and `docs/golden-e2e-diff.md`. A v1 golden that differs from v0, or has
-  no v0 namesake, needs a note in `internal/tools/goldendiff/notes.go` saying why: `notes()` for
-  the local suite, `e2eNotes()` for the e2e one. The unit tests fail when a document is out of
-  date or a note is missing.
+- When a golden of any suite changes, the golden documents are out of date (next section). Say in the
+  PR why each v1 golden that differs from v0, or has no v0 namesake, does.
 - When you remove a row, delete its golden file: nothing else reports it.
 - An ISSUE code that a provider must raise is an e2e row (next section). Inputs that need a
   platform or CI OIDC have no row yet.
+
+## Comparison with the old CLI
+
+Three generated documents compare v1 with the old CLI, with a note on each difference:
+`docs/golden-local-diff.md` and `docs/golden-e2e-diff.md` for the golden files, and
+`docs/default-config-diff.md` for the default configuration. A maintainer regenerates them with a tool
+that isn't in this repository, and commits the result. No test checks that they are up to date. Don't
+edit them by hand: say in the PR why the golden or the default changed, and the maintainer writes
+the note from that.
 
 ## e2e rows
 
@@ -272,7 +270,7 @@ Both providers have the same shape, in `test/v0/e2e` and `test/v1/e2e`:
 - A control rewritten under `v1/` gets its rows in `test/v1/e2e`, with the test, row and golden
   names they have in `test/v0/e2e`. A row passes only the flags the rewrite has so far (no
   `--config` before step 7), and its golden differs from v0's: the rewrite's report holds only the
-  findings. Each difference has a note in `e2eNotes()`, shown in `docs/golden-e2e-diff.md`. The
+  findings. `docs/golden-e2e-diff.md` has a note on each difference. The
   rewrite reads the fixture in about one GraphQL query per row on GitHub and three REST calls on
   GitLab, so its rows need read access and nothing more.
 - Rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab) also read the fixture projects'

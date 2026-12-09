@@ -240,8 +240,8 @@ The built-in default is written in Go: `config.Default()` puts together `github.
 the defaults of its controls next to their types, and each file of `mise/` the default of its
 check. There is no default YAML file. Until the switch,
 [default-config-diff.md](default-config-diff.md) compares it with the old CLI's
-`defaultConfig/.plumber.yaml`, after the renames, with a note on each difference. A sync from
-`main` that changes the old default turns its test red.
+`defaultConfig/.plumber.yaml`, after the renames, with a note on each difference. A
+maintainer regenerates it after a sync from `main` that changes the old default.
 
 Loading happens in two stages:
 
@@ -580,8 +580,8 @@ The steps:
 15. Switch: the release build and the integrations (`action.yml`, `templates/plumber.yml`,
     `Dockerfile`) use `v1/cmd/plumber`, releases attach the docs bundle, the suite drops the old
     binary, and the old packages are deleted. The comparison with the old CLI goes with them:
-    `test/v0`, `internal/tools/goldendiff`, `docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and
-    the `golden-diff` target of the Makefile. The Action and the component default to
+    `test/v0`, `docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and
+    `docs/default-config-diff.md`. The Action and the component default to
     `--resolve-depth=max` and `--sanity`, so their users keep what today's CLI checks. `go.mod`
     moves to the latest Go release in its `go` directive and drops its `toolchain` line. This step
     changes paths outside `v1/`, so it needs its own decision on rule 2 of
