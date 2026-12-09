@@ -3,6 +3,7 @@ package control
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -34,14 +35,16 @@ type runnerVerdict struct {
 }
 
 // ghExpressionSpan is one `${{ ... }}` expression of a GitHub label.
-var ghExpressionSpan = regexp.MustCompile(`\$\{\{.*?\}\}`)
+// (?s): an expression may run over several lines (`runs-on: |-` block).
+var ghExpressionSpan = regexp.MustCompile(`(?s)\$\{\{.*?\}\}`)
 
-// glVariableSpan is one `$VAR` or `${VAR}` reference of a GitLab tag.
-var glVariableSpan = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*`)
+// glVariableSpan is one `$VAR`, `${VAR}` or `%VAR%` reference of a GitLab tag, the three
+// forms GitLab expands.
+var glVariableSpan = regexp.MustCompile(`\$\{[A-Za-z_][A-Za-z0-9_]*\}|\$[A-Za-z_][A-Za-z0-9_]*|%[A-Za-z_][A-Za-z0-9_]*%`)
 
 // expressionWhitespace is the whitespace inside `${{ }}`, normalized away so
 // `${{github.run_id}}` and `${{ github.run_id }}` are one label.
-var expressionWhitespace = regexp.MustCompile(`\$\{\{\s*(.*?)\s*\}\}`)
+var expressionWhitespace = regexp.MustCompile(`(?s)\$\{\{\s*(.*?)\s*\}\}`)
 
 // normalizeExpressions rewrites every `${{ }}` of s as `${{ <body> }}`, its body's runs of
 // whitespace collapsed to one space.
@@ -139,7 +142,16 @@ type label struct {
 	// digits: the label holds exactly one expression, and it is a run counter
 	// (numericContexts) whose value is only ever digits.
 	digits bool
+	// probes: for an expression label, its match text with every expression replaced by
+	// an empty value and by a value no pattern literal holds. A pattern without an
+	// expression matches the label only when it matches every probe, so it never matches
+	// on the expression's own text (`*corp*` and `${{ vars.CORP_RUNNER }}`).
+	probes []string
+	span   *regexp.Regexp
 }
+
+// expressionProbes are the values matches puts in place of a label's expressions.
+var expressionProbes = []string{"", "\x00\x00"}
 
 // numericContexts are the expressions whose value is always a run of digits: a label built
 // from one (`runs-on=${{ github.run_id }}`) can never take a value a pattern needs letters
@@ -157,20 +169,34 @@ func newLabel(text string, span *regexp.Regexp, fold bool) label {
 	if fold {
 		match = strings.ToLower(text)
 	}
-	l := label{text: text, match: match, prefix: match, suffix: match}
+	l := label{text: text, match: match, prefix: match, suffix: match, span: span}
 	if locs := span.FindAllStringIndex(match, -1); len(locs) > 0 {
 		l.expression = true
 		l.prefix = match[:locs[0][0]]
 		l.suffix = match[locs[len(locs)-1][1]:]
 		l.digits = len(locs) == 1 && numericContexts[match[locs[0][0]:locs[0][1]]]
+		for _, v := range expressionProbes {
+			l.probes = append(l.probes, span.ReplaceAllLiteralString(match, v))
+		}
 	}
 	return l
 }
 
-// matches reports whether g matches the label as written (an expression label is matched
-// on its text: `runs-on=*` matches `runs-on=${{ github.run_id }}`).
+// matches reports whether g matches the label whatever its expressions are worth: a plain
+// label is matched on its text, an expression label on every probe (`runs-on=*` matches
+// `runs-on=${{ github.run_id }}`, `*corp*` does not match `${{ vars.CORP_RUNNER }}`). A
+// pattern holding an expression is matched on the text as written, the only way to name
+// that expression (a GitLab pattern holding a `$VAR` likewise).
 func (l label) matches(g runnerGlob) bool {
-	return g.glob.Match(l.match)
+	if !l.expression || l.span.MatchString(g.source) {
+		return g.glob.Match(l.match)
+	}
+	for _, p := range l.probes {
+		if !g.glob.Match(p) {
+			return false
+		}
+	}
+	return true
 }
 
 // couldMatch reports whether some value of the label's expressions could make g match it:
@@ -250,8 +276,21 @@ func compatibleSuffix(a, b string) bool { return strings.HasSuffix(a, b) || stri
 // runnerAsk is the runner one job (or one matrix combination of it) asks for.
 type runnerAsk struct {
 	labels []label
-	group  *label
-	matrix map[string]string
+	// written: each single runs-on string the labels were split from (`team=a/pool=b`),
+	// which GitHub reads as one label: an authorized or forbidden pattern may match it
+	// whole as well as a segment.
+	written []label
+	group   *label
+	matrix  map[string]string
+}
+
+// namedLabels are the labels a pattern is matched against: each label, then each string
+// as written.
+func (a runnerAsk) namedLabels() []label {
+	if len(a.written) == 0 {
+		return a.labels
+	}
+	return append(append([]label(nil), a.labels...), a.written...)
 }
 
 // hostedGlobs are the labels of the runners GitHub and GitLab.com operate.
@@ -276,7 +315,7 @@ type runnerJudge struct {
 func (j runnerJudge) verdict(a runnerAsk) (status, reason string) {
 	var unknown string
 	for _, f := range j.rule.forbidden {
-		for _, l := range a.labels {
+		for _, l := range a.namedLabels() {
 			if l.matches(f) {
 				return runnerUnauthorized, fmt.Sprintf("and `%s` is a forbidden label", l.text)
 			}
@@ -394,7 +433,7 @@ func (j runnerJudge) satisfies(e runnerEntry, a runnerAsk) int {
 	}
 	for _, g := range e.labels {
 		best := unsatisfied
-		for _, l := range a.labels {
+		for _, l := range a.namedLabels() {
 			if l.matches(g) {
 				best = satisfied
 				break
@@ -412,10 +451,15 @@ func (j runnerJudge) satisfies(e runnerEntry, a runnerAsk) int {
 }
 
 // runnerAsks returns the runners a job asks for: one per matrix combination when its
-// runs-on (GitHub) or tags (GitLab parallel:matrix) read matrix values, else one. ok is false for a job that runs on no runner of
-// its own (a GitHub job calling a reusable workflow: the called jobs are judged).
+// runs-on (GitHub) or tags (GitLab parallel:matrix) read matrix values, else one. ok is
+// false for a job that runs on no runner of its own: a GitHub job calling a reusable
+// workflow (the called jobs are judged) or a GitLab trigger job (it starts a downstream
+// pipeline, whose jobs are judged where that pipeline is scanned).
 func runnerAsks(job ir.Job, provider string) (asks []runnerAsk, ok bool) {
 	if provider == configuration.ProviderGitLab {
+		if slices.Contains(job.Keywords, "trigger") {
+			return nil, false
+		}
 		if len(job.RunnerMatrix) > 0 {
 			for _, c := range job.RunnerMatrix {
 				a := runnerAsk{matrix: c.Matrix}
@@ -449,8 +493,13 @@ func runnerAsks(job ir.Job, provider string) (asks []runnerAsk, ok bool) {
 
 func githubAsk(labels []ir.RunnerLabel, group string, matrix map[string]string) runnerAsk {
 	a := runnerAsk{matrix: matrix}
+	written := map[string]bool{}
 	for _, l := range labels {
 		a.labels = append(a.labels, newLabel(l.Label, ghExpressionSpan, true))
+		if l.Written != "" && !written[l.Written] {
+			written[l.Written] = true
+			a.written = append(a.written, newLabel(l.Written, ghExpressionSpan, true))
+		}
 	}
 	if group != "" {
 		g := newLabel(group, ghExpressionSpan, true)

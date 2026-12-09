@@ -564,11 +564,15 @@ are literal.
   entry, asks for a forbidden label, or is one GitHub or GitLab.com
   operates.
 - **ISSUE-512** (`runner-unknowable`): an expression decides the answer. A
-  label holding an expression is matched on its text as written, so
-  `runs-on=*` covers `runs-on=${{ github.run_id }}`, and such a label never
-  turns into `ubuntu-latest`. The finding only fires when no entry is
-  satisfied without guessing an expression's value, or an expression could
-  hold a forbidden or hosted label.
+  pattern matches a label holding an expression only when it matches
+  whatever the expression is worth, never on the expression's own text:
+  `runs-on=*` covers `runs-on=${{ github.run_id }}`, `*corp*` does not
+  cover `${{ vars.CORP_RUNNER }}`. A pattern that holds the expression
+  itself (`runs-on=${{ github.run_id }}`, a GitLab `$RUNNER`) matches it
+  as written. A label like `runs-on=${{ github.run_id }}` never turns into
+  `ubuntu-latest`. The finding only fires when no entry is satisfied
+  without guessing an expression's value, or an expression could hold a
+  forbidden or hosted label.
 
 One finding per job, and per matrix combination when the runner comes from
 `${{ matrix.* }}` (the matrix is expanded). A capability named in
@@ -580,7 +584,9 @@ maintainer can register a runner with any tag, a repository admin a
 self-hosted runner with any label); a runner `group` is stronger.
 
 On GitLab the runner is the job's `tags:`, its own or inherited from
-`default:`. A tag reading a `parallel:matrix` variable (`tags: [$RUNNER]`) is judged once per runner the matrix asks for. On gitlab.com a job that names no tag can be picked up by
+`default:`. A tag holding a variable (`$VAR`, `${VAR}` or `%VAR%`) is an
+expression; one reading a `parallel:matrix` variable (`tags: [$RUNNER]`) is judged once per runner the matrix asks for. A trigger job runs on no
+runner and is not judged. On gitlab.com a job that names no tag can be picked up by
 GitLab's hosted runners, and so can one whose tags are all `saas-*`; on a
 self-managed instance the hosted rule never fires. CI/CD variables from
 the project settings reach every job without any keyword in the YAML, so

@@ -950,9 +950,10 @@ func ReEvaluateForConfig(
 	scopedResult.Findings = found
 	scopedResult.NotEvaluable = nil
 	for k, v := range result.NotEvaluable {
-		// The merge-gate gap is decided per policy below, from its own
-		// expectations: the run's mark came from the local configuration.
-		if v == ReasonSnapshotLacksMergeGates {
+		// The merge-gate gap and an appliesTo naming an undeclared
+		// capability are decided per policy below, from its own config:
+		// the run's mark came from the local configuration.
+		if v == ReasonSnapshotLacksMergeGates || v == ReasonCapabilityUndeclared {
 			continue
 		}
 		scopedResult.MarkNotEvaluable(k, v)

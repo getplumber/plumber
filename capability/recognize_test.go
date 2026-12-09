@@ -656,7 +656,8 @@ func TestRecognize_NilAndEmpty(t *testing.T) {
 // The secrets_access built-in (plumber#680) on a GitHub pipeline: a secret-fetching action
 // (nested ones included), the OIDC token permission of the job's own block and a secret
 // expression each reveal it; GITHUB_TOKEN alone does not, nor does the OIDC permission a
-// workflow-level block grants every job. The GitHub subjects are read on a GitHub pipeline only.
+// workflow-level block grants every job. Context names ignore case (`SECRETS.X`), and a `}}`
+// inside a string literal does not end the expression. The GitHub subjects are read on a GitHub pipeline only.
 func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
 		{Name: "vault", Uses: []ir.Action{{Uses: "hashicorp/vault-action@v3", With: map[string]any{"url": "${{ vars.VAULT_ADDR }}"}}}},
@@ -664,16 +665,20 @@ func TestRecognize_SecretsAccess_GitHub(t *testing.T) {
 		{Name: "oidc", Permissions: map[string]string{"id-token": "write"}},
 		{Name: "inherited-oidc", Permissions: map[string]string{"id-token": "write"}, PermissionsInherited: true},
 		{Name: "expr", Variables: map[string]string{"TOKEN": "${{ secrets.DEPLOY_TOKEN }}"}},
+		{Name: "expr-upper", Variables: map[string]string{"TOKEN": "${{ SECRETS.DEPLOY_TOKEN }}"}},
+		{Name: "expr-braces", Scripts: []string{`echo "${{ format('{{0}}', secrets.DEPLOY_KEY) }}"`}},
 		{Name: "cli", Scripts: []string{"vault kv get -field=token ci/app"}},
 		{Name: "token-only", Variables: map[string]string{"GH_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}},
 		{Name: "build", Uses: []ir.Action{{Uses: "actions/checkout@v4"}}, Permissions: map[string]string{"contents": "read"}},
 	}}
 	assertMatchesByJob(t, recognizeFresh(pipe, "", builtin(t)), map[string]Match{
-		"vault":  {"secrets_access", "vault", "vault", EvidenceGithubActions},
-		"nested": {"secrets_access", "nested", "azure-key-vault", EvidenceGithubActions},
-		"oidc":   {"secrets_access", "oidc", "oidc", EvidenceGithubPermissions},
-		"expr":   {"secrets_access", "expr", "github-secrets", EvidenceGithubExpressions},
-		"cli":    {"secrets_access", "cli", "vault", EvidenceCommands},
+		"vault":       {"secrets_access", "vault", "vault", EvidenceGithubActions},
+		"nested":      {"secrets_access", "nested", "azure-key-vault", EvidenceGithubActions},
+		"oidc":        {"secrets_access", "oidc", "oidc", EvidenceGithubPermissions},
+		"expr":        {"secrets_access", "expr", "github-secrets", EvidenceGithubExpressions},
+		"expr-upper":  {"secrets_access", "expr-upper", "github-secrets", EvidenceGithubExpressions},
+		"expr-braces": {"secrets_access", "expr-braces", "github-secrets", EvidenceGithubExpressions},
+		"cli":         {"secrets_access", "cli", "vault", EvidenceCommands},
 	})
 
 	pipe.Provider = ir.ProviderGitLab
@@ -694,8 +699,20 @@ func TestRecognize_GithubActionsPatternIgnoresCase(t *testing.T) {
 	})
 }
 
-// The secrets_access built-in on a GitLab pipeline: the secrets: and id_tokens: keywords,
-// the job's own or inherited from default: (the collector lists both in Keywords).
+// A github_expressions pattern written with capitals matches the lowercased subject: GitHub
+// reads context and property names ignoring case.
+func TestRecognize_GithubExpressionsPatternIgnoresCase(t *testing.T) {
+	decls := compiled(t, "secrets_access", capdecl.Recognizer{Tool: "deploy-key", GithubExpressions: []string{"secrets.DEPLOY_KEY"}})
+	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{
+		{Name: "deploy", Scripts: []string{"echo ${{ Secrets.deploy_key }}"}},
+	}}
+	assertMatchesByJob(t, recognizeFresh(pipe, "", decls), map[string]Match{
+		"deploy": {"secrets_access", "deploy", "deploy-key", EvidenceGithubExpressions},
+	})
+}
+
+// The secrets_access built-in on a GitLab pipeline: the secrets: and id_tokens: keywords of
+// the job's own block (the collector leaves out the ones inherited from default:).
 func TestRecognize_SecretsAccess_GitLab(t *testing.T) {
 	pipe := &ir.NormalizedPipeline{Provider: ir.ProviderGitLab, Jobs: []ir.Job{
 		{Name: "secrets", Keywords: []string{"script", "secrets"}},

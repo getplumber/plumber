@@ -36,6 +36,15 @@ func TestRunnerMatrix(t *testing.T) {
 				}},
 			},
 		},
+		"percent form": {
+			tags:     []string{"%RUNNER%", "%OTHER%"},
+			parallel: "matrix:\n  - RUNNER: corp-a\n",
+			want: []ir.RunnerCombination{
+				{Matrix: map[string]string{"RUNNER": "corp-a"}, Labels: []ir.RunnerLabel{
+					{Label: "corp-a"}, {Label: "%OTHER%", Expression: true},
+				}},
+			},
+		},
 		"several entries": {
 			tags:     []string{"$RUNNER"},
 			parallel: "matrix:\n  - RUNNER: corp-a\n  - RUNNER: [corp-a, saas-linux-small-amd64]\n",

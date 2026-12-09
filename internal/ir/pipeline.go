@@ -398,8 +398,9 @@ type Job struct {
 	// (capability.Annotate), set before the controls run so a rule can
 	// scope itself to "jobs that read secrets". Empty when none matches.
 	Capabilities []Capability `json:"capabilities,omitempty"`
-	// EnvValues are every value of the workflow's, the job's and each
-	// step's `env:` blocks (GitHub), in that order, before a later block
+	// EnvValues are every value of the workflow's, the job's, its
+	// container's, its services' and each step's `env:` blocks (GitHub),
+	// in that order, before a later block
 	// overwrites a name in Variables: the github_expressions capability
 	// recognizer reads them, so a secret one step reads under a name
 	// another step reuses is still seen. A collector-side record, never
@@ -755,6 +756,11 @@ type JobCapability struct {
 type RunnerLabel struct {
 	Label      string `json:"label"`
 	Expression bool   `json:"expression,omitempty"`
+	// Written is the single runs-on string this label was split from
+	// (`team=a/pool=b`, the on-demand runner form), empty when the label
+	// was written on its own. GitHub itself reads that string as one
+	// label, so a pattern may match it whole.
+	Written string `json:"written,omitempty"`
 }
 
 // RunnerCombination is the runner one matrix combination of a GitHub job
@@ -935,8 +941,8 @@ type MutableRemoteExec struct {
 
 // Image references a container image (job image, service, step base).
 // CredentialsPassword carries the literal value of the image's
-// `credentials.password` field (GitHub Actions `jobs.*.container` and
-// `services.*`). It is the raw YAML string — `${{ secrets.X }}`
+// `credentials.password` field (GitHub Actions `jobs.*.container`; the
+// GitHub collector does not read `services.*` into Services). It is the raw YAML string — `${{ secrets.X }}`
 // expressions come through as the template itself, so policies can
 // distinguish a secret reference from a hard-coded literal.
 type Image struct {

@@ -18,6 +18,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TOKEN: ${{ secrets.JOB_TOKEN }}
+    container:
+      image: node:20
+      env:
+        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    services:
+      redis:
+        image: redis:7
+        env:
+          REDIS_PASSWORD: ${{ secrets.REDIS_PASSWORD }}
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD }}
     steps:
       - env:
           TOKEN: ${{ secrets.DEPLOY_KEY }}
@@ -41,7 +54,10 @@ jobs:
 		}
 	}
 	w := want{
-		envValues: []string{"eu", "${{ secrets.JOB_TOKEN }}", "${{ secrets.DEPLOY_KEY }}", "${{ github.token }}"},
+		envValues: []string{
+			"eu", "${{ secrets.JOB_TOKEN }}", "${{ secrets.NPM_TOKEN }}", "${{ secrets.DB_PASSWORD }}",
+			"${{ secrets.REDIS_PASSWORD }}", "${{ secrets.DEPLOY_KEY }}", "${{ github.token }}",
+		},
 		variables: map[string]string{"REGION": "eu", "TOKEN": "${{ github.token }}"},
 	}
 	if !reflect.DeepEqual(got, w) {

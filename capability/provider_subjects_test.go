@@ -93,14 +93,14 @@ func TestGithubExpressionRefs(t *testing.T) {
 				ReusableWith:    map[string]any{"env": "${{ inputs.environment }}"},
 				ReusableSecrets: map[string]string{"token": "${{ secrets.github_token }}", "key": "${{ secrets.SIGNING_KEY }}"},
 			},
-			want: []string{"secrets.DEPLOY_KEY", "github.token", "vars.VAULT_ADDR", "vars.ON", "secrets.NPM_TOKEN", "inputs.environment", "secrets.SIGNING_KEY"},
+			want: []string{"secrets.deploy_key", "github.token", "vars.vault_addr", "vars.on", "secrets.npm_token", "inputs.environment", "secrets.signing_key"},
 		},
 		"an env name reused by a later step": {
 			job: ir.Job{
 				Variables: map[string]string{"TOKEN": "${{ github.token }}"},
 				EnvValues: []string{"${{ secrets.DEPLOY_KEY }}", "${{ github.token }}"},
 			},
-			want: []string{"github.token", "secrets.DEPLOY_KEY"},
+			want: []string{"github.token", "secrets.deploy_key"},
 		},
 		"a workflow-level env secret counts for every job": {
 			job: ir.Job{
@@ -108,7 +108,7 @@ func TestGithubExpressionRefs(t *testing.T) {
 				EnvValues: []string{"${{ secrets.SENTRY_AUTH_TOKEN }}"},
 				Scripts:   []string{"npm run lint"},
 			},
-			want: []string{"secrets.SENTRY_AUTH_TOKEN"},
+			want: []string{"secrets.sentry_auth_token"},
 		},
 		"conditions and registry passwords": {
 			job: ir.Job{
@@ -117,7 +117,7 @@ func TestGithubExpressionRefs(t *testing.T) {
 				Image:     &ir.Image{Name: "private/app", CredentialsPassword: "${{ secrets.REG_PW }}"},
 				Services:  []ir.Image{{Name: "db", CredentialsPassword: "${{ secrets.DB_REG_PW }}"}},
 			},
-			want: []string{"secrets.ENABLED", "vars.RUN", "secrets.REG_PW", "secrets.DB_REG_PW"},
+			want: []string{"secrets.enabled", "vars.run", "secrets.reg_pw", "secrets.db_reg_pw"},
 		},
 		"secrets inherit": {
 			job:  ir.Job{ReusableWorkflowUses: "org/repo/.github/workflows/deploy.yml@main", SecretsInherit: true},
@@ -152,6 +152,8 @@ func TestExpressionRefs(t *testing.T) {
 		"${{ secrets[matrix.name] }}":                          {"secrets", "matrix.name"},
 		"${{ toJSON(github) }} ${{ fromJSON(x).secrets }}":     {"github"},
 		"${{ true && env }}":                                   {"env"},
+		"${{ format('{{0}}', secrets.DEPLOY_KEY) }}":           {"secrets.DEPLOY_KEY"},
+		"${{ toJSON(SECRETS) }}":                               {"SECRETS"},
 	}
 	for in, want := range tests {
 		t.Run(in, func(t *testing.T) {

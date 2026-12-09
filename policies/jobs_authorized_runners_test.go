@@ -39,6 +39,8 @@ func runnerRuleConfig() *configuration.AuthorizedRunnersControlConfig {
 // code; a matrix job asking for two runners is listed twice.
 func TestIssue511_512_JobsAuthorizedRunners(t *testing.T) {
 	on := true
+	everyJob := runnerRuleConfig()
+	everyJob.AppliesTo = &configuration.RunnerRuleScope{AllJobs: true}
 	hostedAndCorp := &configuration.AuthorizedRunnersControlConfig{
 		Enabled:                           &on,
 		AuthorizedRunners:                 []configuration.AuthorizedRunner{{Labels: []string{"corp", "linux"}}},
@@ -75,6 +77,11 @@ func TestIssue511_512_JobsAuthorizedRunners(t *testing.T) {
 		{
 			name: "gitlab clean, default tags inherited", provider: configuration.ProviderGitLab, gitlabURL: "https://gitlab.com",
 			file: "ISSUE-511/gitlab/clean.gitlab-ci.yml", config: runnerRuleConfig(),
+		},
+		{
+			name: "gitlab trigger job runs on no runner", provider: configuration.ProviderGitLab, gitlabURL: "https://gitlab.com",
+			file: "ISSUE-511/gitlab/trigger.gitlab-ci.yml", config: everyJob,
+			want: []string{"ISSUE-511 untagged"},
 		},
 		{
 			name: "github expressions that could hold a forbidden label", provider: configuration.ProviderGitHub,

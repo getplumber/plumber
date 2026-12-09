@@ -2319,9 +2319,59 @@ func validateControlsBlock(controlsRaw interface{}, pathPrefix string) []string 
 					warnings = append(warnings,
 						fmt.Sprintf("Unknown key %q in control %q (%s)", subKey, controlName, pathPrefix))
 				}
+				continue
+			}
+			if nestedKeys, ok := validControlNestedSchema[controlName][subKey]; ok {
+				warnings = append(warnings, validateNestedKeys(subMap[subKeyRaw], subKey, nestedKeys, controlName, pathPrefix)...)
 			}
 		}
 	}
 
+	return warnings
+}
+
+// validControlNestedSchema lists, per control, the keys of a sub-key whose value is a map
+// or a list of maps. yaml.v2 drops an unknown key there silently, and a typo would change
+// what the control checks (`appliesTo: {alljobs: true}` narrows the scope back to the
+// default; an authorized entry losing its `group` authorizes more than written).
+var validControlNestedSchema = map[string]map[string][]string{
+	"jobsMustRunOnAuthorizedRunners": {
+		"appliesTo":         {"capabilities", "allJobs"},
+		"authorizedRunners": {"labels", "group"},
+	},
+}
+
+// validateNestedKeys warns about each key of value (a map, or a list of maps) that is not
+// one of validKeys; path names it in the warning (`appliesTo`, `authorizedRunners[0]`).
+func validateNestedKeys(value any, path string, validKeys []string, controlName, pathPrefix string) []string {
+	var warnings []string
+	check := func(m map[interface{}]interface{}, at string) {
+		var keys []string
+		for k := range m {
+			if key, ok := k.(string); ok && !slices.Contains(validKeys, key) {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if suggestion := FindClosestMatch(key, validKeys); suggestion != "" {
+				warnings = append(warnings,
+					fmt.Sprintf("Unknown key %q in %s of control %q (%s). Did you mean %q?", key, at, controlName, pathPrefix, suggestion))
+			} else {
+				warnings = append(warnings,
+					fmt.Sprintf("Unknown key %q in %s of control %q (%s)", key, at, controlName, pathPrefix))
+			}
+		}
+	}
+	switch v := value.(type) {
+	case map[interface{}]interface{}:
+		check(v, path)
+	case []interface{}:
+		for i, e := range v {
+			if m, ok := e.(map[interface{}]interface{}); ok {
+				check(m, fmt.Sprintf("%s[%d]", path, i))
+			}
+		}
+	}
 	return warnings
 }

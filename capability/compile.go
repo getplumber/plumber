@@ -67,7 +67,7 @@ func Compile(decls []Declaration, warn func(string)) []Compiled {
 					compileField(d.Name, r.Tool, EvidenceGitlabKeywords, r.GitlabKeywords, warn),
 					compileField(d.Name, r.Tool, EvidenceGithubActions, lowered(r.GithubActions), warn),
 					compileField(d.Name, r.Tool, EvidenceGithubPermissions, r.GithubPermissions, warn),
-					compileField(d.Name, r.Tool, EvidenceGithubExpressions, r.GithubExpressions, warn),
+					compileField(d.Name, r.Tool, EvidenceGithubExpressions, lowered(r.GithubExpressions), warn),
 					commands,
 					{Name: EvidenceWrapperScript, Patterns: commands.Patterns},
 				},
@@ -79,9 +79,10 @@ func Compile(decls []Declaration, warn func(string)) []Compiled {
 	return out
 }
 
-// lowered returns patterns lowercased: the github_actions subject is lowercased (GitHub
-// owner and repository names ignore case), so a pattern written `HashiCorp/vault-action`, as
-// GitHub displays it, must match it too.
+// lowered returns patterns lowercased: the github_actions and github_expressions subjects
+// are lowercased (GitHub owner and repository names, context and property names ignore
+// case), so a pattern written `HashiCorp/vault-action` or `secrets.DEPLOY_KEY` must match
+// them too.
 func lowered(patterns []string) []string {
 	out := make([]string, len(patterns))
 	for i, p := range patterns {

@@ -15,7 +15,8 @@ import (
 //
 //   - a string: one label, or the on-demand runner form
 //     `runs-on=${{ github.run_id }}/runner=2cpu`, split at each `/` outside an expression
-//     when every segment is key=value (splitKeyValueLabels);
+//     when every segment is key=value (splitKeyValueLabels), each segment keeping the
+//     string as written (Written);
 //   - a list of strings: one label per element, a non-string element skipped;
 //   - an object: `group:` (a string) and `labels:` (a string or a list).
 //
@@ -23,7 +24,14 @@ import (
 func parseGitHubRunnerLabels(v any) (labels []ir.RunnerLabel, group string, groupExpression bool) {
 	switch t := v.(type) {
 	case string:
-		return runnerLabels(splitKeyValueLabels(t)), "", false
+		segments := splitKeyValueLabels(t)
+		labels = runnerLabels(segments)
+		if len(segments) > 1 {
+			for i := range labels {
+				labels[i].Written = strings.TrimSpace(t)
+			}
+		}
+		return labels, "", false
 	case []any:
 		return runnerLabels(anyStrings(t)), "", false
 	case map[any]any, map[string]any:
@@ -153,7 +161,7 @@ func runnerMatrix(labels []ir.RunnerLabel, group string, section map[string]any)
 		rc.GroupExpression = strings.Contains(rc.Group, "${{")
 		for _, l := range labels {
 			s := expand(l.Label)
-			rc.Labels = append(rc.Labels, ir.RunnerLabel{Label: s, Expression: strings.Contains(s, "${{")})
+			rc.Labels = append(rc.Labels, ir.RunnerLabel{Label: s, Expression: strings.Contains(s, "${{"), Written: expand(l.Written)})
 		}
 		rc.Matrix = used
 		key := fmt.Sprint(rc.Group, rc.Labels)

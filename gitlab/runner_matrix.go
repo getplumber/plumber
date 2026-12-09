@@ -5,7 +5,6 @@ import (
 	"maps"
 	"regexp"
 	"sort"
-	"strings"
 
 	"github.com/getplumber/plumber/internal/ir"
 )
@@ -18,12 +17,13 @@ const maxRunnerMatrixJobs = 200
 // the GitHub collector's): past it the tags stand alone, decided at run time.
 const maxRunnerCombinations = 64
 
-// tagVariable is one `$VAR` or `${VAR}` reference in a runner tag.
-var tagVariable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)`)
+// tagVariable is one `$VAR`, `${VAR}` or `%VAR%` reference in a runner tag, the three
+// forms GitLab expands.
+var tagVariable = regexp.MustCompile(`\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)|%([A-Za-z_][A-Za-z0-9_]*)%`)
 
 // runnerMatrix expands a job's runner tags once per job of its `parallel:matrix` when they
 // read a matrix variable (`tags: [$RUNNER]`): each variable the combination defines is
-// written in, any other `$VAR` is kept (and stays an expression). Each combination carries
+// written in, any other variable is kept (and stays an expression). Each combination carries
 // only the variables its tags read, so jobs asking for the same runner are listed once,
 // sorted by their tags. Nil when the tags read no matrix variable, the job has no matrix,
 // the matrix runs more jobs than GitLab allows, or more than maxRunnerCombinations distinct
@@ -37,7 +37,7 @@ func runnerMatrix(tags []string, parallel any) []ir.RunnerCombination {
 	for _, t := range tags {
 		for _, m := range tagVariable.FindAllStringSubmatch(t, -1) {
 			for _, c := range combos {
-				if _, ok := c[m[1]+m[2]]; ok {
+				if _, ok := c[m[1]+m[2]+m[3]]; ok {
 					reads = true
 				}
 			}
@@ -54,7 +54,7 @@ func runnerMatrix(tags []string, parallel any) []ir.RunnerCombination {
 		for _, t := range tags {
 			s := tagVariable.ReplaceAllStringFunc(t, func(ref string) string {
 				m := tagVariable.FindStringSubmatch(ref)
-				name := m[1] + m[2]
+				name := m[1] + m[2] + m[3]
 				v, ok := combo[name]
 				if !ok {
 					return ref
@@ -62,7 +62,7 @@ func runnerMatrix(tags []string, parallel any) []ir.RunnerCombination {
 				used[name] = v
 				return v
 			})
-			rc.Labels = append(rc.Labels, ir.RunnerLabel{Label: s, Expression: strings.Contains(s, "$")})
+			rc.Labels = append(rc.Labels, ir.RunnerLabel{Label: s, Expression: tagVariable.MatchString(s)})
 		}
 		rc.Matrix = used
 		key := fmt.Sprint(rc.Labels)

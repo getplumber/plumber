@@ -583,11 +583,29 @@ func mergedEnv(workflowEnv map[string]string, section map[string]any) map[string
 	return out
 }
 
-// envValues lists every value of the workflow-level, job-level and step-level
-// env maps, in that order (each map's keys sorted), nothing overwritten: the
-// values mergedEnv drops when a later block reuses a name are kept here.
+// envValues lists every value of the workflow-level, job-level, container,
+// service (services sorted by name) and step-level env maps, in that order
+// (each map's keys sorted), nothing overwritten: the values mergedEnv drops
+// when a later block reuses a name are kept here. The container and service
+// env maps are not the job's environment, but a secret written there still
+// reaches the runner.
 func envValues(workflowEnv map[string]string, section map[string]any) []string {
 	blocks := []map[string]string{workflowEnv, normalizeGitHubEnv(section["env"])}
+	if container, ok := ghCastStringMap(section["container"]); ok {
+		blocks = append(blocks, normalizeGitHubEnv(container["env"]))
+	}
+	if services, ok := ghCastStringMap(section["services"]); ok {
+		names := make([]string, 0, len(services))
+		for name := range services {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if svc, ok := ghCastStringMap(services[name]); ok {
+				blocks = append(blocks, normalizeGitHubEnv(svc["env"]))
+			}
+		}
+	}
 	if steps, ok := section["steps"].([]any); ok {
 		for _, s := range steps {
 			if step, ok := ghCastStringMap(s); ok {

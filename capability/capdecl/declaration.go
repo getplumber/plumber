@@ -42,8 +42,8 @@ type Recognizer struct {
 	GitlabIncludeTemplate  []string `yaml:"gitlab_include_template,omitempty" json:"gitlab_include_template,omitempty"`
 	GitlabIncludeComponent []string `yaml:"gitlab_include_component,omitempty" json:"gitlab_include_component,omitempty"`
 	GitlabIncludeProject   []string `yaml:"gitlab_include_project,omitempty" json:"gitlab_include_project,omitempty"`
-	// GitlabKeywords are globs on the names of the keywords a GitLab job carries, its own or
-	// inherited from default: (`secrets`, `id_tokens`).
+	// GitlabKeywords are globs on the names of the keywords of a GitLab job's own block
+	// (`secrets`, `id_tokens`); a keyword inherited from default: is not read.
 	GitlabKeywords []string `yaml:"gitlab_keywords,omitempty" json:"gitlab_keywords,omitempty"`
 	// GithubActions are globs on each `uses:` reference of a GitHub job with its `@ref`
 	// stripped: its steps, the steps of the composite actions they pull in, and the reusable

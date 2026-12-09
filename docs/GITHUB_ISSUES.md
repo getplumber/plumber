@@ -2244,11 +2244,15 @@ are literal.
   entry, asks for a forbidden label, or is one GitHub or GitLab.com
   operates.
 - **ISSUE-512** (`runner-unknowable`): an expression decides the answer. A
-  label holding an expression is matched on its text as written, so
-  `runs-on=*` covers `runs-on=${{ github.run_id }}`, and such a label never
-  turns into `ubuntu-latest`. The finding only fires when no entry is
-  satisfied without guessing an expression's value, or an expression could
-  hold a forbidden or hosted label.
+  pattern matches a label holding an expression only when it matches
+  whatever the expression is worth, never on the expression's own text:
+  `runs-on=*` covers `runs-on=${{ github.run_id }}`, `*corp*` does not
+  cover `${{ vars.CORP_RUNNER }}`. A pattern that holds the expression
+  itself (`runs-on=${{ github.run_id }}`, a GitLab `$RUNNER`) matches it
+  as written. A label like `runs-on=${{ github.run_id }}` never turns into
+  `ubuntu-latest`. The finding only fires when no entry is satisfied
+  without guessing an expression's value, or an expression could hold a
+  forbidden or hosted label.
 
 One finding per job, and per matrix combination when the runner comes from
 `${{ matrix.* }}` (the matrix is expanded). A capability named in
@@ -2262,7 +2266,8 @@ self-hosted runner with any label); a runner `group` is stronger.
 On GitHub the runner is the job's `runs-on:` labels and `group:`, matched ignoring case as GitHub does (GitLab tags keep their case). On-demand
 runners started in your own cloud account are addressed by `key=value`
 labels, one of them built from the run id; the single-string form
-`runs-on=${{ github.run_id }}/runner=8cpu` is split into its labels. A job
+`runs-on=${{ github.run_id }}/runner=8cpu` is split into its labels, and
+a pattern may also match the string as written (`team=a/pool=b`). A job
 calling a reusable workflow is not judged itself: the called workflow's jobs
 are. GitHub's larger runners are GitHub-hosted but use your own labels, so
 the hosted rule cannot recognize them.

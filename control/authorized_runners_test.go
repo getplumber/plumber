@@ -175,6 +175,53 @@ func TestRunnerJudgeVerdict(t *testing.T) {
 			ask:  ghLabels("linux"),
 			want: want{runnerUnauthorized, "which satisfies no authorized runner"},
 		},
+		"a wildcard does not match the text of an expression": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"*corp*"}}},
+			}), provider: configuration.ProviderGitHub},
+			ask:  ghLabels("${{ vars.CORP_RUNNER }}"),
+			want: want{runnerUnknowable, "whose expressions decide whether it is an authorized runner"},
+		},
+		"a forbidden wildcard does not match the text of an expression": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				ForbiddenLabels: []string{"*gpu*"},
+			}), provider: configuration.ProviderGitHub},
+			ask:  ghLabels("${{ inputs.use_gpu_or_not }}"),
+			want: want{runnerUnknowable, "and `${{ inputs.use_gpu_or_not }}` could hold a forbidden label"},
+		},
+		"expression over several lines could be hosted": {
+			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitHub},
+			ask:   ghLabels("${{ inputs.a ||\n  inputs.b }}"),
+			want:  want{runnerUnknowable, "which a GitHub-hosted runner could pick up depending on its expressions"},
+		},
+		"gitlab percent variable tag could be hosted": {
+			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitLab, gitlabSaaS: true},
+			ask:   glTags("%RUNNER%"),
+			want:  want{runnerUnknowable, "which a GitLab.com hosted runner could pick up depending on its expressions"},
+		},
+		"gitlab variable pattern authorizes that variable as written": {
+			judge: runnerJudge{rule: gitlabRuleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"$RUNNER"}}},
+			}), provider: configuration.ProviderGitLab},
+			ask: glTags("$RUNNER"),
+		},
+		"a key=value string is authorized as written": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				AuthorizedRunners: []configuration.AuthorizedRunner{{Labels: []string{"team=a/pool=b"}}},
+			}), provider: configuration.ProviderGitHub},
+			ask: githubAsk([]ir.RunnerLabel{
+				{Label: "team=a", Written: "team=a/pool=b"}, {Label: "pool=b", Written: "team=a/pool=b"},
+			}, "", nil),
+		},
+		"a key=value string is forbidden as written": {
+			judge: runnerJudge{rule: ruleOf(configuration.AuthorizedRunnersControlConfig{
+				ForbiddenLabels: []string{"team=a/*"},
+			}), provider: configuration.ProviderGitHub},
+			ask: githubAsk([]ir.RunnerLabel{
+				{Label: "team=a", Written: "team=a/pool=b"}, {Label: "pool=b", Written: "team=a/pool=b"},
+			}, "", nil),
+			want: want{runnerUnauthorized, "and `team=a/pool=b` is a forbidden label"},
+		},
 		"gitlab variable tag could be hosted": {
 			judge: runnerJudge{rule: hostedOnly, provider: configuration.ProviderGitLab, gitlabSaaS: true},
 			ask:   glTags("$RUNNER"),
@@ -218,6 +265,7 @@ func TestLabelCouldMatch(t *testing.T) {
 		{"pool-${{ inputs.p }}", "corp", false},
 		{"${{ inputs.p }}", "corp", true},
 		{"runs-on=${{ inputs.x }}", "runs-on=${{ github.run_id }}", false},
+		{"${{ inputs.a ||\n  inputs.b }}", "*-gpu", true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.label+" ~ "+tc.pattern, func(t *testing.T) {
@@ -236,6 +284,7 @@ func TestNormalizeExpressions(t *testing.T) {
 		"runs-on=${{github.run_id}}":             "runs-on=${{ github.run_id }}",
 		"${{  inputs.a   ||  'x' }}/runner=2cpu": "${{ inputs.a || 'x' }}/runner=2cpu",
 		"corp linux":                             "corp linux",
+		"${{ inputs.a ||\n  inputs.b }}":         "${{ inputs.a || inputs.b }}",
 	}
 	for in, want := range tests {
 		if got := normalizeExpressions(in); got != want {

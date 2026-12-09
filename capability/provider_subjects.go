@@ -86,12 +86,14 @@ func githubPermissions(p any) []string {
 // the `${{ }}` expressions of the job read, as a dotted path (`secrets.VAULT_TOKEN`; the
 // bracket form `secrets['VAULT_TOKEN']` reads the same), or the bare context name when the
 // whole context is read (`toJSON(secrets)`, `secrets[matrix.name]`), in order, each once.
-// The texts read are its scripts, every env value of the workflow, the job and its steps
-// (EnvValues, before a later block overwrites a name), its conditions, its step inputs, its
-// container and service registry passwords, and the inputs and secrets it hands a reusable
-// workflow. `secrets: inherit` hands every secret over, so it reads as the bare `secrets`.
+// The texts read are its scripts, every env value of the workflow, the job, its container,
+// its services and its steps (EnvValues, before a later block overwrites a name), its
+// conditions, its step inputs, its container registry password, and the inputs and secrets
+// it hands a reusable workflow. `secrets: inherit` hands every secret over, so it reads as the bare `secrets`.
 // `secrets.GITHUB_TOKEN` is not a subject: it is the automatic token every job holds
-// whatever its YAML says, so it never tells what a job does.
+// whatever its YAML says, so it never tells what a job does. Each reference is lowercased:
+// GitHub reads context and property names ignoring case (`SECRETS.X` is `secrets.x`), and
+// the patterns are lowercased to match.
 //
 // A workflow-level `env:` value is read for every job on purpose, unlike a workflow-level
 // permissions block (githubPermissions): the runner puts that secret's value in each job's
@@ -102,7 +104,8 @@ func githubExpressionRefs(j ir.Job) []string {
 	var out []string
 	scan := func(text string) {
 		for _, ref := range expressionRefs(text) {
-			if strings.EqualFold(ref, "secrets.GITHUB_TOKEN") {
+			ref = strings.ToLower(ref)
+			if ref == "secrets.github_token" {
 				continue
 			}
 			if !seen[ref] {
@@ -181,7 +184,9 @@ func expressionRefs(text string) []string {
 			return out
 		}
 		text = text[start+3:]
-		end := strings.Index(text, "}}")
+		// The expression ends at the first `}}` outside a string literal
+		// (`format('{{0}}', secrets.X)`): blanking keeps every index in place.
+		end := strings.Index(blankStringLiterals(text), "}}")
 		if end < 0 {
 			return out
 		}
@@ -216,7 +221,7 @@ func expressionRefs(text string) []string {
 func bareContexts(body []byte) [][]int {
 	var out [][]int
 	for _, loc := range identifier.FindAllIndex(body, -1) {
-		if !githubContexts[string(body[loc[0]:loc[1]])] {
+		if !githubContexts[strings.ToLower(string(body[loc[0]:loc[1]]))] {
 			continue
 		}
 		if prev := lastNonBlank(body[:loc[0]]); prev == '.' {

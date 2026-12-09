@@ -222,6 +222,36 @@ controls:
 			expectWarnings: 0,
 		},
 		{
+			name: "jobsMustRunOnAuthorizedRunners appliesTo typo",
+			yamlContent: `
+version: "2.0"
+github:
+  controls:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: true
+      appliesTo:
+        alljobs: true
+`,
+			expectWarnings: 1,
+			wantContains:   `Unknown key "alljobs" in appliesTo of control "jobsMustRunOnAuthorizedRunners" (github.controls). Did you mean "allJobs"?`,
+		},
+		{
+			name: "jobsMustRunOnAuthorizedRunners authorized entry typo",
+			yamlContent: `
+version: "2.0"
+gitlab:
+  controls:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: true
+      authorizedRunners:
+        - labels: [corp, linux]
+        - labels: [corp]
+          grop: corp-runners
+`,
+			expectWarnings: 1,
+			wantContains:   `Unknown key "grop" in authorizedRunners[1] of control "jobsMustRunOnAuthorizedRunners" (gitlab.controls). Did you mean "group"?`,
+		},
+		{
 			name: "unknown control key - typo missing 's'",
 			yamlContent: `
 version: "1"

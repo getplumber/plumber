@@ -95,6 +95,7 @@ func TestMatrixImageRefsResolvePerCombination(t *testing.T) {
     v: ['1', '2']
     exclude:
       - {os: q, v: '2'}`, []string{"p:1", "p:2", "q:1"}},
+		{"a nested key", "${{ matrix.cfg.image }}", "cfg: [{image: alpine}, {image: 'node:20'}]", []string{"alpine", "node:20"}},
 		{"one key twice takes one value", "${{ matrix.tag }}-${{matrix.tag}}", "tag: [p, q]", []string{"p-p", "q-q"}},
 		{"numbers and booleans read as GitHub reads them", "python:${{ matrix.v }}-${{ matrix.slim }}", "v: [3.10, 3, 3.9]\n    slim: [true]", []string{"python:3-true", "python:3.1-true", "python:3.9-true"}},
 		{"a list the ref does not use", "${{ matrix.image }}", "image: [alpine]\n    os: ${{ fromJSON(inputs.os) }}", []string{"alpine"}},

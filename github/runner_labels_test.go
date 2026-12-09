@@ -80,8 +80,8 @@ func TestParseGitHubRunnerLabels(t *testing.T) {
 		},
 		"ci/on-demand-string": {
 			labels: []ir.RunnerLabel{
-				{Label: "runs-on=${{ github.run_id }}", Expression: true},
-				{Label: "runner=8cpu-linux-x64"},
+				{Label: "runs-on=${{ github.run_id }}", Expression: true, Written: "runs-on=${{ github.run_id }}/runner=8cpu-linux-x64"},
+				{Label: "runner=8cpu-linux-x64", Written: "runs-on=${{ github.run_id }}/runner=8cpu-linux-x64"},
 			},
 			runsOnExpr: true,
 		},
@@ -184,6 +184,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy: {matrix: {node: [20]}}
     steps: [{run: make}]
+  nested:
+    runs-on: ${{ matrix.cfg.runner }}
+    strategy:
+      matrix:
+        cfg: [{runner: corp-linux, arch: x64}, {runner: ubuntu-latest, arch: arm64}]
+    steps: [{run: make}]
 `
 	tests := map[string][]ir.RunnerCombination{
 		"ci/os": {
@@ -198,6 +204,10 @@ jobs:
 		"ci/group":    {{Matrix: map[string]string{"group": "corp-a"}, Group: "corp-a"}},
 		"ci/computed": nil,
 		"ci/plain":    nil,
+		"ci/nested": {
+			{Matrix: map[string]string{"cfg.runner": "corp-linux"}, Labels: []ir.RunnerLabel{{Label: "corp-linux"}}},
+			{Matrix: map[string]string{"cfg.runner": "ubuntu-latest"}, Labels: []ir.RunnerLabel{{Label: "ubuntu-latest"}}},
+		},
 	}
 	jobs, err := parseGitHubWorkflowJobs([]byte(workflow), "ci", ".github/workflows/ci.yml")
 	if err != nil {

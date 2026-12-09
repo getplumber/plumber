@@ -426,7 +426,8 @@ gitlab:
     jobsMustRunOnAuthorizedRunners:
       enabled: false
       # appliesTo:
-      #   capabilities: [secrets_access, code_signing]   # any of; default secrets_access
+      #   capabilities: [secrets_access]                 # any of; default secrets_access;
+      #                                                   # a custom one is declared under capabilities: first
       #   # allJobs: true                                 # every job instead
       # authorizedRunners:
       #   - labels: [corp, linux]
@@ -876,7 +877,8 @@ github:
     jobsMustRunOnAuthorizedRunners:
       enabled: false
       # appliesTo:
-      #   capabilities: [secrets_access, code_signing]   # any of; default secrets_access
+      #   capabilities: [secrets_access]                 # any of; default secrets_access;
+      #                                                   # a custom one is declared under capabilities: first
       #   # allJobs: true                                 # every job instead
       # authorizedRunners:
       #   - labels: [corp, linux]
