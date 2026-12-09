@@ -31,6 +31,9 @@ const (
 
 // gateNoteFor is the note markGatedFindings sets for a finding behind g.
 func gateNoteFor(g ir.Gate) string {
+	if g.Class == ir.GateEventBlocked {
+		return g.Reason
+	}
 	if g.Class == ir.GateNoOutsider {
 		return eventsNote
 	}
@@ -81,7 +84,7 @@ func entryJobGate(kind EntryKind, js JobSituation) (g ir.Gate, ok bool) {
 // event on their own fork pull request, so it stays a maintainer's gate.
 func noOutsiderGate(g ir.Gate) bool {
 	switch g.Class {
-	case ir.GateSameRepo, ir.GateNoOutsider:
+	case ir.GateSameRepo, ir.GateNoOutsider, ir.GateEventBlocked:
 		return true
 	case ir.GateMaintainerApproved:
 		login, ok := strings.CutPrefix(g.Reason, "author ")
@@ -181,10 +184,20 @@ func gateCeiling(entry EntryFact, ceiling PathTier, modifiers []string) (PathTie
 // the note, anchoring its path. The identity of a finding
 // never reads either key.
 func markGatedFindings(findings []opaengine.Finding, sit *Situation) {
-	if sit == nil {
-		return
-	}
 	for i, f := range findings {
+		// The policy flagged every trigger of the finding as blocked by an
+		// Actions policy (ISSUE-705, ISSUE-802's upstream case). These are
+		// not trigger-gated entries, so the flag decides before the entry
+		// kind, whatever the job's situation.
+		if truthy(f.Data["triggersBlocked"]) {
+			evidence, _ := f.Data["blockedEvidence"].(string)
+			findings[i].Data["occurrenceSeverity"] = string(SeverityLow)
+			findings[i].Data["gateNote"] = ir.BlockedNote(evidence)
+			continue
+		}
+		if sit == nil {
+			continue
+		}
 		kind, isEntry := EntryKindForCode(ErrorCode(f.Code))
 		js, inSit := sit.Jobs[f.Job]
 		if !isEntry || f.Job == "" || !inSit {
@@ -206,6 +219,45 @@ func markGatedFindings(findings []opaengine.Finding, sit *Situation) {
 			note = gateNoteFor(g)
 		}
 		findings[i].Data["gateNote"] = note
+	}
+}
+
+// eventPolicyNoteCodes are the findings whose severity depends on
+// pull_request_target being runnable.
+var eventPolicyNoteCodes = map[string]bool{
+	"ISSUE-804": true, "ISSUE-802": true, "ISSUE-207": true,
+	"ISSUE-209": true, "ISSUE-213": true, "ISSUE-705": true,
+}
+
+// markEventPolicyNotes sets Data "eventPolicyNote" on a finding of one of
+// those codes whose job has an unverified pull_request_target (the
+// repository's Actions policies could not be read) and that was not
+// downgraded. It never changes the severity. Run it after
+// markGatedFindings.
+func markEventPolicyNotes(findings []opaengine.Finding, p *ir.NormalizedPipeline) {
+	if p == nil {
+		return
+	}
+	unverified := map[string]bool{}
+	for _, j := range p.Jobs {
+		if len(j.UnverifiedTriggers) > 0 {
+			unverified[j.Name] = true
+		}
+	}
+	if len(unverified) == 0 {
+		return
+	}
+	for i, f := range findings {
+		if !eventPolicyNoteCodes[f.Code] || f.Job == "" || !unverified[f.Job] {
+			continue
+		}
+		if f.Data["occurrenceSeverity"] == string(SeverityLow) {
+			continue
+		}
+		if findings[i].Data == nil {
+			findings[i].Data = map[string]any{}
+		}
+		findings[i].Data["eventPolicyNote"] = ir.UnverifiedNote
 	}
 }
 

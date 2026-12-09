@@ -619,6 +619,7 @@ func attachSituation(l *logrus.Entry, conf *configuration.Configuration, provide
 	// A finding on a job no outsider can make run anchors no path: it is
 	// priced as an individual finding, downgraded, with the note.
 	markGatedFindings(result.Findings, sit)
+	markEventPolicyNotes(result.Findings, pipeline)
 	if err != nil {
 		l.WithError(err).Warn("situation facts unavailable")
 		result.Warnings = append(result.Warnings, "situation facts unavailable: "+err.Error())
