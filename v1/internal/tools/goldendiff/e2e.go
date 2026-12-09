@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/internal/tools/textdiff"
 )
 
 // e2eGolden holds the fields of an e2e golden file, as the e2e suites write
@@ -74,8 +76,8 @@ This document, like ` + "`test/v0`" + `, goes away at the switch (step 15 of
 // renderE2E returns the e2e document. Every changed or new golden needs a
 // note, and every note a changed or new golden.
 func renderE2E(v0, v1 map[string]e2eGolden, notes map[string]string) (string, error) {
-	changed, added, same, onlyV0 := classify(v0, v1, func(a, b e2eGolden) bool { return a == b })
-	if err := checkNotes(slices.Concat(changed, added), notes); err != nil {
+	changed, added, same, onlyV0 := textdiff.Classify(v0, v1, func(a, b e2eGolden) bool { return a == b })
+	if err := textdiff.CheckNotes(slices.Concat(changed, added), notes); err != nil {
 		return "", err
 	}
 

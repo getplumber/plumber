@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	schemagithub "github.com/getplumber/plumber/v1/internal/schema/github"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 func TestNewAnalyzer(t *testing.T) {
@@ -29,7 +29,7 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name: "owner/repo, with the flags",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), owner: "o", repo: "r", branch: "main"}, controls: controls(schemagithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), owner: "o", repo: "r", branch: "main"}, controls: controls(configgithub.Default())}},
 		},
 		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o")`)}},
 		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o/r/x")`)}},
@@ -136,7 +136,7 @@ func TestAnalyzerRun(t *testing.T) {
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
 				client:   testClient(srv, "o", "r", tt.branch),
-				controls: controls(schemagithub.Default()),
+				controls: controls(configgithub.Default()),
 			}
 			findings, err := a.Run(t.Context())
 			tt.want.error(t, err)

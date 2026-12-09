@@ -64,7 +64,11 @@ skills reads the file and applies it.
 4. Until v1 ships, a maintainer merges `main` into `release/v1` by hand, through a PR:
    `git switch -c sync/main-into-release-v1 origin/release/v1 && git merge origin/main`, then `gh pr create --base release/v1`.
    `.github/workflows/v1.yml` runs the suite on that PR. A red result means a command, flag, output
-   format or control changed on `main`: add or refresh the rows before merging. On a conflict in a
+   format or control changed on `main`: add or refresh the rows before merging. A change of
+   `defaultConfig/.plumber.yaml` turns the test of `docs/default-config-diff.md` red: copy the change
+   into the Go default of `v1/pkg/config` (the `default<Topic>` function of the control's topic file,
+   the file of the mise check, or `default.go`), or add a note, then run
+   `make -C v1 default-config-diff`. On a conflict in a
    workflow's `pull_request` trigger, keep release/v1's `branches: [main]`. Once v1 ships, the
    sync stops and goes the other way: `main` holds the released code, and a maintainer releases by
    merging `release/v1` into `main`.
@@ -112,6 +116,7 @@ make -C v1 test-integration     # test/v0/local and test/v1/local. Offline, no t
 make -C v1 test-integration-v0  # test/v0/local only (the old CLI).
 make -C v1 test-integration-v1  # test/v1/local only (the rewrite).
 make -C v1 golden-diff          # regenerates docs/golden-local-diff.md and docs/golden-e2e-diff.md after a golden change.
+make -C v1 default-config-diff  # regenerates docs/default-config-diff.md after a change of either default config.
 make -C v1 test-e2e-github      # TestGitHub* of test/v0/e2e and test/v1/e2e. Needs GITHUB_TOKEN (or GH_TOKEN) exported, see "e2e rows".
 make -C v1 test-e2e-gitlab      # TestGitLab* of both e2e suites. Needs GITLAB_TOKEN exported, see "e2e rows".
 make -C v1 test-e2e             # both e2e suites, both tokens.
@@ -134,10 +139,16 @@ runs them.
 ```
 v1/
   AGENTS.md, CLAUDE.md, README.md
-  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint
+  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint,
+                                 golden-diff, default-config-diff
   .gitignore                     re-includes cmd/plumber/, which the root .gitignore's `plumber` matches
   .golangci.yml                  golangci-lint v2 config for v1/ (`cli` and `e2e` build tags, depguard)
   cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
+  pkg/config/                    the .plumber.yaml model: the Go types (Config, Analyze, Capability) and the
+                                 built-in default in Go (default.go, Default);
+                                 control/ holds Toggle, the enabled key of every control; github/ and gitlab/ hold
+                                 each provider's controls, one file per topic with its defaults, and Default; mise/
+                                 holds the mise-en-place checks the same way, one file per check
   internal/cli/                  root command (rootCommand, as in golangci-lint); one package per command group (analyze/,
                                  which picks the provider's Analyzer, prints the report and keeps the exit code, and version/)
   internal/finding/              the finding type and its sort order
@@ -153,20 +164,22 @@ v1/
                                  (shared functions)
   internal/provider/github/      the GitHub Analyzer: fetches the workflows in one GraphQL query through go-gh
                                  (client.go), reads them into the GitHub policy input and runs the controls, which
-                                 controls.go maps from the schema; model/ holds the typed workflow
+                                 controls.go maps from pkg/config/github; model/ holds the typed workflow
   internal/provider/gitlab/      the GitLab Analyzer: fetches .gitlab-ci.yml through client-go's REST services
                                  (client.go), reads it into the GitLab policy input and runs the controls, which
-                                 controls.go maps from the schema; model/ holds the typed CI config
+                                 controls.go maps from pkg/config/gitlab; model/ holds the typed CI config
   internal/provider/snapshot/    the files a provider fetched at one commit
   internal/provider/yamldoc/     YAML node helpers of the models: aliases, merge keys, nulls, problems
-  internal/schema/               structs and constructors only: the controls each provider runs, with their
-                                 configuration; github/ and gitlab/ hold the typed controls and Default()
   internal/tools/goldendiff/     writes docs/golden-local-diff.md and docs/golden-e2e-diff.md; notes.go says why each v1
                                  golden differs. Deleted at the switch (step 15 of docs/project-structure.md), with test/v0
+  internal/tools/defaultdiff/    writes docs/default-config-diff.md; names.go maps v0's control keys to v1's paths, notes.go
+                                 says why each entry differs. Deleted at the switch
+  internal/tools/textdiff/       what both tools share: the line diff, Classify and CheckNotes
   docs/
     analyze-flow.md              sequence diagrams of the rewritten analyze
     drafts/
       repository-graph.md        not adopted: a repository graph as the Rego input, and when to move to it
+    default-config-diff.md       generated: how config.Default() differs from defaultConfig/.plumber.yaml
     feature-inventory.md         every command, flag, output and config key, with keep/drop decisions
     golden-local-diff.md         generated: how each golden of test/v1/local differs from test/v0/local
     golden-e2e-diff.md           generated: how each golden of test/v1/e2e differs from test/v0/e2e

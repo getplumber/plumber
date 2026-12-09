@@ -1,4 +1,4 @@
-.PHONY: test-integration test-integration-v0 test-integration-v1 golden-diff test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
+.PHONY: test-integration test-integration-v0 test-integration-v1 golden-diff default-config-diff test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
 
 # Run from the repository root with `make -C v1 <target>`.
 
@@ -23,6 +23,15 @@ test-integration-v1:
 # (step 15 of docs/project-structure.md), with test/v0 and the tool.
 golden-diff:
 	go run ./internal/tools/goldendiff
+
+# docs/default-config-diff.md: how v1's default configuration
+# (config.Default(), in Go in pkg/config) differs from the old CLI's
+# (defaultConfig/.plumber.yaml). Run it after changing either default; the
+# unit tests fail when the committed file is out of date. A changed or new
+# entry needs a note in internal/tools/defaultdiff/notes.go. Deleted at the
+# switch, with the tool.
+default-config-diff:
+	go run ./internal/tools/defaultdiff
 
 # e2e suites, run against the plumber-cli-e2e fixture repository of each
 # provider: test/v0/e2e runs the old CLI, test/v1/e2e the rewrite on the

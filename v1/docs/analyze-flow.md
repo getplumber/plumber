@@ -42,7 +42,7 @@ sequenceDiagram
     participant C as pkg/config
     participant PF as preflight
     participant P as provider/github or gitlab
-    participant K as schema and policy
+    participant K as policy
     participant S as score
     participant O as output
     participant PB as publish
@@ -64,7 +64,7 @@ sequenceDiagram
     opt sanity
         A->>P: Settings(project)
     end
-    A->>K: Evaluate(document, provider schema)
+    A->>K: Evaluate(document, controls)
     K-->>A: findings
     A->>S: Score(findings, profile)
     S-->>A: score and attack paths
@@ -85,7 +85,7 @@ sequenceDiagram
 Flags win over `PLUMBER_ANALYZE_*` variables, which `cli` binds through viper, and both win over
 the `analyze:` section of `.plumber.yaml`. A score gate on a stage that is off, such as
 `--min-score sanity=A` without `--sanity`, is a usage error (exit 2) before any request. A local run reads
-its remote and `HEAD` with go-git. `pkg/config` loads `.plumber.yaml` in the four stages of
+its remote and `HEAD` with go-git. `pkg/config` loads `.plumber.yaml` in the two stages of
 [Configuration](project-structure.md#configuration). Preflight checks only what the chosen options
 need, with cheap API calls, and says what is missing. A local static run needs no token and no
 network.
@@ -109,10 +109,8 @@ sequenceDiagram
     end
     A->>A: provider and project from target or remote
     A->>C: Load(path)
-    C->>C: validate YAML against plumber.schema.json
     C->>C: layer defaults, extends, file, env, flags with viper
     C->>C: UnmarshalExact into Go types
-    C->>C: semantic checks
     C-->>A: config, warnings
     alt a score gate on a stage that is off
         A-->>A: usage error, exit 2
@@ -261,8 +259,8 @@ sequenceDiagram
 
 ## Evaluation, score, outputs and exit code
 
-`schema` builds the provider's schema from the config: its controls, with their
-configuration. The provider maps it to the policy engine's list of controls, and the
+Each provider's `controls.go` maps its section of the config (`pkg/config/github` or
+`pkg/config/gitlab`) to the policy engine's list of controls, and the
 `--controls`, `--skip-controls` and `--no-controls` flags filter that list. `policy` then
 evaluates `data.plumber.deny` once on the document with that list next to it, and
 `plumber.rego` runs the policy of each control in the list. A control that
@@ -278,14 +276,14 @@ A finding counts in the score of the file it is in, whatever its control: the sa
 tag counts in Static in `.gitlab-ci.yml` and in Depth in an included template. A score whose stage was
 off isn't computed. The overall score stays what score push, the badge, the platform and
 `plumberScore` read; the three scores sit next to it in the report. `--min-score` and the
-`minScore` key gate on the overall score (`A`) or on each stage (`static=A,depth=C,sanity=A`).
+`min_score` key gate on the overall score (`A`) or on each stage (`static=A,depth=C,sanity=A`).
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant M as main
     participant A as cli/analyze
-    participant K as schema and policy
+    participant K as policy
     participant F as finding
     participant S as score
     participant O as output
@@ -293,7 +291,7 @@ sequenceDiagram
     participant X as score service or platform
 
     A->>K: Evaluate(document, config, filters)
-    K->>K: map the provider schema to the list of controls and keep the selected ones
+    K->>K: map the provider's section to the list of controls and keep the selected ones
     K->>K: one OPA evaluation of data.plumber.deny (policies/provider with policies/lib)
     K-->>A: raw findings, controls not run
     A->>F: Finalize(findings)

@@ -106,7 +106,10 @@ v1/
   cmd/plumber/main.go        build info, run the root command, exit code
   pkg/                       the API the platform imports (see Public API)
     config/                  the .plumber.yaml model, Load, Validate, defaults
-      plumber.schema.json    the static model, embedded with go:embed
+      default.go             the built-in default, in Go
+      control/               what every control has in common: its enabled toggle
+      github/ gitlab/        the controls of each provider, typed, grouped by topic, with their defaults
+      mise/                  the mise-en-place checks, on both providers, one file per check
     catalog/                 controls, issue types, score letter
     identity/                finding identity
     gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does
@@ -124,7 +127,6 @@ v1/
     provider/
       github/                parse, resolve and read settings; model/ holds the typed workflow
       gitlab/                the same for GitLab, on top of pkg/gitlab; model/ holds the typed CI config
-    schema/                  the controls of each provider, typed, with their configuration and defaults
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
         .regal/              Regal config
@@ -191,7 +193,7 @@ Rules for the new code:
 
 | Today | Used by (`platform/backend/…`) | What it uses | New home |
 |---|---|---|---|---|
-| `configuration` | `controlslib`, `issueident`, `policyimport`, `fixers`, `resolveapi`, `snapshot` | `ControlsConfig`, `LoadPlumberConfigFromBytes`, `ValidControlNames`, `ExtendsPlumberDefault`, `ConfigSchemaFor`, `SchemaField`, `ParseRequiredExpression`, `Configuration`, `NewDefaultConfiguration` | `pkg/config`; the schema replaces `ConfigSchemaFor` |
+| `configuration` | `controlslib`, `issueident`, `policyimport`, `fixers`, `resolveapi`, `snapshot` | `ControlsConfig`, `LoadPlumberConfigFromBytes`, `ValidControlNames`, `ExtendsPlumberDefault`, `ConfigSchemaFor`, `SchemaField`, `ParseRequiredExpression`, `Configuration`, `NewDefaultConfiguration` | `pkg/config`; its Go types replace `ConfigSchemaFor` |
 | `defaultConfig` | `policyimport` | `Get` | `pkg/config` |
 | `control` | `controlslib`, `scoring` | `Catalog`, `CatalogDocument`, `CatalogControl`, `CatalogIssueType`, `GitLabControls`, `ScoreLetterFromPoints` | `pkg/catalog` |
 | `capability` | `storage` | `BuiltinYAML` | `pkg/catalog` |
@@ -223,48 +225,60 @@ the first `pkg/` package. The `v1/` directory stays in the import paths after th
 
 ## Configuration
 
-The static model of `.plumber.yaml` is `v1/pkg/config/plumber.schema.json`, a JSON Schema (draft
-2020-12) file that is checked in and reviewed like code. Every key has its type, description,
-enum and default, and every object sets `additionalProperties: false`. The CLI, the platform, the
-editors (through `# yaml-language-server: $schema=…`) and the docs all read this one file.
+The model of `.plumber.yaml` is the Go types of `pkg/config`, written by hand, with a doc comment
+on every field. There is no JSON Schema: the CLI, the platform and the docs read these types.
 
-The Go types in `pkg/config` are written by hand. A parity test walks the structs and the schema
-and fails when a field and a property differ in name, type or presence.
+Every key of the file is snake_case, and its `version` is `3.0`. A control sits at its path in its
+provider's section, `github.container.image_must_not_use_forbidden_tags`: the name the CLI, the
+report and the control's Rego package use. There is no `controls:` level, so a v0 file has keys
+v1 doesn't know, and `config migrate` rewrites it. Every control has an `enabled` key, which turns off a
+control the default turns on. [feature-inventory.md](feature-inventory.md#key-names-in-v1) maps
+each v0 key to its v1 path.
 
-Loading happens in four stages:
+The built-in default is written in Go: `config.Default()` puts together `github.Default()`,
+`gitlab.Default()`, `mise.Default()` and the `analyze` defaults. Each topic file of a provider holds
+the defaults of its controls next to their types, and each file of `mise/` the default of its
+check. There is no default YAML file. Until the switch,
+[default-config-diff.md](default-config-diff.md) compares it with the old CLI's
+`defaultConfig/.plumber.yaml`, after the renames, with a note on each difference. A sync from
+`main` that changes the old default turns its test red.
 
-1. Parse the YAML and validate it against the schema with `santhosh-tekuri/jsonschema` v6. This
-   catches unknown keys, wrong types and keys in the wrong case. It runs before viper because
-   viper ignores key case, and the keys of `.plumber.yaml` are camelCase.
-2. Viper layers the sources, lowest first: the built-in default config, `extends`, the file,
+Loading happens in two stages:
+
+1. Viper layers the sources, lowest first: the built-in default config, `extends`, the file,
    `PLUMBER_*` environment variables, flags.
-3. `UnmarshalExact` into the Go types.
-4. Checks the schema can't express, such as required expressions.
+2. `UnmarshalExact` into the Go types. An unknown key or a value of the wrong type is an error.
+   Viper ignores key case, so a key in the wrong case is accepted.
+
+Checks that span several values, such as the syntax of a `required` expression or a score gate on
+a stage that doesn't run, come with the code that needs them: the controls that read `required`,
+and `analyze` (step 7).
 
 The `analyze:` section of the file holds the options that decide what a run checks:
 
 ```yaml
 analyze:
-  resolveDepth: max
+  resolve_depth: max
   sanity: true
-  minScore:
+  min_score:
     static: A
     depth: C
     sanity: A
-  failWarnings: true
+  fail_warnings: true
 ```
 
-An `analyze` flag gets a key when it says what to check or how strict to be: `resolveDepth`,
-`sanity`, `minScore`, `minPoints`, `failWarnings`, `controls`, `skipControls` and `scoreProfile`.
+An `analyze` flag gets a key when it says what to check or how strict to be: `resolve_depth`,
+`sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls` and `score_profile`.
 A flag that describes one run stays a flag only: the target, `--project`, `--branch`, `--provider`,
 the URLs, the outputs, `--print`, the publish flags and the tokens. A flag wins over its
 `PLUMBER_ANALYZE_*` variable, which wins over the file. Platform mode forces none of these: a
 platform admin sets them in the file.
 
-Tests, besides the parity test:
+Tests:
 
-- The embedded default config validates against the schema.
-- Every config in `v1/test/v0/local/testdata/inputs` validates, or fails the way its golden expects.
+- Every config in `v1/test/v0/local/testdata/inputs` fails the way its golden expects: the v0
+  shape has keys v1 doesn't know, and `invalid.plumber.yaml` isn't YAML. These rows come with
+  `config` (step 7).
 
 ## Repository access
 
@@ -328,10 +342,10 @@ and [Regal](https://github.com/open-policy-agent/regal) enforces it.
   a `//nolint`.
 - Files are formatted with `opa fmt` (Rego v1 syntax) and pass `opa check --strict`.
 - A package matches its directory, as Regal's `directory-package-mismatch` requires. A control's
-  package is its path in the provider's schema (`internal/schema/<provider>`):
+  package is its path in the provider's section of `.plumber.yaml` (`pkg/config/<provider>`):
   `github.container.image_must_not_use_forbidden_tags` in
   `github/container/image_must_not_use_forbidden_tags/` holds the control at the JSON path
-  `container.image_must_not_use_forbidden_tags` of `schema/github.Github`. Shared functions are
+  `container.image_must_not_use_forbidden_tags` of `config/github.Github`. Shared functions are
   `lib.<topic>` in `lib/<topic>/`, and the entrypoint is `plumber` in `plumber/`.
 - Each analyzer makes one evaluation, of `data.plumber.deny`, through `policy.Eval`, which takes a
   `policy.Input`: a `Document` and its `Controls`. The document is the provider's typed document
@@ -346,13 +360,14 @@ and [Regal](https://github.com/open-policy-agent/regal) enforces it.
 - A control's policy maps the document to the arguments of a `policies/lib` function, and the
   function returns the findings: code, severity, file, line and message. A control is named by
   that path (`container.image_must_not_use_forbidden_tags`) on the CLI and in the report, and Go
-  sorts the findings. The policy engine has its own model, apart from the schema, the way an API
-  keeps its own model: the schema (`internal/schema/<provider>`) is the model `.plumber.yaml`
-  fills, and each provider's `controls.go` maps it to a `[]policy.Control`, one line per control.
-  A control the schema leaves unset is turned off: it keeps its place in the list with a nil
-  config, so `--controls` knows its name and says it is turned off, and it doesn't run.
-  The schema can then change for the config file without reaching the Rego. A test checks that the
-  mapping covers every control of the schema, at its JSON path, and that each path has a policy.
+  sorts the findings. The policy engine has its own model, apart from the configuration, the way an
+  API keeps its own model: `pkg/config/<provider>` is the model `.plumber.yaml` fills, and each
+  provider's `controls.go` maps it to a `[]policy.Control`, one line per control that has a
+  policy. A control the file leaves unset, or sets with `enabled: false`, is turned off: it keeps
+  its place in the list with a nil config, so `--controls` knows its name and says it is turned
+  off, and it doesn't run. The file can then change without reaching the Rego. A test checks that
+  the mapping holds exactly the controls that have a policy, each at a path of the provider's
+  section.
   `policy.Select` keeps the `--controls` ones.
 - Policies declare no input schema. A schema would be a third hand-written copy of the model,
   next to the Go structs and the official schemas their names follow, and nothing would keep it in
@@ -420,13 +435,13 @@ Generated references, in JSON:
 | File | Built from | Replaces on the site |
 |---|---|---|
 | `commands.json` | the cobra tree: commands, flags, defaults, deprecations, exit codes | the flag tables of `reference/index.mdx` |
-| `config.schema.json` | `pkg/config/plumber.schema.json`, as is | the field tables of `controls-configuration.mdx` |
+| `config.json` | the Go types of `pkg/config` and their doc comments, read with `go/doc` | the field tables of `controls-configuration.mdx` |
 | `issues.json` | the catalog: codes, titles, descriptions, severity, remediation, examples | `issues.ts` for the `all` and `cli` scopes; platform-only issues stay on the site |
 | `controls.json` | the catalog: control keys, ids, providers, issues raised | `controlIds.ts` |
 
 `internal/tools/gendocs` builds the bundle, like kubectl's `cmd/gendocs`, so the shipped binary
 doesn't carry it. `make -C v1 docs` writes it to `v1/docs/dist/` (not committed). A test fails when
-a command, a flag or a schema key has no description, and a golden of `commands.json` shows every
+a command, a flag or a configuration key has no description, and a golden of `commands.json` shows every
 change of the CLI surface in review.
 
 Each CLI release attaches the bundle, `plumber-docs-<version>.tar.gz`: the guides, the JSON files
@@ -511,17 +526,17 @@ The steps:
    [reference repositories](#reference-repositories), which missed the memory budget, so remote
    repositories are read through the API (see [Repository access](#repository-access)). What it
    teaches goes back into this document before step 3.
-3. Config model: `pkg/config/plumber.schema.json` for the current keys of `.plumber.yaml`, with the
-   inventory's decisions and the `analyze:` section (see [Configuration](#configuration)), the Go
-   types, the parity test and the validation. No command reads it yet.
-4. Docs generator: `internal/tools/gendocs`, `make -C v1 docs`, `config.schema.json` and
+3. Config model: the Go types of `pkg/config` for the current keys of `.plumber.yaml`, with the
+   inventory's decisions and the `analyze:` section (see [Configuration](#configuration)), the
+   built-in default. No command reads it yet.
+4. Docs generator: `internal/tools/gendocs`, `make -C v1 docs`, `config.json` and
    `commands.json` for the commands rewritten so far, with its golden. The guides wait for step 14.
 5. `completion`, `catalog`, `capabilities`: commands with no input but the embedded catalog.
    `pkg/catalog` gets the registry and the metadata of each control, without their checks, and
    `gendocs` adds `issues.json` and `controls.json`. The platform moves from `control` and
    `capability` to `pkg/catalog`.
 6. `explain`: reads the catalog and the attack paths.
-7. `config`: viper loading in `pkg/config` (the four stages, `extends`, migrate) and the
+7. `config`: viper loading in `pkg/config` (the two stages, `extends`, migrate) and the
    subcommands, with the merges and removals the inventory decides (`resolve` into `view`). The
    platform moves from `configuration` and `defaultConfig` to `pkg/config`.
 8. `score-compare`: not rewritten, since the inventory removes it. Its rows go at the switch.

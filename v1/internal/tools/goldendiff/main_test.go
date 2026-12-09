@@ -35,13 +35,6 @@ func errorContains(part string) assert.ErrorAssertionFunc {
 	}
 }
 
-// errorEquals returns an assertion that the error message is msg.
-func errorEquals(msg string) assert.ErrorAssertionFunc {
-	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
-		return assert.EqualError(t, err, msg, msgAndArgs...)
-	}
-}
-
 func testGoldens() (v0, v1 map[string]golden) {
 	v0 = map[string]golden{
 		"TestRoot/same":    {Command: "plumber help", Stdout: "help\n"},
@@ -281,85 +274,6 @@ func TestRender(t *testing.T) {
 	}
 }
 
-func TestClassify(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		changed, added, same, onlyV0 []string
-	}
-	tests := []struct {
-		name   string
-		v0, v1 map[string]int
-		want   want
-	}{
-		{name: "nothing"},
-		{
-			name: "one of each, sorted",
-			v0:   map[string]int{"same": 1, "changed": 1, "gone-b": 1, "gone-a": 1},
-			v1:   map[string]int{"same": 1, "changed": 2, "new": 1},
-			want: want{
-				changed: []string{"changed"},
-				added:   []string{"new"},
-				same:    []string{"same"},
-				onlyV0:  []string{"gone-a", "gone-b"},
-			},
-		},
-		{name: "v1 only", v1: map[string]int{"b": 1, "a": 1}, want: want{added: []string{"a", "b"}}},
-		{name: "v0 only", v0: map[string]int{"b": 1, "a": 1}, want: want{onlyV0: []string{"a", "b"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			changed, added, same, onlyV0 := classify(tt.v0, tt.v1, func(a, b int) bool { return a == b })
-			assert.Equal(t, tt.want, want{changed: changed, added: added, same: same, onlyV0: onlyV0})
-		})
-	}
-}
-
-func TestCheckNotes(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		error assert.ErrorAssertionFunc
-	}
-	tests := []struct {
-		name  string
-		keys  []string
-		notes map[string]string
-		want  want
-	}{
-		{name: "nothing to note", want: want{error: assert.NoError}},
-		{
-			name:  "a note for each key",
-			keys:  []string{"a", "b"},
-			notes: map[string]string{"a": "x", "b": "y"},
-			want:  want{error: assert.NoError},
-		},
-		{
-			name:  "missing notes, in the order of the keys",
-			keys:  []string{"b", "a", "c"},
-			notes: map[string]string{"a": "x"},
-			want:  want{error: errorEquals("notes.go: add a note for [b c], remove the note for []")},
-		},
-		{
-			name:  "empty note",
-			keys:  []string{"a"},
-			notes: map[string]string{"a": ""},
-			want:  want{error: errorEquals("notes.go: add a note for [a], remove the note for []")},
-		},
-		{
-			name:  "stale notes, sorted",
-			keys:  []string{"a"},
-			notes: map[string]string{"a": "x", "z": "y", "m": "y"},
-			want:  want{error: errorEquals("notes.go: add a note for [], remove the note for [m z]")},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			tt.want.error(t, checkNotes(tt.keys, tt.notes))
-		})
-	}
-}
-
 func TestEqual(t *testing.T) {
 	t.Parallel()
 	base := golden{Command: "c", Exit: 1, Stdout: "o", Stderr: "e", Files: map[string]string{"f": "1"}}
@@ -495,16 +409,7 @@ func TestWriteDiff(t *testing.T) {
 		old, cur string
 		want     want
 	}{
-		{name: "a line replaced", old: "a\nb\n", cur: "a\nc\n", want: want{out: "```diff\n  a\n- b\n+ c\n```\n"}},
-		{name: "no trailing space on an empty line", old: "a\n\n", cur: "b\n\n", want: want{out: "```diff\n- a\n+ b\n\n```\n"}},
 		{name: "escape made visible", old: "", cur: "\x1b[31mERR\n", want: want{out: "```diff\n+ ␛[31mERR\n```\n"}},
-		{
-			name: "long unchanged run collapsed",
-			old:  "1\n2\n3\n4\n5\n6\na\n",
-			cur:  "1\n2\n3\n4\n5\n6\nb\n",
-			want: want{out: "```diff\n  1\n  2\n… 2 unchanged lines\n  5\n  6\n- a\n+ b\n```\n"},
-		},
-		{name: "nothing", want: want{out: "```diff\n```\n"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -601,108 +506,6 @@ func TestVisible(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.s, visible(tt.s))
-		})
-	}
-}
-
-func TestLines(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		lines []string // nil and empty differ
-	}
-	tests := []struct {
-		name string
-		s    string
-		want want
-	}{
-		{name: "empty", s: "", want: want{lines: nil}},
-		{name: "final newline", s: "a\nb\n", want: want{lines: []string{"a", "b"}}},
-		{name: "no final newline", s: "a\nb", want: want{lines: []string{"a", "b"}}},
-		{name: "empty lines kept", s: "a\n\n\n", want: want{lines: []string{"a", "", ""}}},
-		{name: "one newline is one empty line", s: "\n", want: want{lines: []string{""}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.lines, lines(tt.s))
-		})
-	}
-}
-
-func TestDiffLines(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		diff []line
-	}
-	tests := []struct {
-		name string
-		a, b []string
-		want want
-	}{
-		{name: "nothing"},
-		{name: "equal", a: []string{"x"}, b: []string{"x"}, want: want{diff: []line{{' ', "x"}}}},
-		{name: "added", a: nil, b: []string{"x"}, want: want{diff: []line{{'+', "x"}}}},
-		{name: "removed", a: []string{"x"}, b: nil, want: want{diff: []line{{'-', "x"}}}},
-		{
-			name: "replaced in the middle",
-			a:    []string{"a", "b", "c"},
-			b:    []string{"a", "B", "c"},
-			want: want{diff: []line{{' ', "a"}, {'-', "b"}, {'+', "B"}, {' ', "c"}}},
-		},
-		{
-			name: "trailing lines",
-			a:    []string{"a", "b"},
-			b:    []string{"a", "c", "d"},
-			want: want{diff: []line{{' ', "a"}, {'-', "b"}, {'+', "c"}, {'+', "d"}}},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.diff, diffLines(tt.a, tt.b))
-		})
-	}
-}
-
-func TestCollapse(t *testing.T) {
-	t.Parallel()
-	same := func(n int) []line {
-		return slices.Repeat([]line{{' ', "same"}}, n)
-	}
-	type want struct {
-		diff []line
-	}
-	tests := []struct {
-		name string
-		diff []line
-		want want
-	}{
-		{name: "nothing"},
-		{name: "changes only", diff: []line{{'-', "a"}, {'+', "b"}}, want: want{diff: []line{{'-', "a"}, {'+', "b"}}}},
-		{
-			name: "run of 2*context+1 lines kept",
-			diff: slices.Concat(same(2*context+1), []line{{'+', "new"}}),
-			want: want{diff: slices.Concat(same(2*context+1), []line{{'+', "new"}})},
-		},
-		{
-			name: "longer run collapsed to its first and last lines",
-			diff: slices.Concat(same(7), []line{{'+', "new"}}),
-			want: want{diff: slices.Concat(same(context), []line{{'…', "3 unchanged lines"}}, same(context), []line{{'+', "new"}})},
-		},
-		{
-			name: "each run on its own",
-			diff: slices.Concat(same(6), []line{{'-', "old"}}, same(6)),
-			want: want{diff: slices.Concat(
-				same(context), []line{{'…', "2 unchanged lines"}}, same(context),
-				[]line{{'-', "old"}},
-				same(context), []line{{'…', "2 unchanged lines"}}, same(context),
-			)},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.diff, collapse(tt.diff))
 		})
 	}
 }

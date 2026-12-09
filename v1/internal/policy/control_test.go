@@ -10,6 +10,12 @@ type tagsConfig struct {
 	Tags []string
 }
 
+type toggledConfig struct {
+	Enabled bool
+}
+
+func (c toggledConfig) On() bool { return c.Enabled }
+
 func TestAdd(t *testing.T) {
 	t.Parallel()
 	x := &tagsConfig{Tags: []string{"x"}}
@@ -23,6 +29,31 @@ func TestAdd(t *testing.T) {
 	}{
 		{name: "set", config: x, want: want{controls: []Control{{Path: "a.x", Config: x}}}},
 		{name: "nil, turned off", want: want{controls: []Control{{Path: "a.x"}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.controls, Add(nil, "a.x", tt.config))
+		})
+	}
+}
+
+// TestAddToggled checks a config with an On method: it runs only when On
+// reports true.
+func TestAddToggled(t *testing.T) {
+	t.Parallel()
+	on := &toggledConfig{Enabled: true}
+	type want struct {
+		controls []Control
+	}
+	tests := []struct {
+		name   string
+		config *toggledConfig
+		want   want
+	}{
+		{name: "on", config: on, want: want{controls: []Control{{Path: "a.x", Config: on}}}},
+		{name: "off", config: &toggledConfig{}, want: want{controls: []Control{{Path: "a.x"}}}},
+		{name: "nil", want: want{controls: []Control{{Path: "a.x"}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

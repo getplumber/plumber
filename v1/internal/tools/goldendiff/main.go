@@ -25,6 +25,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/internal/tools/textdiff"
 )
 
 func main() {
@@ -117,8 +119,8 @@ func load(root string) (map[string]golden, error) {
 // render returns the document. Every changed or new golden needs a note, and
 // every note a changed or new golden.
 func render(v0, v1 map[string]golden, notes map[string]string) (string, error) {
-	changed, added, same, onlyV0 := classify(v0, v1, equal)
-	if err := checkNotes(slices.Concat(changed, added), notes); err != nil {
+	changed, added, same, onlyV0 := textdiff.Classify(v0, v1, equal)
+	if err := textdiff.CheckNotes(slices.Concat(changed, added), notes); err != nil {
 		return "", err
 	}
 
@@ -171,49 +173,6 @@ This document, like ` + "`test/v0`" + `, goes away at the switch (step 15 of
 
 `
 
-// classify sorts the keys of v0 and v1 into the goldens that changed, those
-// new in v1, those identical, and those only in v0, each list sorted.
-func classify[G any](v0, v1 map[string]G, equal func(a, b G) bool) (changed, added, same, onlyV0 []string) {
-	for _, k := range slices.Sorted(maps.Keys(v1)) {
-		old, ok := v0[k]
-		switch {
-		case !ok:
-			added = append(added, k)
-		case equal(old, v1[k]):
-			same = append(same, k)
-		default:
-			changed = append(changed, k)
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(v0)) {
-		if _, ok := v1[k]; !ok {
-			onlyV0 = append(onlyV0, k)
-		}
-	}
-	return changed, added, same, onlyV0
-}
-
-// checkNotes fails when a changed or new golden has no note, or a note names
-// a golden that is neither.
-func checkNotes(keys []string, notes map[string]string) error {
-	var missing, stale []string
-	for _, k := range keys {
-		if notes[k] == "" {
-			missing = append(missing, k)
-		}
-	}
-	for k := range notes {
-		if !slices.Contains(keys, k) {
-			stale = append(stale, k)
-		}
-	}
-	slices.Sort(stale)
-	if len(missing) > 0 || len(stale) > 0 {
-		return fmt.Errorf("notes.go: add a note for %v, remove the note for %v", missing, stale)
-	}
-	return nil
-}
-
 func equal(a, b golden) bool {
 	return a.Command == b.Command && a.Exit == b.Exit && a.Stdout == b.Stdout && a.Stderr == b.Stderr &&
 		maps.Equal(a.Files, b.Files)
@@ -255,13 +214,9 @@ func writeCall(b *strings.Builder, key, oldCommand, command string, oldExit, exi
 	fmt.Fprintf(b, "%s\n", note)
 }
 
-// writeDiff writes the collapsed line diff of old and cur in a diff block.
+// writeDiff writes the diff block of old and cur, with escapes made visible.
 func writeDiff(b *strings.Builder, old, cur string) {
-	b.WriteString("```diff\n")
-	for _, l := range collapse(diffLines(lines(old), lines(cur))) {
-		b.WriteString(strings.TrimRight(fmt.Sprintf("%c %s", l.op, visible(l.text)), " ") + "\n")
-	}
-	b.WriteString("```\n")
+	textdiff.Write(b, visible(old), visible(cur))
 }
 
 func writeAdded(b *strings.Builder, key string, cur golden, note string) {
@@ -300,88 +255,4 @@ func writeGrouped(b *strings.Builder, keys []string) {
 // visible shows the escape character as ␛.
 func visible(s string) string {
 	return strings.ReplaceAll(s, "\x1b", "␛")
-}
-
-func lines(s string) []string {
-	if s == "" {
-		return nil
-	}
-	return strings.Split(strings.TrimSuffix(s, "\n"), "\n")
-}
-
-// line is one line of a diff: op is ' ' (in both), '-' (v0 only) or '+'
-// (v1 only), or '…' for a run of unchanged lines left out.
-type line struct {
-	op   rune
-	text string
-}
-
-// diffLines returns the line diff of a and b, from their longest common
-// subsequence. Golden outputs are small, so the quadratic table is fine.
-func diffLines(a, b []string) []line {
-	lcs := make([][]int, len(a)+1)
-	for i := range lcs {
-		lcs[i] = make([]int, len(b)+1)
-	}
-	for i, ai := range slices.Backward(a) {
-		for j, bj := range slices.Backward(b) {
-			if ai == bj {
-				lcs[i][j] = lcs[i+1][j+1] + 1
-			} else {
-				lcs[i][j] = max(lcs[i+1][j], lcs[i][j+1])
-			}
-		}
-	}
-	var out []line
-	i, j := 0, 0
-	for i < len(a) && j < len(b) {
-		switch {
-		case a[i] == b[j]:
-			out = append(out, line{' ', a[i]})
-			i++
-			j++
-		case lcs[i+1][j] >= lcs[i][j+1]:
-			out = append(out, line{'-', a[i]})
-			i++
-		default:
-			out = append(out, line{'+', b[j]})
-			j++
-		}
-	}
-	for ; i < len(a); i++ {
-		out = append(out, line{'-', a[i]})
-	}
-	for ; j < len(b); j++ {
-		out = append(out, line{'+', b[j]})
-	}
-	return out
-}
-
-// context is the number of unchanged lines kept around a change.
-const context = 2
-
-// collapse replaces a run of unchanged lines longer than 2*context with its
-// first and last context lines around a '…' line.
-func collapse(diff []line) []line {
-	var out []line
-	for i := 0; i < len(diff); {
-		if diff[i].op != ' ' {
-			out = append(out, diff[i])
-			i++
-			continue
-		}
-		j := i
-		for j < len(diff) && diff[j].op == ' ' {
-			j++
-		}
-		if run := diff[i:j]; len(run) > 2*context+1 {
-			out = append(out, run[:context]...)
-			out = append(out, line{'…', fmt.Sprintf("%d unchanged lines", len(run)-2*context)})
-			out = append(out, run[len(run)-context:]...)
-		} else {
-			out = append(out, run...)
-		}
-		i = j
-	}
-	return out
 }

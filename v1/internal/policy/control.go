@@ -7,9 +7,9 @@ import (
 )
 
 // Control is one control the engine runs. It is the engine's own model, apart
-// from the schema of internal/schema: each provider maps its schema to a list
-// of controls, so the schema can change for .plumber.yaml without reaching
-// the Rego.
+// from the configuration model of pkg/config: each provider maps its section
+// of .plumber.yaml to a list of controls, so the file can change without
+// reaching the Rego.
 type Control struct {
 	// Path names the control on the CLI and in reports, and is the package of
 	// its policy under policies/<provider>, such as
@@ -19,11 +19,12 @@ type Control struct {
 	Config any `json:"config"`
 }
 
-// Add returns controls with the control at path appended. A nil config
-// marks the control as turned off: it stays in the list, so --controls knows
-// its name, with a nil Config, and Select leaves it out.
+// Add returns controls with the control at path appended. A nil config, or
+// one whose On method reports false, marks the control as turned off: it
+// stays in the list, so --controls knows its name, with a nil Config, and
+// Select leaves it out.
 func Add[T any](controls []Control, path string, config *T) []Control {
-	if config == nil {
+	if t, ok := any(config).(interface{ On() bool }); config == nil || ok && !t.On() {
 		return append(controls, Control{Path: path})
 	}
 	return append(controls, Control{Path: path, Config: config})
