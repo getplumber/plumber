@@ -163,6 +163,41 @@ func TestResolveArtifactRef(t *testing.T) {
 		}
 	})
 
+	t.Run("a 64-char SHA-256 commit from GITHUB_SHA is kept (#672)", func(t *testing.T) {
+		gh := &providerPkg.GitHubProvider{}
+		sha256Commit := "3822093ba31c6d0e8654796a7f2c1020ab0298b2e9b432f4e640775071b120b5"
+		t.Setenv("GITHUB_SHA", sha256Commit)
+		t.Setenv("GITHUB_REF_NAME", "main")
+		t.Setenv("GITHUB_REPOSITORY", "")
+		res := &control.AnalysisResult{HeadCommitSha: "HEAD", AnalyzeBranch: "main"}
+		sha, _ := resolveArtifactRef(gh, res, &configuration.Configuration{})
+		if sha != sha256Commit {
+			t.Fatalf("sha = %q, want the full SHA-256 commit from GITHUB_SHA", sha)
+		}
+	})
+
+	t.Run("a 64-char SHA-256 head from the local checkout is kept (#672)", func(t *testing.T) {
+		t.Setenv("CI_COMMIT_SHA", "")
+		restore := detectGitHeadSHA
+		defer func() { detectGitHeadSHA = restore }()
+		sha256Commit := "e2a25eea6f9d8c26934c4a3f1af2b4e16c5db0a061e46892595dad300fb15d21"
+		detectGitHeadSHA = func(string) string { return sha256Commit }
+		res := &control.AnalysisResult{HeadCommitSha: "HEAD", AnalyzeBranch: "main"}
+		sha, _ := resolveArtifactRef(gl, res, &configuration.Configuration{GitRepoRoot: "/repo", IsLocalProject: true})
+		if sha != sha256Commit {
+			t.Fatalf("sha = %q, want the full SHA-256 checkout head", sha)
+		}
+	})
+
+	t.Run("a hex string longer than a SHA-256 commit is not a commit", func(t *testing.T) {
+		t.Setenv("CI_COMMIT_SHA", "")
+		res := &control.AnalysisResult{HeadCommitSha: "e2a25eea6f9d8c26934c4a3f1af2b4e16c5db0a061e46892595dad300fb15d21a", AnalyzeBranch: "main"}
+		sha, _ := resolveArtifactRef(gl, res, &configuration.Configuration{})
+		if sha != "" {
+			t.Fatalf("sha = %q, want empty for a 65-char hex string", sha)
+		}
+	})
+
 	t.Run("an explicit --branch whose target head is unresolved omits the commit rather than naming the job's own", func(t *testing.T) {
 		jobSHA := realSHA
 		t.Setenv("CI_COMMIT_SHA", jobSHA)
