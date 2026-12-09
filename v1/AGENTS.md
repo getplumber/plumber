@@ -144,8 +144,8 @@ v1/
   .gitignore                     re-includes cmd/plumber/, which the root .gitignore's `plumber` matches
   .golangci.yml                  golangci-lint v2 config for v1/ (`cli` and `e2e` build tags, depguard)
   cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
-  pkg/config/                    the .plumber.yaml model: the Go types (Config, Analyze, Capability) and the
-                                 built-in default in Go (default.go, Default);
+  pkg/config/                    the .plumber.yaml model: the Go types (Config, Analyze, Capability), the
+                                 built-in default in Go (default.go, Default) and Decode, which reads settings into them;
                                  control/ holds Toggle, the enabled key of every control; github/ and gitlab/ hold
                                  each provider's controls, one file per topic with its defaults, and Default; mise/
                                  holds the mise-en-place checks the same way, one file per check

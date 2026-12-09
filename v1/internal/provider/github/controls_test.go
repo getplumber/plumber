@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -67,8 +68,8 @@ func TestControlsMatchPolicies(t *testing.T) {
 	root := filepath.Join("..", "..", "policy", "policies", "github")
 	var policies []string
 	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
-		if err == nil && filepath.Base(p) == "policy.rego" {
-			policies = append(policies, strings.ReplaceAll(filepath.Dir(p), "/", "."))
+		if err == nil && path.Base(p) == "policy.rego" {
+			policies = append(policies, strings.ReplaceAll(path.Dir(p), "/", "."))
 		}
 		return err
 	}))

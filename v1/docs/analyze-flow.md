@@ -110,7 +110,7 @@ sequenceDiagram
     A->>A: provider and project from target or remote
     A->>C: Load(path)
     C->>C: layer defaults, extends, file, env, flags with viper
-    C->>C: UnmarshalExact into Go types
+    C->>C: Decode into the Go types
     C-->>A: config, warnings
     alt a score gate on a stage that is off
         A-->>A: usage error, exit 2

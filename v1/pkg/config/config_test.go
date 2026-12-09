@@ -45,6 +45,7 @@ func TestResolveDepthUnmarshalJSON(t *testing.T) {
 	}{
 		{name: "levels", json: `3`, want: want{depth: ResolveDepth{Levels: 3}}},
 		{name: "max", json: `"max"`, want: want{depth: ResolveDepth{Max: true}}},
+		{name: "null", json: `null`},
 		{name: "other string", json: `"all"`, want: want{error: `resolve_depth: "all" is neither a number nor "max"`}},
 		{name: "negative", json: `-1`, want: want{error: "resolve_depth: -1 is negative"}},
 		{name: "not a number", json: `true`, want: want{error: "resolve_depth: json: cannot unmarshal bool into Go value of type int"}},
@@ -100,7 +101,14 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 	}{
 		{name: "one letter", json: `"B"`, want: want{score: MinScore{Overall: "B"}}},
 		{name: "stages", json: `{"static": "A", "depth": "C", "sanity": "B"}`, want: want{score: MinScore{Static: "A", Depth: "C", Sanity: "B"}}},
-		{name: "neither", json: `3`, want: want{error: "min_score: neither a letter nor an object of stage letters"}},
+		{name: "null", json: `null`},
+		{name: "neither", json: `3`, want: want{error: "min_score: neither a letter nor an object of stage letters: json: cannot unmarshal number into Go value of type map[string]string"}},
+		{name: "letter past E", json: `"F"`, want: want{error: `min_score: "F" is not a letter from A to E`}},
+		{name: "lowercase letter", json: `"a"`, want: want{error: `min_score: "a" is not a letter from A to E`}},
+		{name: "empty letter", json: `""`, want: want{error: `min_score: "" is not a letter from A to E`}},
+		{name: "unknown stage", json: `{"statc": "A"}`, want: want{error: `min_score: unknown stage "statc" (want static, depth or sanity)`}},
+		{name: "stage with an unknown letter", json: `{"depth": "A", "static": "Z"}`, want: want{error: `min_score: static: "Z" is not a letter from A to E`}},
+		{name: "no stage", json: `{}`, want: want{error: "min_score: no stage given (want static, depth or sanity)"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

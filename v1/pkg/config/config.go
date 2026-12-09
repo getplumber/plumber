@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
 	"github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -80,8 +82,11 @@ func (d ResolveDepth) MarshalJSON() ([]byte, error) {
 	return json.Marshal(d.Levels)
 }
 
-// UnmarshalJSON reads "max" or a number of levels.
+// UnmarshalJSON reads "max" or a number of levels. A null changes nothing.
 func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
 	var s string
 	if err := json.Unmarshal(data, &s); err == nil {
 		if s != resolveDepthMax {
@@ -116,8 +121,8 @@ type MinScore struct {
 	Sanity string `json:"sanity,omitempty"`
 }
 
-// minScoreStages is MinScore without its JSON methods, to read and write the
-// object of stage letters.
+// minScoreStages is MinScore without its JSON methods, to write the object of
+// stage letters.
 type minScoreStages MinScore
 
 // MarshalJSON writes the letter, or the object of stage letters.
@@ -128,19 +133,51 @@ func (s MinScore) MarshalJSON() ([]byte, error) {
 	return json.Marshal(minScoreStages(s))
 }
 
-// UnmarshalJSON reads a letter or an object of stage letters.
+// UnmarshalJSON reads a letter or an object of stage letters. A null changes
+// nothing.
 func (s *MinScore) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		return nil
+	}
 	var letter string
 	if err := json.Unmarshal(data, &letter); err == nil {
+		if !isScoreLetter(letter) {
+			return fmt.Errorf("min_score: %q is not a letter from A to E", letter)
+		}
 		*s = MinScore{Overall: letter}
 		return nil
 	}
-	var stages minScoreStages
+	var stages map[string]string
 	if err := json.Unmarshal(data, &stages); err != nil {
-		return errors.New("min_score: neither a letter nor an object of stage letters")
+		return fmt.Errorf("min_score: neither a letter nor an object of stage letters: %w", err)
 	}
-	*s = MinScore(stages)
+	if len(stages) == 0 {
+		return errors.New("min_score: no stage given (want static, depth or sanity)")
+	}
+	var out MinScore
+	for _, stage := range slices.Sorted(maps.Keys(stages)) {
+		letter := stages[stage]
+		switch stage {
+		case "static":
+			out.Static = letter
+		case "depth":
+			out.Depth = letter
+		case "sanity":
+			out.Sanity = letter
+		default:
+			return fmt.Errorf("min_score: unknown stage %q (want static, depth or sanity)", stage)
+		}
+		if !isScoreLetter(letter) {
+			return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, letter)
+		}
+	}
+	*s = out
 	return nil
+}
+
+// isScoreLetter reports whether s is a score letter, A to E.
+func isScoreLetter(s string) bool {
+	return len(s) == 1 && s[0] >= 'A' && s[0] <= 'E'
 }
 
 // Capability names a capability and the recognizers that find it in a

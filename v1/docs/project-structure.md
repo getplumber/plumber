@@ -247,8 +247,11 @@ Loading happens in two stages:
 
 1. Viper layers the sources, lowest first: the built-in default config, `extends`, the file,
    `PLUMBER_*` environment variables, flags.
-2. `UnmarshalExact` into the Go types. An unknown key or a value of the wrong type is an error.
-   Viper ignores key case, so a key in the wrong case is accepted.
+2. `config.Decode` reads viper's merged settings into the Go types, through `encoding/json`: viper's
+   `UnmarshalExact` ignores the `json` tags and the types' `UnmarshalJSON` methods. An unknown key or
+   a value of the wrong type is an error. Viper returns an environment variable as a string, so a
+   boolean or a number is converted before this stage. Viper also ignores key case, so a key in
+   the wrong case is accepted.
 
 Checks that span several values, such as the syntax of a `required` expression or a score gate on
 a stage that doesn't run, come with the code that needs them: the controls that read `required`,
