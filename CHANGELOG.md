@@ -1,3 +1,15 @@
+## [0.7.30](https://github.com/getplumber/plumber/compare/v0.7.29...v0.7.30) (2026-12-09)
+
+
+### 🐛 Bug Fixes
+
+* **analysis:** keep 64-char SHA-256 commit IDs in headCommitSha ([#691](https://github.com/getplumber/plumber/issues/691)) ([f5c5d7e](https://github.com/getplumber/plumber/commit/f5c5d7ed9f242214bca658db79ec9c06c59591a0)), closes [#672](https://github.com/getplumber/plumber/issues/672)
+
+
+### 📚 Documentation
+
+* **readme:** add bat, Espressif, PlantUML and codecentric to the adopters row ([#696](https://github.com/getplumber/plumber/issues/696)) ([1f2994f](https://github.com/getplumber/plumber/commit/1f2994f8fac406e102eb1ed6183a3dd4d4aedae8)), closes [sharkdp/bat#3882](https://github.com/sharkdp/bat/issues/3882) [espressif/arduino-esp32#13115](https://github.com/espressif/arduino-esp32/issues/13115) [plantuml/plantuml#3057](https://github.com/plantuml/plantuml/issues/3057) [codecentric/spring-boot-admin#5945](https://github.com/codecentric/spring-boot-admin/issues/5945)
+
 ## [0.7.29](https://github.com/getplumber/plumber/compare/v0.7.28...v0.7.29) (2026-12-07)
 
 
