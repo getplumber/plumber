@@ -133,8 +133,8 @@ The analyzers run the built-in default (`github.Default()` and `gitlab.Default()
 
 | Feature | Change from v0 | Status |
 |---|---|---|
-| `v1.yml` jobs | `build`, `cli-v0-local`, `cli-v1-local`, `lint` and `rego` run on every push and PR. `cli-e2e-github` and `cli-e2e-gitlab` exist but are off (`if: false && …`). | Built: `.github/workflows/v1.yml` |
-| `scope` job | Fails a PR that touches paths outside `v1/`, except additions to `go.mod` and `go.sum`. `sync/` branches skip it. | Built: `.github/workflows/v1.yml:177` |
+| `v1.yml` jobs | `build`, `cli-v0-local`, `cli-v1-local`, `lint` and `rego` run on every push and PR. So do `cli-v1-e2e-github` and `cli-v1-e2e-gitlab`, which run `test/v1/e2e`, except that the GitLab one skips fork PRs. `test/v0/e2e` has no job. | Built: `.github/workflows/v1.yml` |
+| `scope` job | Fails a PR that touches paths outside `v1/`, except additions to `go.mod` and `go.sum`. `sync/` branches skip it. | Built: `.github/workflows/v1.yml:175` |
 | Daily e2e run | monorepo#651. | Planned: [AGENTS.md](../AGENTS.md) |
 
 ## Removed in v1

@@ -283,6 +283,7 @@ Both providers have the same shape, in `test/v0/e2e` and `test/v1/e2e`:
 - The e2e tests run one at a time, never in parallel: gitlab.com throttles (429) as soon as two
   analyses run at once. The make targets pass `-p 1`, so `test/v0/e2e` and `test/v1/e2e` don't run
   at the same time either. In CI, a concurrency group per provider keeps one run active at a time.
+  GitHub keeps one more waiting and cancels the others: rerun a cancelled e2e job by hand.
   The CLI retries a throttled GitLab request itself (`gitlab/retry.go`), and the runner reruns a
   row up to 3 times, a minute apart, when the CLI runs out of retries or GitHub's secondary rate
   limit stops it. A run that wrote its report and exited 0 or 1 is never rerun. GitHub's hourly
@@ -304,9 +305,8 @@ Some of these could get a row later:
 
 Also missing:
 
-- CI doesn't run the e2e suites yet: both jobs of `v1.yml` are off (`if: false && …`). After a
-  change that can affect a provider, run its target locally (`make -C v1 test-e2e-github` or
-  `test-e2e-gitlab`).
+- CI runs `test/v1/e2e` only. `test/v0/e2e` has no job: after a sync from `main` that can affect a
+  provider, run its target locally (`make -C v1 test-e2e-github` or `test-e2e-gitlab`).
 - The daily run that monorepo#651 asks for. GitHub runs scheduled workflows on the default branch
   only, so `v1.yml` can't schedule it on `release/v1`.
 
@@ -316,9 +316,9 @@ Also missing:
   unit tests (`go build ./...`, `go test ./...`), one job per local suite (`cli-v0-local` and
   `cli-v1-local`), `rego` (`make -C v1 test-rego lint-rego` on the opa and regal that
   `open-policy-agent/setup-opa` and `setup-regal` install, pinned by SHA in the workflow, since
-  `actions.lock` and the root `.plumber.yaml` come from `main`), one e2e job per provider (off for
-  now with `if: false && …`; on, each passes its `PLUMBER_E2E_<PROVIDER>_TOKEN` secret as
-  `GITHUB_TOKEN` or `GITLAB_TOKEN` and skips fork PRs), golangci-lint on `v1/`
+  `actions.lock` and the root `.plumber.yaml` come from `main`), one job per provider for
+  `test/v1/e2e` (`cli-v1-e2e-github` with the workflow's own token, `cli-v1-e2e-gitlab` with the
+  `PLUMBER_E2E_GITLAB_TOKEN` secret, which fork PRs don't get, so it skips them), golangci-lint on `v1/`
   through `golangci/golangci-lint-action` (same version and arguments as `make -C v1 lint`), and
   `scope`, which checks the paths a PR changes and that go.mod and go.sum only gain lines (rule 2). `scope` skips `sync/` branches of this
   repository, because a sync from `main` changes files everywhere.
