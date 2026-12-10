@@ -17,10 +17,13 @@ import (
 // with TagsTruncated, which can only hide a finding, never invent one.
 const maxTagListingPages = 10
 
-// errProtectedTagsTruncated: the protected tags outran maxTagListingPages.
+// ErrProtectedTagsTruncated: the protected tags outran maxTagListingPages.
 // One past the cap could be the protection a pattern relies on, so the
-// collection is unknown rather than partial.
-var errProtectedTagsTruncated = errors.New("protected tags listing truncated")
+// collection is unknown rather than partial. Exported (2026-12-07) for the
+// platform's snapshot collector, which must read it as a CONFIRMED answer
+// about the project (degrade the lane, never carry a previous pass's
+// protections as if the provider had merely refused the listing).
+var ErrProtectedTagsTruncated = errors.New("protected tags listing truncated")
 
 // TagProtection is one GitLab protected tag (Settings > Repository >
 // Protected tags): an exact name or a `*` wildcard, and who may create
@@ -77,7 +80,7 @@ func FetchProjectTagProtectionData(projectPath, token, apiURL string, conf *conf
 	for page := int64(1); ; page++ {
 		if page > maxTagListingPages {
 			l.Warnf("Protected tags exceed %d pages; the tag protection is unknown", maxTagListingPages)
-			return nil, false, nil, fmt.Errorf("%w at %d pages", errProtectedTagsTruncated, maxTagListingPages)
+			return nil, false, nil, fmt.Errorf("%w at %d pages", ErrProtectedTagsTruncated, maxTagListingPages)
 		}
 		protOptions.Page = page
 		batch, _, err := client.ProtectedTags.ListProtectedTags(projectPath, protOptions)

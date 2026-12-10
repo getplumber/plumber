@@ -451,3 +451,70 @@ func TestNewDegradedFieldIdentifiersRecognized(t *testing.T) {
 		t.Error("an unrecognised identifier alongside a known one must still report as degraded")
 	}
 }
+
+// The tag_protection lane (tagMustBeProtected) carries the existing tag names,
+// a truncation flag and the project's protected tags with their ROLE create
+// levels. Every field is read by the control, so a renamed wire key must fail
+// here rather than decode to a silent zero.
+func TestSnapshotDecodesTheTagProtectionLane(t *testing.T) {
+	body := `{"schema_version":"2","tag_protection":{
+	  "tags":["v1.0.0","v1.1.0"],
+	  "tags_truncated":true,
+	  "protections":[{"name":"v*","create_access_levels":[
+	    {"access_level":40,"access_level_description":"Maintainers"}]}]
+	}}`
+	var d SnapshotData
+	if err := json.Unmarshal([]byte(body), &d); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	tp := d.TagProtection
+	if tp == nil {
+		t.Fatal("TagProtection must decode")
+	}
+	if len(tp.Tags) != 2 || tp.Tags[0] != "v1.0.0" || tp.Tags[1] != "v1.1.0" {
+		t.Errorf("Tags = %v", tp.Tags)
+	}
+	if !tp.TagsTruncated {
+		t.Error("TagsTruncated = false, want true")
+	}
+	if len(tp.Protections) != 1 || tp.Protections[0].Name != "v*" || len(tp.Protections[0].CreateAccessLevels) != 1 {
+		t.Fatalf("Protections = %+v", tp.Protections)
+	}
+	lvl := tp.Protections[0].CreateAccessLevels[0]
+	if lvl.AccessLevel != 40 || lvl.AccessLevelDescription != "Maintainers" {
+		t.Errorf("create access level = %+v", lvl)
+	}
+}
+
+// A body without the lane (a platform that predates it) leaves the pointer
+// nil; a lane of empty lists is a determined answer and decodes as present.
+func TestSnapshotTagProtectionAbsentIsNilAndEmptyListsArePresent(t *testing.T) {
+	var absent SnapshotData
+	if err := json.Unmarshal([]byte(`{"schema_version":"2"}`), &absent); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if absent.TagProtection != nil {
+		t.Error("TagProtection must be nil when the key is omitted")
+	}
+
+	var empty SnapshotData
+	if err := json.Unmarshal([]byte(`{"schema_version":"2","tag_protection":{"tags":[],"tags_truncated":false,"protections":[]}}`), &empty); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if empty.TagProtection == nil {
+		t.Fatal("a lane of empty lists is a determined answer and must decode as present")
+	}
+	if len(empty.TagProtection.Tags) != 0 || len(empty.TagProtection.Protections) != 0 {
+		t.Errorf("empty lists decoded as %+v", empty.TagProtection)
+	}
+}
+
+func TestTagProtectionDegradedFieldIdentifier(t *testing.T) {
+	if DegradedFieldTagProtection != "tag_protection" {
+		t.Errorf("DegradedFieldTagProtection = %q, want the wire identifier", DegradedFieldTagProtection)
+	}
+	d := &SnapshotData{SchemaVersion: "2", DegradedFields: []string{"tag_protection"}}
+	if !d.IsDegraded(DegradedFieldTagProtection) {
+		t.Error("IsDegraded(tag_protection) = false, want true")
+	}
+}

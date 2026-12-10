@@ -3391,7 +3391,7 @@
       "severity": "critical",
       "title": "Tag pattern not protected",
       "description": "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
-      "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rules \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
+      "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rulesets \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-510",
       "controlName": "tagMustBeProtected"
     },

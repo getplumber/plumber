@@ -1244,11 +1244,12 @@ github:
     # ===========================================
     # Workflows must not use dangerous triggers
     # ===========================================
-    # Flags `pull_request_target` and `workflow_run` triggers, which run
-    # with the base repository's secrets while being influenceable by an
-    # unprivileged caller. Combined with any user-content checkout this
-    # becomes a direct exfiltration path. Use the standard `pull_request`
-    # trigger unless secrets are required.
+    # Flags `workflow_run` and the other triggers that run with the base
+    # repository's secrets while being influenceable by an unprivileged
+    # caller (`pull_request_target` belongs to
+    # pullRequestTargetMustNotCheckoutHead). Combined with any user-content
+    # checkout this becomes a direct exfiltration path. Use the standard
+    # `pull_request` trigger unless secrets are required.
     workflowMustNotUseDangerousTriggers:
       enabled: true
 

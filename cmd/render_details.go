@@ -78,6 +78,11 @@ type detailedFinding struct {
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string
+	// EventPolicyNote says the finding keeps its severity because the
+	// repository's Actions policies could not be read
+	// (control.markEventPolicyNotes, Data "eventPolicyNote"). Printed
+	// right after GateNote. Empty otherwise.
+	EventPolicyNote string
 	// DetailLines is optional (e.g. ISSUE-505: one headline, several sub-reasons).
 	DetailLines []string
 	// Dismissed mirrors opaengine.Finding.Dismissed (#447): the platform
@@ -627,6 +632,9 @@ func renderFindingBlock(out io.Writer, f detailedFinding, indent, role string) {
 	}
 	if f.GateNote != "" {
 		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.GateNote), colorReset)
+	}
+	if f.EventPolicyNote != "" {
+		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.EventPolicyNote), colorReset)
 	}
 	if f.DocURL != "" {
 		_, _ = fmt.Fprintf(out, "%s %s↳ docs: %s%s\n", indent, colorDim, f.DocURL, colorReset)
@@ -1890,18 +1898,15 @@ func requiredActionReferenced(required string, pipeline *ir.NormalizedPipeline) 
 	return false
 }
 
+// actionRefMatches mirrors _ref_matches in policies/required_actions.rego: owner
+// and repository compare without case (ir.ActionName), the path after them
+// keeps its case, and a required name with its own @ref never matches.
 func actionRefMatches(reference, required string) bool {
-	if reference == "" || required == "" {
+	if reference == "" || required == "" || strings.Contains(required, "@") {
 		return false
 	}
-	normalized := reference
-	if idx := strings.Index(normalized, "@"); idx >= 0 {
-		normalized = normalized[:idx]
-	}
-	if normalized == required {
-		return true
-	}
-	return strings.HasPrefix(normalized, required+"/")
+	name, want := ir.ActionName(reference), ir.ActionName(required)
+	return name == want || strings.HasPrefix(name, want+"/")
 }
 
 func originGroupMatch(required string, data *gitlab.GitlabPipelineOriginData, kindFilter string) bool {

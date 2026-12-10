@@ -16,13 +16,13 @@ branding:
 
 inputs:
   version:
-    description: "Plumber release tag to install (e.g. v0.7.28). Downloaded from GitHub Releases and verified against checksums.txt and SLSA attestation"
-    default: "v0.7.28"
+    description: "Plumber release tag to install (e.g. v0.7.33). Downloaded from GitHub Releases and verified against checksums.txt and SLSA attestation"
+    default: "v0.7.33"
   verify-attestation:
     description: "Verify the downloaded binary's build-provenance attestation (sigstore/SLSA) against the getplumber/plumber release workflow, using the gh CLI. This anchors the binary to a trusted build regardless of the mutable release tag. Disable for air-gapped or GHES setups without attestation access."
     default: "true"
   github-token:
-    description: "Token for the GitHub API (branch protection, advisory DB, workflow states, runs, releases) and SARIF upload. Needs Administration:read for full branchMustBeProtected (tagMustBeProtected needs only Metadata:read, which every token has), actions:read to resolve a job's claims (whether it can run, and the repository default token's real write) from workflow states, the latest runs and one run's job log, and the job needs security-events:write to upload SARIF. A refused read on any of these is never an error: the claim it would have settled stays unknown."
+    description: "Token for the GitHub API (branch protection, advisory DB, workflow states, runs, releases) and SARIF upload. Needs Administration:read for full branchMustBeProtected (tagMustBeProtected needs only Metadata:read, which every token has), actions:read to resolve a job's claims (whether it can run, and the repository default token's real write) from workflow states, the latest runs and one run's job log, and the job needs security-events:write to upload SARIF. Reading the repository's Actions policies, to tell whether pull_request_target is blocked, needs admin rights; without them the affected findings keep their severity, with a note on public github.com repositories. A refused read on any of these is never an error: the claim it would have settled stays unknown."
     default: ${{ github.token }}
   metadata-token:
     description: "Optional token (public-repo read is enough) used only to resolve third-party action versions for the known-CVE check. Set it when an action is hosted in an org with an IP allow list that blocks the runner's GITHUB_TOKEN; it also raises the API rate limit. Default: none, Plumber resolves versions with github-token and, if that is refused, skips the version check rather than guessing."
@@ -291,7 +291,7 @@ runs:
 
     - name: Upload SARIF to Code Scanning
       if: ${{ always() && inputs.upload-sarif == 'true' && inputs.sarif != '' && hashFiles(inputs.sarif) != '' }}
-      uses: github/codeql-action/upload-sarif@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4.39.0
+      uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
       with:
         sarif_file: ${{ inputs.sarif }}
 

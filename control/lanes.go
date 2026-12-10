@@ -735,6 +735,7 @@ var snapshotLaneControls = map[string][]string{
 	platform.DegradedFieldProjectDetails:        {"mergeRequestSettingsMustBeCompliant"},
 	platform.DegradedFieldSecurityPolicyProject: {"projectMustHaveSecurityPolicySource"},
 	platform.DegradedFieldMembers:               {"numberOfProjectMembersMustRespectQuota"},
+	platform.DegradedFieldTagProtection:         {"tagMustBeProtected"},
 }
 
 // lanesWhoseAbsenceIsAFailure names the snapshot lanes the platform writes
@@ -763,7 +764,8 @@ var lanesWhoseAbsenceIsAFailure = map[string]bool{
 //
 // project_details and security_policy_project are the lanes the platform
 // started serving on 2026-08-27; members arrived 2026-09 with the project
-// member quota control.
+// member quota control; tag_protection arrived 2026-12-07, when the platform
+// started serving the protected tags and tag names for tagMustBeProtected.
 // A snapshot collected by an older platform (an on-prem or air-gapped
 // deployment that has not refreshed since) simply has no such key, and the
 // difference from lanesWhoseAbsenceIsAFailure is what the operator is told:
@@ -781,6 +783,7 @@ var lanesWhoseAbsenceIsNotServed = map[string]bool{
 	platform.DegradedFieldProjectDetails:        true,
 	platform.DegradedFieldSecurityPolicyProject: true,
 	platform.DegradedFieldMembers:               true,
+	platform.DegradedFieldTagProtection:         true,
 }
 
 // laneUnusableReason names why a snapshot lane cannot feed its controls this
@@ -814,21 +817,19 @@ func laneUnusableReason(run *platform.RunContext, lane string) string {
 // exist, so in platform mode there is nothing they could honestly evaluate
 // against and they must say so rather than pass.
 //
-// tagMustBeProtected is here (#398): the snapshot has no protected_tags or
-// tags lane yet, and a CI job token cannot read them itself.
-//
-// It was EMPTY before that, and that is the point of keeping it. Its two
-// earlier entries were projectMustHaveSecurityPolicySource and
-// mergeRequestSettingsMustBeCompliant, written off on the strength of a
-// contract that had moved on: the platform has served
-// security_policy_project and project_details since 2026-08-27, and the
-// eight merge settings inside project_details since 2026-08-28, while the
-// CLI kept reporting lane_not_served over data it was already being sent.
-// Both now read their lane through snapshotLaneControls above, which
-// reports ReasonSnapshotLaneDegraded when the platform says the collection
-// FAILED and ReasonLaneNotServed when this snapshot simply predates the
-// lane (lanesWhoseAbsenceIsNotServed), instead of writing them off
-// unconditionally.
+// It is EMPTY today, and that is the point of keeping the mechanism. It has
+// been empty before, and entries written off on the strength of a contract
+// that had moved on were wrong. projectMustHaveSecurityPolicySource and
+// mergeRequestSettingsMustBeCompliant were written off while the platform
+// had served security_policy_project and project_details since 2026-08-27
+// (the eight merge settings since 2026-08-28), and the CLI kept reporting
+// lane_not_served over data it was already being sent. tagMustBeProtected
+// (#398) was the third: it sat here until the platform started serving the
+// tag_protection lane on 2026-12-07. All three now read their lane through
+// snapshotLaneControls above, which reports ReasonSnapshotLaneDegraded when
+// the platform says the collection FAILED and ReasonLaneNotServed when this
+// snapshot simply predates the lane (lanesWhoseAbsenceIsNotServed), instead
+// of writing them off unconditionally.
 //
 // A control served by neither lane on ANY platform version belongs here
 // rather than being left to abstain unexplained: that is what makes it
@@ -836,9 +837,7 @@ func laneUnusableReason(run *platform.RunContext, lane string) string {
 // ReasonLaneNotServed, for the same reason - the data was never on offer.
 // Whatever is added, check first that the contract has not already grown
 // the lane.
-var controlsWithNoPlatformLane = map[string]string{
-	controlTagMustBeProtected: ReasonLaneNotServed,
-}
+var controlsWithNoPlatformLane = map[string]string{}
 
 // MarkDegradedSnapshotLanes flags the controls whose platform snapshot lane
 // failed collection, plus the controls the snapshot has no lane for at all.

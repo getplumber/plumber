@@ -47,7 +47,7 @@ deny contains finding if {
 	risky := sort({t | some t in _effective_triggers(job); not t in cache_write_safe_triggers})
 	count(risky) > 0
 	not _exempt(job)
-	finding := {
+	base := {
 		"code": "ISSUE-705",
 		"severity": "high",
 		"message": sprintf("job %q runs on %s with cache-mode: %s%s, which lifts GitHub's read-only cache access for these events: code in such a run can write caches that default-branch runs restore. Set cache-mode: read on this job", [job.name, concat(", ", risky), decl.value, _where(decl)]),
@@ -58,7 +58,45 @@ deny contains finding if {
 		"cacheModeLevel": decl.level,
 		"triggers": risky,
 	}
+	finding := object.union(base, _blocked_fields(job, risky))
 }
+
+# _blocked_fields: when every risky trigger is blocked by an Actions policy
+# (on the job's own workflow, or on each caller supplying it), the finding
+# carries triggersBlocked and the evidence of the first block found, which
+# the control layer reads to downgrade it. Nothing is added otherwise.
+_blocked_fields(job, risky) := {"triggersBlocked": true, "blockedEvidence": _blocked_evidence(job, risky)} if {
+	count({t | some t in risky; _unblocked(job, t)}) == 0
+} else := {}
+
+# _unblocked: t reaches the job through some source (its own triggers, or a
+# caller's) that does not block it.
+_unblocked(job, t) if {
+	"workflow_call" in object.get(job, "triggers", [])
+	some c in object.get(job, "callers", [])
+	t in object.get(c, "triggers", [])
+	not t in object.get(c, "blockedTriggers", [])
+}
+
+_unblocked(job, t) if {
+	t in object.get(job, "triggers", [])
+	t != "workflow_call"
+	not t in object.get(job, "blockedTriggers", [])
+}
+
+_blocked_evidence(job, risky) := object.get(job, "eventPolicyEvidence", "") if {
+	some t in risky
+	t in object.get(job, "triggers", [])
+	t in object.get(job, "blockedTriggers", [])
+} else := ev if {
+	evs := [object.get(c, "eventPolicyEvidence", "") |
+		some c in object.get(job, "callers", [])
+		some t in risky
+		t in object.get(c, "blockedTriggers", [])
+	]
+	count(evs) > 0
+	ev := evs[0]
+} else := ""
 
 _where(decl) := " (set on the workflow)" if decl.level == "workflow"
 
