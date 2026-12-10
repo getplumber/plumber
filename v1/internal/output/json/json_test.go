@@ -62,12 +62,10 @@ func TestWriteFile(t *testing.T) {
 	const emptyReport = "{\n  \"findings\": []\n}\n"
 	type want struct {
 		error  assert.ErrorAssertionFunc
-		report string // in the file
+		report string
 	}
 	tests := []struct {
 		name string
-		// path is where the report goes: "file" for a file of the test's
-		// temporary directory, otherwise a path.
 		path string
 		want want
 	}{

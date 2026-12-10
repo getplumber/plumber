@@ -51,8 +51,6 @@ func TestNewAnalyzer(t *testing.T) {
 	}
 }
 
-// workflowsAnswer is the answer of the workflows query for a repository with
-// files at commit abc, or for no repository when files is nil.
 func workflowsAnswer(t *testing.T, files map[string]string) string {
 	t.Helper()
 	if files == nil {
@@ -78,19 +76,18 @@ func workflowsAnswer(t *testing.T, files map[string]string) string {
 	return string(data)
 }
 
-// TestAnalyzerRun runs an analysis against a test server of the API.
 func TestAnalyzerRun(t *testing.T) {
 	t.Parallel()
 	const head = "HEAD HEAD:.github/workflows"
 	type want struct {
 		error    assert.ErrorAssertionFunc
-		findings []string // code:line:control of each finding
-		refs     string   // variables of the query; empty when the run stops before the fetch
-		logs     string   // a part of the logs
+		findings []string
+		refs     string
+		logs     string
 	}
 	tests := []struct {
 		name   string
-		repo   map[string]string // nil for no repository
+		repo   map[string]string
 		branch string
 		want   want
 	}{

@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestMergeRequest checks the JSON keys of MergeRequest: each is the name of a
-// control, the last part of its path.
 func TestMergeRequest(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, MergeRequest{}), "every control left out")

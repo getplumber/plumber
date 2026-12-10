@@ -51,6 +51,8 @@ test-e2e-v1-gitlab:
 # .github/workflows/v1.yml pins, with opa at the version of the OPA library
 # go.mod requires, so CI tests on the evaluator the CLI embeds.
 POLICIES := internal/policy/policies
+# Our own Regal rules.
+LINT_RULES := lint/regal
 # The minimum coverage of `opa test`, in percent.
 REGO_COVERAGE := 100
 
@@ -63,14 +65,17 @@ test-rego:
 # golangci-lint v2.15.0 with v1's config. CI runs the same version and arguments
 # through golangci-lint-action (.github/workflows/v1.yml); keep them in sync.
 # lint also checks the Rego: Regal, opa fmt (it fails on a file to format) and
-# opa check --strict.
+# opa check --strict. Both linters fail on a comment in the code
+# (docs/adr/0001-no-comments-in-code.md): the Go rule is lint/comments.go, the
+# Rego rule lint/regal/no_comments.rego.
 lint: lint-go lint-rego
 
 lint-go:
 	golangci-lint run -c .golangci.yml ./...
 
 lint-rego:
-	regal lint $(POLICIES)
-	@files="$$(opa fmt --list $(POLICIES))"; \
+	regal test $(LINT_RULES)
+	regal lint --rules $(LINT_RULES) $(POLICIES)
+	@files="$$(opa fmt --list $(POLICIES) $(LINT_RULES))"; \
 		if [ -n "$$files" ]; then echo "opa fmt would change:"; echo "$$files"; exit 1; fi
 	opa check --strict $(POLICIES)

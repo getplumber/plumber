@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestToggleEmbedded checks that a configuration embedding Toggle has its
-// enabled key next to its own keys.
 func TestToggleEmbedded(t *testing.T) {
 	t.Parallel()
 	type config struct {

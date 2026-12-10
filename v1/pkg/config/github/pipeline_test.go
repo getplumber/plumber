@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestPipeline checks the JSON keys of Pipeline: each is the name of a
-// control, the last part of its path.
 func TestPipeline(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, Pipeline{}), "every control left out")

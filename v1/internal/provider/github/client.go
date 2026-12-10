@@ -18,39 +18,25 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
 )
 
-// Host is github.com, whose API go-gh reaches at api.github.com.
 const Host = "github.com"
 
-// timeout is how long a request may take, connection and body included, so
-// a provider that stalls ends the run with an error.
 const timeout = 60 * time.Second
 
-// Client reads one repository through the GitHub API, with go-gh's clients.
 type Client struct {
-	log         zerolog.Logger // gets the fetched commit (debug)
+	log         zerolog.Logger
 	owner, repo string
-	branch      string // empty for the default branch
+	branch      string
 
-	// Token authenticates the requests; empty means the one of the
-	// environment (see token).
-	Token string
-	// Transport sends the requests; nil means http.DefaultTransport. The
-	// unit tests send them to a test server.
+	Token     string
 	Transport http.RoundTripper
 }
 
-// NewClient returns the client of github.com/<owner>/<repo> at branch, or at
-// the default branch when branch is empty, which logs to log. Fetch reads
-// the token from the environment.
 func NewClient(log zerolog.Logger, owner, repo, branch string) *Client {
 	return &Client{log: log, owner: owner, repo: repo, branch: branch}
 }
 
 func (c *Client) String() string { return Host + "/" + c.owner + "/" + c.repo }
 
-// workflowsQuery reads the commit of a ref and every file of its
-// .github/workflows, with their text, in one request. GitHub truncates the
-// text of a large blob; Fetch reads those through REST.
 const workflowsQuery = `query($owner: String!, $name: String!, $commit: String!, $tree: String!) {
   repository(owner: $owner, name: $name) {
     commit: object(expression: $commit) { ... on Commit { oid } }
@@ -71,7 +57,6 @@ type workflowsData struct {
 	} `json:"repository"`
 }
 
-// treeEntry is one entry of .github/workflows in the workflows query.
 type treeEntry struct {
 	Name   string `json:"name"`
 	Type   string `json:"type"`
@@ -82,19 +67,12 @@ type treeEntry struct {
 	} `json:"object"`
 }
 
-// isWorkflow reports whether e is a workflow file: a text blob whose name
-// ends in .yml or .yaml. Fetch skips the others, so a large file that is
-// not a workflow costs no REST request.
 func (e treeEntry) isWorkflow() bool {
 	ext := path.Ext(e.Name)
 	return e.Type == "blob" && !e.Object.IsBinary && e.Object.Text != nil && (ext == ".yml" || ext == ".yaml")
 }
 
-// Fetch returns the workflow files of the client's repository at its branch,
-// or at the default branch when the branch is empty.
 func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
-	// A bare name resolves like `git rev-parse`, where a tag of the same
-	// name wins over the branch, so the branch is named in full.
 	ref := "HEAD"
 	if c.branch != "" {
 		ref = "refs/heads/" + c.branch
@@ -121,7 +99,7 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 	s := &snapshot.Snapshot{Commit: r.Commit.OID, Files: map[string][]byte{}}
 	c.log.Debug().Str("target", c.String()).Str("commit", s.Commit).Msg("fetched")
 	if r.Workflows == nil {
-		return s, nil // no .github/workflows
+		return s, nil
 	}
 	for _, e := range r.Workflows.Entries {
 		if !e.isWorkflow() {
@@ -141,7 +119,6 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 	return s, nil
 }
 
-// raw reads one file at commit through REST, for a blob GraphQL truncated.
 func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, file, commit string) ([]byte, error) {
 	p := fmt.Sprintf("repos/%s/%s/contents/%s?ref=%s", url.PathEscape(c.owner), url.PathEscape(c.repo),
 		(&url.URL{Path: file}).EscapedPath(), url.QueryEscape(commit))
@@ -156,9 +133,6 @@ func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, file, commit s
 	return data, nil
 }
 
-// apiClients returns the GraphQL client of the workflows query and the REST
-// client of the raw files. They always get the token: go-gh would otherwise
-// look one up in gh's config, and plumber reads it from the environment only.
 func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
 	tok, err := c.token()
 	if err != nil {
@@ -169,7 +143,7 @@ func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
 		AuthToken:    tok,
 		Transport:    c.Transport,
 		Timeout:      timeout,
-		LogIgnoreEnv: true, // GH_DEBUG doesn't print the requests
+		LogIgnoreEnv: true,
 	}
 	gql, err := ghapi.NewGraphQLClient(opts)
 	if err != nil {
@@ -183,7 +157,6 @@ func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
 	return gql, rest, nil
 }
 
-// token returns the client's Token, or else the token of GITHUB_TOKEN, or else GH_TOKEN.
 func (c *Client) token() (string, error) {
 	if tok := cmp.Or(c.Token, os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")); tok != "" {
 		return tok, nil

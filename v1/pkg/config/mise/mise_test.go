@@ -10,7 +10,6 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
-// TestMise checks the JSON of Mise: a nil list and a zero check are left out.
 func TestMise(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -38,8 +37,6 @@ func TestMise(t *testing.T) {
 	}
 }
 
-// TestDefault checks that the block is off and that each call returns new
-// values.
 func TestDefault(t *testing.T) {
 	t.Parallel()
 	got := Default()
@@ -52,7 +49,6 @@ func TestDefault(t *testing.T) {
 	assert.Equal(t, "latest", Default().Versions.ForbiddenVersions[0])
 }
 
-// jsonOf returns v's JSON.
 func jsonOf(t *testing.T, v any) string {
 	t.Helper()
 	data, err := json.Marshal(v)

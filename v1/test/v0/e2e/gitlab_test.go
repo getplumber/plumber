@@ -4,7 +4,6 @@ package e2e
 
 import "testing"
 
-// TestGitLabIssue101 covers ISSUE-101, an image from a registry outside the authorized sources (branch issue-101).
 func TestGitLabIssue101(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -19,7 +18,6 @@ func TestGitLabIssue101(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue102 covers ISSUE-102, an image on a forbidden tag (branch issue-102).
 func TestGitLabIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -35,7 +33,6 @@ func TestGitLabIssue102(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue103 covers ISSUE-103, an image not pinned by digest (branch issue-103).
 func TestGitLabIssue103(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -50,7 +47,6 @@ func TestGitLabIssue103(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue203 covers ISSUE-203, the CI debug trace turned on (branch issue-203).
 func TestGitLabIssue203(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -65,7 +61,6 @@ func TestGitLabIssue203(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue204 covers ISSUE-204, a commit message evaluated by the shell (branch issue-204).
 func TestGitLabIssue204(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -80,7 +75,6 @@ func TestGitLabIssue204(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue205 covers ISSUE-205, the pipeline turns SAST off through its variables (branch issue-205).
 func TestGitLabIssue205(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -95,7 +89,6 @@ func TestGitLabIssue205(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue401 covers ISSUE-401, a job written in .gitlab-ci.yml, not included (branch issue-401).
 func TestGitLabIssue401(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -111,7 +104,6 @@ func TestGitLabIssue401(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue405 covers ISSUE-405, a required template the pipeline doesn't include (branch issue-405).
 func TestGitLabIssue405(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -127,7 +119,6 @@ func TestGitLabIssue405(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue408 covers ISSUE-408, a required component the pipeline doesn't include (branch issue-408).
 func TestGitLabIssue408(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -143,7 +134,6 @@ func TestGitLabIssue408(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue410 covers ISSUE-410, a security job that only runs when started by hand (branch issue-410).
 func TestGitLabIssue410(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -158,7 +148,6 @@ func TestGitLabIssue410(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue411 covers ISSUE-411, a remote script piped into a shell (branch issue-411).
 func TestGitLabIssue411(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -173,7 +162,6 @@ func TestGitLabIssue411(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue412 covers ISSUE-412, a Docker-in-Docker service (branch issue-412).
 func TestGitLabIssue412(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -188,7 +176,6 @@ func TestGitLabIssue412(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue413 covers ISSUE-413, a Docker-in-Docker service with TLS turned off, which also raises ISSUE-412 (branch issue-413).
 func TestGitLabIssue413(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -203,7 +190,6 @@ func TestGitLabIssue413(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue415 covers ISSUE-415, a GitLab Function from another group (branch issue-415).
 func TestGitLabIssue415(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -218,7 +204,6 @@ func TestGitLabIssue415(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue501 covers ISSUE-501, a branch that must be protected and is not (branch issue-501).
 func TestGitLabIssue501(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -234,7 +219,6 @@ func TestGitLabIssue501(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue503 covers ISSUE-503, MR approval settings that let committers approve (branch issue-503).
 func TestGitLabIssue503(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -250,7 +234,6 @@ func TestGitLabIssue503(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue505 covers ISSUE-505, a protected branch without code owner approval (branch issue-505).
 func TestGitLabIssue505(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -266,7 +249,6 @@ func TestGitLabIssue505(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue506 covers ISSUE-506, merge commits where the config requires fast-forward (branch issue-506).
 func TestGitLabIssue506(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -282,7 +264,6 @@ func TestGitLabIssue506(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue601 covers ISSUE-601, no linked security policy project (branch issue-601).
 func TestGitLabIssue601(t *testing.T) {
 	tests := []e2eCase{
 		{

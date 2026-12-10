@@ -14,30 +14,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// errorContains checks that the error contains s.
 func errorContains(s string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.ErrorContains(t, err, s, msgAndArgs...)
 	}
 }
 
-// write writes body as the response, failing the test on an error. It runs
-// in the handler's goroutine, so it reports with assert, never require.
 func write(t *testing.T, w http.ResponseWriter, body string) {
 	t.Helper()
 	_, err := w.Write([]byte(body))
 	assert.NoError(t, err)
 }
 
-// requests are what a test server received.
 type requests struct {
 	mu   sync.Mutex
-	refs string   // "commit tree" variables of the last workflows query
-	raw  []string // escaped path and query of each REST request
+	refs string
+	raw  []string
 }
 
-// redirect sends every request to the test server at addr: go-gh builds the
-// URLs of api.github.com from the API's host.
 type redirect struct {
 	addr string
 	rt   http.RoundTripper
@@ -50,7 +44,6 @@ func (r redirect) RoundTrip(req *http.Request) (*http.Response, error) {
 	return r.rt.RoundTrip(req)
 }
 
-// testClient returns the client of owner/repo at branch on the test server srv.
 func testClient(srv *httptest.Server, owner, repo, branch string) *Client {
 	return &Client{
 		Token:     "t",
@@ -59,16 +52,12 @@ func testClient(srv *httptest.Server, owner, repo, branch string) *Client {
 	}
 }
 
-// server answers the workflows query with data, and serves the raw files
-// of the REST fallback by escaped path and query. data that starts with
-// {"errors" is the whole answer, a GraphQL error.
 func server(t *testing.T, data string, raw map[string]string) (*httptest.Server, *requests) {
 	t.Helper()
 	got := &requests{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.mu.Lock()
 		defer got.mu.Unlock()
-		// go-gh sends the API's token, never one of gh's config.
 		assert.Equal(t, "token t", r.Header.Get("Authorization"))
 		if r.URL.Path == "/graphql" {
 			var body struct {
@@ -134,16 +123,16 @@ func TestClientFetch(t *testing.T) {
 	t.Parallel()
 	const noWorkflows = `{"repository": {"commit": {"oid": "abc"}, "workflows": null}}`
 	type want struct {
-		refs   string // "commit tree" variables of the query
+		refs   string
 		commit string
 		files  map[string]string
 		error  assert.ErrorAssertionFunc
 	}
 	tests := []struct {
 		name   string
-		addr   string            // instead of the test server's
-		data   string            // answer to the workflows query
-		raw    map[string]string // files of the REST fallback
+		addr   string
+		data   string
+		raw    map[string]string
 		branch string
 		want   want
 	}{
@@ -219,7 +208,7 @@ func TestClientFetch(t *testing.T) {
 			client.log = zerolog.New(&logs)
 			if tt.addr != "" {
 				client.Transport = redirect{addr: tt.addr, rt: srv.Client().Transport}
-				got.refs = " " // the query never reaches the server
+				got.refs = " "
 			}
 			s, err := client.Fetch(t.Context())
 			assert.Equal(t, tt.want.refs, got.refs, "variables of the query")
@@ -261,8 +250,8 @@ func TestClientString(t *testing.T) {
 func TestClientRaw(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		url   string // escaped path and query the server must receive
-		data  string // the file the server holds at url; empty for none
+		url   string
+		data  string
 		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -359,8 +348,6 @@ func TestTreeEntryIsWorkflow(t *testing.T) {
 	}
 }
 
-// setToken sets the token variables to env for one test, and empties the
-// others. It calls t.Setenv, so the test can't run in parallel.
 func setToken(t *testing.T, env map[string]string) {
 	t.Helper()
 	for _, k := range []string{"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN"} {
@@ -368,8 +355,6 @@ func setToken(t *testing.T, env map[string]string) {
 	}
 }
 
-// TestAPIToken sets the token variables, so it doesn't run in parallel.
-//
 //nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestClientToken(t *testing.T) {
 	type want struct {
@@ -379,7 +364,7 @@ func TestClientToken(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
-		own  string // the client's Token
+		own  string
 		want want
 	}{
 		{name: "GITHUB_TOKEN", env: map[string]string{"GITHUB_TOKEN": "ght"}, want: want{error: assert.NoError, token: "ght"}},

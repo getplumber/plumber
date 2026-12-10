@@ -4,7 +4,6 @@ package local
 
 import "testing"
 
-// TestScoreCompare covers score-compare, a hidden command.
 func TestScoreCompare(t *testing.T) {
 	t.Parallel()
 	tests := []cliCase{

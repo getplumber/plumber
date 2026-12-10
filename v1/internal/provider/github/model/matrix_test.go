@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// list returns the YAML flow sequence [0, 1, …, n-1].
 func list(n int) string {
 	items := make([]string, n)
 	for i := range items {
@@ -76,7 +75,7 @@ func TestMatrixCombinations(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		strategy string // YAML of the strategy; empty for a job without one
+		strategy string
 		want     want
 	}{
 		{name: "no strategy"},

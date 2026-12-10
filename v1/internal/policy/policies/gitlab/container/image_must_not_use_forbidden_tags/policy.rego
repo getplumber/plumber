@@ -26,18 +26,13 @@ _images contains {
 	"line": image.line,
 	"job": job.name,
 	"file": input.ci.path,
-	# The CI/CD variables are not expanded, so a reference that holds one is
-	# not the image the job runs.
 	"unresolved": contains(image.ref, "$"),
-	# An untagged reference keeps no tag, as in the old CLI.
 	"default_tag": "",
 } if {
 	some job in input.ci.jobs
 
-	# A trigger job starts another pipeline and runs no image.
 	not object.get(job, "trigger", false)
 
-	# The job's image, its own or from `extends`, else the default one.
 	candidates := [i |
 		some i in [object.get(job, "image", {}), _default_image(job)]
 		i.ref != ""
@@ -45,8 +40,6 @@ _images contains {
 	image := candidates[0]
 }
 
-# _default_image is the default image for a job that takes it. A job that
-# extends a job from an include may get its image there, so it is left alone.
 _default_image(job) := input.ci.default if {
 	job.inherit_default_image
 	not object.get(job, "unresolved", false)

@@ -11,7 +11,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
 )
 
-// files is a commit's files, by path.
 type files map[string]string
 
 func (f files) ReadFile(name string) ([]byte, error) {
@@ -22,12 +21,10 @@ func (f files) ReadFile(name string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// failing fails every ReadFile.
 type failing struct{}
 
 func (failing) ReadFile(string) ([]byte, error) { return nil, errors.New("read") }
 
-// errorContains checks that the message of the error contains part.
 func errorContains(part string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.ErrorContains(t, err, part, msgAndArgs...)
@@ -66,7 +63,7 @@ func TestInputProblems(t *testing.T) {
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		jobs  []model.Job // never nil
+		jobs  []model.Job
 		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {

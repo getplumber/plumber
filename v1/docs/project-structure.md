@@ -210,7 +210,8 @@ Rules for `pkg/`:
 
 - A package or an exported name exists because a platform call needs it. The table above is the
   starting list.
-- Every exported name has a doc comment.
+- An exported name explains itself: the code has no comments
+  ([ADR 0001](adr/0001-no-comments-in-code.md)).
 - No cobra or viper type appears in a signature.
 - A PR that changes an exported signature says so in its description, and the platform PR that
   follows it is listed in the same step.
@@ -225,8 +226,8 @@ the first `pkg/` package. The `v1/` directory stays in the import paths after th
 
 ## Configuration
 
-The model of `.plumber.yaml` is the Go types of `pkg/config`, written by hand, with a doc comment
-on every field. The CLI, the platform and the docs read these types.
+The model of `.plumber.yaml` is the Go types of `pkg/config`, written by hand. The CLI
+and the platform read these types, and [config-reference.md](config-reference.md) describes every key.
 
 Decision of 2026-12-09 ([monorepo#794](https://github.com/getplumber/monorepo/issues/794)): there is
 no JSON Schema of the file. The first design had one, with a validation stage before viper and a
@@ -448,7 +449,7 @@ Generated references, in JSON:
 | File | Built from | Replaces on the site |
 |---|---|---|
 | `commands.json` | the cobra tree: commands, flags, defaults, deprecations, exit codes | the flag tables of `reference/index.mdx` |
-| `config.json` | the Go types of `pkg/config` and their doc comments, read with `go/doc` | the field tables of `controls-configuration.mdx` |
+| `config.json` | the Go types of `pkg/config`, with the descriptions of `docs/config-reference.md` | the field tables of `controls-configuration.mdx` |
 | `issues.json` | the catalog: codes, titles, descriptions, severity, remediation, examples | `issues.ts` for the `all` and `cli` scopes; platform-only issues stay on the site |
 | `controls.json` | the catalog: control keys, ids, providers, issues raised | `controlIds.ts` |
 

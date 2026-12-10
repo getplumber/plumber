@@ -48,9 +48,6 @@ func TestControls(t *testing.T) {
 	}
 }
 
-// TestControlsMatchPolicies checks that controls maps exactly the controls
-// that have a policy, each at a path of the GitLab section of .plumber.yaml:
-// a control left out never runs, and one without a policy finds nothing.
 func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(configgitlab.Default())

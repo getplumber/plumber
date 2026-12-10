@@ -4,8 +4,6 @@ package local
 
 import "testing"
 
-// TestHelpFlag has a --help row for every command, so a flag the refactoring
-// drops or renames shows up in a golden diff. Add a row for each new command.
 func TestHelpFlag(t *testing.T) {
 	t.Parallel()
 	tests := []cliCase{

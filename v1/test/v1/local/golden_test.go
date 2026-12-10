@@ -13,23 +13,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// golden is one call and what it produced, as
-// testdata/golden/<Test>/<row>.yaml stores it.
 type golden struct {
 	Command string            `yaml:"command"`
 	Exit    int               `yaml:"exit"`
 	Stdout  string            `yaml:"stdout"`
 	Stderr  string            `yaml:"stderr"`
-	Files   map[string]string `yaml:"files,omitempty"` // path in the work dir: content
+	Files   map[string]string `yaml:"files,omitempty"`
 }
 
-// requiredKeys are the keys every golden file sets, even when the value is
-// empty, so a forgotten key can't pass for exit 0 or an empty output.
 var requiredKeys = []string{"command", "exit", "stdout", "stderr"}
 
-// readGolden reads the golden file at path. A key that is not a field of
-// golden is an error, so a typo can't pass for an empty field, and so is a
-// missing key of requiredKeys.
 func readGolden(path string) (*golden, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -53,8 +46,6 @@ func readGolden(path string) (*golden, error) {
 	return &g, nil
 }
 
-// cmp describes each field where got differs from g, the golden file, or
-// returns "" when they match.
 func (g *golden) cmp(got *golden) string {
 	var diffs []string
 	if got.Command != g.Command {
@@ -82,8 +73,6 @@ func (g *golden) cmp(got *golden) string {
 	return strings.Join(diffs, "\n")
 }
 
-// appendTextDiff appends to diffs the first line where got differs from want,
-// if they differ.
 func appendTextDiff(diffs []string, field, got, want string) []string {
 	if got == want {
 		return diffs
@@ -95,11 +84,9 @@ func appendTextDiff(diffs []string, field, got, want string) []string {
 			return append(diffs, fmt.Sprintf("%s differs at line %d:\n  got:  %q\n  want: %q", field, i+1, g, w))
 		}
 	}
-	// Same lines, but one has more trailing empty lines.
 	return append(diffs, fmt.Sprintf("%s differs: got %d lines, want %d", field, len(gotLines), len(wantLines)))
 }
 
-// lineAt returns lines[i], or "" past the end.
 func lineAt(lines []string, i int) string {
 	if i < len(lines) {
 		return lines[i]

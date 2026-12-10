@@ -13,13 +13,10 @@ import (
 	"github.com/getplumber/plumber/v1/internal/output"
 )
 
-// main has no test here: it only calls cli.Execute, exitCode and os.Exit,
-// which would end the test binary. The rows of test/v1/local run it.
-
 func TestBuildInfo(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		info version.BuildInfo // without Version, which depends on how the test binary was built
+		info version.BuildInfo
 	}
 	tests := []struct {
 		name string

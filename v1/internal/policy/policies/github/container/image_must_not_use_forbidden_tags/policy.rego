@@ -26,10 +26,7 @@ _images contains {
 	"line": image.line,
 	"job": job.id,
 	"file": workflow.path,
-	# GitHub resolves ${{ }} at run time, so a reference that still holds one is
-	# not the image. The model resolves the matrix values it can.
 	"unresolved": contains(image.ref, "${{"),
-	# Docker pulls latest for a reference with neither tag nor digest.
 	"default_tag": "latest",
 } if {
 	some workflow in input.workflows
@@ -37,8 +34,6 @@ _images contains {
 	some image in _job_images(job)
 }
 
-# _job_images are the job's container images, then the images its
-# `uses: docker://` steps run.
 _job_images(job) := array.concat(
 	_container_images(object.get(job, "container", {})),
 	[{"ref": ref, "line": step.line} |
@@ -48,8 +43,6 @@ _job_images(job) := array.concat(
 	],
 )
 
-# _container_images are the images a container reference stands for: one per
-# combination when the job's matrix resolves it, else the reference as written.
 _container_images(container) := [{"ref": ref, "line": container.line} | some ref in container.resolved] if {
 	object.get(container, "resolved", []) != []
 } else := [container] if {

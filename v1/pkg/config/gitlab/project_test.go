@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestProject checks the JSON keys of Project: each is the name of a
-// control, the last part of its path.
 func TestProject(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, Project{}), "every control left out")

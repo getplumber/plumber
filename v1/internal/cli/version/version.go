@@ -1,5 +1,3 @@
-// Package version holds the version command, modeled on golangci-lint's
-// pkg/commands/version.go without its --debug flag.
 package version
 
 import (
@@ -10,12 +8,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// BuildInfo identifies the build of the binary. main fills it.
 type BuildInfo struct {
-	GoVersion string `json:"goVersion"` // Go version the binary was built with, or "unknown"
-	Version   string `json:"version"`   // release version without the leading v, or "dev"
-	Commit    string `json:"commit"`    // commit the binary was built from, or "none"
-	Date      string `json:"date"`      // build date, or "unknown"
+	GoVersion string `json:"goVersion"`
+	Version   string `json:"version"`
+	Commit    string `json:"commit"`
+	Date      string `json:"date"`
 }
 
 func (b BuildInfo) String() string {
@@ -35,8 +32,6 @@ type versionCommand struct {
 	info BuildInfo
 }
 
-// NewCmd returns the version command, which prints info: one line, JSON
-// with --json, or the version alone with --short.
 func NewCmd(info BuildInfo) *cobra.Command {
 	c := &versionCommand{info: info}
 
@@ -48,7 +43,7 @@ func NewCmd(info BuildInfo) *cobra.Command {
 	}
 
 	fs := versionCmd.Flags()
-	fs.SortFlags = false // sort them as they are defined here
+	fs.SortFlags = false
 
 	fs.BoolVar(&c.opts.JSON, "json", false, "Display as JSON")
 	fs.BoolVar(&c.opts.Short, "short", false, "Display only the version number")

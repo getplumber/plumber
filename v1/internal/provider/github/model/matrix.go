@@ -11,31 +11,16 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// maxMatrixRefs bounds the expansion of a reference built from matrix
-// values: past it the reference is left unresolved, not listed as a
-// combinatorial set of images.
 const maxMatrixRefs = 64
 
-// maxMatrixJobs is the most combinations GitHub runs for one matrix. A
-// matrix that declares more doesn't run, and is not read.
 const maxMatrixJobs = 256
 
-// matrixValueExpr matches one `${{ matrix.KEY }}` expression. GitHub
-// matches context and variable names without regard to case.
 var matrixValueExpr = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
 
-// expandMatrixRef returns ref once per matrix combination, with every
-// `${{ matrix.KEY }}` replaced by that combination's value for KEY, looked up
-// in lowercase as matrixCombinations stores it, sorted and without
-// duplicates. It returns nil when nothing can be resolved: ref holds no
-// matrix value, or another expression, a combination has no literal for a
-// key ref uses, or there are more than maxMatrixRefs distinct references.
 func expandMatrixRef(ref string, combos []map[string]string) []string {
 	if !matrixValueExpr.MatchString(ref) || len(combos) == 0 {
 		return nil
 	}
-	// An expression left once the matrix values are taken out is decided at
-	// run time.
 	if strings.Contains(matrixValueExpr.ReplaceAllString(ref, ""), "${{") {
 		return nil
 	}
@@ -58,22 +43,8 @@ func expandMatrixRef(ref string, combos []map[string]string) []string {
 	return slices.Sorted(maps.Keys(seen))
 }
 
-// runtimeValue stands for a matrix value decided at run time, a list
-// written as an expression: it equals no literal.
 type runtimeValue struct{}
 
-// matrixCombinations reads `strategy.matrix` of the job's strategy node
-// (nil when the job has none) into the combinations GitHub runs, each as
-// the scalar values of its keys. It follows GitHub's rules: the cartesian
-// product of the matrix's lists, without the combinations an `exclude`
-// entry matches; then each `include` entry is merged into every original
-// combination none of whose original values it would change, or runs as a
-// combination of its own when it matches none. A value that is not a plain
-// scalar (a list, a map, an expression) is left out of its combination, so a
-// reference that uses it stays unresolved. It returns nil when the matrix
-// is not a literal mapping (`${{ fromJSON(...) }}`) or declares more than
-// maxMatrixJobs combinations. Its keys are lowercased, since GitHub
-// matches matrix variable names without regard to case.
 func matrixCombinations(strategy *yaml.Node) []map[string]string {
 	if strategy == nil {
 		return nil
@@ -117,9 +88,6 @@ func matrixCombinations(strategy *yaml.Node) []map[string]string {
 	return out
 }
 
-// include merges each `include` entry into every combination none of whose
-// values for axes it would change, and adds the entries that match none as
-// combinations of their own.
 func include(combos, entries []map[string]any, axes []string) []map[string]any {
 	var added []map[string]any
 	for _, entry := range entries {
@@ -137,8 +105,6 @@ func include(combos, entries []map[string]any, axes []string) []map[string]any {
 	return append(combos, added...)
 }
 
-// product returns the cartesian product of the lists of axes in matrix. ok
-// is false past maxMatrixJobs combinations.
 func product(matrix map[string]any, axes []string) (combos []map[string]any, ok bool) {
 	if len(axes) > 0 {
 		combos = []map[string]any{{}}
@@ -164,8 +130,6 @@ func product(matrix map[string]any, axes []string) (combos []map[string]any, ok 
 	return combos, true
 }
 
-// matches reports whether combo has the value of entry for every key of
-// entry, or only for the keys in only when it is not nil.
 func matches(combo, entry map[string]any, only []string) bool {
 	for k, v := range entry {
 		if (only == nil || slices.Contains(only, k)) && !reflect.DeepEqual(combo[k], v) {
@@ -175,8 +139,6 @@ func matches(combo, entry map[string]any, only []string) bool {
 	return true
 }
 
-// matrixEntries returns the mappings an `include` or `exclude` list holds.
-// Anything else in the list is skipped.
 func matrixEntries(v any) []map[string]any {
 	list, ok := v.([]any)
 	if !ok {
@@ -191,8 +153,6 @@ func matrixEntries(v any) []map[string]any {
 	return out
 }
 
-// matrixScalar renders a matrix value that is a plain scalar, as GitHub
-// reads it: an unquoted 3.10 is the number 3.1.
 func matrixScalar(v any) (string, bool) {
 	switch x := v.(type) {
 	case string:

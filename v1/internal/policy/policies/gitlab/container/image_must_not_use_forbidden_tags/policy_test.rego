@@ -22,20 +22,16 @@ test_default_image if {
 	summary(deny) == {["ISSUE-103", "build", 2, "ruby:3", "3"]}
 }
 
-# A trigger job, a job that leaves the default image out, and a job that
-# extends a job from an include don't get the default image.
 test_default_not_taken if {
 	deny := policy.deny with input as inputs.default_not_taken
 	summary(deny) == set()
 }
 
-# The image the file gives an unresolved job is still judged.
 test_unresolved_with_image if {
 	deny := policy.deny with input as inputs.unresolved_with_image
 	summary(deny) == {["ISSUE-103", "build", 3, "node:22", "22"]}
 }
 
-# An untagged reference keeps no tag, so it is not on a forbidden tag.
 test_untagged if {
 	deny := policy.deny with input as inputs.untagged
 	summary(deny) == {["ISSUE-103", "build", 3, "node", ""]}

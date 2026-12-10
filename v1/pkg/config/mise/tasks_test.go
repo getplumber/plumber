@@ -8,7 +8,6 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
-// TestTasks checks the JSON of Tasks and its default.
 func TestTasks(t *testing.T) {
 	t.Parallel()
 	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Tasks{}))

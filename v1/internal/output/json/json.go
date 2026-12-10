@@ -1,4 +1,3 @@
-// Package json writes the report of a run as JSON.
 package json
 
 import (
@@ -11,14 +10,10 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-// Report is the JSON report of a run.
 type Report struct {
-	// Findings are in the order of finding.Sort. An analysis that found
-	// nothing has an empty list, never null.
 	Findings []finding.Finding `json:"findings"`
 }
 
-// Write writes the report of findings to w, indented by two spaces.
 func Write(w io.Writer, findings []finding.Finding) error {
 	r := Report{Findings: findings}
 	if r.Findings == nil {
@@ -32,7 +27,6 @@ func Write(w io.Writer, findings []finding.Finding) error {
 	return nil
 }
 
-// WriteFile writes the report of findings to the file at path.
 func WriteFile(path string, findings []finding.Finding) error {
 	var b bytes.Buffer
 	if err := Write(&b, findings); err != nil {

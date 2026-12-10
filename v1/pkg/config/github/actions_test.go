@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestActions checks the JSON keys of Actions: each is the name of a
-// control, the last part of its path.
 func TestActions(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, Actions{}), "every control left out")

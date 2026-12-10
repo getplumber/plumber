@@ -14,21 +14,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// write writes body as the response. A handler runs on another goroutine, so
-// it reports an error without stopping the test.
 func write(t *testing.T, w http.ResponseWriter, body string) {
 	t.Helper()
 	_, err := w.Write([]byte(body))
 	assert.NoError(t, err)
 }
 
-// route is the answer of the test server to one request.
 type route struct {
-	status int // 200 when zero
+	status int
 	body   string
 }
 
-// requests are the requests a test server received, as path?query.
 type requests struct {
 	mu   sync.Mutex
 	list []string
@@ -40,8 +36,6 @@ func (r *requests) get() []string {
 	return r.list
 }
 
-// server answers each request with the route of its escaped path and query,
-// or 404, and records the requests.
 func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests) {
 	t.Helper()
 	got := &requests{}
@@ -65,7 +59,6 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 	return srv, got
 }
 
-// The paths client-go asks for project g/p.
 const (
 	projectPath = "/api/v4/projects/g%2Fp"
 	ciPath      = projectPath + "/repository/files/%2Egitlab-ci%2Eyml/raw?ref=abc"
@@ -73,9 +66,6 @@ const (
 
 func branchPath(b string) string { return projectPath + "/repository/branches/" + b }
 
-// projectRoutes answers for project g/p, whose default branch is main and
-// whose branch is at commit abc, with ci as its CI file, or none when ci is
-// nil.
 func projectRoutes(branch string, ci *string) map[string]route {
 	routes := map[string]route{
 		projectPath:                        {body: `{"id": 1, "default_branch": "main"}`},
@@ -147,7 +137,7 @@ func TestClientFetch(t *testing.T) {
 	}
 	tests := []struct {
 		name   string
-		url    string // instead of the test server's
+		url    string
 		routes map[string]route
 		branch string
 		want   want
@@ -240,8 +230,6 @@ func TestClientFetch(t *testing.T) {
 			ctx := t.Context()
 			if tt.url != "" {
 				client.URL = tt.url
-				// client-go retries an unreachable instance: a short deadline
-				// stops it after the first attempts.
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, 300*time.Millisecond)
 				defer cancel()
@@ -262,8 +250,6 @@ func TestClientFetch(t *testing.T) {
 	}
 }
 
-// setToken sets the token variables to env for one test, and empties the
-// others. It calls t.Setenv, so the test can't run in parallel.
 func setToken(t *testing.T, env map[string]string) {
 	t.Helper()
 	for _, k := range []string{"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN"} {
@@ -271,8 +257,6 @@ func setToken(t *testing.T, env map[string]string) {
 	}
 }
 
-// TestAPIToken sets the token variables, so it doesn't run in parallel.
-//
 //nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestClientToken(t *testing.T) {
 	type want struct {
@@ -282,7 +266,7 @@ func TestClientToken(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
-		own  string // the client's Token
+		own  string
 		want want
 	}{
 		{name: "GITLAB_TOKEN", env: map[string]string{"GITLAB_TOKEN": "glt"}, want: want{error: assert.NoError, token: "glt"}},

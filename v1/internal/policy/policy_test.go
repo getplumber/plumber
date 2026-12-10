@@ -14,18 +14,12 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-// The policies themselves are tested in Rego (make -C v1 test-rego). These
-// tests check the wiring: the embed, the loading, and how a result becomes
-// findings.
-
-// errorContains checks that the error contains s.
 func errorContains(s string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.ErrorContains(t, err, s, msgAndArgs...)
 	}
 }
 
-// errorHasPrefix checks that the error message starts with prefix.
 func errorHasPrefix(prefix string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		if err == nil {
@@ -35,7 +29,6 @@ func errorHasPrefix(prefix string) assert.ErrorAssertionFunc {
 	}
 }
 
-// doc is a Document whose JSON is fields.
 type doc struct {
 	provider string
 	fields   any
@@ -164,7 +157,7 @@ func TestEval(t *testing.T) {
 func TestCompile(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		modules []string // paths of the compiled modules
+		modules []string
 		error   assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -188,7 +181,6 @@ func TestCompile(t *testing.T) {
 			want: want{error: errorHasPrefix("compile the policies: ")},
 		},
 		{
-			// A symlink to nothing: the walk lists it and the read fails.
 			name: "unreadable policy",
 			fsys: fstest.MapFS{"p/a.rego": {Mode: fs.ModeSymlink, Data: []byte("nowhere")}},
 			want: want{error: errorHasPrefix("read the policies: ")},
