@@ -140,6 +140,10 @@ jobs:
       # the previous one by design. The check is about what mise resolves
       # from our releases, not about that waiting period.
       MISE_MINIMUM_RELEASE_AGE: "0"
+      # mise answers @latest from a shared cache (mise-versions) that can
+      # trail a new release. Ask GitHub directly: the check is about our
+      # releases, not about how fresh that cache is.
+      MISE_USE_VERSIONS_HOST: "false"
       PLUMBER_NO_UPDATE_CHECK: "1"
     steps:
       # mise is installed from a pinned release binary verified against a
