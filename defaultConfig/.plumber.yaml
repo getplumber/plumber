@@ -408,6 +408,34 @@ gitlab:
       # pipelinesMustSucceed: true           # the "Pipelines must succeed" merge check
       # allThreadsMustBeResolved: true       # the "All threads must be resolved" merge check
     # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # The jobs in scope (by default the jobs that read secrets: the
+    # secrets_access capability, see `plumber capabilities defaults`) must
+    # ask for an authorized runner. A job passes when it satisfies at least
+    # one authorizedRunners entry (every label of the entry matches a label
+    # it asks for; globs, `$`, `{` and `}` literal), asks for no
+    # forbiddenLabels label, and, with forbidGithubOrGitlabHostedRunners,
+    # cannot be picked up by a runner GitHub or GitLab.com operates. A runner
+    # an expression decides (a $VAR tag, runs-on: ${{ inputs.runner }}) is
+    # reported when the outcome depends on it. A label shows where a job is
+    # routed, not who owns the runner.
+    # Ships disabled: enable it and set at least one rule. The rules ship
+    # COMMENTED OUT: an inheriting config can override a value but cannot
+    # remove a key. Examples:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
+      # appliesTo:
+      #   capabilities: [secrets_access]                 # any of; default secrets_access;
+      #                                                   # a custom one is declared under capabilities: first
+      #   # allJobs: true                                 # every job instead
+      # authorizedRunners:
+      #   - labels: [corp, linux]
+      #   - labels: ["runs-on=*", "runner=*"]            # on-demand runners (GitHub)
+      #   - group: corp-runners                          # GitHub runs-on: {group: ...}
+      # forbiddenLabels: ["*-gpu"]
+      # forbidGithubOrGitlabHostedRunners: true
+    # ===========================================
     # Number of project members must respect a quota
     # ===========================================
     # Flags a role whose member count is outside the bounds below. Counts
@@ -830,6 +858,34 @@ gitlab:
 # ============================================================================
 github:
   controls:
+    # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # The jobs in scope (by default the jobs that read secrets: the
+    # secrets_access capability, see `plumber capabilities defaults`) must
+    # ask for an authorized runner. A job passes when it satisfies at least
+    # one authorizedRunners entry (every label of the entry matches a label
+    # it asks for; globs, `$`, `{` and `}` literal), asks for no
+    # forbiddenLabels label, and, with forbidGithubOrGitlabHostedRunners,
+    # cannot be picked up by a runner GitHub or GitLab.com operates. A runner
+    # an expression decides (a $VAR tag, runs-on: ${{ inputs.runner }}) is
+    # reported when the outcome depends on it. A label shows where a job is
+    # routed, not who owns the runner.
+    # Ships disabled: enable it and set at least one rule. The rules ship
+    # COMMENTED OUT: an inheriting config can override a value but cannot
+    # remove a key. Examples:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
+      # appliesTo:
+      #   capabilities: [secrets_access]                 # any of; default secrets_access;
+      #                                                   # a custom one is declared under capabilities: first
+      #   # allJobs: true                                 # every job instead
+      # authorizedRunners:
+      #   - labels: [corp, linux]
+      #   - labels: ["runs-on=*", "runner=*"]            # on-demand runners (GitHub)
+      #   - group: corp-runners                          # GitHub runs-on: {group: ...}
+      # forbiddenLabels: ["*-gpu"]
+      # forbidGithubOrGitlabHostedRunners: true
     # ===========================================
     # Actions must be pinned by commit SHA
     # ===========================================

@@ -277,6 +277,13 @@ gitlab:
       # pipelinesMustSucceed: true           # the "Pipelines must succeed" merge check
       # allThreadsMustBeResolved: true       # the "All threads must be resolved" merge check
     # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # Jobs that read secrets must ask for an authorized runner. Off for the
+    # self-scan: this repo runs on GitHub-hosted runners.
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
+    # ===========================================
     # Number of project members must respect a quota
     # ===========================================
     # Per-role member bounds, all optional and inclusive. Reads members/all
@@ -719,6 +726,13 @@ gitlab:
 # ============================================================================
 github:
   controls:
+    # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # Jobs that read secrets must ask for an authorized runner. Off for the
+    # self-scan: this repo runs on GitHub-hosted runners.
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
     # ===========================================
     # Actions must be pinned by commit SHA
     # ===========================================

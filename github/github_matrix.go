@@ -20,8 +20,9 @@ const maxMatrixCombinations = 64
 // matrix declaring more does not run, and is not read.
 const maxMatrixJobs = 256
 
-// matrixValueExpr matches one `${{ matrix.KEY }}` expression.
-var matrixValueExpr = regexp.MustCompile(`\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
+// matrixValueExpr matches one `${{ matrix.KEY }}` expression, KEY a dotted path into a
+// map value (`${{ matrix.cfg.runner }}`).
+var matrixValueExpr = regexp.MustCompile(`\$\{\{\s*matrix\.([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\s*\}\}`)
 
 // containerImageRef is the image reference a job's `container:` names, as
 // written: the shortcut string or the long form's image field.
@@ -104,8 +105,10 @@ type runtimeValue struct{}
 // `include:` entry merged into every original combination none of whose
 // original values it would change (it may overwrite a value an earlier
 // entry added), or run as a combination of its own when it matches none.
-// A value that is not a plain scalar (a list, a map, an expression) is
-// left out of its combination, so a reference using it stays unresolved.
+// A map value is read as its scalar leaves, keyed by their dotted path
+// (`cfg.runner`); any other value that is not a plain scalar (a list, an
+// expression) is left out of its combination, so a reference using it
+// stays unresolved.
 // Nil when the matrix is not a literal map (`${{ fromJSON(...) }}`) or
 // declares more than maxMatrixJobs combinations.
 func matrixCombinations(section map[string]any) []map[string]string {
@@ -193,13 +196,25 @@ func matrixCombinations(section map[string]any) []map[string]string {
 	for _, combo := range combos {
 		r := make(map[string]string, len(combo))
 		for k, v := range combo {
-			if s, ok := matrixScalar(v); ok {
-				r[k] = s
-			}
+			matrixLeaves(k, v, r)
 		}
 		out = append(out, r)
 	}
 	return out
+}
+
+// matrixLeaves writes v into r under key when it is a plain scalar, and each scalar leaf of
+// a map value under its dotted path.
+func matrixLeaves(key string, v any, r map[string]string) {
+	if m, ok := ghCastStringMap(v); ok {
+		for k, x := range m {
+			matrixLeaves(key+"."+k, x, r)
+		}
+		return
+	}
+	if s, ok := matrixScalar(v); ok {
+		r[key] = s
+	}
 }
 
 // matrixEntries is the maps an `include:` or `exclude:` list holds, each a

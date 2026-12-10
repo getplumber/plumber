@@ -1,0 +1,20 @@
+name: violation
+on:
+  workflow_call:
+    inputs:
+      runner: {type: string}
+      extra: {type: string}
+      os: {type: string}
+jobs:
+  input-runner:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: hashicorp/vault-action@v3
+  extra-label:
+    runs-on: [self-hosted, corp, linux, "${{ inputs.extra }}"]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  maybe-hosted:
+    runs-on: [self-hosted, "${{ inputs.os }}"]
+    steps:
+      - uses: hashicorp/vault-action@v3

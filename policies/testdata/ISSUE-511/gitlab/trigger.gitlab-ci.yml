@@ -1,0 +1,11 @@
+# Under allJobs on gitlab.com: a trigger (bridge) job starts a downstream pipeline and runs
+# on no runner, so naming no tag is not a hosted runner; the job with a script is judged.
+deploy-downstream:
+  stage: deploy
+  trigger:
+    project: corp/deploy
+    strategy: depend
+
+untagged:
+  script:
+    - make test

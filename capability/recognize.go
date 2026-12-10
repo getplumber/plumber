@@ -25,21 +25,24 @@ const (
 	includeKindProject   = "project"
 )
 
-// Recognize returns one Match per (job, capability) over pipe (spec 4.3), sorted by job then
+// recognize returns one Match per (job, capability) over pipe (spec 4.3), sorted by job then
 // kind. Hidden jobs (a dot-prefixed name) are skipped. For each capability, its recognizers
 // are tried in list order, each recognizer's fields in their precedence order (images,
 // gitlab_include_template, gitlab_include_component, gitlab_include_project,
-// gitlab_report_types, commands, wrapper_script) and each field's patterns in order against the field's subjects; the first
+// gitlab_report_types, gitlab_keywords, github_actions, github_permissions,
+// github_expressions, commands, wrapper_script) and each field's patterns in order against
+// the field's subjects; the GitHub subjects are read on a GitHub pipeline only; the first
 // hit names the tool (the recognizer's, else the pattern's text) and the evidence (the
 // field's name). repoRoot is the checkout root wrapper scripts are read under; the caller
 // passes it only when the checkout is the analyzed project at its ref, and an empty root
-// turns the wrapper_script subject off. A nil pipeline or an empty list yields nil.
-func Recognize(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled) []Match {
+// turns the wrapper_script subject off. Each wrapper script is read through wrappers, a cache
+// of the lines read so far that several recognitions of one pipeline share (Annotate). A nil
+// pipeline or an empty list yields nil.
+func recognize(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled, wrappers map[string][]string) []Match {
 	if pipe == nil || len(decls) == 0 {
 		return nil
 	}
 	kinds := includeKinds(pipe.Includes)
-	wrappers := map[string][]string{}
 	var out []Match
 	for _, j := range pipe.Jobs {
 		// A hidden job never runs on its own; a job that extends it is listed under its own
@@ -47,7 +50,7 @@ func Recognize(pipe *ir.NormalizedPipeline, repoRoot string, decls []Compiled) [
 		if strings.HasPrefix(j.Name, ".") {
 			continue
 		}
-		s := newJobSubjects(j, kinds, repoRoot, wrappers)
+		s := newJobSubjects(j, pipe.Provider, kinds, repoRoot, wrappers)
 		for _, c := range decls {
 			if tool, evidence, ok := s.match(c); ok {
 				out = append(out, Match{Kind: c.Name, Job: j.Name, Tool: tool, Evidence: evidence})
@@ -114,7 +117,7 @@ func stripComponentVersion(id string) string {
 
 // jobSubjects holds the subjects of one job, computed once; the wrapper scripts' lines are
 // read lazily, the first time a recognizer reaches the wrapper_script field, and each file at
-// most once per Recognize call (the wrappers cache).
+// most once per recognition (the shared wrappers cache) (the wrappers cache).
 type jobSubjects struct {
 	job       string
 	images    []string
@@ -122,6 +125,10 @@ type jobSubjects struct {
 	compons   []string
 	projects  []string
 	reports   []string
+	keywords  []string
+	actions   []string
+	perms     []string
+	exprRefs  []string
 	lines     []string
 	entries   []string
 	repoRoot  string
@@ -130,8 +137,15 @@ type jobSubjects struct {
 	readDone  bool
 }
 
-func newJobSubjects(j ir.Job, kinds map[string]includeOrigin, repoRoot string, wrappers map[string][]string) *jobSubjects {
-	s := &jobSubjects{job: j.Name, reports: j.ReportTypes, entries: j.Scripts, repoRoot: repoRoot, wrappers: wrappers}
+func newJobSubjects(j ir.Job, provider ir.Provider, kinds map[string]includeOrigin, repoRoot string, wrappers map[string][]string) *jobSubjects {
+	s := &jobSubjects{job: j.Name, reports: j.ReportTypes, keywords: j.Keywords, entries: j.Scripts, repoRoot: repoRoot, wrappers: wrappers}
+	if provider == ir.ProviderGitHub {
+		s.actions = githubActionRefs(j)
+		if !j.PermissionsInherited {
+			s.perms = githubPermissions(j.Permissions)
+		}
+		s.exprRefs = githubExpressionRefs(j)
+	}
 	if j.Image != nil {
 		s.images = append(s.images, imageKey(j.Image))
 	}
@@ -189,6 +203,32 @@ func (s *jobSubjects) match(c Compiled) (tool, evidence string, ok bool) {
 	return "", "", false
 }
 
+// BillFields returns decls with every field outside BillEvidence emptied: what a bill
+// recognizes with, so a bill never carries an evidence the platform refuses (spec 4.4). A
+// recognizer left with no pattern then matches nothing, and a job a provider field alone
+// revealed is simply not in the bill. The input is not modified.
+func BillFields(decls []Compiled) []Compiled {
+	billed := make(map[string]bool, len(BillEvidence))
+	for _, e := range BillEvidence {
+		billed[e] = true
+	}
+	out := make([]Compiled, len(decls))
+	for i, c := range decls {
+		out[i] = Compiled{Name: c.Name, Recognizers: make([]CompiledRecognizer, len(c.Recognizers))}
+		for k, r := range c.Recognizers {
+			fields := make([]CompiledField, len(r.Fields))
+			for f, field := range r.Fields {
+				fields[f] = CompiledField{Name: field.Name}
+				if billed[field.Name] {
+					fields[f].Patterns = field.Patterns
+				}
+			}
+			out[i].Recognizers[k] = CompiledRecognizer{Tool: r.Tool, Fields: fields}
+		}
+	}
+	return out
+}
+
 // of returns the subjects of one field.
 func (s *jobSubjects) of(field string) []string {
 	switch field {
@@ -202,6 +242,14 @@ func (s *jobSubjects) of(field string) []string {
 		return s.projects
 	case EvidenceGitlabReportTypes:
 		return s.reports
+	case EvidenceGitlabKeywords:
+		return s.keywords
+	case EvidenceGithubActions:
+		return s.actions
+	case EvidenceGithubPermissions:
+		return s.perms
+	case EvidenceGithubExpressions:
+		return s.exprRefs
 	case EvidenceCommands:
 		return s.lines
 	case EvidenceWrapperScript:
@@ -212,7 +260,7 @@ func (s *jobSubjects) of(field string) []string {
 
 // wrapperLines returns the lines of every wrapper script the job's entries run (every
 // qualifying call of every entry, each script once per job), one level only (a script the
-// wrapper itself calls is never followed), each file read at most once per Recognize call.
+// wrapper itself calls is never followed), each file read at most once per recognition (the shared wrappers cache).
 func (s *jobSubjects) wrapperLines() []string {
 	if s.readDone || s.repoRoot == "" {
 		return s.wrapped

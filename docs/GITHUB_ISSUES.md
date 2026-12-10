@@ -73,6 +73,8 @@ reading the upstream docs.
 | :--- | :--- | :--- |
 | [ISSUE-803](#issue-803--excessive-permissions) | `excessive-permissions` | high |
 | [ISSUE-510](#issue-510--tag-unprotected) | `tag-unprotected` | **critical** _(API)_ |
+| [ISSUE-511](#issue-511-issue-512--runner-unauthorized-runner-unknowable) | `runner-unauthorized` | high |
+| [ISSUE-512](#issue-511-issue-512--runner-unauthorized-runner-unknowable) | `runner-unknowable` | high |
 
 ### Workflow hygiene — `6xx`
 
@@ -2228,6 +2230,93 @@ jobs:
     permissions:
       pull-requests: write   # only the job that needs it
     steps: [ { run: gh pr comment ... } ]
+```
+
+---
+
+## ISSUE-511, ISSUE-512 — `runner-unauthorized`, `runner-unknowable`
+
+**Severity:** `high` • **Control:** `jobsMustRunOnAuthorizedRunners` (opt-in, needs configuration)
+
+The jobs the rule applies to must ask for an authorized runner. By default
+those are the jobs that read secrets: the built-in `secrets_access`
+capability (`plumber capabilities defaults` lists what reveals it). Set
+`appliesTo.capabilities` to other capabilities (for example a
+`code_signing` one you declare), or `appliesTo.allJobs: true` for every job.
+
+A job passes when the runner it asks for satisfies at least one
+`authorizedRunners` entry (every label of the entry matches a label the job
+asks for, and `group` matches its runner group), asks for no
+`forbiddenLabels` label, and, with `forbidGithubOrGitlabHostedRunners`,
+cannot be picked up by a runner GitHub or GitLab.com operates. Patterns are
+globs where only `*`, `?`, `[...]` and `\` are special, so `$`, `{` and `}`
+are literal.
+
+- **ISSUE-511** (`runner-unauthorized`): the runner satisfies no authorized
+  entry, asks for a forbidden label, or is one GitHub or GitLab.com
+  operates.
+- **ISSUE-512** (`runner-unknowable`): an expression decides the answer. A
+  pattern matches a label holding an expression only when it matches
+  whatever the expression is worth, never on the expression's own text:
+  `runs-on=*` covers `runs-on=${{ github.run_id }}`, `*corp*` does not
+  cover `${{ vars.CORP_RUNNER }}`. A pattern that holds the expression
+  itself (`runs-on=${{ github.run_id }}`, a GitLab `$RUNNER`) matches it
+  as written. A label like `runs-on=${{ github.run_id }}` never turns into
+  `ubuntu-latest`. The finding only fires when no entry is satisfied
+  without guessing an expression's value, or an expression could hold a
+  forbidden or hosted label.
+
+One finding per job, and per matrix combination when the runner comes from
+`${{ matrix.* }}` (the matrix is expanded). A capability named in
+`appliesTo` that the effective capability list does not declare makes the
+control "not evaluated", and `plumber config view` warns about it.
+
+Limits: a label shows where a job is routed, not who owns the runner (a
+maintainer can register a runner with any tag, a repository admin a
+self-hosted runner with any label); a runner `group` is stronger.
+
+On GitHub the runner is the job's `runs-on:` labels and `group:`, matched ignoring case as GitHub does (GitLab tags keep their case). On-demand
+runners started in your own cloud account are addressed by `key=value`
+labels, one of them built from the run id; the single-string form
+`runs-on=${{ github.run_id }}/runner=8cpu` is split into its labels, and
+a pattern may also match the string as written (`team=a/pool=b`). A job
+calling a reusable workflow is not judged itself: the called workflow's jobs
+are. GitHub's larger runners are GitHub-hosted but use your own labels, so
+the hosted rule cannot recognize them.
+
+```yaml
+# ❌ fetches Vault secrets on a GitHub-hosted runner
+sign:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: hashicorp/vault-action@v3
+```
+
+```yaml
+# ✅ on-demand runner in the company's account
+sign:
+  runs-on: [runs-on=${{ github.run_id }}, runner=8cpu-linux-x64]
+  permissions:
+    id-token: write
+  steps:
+    - uses: hashicorp/vault-action@v3
+```
+
+**Fix.** Route the job to an authorized runner: its `runs-on:` labels or
+runner group.
+
+**Config.**
+
+```yaml
+jobsMustRunOnAuthorizedRunners:
+  enabled: true
+  authorizedRunners:
+    - labels: [corp, linux]
+    - labels: ["runs-on=*", "runner=*"]          # on-demand runners
+    - labels: ["runs-on=${{ github.run_id }}"]   # stricter: that exact label
+    - group: corp-runners
+  forbiddenLabels: ["*-gpu"]
+  forbidGithubOrGitlabHostedRunners: true
 ```
 
 ---

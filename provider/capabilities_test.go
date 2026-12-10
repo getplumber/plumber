@@ -188,7 +188,7 @@ func TestCapabilitiesOf_PlatformInvalidServedListFallsBackToBuiltin(t *testing.T
 // keeps the fields it knows, rather than dropping the whole list.
 func TestCapabilitiesOf_PlatformServedListToleratesUnknownKeys(t *testing.T) {
 	hook := capturedLog(t)
-	raw := `[{"name":"sast","future":true,"recognizers":[{"tool":"semgrep","commands":["semgrep *"],"github_actions":["semgrep/semgrep-action@*"]}]}]`
+	raw := `[{"name":"sast","future":true,"recognizers":[{"tool":"semgrep","commands":["semgrep *"],"github_future_field":["semgrep/semgrep-action@*"]}]}]`
 	got := CapabilitiesOf(capabilityPipeline(), platformConf(raw, nil))
 	want := []capability.Match{
 		{Kind: "sast", Job: "sast", Tool: "semgrep", Evidence: "commands"},
@@ -279,11 +279,15 @@ func TestCapabilitiesOf_WrapperScriptsOnlyFromTheAnalyzedCheckoutAtItsRef(t *tes
 	if err := os.WriteFile(filepath.Join(root, "ci", "scan.sh"), []byte("#!/bin/sh\ntrufflehog filesystem .\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	result := &control.AnalysisResult{Pipeline: &ir.NormalizedPipeline{Jobs: []ir.Job{
-		{Name: "image", Image: &ir.Image{Registry: "docker.io", Name: "zricethezav/gitleaks"}},
-		{Name: "command", Scripts: []string{"gitleaks detect"}},
-		{Name: "wrapper", Scripts: []string{"./ci/scan.sh"}},
-	}}}
+	// A fresh pipeline per run: the capabilities are recognized once per pipeline, under
+	// the one configuration a run has.
+	result := func() *control.AnalysisResult {
+		return &control.AnalysisResult{Pipeline: &ir.NormalizedPipeline{Jobs: []ir.Job{
+			{Name: "image", Image: &ir.Image{Registry: "docker.io", Name: "zricethezav/gitleaks"}},
+			{Name: "command", Scripts: []string{"gitleaks detect"}},
+			{Name: "wrapper", Scripts: []string{"./ci/scan.sh"}},
+		}}}
+	}
 	withWrapper := []capability.Match{
 		{Kind: "secret_detection", Job: "command", Tool: "gitleaks", Evidence: "commands"},
 		{Kind: "secret_detection", Job: "image", Tool: "gitleaks", Evidence: "images"},
@@ -295,19 +299,19 @@ func TestCapabilitiesOf_WrapperScriptsOnlyFromTheAnalyzedCheckoutAtItsRef(t *tes
 	t.Setenv("CI_COMMIT_REF_NAME", "main")
 
 	t.Run("the analyzed project at its ref", func(t *testing.T) {
-		got := CapabilitiesOf(result, &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: true, Branch: "main"})
+		got := CapabilitiesOf(result(), &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: true, Branch: "main"})
 		if !reflect.DeepEqual(got, withWrapper) {
 			t.Fatalf("got %+v, want %+v", got, withWrapper)
 		}
 	})
 	t.Run("the checkout is another project", func(t *testing.T) {
-		got := CapabilitiesOf(result, &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: false, Branch: "main"})
+		got := CapabilitiesOf(result(), &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: false, Branch: "main"})
 		if !reflect.DeepEqual(got, withoutWrapper) {
 			t.Fatalf("got %+v, want no wrapper evidence %+v", got, withoutWrapper)
 		}
 	})
 	t.Run("the checkout is at another ref", func(t *testing.T) {
-		got := CapabilitiesOf(result, &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: true, Branch: "release"})
+		got := CapabilitiesOf(result(), &configuration.Configuration{GitRepoRoot: root, CheckoutIsAnalyzedProject: true, Branch: "release"})
 		if !reflect.DeepEqual(got, withoutWrapper) {
 			t.Fatalf("got %+v, want no wrapper evidence %+v", got, withoutWrapper)
 		}
@@ -315,14 +319,14 @@ func TestCapabilitiesOf_WrapperScriptsOnlyFromTheAnalyzedCheckoutAtItsRef(t *tes
 }
 
 // Spec 4.6 (the served list is decoded tolerantly): a recognizer the platform accepted with
-// only fields this CLI does not know (a future github_actions, or a key the CLI cannot read)
+// only fields this CLI does not know (a future field, or a key the CLI cannot read)
 // carries no pattern here. It is pruned, with one debug line naming the capability and the
 // recognizer index, before the bounds are checked, so the rest of the org list stays in
 // force instead of the whole list falling back to the built-in one.
 func TestCapabilitiesOf_PlatformServedRecognizerWithOnlyUnknownFieldsIsPruned(t *testing.T) {
 	t.Run("the known recognizer is kept", func(t *testing.T) {
 		hook := capturedLog(t)
-		raw := `[{"name":"sast","recognizers":[{"tool":"semgrep-action","github_actions":["semgrep/semgrep-action@*"]},{"tool":"semgrep","commands":["semgrep *"]}]}]`
+		raw := `[{"name":"sast","recognizers":[{"tool":"semgrep-action","github_future_field":["semgrep/semgrep-action@*"]},{"tool":"semgrep","commands":["semgrep *"]}]}]`
 		got := CapabilitiesOf(capabilityPipeline(), platformConf(raw, nil))
 		want := []capability.Match{
 			{Kind: "sast", Job: "sast", Tool: "semgrep", Evidence: "commands"},
@@ -345,7 +349,7 @@ func TestCapabilitiesOf_PlatformServedRecognizerWithOnlyUnknownFieldsIsPruned(t 
 	})
 	t.Run("a capability left without a recognizer keeps its name and matches nothing", func(t *testing.T) {
 		hook := capturedLog(t)
-		raw := `[{"name":"secret_detection","recognizers":[{"tool":"gitleaks-action","github_actions":["gitleaks/gitleaks-action@*"]}]}]`
+		raw := `[{"name":"secret_detection","recognizers":[{"tool":"gitleaks-action","github_future_field":["gitleaks/gitleaks-action@*"]}]}]`
 		if got := CapabilitiesOf(capabilityPipeline(), platformConf(raw, nil)); len(got) != 0 {
 			t.Fatalf("got %+v, want nothing: the served name still replaces the built-in", got)
 		}

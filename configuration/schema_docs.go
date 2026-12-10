@@ -146,6 +146,33 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved": {
 		Description: "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked.",
 	},
+	"jobsMustRunOnAuthorizedRunners.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo": {
+		Description: "Which jobs the rule applies to. Unset: the jobs with the secrets_access capability.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo.capabilities": {
+		Description: "The rule applies to the jobs carrying any of these capabilities. A name the effective capability list does not declare makes the control not evaluable.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo.allJobs": {
+		Description: "The rule applies to every job instead. Exclusive with capabilities.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners": {
+		Description: "The runners a job may ask for; a job passes when it satisfies at least one entry.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners[].labels": {
+		Description: "Globs; the entry is satisfied when every one matches a label the job asks for (GitLab tags, GitHub runs-on labels). `$`, `{` and `}` are literal, so runs-on=${{ github.run_id }} can be required as written.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners[].group": {
+		Description: "Glob on the GitHub runner group (runs-on: {group: ...}); never satisfied on GitLab.",
+	},
+	"jobsMustRunOnAuthorizedRunners.forbiddenLabels": {
+		Description: "Globs; a job asking for a matching label fails, even when an authorized entry passes it.",
+	},
+	"jobsMustRunOnAuthorizedRunners.forbidGithubOrGitlabHostedRunners": {
+		Description: "Fails a job a runner operated by GitHub or GitLab.com could pick up: every label it asks for is theirs (ubuntu-*, windows-*, macos-*, saas-*), or it names no tag on gitlab.com. Self-hosted runners are not concerned.",
+	},
 	"numberOfProjectMembersMustRespectQuota.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},

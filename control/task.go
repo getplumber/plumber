@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/getplumber/plumber/capability"
 	"github.com/getplumber/plumber/configuration"
 	"github.com/getplumber/plumber/gitlab"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
@@ -654,6 +655,9 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 		l.WithField("provider", provider).Info("Control evaluation disabled (--no-controls)")
 		return empty, nil
 	}
+	// The jobs' capabilities are part of the rules' input (input.pipeline.jobs[].capabilities):
+	// recognized once per pipeline, a per-policy evaluation and the bill reuse them.
+	capability.Annotate(pipeline, conf)
 	l.WithField("provider", provider).Info("Running Rego/OPA rule engine")
 	engine := opaengine.New()
 	skip := func(filename string, content []byte) bool {
@@ -668,6 +672,7 @@ func evaluatePolicies(l *logrus.Entry, conf *configuration.Configuration, provid
 	defer cancel()
 	engineCfg := engineConfigFor(conf.PlumberConfig, controls, conf.GitlabURL)
 	omitUnreadMergeGates(engineCfg, pipeline)
+	engineCfg = addRunnerVerdicts(engineCfg, controls, pipeline, provider, conf.GitlabURL)
 	findings, failed, err := engine.EvaluateModules(ctx, pipeline, engineCfg)
 	if err != nil {
 		// Nothing could run at all (nil pipeline, unbuildable input): the
