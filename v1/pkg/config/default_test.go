@@ -14,6 +14,7 @@ func TestDefault(t *testing.T) {
 	require.NotNil(t, got.Github)
 	require.NotNil(t, got.Gitlab)
 	require.NotNil(t, got.Mise)
+	assert.Nil(t, got.Analyze.MinPoints, "a default would also gate a run that sets min_score only")
 	// Each call returns its own values, so a caller can change them.
 	got.Analyze.ScoreProfile = "v3"
 	got.Github.Container.ImageMustNotUseForbiddenTags.Tags[0] = "changed"

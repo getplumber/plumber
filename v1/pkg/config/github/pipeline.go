@@ -25,9 +25,9 @@ type ExternalRefsMustNotCollide struct {
 type MustNotEnableDebugTrace struct {
 	control.Toggle
 
-	// List of CI/CD variable names that must not be set to true; there is no
-	// built-in list, so the control asserts nothing until it is set
-	// (CI_DEBUG_TRACE and CI_DEBUG_SERVICES are the typical entries).
+	// CI/CD variable names that must not be set to true. The default is
+	// ACTIONS_STEP_DEBUG and ACTIONS_RUNNER_DEBUG; a list in the file replaces
+	// it, and an empty one checks nothing.
 	ForbiddenVariables []string `json:"forbidden_variables,omitzero"`
 }
 

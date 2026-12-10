@@ -250,17 +250,22 @@ maintainer regenerates it after a sync from `main` that changes the old default.
 
 Loading happens in two stages:
 
-1. Viper layers the sources, lowest first: the built-in default config, `extends`, the file,
-   `PLUMBER_*` environment variables, flags.
-2. `config.Decode` reads viper's merged settings into the Go types, through `encoding/json`: viper's
-   `UnmarshalExact` ignores the `json` tags and the types' `UnmarshalJSON` methods. An unknown key or
+1. Viper layers the sources, lowest first: the file, `PLUMBER_*` environment variables, flags.
+2. `config.Decode` reads viper's merged settings on top of `config.Default()`, through
+   `encoding/json`: viper's `UnmarshalExact` ignores the `json` tags and the types' `UnmarshalJSON` methods. An unknown key or
    a value of the wrong type is an error. Viper returns an environment variable as a string, so a
    boolean or a number is converted before this stage. Viper also ignores key case, so a key in
-   the wrong case is accepted.
+   the wrong case is accepted. The built-in default, which is also what `extends: plumber:default`
+   names, isn't a viper layer, because `Decode` must see what the file leaves out: a `mise` section
+   or check without `enabled` is an error.
 
 Checks that span several values, such as the syntax of a `required` expression or a score gate on
 a stage that doesn't run, come with the code that needs them: the controls that read `required`,
 and `analyze` (step 7).
+
+The default has no score gate. `analyze` requires 100 points when the merged configuration sets
+neither `min_points` nor `min_score`, as the old CLI does. With `min_points: 100` in the default, a
+file that sets only `min_score: B` would still need 100 points.
 
 The `analyze:` section of the file holds the options that decide what a run checks:
 

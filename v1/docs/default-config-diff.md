@@ -67,10 +67,9 @@ v1's file has a new shape: every key is snake_case and a control sits at its pat
 
 ### analyze
 
-New in v1: the `analyze` options that say what a run checks or how strict it is (project-structure.md, Configuration). The values are the defaults of the old CLI's flags. The zero ones are left out: `resolve_depth` 0, `sanity` and `fail_warnings` off. `min_score` has no default.
+New in v1: the `analyze` options that say what a run checks or how strict it is (project-structure.md, Configuration). The values are the defaults of the old CLI's flags. The zero ones are left out: `resolve_depth` 0, `sanity` and `fail_warnings` off. `min_score` and `min_points` have no default: `analyze` requires 100 points when neither is set, as the old CLI does.
 
 ```yaml
-min_points: 100
 score_profile: v4
 ```
 

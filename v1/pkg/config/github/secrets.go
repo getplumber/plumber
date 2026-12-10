@@ -27,8 +27,8 @@ type ReusableWorkflowsMustNotInherit struct {
 
 // WorkflowMustNotExportEntireContext is the configuration of the control
 // secrets.workflow_must_not_export_entire_context. Flags workflow steps that
-// serialize the entire secrets context with to_json, exposing every secret the
-// job can access.
+// serialize the entire secrets context with toJSON(secrets), exposing every
+// secret the job can access.
 type WorkflowMustNotExportEntireContext struct {
 	control.Toggle
 }

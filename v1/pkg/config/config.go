@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
 	"github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -51,7 +52,8 @@ type Analyze struct {
 	Sanity bool `json:"sanity,omitzero"`
 	// MinScore is the lowest score letter that passes, overall or per stage.
 	MinScore *MinScore `json:"min_score,omitzero"`
-	// MinPoints is the lowest score, from 0 to 100, that passes.
+	// MinPoints is the lowest score, from 0 to 100, that passes. When neither
+	// min_points nor min_score is set, a run needs 100.
 	MinPoints *float64 `json:"min_points,omitzero"`
 	// FailWarnings turns configuration warnings into errors.
 	FailWarnings bool `json:"fail_warnings,omitzero"`
@@ -133,18 +135,19 @@ func (s MinScore) MarshalJSON() ([]byte, error) {
 	return json.Marshal(minScoreStages(s))
 }
 
-// UnmarshalJSON reads a letter or an object of stage letters. A null changes
-// nothing.
+// UnmarshalJSON reads a letter or an object of stage letters. A letter may be
+// lowercase or have spaces around it. A null changes nothing.
 func (s *MinScore) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return nil
 	}
 	var letter string
 	if err := json.Unmarshal(data, &letter); err == nil {
-		if !isScoreLetter(letter) {
+		overall, ok := scoreLetter(letter)
+		if !ok {
 			return fmt.Errorf("min_score: %q is not a letter from A to E", letter)
 		}
-		*s = MinScore{Overall: letter}
+		*s = MinScore{Overall: overall}
 		return nil
 	}
 	var stages map[string]string
@@ -156,7 +159,7 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 	}
 	var out MinScore
 	for _, stage := range slices.Sorted(maps.Keys(stages)) {
-		letter := stages[stage]
+		letter, ok := scoreLetter(stages[stage])
 		switch stage {
 		case "static":
 			out.Static = letter
@@ -167,17 +170,19 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 		default:
 			return fmt.Errorf("min_score: unknown stage %q (want static, depth or sanity)", stage)
 		}
-		if !isScoreLetter(letter) {
-			return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, letter)
+		if !ok {
+			return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, stages[stage])
 		}
 	}
 	*s = out
 	return nil
 }
 
-// isScoreLetter reports whether s is a score letter, A to E.
-func isScoreLetter(s string) bool {
-	return len(s) == 1 && s[0] >= 'A' && s[0] <= 'E'
+// scoreLetter returns s in uppercase and without the spaces around it, and
+// whether that is a score letter, A to E.
+func scoreLetter(s string) (string, bool) {
+	s = strings.ToUpper(strings.TrimSpace(s))
+	return s, len(s) == 1 && s[0] >= 'A' && s[0] <= 'E'
 }
 
 // Capability names a capability and the recognizers that find it in a

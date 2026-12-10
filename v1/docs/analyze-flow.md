@@ -109,8 +109,8 @@ sequenceDiagram
     end
     A->>A: provider and project from target or remote
     A->>C: Load(path)
-    C->>C: layer defaults, extends, file, env, flags with viper
-    C->>C: Decode into the Go types
+    C->>C: layer file, env, flags with viper
+    C->>C: Decode on top of config.Default()
     C-->>A: config, warnings
     alt a score gate on a stage that is off
         A-->>A: usage error, exit 2

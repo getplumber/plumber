@@ -154,7 +154,7 @@ Top level and `analyze`:
 |---|---|
 | `version`, `extends` | `version`, `extends` |
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<topic>.<name>`, `github.<topic>.<name>` (table below) |
-| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …) |
+| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check; v0 reads a missing one as on, so `config migrate` writes `enabled: true` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
 

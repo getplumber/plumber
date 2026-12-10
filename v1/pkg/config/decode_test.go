@@ -49,12 +49,31 @@ func TestDecode(t *testing.T) {
 		},
 		{
 			name: "mise and capabilities",
-			yaml: "mise:\n  enabled: true\n  lockfile:\n    trusted_provenance: []\ncapabilities:\n  - name: sbom\n    recognizers:\n      - tool: syft\n        images: [\"anchore/syft*\"]\n",
+			yaml: "mise:\n  enabled: true\n  lockfile:\n    enabled: true\n    trusted_provenance: []\ncapabilities:\n  - name: sbom\n    recognizers:\n      - tool: syft\n        images: [\"anchore/syft*\"]\n",
 			want: want{change: func(c *Config) {
 				c.Mise.Enabled = true
 				c.Mise.Lockfile.TrustedProvenance = &[]string{}
 				c.Capabilities = []Capability{{Name: "sbom", Recognizers: []Recognizer{{Tool: "syft", Images: []string{"anchore/syft*"}}}}}
 			}},
+		},
+		{
+			name: "mise check with enabled",
+			yaml: "mise:\n  enabled: true\n  tasks:\n    enabled: true\n    required: [lint]\n",
+			want: want{change: func(c *Config) {
+				c.Mise.Enabled = true
+				c.Mise.Tasks.Enabled = true
+				c.Mise.Tasks.Required = []string{"lint"}
+			}},
+		},
+		{
+			name: "mise without enabled",
+			yaml: "mise:\n  required: true\n",
+			want: want{error: "decode the configuration: mise: enabled is missing (want true or false)"},
+		},
+		{
+			name: "mise check without enabled",
+			yaml: "mise:\n  enabled: true\n  tasks:\n    required: [lint]\n",
+			want: want{error: "decode the configuration: mise.tasks: enabled is missing (want true or false)"},
 		},
 		{name: "unknown top-level key", yaml: "engine: {a: 1}\n", want: want{error: `decode the configuration: json: unknown field "engine"`}},
 		{name: "v0 controls", yaml: "github:\n  controls:\n    a: {enabled: true}\n", want: want{error: `decode the configuration: json: unknown field "controls"`}},
@@ -88,6 +107,44 @@ func TestDecode(t *testing.T) {
 			assert.Equal(t, want, got)
 		})
 	}
+}
+
+// TestDecodeEmpty checks that an empty key or section changes nothing. The
+// settings are plain maps, because viper drops the empty keys itself.
+func TestDecodeEmpty(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		settings map[string]any
+	}{
+		{name: "no settings"},
+		{name: "provider", settings: map[string]any{"github": nil, "gitlab": map[string]any{}}},
+		{name: "control", settings: map[string]any{"github": map[string]any{"container": map[string]any{"image_must_not_use_forbidden_tags": nil}}}},
+		{name: "list", settings: map[string]any{"gitlab": map[string]any{"container": map[string]any{"image_must_not_use_forbidden_tags": map[string]any{"tags": nil}}}}},
+		{name: "mise check", settings: map[string]any{"mise": map[string]any{"tasks": nil}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := Default()
+			require.NoError(t, Decode(tt.settings, got))
+			assert.Equal(t, Default(), got)
+		})
+	}
+}
+
+// TestDecodeTwice checks that the capabilities of a second configuration
+// replace those of the first, and that settings without any keep them.
+func TestDecodeTwice(t *testing.T) {
+	t.Parallel()
+	capability := func(name string, recognizer map[string]any) map[string]any {
+		return map[string]any{"capabilities": []any{map[string]any{"name": name, "recognizers": []any{recognizer}}}}
+	}
+	got := Default()
+	require.NoError(t, Decode(capability("sbom", map[string]any{"tool": "syft", "images": []any{"anchore/syft*"}}), got))
+	require.NoError(t, Decode(capability("scan", map[string]any{"commands": []any{"trivy *"}}), got))
+	require.NoError(t, Decode(map[string]any{"version": "3.0"}, got))
+	assert.Equal(t, []Capability{{Name: "scan", Recognizers: []Recognizer{{Commands: []string{"trivy *"}}}}}, got.Capabilities)
 }
 
 func TestDecodeNotJSON(t *testing.T) {
