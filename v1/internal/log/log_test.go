@@ -9,8 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// Lines as zerolog's ConsoleWriter colors them: the level in its color and
-// the message in bold. Debug has no color.
 const (
 	colorDebug = "DBG debug\n"
 	colorInfo  = "\x1b[32mINF\x1b[0m \x1b[1minfo\x1b[0m\n"
@@ -18,8 +16,6 @@ const (
 	colorError = "\x1b[31mERR\x1b[0m \x1b[1merror\x1b[0m\n"
 )
 
-// setLevel sets the log_level key of the global viper for one test, as
-// PLUMBER_LOG_LEVEL does once internal/cli has set viper up.
 func setLevel(t *testing.T, value string) {
 	t.Helper()
 	viper.Set("log_level", value)
@@ -32,7 +28,7 @@ func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
 	}
 	tests := []struct {
 		name  string
-		level string // value of log_level
+		level string
 		want  want
 	}{
 		{name: "unset", want: want{log: colorInfo + colorWarn + colorError}},
@@ -59,7 +55,7 @@ func TestLevel(t *testing.T) { //nolint:paralleltest // writes the global viper
 	}
 	tests := []struct {
 		name  string
-		value string // value of log_level
+		value string
 		want  want
 	}{
 		{name: "debug", value: "debug", want: want{level: zerolog.DebugLevel}},

@@ -13,7 +13,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
 )
 
-// files is a commit's files, by path.
 type files map[string]string
 
 func (f files) ReadFile(name string) ([]byte, error) {
@@ -35,7 +34,6 @@ func (f files) ReadDir(dir string) []string {
 	return out
 }
 
-// failing lists list and fails every ReadFile.
 type failing struct{ list []string }
 
 func (failing) ReadFile(string) ([]byte, error) { return nil, errors.New("read") }
@@ -83,8 +81,8 @@ func TestInputProblems(t *testing.T) {
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		workflows []string // paths of the workflows; never nil
-		invalid   []string // the parse errors of the files left out
+		workflows []string
+		invalid   []string
 		error     assert.ErrorAssertionFunc
 	}
 	tests := []struct {

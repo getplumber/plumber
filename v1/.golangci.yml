@@ -82,8 +82,6 @@ linters:
     - gocognit
     - goconst
     - gocritic
-    - godoclint
-    - godot
     - goprintffuncname
     - iface
     - inamedparam
@@ -108,6 +106,7 @@ linters:
   #   testpackage         the suite is the internal package test.
   #   mnd                 too noisy on exit codes and test data.
   #   funlen              the row tables are long functions by design.
+  #   godoclint, godot    they check doc comments, and v1 has no comments.
 
   settings:
     cyclop:
@@ -168,6 +167,11 @@ linters:
         # Don't pass pointers only to save bytes.
         - hugeParam
         - rangeValCopy
+      settings:
+        ruleguard:
+          # Bans comments (docs/adr/0001-no-comments-in-code.md).
+          rules: ${base-path}/lint/comments.go
+          failOn: all
     govet:
       enable-all: true
       disable:
@@ -193,13 +197,11 @@ linters:
         - name: error-return
         - name: error-strings
         - name: errorf
-        - name: exported
         - name: identical-branches
         - name: if-return
         - name: import-shadowing
         - name: indent-error-flow
         - name: modifies-value-receiver
-        - name: package-comments
         - name: receiver-naming
         - name: redefines-builtin-id
         - name: redundant-import-alias
@@ -217,6 +219,11 @@ linters:
     staticcheck:
       checks:
         - all
+        # These four ask for doc comments, which lint/comments.go bans.
+        - -ST1000
+        - -ST1020
+        - -ST1021
+        - -ST1022
 
   exclusions:
     rules:
@@ -246,6 +253,14 @@ linters:
       - path: pkg/config/(github|gitlab|mise)/
         linters:
           - goconst
+
+      # The comment ratchet: files that had comments before the ban and still
+      # do. Only remove entries. The list is empty, so every file is checked.
+      # An entry looks like this:
+      #   - path: ^internal/cli/root\.go$
+      #     linters:
+      #       - gocritic
+      #     text: 'ruleguard: no comments'
 
 formatters:
   enable:

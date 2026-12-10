@@ -41,6 +41,4 @@ deny contains object.union(finding, {"control": control.path}) if {
 	some finding in data.gitlab[group][name].deny with input as _policy_input(control.config)
 }
 
-# _policy_input is the input of a control's policy: the document, with the
-# control's configuration as config.
 _policy_input(config) := object.union(input.document, {"config": config})

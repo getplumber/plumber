@@ -4,7 +4,6 @@ package e2e
 
 import "testing"
 
-// TestGitHubIssue102 covers ISSUE-102, a container image on a forbidden tag (branch issue-102).
 func TestGitHubIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -20,7 +19,6 @@ func TestGitHubIssue102(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue103 covers ISSUE-103, a container image not pinned by digest (branch issue-103).
 func TestGitHubIssue103(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -35,7 +33,6 @@ func TestGitHubIssue103(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue203 covers ISSUE-203, step debug logging turned on in the workflow (branch issue-203).
 func TestGitHubIssue203(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -50,7 +47,6 @@ func TestGitHubIssue203(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue207 covers ISSUE-207, an issue title inlined into a shell script (branch issue-207).
 func TestGitHubIssue207(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -65,7 +61,6 @@ func TestGitHubIssue207(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue209 covers ISSUE-209, an issue title written to $GITHUB_ENV (branch issue-209).
 func TestGitHubIssue209(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -80,7 +75,6 @@ func TestGitHubIssue209(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue302 covers ISSUE-302, a call to a local reusable workflow with `secrets: inherit` (branch issue-302).
 func TestGitHubIssue302(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -95,7 +89,6 @@ func TestGitHubIssue302(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue309 covers ISSUE-309, the whole secrets context exported to one step (branch issue-309).
 func TestGitHubIssue309(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -110,7 +103,6 @@ func TestGitHubIssue309(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue410 covers ISSUE-410, a security job that can fail without failing the run (branch issue-410).
 func TestGitHubIssue410(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -125,7 +117,6 @@ func TestGitHubIssue410(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue411 covers ISSUE-411, a remote script piped into a shell (branch issue-411).
 func TestGitHubIssue411(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -140,7 +131,6 @@ func TestGitHubIssue411(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue417 covers ISSUE-417, a required action no workflow references (branch issue-417).
 func TestGitHubIssue417(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -156,7 +146,6 @@ func TestGitHubIssue417(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue423 covers ISSUE-423, a workflow file that is not valid YAML (branch issue-423).
 func TestGitHubIssue423(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -171,7 +160,6 @@ func TestGitHubIssue423(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue501 covers ISSUE-501, a branch that must be protected and is not (branch issue-501).
 func TestGitHubIssue501(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -187,7 +175,6 @@ func TestGitHubIssue501(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue505 covers ISSUE-505, a protected branch without code owner approval (branch issue-505).
 func TestGitHubIssue505(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -203,7 +190,6 @@ func TestGitHubIssue505(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue714 covers ISSUE-714, the repository's own action runs code fetched from a mutable ref (branch issue-714).
 func TestGitHubIssue714(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -218,7 +204,6 @@ func TestGitHubIssue714(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue715 covers ISSUE-715, the repository's own action decodes a payload and runs it (branch issue-715).
 func TestGitHubIssue715(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -233,7 +218,6 @@ func TestGitHubIssue715(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue801 covers ISSUE-801, a workflow with no `permissions:` block (branch issue-801).
 func TestGitHubIssue801(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -248,7 +232,6 @@ func TestGitHubIssue801(t *testing.T) {
 	}
 }
 
-// TestGitHubIssue803 covers ISSUE-803, a workflow that grants `permissions: write-all` (branch issue-803).
 func TestGitHubIssue803(t *testing.T) {
 	tests := []e2eCase{
 		{

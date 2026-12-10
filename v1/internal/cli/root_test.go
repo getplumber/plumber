@@ -15,7 +15,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/cli/version"
 )
 
-// equalError returns an assertion that the error is s.
 func equalError(s string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.EqualError(t, err, s, msgAndArgs...)
@@ -26,20 +25,15 @@ func testInfo() version.BuildInfo {
 	return version.BuildInfo{GoVersion: "go1.0", Version: "1.2.3", Commit: "abc", Date: "today"}
 }
 
-// newTestRootCommand returns a root command that writes its output and usage
-// to the returned buffers instead of os.Stdout and os.Stderr.
 func newTestRootCommand(args []string) (c *rootCommand, stdout, stderr *bytes.Buffer) {
 	stdout, stderr = &bytes.Buffer{}, &bytes.Buffer{}
 	c = newRootCommand(testInfo())
 	c.cmd.SetOut(stdout)
 	c.cmd.SetErr(stderr)
-	c.cmd.SetArgs(append([]string{}, args...)) // never nil: cobra would read os.Args.
+	c.cmd.SetArgs(append([]string{}, args...))
 	return c, stdout, stderr
 }
 
-// TestExecute runs the command line of the process, so it sets os.Args and
-// doesn't run in parallel.
-//
 //nolint:paralleltest // it replaces os.Args, which every test of the process shares
 func TestExecute(t *testing.T) {
 	type want struct {
@@ -47,7 +41,7 @@ func TestExecute(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		args []string // os.Args of the process
+		args []string
 		want want
 	}{
 		{name: "version --short", args: []string{"plumber", "version", "--short"}, want: want{error: assert.NoError}},
@@ -64,17 +58,15 @@ func TestExecute(t *testing.T) {
 	}
 }
 
-// TestSetupEnv writes to the global viper and to the environment, so it
-// doesn't run in parallel. Go runs it before it resumes the parallel tests.
 func TestSetupEnv(t *testing.T) {
 	type want struct {
-		value string // read from viper
+		value string
 	}
 	tests := []struct {
 		name  string
-		env   string // environment variable to set
+		env   string
 		value string
-		key   string // viper key to read
+		key   string
 		want  want
 	}{
 		{name: "key reads PLUMBER_<KEY>", env: "PLUMBER_LOG_LEVEL", value: "debug", key: "log_level", want: want{value: "debug"}},
@@ -90,17 +82,15 @@ func TestSetupEnv(t *testing.T) {
 	}
 }
 
-// TestNewRootCommand checks that a root command keeps no state another one
-// sees: a flag set on the first keeps its default on the second.
 func TestNewRootCommand(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		value string // read on the second command
+		value string
 	}
 	tests := []struct {
 		name  string
 		flag  string
-		value string // set on the first command
+		value string
 		want  want
 	}{
 		{name: "help set on the first stays off on the second", flag: "help", value: "true", want: want{value: "false"}},
@@ -118,20 +108,16 @@ func TestNewRootCommand(t *testing.T) {
 	}
 }
 
-// TestRootCommandExecute checks that the root prints nothing of its own: the
-// commands print their output, and an error comes back for main.
 func TestRootCommandExecute(t *testing.T) {
 	t.Parallel()
 	errFailed := errors.New("failed")
 	type want struct {
 		error  assert.ErrorAssertionFunc
-		stdout string // a prefix of stdout; empty means stdout is empty
+		stdout string
 	}
 	tests := []struct {
 		name string
 		args []string
-		// err, when set, is the error of an extra command named after
-		// args[0].
 		err  error
 		want want
 	}{

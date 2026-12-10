@@ -19,26 +19,20 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
-// errorContains returns an assertion that the error contains s.
 func errorContains(s string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.ErrorContains(t, err, s, msgAndArgs...)
 	}
 }
 
-// equalError returns an assertion that the error is s.
 func equalError(s string) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.EqualError(t, err, s, msgAndArgs...)
 	}
 }
 
-// tokenVars are the environment variables the analyzers read their token
-// from.
 var tokenVars = []string{"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN"}
 
-// setEnv sets the token variables to env for one test, and empties the
-// others. It calls t.Setenv, so the test can't run in parallel.
 func setEnv(t *testing.T, env map[string]string) {
 	t.Helper()
 	for _, k := range tokenVars {
@@ -46,24 +40,17 @@ func setEnv(t *testing.T, env map[string]string) {
 	}
 }
 
-// plumberError returns an assertion that the error is an *output.PlumberError
-// with code.
 func plumberError(code int) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.Equal(t, &output.PlumberError{Code: code}, err, msgAndArgs...)
 	}
 }
 
-// TestNewCmd runs the command line of analyze up to the fetch, which the
-// analyzers' own tests fake. An error of the arguments or the flags comes
-// back from cobra; an error of the analysis is logged and exits 2. It sets
-// the token variables, so it doesn't run in parallel.
-//
 //nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestNewCmd(t *testing.T) {
 	type want struct {
 		error assert.ErrorAssertionFunc
-		logs  string // a part of the logs; empty for none
+		logs  string
 	}
 	tests := []struct {
 		name string
@@ -105,8 +92,6 @@ func TestNewCmd(t *testing.T) {
 	}
 }
 
-// wantGitHub returns a builder of the GitHub analyzer of path with no flag
-// set, for the want of a row.
 func wantGitHub(path string) func(*testing.T) Analyzer {
 	return func(t *testing.T) Analyzer {
 		t.Helper()
@@ -116,8 +101,6 @@ func wantGitHub(path string) func(*testing.T) Analyzer {
 	}
 }
 
-// wantGitLab returns a builder of the GitLab analyzer of path on host with no
-// flag set, for the want of a row.
 func wantGitLab(host, path string) func(*testing.T) Analyzer {
 	return func(t *testing.T) Analyzer {
 		t.Helper()
@@ -130,8 +113,7 @@ func wantGitLab(host, path string) func(*testing.T) Analyzer {
 func TestAnalyzeCommandReadArgs(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		error assert.ErrorAssertionFunc
-		// analyzer builds the analyzer readArgs picks; nil when it fails.
+		error    assert.ErrorAssertionFunc
 		analyzer func(t *testing.T) Analyzer
 	}
 	tests := []struct {
@@ -201,8 +183,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 	t.Parallel()
 	opts := analyzeOptions{Branch: "main", Controls: []string{"container.image_must_not_use_forbidden_tags"}, Output: "report.json"}
 	type want struct {
-		error assert.ErrorAssertionFunc
-		// analyzer builds the analyzer newAnalyzer returns; nil when it fails.
+		error    assert.ErrorAssertionFunc
 		analyzer func(t *testing.T) Analyzer
 	}
 	tests := []struct {
@@ -256,15 +237,10 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 	}
 }
 
-// newGitHub and newGitLab have no test of their own: the rows of
-// TestAnalyzeCommandNewAnalyzer run them.
-
-// TestFactories checks that each host of the map builds its provider's
-// analyzer.
 func TestFactories(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		analyzer Analyzer // its type only
+		analyzer Analyzer
 	}
 	tests := []struct {
 		name string
@@ -288,8 +264,6 @@ func TestFactories(t *testing.T) {
 	}
 }
 
-// fakeAnalyzer records the context it runs with and returns findings and
-// err.
 type fakeAnalyzer struct {
 	findings []finding.Finding
 	err      error
@@ -301,14 +275,10 @@ func (f *fakeAnalyzer) Run(ctx context.Context) ([]finding.Finding, error) {
 	return f.findings, f.err
 }
 
-// emptyReport is the report of a run without findings.
 const emptyReport = "{\n  \"findings\": []\n}\n"
 
-// twoFindings are the findings of a fake analysis.
 var twoFindings = []finding.Finding{{Code: "ISSUE-103", Line: 3}, {Code: "ISSUE-103", Line: 7}}
 
-// newTestCommand returns an analyze command around a, with --output set to
-// output, whose stdout and logs go to the returned buffers.
 func newTestCommand(t *testing.T, a Analyzer, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
 	t.Helper()
 	stdout, logs = &bytes.Buffer{}, &bytes.Buffer{}
@@ -342,18 +312,15 @@ func TestAnalyzeCommandPersistentPostRunE(t *testing.T) {
 	}
 }
 
-// TestAnalyzeCommandExecute checks that execute logs the error of the run
-// and keeps its exit code. The analyzer is a fake: the analyzers have their
-// own tests.
 func TestAnalyzeCommandExecute(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		exitCode int
-		logs     string // the logs; empty for none
+		logs     string
 	}
 	tests := []struct {
 		name     string
-		exitCode int // before execute
+		exitCode int
 		err      error
 		want     want
 	}{
@@ -388,15 +355,15 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error    assert.ErrorAssertionFunc
-		stdout   []string // parts of stdout; none means stdout is empty
-		logs     string   // a part of the logs; empty for none
+		stdout   []string
+		logs     string
 		exitCode int
 	}
 	tests := []struct {
 		name     string
 		findings []finding.Finding
 		err      error
-		output   string // --output
+		output   string
 		want     want
 	}{
 		{
@@ -444,11 +411,11 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 	type want struct {
 		error  assert.ErrorAssertionFunc
 		stdout string
-		file   string // the report file; checked when output is "file"
+		file   string
 	}
 	tests := []struct {
 		name   string
-		output string // --output; "file" is a file of the test's temporary directory
+		output string
 		want   want
 	}{
 		{name: "stdout", want: want{error: assert.NoError, stdout: emptyReport}},

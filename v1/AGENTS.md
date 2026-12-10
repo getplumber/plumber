@@ -21,12 +21,22 @@ has no `toolchain` line. `.github/workflows/v1.yml` reads the version with
 `go-version-file: go.mod`, so `go.mod` is the only place to bump it. Until the switch (step 15 of
 `docs/project-structure.md`), `go.mod` stays as `main` has it (rule 2).
 
-For what the skill doesn't cover (naming, error messages, doc comments, API shape and tests), follow
+For what the skill doesn't cover (naming, error messages, API shape and tests), follow
 the [Google Go Style Guide](https://google.github.io/styleguide/go/guide) and its
 [Style Decisions](https://google.github.io/styleguide/go/decisions) and
 [Best Practices](https://google.github.io/styleguide/go/best-practices). Where the two disagree, the
 skill wins: use the newer API even where nearby code doesn't, and compare errors with `errors.Is`,
 which `errorlint` requires.
+
+Go and Rego code has no comments, doc comments included, and this overrides the style guides. Name
+things so they need none. Put a non-obvious decision in an ADR (`docs/adr/`), unfinished work or a
+workaround in an issue, and the meaning of a `.plumber.yaml` key in `docs/config-reference.md`.
+Directives (`//go:`, `//nolint:<linter> // <reason>`, `# METADATA`, `# regal ignore:`) stay.
+`make -C v1 lint` fails on any other comment. Files that still have comments are listed under
+"The comment ratchet" in `.golangci.yml`: the list only gets shorter, and it is empty today. After a
+merge that brings comments in, run the delete-comment skill
+([`.agents/skills/delete-comment/SKILL.md`](../.agents/skills/delete-comment/SKILL.md)). Read
+[ADR 0001](docs/adr/0001-no-comments-in-code.md) for the reasons.
 
 Each Go file has its unit tests in a `_test.go` next to it. Each package of v1's code (`cmd/`,
 `internal/`, later `pkg/`) needs at least 80% unit-test coverage. Check it with
@@ -91,7 +101,7 @@ skills reads the file and applies it.
 7. Every row has a golden file: `test/<v0|v1>/local/testdata/golden/<Test>/<name>.yaml`, or
    `test/<v0|v1>/e2e/testdata/<provider>/golden/<Test>/<name>.yaml`. A row without one fails.
 8. Run `make -C v1 lint` before you open a PR. It must report 0 issues, and it also lints the Rego
-   (Regal, `opa fmt`, `opa check --strict`). Use the golangci-lint version
+   (Regal with our rule in `lint/regal/`, `opa fmt`, `opa check --strict`). Use the golangci-lint version
    `.github/workflows/v1.yml` pins (v2.15.0). Fix what it reports. A `//nolint` names one
    linter and says why.
 9. Every change belongs to an issue: one issue per change, one PR per issue. Issues live in
@@ -167,7 +177,11 @@ v1/
                                  controls.go maps from pkg/config/gitlab; model/ holds the typed CI config
   internal/provider/snapshot/    the files a provider fetched at one commit
   internal/provider/yamldoc/     YAML node helpers of the models: aliases, merge keys, nulls, problems
+  lint/                          our lint rules: comments.go (Go, run by gocritic's ruleguard) and regal/ (Rego), which
+                                 ban comments
   docs/
+    adr/                         decision records: the reasons that aren't visible in the code
+    config-reference.md          every key of .plumber.yaml
     analyze-flow.md              sequence diagrams of the rewritten analyze
     drafts/
       repository-graph.md        not adopted: a repository graph as the Rego input, and when to move to it
@@ -328,7 +342,8 @@ Also missing:
   this filter is the only way. `ci.yml` and `codeql.yml` already have it; `release.yml` and
   `scorecard.yml` don't run on PRs.
 - `.agents/skills/`, symlinked from `.claude/skills/`, and `skills-lock.json`: the humanizer skill
-  (MIT, see its `LICENSE`) and the use-modern-go skill (JetBrains/go-modern-guidelines).
+  (MIT, see its `LICENSE`), the use-modern-go skill (JetBrains/go-modern-guidelines) and our own
+  delete-comment skill, which isn't in the lock file because it has no upstream.
 
 ## Known CLI quirks the suite records
 

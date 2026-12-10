@@ -4,9 +4,6 @@ package e2e
 
 import "testing"
 
-// TestGitLabIssue102 covers ISSUE-102, an image on a forbidden tag (branch issue-102).
-// The rewrite has no --config yet (step 7 of docs/project-structure.md), so
-// the row runs the default configuration and ISSUE-103 fires too.
 func TestGitLabIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -21,7 +18,6 @@ func TestGitLabIssue102(t *testing.T) {
 	}
 }
 
-// TestGitLabIssue103 covers ISSUE-103, an image not pinned by digest (branch issue-103).
 func TestGitLabIssue103(t *testing.T) {
 	tests := []e2eCase{
 		{

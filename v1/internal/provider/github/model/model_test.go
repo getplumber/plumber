@@ -10,8 +10,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
 )
 
-// node returns the root node of the YAML document src, or nil when src is
-// empty.
 func node(t *testing.T, src string) *yaml.Node {
 	t.Helper()
 	if src == "" {
@@ -21,9 +19,6 @@ func node(t *testing.T, src string) *yaml.Node {
 	require.NoError(t, yaml.Unmarshal([]byte(src), &doc))
 	return yamldoc.Resolve(doc.Content[0])
 }
-
-// value has no test of its own: it is a one-line alias of yamldoc.Value,
-// which internal/provider/yamldoc tests.
 
 func TestParse(t *testing.T) {
 	t.Parallel()
@@ -149,7 +144,7 @@ func TestWorkflowJob(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // a mapping with the job as its only key
+		yaml string
 		want want
 	}{
 		{name: "no container, no step", yaml: "test:\n  runs-on: ubuntu-latest\n", want: want{job: Job{ID: "test", Line: 1}}},
@@ -210,7 +205,7 @@ func TestWorkflowContainer(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // the value of container; empty for a job without one
+		yaml string
 		want want
 	}{
 		{name: "no container"},
@@ -242,7 +237,7 @@ func TestWorkflowProblem(t *testing.T) {
 	}
 	tests := []struct {
 		name  string
-		lines []int // line of the node of each call
+		lines []int
 		want  want
 	}{
 		{

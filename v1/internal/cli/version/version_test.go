@@ -31,16 +31,11 @@ func TestBuildInfoString(t *testing.T) {
 	}
 }
 
-// execute has no test of its own: it is the command's RunE, which cobra runs
-// in TestNewCmd.
-
-// TestNewCmd checks the command line: the flags, the arguments it takes and
-// what each option writes.
 func TestNewCmd(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error  assert.ErrorAssertionFunc
-		output string // checked when the command succeeds
+		output string
 	}
 	tests := []struct {
 		name string
@@ -72,7 +67,7 @@ func TestNewCmd(t *testing.T) {
 			var out bytes.Buffer
 			cmd := NewCmd(testInfo())
 			cmd.SetOut(&out)
-			cmd.SetErr(&bytes.Buffer{}) // cobra's usage on an error
+			cmd.SetErr(&bytes.Buffer{})
 			cmd.SetArgs(tt.args)
 			err := cmd.ExecuteContext(t.Context())
 			tt.want.error(t, err)

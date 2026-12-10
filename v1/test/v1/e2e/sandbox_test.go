@@ -16,22 +16,16 @@ import (
 	"testing"
 )
 
-// sandbox is the private file system of one row.
 type sandbox struct {
-	root string   // parent of work and home, also TMPDIR
-	work string   // working directory of the plumber calls
-	home string   // HOME of the plumber calls
-	envs []string // variables added to the environment: the provider token
+	root string
+	work string
+	home string
+	envs []string
 }
 
-// newSandbox creates the work dir and home of the row tt of provider, copies
-// its inputs from testdata/<provider>/inputs into the work dir, and adds envs
-// to the environment of its calls.
 func newSandbox(t *testing.T, provider string, tt e2eCase, envs ...string) *sandbox {
 	t.Helper()
 	root := t.TempDir()
-	// macOS returns a symlinked temp dir; resolve it so normalize matches the
-	// paths the CLI prints.
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
 	}
@@ -54,25 +48,19 @@ func newSandbox(t *testing.T, provider string, tt e2eCase, envs ...string) *sand
 	return sb
 }
 
-// passedOn are the variables of the user's environment a row keeps when they
-// are set: unlike the local suite, the network is open, so a proxy or a
-// custom CA must still work.
 var passedOn = []string{
 	"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy",
 	"ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy",
 	"SSL_CERT_FILE", "SSL_CERT_DIR",
 }
 
-// env returns the environment of a row: a private home and cache, no gh
-// config, the proxy and CA variables of passedOn that are set, and the
-// variables of sb.envs.
 func (sb *sandbox) env() []string {
 	env := []string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + sb.home,
 		"XDG_CACHE_HOME=" + filepath.Join(sb.home, ".cache"),
 		"XDG_CONFIG_HOME=" + filepath.Join(sb.home, ".config"),
-		"GH_CONFIG_DIR=" + filepath.Join(sb.home, "gh"), // no `gh auth token` fallback
+		"GH_CONFIG_DIR=" + filepath.Join(sb.home, "gh"),
 		"TMPDIR=" + sb.root,
 		"TERM=dumb",
 	}
@@ -84,9 +72,6 @@ func (sb *sandbox) env() []string {
 	return append(env, sb.envs...)
 }
 
-// runPlumber runs the built binary in the work dir of sb, with exactly the
-// environment of sb. A run that could not start returns exit code -1 with the
-// error appended to stderr.
 func (sb *sandbox) runPlumber(ctx context.Context, args []string) (stdout, stderr string, code int) {
 	cmd := exec.CommandContext(ctx, plumberBin, args...)
 	cmd.Dir, cmd.Env = sb.work, sb.env()
@@ -104,11 +89,9 @@ func (sb *sandbox) runPlumber(ctx context.Context, args []string) (stdout, stder
 
 var (
 	timestamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?`)
-	epochMs   = regexp.MustCompile(`\b1[78]\d{11}\b`) // epoch milliseconds, 2023-2033
+	epochMs   = regexp.MustCompile(`\b1[78]\d{11}\b`)
 )
 
-// normalize replaces what changes from one run to the next: the sandbox
-// paths and timestamps.
 func (sb *sandbox) normalize(s string) string {
 	cache := filepath.Join(sb.home, ".cache")
 	if runtime.GOOS == "darwin" {
@@ -119,8 +102,6 @@ func (sb *sandbox) normalize(s string) string {
 	return epochMs.ReplaceAllString(s, "<EPOCH>")
 }
 
-// newGolden returns the golden of a call of tt that exited with code: the
-// call and the report.json it wrote, normalized.
 func (sb *sandbox) newGolden(tt e2eCase, code int) (*golden, error) {
 	command := plumberCall(tt.args)
 	report, err := readReport(filepath.Join(sb.work, "report.json"))

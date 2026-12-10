@@ -91,10 +91,6 @@ _last_slash(ref) := max(slashes) if {
 	slashes != []
 } else := -1
 
-# An image is exempt when it is on a forbidden tag and its repository
-# (registry and name, without tag or digest) matches an exempt_images entry.
-# Both sides are brought to one canonical form first, so `debian`,
-# `docker.io/debian` and `docker.io/library/debian` are the same image.
 _exempt(ref, config) if {
 	_tag_forbidden(ref.tag, config)
 	repo := canonical_repo(ref.name)
@@ -118,8 +114,6 @@ _fold_hub_alias(repo) := concat("/", array.concat(["docker.io"], array.slice(par
 	parts[0] in _hub_aliases
 } else := repo
 
-# A first segment with a dot, a port or a variable, or localhost, names a
-# registry. Anything else is a Docker Hub namespace or image.
 _hub_form(repo) := repo if {
 	parts := split(repo, "/")
 	count(parts) > 1
@@ -136,8 +130,6 @@ _library_form(repo) := $"docker.io/library/{rest}" if {
 	not contains(rest, "/")
 } else := repo
 
-# A pattern whose first segment is a glob already spans hosts and is matched
-# as written. Any other pattern is canonicalized like an image.
 _canonical_pattern(pattern) := normalized if {
 	normalized := _normalize_var(pattern)
 	regex.match(`[*?\[{]`, split(normalized, "/")[0])

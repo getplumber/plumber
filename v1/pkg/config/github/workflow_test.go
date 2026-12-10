@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestWorkflow checks the JSON keys of Workflow: each is the name of a
-// control, the last part of its path.
 func TestWorkflow(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, Workflow{}), "every control left out")

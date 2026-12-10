@@ -10,12 +10,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestDecode reads each file through viper, as a command does.
 func TestDecode(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		change func(c *Config) // what the file changes in Default
-		error  string          // a part of the message
+		change func(c *Config)
+		error  string
 	}
 	tests := []struct {
 		name string
@@ -85,7 +84,7 @@ func TestDecode(t *testing.T) {
 		{
 			name: "wrong type",
 			yaml: "analyze:\n  sanity: \"yes\"\n",
-			want: want{error: "decode the configuration: json: cannot unmarshal string into Go struct field "}, // the field's name depends on the Go version
+			want: want{error: "decode the configuration: json: cannot unmarshal string into Go struct field "},
 		},
 		{name: "unknown score stage", yaml: "analyze:\n  min_score:\n    statc: A\n", want: want{error: `decode the configuration: min_score: unknown stage "statc" (want static, depth or sanity)`}},
 	}
@@ -109,8 +108,6 @@ func TestDecode(t *testing.T) {
 	}
 }
 
-// TestDecodeEmpty checks that an empty key or section changes nothing. The
-// settings are plain maps, because viper drops the empty keys itself.
 func TestDecodeEmpty(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -133,8 +130,6 @@ func TestDecodeEmpty(t *testing.T) {
 	}
 }
 
-// TestDecodeTwice checks that the capabilities of a second configuration
-// replace those of the first, and that settings without any keep them.
 func TestDecodeTwice(t *testing.T) {
 	t.Parallel()
 	capability := func(name string, recognizer map[string]any) map[string]any {

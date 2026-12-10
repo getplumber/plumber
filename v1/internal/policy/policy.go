@@ -1,7 +1,3 @@
-// Package policy runs the Rego policies with OPA. The policies are embedded
-// from policies/: plumber/ holds the entrypoint, github/ and gitlab/ one
-// directory per control, and lib/ the functions both share
-// (docs/project-structure.md, "Policies").
 package policy
 
 import (
@@ -21,19 +17,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-// query is the entrypoint: plumber.rego runs every control of the list in the
-// input.
 const query = "data.plumber.deny"
 
-// The policy sets and the functions they share. The Regal config stays out
-// of the binary. go:embed can't leave out the
-// _test.rego files and testdata/ that sit next to each policy, so compile
-// skips them.
-//
 //go:embed policies/plumber policies/github policies/gitlab policies/lib
 var policies embed.FS
 
-// compiler compiles the embedded policies once.
 var compiler = sync.OnceValues(func() (*ast.Compiler, error) {
 	return compile(policies)
 })
@@ -66,34 +54,21 @@ func compile(fsys fs.FS) (*ast.Compiler, error) {
 	return c, nil
 }
 
-// Document is a provider's typed document, which the policies read as input.
-// Provider is the provider's name, github or gitlab: plumber.rego runs the
-// policies of that provider.
 type Document interface {
 	Provider() string
 }
 
-// Input is what one evaluation reads: a document and the controls to run on
-// it.
 type Input struct {
 	Document Document
 	Controls []Control
 }
 
-// regoInput is the input of data.plumber.deny. plumber.rego gives each
-// control's policy the document as input, with the control's config as
-// input.config.
 type regoInput struct {
 	Provider string    `json:"provider"`
 	Document Document  `json:"document"`
 	Controls []Control `json:"controls"`
 }
 
-// Eval runs every control of in on its document in one evaluation and
-// returns their findings, sorted by finding.Sort. Each finding's Control is
-// the path of the control that raised it, such as
-// container.image_must_not_use_forbidden_tags. An input without a document
-// or without controls is an error: it could only find nothing.
 func Eval(ctx context.Context, in Input) ([]finding.Finding, error) {
 	if in.Document == nil {
 		return nil, errors.New("no document to evaluate")
@@ -113,7 +88,6 @@ func Eval(ctx context.Context, in Input) ([]finding.Finding, error) {
 	return findings(rs)
 }
 
-// findings decodes the deny set of a result.
 func findings(rs rego.ResultSet) ([]finding.Finding, error) {
 	if len(rs) != 1 || len(rs[0].Expressions) != 1 {
 		return nil, fmt.Errorf("%s returned no deny set", query)

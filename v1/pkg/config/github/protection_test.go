@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestProtection checks the JSON keys of Protection: each is the name of a
-// control, the last part of its path.
 func TestProtection(t *testing.T) {
 	t.Parallel()
 	assert.Empty(t, jsonKeys(t, Protection{}), "every control left out")

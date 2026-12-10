@@ -4,23 +4,18 @@ package local
 
 import "testing"
 
-// TestConfig covers the config subcommands: generate, init, view, validate,
-// resolve, diff, slim and migrate.
 func TestConfig(t *testing.T) {
 	t.Parallel()
-	// Input files under testdata/inputs.
 	const (
 		overlay = "overlay.plumber.yaml"
 		warning = "warning.plumber.yaml"
 		legacy  = "legacy.plumber.yaml"
 		invalid = "invalid.plumber.yaml"
 	)
-	// generateFull writes a full config for the slim rows.
 	generateFull := [][]string{{"config", "generate", "-o", "full.yaml"}}
 	tests := []cliCase{
 		{name: "config", args: []string{"config"}},
 
-		// generate.
 		{name: "config-generate", args: []string{"config", "generate"}, outputFiles: []string{".plumber.yaml"}},
 		{
 			name:        "config-generate-overlay",
@@ -43,20 +38,17 @@ func TestConfig(t *testing.T) {
 			setup: [][]string{{"config", "generate"}},
 		},
 
-		// init needs a terminal, so every row stops before the prompt.
 		{name: "config-init-no-terminal", args: []string{"config", "init"}},
 		{name: "config-init-force-output", args: []string{"config", "init", "--force", "--output", "x.yaml"}},
 		{name: "config-init-short-flags", args: []string{"config", "init", "-f", "-o", "x.yaml"}},
 
-		// view.
 		{name: "config-view-default-file", args: []string{"config", "view"}, setup: [][]string{{"config", "generate"}}},
 		{name: "config-view-no-file", args: []string{"config", "view"}},
 		{name: "config-view-overlay", args: []string{"config", "view", "-c", overlay}, inputs: []string{overlay}},
 		{
-			name:   "config-view-explain",
-			args:   []string{"config", "view", "--config", overlay, "--explain"},
-			inputs: []string{overlay},
-			// Provenance lines come out of a map in random order (cmd/config_explain.go).
+			name:      "config-view-explain",
+			args:      []string{"config", "view", "--config", overlay, "--explain"},
+			inputs:    []string{overlay},
 			sortLines: true,
 		},
 		{
@@ -65,7 +57,6 @@ func TestConfig(t *testing.T) {
 			inputs: []string{overlay},
 		},
 
-		// validate.
 		{name: "config-validate-ok", args: []string{"config", "validate", "-c", overlay}, inputs: []string{overlay}},
 		{
 			name:   "config-validate-warning",
@@ -85,7 +76,6 @@ func TestConfig(t *testing.T) {
 		},
 		{name: "config-validate-missing", args: []string{"config", "validate", "-c", "missing.yaml"}},
 
-		// resolve.
 		{name: "config-resolve", args: []string{"config", "resolve", "-c", overlay}, inputs: []string{overlay}},
 		{
 			name:        "config-resolve-to-file",
@@ -100,7 +90,6 @@ func TestConfig(t *testing.T) {
 			outputFiles: []string{"resolved.yaml"},
 		},
 
-		// diff.
 		{name: "config-diff", args: []string{"config", "diff", "-c", overlay}, inputs: []string{overlay}},
 		{
 			name:   "config-diff-no-color",
@@ -108,7 +97,6 @@ func TestConfig(t *testing.T) {
 			inputs: []string{overlay},
 		},
 
-		// slim.
 		{name: "config-slim", args: []string{"config", "slim", "-c", "full.yaml"}, setup: generateFull},
 		{
 			name:        "config-slim-to-file",
@@ -123,7 +111,6 @@ func TestConfig(t *testing.T) {
 			outputFiles: []string{"slim.yaml"},
 		},
 
-		// migrate.
 		{
 			name:        "config-migrate",
 			args:        []string{"config", "migrate", "--input", legacy},

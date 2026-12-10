@@ -63,18 +63,17 @@ func TestNewAnalyzer(t *testing.T) {
 	}
 }
 
-// TestAnalyzerRun runs an analysis against a test server of the API.
 func TestAnalyzerRun(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error    assert.ErrorAssertionFunc
-		findings []string // code:line:control of each finding
-		branch   string   // the branch asked for; empty when the run stops before it
-		logs     string   // a part of the logs
+		findings []string
+		branch   string
+		logs     string
 	}
 	tests := []struct {
 		name   string
-		ci     *string // nil for no project
+		ci     *string
 		branch string
 		want   want
 	}{

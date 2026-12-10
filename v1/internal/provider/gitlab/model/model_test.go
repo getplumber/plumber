@@ -11,8 +11,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
 )
 
-// node returns the root node of the YAML document src, or nil when src is
-// empty.
 func node(t *testing.T, src string) *yaml.Node {
 	t.Helper()
 	if src == "" {
@@ -23,8 +21,6 @@ func node(t *testing.T, src string) *yaml.Node {
 	return yamldoc.Resolve(doc.Content[0])
 }
 
-// config returns the parsed configuration src without the problems Parse
-// found, so a test sees only those of the method it calls.
 func config(t *testing.T, src string) *Config {
 	t.Helper()
 	c, err := Parse(".gitlab-ci.yml", []byte(src))
@@ -33,9 +29,6 @@ func config(t *testing.T, src string) *Config {
 	return c
 }
 
-// deepExtends returns a configuration where build extends .ja, which
-// extends .jb, and so on down to .jm, which has the image: 13 levels below
-// build, more than GitLab follows. Each job has its name as id.
 func deepExtends() string {
 	var b strings.Builder
 	for i := range 12 {
@@ -46,7 +39,6 @@ func deepExtends() string {
 	return b.String()
 }
 
-// job returns a job that inherits the default image, as most do.
 func job(name string, line int, img *Image) Job {
 	return Job{Name: name, Line: line, Image: img, InheritDefaultImage: true}
 }
@@ -54,7 +46,7 @@ func job(name string, line int, img *Image) Job {
 func TestParse(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		dflt     *Image // Default
+		dflt     *Image
 		jobs     []Job
 		problems []yamldoc.Problem
 		error    assert.ErrorAssertionFunc
@@ -272,7 +264,7 @@ all:
 func TestRoot(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		doc   string // value of the key doc in the returned document
+		doc   string
 		ok    bool
 		error assert.ErrorAssertionFunc
 	}
@@ -311,7 +303,7 @@ func TestConfigJob(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // the job to read is build
+		yaml string
 		want want
 	}{
 		{name: "no image", yaml: "build:\n  script: [x]\n", want: want{job: job("build", 1, nil)}},
@@ -366,12 +358,12 @@ func TestConfigJob(t *testing.T) {
 func TestConfigChain(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		ids      []string // of the chain
+		ids      []string
 		complete bool
 	}
 	tests := []struct {
 		name string
-		yaml string // each job has its name as id
+		yaml string
 		job  string
 		want want
 	}{
@@ -421,7 +413,7 @@ func TestExtends(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // the value of extends; empty for a job without one
+		yaml string
 		want want
 	}{
 		{name: "no extends"},
@@ -445,7 +437,7 @@ func TestInheritsDefaultImage(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // the value of inherit
+		yaml string
 		want want
 	}{
 		{name: "default: false", yaml: "default: false\n"},
@@ -482,7 +474,7 @@ func TestConfigImage(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		yaml string // the image to read is the one of .j
+		yaml string
 		want want
 	}{
 		{name: "no image", yaml: ".j:\n  script: [x]\n", want: want{resolved: true}},
@@ -526,12 +518,12 @@ func TestConfigImage(t *testing.T) {
 func TestConfigResolve(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		value    string // of the node returned; empty for nil
+		value    string
 		resolved bool
 	}
 	tests := []struct {
 		name string
-		yaml string // the node to resolve is the value of .in
+		yaml string
 		want want
 	}{
 		{name: "no node", yaml: ".a: 1\n", want: want{resolved: true}},
@@ -569,7 +561,7 @@ func TestConfigProblem(t *testing.T) {
 	}
 	tests := []struct {
 		name  string
-		lines []int // line of the node of each call
+		lines []int
 		want  want
 	}{
 		{name: "the line of the node and the message", lines: []int{3}, want: want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}}}},
@@ -579,7 +571,6 @@ func TestConfigProblem(t *testing.T) {
 			want:  want{problems: []yamldoc.Problem{{Line: 7, Message: "m"}, {Line: 3, Message: "m"}}},
 		},
 		{
-			// Two jobs that extend the same template report its problem once.
 			name:  "the same problem once",
 			lines: []int{3, 3, 7, 3},
 			want:  want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}, {Line: 7, Message: "m"}}},

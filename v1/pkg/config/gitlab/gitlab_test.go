@@ -11,8 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestGitlab checks that a topic with no control set is left out of the
-// JSON, and that a control sits at its path.
 func TestGitlab(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -40,7 +38,6 @@ func TestGitlab(t *testing.T) {
 	}
 }
 
-// jsonKeys returns the keys of v's JSON object.
 func jsonKeys(t *testing.T, v any) []string {
 	t.Helper()
 	data, err := json.Marshal(v)
@@ -50,8 +47,6 @@ func jsonKeys(t *testing.T, v any) []string {
 	return slices.Collect(maps.Keys(m))
 }
 
-// TestDefault checks that Default sets every control, and that each call
-// returns new values.
 func TestDefault(t *testing.T) {
 	t.Parallel()
 	got := Default()

@@ -4,9 +4,6 @@ package local
 
 import "testing"
 
-// TestAnalyze covers the analyze inputs rejected before any request. The
-// rewrite has no --provider or --project yet: a row passes the target
-// instead, under the name of its test/v0/local namesake.
 func TestAnalyze(t *testing.T) {
 	t.Parallel()
 	tests := []cliCase{

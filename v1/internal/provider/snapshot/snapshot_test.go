@@ -16,7 +16,6 @@ func testSnapshot() *Snapshot {
 	}}
 }
 
-// isNotExist checks that err is fs.ErrNotExist.
 func isNotExist(t assert.TestingT, err error, msgAndArgs ...any) bool {
 	return assert.ErrorIs(t, err, fs.ErrNotExist, msgAndArgs...)
 }

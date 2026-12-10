@@ -15,8 +15,6 @@ func parse(t *testing.T, src string) *yaml.Node {
 	return Resolve(doc.Content[0])
 }
 
-// selfMerging returns a mapping that merges itself. YAML can't write one, so
-// it is built by hand.
 func selfMerging() *yaml.Node {
 	m := &yaml.Node{Kind: yaml.MappingNode}
 	m.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!merge", Value: "<<"}, m}
@@ -48,7 +46,7 @@ func TestResolve(t *testing.T) {
 	scalar := &yaml.Node{Kind: yaml.ScalarNode, Value: "a"}
 	alias := &yaml.Node{Kind: yaml.AliasNode, Alias: scalar}
 	type want struct {
-		node *yaml.Node // the same pointer
+		node *yaml.Node
 	}
 	tests := []struct {
 		name string
@@ -67,19 +65,15 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-// TestValue also covers value, the recursion of Value that counts the merge
-// depth: the self-merging row is the only one that reaches its limit.
 func TestValue(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		value string // empty for nil
+		value string
 	}
 	tests := []struct {
 		name string
-		// src is a YAML document. The row reads key k of its mapping m, or
-		// of the document when it has no m.
 		src  string
-		node *yaml.Node // instead of src, for a mapping YAML can't write
+		node *yaml.Node
 		want want
 	}{
 		{name: "own key", src: "k: a\n", want: want{value: "a"}},
@@ -124,7 +118,7 @@ func TestIsNull(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		src  string // a YAML document; the row checks its key k
+		src  string
 		want want
 	}{
 		{name: "tilde", src: "k: ~\n", want: want{null: true}},
@@ -139,7 +133,6 @@ func TestIsNull(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			m := parse(t, tt.src)
-			// Value hides a null, so take the node of k itself.
 			assert.Equal(t, tt.want.null, IsNull(m.Content[1]))
 		})
 	}
@@ -148,7 +141,7 @@ func TestIsNull(t *testing.T) {
 func TestPairs(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		pairs []string // key:tag of each pair
+		pairs []string
 	}
 	tests := []struct {
 		name string

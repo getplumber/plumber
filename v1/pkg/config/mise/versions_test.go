@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestVersions checks the JSON of Versions and its default.
 func TestVersions(t *testing.T) {
 	t.Parallel()
 	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Versions{}))

@@ -6,8 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// TestLockfile checks that the pointer list keeps an empty list, which trusts
-// no kind, apart from an absent one, which means the built-in list.
 func TestLockfile(t *testing.T) {
 	t.Parallel()
 	assert.JSONEq(t, `{"enabled": false, "require_checksums": false}`, jsonOf(t, Lockfile{}))
