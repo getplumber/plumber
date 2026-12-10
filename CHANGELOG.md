@@ -1,3 +1,10 @@
+## [0.7.36](https://github.com/getplumber/plumber/compare/v0.7.35...v0.7.36) (2026-12-10)
+
+
+### 🔧 Chores
+
+* **deps:** bump the go-dependencies group across 1 directory with 11 updates ([#684](https://github.com/getplumber/plumber/issues/684)) ([455e1f9](https://github.com/getplumber/plumber/commit/455e1f9a600417e555f50ae82469be97903e165b))
+
 ## [0.7.35](https://github.com/getplumber/plumber/compare/v0.7.34...v0.7.35) (2026-12-10)
 
 
