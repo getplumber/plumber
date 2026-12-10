@@ -1,3 +1,10 @@
+## [0.7.37](https://github.com/getplumber/plumber/compare/v0.7.36...v0.7.37) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **gitlab:** hidden template jobs are no longer analyzed as jobs ([#706](https://github.com/getplumber/plumber/issues/706)) ([8d00a39](https://github.com/getplumber/plumber/commit/8d00a3975cc5b9c56a3bdae2e51ab45153387001))
+
 ## [0.7.36](https://github.com/getplumber/plumber/compare/v0.7.35...v0.7.36) (2026-12-10)
 
 
