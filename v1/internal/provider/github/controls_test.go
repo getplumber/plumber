@@ -2,6 +2,9 @@ package github
 
 import (
 	"encoding/json"
+	"io/fs"
+	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,62 +13,63 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/policy"
-	schemagithub "github.com/getplumber/plumber/v1/internal/schema/github"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 func TestControls(t *testing.T) {
 	t.Parallel()
-	def := schemagithub.Default()
+	def := configgithub.Default()
 	type want struct {
 		controls []policy.Control
 	}
 	tests := []struct {
-		name   string
-		schema *schemagithub.Github
-		want   want
+		name    string
+		section *configgithub.Github
+		want    want
 	}{
 		{
-			name:   "default",
-			schema: def,
+			name:    "default",
+			section: def,
 			want: want{controls: []policy.Control{
 				{Path: "container.image_must_not_use_forbidden_tags", Config: def.Container.ImageMustNotUseForbiddenTags},
 			}},
 		},
 		{
-			name:   "every control turned off",
-			schema: &schemagithub.Github{},
-			want:   want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
+			name:    "every control left out",
+			section: &configgithub.Github{},
+			want:    want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.controls, controls(tt.schema))
+			assert.Equal(t, tt.want.controls, controls(tt.section))
 		})
 	}
 }
 
-// TestControlsCoverSchema checks that controls maps every control of the
-// schema, at its JSON path, and that each path has a policy: a control left
-// out never runs, and one without a policy finds nothing.
-func TestControlsCoverSchema(t *testing.T) {
+// TestControlsMatchPolicies checks that controls maps exactly the controls
+// that have a policy, each at a path of the GitHub section of .plumber.yaml:
+// a control left out never runs, and one without a policy finds nothing.
+func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
-	def := schemagithub.Default()
-	data, err := json.Marshal(def)
+	data, err := json.Marshal(configgithub.Default())
 	require.NoError(t, err)
-	var groups map[string]map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &groups))
-	var want []string
-	for group, cs := range groups {
-		for name := range cs {
-			want = append(want, group+"."+name)
+	var topics map[string]map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &topics))
+	root := filepath.Join("..", "..", "policy", "policies", "github")
+	var policies []string
+	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
+		if err == nil && path.Base(p) == "policy.rego" {
+			policies = append(policies, strings.ReplaceAll(path.Dir(p), "/", "."))
 		}
-	}
+		return err
+	}))
 	var got []string
-	for _, c := range controls(def) {
+	for _, c := range controls(configgithub.Default()) {
 		got = append(got, c.Path)
-		dir := filepath.FromSlash(strings.ReplaceAll(c.Path, ".", "/"))
-		assert.FileExists(t, filepath.Join("..", "..", "policy", "policies", "github", dir, "policy.rego"))
+		topic, name, _ := strings.Cut(c.Path, ".")
+		assert.Contains(t, topics[topic], name, "%s is not a control of the GitHub section", c.Path)
 	}
-	assert.ElementsMatch(t, want, got)
+	assert.ElementsMatch(t, policies, got)
 }

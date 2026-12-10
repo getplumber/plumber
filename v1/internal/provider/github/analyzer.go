@@ -9,7 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
-	schemagithub "github.com/getplumber/plumber/v1/internal/schema/github"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 // Analyzer analyzes one repository of github.com. It is the GitHub
@@ -29,7 +29,7 @@ func NewAnalyzer(log zerolog.Logger, path, branch string, names []string) (*Anal
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
 		return nil, fmt.Errorf("a GitHub target is github.com/owner/repo (got %q)", Host+"/"+path)
 	}
-	selected, err := policy.Select(controls(schemagithub.Default()), names)
+	selected, err := policy.Select(controls(configgithub.Default()), names)
 	if err != nil {
 		return nil, err
 	}

@@ -76,7 +76,7 @@ stay flags only ([Configuration](project-structure.md#configuration)).
 | `--provider` | help | `analyze-bad-provider` | | keep | Needed when the host doesn't tell. |
 | `--branch` | help | e2e | component | keep | |
 | `--config` | help | `analyze-missing-config` | Action, component | keep | |
-| `--min-points`, `--min-score` | README, `docs/scoring.md` | `analyze-bad-min-*` | Action, component | keep, add per-stage gates, key `minPoints`, `minScore` | The score gate. `--min-score A` gates the overall score; `--min-score static=A,depth=C,sanity=A` gates each stage ([analyze-flow.md](analyze-flow.md#evaluation-score-outputs-and-exit-code)). A gate on a stage that is off is a usage error. |
+| `--min-points`, `--min-score` | README, `docs/scoring.md` | `analyze-bad-min-*` | Action, component | keep, add per-stage gates, key `min_points`, `min_score` | The score gate. `--min-score A` gates the overall score; `--min-score static=A,depth=C,sanity=A` gates each stage ([analyze-flow.md](analyze-flow.md#evaluation-score-outputs-and-exit-code)). A gate on a stage that is off is a usage error. |
 | `--threshold` | `docs/scoring.md` (deprecated) | `analyze-bad-threshold` | Action and component pass it when not 100 | remove | Deprecated since the gate moved to the score (2026-07-09). It already prints a warning (`cmd/analyze_gitlab.go:710`). Drop it from the Action and the component first. |
 | `--print` | help | | component | keep | |
 | `-o`, `--output` | README | e2e | Action, component, self-scan | keep | |
@@ -90,13 +90,13 @@ stay flags only ([Configuration](project-structure.md#configuration)).
 | `--ci-config-path` | help | | component | keep, warn on GitHub | Only the GitLab path reads it. |
 | `--score` | `docs/scoring.md`, `docs/PBOM.md` (deprecated) | | component (input documented as a no-op) | remove | Does nothing: the banner is on by default (`cmd/analyze_shared.go:471`). Its help still describes behavior. |
 | `--score-point` | help | | Action (`score: true`), component, self-scan | keep | The only live score-display flag once `--score` goes. A rename to `--score-details` could come with the removal of `--score`. |
-| `--score-profile` | `docs/scoring.md`, `docs/scoring-v4-migration.md` | `analyze-bad-score-profile` | | keep, key `scoreProfile` | `v4` is the default. Drop `v3` once Radar no longer compares the two; until then nothing to do. |
+| `--score-profile` | `docs/scoring.md`, `docs/scoring-v4-migration.md` | `analyze-bad-score-profile` | | keep, key `score_profile` | `v4` is the default. Drop `v3` once Radar no longer compares the two; until then nothing to do. |
 | `--score-push`, `--score-endpoint` | README (through inputs) | | Action, component | keep | |
 | `--platform`, `--platform-allow-http` | `docs/platform-push-testing.md` | `analyze-platform-plain-http` | Action, component | keep | |
-| `--controls`, `--skip-controls` | help | `analyze-unknown-*`, e2e | Action, component | keep, key `controls`, `skipControls` | |
+| `--controls`, `--skip-controls` | help | `analyze-unknown-*`, e2e | Action, component | keep, key `controls`, `skip_controls` | |
 | `--no-controls` | README | `analyze-no-controls-with-controls` | | keep | PBOM-only runs. |
-| `--fail-warnings` | README | | Action, component, self-scan | keep, key `failWarnings` | |
-| `--resolve-depth N\|max` (new) | none yet | | Action, component (default `max`) | add, default 0, key `resolveDepth` | Fetches imported actions, reusable workflows, includes and components down to N levels, or with `max` until nothing is left or the run reaches its budget of 100. Today every run resolves them with no depth limit; the rewrite makes a CLI run static by default ([analyze-flow.md](analyze-flow.md)). On GitLab the server merges the includes, so the depth is 0 or `max`. |
+| `--fail-warnings` | README | | Action, component, self-scan | keep, key `fail_warnings` | |
+| `--resolve-depth N\|max` (new) | none yet | | Action, component (default `max`) | add, default 0, key `resolve_depth` | Fetches imported actions, reusable workflows, includes and components down to N levels, or with `max` until nothing is left or the run reaches its budget of 100. Today every run resolves them with no depth limit; the rewrite makes a CLI run static by default ([analyze-flow.md](analyze-flow.md)). On GitLab the server merges the includes, so the depth is 0 or `max`. |
 | `--sanity` (new) | none yet | | Action, component (default on) | add, default `false`, key `sanity` | Reads branch protection, rulesets, project settings and, on GitHub, environments, workflow states and default token permissions. Today a run reads them whenever a control needs them, and the GitHub ones on every run. The e2e rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab) need it. |
 
 The long help of `analyze` has a hand-written "Optional flags" list next to cobra's own list. It has
@@ -127,7 +127,7 @@ usage. Proposed: delete the hand-written list and keep the examples and exit cod
 | Key | Docs | Decision | Why |
 |---|---|---|---|
 | `version` | README, migration doc | keep | |
-| `analyze` (new) | none yet | add | `resolveDepth`, `sanity`, `minScore`, `minPoints`, `failWarnings`, `controls`, `skipControls`, `scoreProfile`: the `analyze` flags that decide what a run checks. A platform admin sets them here; platform mode forces none. |
+| `analyze` (new) | none yet | add | `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile`: the `analyze` flags that decide what a run checks. A platform admin sets them here; platform mode forces none. |
 | `extends: plumber:default` | README, default config comments | keep, document in the migration doc | |
 | `gitlab.controls`, `github.controls` | README, `docs/GITLAB_ISSUES.md`, `docs/GITHUB_ISSUES.md` | keep | |
 | `<provider>.auth.requireAuth` | none | remove | Parsed (`configuration/plumberconfig.go:303`) and never read. |
@@ -138,8 +138,80 @@ usage. Proposed: delete the hand-written list and keep the examples and exit cod
 | `releaseWorkflowsMustNotRestoreUntrustedCache` (renamed) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | `config migrate` renames it. |
 | `pipelineMustNotLeakSecretsInConfig` (removed control) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | |
 
-Controls themselves are out of scope here: 24 GitLab and 25 GitHub controls ship, and 27 GitHub
+Controls themselves are out of scope here: 26 GitLab and 26 GitHub controls ship, and 27 GitHub
 controls are benched in `configuration/registry.go`. Their future belongs to the control work.
+
+### Key names in v1
+
+Every key of v1's `.plumber.yaml` is snake_case. A control sits at its path in the provider's
+section, `<provider>.<topic>.<name>`, the name the CLI, the report and the Rego package use
+(`github.container.image_must_not_use_forbidden_tags`). There is no `controls:` level under the
+provider. A v0 file has keys v1 doesn't know, and `config migrate` will rewrite it.
+
+Top level and `analyze`:
+
+| v0 | v1 |
+|---|---|
+| `version`, `extends` | `version`, `extends` |
+| `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<topic>.<name>`, `github.<topic>.<name>` (table below) |
+| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check; v0 reads a missing one as on, so `config migrate` writes `enabled: true` |
+| `capabilities` | `capabilities` (its keys are already snake_case) |
+| none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
+
+Every control keeps its `enabled` field. Other fields go from camelCase to snake_case
+(`trustedUrls` → `trusted_urls`, `includePlumberDefaults` → `include_plumber_defaults`), with one
+rename the tracer made: `containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`.
+
+Controls (G: GitLab, H: GitHub):
+
+| v0 key | v1 path | On |
+|---|---|---|
+| `containerImageMustNotUseForbiddenTags` | `container.image_must_not_use_forbidden_tags` | G H |
+| `containerImageMustComeFromAuthorizedSources` | `container.image_must_come_from_authorized_sources` | G |
+| `branchMustBeProtected` | `protection.branch_must_be_protected` | G H |
+| `tagMustBeProtected` | `protection.tag_must_be_protected` | G H |
+| `mergeRequestApprovalRulesMustRequireMinimumApprovals` | `merge_request.approval_rules_must_require_minimum_approvals` | G |
+| `mergeRequestApprovalRulesMustCoverAllProtectedBranches` | `merge_request.approval_rules_must_cover_all_protected_branches` | G |
+| `mergeRequestApprovalSettingsMustBeCompliant` | `merge_request.approval_settings_must_be_compliant` | G |
+| `mergeRequestSettingsMustBeCompliant` | `merge_request.settings_must_be_compliant` | G |
+| `numberOfProjectMembersMustRespectQuota` | `project.members_must_respect_quota` | G |
+| `projectMustHaveSecurityPolicySource` | `project.must_have_security_policy_source` | G |
+| `cicdVariablesMustBeProtected` | `variables.must_be_protected` | G |
+| `cicdVariablesMustBeMasked` | `variables.must_be_masked` | G |
+| `externalRefsMustNotCollide` | `pipeline.external_refs_must_not_collide` | G H |
+| `pipelineMustNotEnableDebugTrace` | `pipeline.must_not_enable_debug_trace` | G H |
+| `pipelineMustNotExecuteUnverifiedScripts` | `pipeline.must_not_execute_unverified_scripts` | G H |
+| `pipelineMustNotUseDockerInDocker` | `pipeline.must_not_use_docker_in_docker` | G H |
+| `securityJobsMustNotBeWeakened` | `pipeline.security_jobs_must_not_be_weakened` | G H |
+| `pipelineMustNotIncludeHardcodedJobs` | `pipeline.must_not_include_hardcoded_jobs` | G |
+| `pipelineMustNotOverrideJobVariables` | `pipeline.must_not_override_job_variables` | G |
+| `pipelineMustNotUseUnsafeVariableExpansion` | `pipeline.must_not_use_unsafe_variable_expansion` | G |
+| `pipelineMustIncludeComponent` | `pipeline.must_include_component` | G |
+| `pipelineMustIncludeTemplate` | `pipeline.must_include_template` | G |
+| `includesMustBeUpToDate` | `includes.must_be_up_to_date` | G |
+| `includesMustNotUseForbiddenVersions` | `includes.must_not_use_forbidden_versions` | G |
+| `componentMustComeFromAuthorizedSources` | `components.must_come_from_authorized_sources` | G |
+| `functionMustComeFromAuthorizedSources` | `functions.must_come_from_authorized_sources` | G |
+| `actionsMustBePinnedByCommitSha` | `actions.must_be_pinned_by_commit_sha` | H |
+| `githubActionMustComeFromAuthorizedSources` | `actions.must_come_from_authorized_sources` | H |
+| `actionsMustNotBeArchived` | `actions.must_not_be_archived` | H |
+| `actionRefsMustExistUpstream` | `actions.refs_must_exist_upstream` | H |
+| `actionsMustNotCarryKnownCVEs` | `actions.must_not_carry_known_cves` | H |
+| `actionsMustNotExecuteMutableRemoteCode` | `actions.must_not_execute_mutable_remote_code` | H |
+| `checkoutMustNotPersistCredentials` | `secrets.checkout_must_not_persist_credentials` | H |
+| `reusableWorkflowsMustNotInheritSecrets` | `secrets.reusable_workflows_must_not_inherit` | H |
+| `workflowMustNotExportEntireSecretsContext` | `secrets.workflow_must_not_export_entire_context` | H |
+| `workflowMustNotInjectUserInputInScripts` | `workflow.must_not_inject_user_input_in_scripts` | H |
+| `workflowMustNotWriteUntrustedContentToGitHubEnv` | `workflow.must_not_write_untrusted_content_to_github_env` | H |
+| `workflowMustNotUseDangerousTriggers` | `workflow.must_not_use_dangerous_triggers` | H |
+| `pullRequestTargetMustNotCheckoutHead` | `workflow.pull_request_target_must_not_checkout_head` | H |
+| `untrustedTriggersMustNotWriteCache` | `workflow.untrusted_triggers_must_not_write_cache` | H |
+| `workflowsMustDeclarePermissions` | `workflow.must_declare_permissions` | H |
+| `workflowMustNotGrantPermissionsWriteAll` | `workflow.must_not_grant_permissions_write_all` | H |
+| `workflowMustIncludeRequiredActions` | `workflow.must_include_required_actions` | H |
+| `workflowsMustBeValid` | `workflow.must_be_valid` | H |
+
+The 27 benched GitHub controls get their path when they leave the bench.
 
 ## Removals in v1
 

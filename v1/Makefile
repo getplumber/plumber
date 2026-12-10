@@ -1,4 +1,4 @@
-.PHONY: test-integration test-integration-v0 test-integration-v1 golden-diff test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
+.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
 
 # Run from the repository root with `make -C v1 <target>`.
 
@@ -15,14 +15,6 @@ test-integration-v0:
 
 test-integration-v1:
 	go test -tags cli -count=1 ./test/v1/local
-
-# docs/golden-local-diff.md: how each golden of test/v1/local differs from its
-# namesake in test/v0/local. Run it after changing a golden of either suite;
-# CI fails when the committed file is out of date. A changed or new v1 golden
-# needs a note in internal/tools/goldendiff/notes.go. Deleted at the switch
-# (step 15 of docs/project-structure.md), with test/v0 and the tool.
-golden-diff:
-	go run ./internal/tools/goldendiff
 
 # e2e suites, run against the plumber-cli-e2e fixture repository of each
 # provider: test/v0/e2e runs the old CLI, test/v1/e2e the rewrite on the

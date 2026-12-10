@@ -240,6 +240,12 @@ linters:
       - path: _test\.go
         linters:
           - goconst
+      # The built-in defaults are data: forbidden tags, versions and branch
+      # patterns that happen to share values such as main. A constant would tie
+      # unrelated lists together.
+      - path: pkg/config/(github|gitlab|mise)/
+        linters:
+          - goconst
 
 formatters:
   enable:

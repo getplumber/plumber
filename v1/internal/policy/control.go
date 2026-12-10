@@ -7,9 +7,9 @@ import (
 )
 
 // Control is one control the engine runs. It is the engine's own model, apart
-// from the schema of internal/schema: each provider maps its schema to a list
-// of controls, so the schema can change for .plumber.yaml without reaching
-// the Rego.
+// from the configuration model of pkg/config: each provider maps its section
+// of .plumber.yaml to a list of controls, so the file can change without
+// reaching the Rego.
 type Control struct {
 	// Path names the control on the CLI and in reports, and is the package of
 	// its policy under policies/<provider>, such as

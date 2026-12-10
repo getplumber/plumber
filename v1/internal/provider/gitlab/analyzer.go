@@ -9,7 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
-	schemagitlab "github.com/getplumber/plumber/v1/internal/schema/gitlab"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 // Analyzer analyzes one project of a GitLab instance. It is the GitLab
@@ -28,7 +28,7 @@ func NewAnalyzer(log zerolog.Logger, host, path, branch string, names []string) 
 	if !strings.Contains(path, "/") {
 		return nil, fmt.Errorf("a GitLab target is <host>/<namespace>/<project> (got %q)", host+"/"+path)
 	}
-	selected, err := policy.Select(controls(schemagitlab.Default()), names)
+	selected, err := policy.Select(controls(configgitlab.Default()), names)
 	if err != nil {
 		return nil, err
 	}

@@ -8,7 +8,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 
-	schemagitlab "github.com/getplumber/plumber/v1/internal/schema/gitlab"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 func TestNewAnalyzer(t *testing.T) {
@@ -29,7 +29,7 @@ func TestNewAnalyzer(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: &Analyzer{
 				log:      zerolog.Nop(),
 				client:   &Client{log: zerolog.Nop(), URL: "https://gitlab.com", host: "gitlab.com", path: "g/p", branch: "main"},
-				controls: controls(schemagitlab.Default()),
+				controls: controls(configgitlab.Default()),
 			}},
 		},
 		{
@@ -38,7 +38,7 @@ func TestNewAnalyzer(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: &Analyzer{
 				log:      zerolog.Nop(),
 				client:   &Client{log: zerolog.Nop(), URL: "https://gitlab.com", host: "gitlab.com", path: "g/s/p", branch: "main"},
-				controls: controls(schemagitlab.Default()),
+				controls: controls(configgitlab.Default()),
 			}},
 		},
 		{
@@ -113,7 +113,7 @@ func TestAnalyzerRun(t *testing.T) {
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
 				client:   &Client{URL: srv.URL, Token: "t", HTTP: srv.Client(), host: "gitlab.com", path: "g/p", branch: tt.branch},
-				controls: controls(schemagitlab.Default()),
+				controls: controls(configgitlab.Default()),
 			}
 			findings, err := a.Run(t.Context())
 			tt.want.error(t, err)
