@@ -1,3 +1,15 @@
+## [0.7.34](https://github.com/getplumber/plumber/compare/v0.7.33...v0.7.34) (2026-12-10)
+
+
+### ✨ Features
+
+* **capability:** provider recognizer fields, secrets_access built-in and runner labels as written ([#687](https://github.com/getplumber/plumber/issues/687)) ([28ca1b5](https://github.com/getplumber/plumber/commit/28ca1b50e1f9bc846fbb46a6c46536a0e38cc34c)), closes [#680](https://github.com/getplumber/plumber/issues/680) [#688](https://github.com/getplumber/plumber/issues/688) [#680](https://github.com/getplumber/plumber/issues/680) [#680](https://github.com/getplumber/plumber/issues/680)
+
+
+### 👷 CI/CD
+
+* check mise against GitHub and fail when Scorecard rejects results ([#704](https://github.com/getplumber/plumber/issues/704)) ([154e92b](https://github.com/getplumber/plumber/commit/154e92bc585189168660bb299facca7ccd189c6b))
+
 ## [0.7.33](https://github.com/getplumber/plumber/compare/v0.7.32...v0.7.33) (2026-12-10)
 
 

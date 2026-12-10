@@ -66,7 +66,7 @@ spec:
       default: .pre
     image:
       description: "Docker image to use for the job"
-      default: "getplumber/plumber@sha256:384c407be9b3cbf49d7adbaa081d3c00d2dd9cf36ac66ff22c2291a5b7967161" #v0.7.33
+      default: "getplumber/plumber@sha256:be03d1bcdadf446761b0e2adde7a9f69108cd1afaeff313db00bc6b24202d477" #v0.7.34
     environment_name:
       description: "GitLab environment the job is attached to."
       default: plumber
