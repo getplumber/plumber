@@ -376,9 +376,9 @@ and [Regal](https://github.com/open-policy-agent/regal) enforces it.
   sorts the findings. The policy engine has its own model, apart from the configuration, the way an
   API keeps its own model: `pkg/config/<provider>` is the model `.plumber.yaml` fills, and each
   provider's `controls.go` maps it to a `[]policy.Control`, one line per control that has a
-  policy. A control the file leaves unset, or sets with `enabled: false`, is turned off: it keeps
-  its place in the list with a nil config, so `--controls` knows its name and says it is turned
-  off, and it doesn't run. The file can then change without reaching the Rego. A test checks that
+  policy. A control with no configuration is turned off: it keeps its place in the list with a nil
+  config, so `--controls` knows its name and says it is turned off, and it doesn't run.
+  `enabled: false` isn't read yet and will do the same from step 7. The file can then change without reaching the Rego. A test checks that
   the mapping holds exactly the controls that have a policy, each at a path of the provider's
   section.
   `policy.Select` keeps the `--controls` ones.
@@ -550,8 +550,9 @@ The steps:
    `capability` to `pkg/catalog`.
 6. `explain`: reads the catalog and the attack paths.
 7. `config`: viper loading in `pkg/config` (the two stages, `extends`, migrate) and the
-   subcommands, with the merges and removals the inventory decides (`resolve` into `view`). The
-   platform moves from `configuration` and `defaultConfig` to `pkg/config`.
+   subcommands, with the merges and removals the inventory decides (`resolve` into `view`). A
+   control with `enabled: false` is turned off from this step. The platform moves from
+   `configuration` and `defaultConfig` to `pkg/config`.
 8. `score-compare`: not rewritten, since the inventory removes it. Its rows go at the switch.
 9. `analyze` input handling: flags and their `analyze:` keys, target resolution, the ref to
    analyze (branch, tag or commit), `--resolve-depth`, `--sanity`, the score gates

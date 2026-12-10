@@ -13,15 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/policy"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 func TestControls(t *testing.T) {
 	t.Parallel()
 	def := configgithub.Default()
-	off := configgithub.Default()
-	off.Container.ImageMustNotUseForbiddenTags.Toggle = control.Toggle{Enabled: false}
 	type want struct {
 		controls []policy.Control
 	}
@@ -40,11 +37,6 @@ func TestControls(t *testing.T) {
 		{
 			name:    "every control left out",
 			section: &configgithub.Github{},
-			want:    want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
-		},
-		{
-			name:    "control turned off",
-			section: off,
 			want:    want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
 		},
 	}

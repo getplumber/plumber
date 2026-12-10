@@ -19,12 +19,11 @@ type Control struct {
 	Config any `json:"config"`
 }
 
-// Add returns controls with the control at path appended. A nil config, or
-// one whose On method reports false, marks the control as turned off: it
-// stays in the list, so --controls knows its name, with a nil Config, and
-// Select leaves it out.
+// Add returns controls with the control at path appended. A nil config
+// marks the control as turned off: it stays in the list, so --controls knows
+// its name, with a nil Config, and Select leaves it out.
 func Add[T any](controls []Control, path string, config *T) []Control {
-	if t, ok := any(config).(interface{ On() bool }); config == nil || ok && !t.On() {
+	if config == nil {
 		return append(controls, Control{Path: path})
 	}
 	return append(controls, Control{Path: path, Config: config})

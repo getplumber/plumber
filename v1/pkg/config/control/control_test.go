@@ -8,27 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToggleOn(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		on bool
-	}
-	tests := []struct {
-		name   string
-		toggle Toggle
-		want   want
-	}{
-		{name: "on", toggle: Toggle{Enabled: true}, want: want{on: true}},
-		{name: "off", want: want{on: false}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.on, tt.toggle.On())
-		})
-	}
-}
-
 // TestToggleEmbedded checks that a configuration embedding Toggle has its
 // enabled key next to its own keys.
 func TestToggleEmbedded(t *testing.T) {

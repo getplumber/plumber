@@ -8,8 +8,3 @@ type Toggle struct {
 	// Enabled turns the control on.
 	Enabled bool `json:"enabled"`
 }
-
-// On reports whether the control is turned on.
-func (t Toggle) On() bool {
-	return t.Enabled
-}
