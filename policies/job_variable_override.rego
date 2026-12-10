@@ -17,9 +17,11 @@
 # this rule is about what the author wrote, and an override written in a
 # template reaches the real job without ever appearing in that job's own
 # `variables:` block. It counts only when a job that runs ends up with it:
-# GitLab resolves `extends`, `!reference` and anchors into the job's merged
-# variables, so the template's value found there, in a job that does not
-# declare the variable itself, is the proof, whatever the way it came. A
+# GitLab resolves `extends`, `!reference`, inputs and anchors, in the template
+# as in the job, so the template's resolved value found in the job's, when the
+# job does not declare the variable itself, is the proof, whatever the way it
+# came. The authored block is never compared, it only says that the template is
+# where the variable was written: what it holds may be the reference. A
 # template nothing uses overrides nothing. Of two templates writing the same
 # value, both are reported when a job inherits one: the rule prefers naming
 # one place too many to missing the place the value came from.
@@ -73,8 +75,9 @@ _job_overrides contains [job, var_name] if {
 _job_overrides contains [template, var_name] if {
 	some template in input.pipeline.hiddenJobs
 	some var_name in _protected_variables
+	template.localVariables[var_name]
 	some job in input.pipeline.jobs
-	job.variables[var_name] == template.localVariables[var_name]
+	job.variables[var_name] == template.variables[var_name]
 	not job.localVariables[var_name]
 }
 

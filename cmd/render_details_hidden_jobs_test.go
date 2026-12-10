@@ -21,10 +21,14 @@ func TestStatLines_HiddenJobsAreNotCounted(t *testing.T) {
 		MergedConf: &gitlab.GitlabCIConf{GitlabJobs: map[string]interface{}{
 			"x-sast": job(), ".x-sast": job(), ".fragment": job(),
 		}},
+	}, PipelineOriginData: &gitlab.GitlabPipelineOriginData{
+		JobMap:          map[string]*gitlab.GitlabPipelineJobData{},
+		JobHardcodedMap: map[string]bool{"x-sast": true, ".x-sast": true, ".fragment": true},
 	}}
 	for name, got := range map[string]int{
 		"script lines":      _countScriptLines(result) / 2,
 		"variable bindings": _countAllVariableBindings(result),
+		"project variables": _countProjectAuthoredVariables(result),
 		"dind services":     _countDinDServices(result),
 		"security jobs":     _countSecurityJobs(result, nil),
 	} {

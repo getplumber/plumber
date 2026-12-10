@@ -7,6 +7,9 @@ import (
 	"sort"
 	"testing"
 
+	"gopkg.in/yaml.v2"
+
+	"github.com/getplumber/plumber/gitlab"
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
 	"github.com/getplumber/plumber/internal/ir"
 	"github.com/getplumber/plumber/internal/testsupport/pipelines"
@@ -139,6 +142,88 @@ func TestHiddenJobs_VariableOverrideInATemplateIsStillReported(t *testing.T) {
 	}
 }
 
+// What the author wrote is not always the value itself: GitLab resolves a
+// `!reference` and an input inside the template as it does inside the job, so
+// the two resolved values are what tells where the job's came from. The
+// authored block only says that the template is where it was written: `.child`
+// inherits the value and declares nothing.
+func TestHiddenJobs_VariableOverrideWrittenAsReferenceOrInput(t *testing.T) {
+	const authored = `
+.vars:
+  variables:
+    URL: abc
+.reference:
+  variables:
+    PROD_TOKEN: !reference [.vars, variables, URL]
+.input:
+  variables:
+    OTHER_TOKEN: $[[ inputs.token ]]
+.child:
+  extends: .reference
+build:
+  extends: .child
+  script: [echo build]
+deploy:
+  extends: .input
+  script: [echo deploy]
+`
+	const merged = `
+.vars:
+  variables: {URL: abc}
+.reference:
+  variables: {PROD_TOKEN: abc}
+.input:
+  variables: {OTHER_TOKEN: from-input}
+.child:
+  extends: .reference
+  variables: {PROD_TOKEN: abc}
+build:
+  extends: .child
+  variables: {PROD_TOKEN: abc}
+  script: [echo build]
+deploy:
+  extends: .input
+  variables: {OTHER_TOKEN: from-input}
+  script: [echo deploy]
+`
+	parse := func(raw string) *gitlab.GitlabCIConf {
+		t.Helper()
+		var conf gitlab.GitlabCIConf
+		if err := yaml.Unmarshal([]byte(raw), &conf); err != nil {
+			t.Fatal(err)
+		}
+		return &conf
+	}
+	origin := &gitlab.GitlabPipelineOriginData{
+		Conf: parse(authored), ConfString: authored, MergedConf: parse(merged),
+		JobMap: map[string]*gitlab.GitlabPipelineJobData{}, JobHardcodedMap: map[string]bool{},
+	}
+	for name := range origin.MergedConf.GitlabJobs {
+		origin.JobMap[name] = &gitlab.GitlabPipelineJobData{Name: name, IsHardcoded: true}
+		origin.JobHardcodedMap[name] = true
+	}
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	findings, err := evaluateStrict(engine, context.Background(),
+		gitlab.ToNormalizedPipeline("g/p", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil, nil),
+		map[string]any{"jobVariablesOverride": map[string]any{"protectedVariables": []string{"PROD_TOKEN", "OTHER_TOKEN"}}})
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	var jobs []string
+	for _, f := range findings {
+		if f.Code == "ISSUE-205" {
+			jobs = append(jobs, f.Job)
+		}
+	}
+	sort.Strings(jobs)
+	if !stringSlicesEqual(jobs, []string{".input", ".reference"}) {
+		t.Fatalf("ISSUE-205 jobs %v, want the two templates that write the inherited value", jobs)
+	}
+}
+
 // The accepted limit of the rule above: the merged configuration keeps the
 // value a job inherits, not where it came from (`!reference` and anchors leave
 // no trace). When two templates write the same value and a job inherits one,
@@ -149,13 +234,14 @@ func TestHiddenJobs_TwoTemplatesWithTheInheritedValueAreBothNamed(t *testing.T) 
 		t.Fatalf("load embedded policies: %v", err)
 	}
 	override := map[string]string{"PROD_TOKEN": "abc"}
+	other := map[string]string{"PROD_TOKEN": "xyz"}
 	findings, err := evaluateStrict(engine, context.Background(), &ir.NormalizedPipeline{
 		Provider: ir.ProviderGitLab,
 		Jobs:     []ir.Job{{Name: "build", Variables: override}},
 		HiddenJobs: []ir.Job{
-			{Name: ".inherited", LocalVariables: override},
-			{Name: ".twin", LocalVariables: override},
-			{Name: ".other", LocalVariables: map[string]string{"PROD_TOKEN": "xyz"}},
+			{Name: ".inherited", LocalVariables: override, Variables: override},
+			{Name: ".twin", LocalVariables: override, Variables: override},
+			{Name: ".other", LocalVariables: other, Variables: other},
 		},
 	}, map[string]any{"jobVariablesOverride": map[string]any{"protectedVariables": []string{"PROD_TOKEN"}}})
 	if err != nil {
