@@ -1907,6 +1907,7 @@ func findingsToItems(findings []opaengine.Finding, paths []control.AttackPath, v
 			Inert:       inertReasonFor(sit, f.Job),
 		}
 		item.GateNote, _ = f.Data["gateNote"].(string)
+		item.EventPolicyNote, _ = f.Data["eventPolicyNote"].(string)
 		if v4 {
 			item.ContextualSeverity = string(control.ContextualSeverity(f, paths, defaultBranch))
 			item.Role = control.FindingLine(f, paths)

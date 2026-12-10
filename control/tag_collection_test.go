@@ -127,7 +127,7 @@ func TestCollectGitLabTagProtection(t *testing.T) {
 		}
 	})
 
-	t.Run("a platform run fetches nothing", func(t *testing.T) {
+	t.Run("a platform run fetches nothing and a snapshot without the lane serves nothing", func(t *testing.T) {
 		srv := server(http.StatusOK)
 		defer srv.Close()
 		hits.Store(0)
@@ -142,7 +142,7 @@ func TestCollectGitLabTagProtection(t *testing.T) {
 			t.Errorf("platform mode made %d requests, want 0", hits.Load())
 		}
 		if !result.CollectedLanes[laneGitLabTagProtection] {
-			t.Error("the lane is still marked: lane_not_served comes from controlsWithNoPlatformLane")
+			t.Error("the lane is still marked: lane_not_served comes from lanesWhoseAbsenceIsNotServed")
 		}
 	})
 

@@ -415,10 +415,7 @@ func mergedGitHubEnv(workflowEnv map[string]string, section map[string]any) map[
 func parseGitHubArtifacts(uses []ir.Action) []ir.ArtifactRef {
 	var out []ir.ArtifactRef
 	for _, a := range uses {
-		name := a.Uses
-		if i := strings.Index(name, "@"); i >= 0 {
-			name = name[:i]
-		}
+		name := ir.ActionName(a.Uses)
 		withStr := func(key string) string {
 			if s, ok := a.With[key].(string); ok {
 				return s

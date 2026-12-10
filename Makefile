@@ -48,7 +48,7 @@ lint:
 # failure and report success with the safety net switched off.
 deadcode:
 	@set -e; \
-	raw=$$(go run golang.org/x/tools/cmd/deadcode@09747cdf594a7924dcecb506312be3bd6e437962 ./...); \
+	raw=$$(go run golang.org/x/tools/cmd/deadcode@611c7a41af35fc968bbb59e3b70933d90a04624c ./...); \
 	out=$$(printf '%s\n' "$$raw" | grep -v '^finding/identity/' | grep -v '^internal/testsupport/' | grep -v 'unreachable func: ControlsCatalog' || true); \
 	if [ -n "$$out" ]; then echo "$$out"; echo "deadcode: unreachable functions found"; exit 1; fi
 
@@ -56,8 +56,8 @@ deadcode:
 # actually reach). Second run is module-level — matches OpenSSF Scorecard /
 # osv-scanner, catching vulnerable dependency versions even when unreachable.
 vuln:
-	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
-	go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 -scan module
+	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+	go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -scan module
 
 # Clean build artifacts
 clean:

@@ -21,7 +21,7 @@ type GitHubProvider struct{}
 func (p *GitHubProvider) Name() string { return "github" }
 
 func (p *GitHubProvider) Controls(pc *configuration.PlumberConfig) []control.ControlEntry {
-	return control.GitHubControls(pc)
+	return control.RunControls(pc, configuration.ProviderGitHub)
 }
 
 func (p *GitHubProvider) ComputeCompliance(result *control.AnalysisResult, conf *configuration.Configuration) (float64, int) {
@@ -32,7 +32,7 @@ func (p *GitHubProvider) ComputeCompliance(result *control.AnalysisResult, conf 
 		return 0.0, 0
 	}
 	findingsByControl := control.FindingsByControl(result.Findings)
-	entries := control.GitHubControls(conf.PlumberConfig)
+	entries := control.RunControls(conf.PlumberConfig, configuration.ProviderGitHub)
 	control.MarkSkippedByFilter(entries, conf.ControlsFilter, conf.SkipControlsFilter)
 	totalPct := 0.0
 	considered := 0

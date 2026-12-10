@@ -195,6 +195,8 @@ var declarations = map[string][]string{
 	"ISSUE-506": {},
 	// Tag pattern not protected: one finding per configured tag pattern, keyed on the pattern; with no pattern configured, one finding keyed on the provider's all-tags target (`~ALL` on GitHub, `*` on GitLab). Which protections are missing is data only, so tightening one of them does not re-key the finding.
 	"ISSUE-510": {"tagPattern"},
+	// Project member quota: one finding per role outside its bounds, keyed on the role name (owner, maintainer, developer, total). The counts and bounds are data: a change in how far outside the quota a role sits does not re-key the finding. Same identity as the v1 platform's role-quota issue.
+	"ISSUE-507": {"role"},
 	// Security policy project not linked: singleton finding (one per project); the platform IdOnly was empty, so the identity is the code alone.
 	"ISSUE-601": {},
 	// Workflow has no explicit name: one finding per workflow file, keyed on the file (benched, not yet live: declaration provisional, revisit on unbench). Renumbered from 601 when the security-policy control took 601 (#417).
@@ -249,6 +251,53 @@ var declarations = map[string][]string{
 	"ISSUE-904": {},
 	// Repository has no SECURITY.md: one finding per repository, keyed on the code alone (singleton) (benched, not yet live: declaration provisional, revisit on unbench).
 	"ISSUE-905": {},
+	// mise (10xx). file is the mise config, or the lockfile for findings on
+	// a lock entry; package is the tool key and platform the os-arch key.
+	// No version: a bump must not re-key an unchanged finding.
+	// mise config without its lockfile: one per config file.
+	"ISSUE-1001": {"file"},
+	// mise lockfiles turned off: one per config file.
+	"ISSUE-1002": {"file"},
+	// Tool request with no lock entry: keyed on the tool.
+	"ISSUE-1003": {"file", "package"},
+	// Locked download without checksum: keyed on the tool and platform.
+	"ISSUE-1004": {"file", "package", "platform"},
+	// Locked download with an untrusted provenance: keyed on the tool,
+	// platform and provenance kind.
+	"ISSUE-1005": {"file", "package", "platform", "provenance"},
+	// Locked download without provenance: keyed on the tool and platform.
+	"ISSUE-1006": {"file", "package", "platform"},
+	// Required platform not locked: keyed on the tool and platform.
+	"ISSUE-1007": {"file", "package", "platform"},
+	// Lockfile format too old: one per lockfile.
+	"ISSUE-1008": {"file"},
+	// Tool only in .tool-versions: keyed on the tool.
+	"ISSUE-1009": {"file", "package"},
+	// No mise config while mise is required: one per repository.
+	"ISSUE-1010": {},
+	// Forbidden version request: keyed on the tool and the request, the
+	// defect itself (a tool can list several versions).
+	"ISSUE-1011": {"file", "package", "request"},
+	// Version not readable statically: keyed on the tool and the request.
+	"ISSUE-1012": {"file", "package", "request"},
+	// Untrusted tool: keyed on the tool. No source: a shorthand whose lock
+	// entry changes backend is the same finding.
+	"ISSUE-1013": {"file", "package"},
+	// Untrusted locked URL: keyed on the lockfile, the tool, the platform
+	// and the URL.
+	"ISSUE-1014": {"file", "package", "platform", "value"},
+	// Untrusted URL replacement: keyed on the setting and its target.
+	"ISSUE-1015": {"file", "setting", "value"},
+	// Untrusted option: keyed on the tool, the option and its URL (two
+	// requests of one tool can set the same option to different URLs).
+	"ISSUE-1016": {"file", "package", "option", "value"},
+	// Locked without download data: keyed on the tool, and the platform
+	// when the entry has platform tables.
+	"ISSUE-1018": {"file", "package", "platform"},
+	// Committed local config: one per file.
+	"ISSUE-1019": {"file"},
+	// Required tasks missing: one finding per project, keyed on its config.
+	"ISSUE-1017": {"file"},
 }
 
 // Declared returns the identity field names declared for code, and whether

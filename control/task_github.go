@@ -4,10 +4,12 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/getplumber/plumber/configuration"
 	githubpkg "github.com/getplumber/plumber/github"
 	"github.com/getplumber/plumber/internal/ir"
+	"github.com/getplumber/plumber/internal/repofs"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
 )
@@ -16,7 +18,7 @@ import (
 // The default honors PLUMBER_DISABLE_GITHUB_API (same contract as the
 // metadata client) so offline test suites never hit the network.
 var fetchGitHubDefaultBranch = func(host, owner, repo string) (string, error) {
-	if v := os.Getenv(githubpkg.EnvDisableGitHubAPI); v == "1" || v == "true" {
+	if githubAPIDisabled() {
 		return "", nil
 	}
 	return githubpkg.FetchGitHubDefaultBranch(host, owner, repo)
@@ -62,7 +64,7 @@ var fetchGitHubTagProtection = githubpkg.FetchGitHubTagProtection
 // fetchGitHubDefaultBranch above) so offline test suites never hit the
 // network.
 var fetchGitHubEnvironments = func(host, owner, repo string) ([]ir.Environment, bool, error) {
-	if v := os.Getenv(githubpkg.EnvDisableGitHubAPI); v == "1" || v == "true" {
+	if githubAPIDisabled() {
 		return nil, false, nil
 	}
 	return githubpkg.FetchGitHubEnvironments(host, owner, repo)
@@ -73,7 +75,7 @@ var fetchGitHubEnvironments = func(host, owner, repo string) ([]ir.Environment, 
 // as fetchGitHubDefaultBranch above) so offline test suites never hit
 // the network.
 var fetchGitHubWorkflowStates = func(host, owner, repo string) (map[string]string, bool, error) {
-	if v := os.Getenv(githubpkg.EnvDisableGitHubAPI); v == "1" || v == "true" {
+	if githubAPIDisabled() {
 		return nil, false, nil
 	}
 	return githubpkg.FetchGitHubWorkflowStates(host, owner, repo)
@@ -86,7 +88,7 @@ var fetchGitHubWorkflowStates = func(host, owner, repo string) (map[string]strin
 // degrade to "unknown"/"unknown", FetchGitHubDefaultTokenWrite's own
 // contract.
 var fetchGitHubDefaultTokenWrite = func(host, owner, repo, defaultBranch string, declaresContentsWrite bool, eligible func(string) bool) (write, source string) {
-	if v := os.Getenv(githubpkg.EnvDisableGitHubAPI); v == "1" || v == "true" {
+	if githubAPIDisabled() {
 		return "unknown", "unknown"
 	}
 	return githubpkg.FetchGitHubDefaultTokenWrite(host, owner, repo, defaultBranch, declaresContentsWrite, eligible)
@@ -99,7 +101,7 @@ var fetchGitHubDefaultTokenWrite = func(host, owner, repo, defaultBranch string,
 // unreachable both degrade straight to unknown and no canonical name.
 // The same lookup answers the repository's canonical owner/repo.
 var fetchGitHubVisibility = func(host, owner, repo string) (visibility, fullName string) {
-	if v := os.Getenv(githubpkg.EnvDisableGitHubAPI); v == "1" || v == "true" {
+	if githubAPIDisabled() {
 		return ir.VisibilityUnknown, ""
 	}
 	return githubpkg.FetchGitHubRepoIdentity(host, owner, repo)
@@ -188,6 +190,43 @@ func enrichGitHubEnvironments(l *logrus.Entry, pipeline *ir.NormalizedPipeline, 
 	}
 	pipeline.Environments = envs
 	pipeline.EnvironmentsKnown = known
+}
+
+// githubAPIDisabled reports whether PLUMBER_DISABLE_GITHUB_API turns the
+// GitHub API lanes off.
+func githubAPIDisabled() bool {
+	v := os.Getenv(githubpkg.EnvDisableGitHubAPI)
+	return v == "1" || v == "true"
+}
+
+// fetchGitHubActionsPolicies is a test seam over the Actions policies
+// lookup. The default honors PLUMBER_DISABLE_GITHUB_API (same contract as
+// fetchGitHubEnvironments above).
+var fetchGitHubActionsPolicies = func(host, owner, repo string) ([]ir.ActionsPolicy, bool, error) {
+	if githubAPIDisabled() {
+		return nil, false, nil
+	}
+	return githubpkg.FetchGitHubActionsPolicies(host, owner, repo)
+}
+
+// enrichGitHubActionsPolicies populates the pipeline's Actions policies and
+// resolves, per job, whether pull_request_target is blocked. A listing that
+// cannot be read (401/403/404, network) leaves ActionsPoliciesKnown false
+// without a log line or a degraded run; any other error is logged at Warn.
+// ActionsPoliciesChecked records that the lane ran, so a run with the API
+// disabled raises no "couldn't check" note.
+func enrichGitHubActionsPolicies(l *logrus.Entry, pipeline *ir.NormalizedPipeline, host, owner, repo string) {
+	if pipeline == nil || owner == "" || repo == "" {
+		return
+	}
+	policies, known, err := fetchGitHubActionsPolicies(host, owner, repo)
+	if !known && err != nil {
+		l.WithError(err).Warn("GitHub Actions policies fetch failed; pull_request_target stays unchecked")
+	}
+	pipeline.ActionsPolicies = policies
+	pipeline.ActionsPoliciesKnown = known
+	pipeline.ActionsPoliciesChecked = !githubAPIDisabled()
+	ir.ApplyEventPolicies(pipeline, githubpkg.IsGitHubDotCom(host), time.Now())
 }
 
 // enrichGitHubWorkflowStates populates pipeline.WorkflowStates,
@@ -579,6 +618,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 		enrichGitHubEnvironments(l, pipeline, conf.GithubAPIHost, owner, repo)
 		enrichGitHubWorkflowStates(l, pipeline, conf.GithubAPIHost, owner, repo)
 		enrichGitHubDefaultToken(pipeline, conf.GithubAPIHost, owner, repo)
+		enrichGitHubActionsPolicies(l, pipeline, conf.GithubAPIHost, owner, repo)
 	}
 
 	// The union of every collecting configuration's branchMustBeProtected
@@ -622,6 +662,9 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 	if defaultBranch == "" {
 		defaultBranch = conf.Branch
 	}
+	if err := scanPackageManagers(pipeline, conf, packageSource{root: conf.GitRepoRoot}); err != nil {
+		return nil, err
+	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       conf.ProjectPath,
@@ -653,6 +696,7 @@ func RunGitHubAnalysis(conf *configuration.Configuration) (*AnalysisResult, erro
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// Resolve the local clone's HEAD SHA so source links in the report
 	// point at the exact commit being analysed instead of a mutable
@@ -741,6 +785,7 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 	enrichGitHubEnvironments(l, pipeline, conf.GithubAPIHost, owner, repo)
 	enrichGitHubWorkflowStates(l, pipeline, conf.GithubAPIHost, owner, repo)
 	enrichGitHubDefaultToken(pipeline, conf.GithubAPIHost, owner, repo)
+	enrichGitHubActionsPolicies(l, pipeline, conf.GithubAPIHost, owner, repo)
 
 	branchScope := collectionBranchProtectionConfig(conf)
 	branchFetchFailed := false
@@ -777,6 +822,17 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 	if defaultBranch == "" {
 		defaultBranch = ref
 	}
+	// The mise files are read at the commit the workflows were read at.
+	rev := pipeline.RemoteRev
+	if rev == "" {
+		rev = ref
+	}
+	remoteFiles := packageSource{remote: func() (repofs.Source, error) {
+		return newGitHubRemoteFiles(conf.GithubAPIHost, owner, repo, rev)
+	}}
+	if err := scanPackageManagers(pipeline, conf, remoteFiles); err != nil {
+		return nil, err
+	}
 	findings, policyFailures := evaluatePolicies(l, conf, "github", pipeline)
 	result := &AnalysisResult{
 		ProjectPath:       owner + "/" + repo,
@@ -804,6 +860,7 @@ func RunGitHubAnalysisRemote(conf *configuration.Configuration, owner, repo, ref
 		markDegraded(result, degradedReasonTagProtectionPrefix+"; tag controls were not evaluated")
 	}
 	markTagProtectionGap(result, GitHubControls(conf.PlumberConfig))
+	markPackageManagersGap(result, conf.PlumberConfig)
 	applyNestedActions(result, pipeline)
 	// An enabled control asserting nothing until its substantive fields are set is not a clean
 	// pass either (#459): it is not_evaluable, config_required, same as any other lane gap. Runs

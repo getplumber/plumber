@@ -124,6 +124,14 @@ const (
 	// run is degraded with a reason naming the policy; every other control
 	// keeps its own status and findings.
 	ReasonPolicyEvaluationFailed = "policy_evaluation_failed"
+
+	// ReasonSnapshotLacksMergeGates marks ISSUE-506 when a policy expects
+	// pipelinesMustSucceed or allThreadsMustBeResolved, the platform snapshot
+	// predates a gate it expects (no value was read), and nothing else
+	// deviates: a pass cannot be claimed while an expected gate went
+	// unchecked (I5). Real deviations of the settings that were read are
+	// still reported. It clears when the snapshot refreshes.
+	ReasonSnapshotLacksMergeGates = "snapshot_lacks_merge_gates"
 )
 
 // controlsRequiringIncludeAttribution lists the GitLab controls whose
@@ -564,6 +572,42 @@ func (r *AnalysisResult) NotEvaluableReason(controlName string) (string, bool) {
 	return reason, ok
 }
 
+// markMergeGatesGap flags ISSUE-506 not evaluable when the config expects a
+// merge gate (pipelinesMustSucceed, allThreadsMustBeResolved) the protection
+// data did not read AND the control reports no deviation. A platform snapshot
+// stored before the gates existed carries no value for them, and the
+// projection then reads false: the evaluator leaves such a gate out of the
+// comparison (omitUnreadMergeGates), so the settings that were read keep their
+// real deviations, which are true whatever the unread gate holds. When nothing
+// deviates, a pass cannot be claimed while an expected gate went unchecked
+// (I5, no fabricated verdict in either direction), so the control is not
+// evaluable, with the reason naming the gates, until the snapshot refreshes.
+// Each gate is judged on its own: a snapshot carrying one serves a policy that
+// expects only that one. It reads r.Findings, so it runs after the evaluation.
+// A live collection reads both gates, and a nil MRSettings is the status
+// lane's own case.
+func markMergeGatesGap(r *AnalysisResult, conf *configuration.Configuration) {
+	if r == nil || conf == nil || conf.PlumberConfig == nil || !mrSettingsControlEnabled(conf) {
+		return
+	}
+	pd := r.ProtectionData
+	if pd == nil || pd.MRSettings == nil {
+		return
+	}
+	c := conf.PlumberConfig.GetMergeRequestSettingsMustBeCompliantConfig()
+	unreadExpected := (c.PipelinesMustSucceed != nil && !pd.PipelinesMustSucceedKnown) ||
+		(c.AllThreadsMustBeResolved != nil && !pd.AllThreadsMustBeResolvedKnown)
+	if !unreadExpected {
+		return
+	}
+	for _, f := range r.Findings {
+		if f.Code == string(CodeMRSettingsNonCompliant) {
+			return
+		}
+	}
+	r.MarkNotEvaluable(controlMRSettings, ReasonSnapshotLacksMergeGates)
+}
+
 // DropNotEvaluableFindings removes every finding belonging to a control
 // this run marked not evaluable.
 //
@@ -632,6 +676,8 @@ var controlsIndependentOfMergedConfig = map[string]bool{
 	// an untagged pattern in use: without them a finding can only be
 	// understated or hidden, never invented.
 	"tagMustBeProtected": true,
+	// Reads the project's member listing, never the pipeline.
+	"numberOfProjectMembersMustRespectQuota": true,
 }
 
 // snapshotLaneControls maps each platform snapshot lane identifier to the
@@ -655,6 +701,8 @@ var snapshotLaneControls = map[string][]string{
 	},
 	platform.DegradedFieldProjectDetails:        {"mergeRequestSettingsMustBeCompliant"},
 	platform.DegradedFieldSecurityPolicyProject: {"projectMustHaveSecurityPolicySource"},
+	platform.DegradedFieldMembers:               {"numberOfProjectMembersMustRespectQuota"},
+	platform.DegradedFieldTagProtection:         {"tagMustBeProtected"},
 }
 
 // lanesWhoseAbsenceIsAFailure names the snapshot lanes the platform writes
@@ -681,7 +729,10 @@ var lanesWhoseAbsenceIsAFailure = map[string]bool{
 // snapshot does not carry them at all - not that the collection failed, and
 // not that the project has nothing to report.
 //
-// The two entries are the lanes the platform started serving on 2026-08-27.
+// project_details and security_policy_project are the lanes the platform
+// started serving on 2026-08-27; members arrived 2026-09 with the project
+// member quota control; tag_protection arrived 2026-12-07, when the platform
+// started serving the protected tags and tag names for tagMustBeProtected.
 // A snapshot collected by an older platform (an on-prem or air-gapped
 // deployment that has not refreshed since) simply has no such key, and the
 // difference from lanesWhoseAbsenceIsAFailure is what the operator is told:
@@ -698,6 +749,8 @@ var lanesWhoseAbsenceIsAFailure = map[string]bool{
 var lanesWhoseAbsenceIsNotServed = map[string]bool{
 	platform.DegradedFieldProjectDetails:        true,
 	platform.DegradedFieldSecurityPolicyProject: true,
+	platform.DegradedFieldMembers:               true,
+	platform.DegradedFieldTagProtection:         true,
 }
 
 // laneUnusableReason names why a snapshot lane cannot feed its controls this
@@ -731,21 +784,19 @@ func laneUnusableReason(run *platform.RunContext, lane string) string {
 // exist, so in platform mode there is nothing they could honestly evaluate
 // against and they must say so rather than pass.
 //
-// tagMustBeProtected is here (#398): the snapshot has no protected_tags or
-// tags lane yet, and a CI job token cannot read them itself.
-//
-// It was EMPTY before that, and that is the point of keeping it. Its two
-// earlier entries were projectMustHaveSecurityPolicySource and
-// mergeRequestSettingsMustBeCompliant, written off on the strength of a
-// contract that had moved on: the platform has served
-// security_policy_project and project_details since 2026-08-27, and the
-// eight merge settings inside project_details since 2026-08-28, while the
-// CLI kept reporting lane_not_served over data it was already being sent.
-// Both now read their lane through snapshotLaneControls above, which
-// reports ReasonSnapshotLaneDegraded when the platform says the collection
-// FAILED and ReasonLaneNotServed when this snapshot simply predates the
-// lane (lanesWhoseAbsenceIsNotServed), instead of writing them off
-// unconditionally.
+// It is EMPTY today, and that is the point of keeping the mechanism. It has
+// been empty before, and entries written off on the strength of a contract
+// that had moved on were wrong. projectMustHaveSecurityPolicySource and
+// mergeRequestSettingsMustBeCompliant were written off while the platform
+// had served security_policy_project and project_details since 2026-08-27
+// (the eight merge settings since 2026-08-28), and the CLI kept reporting
+// lane_not_served over data it was already being sent. tagMustBeProtected
+// (#398) was the third: it sat here until the platform started serving the
+// tag_protection lane on 2026-12-07. All three now read their lane through
+// snapshotLaneControls above, which reports ReasonSnapshotLaneDegraded when
+// the platform says the collection FAILED and ReasonLaneNotServed when this
+// snapshot simply predates the lane (lanesWhoseAbsenceIsNotServed), instead
+// of writing them off unconditionally.
 //
 // A control served by neither lane on ANY platform version belongs here
 // rather than being left to abstain unexplained: that is what makes it
@@ -753,9 +804,7 @@ func laneUnusableReason(run *platform.RunContext, lane string) string {
 // ReasonLaneNotServed, for the same reason - the data was never on offer.
 // Whatever is added, check first that the contract has not already grown
 // the lane.
-var controlsWithNoPlatformLane = map[string]string{
-	controlTagMustBeProtected: ReasonLaneNotServed,
-}
+var controlsWithNoPlatformLane = map[string]string{}
 
 // MarkDegradedSnapshotLanes flags the controls whose platform snapshot lane
 // failed collection, plus the controls the snapshot has no lane for at all.
@@ -867,6 +916,11 @@ func ReEvaluateForConfig(
 	scopedResult.Findings = found
 	scopedResult.NotEvaluable = nil
 	for k, v := range result.NotEvaluable {
+		// The merge-gate gap is decided per policy below, from its own
+		// expectations: the run's mark came from the local configuration.
+		if v == ReasonSnapshotLacksMergeGates {
+			continue
+		}
 		scopedResult.MarkNotEvaluable(k, v)
 	}
 	// A policy module that failed under this configuration degrades this
@@ -929,6 +983,9 @@ func ReEvaluateForConfig(
 	MarkUnconfiguredControls(&scopedResult, entries, pc, provider)
 	// The run marked a failed tag read only against the local config.
 	markTagProtectionGap(&scopedResult, entries)
+	// Likewise the merge gates a snapshot may predate, against this policy's own expectations
+	// and its own findings (the evaluation above already left unread gates out).
+	markMergeGatesGap(&scopedResult, &scopedConf)
 	// Every workflow file invalid: this policy's own workflow controls had
 	// nothing parsed to judge either (review of PR 560).
 	if provider == configuration.ProviderGitHub {
@@ -940,6 +997,11 @@ func ReEvaluateForConfig(
 	// was missing entirely - markPlatformLaneGapsFor above is GitLab-only
 	// by design, and GitHub's branch control passed vacuously without it.
 	MarkUncollectedLanes(&scopedResult, entries, provider)
+	// mise-en-place is not in entries (it is not a provider control), so
+	// its gap is marked against this policy's own mise block: a policy
+	// that turns mise on over a scan nobody read gets not_evaluated, not a
+	// pass.
+	markPackageManagersGap(&scopedResult, pc)
 	scopedResult.DropNotEvaluableFindings()
 	// The counters must describe the findings that survive the drop above,
 	// so this runs after it: the per-control counts on GitHubStats have to

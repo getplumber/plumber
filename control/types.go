@@ -88,6 +88,11 @@ type AnalysisResult struct {
 	// the POLICY's configuration, and the two booleans below cannot answer
 	// "is a policy project linked" on their own (row 62).
 	SecurityPolicyData *gitlab.SecurityPolicyData `json:"-"`
+	// MembersData is the project members collection for the
+	// numberOfProjectMembersMustRespectQuota control. nil (never ran) or
+	// Known=false (403/404, page cap, degraded lane) makes the control
+	// report not-evaluable rather than a false pass (see StatusFor).
+	MembersData *gitlab.GitlabMembersAnalysisData `json:"-"`
 
 	// SecurityPolicyEvaluable is true when the security policy project linkage
 	// was read authoritatively (a successful GraphQL read). False when it could
@@ -322,6 +327,11 @@ type GitHubAnalysisStats struct {
 	// forbidden entry case-insensitively and the value is truthy.
 	VariableBindingsTotal int
 	DebugTraceFound       int
+
+	// Package managers (10xx, mise): the mise configs and the tool
+	// requests they declare, the denominators of the stats block.
+	MiseConfigsTotal int
+	MiseToolsTotal   int
 
 	// Reusable workflow secrets (ISSUE-302).
 	ReusableCalls               int

@@ -100,6 +100,7 @@ const (
 	CategoryThirdPartyActions              = "Third-party Actions"
 	CategoryWorkflowTriggersAndPermissions = "Workflow Triggers and Permissions"
 	CategoryRepositoryHygiene              = "Repository Hygiene"
+	CategoryPackageManagers                = "Package Managers and Lockfiles"
 )
 
 // controlsMeta is the canonical registry of every control name the
@@ -161,7 +162,15 @@ var controlsMeta = map[string]ControlMeta{
 		DisplayName:    "MR settings must be compliant",
 		Category:       CategoryAccessAndAuthorization,
 		ID:             "CTRL-506",
-		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal) match the configured policy.",
+		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
+		RequiresConfig: true,
+	},
+	"numberOfProjectMembersMustRespectQuota": {
+		Providers:      []string{ProviderGitLab},
+		DisplayName:    "Number of project members must respect a quota",
+		Category:       CategoryAccessAndAuthorization,
+		ID:             "CTRL-507",
+		Description:    "Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of members, stay within the configured bounds.",
 		RequiresConfig: true,
 	},
 	"cicdVariablesMustBeProtected": {
@@ -401,6 +410,13 @@ var controlsMeta = map[string]ControlMeta{
 		Category:    CategoryCICDSecrets,
 		ID:          "CTRL-305",
 		Description: "Verifies that deploy and release jobs consuming production secrets declare an environment gate.",
+	},
+	"mise-en-place": {
+		Providers:   []string{ProviderGitLab, ProviderGitHub},
+		DisplayName: "mise-en-place",
+		Category:    CategoryPackageManagers,
+		ID:          "CTRL-1001",
+		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},

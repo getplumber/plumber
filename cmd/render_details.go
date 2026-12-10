@@ -78,6 +78,11 @@ type detailedFinding struct {
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string
+	// EventPolicyNote says the finding keeps its severity because the
+	// repository's Actions policies could not be read
+	// (control.markEventPolicyNotes, Data "eventPolicyNote"). Printed
+	// right after GateNote. Empty otherwise.
+	EventPolicyNote string
 	// DetailLines is optional (e.g. ISSUE-505: one headline, several sub-reasons).
 	DetailLines []string
 	// Dismissed mirrors opaengine.Finding.Dismissed (#447): the platform
@@ -518,6 +523,21 @@ func mrSettingsUnreadableCaveat(result *control.AnalysisResult) []statLine {
 	}}
 }
 
+// membersUnreadableCaveat returns a single caveat stat line when the member
+// listing could not be read (nil MembersData, or Known false from a 403/404,
+// the page cap or a degraded snapshot lane). The JSON status is already error
+// via StatusFor; this closes the terminal gap so the block never shows a bare
+// green pass over counts nobody read. Returns nil when the listing was read.
+func membersUnreadableCaveat(result *control.AnalysisResult) []statLine {
+	if result != nil && result.MembersData != nil && result.MembersData.Known {
+		return nil
+	}
+	return []statLine{{
+		Label: statCaveatPrefix + " Project members not evaluated",
+		Value: "the members listing could not be read: token lacks permission, GitLab answered with a server error, the project has more than 2000 members, or the platform could not collect it",
+	}}
+}
+
 // renderSkippedControlsSummary prints the "Skipped Controls" section: a
 // top-level section header followed by each skipped control with its
 // skip reason.
@@ -612,6 +632,9 @@ func renderFindingBlock(out io.Writer, f detailedFinding, indent, role string) {
 	}
 	if f.GateNote != "" {
 		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.GateNote), colorReset)
+	}
+	if f.EventPolicyNote != "" {
+		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.EventPolicyNote), colorReset)
 	}
 	if f.DocURL != "" {
 		_, _ = fmt.Fprintf(out, "%s %s↳ docs: %s%s\n", indent, colorDim, f.DocURL, colorReset)
@@ -1066,6 +1089,8 @@ func buildGitHubControlStats(controlName string, stats *control.GitHubAnalysisSt
 			{Label: statVariablesChecked, Value: fmt.Sprintf("%d", stats.VariableBindingsTotal)},
 			{Label: "Forbidden Found", Value: fmt.Sprintf("%d", stats.DebugTraceFound)},
 		}
+	case "mise-en-place":
+		return packageManagersStatLines(stats.MiseConfigsTotal, stats.MiseToolsTotal, len(findings))
 	case "branchMustBeProtected":
 		unprotectedMatched := stats.BranchesMatched - stats.BranchesProtected
 		if unprotectedMatched < 0 {
@@ -1338,6 +1363,13 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 			}
 		}
 		return requirementGroupStats(resolved, result, "template")
+	case "mise-en-place":
+		var m *ir.MiseScan
+		if result.Pipeline != nil {
+			m = result.Pipeline.Mise
+		}
+		configs, tools := control.MiseTotals(m)
+		return packageManagersStatLines(configs, tools, findingsCount)
 	case "pipelineMustNotUseDockerInDocker":
 		return []statLine{
 			{Label: statJobsChecked, Value: fmt.Sprintf("%d", jobTotal)},
@@ -1440,6 +1472,18 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 		}
 		return []statLine{
 			{Label: "Non-Compliant MR Settings", Value: fmt.Sprintf("%d", findingsCount)},
+		}
+	case "numberOfProjectMembersMustRespectQuota":
+		if lines := membersUnreadableCaveat(result); lines != nil {
+			return lines
+		}
+		c := result.MembersData.Counts
+		return []statLine{
+			{Label: "Owners", Value: fmt.Sprintf("%d", c.Owners)},
+			{Label: "Maintainers", Value: fmt.Sprintf("%d", c.Maintainers)},
+			{Label: "Developers", Value: fmt.Sprintf("%d", c.Developers)},
+			{Label: "Total Members", Value: fmt.Sprintf("%d", c.Total)},
+			{Label: "Roles Out Of Quota", Value: fmt.Sprintf("%d", findingsCount)},
 		}
 	case "branchMustBeProtected":
 		total, toProtect, protected, unprotected := _branchProtectionCounts(result, pc)
@@ -1850,18 +1894,15 @@ func requiredActionReferenced(required string, pipeline *ir.NormalizedPipeline) 
 	return false
 }
 
+// actionRefMatches mirrors _ref_matches in policies/required_actions.rego: owner
+// and repository compare without case (ir.ActionName), the path after them
+// keeps its case, and a required name with its own @ref never matches.
 func actionRefMatches(reference, required string) bool {
-	if reference == "" || required == "" {
+	if reference == "" || required == "" || strings.Contains(required, "@") {
 		return false
 	}
-	normalized := reference
-	if idx := strings.Index(normalized, "@"); idx >= 0 {
-		normalized = normalized[:idx]
-	}
-	if normalized == required {
-		return true
-	}
-	return strings.HasPrefix(normalized, required+"/")
+	name, want := ir.ActionName(reference), ir.ActionName(required)
+	return name == want || strings.HasPrefix(name, want+"/")
 }
 
 func originGroupMatch(required string, data *gitlab.GitlabPipelineOriginData, kindFilter string) bool {
@@ -1908,5 +1949,15 @@ func pathTierTag(t control.PathTier) string {
 		return renderSeverityBadge(control.SeverityMedium, " MED  ")
 	default:
 		return renderSeverityBadge(control.SeverityLow, " LOW  ")
+	}
+}
+
+// packageManagersStatLines is the stats block of
+// mise-en-place, the same on both providers.
+func packageManagersStatLines(configs, tools, issues int) []statLine {
+	return []statLine{
+		{Label: "mise Configs Checked", Value: fmt.Sprintf("%d", configs)},
+		{Label: "mise Tools Checked", Value: fmt.Sprintf("%d", tools)},
+		{Label: "Issues Found", Value: fmt.Sprintf("%d", issues)},
 	}
 }

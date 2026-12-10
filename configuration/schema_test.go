@@ -139,7 +139,7 @@ func TestStructPointerField_OnlyAcceptsAPointerToStruct(t *testing.T) {
 	fixture := reflect.ValueOf(&controlBlockGuardFixture{}).Elem()
 
 	got := structPointerField(fixture, "blockControl")
-	if !got.IsValid() || got.Kind() != reflect.Ptr || got.Type().Elem().Kind() != reflect.Struct {
+	if !got.IsValid() || got.Kind() != reflect.Pointer || got.Type().Elem().Kind() != reflect.Struct {
 		t.Fatalf("blockControl = %v, want the pointer-to-struct field itself", got)
 	}
 

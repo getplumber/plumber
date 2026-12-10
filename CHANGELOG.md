@@ -1,3 +1,82 @@
+## [0.7.33](https://github.com/getplumber/plumber/compare/v0.7.32...v0.7.33) (2026-12-10)
+
+
+### 🔧 Chores
+
+* **ci:** bump the github-actions group across 1 directory with 9 updates ([#693](https://github.com/getplumber/plumber/issues/693)) ([fbf26cf](https://github.com/getplumber/plumber/commit/fbf26cf2058ee300ecdfd51a29ffea917088bea9))
+
+## [0.7.32](https://github.com/getplumber/plumber/compare/v0.7.31...v0.7.32) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **policies:** match GitHub action owner/repo case-insensitively ([#635](https://github.com/getplumber/plumber/issues/635)) ([49c6800](https://github.com/getplumber/plumber/commit/49c6800f23c53d7473398dbd3675fbd747f37d0b))
+
+## [0.7.31](https://github.com/getplumber/plumber/compare/v0.7.30...v0.7.31) (2026-12-09)
+
+
+### ✨ Features
+
+* **github:** lower pull_request_target findings when an Actions policy blocks the trigger ([#683](https://github.com/getplumber/plumber/issues/683)) ([8e7da00](https://github.com/getplumber/plumber/commit/8e7da003e5b903ab2035ef473378f6c1b96c2488)), closes [#558](https://github.com/getplumber/plumber/issues/558)
+
+
+### 🐛 Bug Fixes
+
+* **control:** a finding from an unauthorized source stays High however its reference is pinned ([#650](https://github.com/getplumber/plumber/issues/650)) ([461d4b5](https://github.com/getplumber/plumber/commit/461d4b56afc442f775d3144b914b0764171f55f0)), closes [#627](https://github.com/getplumber/plumber/issues/627)
+* **control:** point the ISSUE-510 GitHub remediation to Settings > Rulesets ([#690](https://github.com/getplumber/plumber/issues/690)) ([ffec7a0](https://github.com/getplumber/plumber/commit/ffec7a0e12e9b4a17e01ff1e79552edaf1583f6f)), closes [#689](https://github.com/getplumber/plumber/issues/689)
+
+## [0.7.30](https://github.com/getplumber/plumber/compare/v0.7.29...v0.7.30) (2026-12-09)
+
+
+### 🐛 Bug Fixes
+
+* **analysis:** keep 64-char SHA-256 commit IDs in headCommitSha ([#691](https://github.com/getplumber/plumber/issues/691)) ([f5c5d7e](https://github.com/getplumber/plumber/commit/f5c5d7ed9f242214bca658db79ec9c06c59591a0)), closes [#672](https://github.com/getplumber/plumber/issues/672)
+
+
+### 📚 Documentation
+
+* **readme:** add bat, Espressif, PlantUML and codecentric to the adopters row ([#696](https://github.com/getplumber/plumber/issues/696)) ([1f2994f](https://github.com/getplumber/plumber/commit/1f2994f8fac406e102eb1ed6183a3dd4d4aedae8)), closes [sharkdp/bat#3882](https://github.com/sharkdp/bat/issues/3882) [espressif/arduino-esp32#13115](https://github.com/espressif/arduino-esp32/issues/13115) [plantuml/plantuml#3057](https://github.com/plantuml/plantuml/issues/3057) [codecentric/spring-boot-admin#5945](https://github.com/codecentric/spring-boot-admin/issues/5945)
+
+## [0.7.29](https://github.com/getplumber/plumber/compare/v0.7.28...v0.7.29) (2026-12-07)
+
+
+### ✨ Features
+
+* **platform:** tagMustBeProtected reads the tag_protection snapshot lane in platform mode ([#692](https://github.com/getplumber/plumber/issues/692)) ([75716ee](https://github.com/getplumber/plumber/commit/75716ee199c854a957481107436ee9f1d20bf952))
+
+## [0.7.28](https://github.com/getplumber/plumber/compare/v0.7.27...v0.7.28) (2026-12-04)
+
+
+### 🐛 Bug Fixes
+
+* **control:** ship mise-en-place disabled in the default config ([#685](https://github.com/getplumber/plumber/issues/685)) ([2a86723](https://github.com/getplumber/plumber/commit/2a86723d4e314888a2f5afb01426baae4066e1c3)), closes [#254](https://github.com/getplumber/plumber/issues/254)
+
+## [0.7.27](https://github.com/getplumber/plumber/compare/v0.7.26...v0.7.27) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** mise-en-place control: lockfile, versions, sources and tasks checks, local and remote (ISSUE-1001 to ISSUE-1019) ([#665](https://github.com/getplumber/plumber/issues/665)) ([4070b97](https://github.com/getplumber/plumber/commit/4070b97b4d8db9998e3fcf2696443456ca7d34c4)), closes [#254](https://github.com/getplumber/plumber/issues/254) [#678](https://github.com/getplumber/plumber/issues/678) [#668](https://github.com/getplumber/plumber/issues/668)
+
+## [0.7.26](https://github.com/getplumber/plumber/compare/v0.7.25...v0.7.26) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** pipelines-must-succeed and all-threads-resolved merge gates on the merge settings control ([#677](https://github.com/getplumber/plumber/issues/677)) ([daa20a9](https://github.com/getplumber/plumber/commit/daa20a9c19b04c6a637943b9fe20f0a8d8dd9a54))
+
+## [0.7.25](https://github.com/getplumber/plumber/compare/v0.7.24...v0.7.25) (2026-12-03)
+
+
+### ✨ Features
+
+* **control:** project member quota control (ISSUE-507) ([#504](https://github.com/getplumber/plumber/issues/504)) ([a031f89](https://github.com/getplumber/plumber/commit/a031f898135c7da110529abef394b6460d490d53))
+
+
+### 📚 Documentation
+
+* **readme:** open-source scanner description, Agent line and the scanner vs agent table ([#674](https://github.com/getplumber/plumber/issues/674)) ([95b78ab](https://github.com/getplumber/plumber/commit/95b78ab1e3b05f6b51fb8427c6f18411ea7e7947))
+
 ## [0.7.24](https://github.com/getplumber/plumber/compare/v0.7.23...v0.7.24) (2026-11-30)
 
 

@@ -92,6 +92,19 @@ type NormalizedPipeline struct {
 	// single "Scanning" tick rather than per-file).
 	WorkflowFileCount int `json:"-"`
 
+	// RemoteRev is the git expression (a commit oid, or the ref as the
+	// remote GitHub collector resolved it) the workflows were read at, so
+	// every other remote read (the mise files) reads the same commit.
+	// Empty in local-clone mode. A collector-side record, never part of
+	// the OPA evaluation input.
+	RemoteRev string `json:"-"`
+
+	// MiseNotRead says why the mise files of a remote repository were not
+	// read (too large to read remotely). Mise stays nil and mise-en-place
+	// is reported not evaluated, the run degraded. A collector-side
+	// record, never part of the OPA evaluation input.
+	MiseNotRead string `json:"-"`
+
 	// AnalyzedWorkflows are the GitHub workflow files this scan read, each
 	// with its repo-relative path and content (#443). Carried json:"-" like
 	// WorkflowFileCount above: a collector-side record for the JSON report,
@@ -173,6 +186,21 @@ type NormalizedPipeline struct {
 	// reviewers". Mirrors MRApprovalRulesKnown.
 	EnvironmentsKnown bool `json:"environmentsKnown,omitempty"`
 
+	// ActionsPolicies are the GitHub Actions policies that apply to the
+	// repository (its own and inherited ones). GitHub only; empty on
+	// GitLab.
+	ActionsPolicies []ActionsPolicy `json:"actionsPolicies,omitempty"`
+
+	// ActionsPoliciesKnown is true when ActionsPolicies was fetched
+	// authoritatively (an empty list then means "no policy"). It is false
+	// when the listing could not be read (401/403/404 or a network
+	// failure).
+	ActionsPoliciesKnown bool `json:"actionsPoliciesKnown,omitempty"`
+
+	// ActionsPoliciesChecked is true when the policies lane ran, false
+	// when it was skipped (PLUMBER_DISABLE_GITHUB_API).
+	ActionsPoliciesChecked bool `json:"actionsPoliciesChecked,omitempty"`
+
 	// SettingsVariables are the project's CI/CD settings variables
 	// (GitLab: Settings > CI/CD > Variables), each with its security
 	// flags — NOT the CI file's `variables:` block (that lives in
@@ -218,10 +246,33 @@ type NormalizedPipeline struct {
 	// repository's SECURITY.md file (a GitHub-oriented, unrelated control).
 	SecurityPolicyProject *SecurityPolicyProjectState `json:"securityPolicyProject,omitempty"`
 
+	// ProjectMembers are the project's member counts per role, projected from
+	// the members collection (GitLab: GET /projects/:id/members/all, everyone
+	// with effective access, access-token bots excluded). Provider-neutral on
+	// purpose: a GitHub collaborators lane can fill the same counts later. nil
+	// when the counts were not collected. Read by the
+	// numberOfProjectMembersMustRespectQuota control (ISSUE-507).
+	ProjectMembers *MemberCounts `json:"projectMembers,omitempty"`
+
+	// ProjectMembersKnown is true when the member listing was read
+	// authoritatively (a zero count then means "nobody holds that role", a
+	// real state the rule reasons about). False when the listing could not be
+	// read (a 403/404, a page cap exceeded, a degraded snapshot lane), so the
+	// control reports not-evaluable rather than a false verdict. Mirrors
+	// MRApprovalRulesKnown.
+	ProjectMembersKnown bool `json:"projectMembersKnown,omitempty"`
+
 	// Dockerfiles lists every Dockerfile the collector scanned at the
 	// repo root and under common build directories, with each FROM
 	// base-image extracted so policies can check pinning state.
 	Dockerfiles []Dockerfile `json:"dockerfiles,omitempty"`
+
+	// Mise is what the mise collector (packagemanager/mise) read from the
+	// local checkout: every committed mise config, its lockfile and the
+	// tools declared only in .tool-versions. nil when the collector did not
+	// run (no local checkout), so mise-en-place reports
+	// not evaluated instead of passing.
+	Mise *MiseScan `json:"mise,omitempty"`
 
 	// AdvisoryWarnings collects one human-readable line per action whose
 	// known-CVE check could not be completed because the pinned commit
@@ -440,6 +491,17 @@ type Job struct {
 	// `workflow.rules` and `only/except` semantics, and the few rules that
 	// care about triggers are GitHub-specific.
 	Triggers []string `json:"triggers,omitempty"`
+	// BlockedTriggers are the entries of Triggers an Actions policy (or
+	// GitHub's default rule) blocks for this job's workflow file. GitHub
+	// only; filled by ApplyEventPolicies.
+	BlockedTriggers []string `json:"blockedTriggers,omitempty"`
+	// UnverifiedTriggers are the entries of Triggers on a public repository
+	// whose policies could not be read, so whether they are blocked is not
+	// known.
+	UnverifiedTriggers []string `json:"unverifiedTriggers,omitempty"`
+	// EventPolicyEvidence names what blocks BlockedTriggers: the policy or
+	// the GitHub default rule.
+	EventPolicyEvidence string `json:"eventPolicyEvidence,omitempty"`
 	// WorkflowHasTriggers is true when the enclosing workflow declares an
 	// `on:` key naming at least one event, false when `on:` is absent or
 	// names none. Set only by the GitHub collector; GitLab jobs leave it
@@ -634,6 +696,22 @@ type Environment struct {
 	BranchPolicy      bool   `json:"branchPolicy,omitempty"`
 }
 
+// ActionsPolicy is one GitHub Actions policy that applies to the
+// repository, as the provider collector reads it (Settings > Actions >
+// Policies). Only the restrict_action_events rule is projected:
+// HasEventRule is true when the policy carries one, and AllowedEvents is
+// then the events it lets run. IncludePaths and ExcludePaths are the
+// policy's workflow_path conditions.
+type ActionsPolicy struct {
+	Name          string   `json:"name"`
+	SourceType    string   `json:"sourceType,omitempty"`
+	Enforcement   string   `json:"enforcement,omitempty"`
+	IncludePaths  []string `json:"includePaths,omitempty"`
+	ExcludePaths  []string `json:"excludePaths,omitempty"`
+	AllowedEvents []string `json:"allowedEvents,omitempty"`
+	HasEventRule  bool     `json:"hasEventRule,omitempty"`
+}
+
 // ReusableCaller is one call of a reusable workflow, as seen from a job of
 // the called workflow (Job.Callers).
 type ReusableCaller struct {
@@ -646,6 +724,12 @@ type ReusableCaller struct {
 	// Triggers is the events the call runs on: those of the workflow at the
 	// top of the chain, workflow_call left out.
 	Triggers []string `json:"triggers,omitempty"`
+	// BlockedTriggers is the part of Triggers an Actions policy blocks for
+	// the calling job's workflow file.
+	BlockedTriggers []string `json:"blockedTriggers,omitempty"`
+	// EventPolicyEvidence is the evidence of a blocked job at the top of
+	// the chain (the first one found), set with BlockedTriggers.
+	EventPolicyEvidence string `json:"eventPolicyEvidence,omitempty"`
 	// SecretsInherit is true when the call passes every secret; Secrets is
 	// otherwise the explicit map, the called workflow's secret name to the
 	// expression passed (resolved up the chain where it forwards one).
@@ -1112,6 +1196,29 @@ type MRSettings struct {
 	// RemoveSourceBranchAfterMerge is true when the source branch is deleted by
 	// default after merge (GitLab: remove_source_branch_after_merge).
 	RemoveSourceBranchAfterMerge bool `json:"removeSourceBranchAfterMerge"`
+	// PipelinesMustSucceed is true when a merge request can only be merged
+	// with a successful pipeline (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed bool `json:"pipelinesMustSucceed"`
+	// AllThreadsMustBeResolved is true when every thread must be resolved
+	// before a merge (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved bool `json:"allThreadsMustBeResolved"`
+	// UnreadGates names the merge gates (config keys pipelinesMustSucceed,
+	// allThreadsMustBeResolved) whose value above was NOT read: a platform
+	// snapshot stored before they existed carries neither, and the projection
+	// then holds a false nobody read. The control evaluator leaves those keys
+	// out of the comparison (I5). Hidden from the rules (json "-"): they never
+	// see it.
+	UnreadGates []string `json:"-"`
+}
+
+// MemberCounts are a project's member counts per role. Total counts every
+// member at any level (Guests and Reporters included), the three named roles
+// count exactly that role; a user appears once, at their highest level.
+type MemberCounts struct {
+	Owners      int `json:"owners"`
+	Maintainers int `json:"maintainers"`
+	Developers  int `json:"developers"`
+	Total       int `json:"total"`
 }
 
 // AnalyzedWorkflow is one GitHub workflow file a scan read, retained for the
