@@ -33,11 +33,11 @@ stdout: |
     plumber config migrate [flags]
 
   Flags:
-    -h, --help            help for migrate
-        --in-place        Overwrite the input file in place (the original is backed up to <input>.bak)
-        --input string    Input config path (default: .plumber.yaml)
-        --output string   Output path (default: <input>.v2 unless --in-place is set)
+    -h, --help[=true|false]       help for migrate
+        --in-place[=true|false]   Overwrite the input file in place (the original is backed up to <input>.bak)
+        --input string            Input config path (default: .plumber.yaml)
+        --output string           Output path (default: <input>.v2 unless --in-place is set)
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 stderr: ""

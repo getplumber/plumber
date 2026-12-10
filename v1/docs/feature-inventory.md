@@ -83,6 +83,7 @@ stay flags only ([Configuration](project-structure.md#configuration)).
 | `--csv` | README, `docs/FINGERPRINT.md` | | | keep | Documented, no integration passes it. |
 | `--ocsf` | README, `docs/OCSF.md` | | | keep | Same. |
 | `--sarif` | README | | Action (uploaded to Code Scanning), self-scan | keep | |
+| `--junit` | README | | | keep | GitLab test report, new on `main` in 0.7.35. |
 | `--glsast` | README | | component | keep, warn on GitHub | Written on GitHub too, where nothing reads a GitLab SAST report. |
 | `--pbom`, `--pbom-cyclonedx` | README, `docs/PBOM.md` | | Action, component | keep | |
 | `--mr-comment` | none | | component | keep, warn on GitHub | GitLab only. On GitHub it is ignored without a word (`provider/github.go:149`). |
@@ -183,6 +184,7 @@ Controls (G: GitLab, H: GitHub):
 | `pipelineMustNotExecuteUnverifiedScripts` | `pipeline.must_not_execute_unverified_scripts` | G H |
 | `pipelineMustNotUseDockerInDocker` | `pipeline.must_not_use_docker_in_docker` | G H |
 | `securityJobsMustNotBeWeakened` | `pipeline.security_jobs_must_not_be_weakened` | G H |
+| `jobsMustRunOnAuthorizedRunners` | `pipeline.jobs_must_run_on_authorized_runners` | G H |
 | `pipelineMustNotIncludeHardcodedJobs` | `pipeline.must_not_include_hardcoded_jobs` | G |
 | `pipelineMustNotOverrideJobVariables` | `pipeline.must_not_override_job_variables` | G |
 | `pipelineMustNotUseUnsafeVariableExpansion` | `pipeline.must_not_use_unsafe_variable_expansion` | G |

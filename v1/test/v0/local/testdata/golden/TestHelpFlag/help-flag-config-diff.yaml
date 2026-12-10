@@ -23,10 +23,10 @@ stdout: |
     plumber config diff [flags]
 
   Flags:
-    -c, --config string   Path to configuration file (default ".plumber.yaml")
-    -h, --help            help for diff
-        --no-color        Disable colorized output
+    -c, --config string           Path to configuration file (default ".plumber.yaml")
+    -h, --help[=true|false]       help for diff
+        --no-color[=true|false]   Disable colorized output
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 stderr: ""

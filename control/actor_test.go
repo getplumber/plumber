@@ -577,3 +577,51 @@ func TestDependabotGatesEndToEnd(t *testing.T) {
 		t.Errorf("actor gate: paths %+v", paths)
 	}
 }
+
+// A job gated event_blocked (an Actions policy blocks its pull_request_target)
+// is downgraded to Low with the gate's own reason as the note, on every
+// entry code a gate covers.
+func TestMarkGatedFindings_EventBlocked(t *testing.T) {
+	note := ir.BlockedNote("GitHub default rule")
+	for _, code := range []string{"ISSUE-804", "ISSUE-802", "ISSUE-207", "ISSUE-209", "ISSUE-213"} {
+		f := entryFinding(code, "ci/cloud", "github.event.pull_request.head.sha")
+		findings := []opaengine.Finding{f}
+		markGatedFindings(findings, gatedJob(&ir.Gate{Class: ir.GateEventBlocked, Reason: note}))
+		if findings[0].Data["occurrenceSeverity"] != string(SeverityLow) || findings[0].Data["gateNote"] != note {
+			t.Errorf("%s: data = %+v, want low and note %q", code, findings[0].Data, note)
+		}
+	}
+}
+
+// An untrusted expression a fork pull request also reaches stays an
+// outsider's whatever the blocked privileged trigger's gate says: no
+// downgrade.
+func TestMarkGatedFindings_EventBlockedKeepsForkPREntry(t *testing.T) {
+	sit := gatedJob(&ir.Gate{Class: ir.GateEventBlocked, Reason: ir.BlockedNote("GitHub default rule")})
+	js := sit.Jobs["ci/cloud"]
+	js.ForkPR = []EntryFact{{Kind: EntryForkPR, State: "proven", Evidence: "on: pull_request", Subject: "pull_request"}}
+	sit.Jobs["ci/cloud"] = js
+	findings := []opaengine.Finding{entryFinding("ISSUE-207", "ci/cloud", "github.event.pull_request.title")}
+	markGatedFindings(findings, sit)
+	if _, low := findings[0].Data["occurrenceSeverity"]; low {
+		t.Errorf("data = %+v, want no downgrade", findings[0].Data)
+	}
+}
+
+// A finding the policy flagged triggersBlocked (ISSUE-705, or ISSUE-802's
+// upstream case) is priced low with the blocked note, whatever its entry
+// kind and without any gate.
+func TestMarkGatedFindings_TriggersBlockedFlag(t *testing.T) {
+	note := ir.BlockedNote("GitHub default rule")
+	for _, code := range []string{"ISSUE-705", "ISSUE-802"} {
+		f := opaengine.Finding{Code: code, Job: "ci/cloud", Data: map[string]any{
+			"triggersBlocked": true,
+			"blockedEvidence": "GitHub default rule",
+		}}
+		findings := []opaengine.Finding{f}
+		markGatedFindings(findings, gatedJob(nil))
+		if findings[0].Data["occurrenceSeverity"] != string(SeverityLow) || findings[0].Data["gateNote"] != note {
+			t.Errorf("%s: data = %+v, want low and note %q", code, findings[0].Data, note)
+		}
+	}
+}

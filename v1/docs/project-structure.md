@@ -406,7 +406,7 @@ Policies are tested in Rego, never from Go:
 opa and regal are installed with `brew install opa regal`, and the make targets run the ones on
 PATH. CI installs them with `open-policy-agent/setup-opa` and `setup-regal`, pinned by SHA, at the
 versions `v1.yml` sets. Nothing is added to go.mod for them. In CI, opa has the version of the OPA
-library that go.mod requires (v1.21.2 today), so the tests run on the evaluator the CLI embeds.
+library that go.mod requires (v1.23.0 today), so the tests run on the evaluator the CLI embeds.
 Brew installs the latest opa, which can be newer, so CI is the reference. On 2026-11-19 the latest
 releases are opa v1.22.4 and regal v0.43.0.
 

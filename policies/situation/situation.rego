@@ -81,9 +81,10 @@ any_upload(group) if {
 
 # _gate_ranks orders the gate classes ir.ClassifyGates stores on a job
 # (job.gate) from the outsider's side: the lower, the easier to get in.
-# The two strong classes, same_repo and no_outsider (the privileged run
-# never executes the job), share one rank, as in ir's gateStrength.
-_gate_ranks := {"outsider": 0, "unknown": 1, "maintainer_approved": 2, "same_repo": 3, "no_outsider": 3}
+# The strong classes, same_repo, no_outsider (the privileged run never
+# executes the job) and event_blocked (a policy blocks the event), share
+# one rank, as in ir's gateStrength.
+_gate_ranks := {"outsider": 0, "unknown": 1, "maintainer_approved": 2, "same_repo": 3, "no_outsider": 3, "event_blocked": 3}
 
 # merged_gate: the weakest gate among the jobs sharing the name (an
 # outsider let in by one of them is let in), the first in input order on
@@ -1445,10 +1446,14 @@ token_write_state(job) := "proven" if {
 	gitlab_contents_write(job)
 } else := "unknown"
 
+# Action names here compare by lowering the whole `uses:` value, not by
+# lib.actions.canonical_name (which keeps a subpath's case): this module is
+# compiled alone (control/situation.go), so it cannot import data.lib.actions.
+# The two agree as long as the names listed here have no subpath.
 persisted_credentials(job) := "proven" if {
 	input.pipeline.provider == "github"
 	some action in object.get(job, "uses", [])
-	startswith(action.uses, "actions/checkout@")
+	startswith(lower(action.uses), "actions/checkout@")
 	not object.get(object.get(action, "with", {}), "persist-credentials", true) in {false, "false"}
 	count(object.get(job, "scripts", [])) > 0
 } else := "absent"
@@ -1857,7 +1862,7 @@ signs_or_releases(job) := {{"kind": "signs_or_releases", "state": signing_state(
 } | {{"kind": "signs_or_releases", "state": "proven", "evidence": action.uses} |
 	some action in object.get(job, "uses", [])
 	some name in code_signing_actions
-	startswith(action.uses, concat("", [name, "@"]))
+	startswith(lower(action.uses), concat("", [lower(name), "@"]))
 } | {{"kind": "signs_or_releases", "state": "proven", "evidence": short_evidence(l)} |
 	some line in object.get(job, "scripts", [])
 	some l in split(line, "\n")

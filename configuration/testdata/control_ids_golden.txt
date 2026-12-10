@@ -47,6 +47,7 @@ CTRL-504 mergeRequestApprovalRulesMustCoverAllProtectedBranches
 CTRL-506 mergeRequestSettingsMustBeCompliant
 CTRL-507 numberOfProjectMembersMustRespectQuota
 CTRL-510 tagMustBeProtected
+CTRL-511 jobsMustRunOnAuthorizedRunners
 CTRL-601 projectMustHaveSecurityPolicySource
 CTRL-701 actionsMustBePinnedByCommitSha
 CTRL-702 actionsMustNotBeArchived

@@ -824,9 +824,11 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 	if svc := extractGitLabServices(parsed.Services); len(svc) > 0 {
 		job.Services = svc
 	}
-	if tags := extractGitLabTags(parsed.Tags); len(tags) > 0 {
+	if tags := extractGitLabTags(jobTags(parsed, conf)); len(tags) > 0 {
 		job.Tags = tags
 	}
+	job.Keywords = jobKeywords(rawJob)
+	job.RunnerMatrix = runnerMatrix(job.Tags, parsed.Parallel)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}
@@ -1291,6 +1293,32 @@ func jobCache(job GitlabJob, conf *GitlabCIConf) any {
 		return conf.Default.Cache
 	}
 	return conf.Cache
+}
+
+// jobTags is the tags: a job runs with: its own, including an empty list,
+// else the ones under default: unless its inherit: turns them off. Like
+// cache:, GitLab's merged configuration leaves default: where it was
+// written, so without this a runner tag set once for the whole pipeline
+// would be invisible.
+func jobTags(job GitlabJob, conf *GitlabCIConf) any {
+	if job.Tags != nil || !inheritsDefault(job.Inherit, "tags") {
+		return job.Tags
+	}
+	return conf.Default.Tags
+}
+
+// jobKeywords names the keywords of a job's own merged block, sorted. A
+// keyword it inherits from default: is left out: default: reaches every job,
+// so an id_tokens set once there tells nothing about what one job does (the
+// GitHub side reads a job's own permissions block for the same reason).
+func jobKeywords(raw any) []string {
+	own := yamlMap(raw)
+	out := make([]string, 0, len(own))
+	for k := range own {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // inheritsDefault reads a job's inherit: block for one default: keyword:

@@ -8,6 +8,7 @@ type Pipeline struct {
 	MustNotExecuteUnverifiedScripts *MustNotExecuteUnverifiedScripts `json:"must_not_execute_unverified_scripts,omitzero"`
 	MustNotUseDockerInDocker        *MustNotUseDockerInDocker        `json:"must_not_use_docker_in_docker,omitzero"`
 	SecurityJobsMustNotBeWeakened   *SecurityJobsMustNotBeWeakened   `json:"security_jobs_must_not_be_weakened,omitzero"`
+	JobsMustRunOnAuthorizedRunners  *JobsMustRunOnAuthorizedRunners  `json:"jobs_must_run_on_authorized_runners,omitzero"`
 }
 
 type ExternalRefsMustNotCollide struct {
@@ -44,25 +45,49 @@ type SecurityJobsMustNotBeWeakened struct {
 	WhenMustNotBeManual control.Toggle `json:"when_must_not_be_manual"`
 }
 
+type JobsMustRunOnAuthorizedRunners struct {
+	control.Toggle
+
+	AppliesTo RunnerScope `json:"applies_to,omitzero"`
+
+	AuthorizedRunners []AuthorizedRunner `json:"authorized_runners,omitzero"`
+
+	ForbiddenLabels []string `json:"forbidden_labels,omitzero"`
+
+	ForbidGithubOrGitlabHostedRunners bool `json:"forbid_github_or_gitlab_hosted_runners"`
+}
+
+type RunnerScope struct {
+	Capabilities []string `json:"capabilities,omitzero"`
+
+	AllJobs bool `json:"all_jobs,omitzero"`
+}
+
+type AuthorizedRunner struct {
+	Labels []string `json:"labels,omitzero"`
+
+	Group string `json:"group,omitempty"`
+}
+
 func defaultPipeline() Pipeline {
 	return Pipeline{
 		ExternalRefsMustNotCollide: &ExternalRefsMustNotCollide{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotEnableDebugTrace: &MustNotEnableDebugTrace{
-			Toggle:             control.Toggle{Enabled: true},
+			Enabled:            true,
 			ForbiddenVariables: []string{"ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"},
 		},
 		MustNotExecuteUnverifiedScripts: &MustNotExecuteUnverifiedScripts{
-			Toggle:      control.Toggle{Enabled: true},
+			Enabled:     true,
 			TrustedURLs: []string{},
 		},
 		MustNotUseDockerInDocker: &MustNotUseDockerInDocker{
-			Toggle:               control.Toggle{Enabled: true},
+			Enabled:              true,
 			DetectInsecureDaemon: true,
 		},
 		SecurityJobsMustNotBeWeakened: &SecurityJobsMustNotBeWeakened{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 			SecurityJobPatterns: []string{
 				"*codeql*",
 				"*dependency-review*",
@@ -87,5 +112,6 @@ func defaultPipeline() Pipeline {
 			RulesMustNotBeRedefined: control.Toggle{Enabled: true},
 			WhenMustNotBeManual:     control.Toggle{Enabled: true},
 		},
+		JobsMustRunOnAuthorizedRunners: &JobsMustRunOnAuthorizedRunners{},
 	}
 }

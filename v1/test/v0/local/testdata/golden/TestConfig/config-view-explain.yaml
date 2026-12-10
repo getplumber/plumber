@@ -359,6 +359,8 @@ stdout: |2-
         enabled: false
         enabled: false
         enabled: false
+        enabled: false
+        enabled: false
         enabled: true
         enabled: true
         enabled: true
@@ -428,34 +430,86 @@ stdout: |2-
         variables:
         whenMustNotBeManual:
         whenMustNotBeManual:
+      - '* bw get *'
+      - '* op inject *'
+      - '* op item get *'
+      - '* op read *'
+      - '* op run *'
+      - '* summon *'
+      - '*(bw get *'
+      - '*(op item get *'
+      - '*(op read *'
+      - '*(summon *'
       - '*/secret-detection/*'
+      - '*`bw get *'
+      - '*`op item get *'
+      - '*`op read *'
+      - '*`summon *'
+      - '*aws *secretsmanager get-secret-value*'
+      - '*aws *ssm get-parameter*--with-decryption*'
+      - '*az *keyvault secret show*'
       - '*betterleaks*'
       - '*betterleaks/betterleaks*'
+      - '*bws secret get*'
+      - '*conjur variable get*'
+      - '*conjur variable value*'
       - '*detect-secrets*'
       - '*detect_secrets*'
+      - '*doppler run *'
+      - '*doppler secrets download*'
+      - '*doppler secrets get*'
+      - '*gcloud *secrets versions access*'
       - '*ggshield scan*'
       - '*ggshield secret*'
       - '*gitguardian/ggshield*'
       - '*gitleaks*'
       - '*gitleaks/gitleaks*'
+      - '*infisical export*'
+      - '*infisical run *'
+      - '*infisical secrets get*'
+      - '*kubectl *get -* secret[ s/]*-o*'
+      - '*kubectl *get secret[ s/]*-o*'
       - '*trufflehog*'
       - '*trufflesecurity/trufflehog*'
+      - '*vault *kv get*'
+      - '*vault -* read *'
+      - '*vault read *'
       - '*zricethezav/gitleaks*'
+      - 1password/load-secrets-action
       - Jobs/Secret-Detection*
       - Security/Secret-Detection*
+      - aws-actions/aws-secretsmanager-get-secrets
+      - azure/get-keyvault-secrets
       - beta
+      - bitwarden/sm-action
       - branch:*
+      - bw get *
+      - cyberark/conjur-action
+      - dopplerhq/secrets-fetch-action
+      - google-github-actions/get-secretmanager-secrets
+      - hashicorp/vault-action
+      - id-token:write
+      - id_tokens
+      - infisical/secrets-action
       - latest
       - lts
       - lts-*
       - lts/*
       - nightly
+      - op inject *
+      - op item get *
+      - op read *
+      - op run *
       - path:*
       - prefix:*
       - registry.gitlab.com/security-products/secrets*
       - secret_detection
+      - secrets
+      - secrets
+      - secrets.*
       - stable
       - sub-*
+      - summon *
       - system
       actionRefsMustExistUpstream:
       actionsMustBePinnedByCommitSha:
@@ -472,6 +526,17 @@ stdout: |2-
       commands:
       commands:
       commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
+      commands:
       componentMustComeFromAuthorizedSources:
       containerImageMustComeFromAuthorizedSources:
       containerImageMustNotUseForbiddenTags:
@@ -483,8 +548,21 @@ stdout: |2-
       forbiddenVersions:
       functionMustComeFromAuthorizedSources:
       githubActionMustComeFromAuthorizedSources:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_actions:
+      github_expressions:
+      github_permissions:
       gitlab_include_component:
       gitlab_include_template:
+      gitlab_keywords:
+      gitlab_keywords:
       gitlab_report_types:
       images:
       images:
@@ -493,6 +571,8 @@ stdout: |2-
       images:
       includesMustBeUpToDate:
       includesMustNotUseForbiddenVersions:
+      jobsMustRunOnAuthorizedRunners:
+      jobsMustRunOnAuthorizedRunners:
       mergeRequestApprovalRulesMustCoverAllProtectedBranches:
       mergeRequestApprovalRulesMustRequireMinimumApprovals:
       mergeRequestApprovalSettingsMustBeCompliant:
@@ -526,19 +606,35 @@ stdout: |2-
       workflowMustNotWriteUntrustedContentToGitHubEnv:
       workflowsMustBeValid:
       workflowsMustDeclarePermissions:
+    - tool: 1password
+    - tool: aws-secrets-manager
+    - tool: aws-ssm-parameter-store
+    - tool: azure-key-vault
     - tool: betterleaks
+    - tool: bitwarden
+    - tool: conjur
     - tool: detect-secrets
+    - tool: doppler
+    - tool: gcp-secret-manager
     - tool: ggshield
+    - tool: github-secrets
     - tool: gitlab-secret-detection
+    - tool: gitlab-secrets
     - tool: gitleaks
+    - tool: infisical
+    - tool: kubernetes-secrets
+    - tool: oidc
     - tool: trufflehog
+    - tool: vault
     controls:
     controls:
     enabled: false
     lockfile:
     recognizers:
+    recognizers:
     versions:
   - name: secret_detection
+  - name: secrets_access
   capabilities:
   github:
   gitlab:
@@ -557,6 +653,7 @@ stderr: |2-
     github.controls.containerImageMustNotUseForbiddenTags                  base
     github.controls.externalRefsMustNotCollide                             base
     github.controls.githubActionMustComeFromAuthorizedSources              base
+    github.controls.jobsMustRunOnAuthorizedRunners                         base
     github.controls.pipelineMustNotEnableDebugTrace                        base
     github.controls.pipelineMustNotExecuteUnverifiedScripts                base
     github.controls.pipelineMustNotUseDockerInDocker                       base
@@ -583,6 +680,7 @@ stderr: |2-
     gitlab.controls.functionMustComeFromAuthorizedSources                  base
     gitlab.controls.includesMustBeUpToDate                                 base
     gitlab.controls.includesMustNotUseForbiddenVersions                    base
+    gitlab.controls.jobsMustRunOnAuthorizedRunners                         base
     gitlab.controls.mergeRequestApprovalRulesMustCoverAllProtectedBranches base
     gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals   base
     gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant            base

@@ -30,6 +30,7 @@
 package dangerous_triggers
 
 import rego.v1
+import data.lib.actions
 
 import data.lib.location
 
@@ -90,7 +91,7 @@ deny contains finding if {
 	# duplicate finding per trigger on the same line (#235).
 	triggers := sort([t | some t in job.triggers; dangerous_events[t]; not _trusted_trigger(job, t)])
 	count(triggers) > 0
-	finding := {
+	base := {
 		"code":     "ISSUE-802",
 		"severity": "critical",
 		"message":  sprintf("job %q runs under dangerous trigger(s) %s and checks out fork-controlled code — untrusted code executes with the base repo's secrets (CVE-2025-30066 pattern)", [job.name, concat(", ", triggers)]),
@@ -98,13 +99,57 @@ deny contains finding if {
 		"subject":  _untrusted_ref_subject(job),
 		"line":     _untrusted_checkout_line(job),
 	}
+	finding := object.union(base, _upstream_blocked_fields(job, triggers))
 }
+
+# _upstream_blocked_fields: a workflow_run job whose every upstream can only
+# be fed by pull_request_target runs an Actions policy blocks carries
+# triggersBlocked and the first upstream's evidence, which the control layer
+# reads to downgrade the finding. pull_request and workflow_run upstream
+# events are never blocked here: a pull_request upstream still makes the head
+# fork-controlled. _trusted_trigger and the triggers list are not touched.
+_upstream_blocked_fields(job, triggers) := {"triggersBlocked": true, "blockedEvidence": _upstream_evidence(job)} if {
+	triggers == ["workflow_run"]
+	upstreams := object.get(job, "workflowRunWorkflows", [])
+	count(upstreams) > 0
+	every u in upstreams {
+		_upstream_blocked(u)
+	}
+} else := {}
+
+_upstream_blocked(u) if {
+	_upstream_in_scan(u)
+	not _upstream_open(u)
+}
+
+# _upstream_open: some job of upstream u still has an untrusted event that
+# is not a blocked pull_request_target. An upstream with no untrusted event
+# at all (a push-only one) is not open.
+_upstream_open(u) if {
+	some other in input.pipeline.jobs
+	_names_workflow(other, u)
+	some t in object.get(other, "triggers", [])
+	t in _untrusted_upstream_events
+	not _blocked_prt(other, t)
+}
+
+_blocked_prt(other, "pull_request_target") if "pull_request_target" in object.get(other, "blockedTriggers", [])
+
+_upstream_evidence(job) := evs[0] if {
+	evs := [object.get(other, "eventPolicyEvidence", "") |
+		some u in object.get(job, "workflowRunWorkflows", [])
+		some other in input.pipeline.jobs
+		_names_workflow(other, u)
+		"pull_request_target" in object.get(other, "blockedTriggers", [])
+	]
+	count(evs) > 0
+} else := ""
 
 # _untrusted_checkout_line: the line of the checkout step whose ref is the
 # finding's subject (#572), the first one when several check it out.
 _untrusted_checkout_line(job) := location.first({object.get(action, "line", 0) |
 	some action in job.uses
-	startswith(action.uses, "actions/checkout@")
+	actions.matches(action.uses, "actions/checkout")
 	ref := action.with.ref
 	is_string(ref)
 	trim_space(trim_suffix(trim_prefix(ref, "${{"), "}}")) == _untrusted_ref_subject(job)
@@ -160,7 +205,7 @@ _path_names(origin, u) if endswith(origin, concat("", ["/", u]))
 _untrusted_ref_subject(job) := s if {
 	s := min({trim_space(trim_suffix(trim_prefix(ref, "${{"), "}}")) |
 		some action in job.uses
-		startswith(action.uses, "actions/checkout@")
+		actions.matches(action.uses, "actions/checkout")
 		ref := action.with.ref
 		is_string(ref)
 		some p in untrusted_ref_patterns
@@ -172,7 +217,7 @@ _untrusted_ref_subject(job) := s if {
 # its `ref:` to a fork / PR-controlled value.
 _checks_out_untrusted_code(job) if {
 	some action in job.uses
-	startswith(action.uses, "actions/checkout@")
+	actions.matches(action.uses, "actions/checkout")
 	ref := action.with.ref
 	is_string(ref)
 	some p in untrusted_ref_patterns

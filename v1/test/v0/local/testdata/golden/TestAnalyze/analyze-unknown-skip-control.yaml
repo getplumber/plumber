@@ -22,6 +22,7 @@ stderr: |+
     - githubActionMustComeFromAuthorizedSources
     - includesMustBeUpToDate
     - includesMustNotUseForbiddenVersions
+    - jobsMustRunOnAuthorizedRunners
     - mergeRequestApprovalRulesMustCoverAllProtectedBranches
     - mergeRequestApprovalRulesMustRequireMinimumApprovals
     - mergeRequestApprovalSettingsMustBeCompliant

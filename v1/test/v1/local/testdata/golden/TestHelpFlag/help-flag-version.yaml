@@ -7,7 +7,7 @@ stdout: |
     plumber version [flags]
 
   Flags:
-        --json    Display as JSON
-        --short   Display only the version number
-    -h, --help    help for version
+        --json[=true|false]    Display as JSON
+        --short[=true|false]   Display only the version number
+    -h, --help[=true|false]    help for version
 stderr: ""

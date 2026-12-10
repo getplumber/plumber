@@ -147,6 +147,8 @@ stdout: |
         enabled: false
       numberOfProjectMembersMustRespectQuota:
         enabled: false
+      jobsMustRunOnAuthorizedRunners:
+        enabled: false
       projectMustHaveSecurityPolicySource:
         enabled: false
       pipelineMustNotIncludeHardcodedJobs:
@@ -257,6 +259,8 @@ stdout: |
       tagMustBeProtected:
         enabled: true
         requireCreationRestricted: true
+      jobsMustRunOnAuthorizedRunners:
+        enabled: false
       externalRefsMustNotCollide:
         enabled: true
       pipelineMustNotEnableDebugTrace:
@@ -543,4 +547,96 @@ stdout: |
       - Security/Secret-Detection*
       gitlab_include_component:
       - '*/secret-detection/*'
+  - name: secrets_access
+    recognizers:
+    - tool: vault
+      commands:
+      - '*vault *kv get*'
+      - '*vault read *'
+      - '*vault -* read *'
+      github_actions:
+      - hashicorp/vault-action
+    - tool: aws-secrets-manager
+      commands:
+      - '*aws *secretsmanager get-secret-value*'
+      github_actions:
+      - aws-actions/aws-secretsmanager-get-secrets
+    - tool: aws-ssm-parameter-store
+      commands:
+      - '*aws *ssm get-parameter*--with-decryption*'
+    - tool: gcp-secret-manager
+      commands:
+      - '*gcloud *secrets versions access*'
+      github_actions:
+      - google-github-actions/get-secretmanager-secrets
+    - tool: azure-key-vault
+      commands:
+      - '*az *keyvault secret show*'
+      github_actions:
+      - azure/get-keyvault-secrets
+    - tool: 1password
+      commands:
+      - op read *
+      - '* op read *'
+      - '*(op read *'
+      - '*`op read *'
+      - op item get *
+      - '* op item get *'
+      - '*(op item get *'
+      - '*`op item get *'
+      - op inject *
+      - '* op inject *'
+      - op run *
+      - '* op run *'
+      github_actions:
+      - 1password/load-secrets-action
+    - tool: bitwarden
+      commands:
+      - '*bws secret get*'
+      - bw get *
+      - '* bw get *'
+      - '*(bw get *'
+      - '*`bw get *'
+      github_actions:
+      - bitwarden/sm-action
+    - tool: doppler
+      commands:
+      - '*doppler secrets get*'
+      - '*doppler secrets download*'
+      - '*doppler run *'
+      github_actions:
+      - dopplerhq/secrets-fetch-action
+    - tool: infisical
+      commands:
+      - '*infisical secrets get*'
+      - '*infisical export*'
+      - '*infisical run *'
+      github_actions:
+      - infisical/secrets-action
+    - tool: conjur
+      commands:
+      - '*conjur variable get*'
+      - '*conjur variable value*'
+      - summon *
+      - '* summon *'
+      - '*(summon *'
+      - '*`summon *'
+      github_actions:
+      - cyberark/conjur-action
+    - tool: kubernetes-secrets
+      commands:
+      - '*kubectl *get secret[ s/]*-o*'
+      - '*kubectl *get -* secret[ s/]*-o*'
+    - tool: gitlab-secrets
+      gitlab_keywords:
+      - secrets
+    - tool: oidc
+      gitlab_keywords:
+      - id_tokens
+      github_permissions:
+      - id-token:write
+    - tool: github-secrets
+      github_expressions:
+      - secrets
+      - secrets.*
 stderr: ""

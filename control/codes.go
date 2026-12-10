@@ -219,6 +219,10 @@ const (
 	CodeTagUnprotected ErrorCode = "ISSUE-510"
 	// ISSUE-507: The project's member count for a role is outside the configured quota
 	CodeProjectMemberQuota ErrorCode = "ISSUE-507"
+	// ISSUE-511: A job in scope (by default one that reads secrets) asks for a runner that is not authorized
+	CodeRunnerUnauthorized ErrorCode = "ISSUE-511"
+	// ISSUE-512: A job in scope asks for a runner an expression decides, so whether it is authorized is not known before the job runs
+	CodeRunnerUnknowable ErrorCode = "ISSUE-512"
 	// ISSUE-803: Job runs with overly broad permissions (write-all)
 	CodeExcessivePermissions ErrorCode = "ISSUE-803"
 )
@@ -821,7 +825,7 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		Severity:    SeverityCritical,
 		Title:       "Tag pattern not protected",
 		Description: "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
-		Remediation: "Protect all tags with one rule. On GitLab: Settings > Repository > Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings > Rules > Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
+		Remediation: "Protect all tags with one rule. On GitLab: Settings > Repository > Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings > Rulesets > Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
 		DocURL:      docsBaseURL + string(CodeTagUnprotected),
 		ControlName: "tagMustBeProtected",
 		Role:        RoleGate,
@@ -846,6 +850,28 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		DocURL:      docsBaseURL + string(CodeProjectMemberQuota),
 		ControlName: "numberOfProjectMembersMustRespectQuota",
 		// Role: hygiene, not gate: how many people hold a role removes no review protection and opens no path by itself.
+		Role: RoleHygiene,
+	},
+	CodeRunnerUnauthorized: {
+		Code:        CodeRunnerUnauthorized,
+		Severity:    SeverityHigh,
+		Title:       "Job runs on a runner that is not authorized",
+		Description: "A job the rule applies to (by default a job that reads secrets) asks for a runner outside the authorized list: it satisfies no authorized entry, asks for a forbidden label, or can be picked up by a runner GitHub or GitLab.com operates. Its secrets, signing keys and OIDC tokens then reach infrastructure the organization does not control.",
+		Remediation: "Route the job to an authorized runner: on GitLab set its tags:, on GitHub its runs-on: labels or group, to a runner listed under jobsMustRunOnAuthorizedRunners.authorizedRunners in .plumber.yaml, without a forbidden label. If the runner is one of yours, add it to authorizedRunners.",
+		DocURL:      docsBaseURL + string(CodeRunnerUnauthorized),
+		ControlName: "jobsMustRunOnAuthorizedRunners",
+		// Role: hygiene, not entry: a runner outside the authorized list is a trust policy finding, and no untrusted input reaches the job because of it (like ISSUE-101 and ISSUE-414).
+		Role: RoleHygiene,
+	},
+	CodeRunnerUnknowable: {
+		Code:        CodeRunnerUnknowable,
+		Severity:    SeverityHigh,
+		Title:       "Job's runner cannot be known before it runs",
+		Description: "A job the rule applies to asks for a runner through an expression (a $VARIABLE in GitLab tags:, an input or variable in GitHub runs-on:), and whether it is authorized depends on the value the expression takes at run time. A variable is exactly how the runner rule would be bypassed.",
+		Remediation: "Write the job's runner as literal labels (GitLab tags:, GitHub runs-on:), or keep the expression inside a label an authorized entry covers whatever its value (runs-on=${{ github.run_id }} under runs-on=*). A matrix value is expanded and judged per combination.",
+		DocURL:      docsBaseURL + string(CodeRunnerUnknowable),
+		ControlName: "jobsMustRunOnAuthorizedRunners",
+		// Role: hygiene, like ISSUE-511: a runner the YAML does not fix is a trust policy finding, not a way in for untrusted input.
 		Role: RoleHygiene,
 	},
 	CodeSecurityPolicyProjectNotSet: {

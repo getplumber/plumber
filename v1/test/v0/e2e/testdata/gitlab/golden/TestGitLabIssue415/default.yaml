@@ -163,8 +163,6 @@ report: |
           },
           "job": "build",
           "link": "registry.example.com/other-group/greet:1.0",
-          "occurrenceSeverity": "high",
-          "pinnedBySha": false,
           "role": "Hygiene: on no attack path",
           "severity": "high",
           "status": "unauthorized",

@@ -30,7 +30,7 @@ type ImageMustComeFromAuthorizedSources struct {
 func defaultContainer() Container {
 	return Container{
 		ImageMustNotUseForbiddenTags: &ImageMustNotUseForbiddenTags{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 			Tags: []string{
 				"latest",
 				"dev",
@@ -42,7 +42,7 @@ func defaultContainer() Container {
 			MustBePinnedByDigest: true,
 		},
 		ImageMustComeFromAuthorizedSources: &ImageMustComeFromAuthorizedSources{
-			Toggle:                 control.Toggle{Enabled: true},
+			Enabled:                true,
 			IncludePlumberDefaults: true,
 			TrustedURLs: []string{
 				"docker.io/library/*",

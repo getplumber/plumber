@@ -34,7 +34,7 @@ type TagMustBeProtected struct {
 func defaultProtection() Protection {
 	return Protection{
 		BranchMustBeProtected: &BranchMustBeProtected{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 			NamePatterns: []string{
 				"main",
 				"master",
@@ -47,7 +47,7 @@ func defaultProtection() Protection {
 			MinPushAccessLevel:     40,
 		},
 		TagMustBeProtected: &TagMustBeProtected{
-			Toggle:                    control.Toggle{Enabled: true},
+			Enabled:                   true,
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,
 		},

@@ -956,6 +956,109 @@ stdout: |
         }
       },
       {
+        "id": "CTRL-511",
+        "name": "jobsMustRunOnAuthorizedRunners",
+        "displayName": "Jobs must run on authorized runners",
+        "category": "Access and Authorization",
+        "providers": [
+          "gitlab",
+          "github"
+        ],
+        "description": "Verifies that the jobs in scope (by default the jobs that read secrets) ask for an authorized runner: GitLab tags, GitHub runs-on labels or runner group, never a forbidden label or a runner GitHub or GitLab.com operates.",
+        "requiresConfig": true,
+        "configSchema": {
+          "control": "jobsMustRunOnAuthorizedRunners",
+          "fields": [
+            {
+              "name": "enabled",
+              "type": "bool",
+              "optional": true,
+              "nullable": true,
+              "toggle": true,
+              "description": "Turns the control on; when false or absent the control is skipped."
+            },
+            {
+              "name": "appliesTo",
+              "type": "object",
+              "optional": true,
+              "nullable": true,
+              "description": "Which jobs the rule applies to. Unset: the jobs with the secrets_access capability.",
+              "fields": [
+                {
+                  "name": "capabilities",
+                  "type": "array",
+                  "optional": true,
+                  "description": "The rule applies to the jobs carrying any of these capabilities. A name the effective capability list does not declare makes the control not evaluable.",
+                  "elem": {
+                    "type": "string",
+                    "optional": false
+                  }
+                },
+                {
+                  "name": "allJobs",
+                  "type": "bool",
+                  "optional": true,
+                  "description": "The rule applies to every job instead. Exclusive with capabilities."
+                }
+              ]
+            },
+            {
+              "name": "authorizedRunners",
+              "type": "array",
+              "optional": true,
+              "description": "The runners a job may ask for; a job passes when it satisfies at least one entry.",
+              "elem": {
+                "type": "object",
+                "optional": false,
+                "fields": [
+                  {
+                    "name": "labels",
+                    "type": "array",
+                    "optional": true,
+                    "description": "Globs; the entry is satisfied when every one matches a label the job asks for (GitLab tags, GitHub runs-on labels). `$`, `{` and `}` are literal, so runs-on=${{ github.run_id }} can be required as written.",
+                    "elem": {
+                      "type": "string",
+                      "optional": false
+                    }
+                  },
+                  {
+                    "name": "group",
+                    "type": "string",
+                    "optional": true,
+                    "description": "Glob on the GitHub runner group (runs-on: {group: ...}); never satisfied on GitLab."
+                  }
+                ]
+              }
+            },
+            {
+              "name": "forbiddenLabels",
+              "type": "array",
+              "optional": true,
+              "description": "Globs; a job asking for a matching label fails, even when an authorized entry passes it.",
+              "elem": {
+                "type": "string",
+                "optional": false
+              }
+            },
+            {
+              "name": "forbidGithubOrGitlabHostedRunners",
+              "type": "bool",
+              "optional": true,
+              "description": "Fails a job a runner operated by GitHub or GitLab.com could pick up: every label it asks for is theirs (ubuntu-*, windows-*, macos-*, saas-*), or it names no tag on gitlab.com. Self-hosted runners are not concerned."
+            }
+          ]
+        },
+        "issueCodes": [
+          "ISSUE-511",
+          "ISSUE-512"
+        ],
+        "issueCodeRoles": {
+          "ISSUE-511": "hygiene",
+          "ISSUE-512": "hygiene"
+        },
+        "issueCodeEntryKinds": {}
+      },
+      {
         "id": "CTRL-504",
         "name": "mergeRequestApprovalRulesMustCoverAllProtectedBranches",
         "displayName": "MR approval rules must cover all protected branches",
@@ -3291,9 +3394,27 @@ stdout: |
         "severity": "critical",
         "title": "Tag pattern not protected",
         "description": "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
-        "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rules \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
+        "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rulesets \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
         "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-510",
         "controlName": "tagMustBeProtected"
+      },
+      {
+        "code": "ISSUE-511",
+        "severity": "high",
+        "title": "Job runs on a runner that is not authorized",
+        "description": "A job the rule applies to (by default a job that reads secrets) asks for a runner outside the authorized list: it satisfies no authorized entry, asks for a forbidden label, or can be picked up by a runner GitHub or GitLab.com operates. Its secrets, signing keys and OIDC tokens then reach infrastructure the organization does not control.",
+        "remediation": "Route the job to an authorized runner: on GitLab set its tags:, on GitHub its runs-on: labels or group, to a runner listed under jobsMustRunOnAuthorizedRunners.authorizedRunners in .plumber.yaml, without a forbidden label. If the runner is one of yours, add it to authorizedRunners.",
+        "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-511",
+        "controlName": "jobsMustRunOnAuthorizedRunners"
+      },
+      {
+        "code": "ISSUE-512",
+        "severity": "high",
+        "title": "Job's runner cannot be known before it runs",
+        "description": "A job the rule applies to asks for a runner through an expression (a $VARIABLE in GitLab tags:, an input or variable in GitHub runs-on:), and whether it is authorized depends on the value the expression takes at run time. A variable is exactly how the runner rule would be bypassed.",
+        "remediation": "Write the job's runner as literal labels (GitLab tags:, GitHub runs-on:), or keep the expression inside a label an authorized entry covers whatever its value (runs-on=${{ github.run_id }} under runs-on=*). A matrix value is expanded and judged per combination.",
+        "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-512",
+        "controlName": "jobsMustRunOnAuthorizedRunners"
       },
       {
         "code": "ISSUE-601",

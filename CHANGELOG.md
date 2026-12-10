@@ -1,3 +1,68 @@
+## [0.7.36](https://github.com/getplumber/plumber/compare/v0.7.35...v0.7.36) (2026-12-10)
+
+
+### 🔧 Chores
+
+* **deps:** bump the go-dependencies group across 1 directory with 11 updates ([#684](https://github.com/getplumber/plumber/issues/684)) ([455e1f9](https://github.com/getplumber/plumber/commit/455e1f9a600417e555f50ae82469be97903e165b))
+
+## [0.7.35](https://github.com/getplumber/plumber/compare/v0.7.34...v0.7.35) (2026-12-10)
+
+
+### ✨ Features
+
+* **output:** add JUnit XML output for GitLab test reports ([#661](https://github.com/getplumber/plumber/issues/661)) ([b0cc7c6](https://github.com/getplumber/plumber/commit/b0cc7c69470b1df869543c8dd14dd4c8f728f25e)), closes [#127](https://github.com/getplumber/plumber/issues/127)
+
+## [0.7.34](https://github.com/getplumber/plumber/compare/v0.7.33...v0.7.34) (2026-12-10)
+
+
+### ✨ Features
+
+* **capability:** provider recognizer fields, secrets_access built-in and runner labels as written ([#687](https://github.com/getplumber/plumber/issues/687)) ([28ca1b5](https://github.com/getplumber/plumber/commit/28ca1b50e1f9bc846fbb46a6c46536a0e38cc34c)), closes [#680](https://github.com/getplumber/plumber/issues/680) [#688](https://github.com/getplumber/plumber/issues/688) [#680](https://github.com/getplumber/plumber/issues/680) [#680](https://github.com/getplumber/plumber/issues/680)
+
+
+### 👷 CI/CD
+
+* check mise against GitHub and fail when Scorecard rejects results ([#704](https://github.com/getplumber/plumber/issues/704)) ([154e92b](https://github.com/getplumber/plumber/commit/154e92bc585189168660bb299facca7ccd189c6b))
+
+## [0.7.33](https://github.com/getplumber/plumber/compare/v0.7.32...v0.7.33) (2026-12-10)
+
+
+### 🔧 Chores
+
+* **ci:** bump the github-actions group across 1 directory with 9 updates ([#693](https://github.com/getplumber/plumber/issues/693)) ([fbf26cf](https://github.com/getplumber/plumber/commit/fbf26cf2058ee300ecdfd51a29ffea917088bea9))
+
+## [0.7.32](https://github.com/getplumber/plumber/compare/v0.7.31...v0.7.32) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **policies:** match GitHub action owner/repo case-insensitively ([#635](https://github.com/getplumber/plumber/issues/635)) ([49c6800](https://github.com/getplumber/plumber/commit/49c6800f23c53d7473398dbd3675fbd747f37d0b))
+
+## [0.7.31](https://github.com/getplumber/plumber/compare/v0.7.30...v0.7.31) (2026-12-09)
+
+
+### ✨ Features
+
+* **github:** lower pull_request_target findings when an Actions policy blocks the trigger ([#683](https://github.com/getplumber/plumber/issues/683)) ([8e7da00](https://github.com/getplumber/plumber/commit/8e7da003e5b903ab2035ef473378f6c1b96c2488)), closes [#558](https://github.com/getplumber/plumber/issues/558)
+
+
+### 🐛 Bug Fixes
+
+* **control:** a finding from an unauthorized source stays High however its reference is pinned ([#650](https://github.com/getplumber/plumber/issues/650)) ([461d4b5](https://github.com/getplumber/plumber/commit/461d4b56afc442f775d3144b914b0764171f55f0)), closes [#627](https://github.com/getplumber/plumber/issues/627)
+* **control:** point the ISSUE-510 GitHub remediation to Settings > Rulesets ([#690](https://github.com/getplumber/plumber/issues/690)) ([ffec7a0](https://github.com/getplumber/plumber/commit/ffec7a0e12e9b4a17e01ff1e79552edaf1583f6f)), closes [#689](https://github.com/getplumber/plumber/issues/689)
+
+## [0.7.30](https://github.com/getplumber/plumber/compare/v0.7.29...v0.7.30) (2026-12-09)
+
+
+### 🐛 Bug Fixes
+
+* **analysis:** keep 64-char SHA-256 commit IDs in headCommitSha ([#691](https://github.com/getplumber/plumber/issues/691)) ([f5c5d7e](https://github.com/getplumber/plumber/commit/f5c5d7ed9f242214bca658db79ec9c06c59591a0)), closes [#672](https://github.com/getplumber/plumber/issues/672)
+
+
+### 📚 Documentation
+
+* **readme:** add bat, Espressif, PlantUML and codecentric to the adopters row ([#696](https://github.com/getplumber/plumber/issues/696)) ([1f2994f](https://github.com/getplumber/plumber/commit/1f2994f8fac406e102eb1ed6183a3dd4d4aedae8)), closes [sharkdp/bat#3882](https://github.com/sharkdp/bat/issues/3882) [espressif/arduino-esp32#13115](https://github.com/espressif/arduino-esp32/issues/13115) [plantuml/plantuml#3057](https://github.com/plantuml/plantuml/issues/3057) [codecentric/spring-boot-admin#5945](https://github.com/codecentric/spring-boot-admin/issues/5945)
+
 ## [0.7.29](https://github.com/getplumber/plumber/compare/v0.7.28...v0.7.29) (2026-12-07)
 
 

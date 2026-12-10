@@ -61,33 +61,33 @@ type MustBeValid struct {
 func defaultWorkflow() Workflow {
 	return Workflow{
 		MustNotInjectUserInputInScripts: &MustNotInjectUserInputInScripts{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotWriteUntrustedContentToGitHubEnv: &MustNotWriteUntrustedContentToGitHubEnv{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotUseDangerousTriggers: &MustNotUseDangerousTriggers{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		PullRequestTargetMustNotCheckoutHead: &PullRequestTargetMustNotCheckoutHead{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		UntrustedTriggersMustNotWriteCache: &UntrustedTriggersMustNotWriteCache{
-			Toggle:          control.Toggle{Enabled: true},
+			Enabled:         true,
 			ExemptWorkflows: []string{},
 			ExemptJobs:      []string{},
 		},
 		MustDeclarePermissions: &MustDeclarePermissions{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotGrantPermissionsWriteAll: &MustNotGrantPermissionsWriteAll{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustIncludeRequiredActions: &MustIncludeRequiredActions{
 			RequiredGroups: [][]string{},
 		},
 		MustBeValid: &MustBeValid{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 	}
 }

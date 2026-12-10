@@ -100,7 +100,7 @@ func reflectControlSchemas() map[string]ControlConfigSchema {
 			continue
 		}
 		t := f.Type
-		for t.Kind() == reflect.Ptr {
+		for t.Kind() == reflect.Pointer {
 			t = t.Elem()
 		}
 		if t.Kind() != reflect.Struct {
@@ -121,7 +121,7 @@ func structFields(t reflect.Type) []SchemaField {
 		}
 		sf := typeToField(f.Type)
 		sf.Name = name
-		if f.Type.Kind() == reflect.Ptr {
+		if f.Type.Kind() == reflect.Pointer {
 			sf.Optional = true
 			sf.Nullable = true
 		} else if yamlOmitempty(f) {
@@ -140,7 +140,7 @@ func structFields(t reflect.Type) []SchemaField {
 }
 
 func typeToField(t reflect.Type) SchemaField {
-	for t.Kind() == reflect.Ptr {
+	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
 	switch t.Kind() {
@@ -245,7 +245,7 @@ func structPointerField(v reflect.Value, name string) reflect.Value {
 			continue
 		}
 		fv := v.Field(i)
-		if fv.Kind() != reflect.Ptr || fv.Type().Elem().Kind() != reflect.Struct {
+		if fv.Kind() != reflect.Pointer || fv.Type().Elem().Kind() != reflect.Struct {
 			return reflect.Value{}
 		}
 		return fv
@@ -272,7 +272,7 @@ func substantiveFieldsAreZero(v reflect.Value) bool {
 		}
 		fv := v.Field(i)
 		switch {
-		case fv.Kind() == reflect.Ptr && fv.Type().Elem().Kind() == reflect.Struct:
+		case fv.Kind() == reflect.Pointer && fv.Type().Elem().Kind() == reflect.Struct:
 			if !fv.IsNil() && !substantiveFieldsAreZero(fv.Elem()) {
 				return false
 			}

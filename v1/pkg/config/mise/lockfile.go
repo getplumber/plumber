@@ -18,7 +18,7 @@ type Lockfile struct {
 
 func defaultLockfile() Lockfile {
 	return Lockfile{
-		Toggle:           control.Toggle{Enabled: true},
+		Enabled:          true,
 		RequireChecksums: true,
 	}
 }

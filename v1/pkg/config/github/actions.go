@@ -50,11 +50,11 @@ type MustNotExecuteMutableRemoteCode struct {
 func defaultActions() Actions {
 	return Actions{
 		MustBePinnedByCommitSHA: &MustBePinnedByCommitSHA{
-			Toggle:        control.Toggle{Enabled: true},
+			Enabled:       true,
 			TrustedOwners: []string{"actions", "github", "dependabot"},
 		},
 		MustComeFromAuthorizedSources: &MustComeFromAuthorizedSources{
-			Toggle:                     control.Toggle{Enabled: true},
+			Enabled:                    true,
 			TrustGitHubOfficialActions: true,
 			TrustSameOrgActions:        true,
 			IncludePlumberDefaults:     true,
@@ -207,16 +207,16 @@ func defaultActions() Actions {
 			},
 		},
 		MustNotBeArchived: &MustNotBeArchived{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		RefsMustExistUpstream: &RefsMustExistUpstream{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotCarryKnownCVEs: &MustNotCarryKnownCVEs{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotExecuteMutableRemoteCode: &MustNotExecuteMutableRemoteCode{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 	}
 }
