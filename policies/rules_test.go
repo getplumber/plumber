@@ -422,7 +422,9 @@ func TestIssue206_TemplateInjection(t *testing.T) {
 				"violation_boolean_operand/deep_nesting",
 				"violation_boolean_operand/group_operand",
 				"violation_boolean_operand/index_field",
+				"violation_boolean_operand/index_expression",
 				"violation_boolean_operand/index_last_field",
+				"violation_boolean_operand/index_number",
 				"violation_boolean_operand/paren_field",
 				"violation_boolean_operand/operand_or_false",
 				"violation_boolean_operand/or_operand",
@@ -5121,6 +5123,8 @@ func TestIssue209_GitHubEnvInjection(t *testing.T) {
 		{"violation_boolean_operand_env_bound.yml", []string{"violation_boolean_operand_env_bound/heredoc", "violation_boolean_operand_env_bound/redirect"}},
 		// An index holding a literal reads the field it names.
 		{"violation_index_to_env.yml", []string{"violation_index_to_env/bad"}},
+		// A number as an index keeps the field after it.
+		{"violation_index_number_to_env.yml", []string{"violation_index_number_to_env/bad"}},
 		// Clean — each MUST stay silent (true-negative / false-positive guards).
 		{"clean_env_binding.yml", nil},          // env-bound title (single-line) to $GITHUB_ENV
 		{"clean_env_bound_ref_to_env.yml", nil}, // env-bound ref (single-line) to $GITHUB_ENV

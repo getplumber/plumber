@@ -1,12 +1,14 @@
 # && and || expand to one of their operands, so the commit message itself
 # reaches the script when it is an operand, even next to a comparison
-# (#624). Each of these ran the payload on GitHub:
+# (#624). The five ungrouped && / || jobs ran the payload on GitHub:
 # getplumber-examples/github-actions-miscellaneous-knowledge, branch
 # test/2026-11-20-boolean-expressions, run 44718136654. A call other than
 # contains(), startsWith() or endsWith() can expand to its argument, a
-# group expands to its content, and an index reads the field it names. An
-# expression nested deeper than the reduction reads is kept whole.
-# Expected hits: 11, one per job.
+# group expands to its content, and an index reads the field it names. A
+# number or an expression as an index picks an item and keeps the field
+# after it. An expression nested deeper than the reduction reads is kept
+# whole.
+# Expected hits: 13, one per job.
 name: operand
 on: push
 jobs:
@@ -54,3 +56,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: ": ${{ github.event.head_commit['message'] }}"
+  index_number:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ': ${{ github.event.commits[0].message }}'
+  index_expression:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ': ${{ github.event.commits[github.event.number].message }}'
