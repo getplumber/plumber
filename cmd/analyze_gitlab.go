@@ -58,6 +58,7 @@ var (
 	pbomCycloneDXFile string
 	sarifFile         string
 	glsastFile        string
+	junitFile         string
 	csvFile           string
 	ocsfFile          string
 	mrComment         bool
@@ -151,6 +152,7 @@ Optional flags:
   --branch           Branch to analyze (defaults to project's default branch)
   --print            Print the human-readable report and, on a terminal, the progress bar (default: true). Log verbosity is controlled by --verbose, file outputs by --output/--sarif/...
   --output           Write JSON results to file (optional)
+  --junit            Write a JUnit XML report to file (for GitLab MR test summary widgets)
   --pbom             Write PBOM (Pipeline Bill of Materials) to file (optional)
   --pbom-cyclonedx   Write PBOM in CycloneDX format for integration with security tools
   --mr-comment       Post/update a Plumber comment on the merge request (requires api scope, merge request pipeline only)
@@ -165,8 +167,9 @@ Optional flags:
   --no-controls      Run no control at all: collect the pipeline, write the requested inventory
                      artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, exit 0.
                      Every control reports as skipped, never passed. --sarif / --glsast are NOT
-                     written (an empty security report clears existing alerts). Overrides the
-                     controls enabled in .plumber.yaml; cannot be combined with --controls /
+                     written (an empty security report clears existing alerts); --junit is
+                     written with every control marked skipped. Overrides the controls enabled
+                     in .plumber.yaml; cannot be combined with --controls /
                      --skip-controls
   --fail-warnings    Treat configuration warnings as errors (exit 2)
   --ci-config-path   Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml)
@@ -235,10 +238,13 @@ func init() {
 	analyzeCmd.Flags().StringVar(&defaultBranch, "branch", "", "Branch to analyze (defaults to project's default branch)")
 	analyzeCmd.Flags().BoolVar(&printOutput, "print", true, "Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected")
 	analyzeCmd.Flags().StringVarP(&outputFile, "output", "o", "", "Write JSON results to file")
+	analyzeCmd.Flags().StringVar(&debugFile, "debug", "", "Write a markdown report of every GitHub request and the rate limit to file (bare --debug: "+defaultDebugFile+")")
+	analyzeCmd.Flags().Lookup("debug").NoOptDefVal = defaultDebugFile
 	analyzeCmd.Flags().StringVar(&pbomFile, "pbom", "", "Write PBOM (Pipeline Bill of Materials) to file")
 	analyzeCmd.Flags().StringVar(&pbomCycloneDXFile, "pbom-cyclonedx", "", "Write PBOM in CycloneDX format (for security tool integration)")
 	analyzeCmd.Flags().StringVar(&sarifFile, "sarif", "", "Write SARIF 2.1.0 results to file (for GitHub Code Scanning / GitLab Security Dashboard)")
 	analyzeCmd.Flags().StringVar(&glsastFile, "glsast", "", "Write a GitLab SAST report (gl-sast-report.json) to file (for the GitLab Security Dashboard / MR widget)")
+	analyzeCmd.Flags().StringVar(&junitFile, "junit", "", "Write a JUnit XML report to file (for GitLab MR test summary widgets)")
 	analyzeCmd.Flags().StringVar(&csvFile, "csv", "", "Write CSV results to file")
 	analyzeCmd.Flags().StringVar(&ocsfFile, "ocsf", "", "Write OCSF Compliance Finding results (JSON array) to file (for OCSF-consuming tools and GRC platforms)")
 	analyzeCmd.Flags().BoolVar(&mrComment, "mr-comment", false, "Post/update a compliance comment on the merge request (requires api scope token; only works in merge request pipelines)")
@@ -644,6 +650,7 @@ var envKeys = map[string]string{
 	"pbom-cyclonedx":      "PLUMBER_ANALYZE_PBOM_CYCLONEDX",
 	"sarif":               "PLUMBER_ANALYZE_SARIF",
 	"glsast":              "PLUMBER_ANALYZE_GLSAST",
+	"junit":               "PLUMBER_ANALYZE_JUNIT",
 	"csv":                 "PLUMBER_ANALYZE_CSV",
 	"ocsf":                "PLUMBER_ANALYZE_OCSF",
 	"mr-comment":          "PLUMBER_ANALYZE_MR_COMMENT",
@@ -660,6 +667,7 @@ var envKeys = map[string]string{
 	"fail-warnings":       "PLUMBER_ANALYZE_FAIL_WARNINGS",
 	"ci-config-path":      "PLUMBER_ANALYZE_CI_CONFIG_PATH",
 	"verbose":             "PLUMBER_ANALYZE_VERBOSE",
+	"debug":               "PLUMBER_ANALYZE_DEBUG",
 	"score-profile":       "PLUMBER_ANALYZE_SCORE_PROFILE",
 }
 
@@ -790,12 +798,14 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 		func() error { return envStringFallback(cmd, "branch", envKeys["branch"], &defaultBranch) },
 		func() error { return envStringFallback(cmd, "config", envKeys["config"], &configFile) },
 		func() error { return envStringFallback(cmd, "output", envKeys["output"], &outputFile) },
+		func() error { return resolveDebugFile(cmd) },
 		func() error { return envStringFallback(cmd, "pbom", envKeys["pbom"], &pbomFile) },
 		func() error {
 			return envStringFallback(cmd, "pbom-cyclonedx", envKeys["pbom-cyclonedx"], &pbomCycloneDXFile)
 		},
 		func() error { return envStringFallback(cmd, "sarif", envKeys["sarif"], &sarifFile) },
 		func() error { return envStringFallback(cmd, "glsast", envKeys["glsast"], &glsastFile) },
+		func() error { return envStringFallback(cmd, "junit", envKeys["junit"], &junitFile) },
 		func() error { return envStringFallback(cmd, "csv", envKeys["csv"], &csvFile) },
 		func() error { return envStringFallback(cmd, "ocsf", envKeys["ocsf"], &ocsfFile) },
 		func() error {
@@ -877,6 +887,9 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 
 	if providerName == "github" {
 		return dispatchGitHub(flags, remoteInfo, controlsFilterList, skipControlsList)
+	}
+	if debugFile != "" {
+		logrus.Warn("--debug reports GitHub requests only; no report is written for a GitLab analyze")
 	}
 
 	remote, err := resolveGitLabTarget(flags, remoteInfo)
@@ -1900,6 +1913,7 @@ func findingsToItems(findings []opaengine.Finding, paths []control.AttackPath, v
 			Inert:       inertReasonFor(sit, f.Job),
 		}
 		item.GateNote, _ = f.Data["gateNote"].(string)
+		item.EventPolicyNote, _ = f.Data["eventPolicyNote"].(string)
 		if v4 {
 			item.ContextualSeverity = string(control.ContextualSeverity(f, paths, defaultBranch))
 			item.Role = control.FindingLine(f, paths)

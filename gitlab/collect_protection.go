@@ -86,6 +86,14 @@ type GitlabProtectionAnalysisData struct {
 	MRApprovalRulesKnown bool                   `json:"mrApprovalRulesKnown"`
 	MRApprovalSettings   *glab.ProjectApprovals `json:"mrApprovalSettings"`
 	MRSettings           *glab.Project          `json:"mrSettings"`
+	// PipelinesMustSucceedKnown and AllThreadsMustBeResolvedKnown say whether
+	// the platform snapshot carried each of the two merge gates of 2026-12-02.
+	// A gate that is not known holds an unread false in MRSettings: it is left
+	// out of the comparison, and a policy that expects it can never pass on
+	// it (see control.markMergeGatesGap). Each gate is tracked on its own.
+	// Always true on a live collection.
+	PipelinesMustSucceedKnown     bool `json:"pipelinesMustSucceedKnown"`
+	AllThreadsMustBeResolvedKnown bool `json:"allThreadsMustBeResolvedKnown"`
 }
 
 // Run fetches all GitLab protection data needed by the controls
@@ -167,6 +175,8 @@ func (dc *GitlabProtectionDataCollection) Run(
 		return nil, metrics, err
 	}
 	returnedData.MRSettings = projectSettings
+	returnedData.PipelinesMustSucceedKnown = true
+	returnedData.AllThreadsMustBeResolvedKnown = true
 
 	// The project's member list used to be collected here. Nothing read it:
 	// no control, no IR field, no report. It cost one privileged request

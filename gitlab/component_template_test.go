@@ -67,6 +67,66 @@ func keysOf(m map[string]any) []string {
 	return out
 }
 
+// componentTemplateDocs decodes both YAML documents of templates/plumber.yml:
+// the component spec and the job definition.
+func componentTemplateDocs(t *testing.T) (spec, job map[string]any) {
+	t.Helper()
+	raw, err := os.ReadFile("../templates/plumber.yml")
+	if err != nil {
+		t.Fatalf("read the component template: %v", err)
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(raw))
+	if err := dec.Decode(&spec); err != nil {
+		t.Fatalf("decode the spec document: %v", err)
+	}
+	if err := dec.Decode(&job); err != nil {
+		t.Fatalf("decode the job document: %v", err)
+	}
+	return spec, job
+}
+
+// The JUnit report is wired end to end: a spec input feeds the env var the
+// CLI reads, the file is uploaded as an artifact, and it is registered as a
+// junit report so GitLab renders the MR "Test summary" widget without the
+// adopter writing their own job.
+func TestComponentTemplate_JUnitInputWiring(t *testing.T) {
+	spec, job := componentTemplateDocs(t)
+
+	inputs, ok := spec["spec"].(map[string]any)["inputs"].(map[string]any)
+	if !ok {
+		t.Fatalf("component spec has no inputs map: %v", spec["spec"])
+	}
+	if _, ok := inputs["junit_file"]; !ok {
+		t.Error("component spec has no junit_file input")
+	}
+
+	plumber, ok := job["plumber"].(map[string]any)
+	if !ok {
+		t.Fatalf("job document has no plumber job: %v", job)
+	}
+	variables, _ := plumber["variables"].(map[string]any)
+	if got := variables["PLUMBER_ANALYZE_JUNIT"]; got != "$[[ inputs.junit_file ]]" {
+		t.Errorf("PLUMBER_ANALYZE_JUNIT = %v, want the junit_file input", got)
+	}
+
+	artifacts, _ := plumber["artifacts"].(map[string]any)
+	paths, _ := artifacts["paths"].([]any)
+	foundPath := false
+	for _, p := range paths {
+		if p == "$[[ inputs.junit_file ]]" {
+			foundPath = true
+		}
+	}
+	if !foundPath {
+		t.Errorf("junit_file is not in artifacts.paths: %v", paths)
+	}
+	reports, _ := artifacts["reports"].(map[string]any)
+	junit, _ := reports["junit"].([]any)
+	if len(junit) != 1 || junit[0] != "$[[ inputs.junit_file ]]" {
+		t.Errorf("artifacts.reports.junit = %v, want the junit_file input", junit)
+	}
+}
+
 // Issue #476: the component job used to run only on MR pipelines, the default branch and tags,
 // so a project adopting Plumber through an onboarding MR (branch `plumber/onboard-<id>`) never saw
 // the job run on that branch's pipeline. The job now also runs on a branch pipeline whose commit

@@ -28,11 +28,14 @@ var gitLabShapedControls = []string{
 // The sets below are snapshots taken on v0.7.14 before the change: what
 // GitHubControls renders, what reaches users on each provider (applicable
 // and not benched). The metadata fix must leave all three untouched.
+// tagMustBeProtected (#398) was added to both providers since.
 var wantGitHubControlsOrder = []string{
 	"containerImageMustNotUseForbiddenTags",
 	"actionsMustBePinnedByCommitSha",
 	"githubActionMustComeFromAuthorizedSources",
 	"branchMustBeProtected",
+	"jobsMustRunOnAuthorizedRunners",
+	"tagMustBeProtected",
 	"securityJobsMustNotBeWeakened",
 	"pipelineMustNotUseDockerInDocker",
 	"pipelineMustNotExecuteUnverifiedScripts",
@@ -67,10 +70,13 @@ var wantLiveGitLab = []string{
 	"functionMustComeFromAuthorizedSources",
 	"includesMustBeUpToDate",
 	"includesMustNotUseForbiddenVersions",
+	"jobsMustRunOnAuthorizedRunners",
 	"mergeRequestApprovalRulesMustCoverAllProtectedBranches",
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 	"mergeRequestApprovalSettingsMustBeCompliant",
 	"mergeRequestSettingsMustBeCompliant",
+	"mise-en-place",
+	"numberOfProjectMembersMustRespectQuota",
 	"pipelineMustIncludeComponent",
 	"pipelineMustIncludeTemplate",
 	"pipelineMustNotEnableDebugTrace",
@@ -81,6 +87,7 @@ var wantLiveGitLab = []string{
 	"pipelineMustNotUseUnsafeVariableExpansion",
 	"projectMustHaveSecurityPolicySource",
 	"securityJobsMustNotBeWeakened",
+	"tagMustBeProtected",
 }
 
 func liveControls(provider string) []string {
@@ -121,7 +128,10 @@ func TestGitLabShapedControls_ControlSetsUnchanged(t *testing.T) {
 		t.Errorf("GitHubControls changed:\n got %v\nwant %v", gotOrder, wantGitHubControlsOrder)
 	}
 
+	// Live on GitHub: GitHubControls plus the provider-independent controls
+	// (PackageManagerControls), which RunControls adds to every run.
 	wantLiveGitHub := append([]string(nil), wantGitHubControlsOrder...)
+	wantLiveGitHub = append(wantLiveGitHub, "mise-en-place")
 	sort.Strings(wantLiveGitHub)
 	if got := liveControls(configuration.ProviderGitHub); !reflect.DeepEqual(got, wantLiveGitHub) {
 		t.Errorf("controls reaching GitHub users changed:\n got %v\nwant %v", got, wantLiveGitHub)

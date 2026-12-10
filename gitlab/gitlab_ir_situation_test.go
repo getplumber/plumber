@@ -135,7 +135,7 @@ func pipelineFromYAML(t *testing.T, yamlStr string) *ir.NormalizedPipeline {
 		MergedConf: &conf,
 	}
 
-	return ToNormalizedPipeline("group/project", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil)
+	return ToNormalizedPipeline("group/project", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil, nil)
 }
 
 func TestEnrichFromMergedConfSituationFields(t *testing.T) {

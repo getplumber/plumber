@@ -114,7 +114,38 @@ var gitLabMessageStyleKeys = map[string][]string{
 	"ISSUE-504": {},
 	"ISSUE-505": {"branchName"},
 	"ISSUE-506": {},
+	// Tag pattern not protected: the pattern.
+	"ISSUE-510": {"tagPattern"},
+	// Project member quota: the sentence names the count and the bound in
+	// prose, no technical token to quote.
+	"ISSUE-507": {},
+	// Unauthorized or unknowable runner: the job (each label is quoted in the
+	// runner phrase; the runner key itself is an identity string).
+	"ISSUE-511": {"job"},
+	"ISSUE-512": {"job"},
 	"ISSUE-601": {},
+	// mise (10xx): the config or lockfile, the tool and the platform.
+	"ISSUE-1001": {"file", "lockfile"},
+	"ISSUE-1002": {"file"},
+	"ISSUE-1003": {"file", "package", "lockfile"},
+	"ISSUE-1004": {"file", "package", "platform"},
+	"ISSUE-1005": {"file", "package", "platform", "provenance"},
+	"ISSUE-1006": {"file", "package", "platform"},
+	"ISSUE-1007": {"file", "package", "platform"},
+	"ISSUE-1008": {"file"},
+	"ISSUE-1009": {"file", "package"},
+	// No mise config: a repository-wide singleton.
+	"ISSUE-1010": {},
+	"ISSUE-1011": {"file", "package", "request"},
+	"ISSUE-1012": {"file", "package", "request"},
+	"ISSUE-1013": {"file", "package"},
+	"ISSUE-1014": {"file", "package", "platform", "value"},
+	"ISSUE-1015": {"file", "value"},
+	"ISSUE-1016": {"file", "package", "option", "value"},
+	// Locked without download data: the platform only when there is one.
+	"ISSUE-1018": {"file", "package"},
+	"ISSUE-1019": {"file"},
+	"ISSUE-1017": {"file"},
 }
 
 // dataArrayKinds classifies every string array a GitLab finding publishes.
@@ -153,6 +184,13 @@ var dataArrayKinds = map[string]bool{
 	// 2026-10-16 section 6): `uses:` references a consumer parses (the
 	// identity, the paths), rendered for a reader by the message's clause.
 	"ISSUE-402.via": false,
+	// The protections a tag pattern lacks, as stable tokens (update,
+	// deletion, creation). A consumer parses them; the message renders
+	// them as clauses.
+	"ISSUE-510.missingProtections": false,
+	// The required task entries a mise project misses (names or globs). A
+	// consumer parses them; the message lists them.
+	"ISSUE-1017.missing": false,
 }
 
 // messageBranches is the render manifest, and the answer to a defect class
@@ -247,7 +285,7 @@ var messageBranches = []messageBranch{
 	// One entry per setting ISSUE-506 can name, so the corpus has to render
 	// every subject. Four of these reached no fixture until this round; the
 	// keys are held against the rule's own _labels map by
-	// TestIssue506LabelsMatchTheManifest, so a ninth setting cannot slip past.
+	// TestIssue506LabelsMatchTheManifest, so a setting added later cannot slip past.
 	{"ISSUE-506", "subject mergeMethod", "Merge method is", ""},
 	{"ISSUE-506", "subject squashOption", "Squash is", ""},
 	{"ISSUE-506", "subject mergePipelinesEnabled", "Merged results pipelines are", ""},
@@ -256,6 +294,28 @@ var messageBranches = []messageBranch{
 	{"ISSUE-506", "subject resolveOutdatedDiffDiscussions", "Resolving outdated diff discussions is", ""},
 	{"ISSUE-506", "subject printingMergeRequestLinkEnabled", "Printing the merge request link on push is", ""},
 	{"ISSUE-506", "subject removeSourceBranchAfterMerge", "Removing the source branch after merge is", ""},
+	{"ISSUE-506", "subject pipelinesMustSucceed", "Pipelines must succeed is", ""},
+	{"ISSUE-506", "subject allThreadsMustBeResolved", "All threads must be resolved is", ""},
+	{"ISSUE-510", "nothing protected", "` is not protected.", ""},
+	{"ISSUE-510", "partly protected", "` is not fully protected, ", ""},
+	{"ISSUE-510", "clause update", "tag updates are not blocked", ""},
+	{"ISSUE-510", "clause deletion", "tag deletions are not blocked", ""},
+	{"ISSUE-510", "clause creation", "tag creation is not restricted", ""},
+	{"ISSUE-507", "above maximum", "above the quota maximum of", ""},
+	{"ISSUE-507", "below minimum", "below the quota minimum of", ""},
+	{"ISSUE-511", "forbidden label", "` is a forbidden label.", ""},
+	{"ISSUE-511", "github hosted", "which a GitHub-hosted runner can pick up.", ""},
+	{"ISSUE-511", "gitlab.com hosted", "which a GitLab.com hosted runner can pick up.", ""},
+	{"ISSUE-511", "no tag", "asks for no runner tag, ", ""},
+	{"ISSUE-511", "no authorized entry", "which satisfies no authorized runner.", ""},
+	{"ISSUE-511", "matrix combination", " in the matrix combination `", ""},
+	{"ISSUE-511", "group alone", "asks for the runner group `other-runners`, ", ""},
+	{"ISSUE-511", "group with labels", "` with the labels `", ""},
+	{"ISSUE-511", "one label", "asks for the runner label `", ""},
+	{"ISSUE-511", "several labels", "asks for the runner labels `", ""},
+	{"ISSUE-512", "could be forbidden", "` could hold a forbidden label.", ""},
+	{"ISSUE-512", "could be hosted", "could pick up depending on its expressions.", ""},
+	{"ISSUE-512", "entry undecided", "whose expressions decide whether it is an authorized runner.", ""},
 	{"ISSUE-601", "nothing linked, no expectation", "is linked to this project", ""},
 	{"ISSUE-601", "nothing linked, expectation set", "is linked (expected", ""},
 	{"ISSUE-601", "wrong project, id only", ") is not the expected one (expected id", ""},
@@ -275,10 +335,10 @@ type messageBranch struct {
 
 func (b messageBranch) key() string { return b.code + " " + b.what }
 
-// issue506SubjectLabels is the authored expectation of the eight settings
+// issue506SubjectLabels is the authored expectation of the ten settings
 // ISSUE-506 can name, as the message renders each one. It is checked against
-// the rule's own _labels map (TestIssue506LabelsMatchTheManifest) so a ninth
-// setting added to the Rego shows up here, and every entry is required to be
+// the rule's own _labels map (TestIssue506LabelsMatchTheManifest) so a setting
+// added to the Rego later shows up here, and every entry is required to be
 // rendered by the corpus through the manifest above, so adding one without a
 // fixture fails rather than shipping unverified prose.
 var issue506SubjectLabels = map[string]string{
@@ -290,6 +350,8 @@ var issue506SubjectLabels = map[string]string{
 	"resolveOutdatedDiffDiscussions":  "Resolving outdated diff discussions is",
 	"printingMergeRequestLinkEnabled": "Printing the merge request link on push is",
 	"removeSourceBranchAfterMerge":    "Removing the source branch after merge is",
+	"pipelinesMustSucceed":            "Pipelines must succeed is",
+	"allThreadsMustBeResolved":        "All threads must be resolved is",
 }
 
 // apiOnlyTokens are the raw wire values rule 5 keeps out of user-facing prose.
@@ -377,6 +439,19 @@ var guidanceMarkers = []string{
 	"restrict ",
 }
 
+// settingNamesWithGuidanceWords are GitLab setting names (lower case, as the
+// ISSUE-506 labels render them) that contain a guidance marker by their own
+// wording. They are removed before rule 4 reads the message.
+var settingNamesWithGuidanceWords = []string{
+	"pipelines must succeed is",
+	"all threads must be resolved is",
+}
+
+// settingNameExemptCode is the only code whose messages render those names as
+// the subject of a clause. The exemption is keyed to it so another code saying
+// "all threads must be resolved is required" still fails rule 4.
+const settingNameExemptCode = "ISSUE-506"
+
 // typographicGlyphs are the code points the repo bans everywhere (em dash, en
 // dash, curly quotes). Written as Go escapes on purpose: this source file must
 // not contain the literal characters it forbids.
@@ -416,7 +491,7 @@ func messageTemplate(msg string) string {
 // shown under the headline on the issues page, so "Force push is allowed
 // (should be disabled)" is the same defect there as it would be in a message,
 // and until the PR #484 re-review nothing said so.
-func checkSentenceStyle(text string, report func(string, ...any)) {
+func checkSentenceStyle(code, text string, report func(string, ...any)) {
 	// Rule 1: a sentence, so it opens like one. Text that opens on a
 	// backquoted token or on a shell variable is already naming its subject.
 	first, _ := utf8.DecodeRuneInString(text)
@@ -460,6 +535,13 @@ func checkSentenceStyle(text string, report func(string, ...any)) {
 
 	// Rule 4: describe the issue, do not prescribe the fix.
 	lower := strings.ToLower(template)
+	// A setting's own name is not guidance: GitLab names the merge check
+	// "Pipelines must succeed" and "must " there is the setting, not an order.
+	if code == settingNameExemptCode {
+		for _, name := range settingNamesWithGuidanceWords {
+			lower = strings.ReplaceAll(lower, name, "")
+		}
+	}
 	for _, marker := range guidanceMarkers {
 		if strings.Contains(lower, marker) {
 			report("rule 4: carries fix guidance (%q)", marker)
@@ -477,7 +559,7 @@ func checkMessageStyle(code, msg string, values map[string]string, arrays map[st
 		return []string{"the message is the empty string"}
 	}
 
-	checkSentenceStyle(msg, report)
+	checkSentenceStyle(code, msg, report)
 
 	// Rule 2: every technical token the finding carries is quoted, so a reader
 	// can tell the data from the prose around it.
@@ -514,7 +596,7 @@ func checkMessageStyle(code, msg string, values map[string]string, arrays map[st
 				report("data %s[]: the element is the empty string", key)
 				continue
 			}
-			checkSentenceStyle(element, func(format string, args ...any) {
+			checkSentenceStyle(code, element, func(format string, args ...any) {
 				report("data %s[] %q: %s", key, element, fmt.Sprintf(format, args...))
 			})
 		}
@@ -967,6 +1049,18 @@ func TestMessageStyleChecker(t *testing.T) {
 			message:  "Merge request approval settings do not match the policy: approvals are kept when a commit is added (expected: remove_everything).",
 			wantRule: "rule 5",
 		},
+		{
+			name:    "ISSUE-506 may name the merge check whose own wording holds a guidance marker",
+			code:    "ISSUE-506",
+			message: "Merge request settings do not match the policy: Pipelines must succeed is disabled (expected enabled), All threads must be resolved is disabled (expected enabled).",
+		},
+		{
+			name:     "another code saying the same words is still caught by rule 4",
+			code:     "ISSUE-505",
+			message:  "Branch `main` has non-compliant protection settings: All threads must be resolved is required.",
+			values:   map[string]string{"branchName": "main"},
+			wantRule: "rule 4",
+		},
 	}
 
 	for _, tc := range cases {
@@ -990,8 +1084,8 @@ func TestMessageStyleChecker(t *testing.T) {
 // the rule it describes: the keys must be exactly the _labels map's, and each
 // subject must be the string the rule renders.
 //
-// Without it the manifest could drift into a comfortable fiction. A ninth
-// setting added to mr_settings_compliant.rego would render a subject nothing
+// Without it the manifest could drift into a comfortable fiction. A setting
+// added later to mr_settings_compliant.rego would render a subject nothing
 // here asks about, and the render check would pass by simply not knowing the
 // key existed. This test fails instead, which forces the key into
 // issue506SubjectLabels and messageBranches, which in turn forces a fixture

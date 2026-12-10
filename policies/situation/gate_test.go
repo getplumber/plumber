@@ -103,6 +103,24 @@ func TestNoOutsiderRanksWithSameRepo(t *testing.T) {
 	}
 }
 
+// TestEventBlockedIsStrongerThanMaintainerApproved pins that event_blocked
+// holds the strong rank (ir.GateEventBlocked, rank 3 in gateStrength): a
+// maintainer-approved sibling is the weaker, so the merged gate is its.
+func TestEventBlockedIsStrongerThanMaintainerApproved(t *testing.T) {
+	p := &ir.NormalizedPipeline{
+		Provider: ir.ProviderGitHub,
+		Jobs: []ir.Job{
+			{Name: "ci/label", OriginFile: "a.yml", Triggers: []string{"pull_request_target"}, Gate: &ir.Gate{Class: ir.GateEventBlocked, Reason: "blocked"}},
+			{Name: "ci/label", OriginFile: "b.yml", Triggers: []string{"pull_request_target"}, Gate: &ir.Gate{Class: ir.GateMaintainerApproved, Reason: "label ok"}},
+		},
+	}
+	var r gateFacts
+	evaluateInto(t, p, nil, &r)
+	if g := r.Jobs["ci/label"].Gate; g == nil || g.Class != "maintainer_approved" {
+		t.Errorf("ci/label gate = %+v, want the maintainer's", g)
+	}
+}
+
 // TestSiblingWithoutAGateIsAnOutsider pins that a same-named job carrying a
 // privileged trigger but no gate (never classified) makes the merged gate
 // an outsider's, whatever its sibling's gate says.

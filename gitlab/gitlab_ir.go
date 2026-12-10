@@ -36,6 +36,7 @@ func ToNormalizedPipeline(
 	protection *GitlabProtectionAnalysisData,
 	variables *GitlabVariablesAnalysisData,
 	securityPolicy *SecurityPolicyData,
+	members *GitlabMembersAnalysisData,
 ) *ir.NormalizedPipeline {
 	pipeline := &ir.NormalizedPipeline{
 		Provider:      ir.ProviderGitLab,
@@ -55,6 +56,7 @@ func ToNormalizedPipeline(
 	pipeline.MRApprovalSettings = buildApprovalSettings(protection)
 	pipeline.MRSettings = buildMRSettings(protection)
 	pipeline.SecurityPolicyProject = buildSecurityPolicyProject(securityPolicy)
+	pipeline.ProjectMembers, pipeline.ProjectMembersKnown = buildMemberCounts(members)
 	if origin != nil && origin.MergedConf != nil {
 		if globals := extractGitLabVariables(origin.MergedConf.GlobalVariables); len(globals) > 0 {
 			pipeline.GlobalVariables = globals
@@ -166,7 +168,15 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		return nil
 	}
 	p := protection.MRSettings
+	var unread []string
+	if !protection.PipelinesMustSucceedKnown {
+		unread = append(unread, "pipelinesMustSucceed")
+	}
+	if !protection.AllThreadsMustBeResolvedKnown {
+		unread = append(unread, "allThreadsMustBeResolved")
+	}
 	return &ir.MRSettings{
+		UnreadGates:                     unread,
 		MergeMethod:                     string(p.MergeMethod),
 		SquashOption:                    string(p.SquashOption),
 		MergePipelinesEnabled:           p.MergePipelinesEnabled,
@@ -175,6 +185,8 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		ResolveOutdatedDiffDiscussions:  p.ResolveOutdatedDiffDiscussions,
 		PrintingMergeRequestLinkEnabled: p.PrintingMergeRequestLinkEnabled,
 		RemoveSourceBranchAfterMerge:    p.RemoveSourceBranchAfterMerge,
+		PipelinesMustSucceed:            p.OnlyAllowMergeIfPipelineSucceeds,
+		AllThreadsMustBeResolved:        p.OnlyAllowMergeIfAllDiscussionsAreResolved,
 	}
 }
 
@@ -198,6 +210,22 @@ func buildSecurityPolicyProject(data *SecurityPolicyData) *ir.SecurityPolicyProj
 		state.LinkedProjectPath = data.Project.FullPath
 	}
 	return state
+}
+
+// buildMemberCounts projects the members collection onto the IR. The second
+// return is ProjectMembersKnown: false when the collection did not run or
+// the listing was not read authoritatively, in which case no counts are
+// projected at all, so the quota rule abstains rather than judging zeros.
+func buildMemberCounts(members *GitlabMembersAnalysisData) (*ir.MemberCounts, bool) {
+	if members == nil || !members.Known {
+		return nil, false
+	}
+	return &ir.MemberCounts{
+		Owners:      members.Counts.Owners,
+		Maintainers: members.Counts.Maintainers,
+		Developers:  members.Counts.Developers,
+		Total:       members.Counts.Total,
+	}, true
 }
 
 // buildBranches flattens the GitLab protection API response into
@@ -796,9 +824,11 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 	if svc := extractGitLabServices(parsed.Services); len(svc) > 0 {
 		job.Services = svc
 	}
-	if tags := extractGitLabTags(parsed.Tags); len(tags) > 0 {
+	if tags := extractGitLabTags(jobTags(parsed, conf)); len(tags) > 0 {
 		job.Tags = tags
 	}
+	job.Keywords = jobKeywords(rawJob)
+	job.RunnerMatrix = runnerMatrix(job.Tags, parsed.Parallel)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}
@@ -1263,6 +1293,32 @@ func jobCache(job GitlabJob, conf *GitlabCIConf) any {
 		return conf.Default.Cache
 	}
 	return conf.Cache
+}
+
+// jobTags is the tags: a job runs with: its own, including an empty list,
+// else the ones under default: unless its inherit: turns them off. Like
+// cache:, GitLab's merged configuration leaves default: where it was
+// written, so without this a runner tag set once for the whole pipeline
+// would be invisible.
+func jobTags(job GitlabJob, conf *GitlabCIConf) any {
+	if job.Tags != nil || !inheritsDefault(job.Inherit, "tags") {
+		return job.Tags
+	}
+	return conf.Default.Tags
+}
+
+// jobKeywords names the keywords of a job's own merged block, sorted. A
+// keyword it inherits from default: is left out: default: reaches every job,
+// so an id_tokens set once there tells nothing about what one job does (the
+// GitHub side reads a job's own permissions block for the same reason).
+func jobKeywords(raw any) []string {
+	own := yamlMap(raw)
+	out := make([]string, 0, len(own))
+	for k := range own {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // inheritsDefault reads a job's inherit: block for one default: keyword:

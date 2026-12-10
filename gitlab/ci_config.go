@@ -563,23 +563,10 @@ func ParseGitlabCIConf(data []byte) (*GitlabCIConf, error) {
 		if result.Cache == nil && doc.Cache != nil {
 			result.Cache = doc.Cache
 		}
-		// CIConfDefault is a struct (not interface{}). Its only field is
-		// Image, so the zero-value test is whether that nested field is
-		// still unset. Do NOT switch this to `result.Default ==
-		// CIConfDefault{}`: Image is an interface that can hold a map
-		// (image: {name:, entrypoint:}), and struct == on an interface
-		// holding a map panics at runtime.
-		//
-		// LIMITATION: this is sub-field-blind. The merge decision keys on
-		// Image alone, and TestUnmarshalMultiDocGitlabCI_AllFieldsCovered
-		// only checks that the top-level Default field is non-zero. When
-		// CIConfDefault grows to match GitLab's full `default:` block
-		// (services, cache, before_script, tags, retry, …), a doc that
-		// sets those but not Image would be dropped, and the tripwire
-		// would NOT catch it. Revisit both this branch and the test then.
-		if result.Default.Image == nil && doc.Default.Image != nil {
-			result.Default = doc.Default
-		}
+		// default: is merged keyword by keyword, first document wins each
+		// one (mergeFrom), so a document that sets only tags never hides
+		// the image a later document sets.
+		result.Default.mergeFrom(doc.Default)
 	}
 	return &result, nil
 }

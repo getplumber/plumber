@@ -75,6 +75,8 @@ func buildLegacyResultGitHub(e control.ControlEntry, result *control.AnalysisRes
 		return "debugTraceResult", buildDebugTraceBlockGitHub(common, result, findings)
 	case "pipelineMustNotExecuteUnverifiedScripts":
 		return "unverifiedScriptsResult", buildUnverifiedScriptsBlockGitHub(common, result, findings)
+	case "tagMustBeProtected":
+		return "tagProtectionResult", buildTagProtectionBlock(common, result, findings)
 	}
 	return "", nil
 }
@@ -629,18 +631,15 @@ func _requiredActionReferenced(required string, result *control.AnalysisResult) 
 	return false
 }
 
+// _actionRefMatches mirrors _ref_matches in policies/required_actions.rego: owner
+// and repository compare without case (ir.ActionName), the path after them
+// keeps its case, and a required name with its own @ref never matches.
 func _actionRefMatches(reference, required string) bool {
-	if reference == "" || required == "" {
+	if reference == "" || required == "" || strings.Contains(required, "@") {
 		return false
 	}
-	normalized := reference
-	if idx := strings.Index(normalized, "@"); idx >= 0 {
-		normalized = normalized[:idx]
-	}
-	if normalized == required {
-		return true
-	}
-	return strings.HasPrefix(normalized, required+"/")
+	name, want := ir.ActionName(reference), ir.ActionName(required)
+	return name == want || strings.HasPrefix(name, want+"/")
 }
 
 // buildExcessivePermissionsBlock — ISSUE-803. Denominator is total

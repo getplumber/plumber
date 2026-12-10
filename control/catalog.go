@@ -31,7 +31,7 @@ func GitLabControls(pc *configuration.PlumberConfig) []ControlEntry {
 		return nil
 	}
 	c := pc.ControlsFor("gitlab")
-	entries := make([]ControlEntry, 0, 16)
+	entries := make([]ControlEntry, 0, 17)
 
 	// Container images must not use forbidden reference
 	cfgForbiddenTags := c.ContainerImageMustNotUseForbiddenTags
@@ -55,6 +55,11 @@ func GitLabControls(pc *configuration.PlumberConfig) []ControlEntry {
 		Skipped:     c.BranchMustBeProtected == nil || !c.BranchMustBeProtected.IsEnabled(),
 	})
 	entries = append(entries, ControlEntry{
+		DisplayName: "Tag must be protected",
+		ControlName: "tagMustBeProtected",
+		Skipped:     c.TagMustBeProtected == nil || !c.TagMustBeProtected.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
 		DisplayName: "MR approval rules must require a minimum number of approvals",
 		ControlName: "mergeRequestApprovalRulesMustRequireMinimumApprovals",
 		Skipped:     c.MergeRequestApprovalRulesMustRequireMinimumApprovals == nil || !c.MergeRequestApprovalRulesMustRequireMinimumApprovals.IsEnabled(),
@@ -73,6 +78,16 @@ func GitLabControls(pc *configuration.PlumberConfig) []ControlEntry {
 		DisplayName: "MR settings must be compliant",
 		ControlName: "mergeRequestSettingsMustBeCompliant",
 		Skipped:     c.MergeRequestSettingsMustBeCompliant == nil || !c.MergeRequestSettingsMustBeCompliant.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
+		DisplayName: "Number of project members must respect a quota",
+		ControlName: "numberOfProjectMembersMustRespectQuota",
+		Skipped:     c.NumberOfProjectMembersMustRespectQuota == nil || !c.NumberOfProjectMembersMustRespectQuota.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
+		DisplayName: "Jobs must run on authorized runners",
+		ControlName: "jobsMustRunOnAuthorizedRunners",
+		Skipped:     c.JobsMustRunOnAuthorizedRunners == nil || !c.JobsMustRunOnAuthorizedRunners.IsEnabled(),
 	})
 	entries = append(entries, ControlEntry{
 		DisplayName: "CI/CD variables must be protected",
@@ -174,7 +189,7 @@ func GitHubControls(pc *configuration.PlumberConfig) []ControlEntry {
 		return nil
 	}
 	c := pc.ControlsFor("github")
-	entries := make([]ControlEntry, 0, 23)
+	entries := make([]ControlEntry, 0, 24)
 
 	cfgForbiddenTags := c.ContainerImageMustNotUseForbiddenTags
 	name := "Container images must not use forbidden reference"
@@ -200,6 +215,16 @@ func GitHubControls(pc *configuration.PlumberConfig) []ControlEntry {
 		DisplayName: "Branch must be protected",
 		ControlName: "branchMustBeProtected",
 		Skipped:     c.BranchMustBeProtected == nil || !c.BranchMustBeProtected.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
+		DisplayName: "Jobs must run on authorized runners",
+		ControlName: "jobsMustRunOnAuthorizedRunners",
+		Skipped:     c.JobsMustRunOnAuthorizedRunners == nil || !c.JobsMustRunOnAuthorizedRunners.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
+		DisplayName: "Tag must be protected",
+		ControlName: "tagMustBeProtected",
+		Skipped:     c.TagMustBeProtected == nil || !c.TagMustBeProtected.IsEnabled(),
 	})
 	entries = append(entries, ControlEntry{
 		DisplayName: "Security jobs must not be weakened",
@@ -380,7 +405,7 @@ func DisabledControlNames(c *configuration.ControlsConfig) map[string]bool {
 			continue
 		}
 		field := v.Field(i)
-		if field.Kind() == reflect.Ptr && field.IsNil() {
+		if field.Kind() == reflect.Pointer && field.IsNil() {
 			out[name] = true
 			continue
 		}

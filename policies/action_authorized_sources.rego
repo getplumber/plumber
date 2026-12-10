@@ -17,7 +17,8 @@
 #     org/user as the scanned repository (input.pipeline.projectPath).
 #     An org's own actions are already inside its trust boundary.
 #   input.config.githubActionMustComeFromAuthorizedSources.trustedGithubActions
-#     Allowlist of `owner/repo` (exact) or `owner/*` (whole-org wildcard).
+#     Allowlist of `owner/repo` (exact) or `owner/*` (whole-org wildcard),
+#     matched case-insensitively like the official owners.
 #   input.config.githubActionMustComeFromAuthorizedSources.minimumStars
 #     When > 0, trust any action whose upstream repo has >= this many
 #     stars. Driven by collect-time API metadata; when the star count is
@@ -50,12 +51,6 @@ deny contains finding if {
 		"job":      job.name,
 		"uses":     action.uses,
 		"line":     object.get(action, "line", 0),
-		# occurrenceSeverity: what this reference deserves, the registered
-		# severity above staying the code's own: medium when pinned by a
-		# full commit SHA (the owner can no longer change what runs), high
-		# on a ref the owner can move.
-		"pinnedBySha":        _pinned_by_sha(action.uses),
-		"occurrenceSeverity": _occurrence_severity(action.uses),
 	}, provenance.fields(action))
 }
 
@@ -76,21 +71,9 @@ deny contains finding if {
 		"message":  provenance.message(sprintf("job %q calls reusable workflow %q from an unauthorized source \u2014 restrict to authorized owners (actions/*, github/*) or an explicit allowlist", [job.name, use]), job),
 		"job":      job.name,
 		"uses":     use,
-		"pinnedBySha":        _pinned_by_sha(use),
-		"occurrenceSeverity": _occurrence_severity(use),
-		"line":               location.key_line(job, ["uses"]),
+		"line":     location.key_line(job, ["uses"]),
 	}, provenance.fields(job))
 }
-
-# _pinned_by_sha: the reference's ref (after the last "@") is a full
-# 40-hex commit SHA. A short SHA, a tag or a branch can be moved.
-_pinned_by_sha(uses) if {
-	parts := split(uses, "@")
-	count(parts) > 1
-	regex.match(`^[0-9a-fA-F]{40}$`, parts[count(parts) - 1])
-} else := false
-
-_occurrence_severity(uses) := "medium" if _pinned_by_sha(uses) else := "high"
 
 # An action is authorized when ANY trust condition holds.
 _authorized(action) if _is_official(action.uses)
@@ -101,11 +84,12 @@ _authorized(action) if _in_allowlist(action.uses)
 
 _authorized(action) if _has_enough_stars(action)
 
-# First-party GitHub-owned actions, when the user trusts them.
+# First-party GitHub-owned actions, when the user trusts them. Owner
+# comparison is case-insensitive, as GitHub resolves it.
 _is_official(uses) if {
 	input.config.githubActionMustComeFromAuthorizedSources.trustGithubOfficialActions == true
 	owner := _owner_of(uses)
-	owner in {"actions", "github"}
+	lower(owner) in {"actions", "github"}
 }
 
 # Same-org actions: trust an action whose owner is the org/user that
@@ -124,10 +108,12 @@ _is_same_org(uses) if {
 # Allowlist match. Patterns are matched against `owner/repo` with `/` as
 # a glob delimiter, so `owner/*` trusts a whole org and `owner/repo`
 # matches exactly. Path-scoped composite refs (`owner/repo/path@ref`)
-# collapse to `owner/repo` before matching.
+# collapse to `owner/repo` before matching. Both sides are lowered:
+# GitHub resolves the owner and repository without regard to case, and
+# the subject never carries a path or a ref (#623).
 _in_allowlist(uses) if {
 	some pattern in input.config.githubActionMustComeFromAuthorizedSources.trustedGithubActions
-	glob.match(pattern, ["/"], _owner_repo_of(uses))
+	glob.match(lower(pattern), ["/"], lower(_owner_repo_of(uses)))
 }
 
 # Minimum-stars floor. Abstains when the threshold is 0 (disabled) or

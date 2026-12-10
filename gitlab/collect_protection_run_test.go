@@ -63,6 +63,9 @@ func TestProtectionRun_ApprovalRulesKnownMapping(t *testing.T) {
 		if len(data.MRApprovalRules) != 1 {
 			t.Fatalf("expected 1 rule, got %d", len(data.MRApprovalRules))
 		}
+		if !data.PipelinesMustSucceedKnown || !data.AllThreadsMustBeResolvedKnown {
+			t.Fatal("a live collection always reads both gates (project settings fetched): PipelinesMustSucceedKnown and AllThreadsMustBeResolvedKnown must be true after a successful Run")
+		}
 	})
 
 	t.Run("403 (non-premium) -> Known=false, run continues", func(t *testing.T) {

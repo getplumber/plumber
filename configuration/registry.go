@@ -100,6 +100,7 @@ const (
 	CategoryThirdPartyActions              = "Third-party Actions"
 	CategoryWorkflowTriggersAndPermissions = "Workflow Triggers and Permissions"
 	CategoryRepositoryHygiene              = "Repository Hygiene"
+	CategoryPackageManagers                = "Package Managers and Lockfiles"
 )
 
 // controlsMeta is the canonical registry of every control name the
@@ -122,6 +123,13 @@ var controlsMeta = map[string]ControlMeta{
 		ID:             "CTRL-501",
 		Description:    "Verifies that the analyzed branch is protected and that the protection settings are compliant: direct pushes and force pushes blocked, access levels tight enough, and code owner approval enforced where required.",
 		RequiresConfig: true,
+	},
+	"tagMustBeProtected": {
+		Providers:   []string{ProviderGitLab, ProviderGitHub},
+		DisplayName: "Tag must be protected",
+		Category:    CategoryAccessAndAuthorization,
+		ID:          "CTRL-510",
+		Description: "Verifies that release tag patterns in use (configured ones and those workflows trigger on) are protected: tag updates and deletions blocked and tag creation restricted.",
 	},
 	"mergeRequestApprovalRulesMustRequireMinimumApprovals": {
 		Providers:      []string{ProviderGitLab},
@@ -154,7 +162,23 @@ var controlsMeta = map[string]ControlMeta{
 		DisplayName:    "MR settings must be compliant",
 		Category:       CategoryAccessAndAuthorization,
 		ID:             "CTRL-506",
-		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal) match the configured policy.",
+		Description:    "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
+		RequiresConfig: true,
+	},
+	"jobsMustRunOnAuthorizedRunners": {
+		Providers:      []string{ProviderGitLab, ProviderGitHub},
+		DisplayName:    "Jobs must run on authorized runners",
+		Category:       CategoryAccessAndAuthorization,
+		ID:             "CTRL-511",
+		Description:    "Verifies that the jobs in scope (by default the jobs that read secrets) ask for an authorized runner: GitLab tags, GitHub runs-on labels or runner group, never a forbidden label or a runner GitHub or GitLab.com operates.",
+		RequiresConfig: true,
+	},
+	"numberOfProjectMembersMustRespectQuota": {
+		Providers:      []string{ProviderGitLab},
+		DisplayName:    "Number of project members must respect a quota",
+		Category:       CategoryAccessAndAuthorization,
+		ID:             "CTRL-507",
+		Description:    "Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of members, stay within the configured bounds.",
 		RequiresConfig: true,
 	},
 	"cicdVariablesMustBeProtected": {
@@ -394,6 +418,13 @@ var controlsMeta = map[string]ControlMeta{
 		Category:    CategoryCICDSecrets,
 		ID:          "CTRL-305",
 		Description: "Verifies that deploy and release jobs consuming production secrets declare an environment gate.",
+	},
+	"mise-en-place": {
+		Providers:   []string{ProviderGitLab, ProviderGitHub},
+		DisplayName: "mise-en-place",
+		Category:    CategoryPackageManagers,
+		ID:          "CTRL-1001",
+		Description: "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
 	},
 	"dockerfilesMustPinBaseImageByDigest": {
 		Providers:   []string{ProviderGitHub},
@@ -672,13 +703,13 @@ var RenamedControls = map[string]string{
 // on/off, also add a typed struct in configuration/plumberconfig.go
 // and wire it through buildEngineConfig.
 //
-// As of 2026-10-27 (after v0.7.14), counted from this file and control/catalog.go:
-//   - controlsMeta declares 69 controls: 7 cross-provider, 45
+// As of 2026-10-29 (tagMustBeProtected added), counted from this file and control/catalog.go:
+//   - controlsMeta declares 70 controls: 8 cross-provider, 45
 //     GitHub-only, 17 GitLab-only.
-//   - GitLab: zero benched. All 24 GitLab-applicable controls ship, and
-//     GitLabControls returns exactly those 24.
-//   - GitHub: 27 benched, so 25 of the 52 GitHub-applicable controls
-//     reach users, and GitHubControls returns exactly those 25. None of
+//   - GitLab: zero benched. All 25 GitLab-applicable controls ship, and
+//     GitLabControls returns exactly those 25.
+//   - GitHub: 27 benched, so 26 of the 53 GitHub-applicable controls
+//     reach users, and GitHubControls returns exactly those 26. None of
 //     the 27 is cross-provider: the eight GitLab-shaped controls that
 //     used to sit here (includes, components, templates, hardcoded jobs,
 //     job variables, unsafe expansion, image sources) now declare

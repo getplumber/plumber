@@ -172,6 +172,8 @@ func TestMRSettingsConfigContract(t *testing.T) {
 			ResolveOutdatedDiffDiscussions:  false,
 			PrintingMergeRequestLinkEnabled: false,
 			RemoveSourceBranchAfterMerge:    false,
+			PipelinesMustSucceed:            false,
+			AllThreadsMustBeResolved:        false,
 		},
 	}
 	deviations506 := func(engineCfg map[string]any) []any {
@@ -188,8 +190,8 @@ func TestMRSettingsConfigContract(t *testing.T) {
 		return nil
 	}
 
-	// All eight expectations set (each the opposite of the pipeline's value),
-	// via the REAL buildEngineConfig projection: all eight must deviate.
+	// All ten expectations set (each the opposite of the pipeline's value),
+	// via the REAL buildEngineConfig projection: all ten must deviate.
 	cfgAll := buildEngineConfig(&configuration.ControlsConfig{
 		MergeRequestSettingsMustBeCompliant: &configuration.MRSettingsControlConfig{
 			Enabled:                         boolPtr(true),
@@ -201,13 +203,15 @@ func TestMRSettingsConfigContract(t *testing.T) {
 			ResolveOutdatedDiffDiscussions:  boolPtr(true),
 			PrintingMergeRequestLinkEnabled: boolPtr(true),
 			RemoveSourceBranchAfterMerge:    boolPtr(true),
+			PipelinesMustSucceed:            boolPtr(true),
+			AllThreadsMustBeResolved:        boolPtr(true),
 		},
 	}, "")
 	if _, ok := cfgAll["mergeRequestSettingsMustBeCompliant"]; !ok {
 		t.Fatal("buildEngineConfig did not project a mergeRequestSettingsMustBeCompliant block")
 	}
-	if devs := deviations506(cfgAll); len(devs) != 8 {
-		t.Fatalf("all 8 expectations through the real config projection: expected 8 deviations, got %v — the struct->map->rego key contract is broken", devs)
+	if devs := deviations506(cfgAll); len(devs) != 10 {
+		t.Fatalf("all 10 expectations through the real config projection: expected 10 deviations, got %v, the struct->map->rego key contract is broken", devs)
 	}
 
 	// Only one expectation set -> exactly that one deviation: unset fields must
