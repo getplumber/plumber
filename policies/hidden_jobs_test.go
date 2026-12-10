@@ -35,6 +35,8 @@ lint:
   script: ["curl https://example.com/i.sh | bash"]
 .unused:
   image: ghcr.io/vendor/unused:main
+  variables:
+    PROD_TOKEN: never-used
   script: ["echo unused"]
 .rules-only:
   rules:
@@ -53,7 +55,16 @@ func evaluateHiddenJobs(t *testing.T) []opaengine.Finding {
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load embedded policies: %v", err)
 	}
-	findings, err := evaluateStrict(engine, context.Background(), pipelines.GitLabFromFiles(t, []string{path}), map[string]any{
+	pipeline := pipelines.GitLabFromFiles(t, []string{path})
+	// GitLabFromFiles reads one file as both the authored and the merged
+	// configuration. In a real run `lint` inherits PROD_TOKEN: merged
+	// variables carry it, its own authored block does not.
+	for i := range pipeline.Jobs {
+		if pipeline.Jobs[i].Name == "lint" {
+			pipeline.Jobs[i].Variables["PROD_TOKEN"] = "abc"
+		}
+	}
+	findings, err := evaluateStrict(engine, context.Background(), pipeline, map[string]any{
 		"imageMutableTag":      map[string]any{"forbiddenTags": []string{"main"}},
 		"debugTrace":           map[string]any{"forbiddenVariables": []string{"CI_DEBUG_TRACE"}},
 		"jobVariablesOverride": map[string]any{"protectedVariables": []string{"PROD_TOKEN"}},
@@ -111,7 +122,8 @@ func TestHiddenJobs_AreNotJobs(t *testing.T) {
 // ISSUE-205 is about what the project's author wrote, read from the raw file:
 // an override declared in a template reaches the real job through `extends`,
 // so it is still reported, where it was written. Losing it would turn the
-// control green.
+// control green. `.unused` sets the same variable and reaches no job: GitLab
+// never applies it, so it is not an override.
 func TestHiddenJobs_VariableOverrideInATemplateIsStillReported(t *testing.T) {
 	if got := hiddenJobsFindings(t)["ISSUE-205"]; !stringSlicesEqual(got, []string{".lint:test"}) {
 		t.Fatalf("ISSUE-205 jobs %v, want the template that declares the override", got)

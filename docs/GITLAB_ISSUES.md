@@ -15,7 +15,8 @@ Plumber therefore judges the job that runs, under its own name, and does not
 report the template beside it, nor a template nothing extends. One rule also
 reads hidden jobs: ISSUE-205 (a CI variable overridden in the configuration),
 because it is about what the file's author wrote and an override written in a
-template reaches the real job through `extends`.
+template reaches the real job through `extends`. It reports the template only
+when a job that runs ends up with the override.
 
 ## Table of contents
 

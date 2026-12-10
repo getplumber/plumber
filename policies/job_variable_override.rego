@@ -15,16 +15,17 @@
 #
 # Hidden jobs (names starting with a dot) are read here and nowhere else:
 # this rule is about what the author wrote, and an override written in a
-# template reaches the real job through `extends` without ever appearing in
-# that job's own `variables:` block.
+# template reaches the real job without ever appearing in that job's own
+# `variables:` block. It counts only when a job that runs ends up with it:
+# GitLab resolves `extends`, `!reference` and anchors into the job's merged
+# variables, so the template's value found there is the proof, whatever the
+# way it came. A template nothing uses overrides nothing.
 package job_variable_override
 
 import rego.v1
 
 deny contains finding if {
-	some job in _authored_jobs
-	some var_name in _protected_variables
-	job.localVariables[var_name]
+	some [job, var_name] in _job_overrides
 	finding := {
 		"code":            "ISSUE-205",
 		"severity":        "high",
@@ -60,10 +61,18 @@ deny contains finding if {
 	}
 }
 
-_authored_jobs := array.concat(
-	object.get(input.pipeline, "jobs", []),
-	object.get(input.pipeline, "hiddenJobs", []),
-)
+_job_overrides contains [job, var_name] if {
+	some job in input.pipeline.jobs
+	some var_name in _protected_variables
+	job.localVariables[var_name]
+}
+
+_job_overrides contains [template, var_name] if {
+	some template in input.pipeline.hiddenJobs
+	some var_name in _protected_variables
+	some job in input.pipeline.jobs
+	job.variables[var_name] == template.localVariables[var_name]
+}
 
 _protected_variables := vars if {
 	vars := input.config.jobVariablesOverride.protectedVariables
