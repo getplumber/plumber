@@ -44,6 +44,7 @@ workflows:
         - 'docker/metadata-action@v6.2.0'
         - 'docker/setup-buildx-action@v4.4.1'
         - 'docker/setup-qemu-action@v4.4.0'
+        - 'getplumber/discord-release@v1.0.0'
     '.github/workflows/scorecard.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -138,6 +139,11 @@ dependencies:
         commit: 'sha1-99012661954931238ded8c8b007157a8430204e1'
         owner_id: 5429470
         repo_id: 288487894
+    'getplumber/discord-release@v1.0.0':
+        ref: 'v1.0.0'
+        commit: 'sha1-96c80f242ad93dc725bd4da0922dc17019025d8d'
+        owner_id: 255179076
+        repo_id: 1491466121
     'getplumber/plumber@v0.7.28':
         ref: 'v0.7.28'
         commit: 'sha1-f4a17c9125bcd3e401eb2400e025e53844c1e80f'

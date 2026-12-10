@@ -43,11 +43,14 @@ semantic-release calls three scripts through `@semantic-release/exec`:
 | `binaries` | Builds Linux amd64 and arm64, macOS amd64 and arm64, Windows amd64 | `release` | None |
 | `upload-release` | Generates `checksums.txt` and the provenance bundle, creates the GitHub Release with `gh release create` | `release`, `binaries` | `github.token`, OIDC for the attestation |
 | `homebrew` | Rewrites `plumber.rb`, adds `plumber@X.Y.Z.rb`, pushes to the tap | `release`, `upload-release` | `HOMEBREW_TAP_TOKEN` |
+| `discord` | Posts the release notes to the Discord releases channel, with the [`discord-release`](https://github.com/getplumber/discord-release) action | `release`, `docker-tags`, `upload-release` | `DISCORD_RELEASE_WEBHOOK_URL` |
 | `propagate` | Calls `propagate.yml` | `release`, `docker`, `docker-tags`, `upload-release` | `GITLAB_COMPONENT_TOKEN`, release App token |
 
 `plan` runs on `main` only, whatever the trigger. It holds a token that can push to `main` and runs commands taken from the checked-out `.releaserc.json`, so it never runs on unreviewed code. Every other job depends on it.
 
 `homebrew` does not gate `propagate`: a failed Homebrew update leaves the GitLab component and the website PR untouched.
+
+`discord` gates nothing either. It needs the `DISCORD_RELEASE_WEBHOOK_URL` secret and skips with a notice without it, so a fork runs the pipeline without a Discord server. The optional `DISCORD_RELEASE_ROLE_ID` repository variable names the role to ping. The [README of the action](https://github.com/getplumber/discord-release#readme) explains how to create the webhook and find the role id.
 
 `gh workflow run release.yml` never releases. On `main` it plans, builds and pushes an untagged image, then stops. On any other branch nothing runs.
 
@@ -113,6 +116,7 @@ A red run means a channel is stale, not that the release is broken. See [Known g
 | Homebrew tap | `getplumber/homebrew-plumber` | `plumber.rb` and `plumber@X.Y.Z.rb` |
 | GitLab component | `gitlab.com/getplumber/plumber` | Two commits, tag `vX.Y.Z`, GitLab Release, CI/CD Catalog entry |
 | Website PR | `getplumber/getplumber.io` | Pin bump, waiting for review |
+| Discord message | The releases channel | The version, linking to the GitHub Release, the release notes, and two buttons to the compare view and the Docker Hub tag |
 
 The GitHub Action has no publish step of its own: users reference the tag, and `action.yml` already carries the version in the tagged commit.
 
@@ -128,9 +132,10 @@ Use **Re-run failed jobs**, never **Re-run all jobs**. Once the tag exists, a fu
 | Failure | What happened | What to do |
 |---------|---------------|------------|
 | `release` refuses because `main` moved | No tag was created. The image stays in the registry with no tag | Nothing. The next push to `main` releases both changes |
-| `docker-tags` | The release exists and the pinned digest still pulls, but the version tags and `latest` did not move, and `propagate` is skipped | Re-run failed jobs |
-| `binaries` or `upload-release` | The tag exists with no GitHub Release, and `homebrew` and `propagate` are skipped | Re-run failed jobs |
+| `docker-tags` | The release exists and the pinned digest still pulls, but the version tags and `latest` did not move, and `discord` and `propagate` are skipped | Re-run failed jobs |
+| `binaries` or `upload-release` | The tag exists with no GitHub Release, and `homebrew`, `discord` and `propagate` are skipped | Re-run failed jobs |
 | `homebrew` | The tap is behind. Everything else went through | Re-run failed jobs |
+| `discord` | Usually no announcement. Everything else went through | Read the error. If it says that the message may have been posted, check the channel first. Then re-run failed jobs |
 | `propagate` | The GitHub Release is out, the component or the website PR is not | Re-run failed jobs, or `gh workflow run propagate.yml -f version=X.Y.Z` |
 | Install channels is red | A channel is stale. The release is fine | Re-run the `homebrew` job, or wait for the Go module proxy, then `gh workflow run install-channels.yml` |
 

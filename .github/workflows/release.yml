@@ -7,7 +7,8 @@ name: Release & Publish
 #   release      the real semantic-release: the release commit pins that
 #                digest in templates/plumber.yml, then the tag is created
 #   docker-tags  put X.Y.Z, X.Y, X and latest on that same digest
-#   binaries, upload-release, homebrew, propagate: unchanged, after the tag
+#   binaries, upload-release, homebrew, discord, propagate: unchanged, after
+#                the tag
 #
 # The image is built BEFORE the tag so that the commit a release tag points
 # at carries, in templates/plumber.yml, the digest of the image of that same
@@ -588,6 +589,28 @@ jobs:
           git add Formula/
           git commit -m "Update to v${VERSION}"
           git push
+
+  discord:
+    name: Announce on Discord
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    # After the release page and the Docker tags exist, so every link in the
+    # message resolves when it lands. Nothing depends on this job: a Discord
+    # outage never holds the release.
+    needs: [release, docker-tags, upload-release]
+    if: needs.release.outputs.new_release_published == 'true'
+    steps:
+      # Without the webhook secret the action skips with a notice, which lets
+      # a fork run the pipeline.
+      - name: Post to Discord
+        uses: getplumber/discord-release@v1.0.0
+        with:
+          version: ${{ needs.release.outputs.new_release_version }}
+          notes: ${{ needs.release.outputs.new_release_notes }}
+          webhook-url: ${{ secrets.DISCORD_RELEASE_WEBHOOK_URL }}
+          role-id: ${{ vars.DISCORD_RELEASE_ROLE_ID }}
+          docker-image: getplumber/plumber
 
   propagate:
     name: Propagate Release
