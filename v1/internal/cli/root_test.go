@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -108,6 +109,47 @@ func TestNewRootCommand(t *testing.T) {
 	}
 }
 
+func undocumented(cmd *cobra.Command) []string {
+	var names []string
+	if cmd.Short == "" {
+		names = append(names, cmd.CommandPath())
+	}
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		if f.Usage == "" {
+			names = append(names, cmd.CommandPath()+" --"+f.Name)
+		}
+	})
+	for _, sub := range cmd.Commands() {
+		names = append(names, undocumented(sub)...)
+	}
+	return names
+}
+
+func TestDescriptions(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		undocumented []string
+	}
+	bare := &cobra.Command{Use: "bare"}
+	bare.Flags().Bool("quiet", false, "")
+	parent := &cobra.Command{Use: "parent", Short: "A parent"}
+	parent.AddCommand(bare)
+	tests := []struct {
+		name string
+		cmd  *cobra.Command
+		want want
+	}{
+		{name: "plumber", cmd: newRootCommand(testInfo()).cmd, want: want{undocumented: nil}},
+		{name: "a command and a flag without one", cmd: parent, want: want{undocumented: []string{"parent bare", "parent bare --quiet"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.undocumented, undocumented(tt.cmd))
+		})
+	}
+}
+
 func TestRootCommandExecute(t *testing.T) {
 	t.Parallel()
 	errFailed := errors.New("failed")
@@ -129,6 +171,7 @@ func TestRootCommandExecute(t *testing.T) {
 		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version")}},
 		{name: "no -v shorthand", args: []string{"-v"}, want: want{error: equalError("unknown shorthand flag: 'v' in -v")}},
 		{name: "no argument prints the help", args: nil, want: want{error: assert.NoError, stdout: "Plumber scans"}},
+		{name: "--usage-spec prints the usage spec", args: []string{"--usage-spec"}, want: want{error: assert.NoError, stdout: "name plumber\nbin plumber\n"}},
 		{name: "unknown command", args: []string{"bogus"}, want: want{error: equalError(`unknown command "bogus" for "plumber"`)}},
 		{
 			name: "a command's error comes back as it is",

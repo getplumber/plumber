@@ -170,6 +170,36 @@ jobs:
       - name: Lint the policies
         run: make -C v1 lint-rego
 
+  # The docs bundle: the command reference usage generates from the binary, and
+  # the configuration reference.
+  docs:
+    name: Docs (v1)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.11.16
+          mise_toml: |
+            [tools]
+            usage = "7.6.0"
+
+      - name: Build the docs bundle
+        run: make -C v1 docs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plumber-docs
+          path: v1/docs/dist/
+          if-no-files-found: error
+
   # Rule 2 of v1/AGENTS.md. A sync from main changes files everywhere, so it
   # skips this job, but only from this repository: a fork can pick any branch name.
   scope:

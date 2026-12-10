@@ -130,6 +130,7 @@ make -C v1 test-e2e-gitlab      # TestGitLab* of both e2e suites. Needs GITLAB_T
 make -C v1 test-e2e             # both e2e suites, both tokens.
 make -C v1 test-e2e-v1-github   # TestGitHub* of test/v1/e2e only (the rewrite); test-e2e-v1-gitlab for GitLab.
 make -C v1 test-rego            # opa test of the policies, failing below 100% coverage. Needs opa (brew install opa).
+make -C v1 docs                 # the docs bundle, in docs/dist/ (not committed). Needs usage (brew install usage).
 make -C v1 lint                 # golangci-lint with v1/.golangci.yml, then Regal, opa fmt and opa check. Needs regal and opa (brew install opa regal). Run before every PR.
 ```
 
@@ -147,7 +148,7 @@ runs them.
 ```
 v1/
   AGENTS.md, CLAUDE.md, README.md
-  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, lint
+  Makefile                       targets test-integration, test-e2e(-github|-gitlab), test-rego, docs, lint
   .gitignore                     re-includes cmd/plumber/, which the root .gitignore's `plumber` matches
   .golangci.yml                  golangci-lint v2 config for v1/ (`cli` and `e2e` build tags, depguard)
   cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
@@ -330,7 +331,8 @@ Also missing:
   unit tests (`go build ./...`, `go test ./...`), one job per local suite (`cli-v0-local` and
   `cli-v1-local`), `rego` (`make -C v1 test-rego lint-rego` on the opa and regal that
   `open-policy-agent/setup-opa` and `setup-regal` install, pinned by SHA in the workflow, since
-  `actions.lock` and the root `.plumber.yaml` come from `main`), one job per provider for
+  `actions.lock` and the root `.plumber.yaml` come from `main`), `docs` (`make -C v1 docs` on the usage
+  that `jdx/mise-action` installs, uploaded as the `plumber-docs` artifact), one job per provider for
   `test/v1/e2e` (`cli-v1-e2e-github` with the workflow's own token, `cli-v1-e2e-gitlab` with the
   `PLUMBER_E2E_GITLAB_TOKEN` secret, which fork PRs don't get, so it skips them), golangci-lint on `v1/`
   through `golangci/golangci-lint-action` (same version and arguments as `make -C v1 lint`), and

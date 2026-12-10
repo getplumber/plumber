@@ -23,7 +23,7 @@ covered.
 
 - pkg.go.dev and editors show no text for the exported names of `pkg/`, which the platform
   imports. Its maintainers read the signatures, the tests and these documents.
-- `config.json` of the docs bundle can't be read from doc comments with `go/doc`. It takes its
-  descriptions from `docs/config-reference.md`.
+- The docs bundle can't take the descriptions of the configuration keys from doc comments with
+  `go/doc`. It ships `docs/config-reference.md`.
 - This departs from the Google Go Style Guide, which asks for a doc comment on every exported
   name. The linters that require one are off in `.golangci.yml`.
