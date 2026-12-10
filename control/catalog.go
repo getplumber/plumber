@@ -395,7 +395,7 @@ func DisabledControlNames(c *configuration.ControlsConfig) map[string]bool {
 			continue
 		}
 		field := v.Field(i)
-		if field.Kind() == reflect.Ptr && field.IsNil() {
+		if field.Kind() == reflect.Pointer && field.IsNil() {
 			out[name] = true
 			continue
 		}
