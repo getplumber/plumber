@@ -53,7 +53,7 @@ Plumber scans CI/CD pipelines for risky patterns and security gaps.
 - **GitHub Actions:** scans `.github/workflows/*.{yml,yaml}` and repository settings.
 - **GitLab CI:** scans `.gitlab-ci.yml`, resolved includes, and repository settings.
 
-Findings are reported in the terminal, JSON, SARIF, GitLab SAST, CSV, OCSF, PBOM, and CycloneDX.
+Findings are reported in the terminal, JSON, SARIF, JUnit XML, GitLab SAST, CSV, OCSF, PBOM, and CycloneDX.
 
 <p align="center">
   <img src="assets/plumber-cli.gif" alt="plumber analyze scanning a repository" width="700">
@@ -240,6 +240,7 @@ A few of the checks Plumber runs:
 | Terminal | default | Human review during local or CI runs |
 | JSON | `--output results.json` | Automation and dashboards |
 | SARIF | `--sarif results.sarif` | GitHub Code Scanning and SARIF tools |
+| JUnit XML | `--junit plumber-junit.xml` | GitLab MR "Test summary" widget (`artifacts:reports:junit`) |
 | GitLab SAST | `--glsast gl-sast-report.json` | GitLab Security Dashboard / MR widget |
 | CSV | `--csv results.csv` | Spreadsheets, ad-hoc analysis |
 | OCSF | `--ocsf plumber.ocsf.json` | OCSF consumers and GRC platforms |
