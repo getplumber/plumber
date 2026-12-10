@@ -1273,6 +1273,13 @@ the code comes from ("if raw.githubusercontent.com is compromised"),
 unless that host is the scanned repository's own, in which case it
 reads as an insider instead, held at the Medium ceiling.
 
+When a preinstalled-tool check is what stops the download
+(`if ! command -v rustup` in `dtolnay/rust-toolchain`, on an image that
+ships rustup), the finding is reported at `low`, with a note naming the
+tool. When Plumber cannot tell that the check fires (a self-hosted or larger
+runner, a `${{ matrix.os }}` label, a job that runs in a container) or the
+image does not ship the tool, the finding starts an attack path as usual.
+
 ---
 
 ## ISSUE-716 — `action-source-unverifiable`

@@ -50,6 +50,14 @@ func suppressed(f opaengine.Finding) (suppress, unknownRunner bool) {
 	if truthy(data["archivedTag"]) {
 		return true, false
 	}
+	return guardFires(data)
+}
+
+// guardFires reports whether the preinstalled-tool guard a finding names
+// (Data "downloadGuard") fires on every image its job runs on, so the
+// download behind it never runs. unknownRunner is suppressed's: the guard
+// is real, but nothing static decides it. Both false without a guard.
+func guardFires(data map[string]any) (fires, unknownRunner bool) {
 	guard, _ := data["downloadGuard"].(string)
 	if guard == "" {
 		return false, false

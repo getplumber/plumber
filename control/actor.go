@@ -181,8 +181,10 @@ func gateCeiling(entry EntryFact, ceiling PathTier, modifiers []string) (PathTie
 // same route when the classifier decided no gate for its job
 // (JobSituation.Gate nil); a classified gate decides alone, so a
 // maintainer's label gate keeps the finding at its own severity, without
-// the note, anchoring its path. The identity of a finding
-// never reads either key.
+// the note, anchoring its path. A download behind a preinstalled-tool
+// guard that fires on the job's own runner image (guardFires) never runs:
+// it anchors no path either (suppressed), and is priced Low with its own
+// note. The identity of a finding never reads either key.
 func markGatedFindings(findings []opaengine.Finding, sit *Situation) {
 	for i, f := range findings {
 		// The policy flagged every trigger of the finding as blocked by an
@@ -193,6 +195,12 @@ func markGatedFindings(findings []opaengine.Finding, sit *Situation) {
 			evidence, _ := f.Data["blockedEvidence"].(string)
 			findings[i].Data["occurrenceSeverity"] = string(SeverityLow)
 			findings[i].Data["gateNote"] = ir.BlockedNote(evidence)
+			continue
+		}
+		if fires, _ := guardFires(f.Data); fires {
+			guard, _ := f.Data["downloadGuard"].(string)
+			findings[i].Data["occurrenceSeverity"] = string(SeverityLow)
+			findings[i].Data["gateNote"] = "the download never runs: " + guard + " is preinstalled on the runner"
 			continue
 		}
 		if sit == nil {

@@ -625,3 +625,44 @@ func TestMarkGatedFindings_TriggersBlockedFlag(t *testing.T) {
 		}
 	}
 }
+
+// A download behind a preinstalled-tool guard that fires on the job's own
+// runner image never runs (suppressed, control/trust.go): the finding
+// anchors no path and is priced Low with the note. A guard nothing proves
+// (an unknown runner, a container, an image without the tool) or no guard
+// at all keeps the finding at its own severity, without the note.
+func TestMarkGatedFindingsDowngradesTheGuardedDownload(t *testing.T) {
+	const note = "the download never runs: rustup is preinstalled on the runner"
+	cases := []struct {
+		name string
+		code string
+		data map[string]any
+		note string
+	}{
+		{"ubuntu ships rustup", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "runsOn": []any{"ubuntu-latest"}}, note},
+		{"windows ships rustup", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "runsOn": []any{"windows-latest"}}, note},
+		{"self-hosted runner", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "runsOn": []any{"self-hosted"}}, ""},
+		{"matrix runner", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "runsOn": []any{"${{ matrix.os }}"}, "runsOnExpression": true}, ""},
+		{"container job", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "runsOn": []any{"ubuntu-latest"}, "container": true}, ""},
+		{"image without the tool", "ISSUE-714", map[string]any{"downloadGuard": "terraform", "runsOn": []any{"ubuntu-24.04"}}, ""},
+		{"no guard", "ISSUE-714", map[string]any{"runsOn": []any{"ubuntu-latest"}}, ""},
+		{"an archived tag is not a guard", "ISSUE-701", map[string]any{"archivedTag": true}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.data["uses"] = "dtolnay/rust-toolchain@deadbeef"
+			findings := []opaengine.Finding{finding(tc.code, "build", tc.data)}
+			markGatedFindings(findings, oneJobSituation("build"))
+			wantSeverity := SeverityForCode(ErrorCode(tc.code))
+			if tc.note != "" {
+				wantSeverity = SeverityLow
+			}
+			if got := IndividualSeverity(findings[0], ""); got != wantSeverity {
+				t.Errorf("severity = %s, want %s", got, wantSeverity)
+			}
+			if got, _ := findings[0].Data["gateNote"].(string); got != tc.note {
+				t.Errorf("gateNote = %q, want %q", got, tc.note)
+			}
+		})
+	}
+}

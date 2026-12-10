@@ -11,14 +11,16 @@ import (
 
 // PreinstalledAsOf is the date this table was last checked against
 // GitHub's own hosted runner image documentation (actions/runner-images:
-// the Ubuntu 22.04 image 20261004.315.1 and the Ubuntu 24.04 image
-// 20261012.334.1 software lists). A tool the images gain or drop after
+// the Ubuntu 22.04 image 20261129.378.1, Ubuntu 24.04 20261129.29.1,
+// Ubuntu 26.04 20261129.15.1, macOS 15 arm64 20261130.0572.1, macOS 26
+// arm64 20261130.0538.1, Windows 2022 20261129.381.1 and Windows 2025
+// 20261129.326.1 software lists). A tool the images gain or drop after
 // this date is not reflected here until the table is updated.
-const PreinstalledAsOf = "2026-10-16"
+const PreinstalledAsOf = "2026-12-10"
 
-// ubuntuTools is what both Ubuntu images ship on PATH. Go is only in the
-// tool cache (not on PATH until a setup step adds it), and neither image
-// ships pnpm or uv: none of the three is listed.
+// ubuntuTools is what every Ubuntu image ships on PATH. Go is only in the
+// tool cache (not on PATH until a setup step adds it), and no image ships
+// pnpm or uv: none of the three is listed.
 var ubuntuTools = []string{
 	"rustup", "cargo", "node", "npm", "yarn", "python3", "pip", "pipx",
 	"docker", "gh", "aws", "az", "gcloud", "kubectl", "helm",
@@ -32,19 +34,17 @@ var preinstalledTools = map[string]map[string]bool{
 	"ubuntu-22.04": toolSet(ubuntuTools, "terraform"),
 	// Ubuntu 24.04 dropped terraform.
 	"ubuntu-24.04": toolSet(ubuntuTools),
+	"ubuntu-26.04": toolSet(ubuntuTools),
+	// macOS has Go only in the tool cache, and no docker daemon.
 	"macos": toolSet([]string{
-		"rustup", "cargo", "go", "node", "npm",
-		"pnpm", "yarn", "python3", "pip", "pipx",
-		"gh", "aws", "az", "gcloud", "kubectl",
-		"helm", "terraform",
-		// macOS hosted images carry no docker daemon.
+		"rustup", "cargo", "node", "npm", "yarn",
+		"python3", "pip", "pipx", "gh", "aws", "az",
 	}),
+	// Windows has its default Go on PATH.
 	"windows": toolSet([]string{
-		"go", "node", "npm", "pnpm", "yarn",
-		"python", "pip", "gh", "aws", "az",
-		"gcloud", "kubectl", "helm", "terraform",
-		"docker",
-		// Windows hosted images carry no rustup/cargo by default.
+		"rustup", "cargo", "go", "node", "npm", "yarn",
+		"python", "pip", "pipx", "gh", "aws", "az",
+		"kubectl", "helm", "docker",
 	}),
 }
 
@@ -52,7 +52,7 @@ var preinstalledTools = map[string]map[string]bool{
 // ubuntu-latest moves to a newer image when GitHub says so, and this
 // table with it.
 var latestImage = map[string]string{
-	"ubuntu":  "ubuntu-24.04",
+	"ubuntu":  "ubuntu-26.04",
 	"macos":   "macos",
 	"windows": "windows",
 }
@@ -66,8 +66,8 @@ func toolSet(tools []string, extra ...string) map[string]bool {
 }
 
 // Preinstalled reports whether tool is preinstalled on the hosted
-// runner image ("ubuntu-22.04", "ubuntu-24.04", "macos", "windows", case
-// insensitive: LabelImages), and whether the image itself is one this
+// runner image ("ubuntu-22.04", "ubuntu-24.04", "ubuntu-26.04", "macos",
+// "windows", case insensitive: LabelImages), and whether the image itself is one this
 // table covers at all. known is false for any other image: a
 // download-guard check against an unknown image answers nothing, it does
 // not answer "not preinstalled".
