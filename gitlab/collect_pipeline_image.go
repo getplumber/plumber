@@ -799,7 +799,9 @@ func (dc *GitlabPipelineImageDataCollection) Run(project *ProjectInfo, token str
 // job's own image, else defaultImage, with variables expanded from the
 // project, group, instance, job and global sets (in that precedence, as
 // ReplaceVariable applies them) and GitLab's predefined registry
-// variables. A job with no image at all is skipped. It reads nothing from
+// variables. A job with no image at all is skipped, and so is a hidden job
+// (IsHiddenJob): it never runs, so its image is never pulled under its name,
+// and a fragment with no image would otherwise be given the default one. It reads nothing from
 // GitLab, so the offline readers share it with the collector.
 func JobImages(l *logrus.Entry, mergedConf *GitlabCIConf, defaultImage string, projectVars, groupVars, instanceVars, globalVars map[string]string) ([]GitlabPipelineImageInfo, error) {
 	images := []GitlabPipelineImageInfo{}
@@ -811,6 +813,9 @@ func JobImages(l *logrus.Entry, mergedConf *GitlabCIConf, defaultImage string, p
 
 	// Loop over all jobs to analyze image and get its status
 	for name, content := range mergedConf.GitlabJobs {
+		if IsHiddenJob(name) {
+			continue
+		}
 
 		// Add logging
 		jobLogger := l.WithField("jobName", name)
