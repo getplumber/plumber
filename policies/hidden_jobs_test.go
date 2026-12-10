@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	opaengine "github.com/getplumber/plumber/internal/engine/opa"
+	"github.com/getplumber/plumber/internal/ir"
 	"github.com/getplumber/plumber/internal/testsupport/pipelines"
 	"github.com/getplumber/plumber/policies"
 )
@@ -135,5 +136,39 @@ func TestHiddenJobs_VariableOverrideInATemplateIsStillReported(t *testing.T) {
 		if f.Code == "ISSUE-205" && f.Job == ".lint:test" && (f.File != ".gitlab-ci.yml" || f.Line != 4) {
 			t.Errorf("ISSUE-205 points at %s:%d, want the template's own line .gitlab-ci.yml:4", f.File, f.Line)
 		}
+	}
+}
+
+// The accepted limit of the rule above: the merged configuration keeps the
+// value a job inherits, not where it came from (`!reference` and anchors leave
+// no trace). When two templates write the same value and a job inherits one,
+// both are named: one place too many, never the real one missing.
+func TestHiddenJobs_TwoTemplatesWithTheInheritedValueAreBothNamed(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	override := map[string]string{"PROD_TOKEN": "abc"}
+	findings, err := evaluateStrict(engine, context.Background(), &ir.NormalizedPipeline{
+		Provider: ir.ProviderGitLab,
+		Jobs:     []ir.Job{{Name: "build", Variables: override}},
+		HiddenJobs: []ir.Job{
+			{Name: ".inherited", LocalVariables: override},
+			{Name: ".twin", LocalVariables: override},
+			{Name: ".other", LocalVariables: map[string]string{"PROD_TOKEN": "xyz"}},
+		},
+	}, map[string]any{"jobVariablesOverride": map[string]any{"protectedVariables": []string{"PROD_TOKEN"}}})
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	var jobs []string
+	for _, f := range findings {
+		if f.Code == "ISSUE-205" {
+			jobs = append(jobs, f.Job)
+		}
+	}
+	sort.Strings(jobs)
+	if !stringSlicesEqual(jobs, []string{".inherited", ".twin"}) {
+		t.Fatalf("ISSUE-205 jobs %v, want both templates that write the inherited value and no other", jobs)
 	}
 }
