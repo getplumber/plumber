@@ -367,6 +367,42 @@ func TestUnmarshalMultiDocGitlabCI_AllFieldsCovered(t *testing.T) {
 	}
 }
 
+// TestParseGitlabCIConf_DefaultMergedPerKeyword pins that `default:` merges
+// keyword by keyword across documents, the first document winning each one:
+// a document that sets only tags never hides the image a later one sets.
+func TestParseGitlabCIConf_DefaultMergedPerKeyword(t *testing.T) {
+	const ci = `
+default:
+  tags: [corp]
+  retry: 1
+---
+default:
+  image: node:20
+  tags: [other]
+  retry: 2
+  id_tokens:
+    VAULT_ID_TOKEN: {aud: vault}
+build:
+  script: [make]
+`
+	conf, err := ParseGitlabCIConf([]byte(ci))
+	if err != nil {
+		t.Fatalf("ParseGitlabCIConf: %v", err)
+	}
+	type want struct {
+		image    any
+		tags     any
+		retry    any
+		idTokens bool
+	}
+	_, idTokens := conf.Default.Other["id_tokens"]
+	got := want{conf.Default.Image, conf.Default.Tags, conf.Default.Other["retry"], idTokens}
+	w := want{"node:20", []any{"corp"}, 1, true}
+	if !reflect.DeepEqual(got, w) {
+		t.Errorf("got %+v, want %+v", got, w)
+	}
+}
+
 // specSeparatedWithIncludeCI mirrors specSeparatedCI but adds an include
 // entry with its own declared inputs in the document after the `spec:`
 // separator - the exact shape ParseGitlabCIConf exists to preserve for a

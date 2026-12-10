@@ -18,6 +18,9 @@ type CatalogIssueType struct {
 	Remediation string `json:"remediation"`
 	DocURL      string `json:"docUrl"`
 	ControlName string `json:"controlName"`
+	// Subject groups the codes of one control by the check that raises
+	// them (mise-en-place: lockfile, presence, ...), absent otherwise.
+	Subject string `json:"subject,omitempty"`
 }
 
 // CatalogControl is one control in the exported catalog: the CTRL-XXX
@@ -81,6 +84,7 @@ func Catalog(cliVersion string) CatalogDocument {
 			Remediation: info.Remediation,
 			DocURL:      info.DocURL,
 			ControlName: info.ControlName,
+			Subject:     info.Subject,
 		})
 		if info.ControlName != "" {
 			codesByControl[info.ControlName] = append(codesByControl[info.ControlName], string(info.Code))

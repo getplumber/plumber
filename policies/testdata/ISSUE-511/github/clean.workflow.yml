@@ -1,0 +1,38 @@
+name: clean
+on: push
+jobs:
+  corp:
+    runs-on: [self-hosted, corp, linux]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  corp-mixed-case:
+    runs-on: [self-hosted, Corp, LINUX]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  on-demand:
+    runs-on:
+      - runs-on=${{ github.run_id }}
+      - runner=8cpu-linux-x64
+      - disk=large
+    permissions:
+      id-token: write
+    steps:
+      - uses: runs-on/action@v2
+  on-demand-string:
+    runs-on: "runs-on=${{github.run_id}}/runner=8cpu-linux-x64"
+    permissions:
+      id-token: write
+    steps:
+      - uses: runs-on/action@v2
+  group:
+    runs-on:
+      group: corp-runners
+    steps:
+      - run: echo "${{ secrets.DEPLOY_TOKEN }}" | ./login.sh
+  no-secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make test
+  caller:
+    uses: org/repo/.github/workflows/deploy.yml@main
+    secrets: inherit

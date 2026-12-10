@@ -114,6 +114,9 @@ type Project struct {
 	// (#368 ask 4). MergeMethod and SquashOption are GitLab typed strings
 	// upstream; they are plain strings here because nothing in this repo
 	// compares them as anything else.
+	//
+	// The two merge gates after RemoveSourceBranchAfterMerge are part of this
+	// same host-facing set, for the same reason.
 	MergeMethod                     string `json:"mergeMethod"`
 	SquashOption                    string `json:"squashOption"`
 	MergePipelinesEnabled           bool   `json:"mergePipelinesEnabled"`
@@ -122,6 +125,13 @@ type Project struct {
 	ResolveOutdatedDiffDiscussions  bool   `json:"resolveOutdatedDiffDiscussions"`
 	PrintingMergeRequestLinkEnabled bool   `json:"printingMergeRequestLinkEnabled"`
 	RemoveSourceBranchAfterMerge    bool   `json:"removeSourceBranchAfterMerge"`
+	// PipelinesMustSucceed is GitLab's only_allow_merge_if_pipeline_succeeds
+	// ("Pipelines must succeed" on the merge request settings page).
+	PipelinesMustSucceed bool `json:"pipelinesMustSucceed"`
+	// AllThreadsMustBeResolved is GitLab's
+	// only_allow_merge_if_all_discussions_are_resolved ("All threads must be
+	// resolved" on the merge request settings page).
+	AllThreadsMustBeResolved bool `json:"allThreadsMustBeResolved"`
 }
 
 // ProjectLanguage represents a programming language used in a project
@@ -266,6 +276,9 @@ type GitlabJob struct {
 	// alternative to `script:` where each step invokes a GitLab
 	// Function via `func:` (or the deprecated `step:` alias).
 	Run interface{} `yaml:"run,omitempty"`
+	// Parallel holds the `parallel:` keyword: a job count, or `matrix:`, the
+	// variables each parallel job runs with (runnerMatrix reads it).
+	Parallel interface{} `yaml:"parallel,omitempty"`
 }
 
 type Image struct {
@@ -368,4 +381,37 @@ type CIConfDefault struct {
 	// Cache is the default cache every job that declares none of its own
 	// runs with (enrichFromMergedConf applies it).
 	Cache interface{} `yaml:"cache,omitempty"`
+	// Tags are the default runner tags every job that declares none of its
+	// own runs with (jobTags applies them).
+	Tags interface{} `yaml:"tags,omitempty"`
+	// Other holds the rest of the block (`id_tokens`, `services`, `retry`,
+	// ...), keyed by keyword, so the multi-document merge keeps every
+	// keyword without a typed field for each.
+	Other map[string]interface{} `yaml:",inline"`
+}
+
+// mergeFrom fills each keyword d does not set yet with other's: the
+// multi-document merge's first-document-wins rule, applied keyword by
+// keyword. It never compares the struct with ==: Image, Cache and Tags are
+// interfaces that can hold a map, and == on an interface holding a map
+// panics.
+func (d *CIConfDefault) mergeFrom(other CIConfDefault) {
+	if d.Image == nil {
+		d.Image = other.Image
+	}
+	if d.Cache == nil {
+		d.Cache = other.Cache
+	}
+	if d.Tags == nil {
+		d.Tags = other.Tags
+	}
+	for k, v := range other.Other {
+		if _, set := d.Other[k]; set {
+			continue
+		}
+		if d.Other == nil {
+			d.Other = map[string]interface{}{}
+		}
+		d.Other[k] = v
+	}
 }

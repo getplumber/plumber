@@ -1,0 +1,11 @@
+variable-tag:
+  tags: [$RUNNER_TAG]
+  script:
+    - make deploy
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+corp-variable:
+  tags: [corp, linux, "pool-${POOL}"]
+  script:
+    - vault kv get -field=token ci/app

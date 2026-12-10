@@ -11,11 +11,12 @@ import (
 	"github.com/getplumber/plumber/utils"
 )
 
-// gitCommitSHAPattern matches a git commit SHA (a 7-to-40 char lowercase hex
-// string, covering both abbreviated and full forms). It is what tells a real
-// commit apart from the literal "HEAD" placeholder a --project run leaves in
-// result.HeadCommitSha when no commit was resolved.
-var gitCommitSHAPattern = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+// gitCommitSHAPattern matches a git commit SHA: a lowercase hex string of 7
+// to 64 chars, covering abbreviated and full SHA-1 (40) and SHA-256 (64)
+// object IDs (#672). It is what tells a real commit apart from the literal
+// "HEAD" placeholder a --project run leaves in result.HeadCommitSha when no
+// commit was resolved.
+var gitCommitSHAPattern = regexp.MustCompile(`^[0-9a-f]{7,64}$`)
 
 // detectGitHeadSHA reads the local checkout's HEAD commit. It is a package
 // var so the last-resort SHA source can be exercised without a git checkout.

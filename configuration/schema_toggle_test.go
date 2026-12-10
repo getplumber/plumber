@@ -84,6 +84,8 @@ func TestSchemaExpectationBooleansStayNonToggle(t *testing.T) {
 	}{
 		{"mergeRequestSettingsMustBeCompliant", []string{"mergePipelinesEnabled"}},
 		{"mergeRequestSettingsMustBeCompliant", []string{"removeSourceBranchAfterMerge"}},
+		{"mergeRequestSettingsMustBeCompliant", []string{"pipelinesMustSucceed"}},
+		{"mergeRequestSettingsMustBeCompliant", []string{"allThreadsMustBeResolved"}},
 		{"mergeRequestApprovalSettingsMustBeCompliant", []string{"preventApprovalByAuthor"}},
 		{"branchMustBeProtected", []string{"allowForcePush"}},
 		{"branchMustBeProtected", []string{"codeOwnerApprovalRequired"}},

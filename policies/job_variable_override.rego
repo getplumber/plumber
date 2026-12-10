@@ -12,15 +12,25 @@
 # component (e.g. `secret_detection: { variables: { SAST_DISABLED:
 # true } }`) still fires. Mirrors the legacy raw-conf scan in
 # controlGitlabPipelineJobVariablesOverride.go.
+#
+# Hidden jobs (names starting with a dot) are read here and nowhere else:
+# this rule is about what the author wrote, and an override written in a
+# template reaches the real job without ever appearing in that job's own
+# `variables:` block. It counts only when a job that runs ends up with it:
+# GitLab resolves `extends`, `!reference`, inputs and anchors, in the template
+# as in the job, so the template's resolved value found in the job's, when the
+# job does not declare the variable itself, is the proof, whatever the way it
+# came. The authored block is never compared, it only says that the template is
+# where the variable was written: what it holds may be the reference. A
+# template nothing uses overrides nothing. Of two templates writing the same
+# value, both are reported when a job inherits one: the rule prefers naming
+# one place too many to missing the place the value came from.
 package job_variable_override
 
 import rego.v1
 
 deny contains finding if {
-	some i
-	job := input.pipeline.jobs[i]
-	some var_name in _protected_variables
-	job.localVariables[var_name]
+	some [job, var_name] in _job_overrides
 	finding := {
 		"code":            "ISSUE-205",
 		"severity":        "high",
@@ -54,6 +64,21 @@ deny contains finding if {
 		# page as a scope rather than a place (2026-09-22 review, ruling R5).
 		"location":        "root_variables",
 	}
+}
+
+_job_overrides contains [job, var_name] if {
+	some job in input.pipeline.jobs
+	some var_name in _protected_variables
+	job.localVariables[var_name]
+}
+
+_job_overrides contains [template, var_name] if {
+	some template in input.pipeline.hiddenJobs
+	some var_name in _protected_variables
+	template.localVariables[var_name]
+	some job in input.pipeline.jobs
+	job.variables[var_name] == template.variables[var_name]
+	not job.localVariables[var_name]
 }
 
 _protected_variables := vars if {

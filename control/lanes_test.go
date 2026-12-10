@@ -509,13 +509,14 @@ func runWithDegraded(t *testing.T, schemaVersion string, degraded ...string) *pl
 				// Present so these cases isolate DEGRADATION. An absent
 				// branch_protection or mr_approvals lane degrades its
 				// controls on its own (lanesWhoseAbsenceIsAFailure), and an
-				// absent project_details or security_policy_project marks
+				// absent project_details, security_policy_project or members marks
 				// its control lane_not_served (lanesWhoseAbsenceIsNotServed);
 				// either would mask what each case is actually asserting.
 				BranchProtection:      json.RawMessage(`{"branches":["main"],"protections":[]}`),
 				MrApprovals:           json.RawMessage(`{"rules":[]}`),
 				ProjectDetails:        &platform.ProjectDetails{DefaultBranch: "main"},
 				SecurityPolicyProject: &platform.SecurityPolicyProject{Known: true},
+				Members:               &platform.MemberCounts{},
 			}},
 		},
 	}
@@ -1422,5 +1423,82 @@ func TestReEvaluateForConfigV3AnnotatesNothing(t *testing.T) {
 		if _, ok := f.Data["baseSeverity"]; ok {
 			t.Errorf("%s carries baseSeverity under v3", f.Code)
 		}
+	}
+}
+
+// The members lane follows the security-policy pattern: degraded says
+// snapshot_lane_degraded, absent says lane_not_served, disabled says nothing.
+func TestMembersLaneBookkeeping(t *testing.T) {
+	entries := []ControlEntry{{ControlName: "numberOfProjectMembersMustRespectQuota"}}
+
+	t.Run("a degraded members lane abstains with its reason", func(t *testing.T) {
+		r := &AnalysisResult{}
+		r.MarkDegradedSnapshotLanes(entries, runWithDegraded(t, "2", platform.DegradedFieldMembers))
+		if r.NotEvaluable["numberOfProjectMembersMustRespectQuota"] != ReasonSnapshotLaneDegraded {
+			t.Errorf("reason = %v, want %q", r.NotEvaluable, ReasonSnapshotLaneDegraded)
+		}
+	})
+
+	t.Run("an absent members lane says lane_not_served", func(t *testing.T) {
+		r := &AnalysisResult{}
+		run := runWithDegraded(t, "2")
+		run.Context.Snapshot.Data.Members = nil
+		r.MarkDegradedSnapshotLanes(entries, run)
+		if got := r.NotEvaluable["numberOfProjectMembersMustRespectQuota"]; got != ReasonLaneNotServed {
+			t.Errorf("reason = %q, want %q", got, ReasonLaneNotServed)
+		}
+	})
+
+	t.Run("a served members lane marks nothing", func(t *testing.T) {
+		r := &AnalysisResult{}
+		run := runWithDegraded(t, "2")
+		run.Context.Snapshot.Data.Members = &platform.MemberCounts{Total: 3}
+		r.MarkDegradedSnapshotLanes(entries, run)
+		if _, marked := r.NotEvaluable["numberOfProjectMembersMustRespectQuota"]; marked {
+			t.Errorf("a served lane must not be marked: %v", r.NotEvaluable)
+		}
+	})
+
+	t.Run("an uncollected standalone lane says lane_not_collected", func(t *testing.T) {
+		r := &AnalysisResult{}
+		MarkUncollectedLanes(r, entries, configuration.ProviderGitLab)
+		if got := r.NotEvaluable["numberOfProjectMembersMustRespectQuota"]; got != ReasonLaneNotCollected {
+			t.Errorf("reason = %q, want %q", got, ReasonLaneNotCollected)
+		}
+	})
+}
+
+// A run whose local appliesTo names an undeclared capability does not hand that mark to a
+// policy: each policy's own appliesTo decides whether its runner control is evaluable.
+func TestReEvaluateForConfig_RunnerScope(t *testing.T) {
+	on := true
+	tests := map[string]struct {
+		scope *configuration.RunnerRuleScope
+		want  string
+	}{
+		"policy scope declared":   {},
+		"policy scope undeclared": {scope: &configuration.RunnerRuleScope{Capabilities: []string{"code_signing"}}, want: ReasonCapabilityUndeclared},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			result := &AnalysisResult{CiValid: true, GitHubPipeline: &ir.NormalizedPipeline{
+				Provider:              ir.ProviderGitHub,
+				ProjectPath:           "grp/app",
+				CapabilitiesAnnotated: true,
+				DeclaredCapabilities:  []string{"secret_detection", "secrets_access"},
+			}}
+			result.MarkNotEvaluable(controlAuthorizedRunners, ReasonCapabilityUndeclared)
+			policy := &configuration.PlumberConfig{Version: "2.0", GitHub: &configuration.ProviderConfig{Controls: configuration.ControlsConfig{
+				JobsMustRunOnAuthorizedRunners: &configuration.AuthorizedRunnersControlConfig{Enabled: &on, AppliesTo: tc.scope, ForbidGithubOrGitlabHostedRunners: true},
+			}}}
+			conf := &configuration.Configuration{PlumberConfig: &configuration.PlumberConfig{Version: "2.0"}}
+			scoped, _, ok := ReEvaluateForConfig(result, conf, configuration.ProviderGitHub, policy)
+			if !ok {
+				t.Fatal("a result carrying a pipeline must be re-evaluable")
+			}
+			if got := scoped.NotEvaluable[controlAuthorizedRunners]; got != tc.want {
+				t.Errorf("reason = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

@@ -113,7 +113,7 @@ Every action our workflows use is locked in `.github/workflows/actions.lock`: it
 
 ### Prerequisites
 
-- Go 1.25 or later (`go.mod` requests toolchain `go1.26.11`; run with `GOTOOLCHAIN=auto` so it is honoured)
+- Go 1.27 or later (`go.mod` requests toolchain `go1.27.5`; run with `GOTOOLCHAIN=auto` so it is honoured)
 - Make
 - Git
 - For testing against a real GitLab project: a GitLab token with `read_api` + `read_repository` scopes. Required even for a local checkout — GitLab "local mode" only resolves `include:local` from disk, and the config merge, per-include job harvest, variable scopes and branch protections all still go through the API.
@@ -461,6 +461,7 @@ Skip if your rule only reads fields the IR already exposes (jobs, scripts, trigg
   - `7xx` reserved for GitHub-specific supply-chain
   - `8xx` reserved for GitHub-specific triggers
   - `9xx` reserved for repo / dependabot artefacts
+  - `10xx` and up: package managers, one hundred-block per package manager (`10xx` is mise, under the `mise-en-place` control). Inside a block, codes take the next number in sequence whatever check raises them, and each one sets a `subject` (for mise: `lockfile`, `presence`, `versions`, `sources`, `tasks`) so the codes of one check can be filtered together. A new package manager takes the next free block, in the "Package Managers and Lockfiles" category. Its config is a top-level key of `.plumber.yaml` named after the package manager (`mise:`), not a block under `gitlab.controls` or `github.controls`: a package manager does not depend on the provider.
   Pick the next free number; existing assignments live in the constants block at the top of `codes.go`.
 - [ ] **Registry entry** — `errorCodeRegistry` map entry:
   ```go

@@ -1,0 +1,50 @@
+name: violation
+on: push
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch secrets via Vault
+        uses: hashicorp/vault-action@v3
+        with:
+          url: ${{ vars.VAULT_ADDR }}
+          secrets: |
+            ci/data/app token | APP_TOKEN ;
+  gpu:
+    runs-on: [self-hosted, corp, linux, big-gpu]
+    steps:
+      - run: ./deploy.sh
+        env:
+          TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+  gpu-mixed-case:
+    runs-on: [self-hosted, Corp, Linux, Big-GPU]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  hosted-mixed-case:
+    runs-on: Ubuntu-Latest
+    steps:
+      - uses: hashicorp/vault-action@v3
+  other:
+    runs-on: [self-hosted, other]
+    permissions:
+      id-token: write
+    steps:
+      - run: ./sign.sh
+  matrix:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  group:
+    runs-on:
+      group: other-runners
+    steps:
+      - run: echo "${{ secrets.DEPLOY_TOKEN }}" | ./login.sh
+  group-labels:
+    runs-on:
+      group: other-runners
+      labels: [linux]
+    steps:
+      - run: echo "${{ secrets.DEPLOY_TOKEN }}" | ./login.sh

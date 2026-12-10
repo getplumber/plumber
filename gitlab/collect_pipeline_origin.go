@@ -1283,16 +1283,7 @@ func (dc *GitlabPipelineOriginDataCollection) Run(project *ProjectInfo, token st
 	// Compute metrics
 
 	// Job metrics
-	metrics.JobTotal = uint(len(data.JobMap))
-
-	// Count only truly hardcoded jobs (excluding overridden ones)
-	hardcodedCount := 0
-	for _, isHardcoded := range data.JobHardcodedMap {
-		if isHardcoded {
-			hardcodedCount++
-		}
-	}
-	metrics.JobHardcoded = uint(hardcodedCount)
+	metrics.JobTotal, metrics.JobHardcoded = jobTotals(data)
 
 	// Origin metrics
 	metrics.OriginTotal = uint(len(data.Origins))
@@ -1332,4 +1323,21 @@ func (dc *GitlabPipelineOriginDataCollection) Run(project *ProjectInfo, token st
 
 	// Return the populated analysis data
 	return data, metrics, nil
+}
+
+// jobTotals counts the pipeline's jobs, and among them those the project
+// declares itself (overridden ones excluded). Hidden jobs are templates, not
+// jobs (IsHiddenJob): neither total counts them.
+func jobTotals(data *GitlabPipelineOriginData) (total, hardcoded uint) {
+	for name := range data.JobMap {
+		if !IsHiddenJob(name) {
+			total++
+		}
+	}
+	for name, isHardcoded := range data.JobHardcodedMap {
+		if isHardcoded && !IsHiddenJob(name) {
+			hardcoded++
+		}
+	}
+	return total, hardcoded
 }

@@ -222,6 +222,36 @@ controls:
 			expectWarnings: 0,
 		},
 		{
+			name: "jobsMustRunOnAuthorizedRunners appliesTo typo",
+			yamlContent: `
+version: "2.0"
+github:
+  controls:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: true
+      appliesTo:
+        alljobs: true
+`,
+			expectWarnings: 1,
+			wantContains:   `Unknown key "alljobs" in appliesTo of control "jobsMustRunOnAuthorizedRunners" (github.controls). Did you mean "allJobs"?`,
+		},
+		{
+			name: "jobsMustRunOnAuthorizedRunners authorized entry typo",
+			yamlContent: `
+version: "2.0"
+gitlab:
+  controls:
+    jobsMustRunOnAuthorizedRunners:
+      enabled: true
+      authorizedRunners:
+        - labels: [corp, linux]
+        - labels: [corp]
+          grop: corp-runners
+`,
+			expectWarnings: 1,
+			wantContains:   `Unknown key "grop" in authorizedRunners[1] of control "jobsMustRunOnAuthorizedRunners" (gitlab.controls). Did you mean "group"?`,
+		},
+		{
 			name: "unknown control key - typo missing 's'",
 			yamlContent: `
 version: "1"
@@ -452,10 +482,13 @@ func TestValidControlNames(t *testing.T) {
 		"githubActionMustComeFromAuthorizedSources",
 		"includesMustBeUpToDate",
 		"includesMustNotUseForbiddenVersions",
+		"jobsMustRunOnAuthorizedRunners",
 		"mergeRequestApprovalRulesMustCoverAllProtectedBranches",
 		"mergeRequestApprovalRulesMustRequireMinimumApprovals",
 		"mergeRequestApprovalSettingsMustBeCompliant",
 		"mergeRequestSettingsMustBeCompliant",
+		"mise-en-place",
+		"numberOfProjectMembersMustRespectQuota",
 		"pipelineMustIncludeComponent",
 		"pipelineMustIncludeTemplate",
 		"pipelineMustNotEnableDebugTrace",
@@ -591,6 +624,29 @@ func TestMRSettingsEnumValidation(t *testing.T) {
 	err = mk(func(c *MRSettingsControlConfig) { c.SquashOption = strPtr("sometimes") }).Validate()
 	if err == nil || !strings.Contains(err.Error(), "sometimes") || !strings.Contains(err.Error(), "default_off") {
 		t.Fatalf("an unknown squashOption must fail validation naming the bad value and the accepted set, got %v", err)
+	}
+}
+
+// The two merge gates of 2026-12-02 are plain booleans: no enum, no tier, and
+// they must round-trip through the YAML loader like the eight others.
+func TestMRSettingsMergeGatesLoad(t *testing.T) {
+	cfg, _, _, err := LoadPlumberConfigFromBytes([]byte(`version: "2.0"
+gitlab:
+  controls:
+    mergeRequestSettingsMustBeCompliant:
+      enabled: true
+      pipelinesMustSucceed: true
+      allThreadsMustBeResolved: false
+`), "test")
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	c := cfg.GitLab.Controls.MergeRequestSettingsMustBeCompliant
+	if c == nil || c.PipelinesMustSucceed == nil || !*c.PipelinesMustSucceed {
+		t.Fatalf("pipelinesMustSucceed not loaded: %+v", c)
+	}
+	if c.AllThreadsMustBeResolved == nil || *c.AllThreadsMustBeResolved {
+		t.Fatalf("allThreadsMustBeResolved not loaded: %+v", c)
 	}
 }
 

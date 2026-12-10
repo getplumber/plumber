@@ -880,5 +880,125 @@ func fullProjectDetails() *platform.ProjectDetails {
 		ResolveOutdatedDiffDiscussions:  b(false),
 		PrintingMergeRequestLinkEnabled: b(true),
 		RemoveSourceBranchAfterMerge:    b(false),
+		PipelinesMustSucceed:            b(true),
+		AllThreadsMustBeResolved:        b(false),
+	}
+}
+
+// The two merge gates added on 2026-12-02 are OPTIONAL in the snapshot (spec
+// 2026-12-02-cnav-followups-design, Item 3): a blob stored before them still
+// carries the eight others, and those must keep evaluating. A nil gate reads as
+// false in the IR, which is wrong only if a policy expects it; that case is
+// covered by the control evaluator (unread gates left out, not evaluable when nothing deviates).
+func TestMRSettingsFromSnapshot_NewGatesOptional(t *testing.T) {
+	details := fullProjectDetails()
+	details.PipelinesMustSucceed = nil
+	details.AllThreadsMustBeResolved = nil
+	got := mrSettingsFromSnapshot(details)
+	if got == nil {
+		t.Fatal("a snapshot without the two 2026-12-02 gates must still serve the eight settings")
+	}
+	if got.OnlyAllowMergeIfPipelineSucceeds || got.OnlyAllowMergeIfAllDiscussionsAreResolved {
+		t.Errorf("absent gates must read false, got %+v", got)
+	}
+	if got.MergeMethod != glab.FastForwardMerge {
+		t.Errorf("the eight settings must survive, merge method = %q", got.MergeMethod)
+	}
+
+	yes := true
+	details.PipelinesMustSucceed = &yes
+	details.AllThreadsMustBeResolved = &yes
+	got = mrSettingsFromSnapshot(details)
+	if got == nil || !got.OnlyAllowMergeIfPipelineSucceeds || !got.OnlyAllowMergeIfAllDiscussionsAreResolved {
+		t.Fatalf("present gates must be projected, got %+v", got)
+	}
+
+	// The eight keep their all-or-nothing rule.
+	details.SquashOption = nil
+	if got := mrSettingsFromSnapshot(details); got != nil {
+		t.Fatal("a missing one of the eight original settings must still yield nil (not evaluable)")
+	}
+}
+
+// Each gate is known on its own pointer: a snapshot carrying only one serves a
+// policy that expects only that one, and the other is listed as unread in the
+// IR projection so the evaluator leaves it out of the comparison.
+func TestProtectionFromSnapshotTracksEachGateOnItsOwn(t *testing.T) {
+	yes := true
+	cases := []struct {
+		name                       string
+		pipelines, threads         *bool
+		wantPipelines, wantThreads bool
+		wantUnread                 []string
+	}{
+		{"neither", nil, nil, false, false, []string{"pipelinesMustSucceed", "allThreadsMustBeResolved"}},
+		{"only pipelines", &yes, nil, true, false, []string{"allThreadsMustBeResolved"}},
+		{"only threads", nil, &yes, false, true, []string{"pipelinesMustSucceed"}},
+		{"both", &yes, &yes, true, true, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			details := fullProjectDetails()
+			details.PipelinesMustSucceed = tc.pipelines
+			details.AllThreadsMustBeResolved = tc.threads
+			data, served := ProtectionFromSnapshot(engagedRun(&platform.SnapshotData{
+				SchemaVersion: platform.SnapshotSchemaV2, ProjectDetails: details,
+			}))
+			if !served {
+				t.Fatal("an engaged run must be served from the snapshot")
+			}
+			if data.PipelinesMustSucceedKnown != tc.wantPipelines || data.AllThreadsMustBeResolvedKnown != tc.wantThreads {
+				t.Fatalf("known flags = %v/%v, want %v/%v", data.PipelinesMustSucceedKnown, data.AllThreadsMustBeResolvedKnown, tc.wantPipelines, tc.wantThreads)
+			}
+			got := buildMRSettings(data).UnreadGates
+			if strings.Join(got, ",") != strings.Join(tc.wantUnread, ",") {
+				t.Fatalf("unread gates = %v, want %v", got, tc.wantUnread)
+			}
+		})
+	}
+}
+
+// The members lane carries role counts only (spec 5.2). Served and not
+// degraded, it is authoritative: zero owners is a real state the quota rule
+// fires on.
+func TestMembersFromSnapshotDecodesTheLane(t *testing.T) {
+	run := engagedRun(&platform.SnapshotData{
+		SchemaVersion: platform.SnapshotSchemaV2,
+		Members:       &platform.MemberCounts{Owners: 0, Maintainers: 2, Developers: 7, Total: 12},
+	})
+	data, served := MembersFromSnapshot(run)
+	if !served {
+		t.Fatal("expected the members lane to be served")
+	}
+	if !data.Known {
+		t.Fatal("a served, non-degraded lane is authoritative")
+	}
+	if data.Counts != (MemberCounts{Owners: 0, Maintainers: 2, Developers: 7, Total: 12}) {
+		t.Fatalf("counts = %+v", data.Counts)
+	}
+}
+
+// A degraded lane says the platform could not collect it: nothing is served,
+// so the run marks snapshot_lane_degraded and the control abstains.
+func TestMembersFromSnapshotDegradedIsNotServed(t *testing.T) {
+	run := engagedRun(&platform.SnapshotData{
+		SchemaVersion:  platform.SnapshotSchemaV2,
+		Members:        &platform.MemberCounts{},
+		DegradedFields: []string{platform.DegradedFieldMembers},
+	})
+	if data, served := MembersFromSnapshot(run); served || data != nil {
+		t.Fatalf("a degraded lane must not be served: served=%v data=%+v", served, data)
+	}
+}
+
+// An older platform never sends the lane: not served, and the lane
+// bookkeeping (lanesWhoseAbsenceIsNotServed) explains it as lane_not_served.
+func TestMembersFromSnapshotAbsentLaneIsNotServed(t *testing.T) {
+	run := engagedRun(&platform.SnapshotData{SchemaVersion: platform.SnapshotSchemaV2})
+	if _, served := MembersFromSnapshot(run); served {
+		t.Fatal("an absent lane must not be served")
+	}
+	if _, served := MembersFromSnapshot(nil); served {
+		t.Fatal("standalone mode (nil run) must not be served")
 	}
 }

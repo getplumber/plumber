@@ -197,7 +197,7 @@ func TestBuildSecurityPolicyProject(t *testing.T) {
 }
 
 func TestToNormalizedPipeline_Empty(t *testing.T) {
-	pipeline := ToNormalizedPipeline("group/project", "main", "", nil, nil, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("group/project", "main", "", nil, nil, nil, nil, nil, nil)
 	if pipeline.Provider != ir.ProviderGitLab {
 		t.Fatalf("expected provider gitlab, got %q", pipeline.Provider)
 	}
@@ -227,7 +227,7 @@ func TestToNormalizedPipeline_JobsAndImages(t *testing.T) {
 		},
 	}
 
-	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, images, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, images, nil, nil, nil, nil)
 
 	if got := len(pipeline.Jobs); got != 3 {
 		t.Fatalf("expected 3 jobs, got %d", got)
@@ -261,7 +261,7 @@ func TestToNormalizedPipeline_NilJobInMap(t *testing.T) {
 		},
 	}
 
-	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, nil, nil, nil, nil)
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", origin, nil, nil, nil, nil, nil)
 	if got := len(pipeline.Jobs); got != 1 {
 		t.Fatalf("expected 1 job (nil entry skipped), got %d", got)
 	}
@@ -271,7 +271,7 @@ func TestToNormalizedPipeline_NilJobInMap(t *testing.T) {
 }
 
 // TestBuildMRSettings covers the MR-settings projection. buildMRSettings copies
-// eight fields straight across from GitLab's project payload, and nothing else
+// ten fields straight across from GitLab's project payload, and nothing else
 // exercises it: every ISSUE-506 test hand-builds an ir.MRSettings and bypasses
 // the projection, so a swapped or mis-pointed field mapping would produce wrong
 // compliance results with the whole suite green. Each field is given a value
@@ -290,14 +290,16 @@ func TestBuildMRSettings(t *testing.T) {
 	// catches a mapping that points at the wrong source field.
 	got := buildMRSettings(&GitlabProtectionAnalysisData{
 		MRSettings: &glab.Project{
-			MergeMethod:                     glab.FastForwardMerge,
-			SquashOption:                    glab.SquashOptionDefaultOn,
-			MergePipelinesEnabled:           true,
-			MergeTrainsEnabled:              false,
-			AllowMergeOnSkippedPipeline:     true,
-			ResolveOutdatedDiffDiscussions:  false,
-			PrintingMergeRequestLinkEnabled: true,
-			RemoveSourceBranchAfterMerge:    false,
+			MergeMethod:                               glab.FastForwardMerge,
+			SquashOption:                              glab.SquashOptionDefaultOn,
+			MergePipelinesEnabled:                     true,
+			MergeTrainsEnabled:                        false,
+			AllowMergeOnSkippedPipeline:               true,
+			ResolveOutdatedDiffDiscussions:            false,
+			PrintingMergeRequestLinkEnabled:           true,
+			RemoveSourceBranchAfterMerge:              false,
+			OnlyAllowMergeIfPipelineSucceeds:          true,
+			OnlyAllowMergeIfAllDiscussionsAreResolved: false,
 		},
 	})
 	if got == nil {
@@ -326,6 +328,12 @@ func TestBuildMRSettings(t *testing.T) {
 	}
 	if got.RemoveSourceBranchAfterMerge {
 		t.Error("RemoveSourceBranchAfterMerge = true, want false (mapped from the wrong field?)")
+	}
+	if !got.PipelinesMustSucceed {
+		t.Error("pipelinesMustSucceed true must survive the projection")
+	}
+	if got.AllThreadsMustBeResolved {
+		t.Error("allThreadsMustBeResolved false must survive the projection")
 	}
 }
 
@@ -431,11 +439,10 @@ func TestBuildIncludesExposesTemplateIdentityWhenFilePathDiffersFromTheTagName(t
 // 2026-09-23-dependencies-graph-design section 5: the push's `bom` names a
 // job's runner_tags, and the CLI is the only parser of CI configuration).
 //
-// The merged YAML is what is read, so a `tags:` inherited from `default:` is
-// already applied by GitLab and counts like a job-level one. The list is
-// de-duplicated and sorted so the wire order never depends on authoring
-// order, and a job with no `tags:` keeps a nil slice rather than an empty
-// one, which is what keeps the key out of the JSON.
+// The list is de-duplicated and sorted so the wire order never depends on
+// authoring order, and a job with no `tags:` keeps a nil slice rather than
+// an empty one, which is what keeps the key out of the JSON. The `default:`
+// inheritance is TestBuildJobs_DefaultTagsAndKeywords's.
 func TestBuildJobs_RunnerTags(t *testing.T) {
 	const merged = `
 build:
@@ -466,6 +473,77 @@ lint:
 	}
 	if got := byName["lint"].Tags; got != nil {
 		t.Errorf("lint.Tags = %#v, want nil: a job with no tags: keyword claims no runner tag", got)
+	}
+}
+
+// TestBuildJobs_DefaultTagsAndKeywords pins what a job inherits from
+// `default:`, which GitLab's merged configuration leaves where it was
+// written: the tags, unless the job sets its own (an empty list included) or
+// its `inherit:` turns them off. The keyword names the gitlab_keywords
+// capability recognizer reads are the job's own keys only: an id_tokens set
+// under default: reaches every job, so it is not listed.
+func TestBuildJobs_DefaultTagsAndKeywords(t *testing.T) {
+	const merged = `
+default:
+  tags: [corp, linux]
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  retry: 1
+plain:
+  script: [make]
+own-tags:
+  script: [make]
+  tags: [gpu]
+no-tags:
+  script: [make]
+  tags: []
+inherit-none:
+  script: [make]
+  inherit:
+    default: false
+inherit-list:
+  script: [make]
+  inherit:
+    default: [id_tokens]
+secrets:
+  script: [make]
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+`
+	type want struct {
+		tags     []string
+		keywords []string
+	}
+	tests := map[string]want{
+		"plain":        {[]string{"corp", "linux"}, []string{"script"}},
+		"own-tags":     {[]string{"gpu"}, []string{"script", "tags"}},
+		"no-tags":      {nil, []string{"script", "tags"}},
+		"inherit-none": {nil, []string{"inherit", "script"}},
+		"inherit-list": {nil, []string{"inherit", "script"}},
+		"secrets":      {[]string{"corp", "linux"}, []string{"script", "secrets"}},
+	}
+	conf, err := ParseGitlabCIConf([]byte(merged))
+	if err != nil {
+		t.Fatalf("merged fixture does not parse: %v", err)
+	}
+	jobMap := map[string]*GitlabPipelineJobData{}
+	for name := range tests {
+		jobMap[name] = &GitlabPipelineJobData{Name: name}
+	}
+	origin := &GitlabPipelineOriginData{JobMap: jobMap, MergedConf: conf}
+	byName := map[string]ir.Job{}
+	for _, j := range buildJobs(origin, nil, ".gitlab-ci.yml", nil) {
+		byName[j.Name] = j
+	}
+	for name, w := range tests {
+		t.Run(name, func(t *testing.T) {
+			j := byName[name]
+			if got := (want{j.Tags, j.Keywords}); !reflect.DeepEqual(got, w) {
+				t.Errorf("got %+v, want %+v", got, w)
+			}
+		})
 	}
 }
 
@@ -800,5 +878,27 @@ func TestBuildIncludesCarriesTheProjectOfAProjectInclude(t *testing.T) {
 	}
 	if got[1].Project != "" {
 		t.Errorf("template include Project = %q, want empty", got[1].Project)
+	}
+}
+
+func TestToNormalizedPipelineProjectsMemberCounts(t *testing.T) {
+	known := &GitlabMembersAnalysisData{Known: true, Counts: MemberCounts{Owners: 2, Maintainers: 3, Developers: 4, Total: 11}}
+	pipeline := ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, known)
+	if !pipeline.ProjectMembersKnown || pipeline.ProjectMembers == nil {
+		t.Fatalf("a known collection must project: %+v", pipeline.ProjectMembers)
+	}
+	if pipeline.ProjectMembers.Owners != 2 || pipeline.ProjectMembers.Total != 11 {
+		t.Fatalf("counts = %+v", pipeline.ProjectMembers)
+	}
+
+	unknown := &GitlabMembersAnalysisData{Known: false}
+	pipeline = ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, unknown)
+	if pipeline.ProjectMembersKnown || pipeline.ProjectMembers != nil {
+		t.Fatalf("an unknown collection must project nothing: known=%v counts=%+v", pipeline.ProjectMembersKnown, pipeline.ProjectMembers)
+	}
+
+	pipeline = ToNormalizedPipeline("grp/proj", "main", "", nil, nil, nil, nil, nil, nil)
+	if pipeline.ProjectMembersKnown || pipeline.ProjectMembers != nil {
+		t.Fatal("no collection must project nothing")
 	}
 }

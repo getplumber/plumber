@@ -1276,6 +1276,11 @@ type pathAnchor struct {
 // own anchors).
 func anchorsFor(f opaengine.Finding, sit *Situation, own string) []pathAnchor {
 	code := ErrorCode(f.Code)
+	// A finding the policy flagged triggersBlocked is downgraded by
+	// markGatedFindings and, like any downgraded finding, anchors no path.
+	if truthy(f.Data["triggersBlocked"]) {
+		return nil
+	}
 	if kind, isEntry := EntryKindForCode(code); isEntry {
 		if f.Job != "" {
 			if _, ok := sit.Jobs[f.Job]; !ok {

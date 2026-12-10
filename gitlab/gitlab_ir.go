@@ -3,7 +3,9 @@ package gitlab
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,6 +38,7 @@ func ToNormalizedPipeline(
 	protection *GitlabProtectionAnalysisData,
 	variables *GitlabVariablesAnalysisData,
 	securityPolicy *SecurityPolicyData,
+	members *GitlabMembersAnalysisData,
 ) *ir.NormalizedPipeline {
 	pipeline := &ir.NormalizedPipeline{
 		Provider:      ir.ProviderGitLab,
@@ -48,13 +51,21 @@ func ToNormalizedPipeline(
 	// component / template can inherit their include's source pointer
 	// when the job itself has no line in the user's .gitlab-ci.yml.
 	pipeline.Includes = buildIncludes(origin, ciConfigPath)
-	pipeline.Jobs = buildJobs(origin, imagesByJob, ciConfigPath, pipeline.Includes)
+	for _, job := range buildJobs(origin, imagesByJob, ciConfigPath, pipeline.Includes) {
+		if IsHiddenJob(job.Name) {
+			pipeline.HiddenJobs = append(pipeline.HiddenJobs, job)
+			continue
+		}
+		pipeline.Jobs = append(pipeline.Jobs, job)
+	}
+	markInheritedRulesOverride(pipeline, origin)
 	pipeline.Branches = buildBranches(protection)
 	pipeline.MRApprovalRules, pipeline.MRApprovalRulesKnown = buildApprovalRules(protection)
 	pipeline.SettingsVariables, pipeline.SettingsVariablesKnown = buildSettingsVariables(variables)
 	pipeline.MRApprovalSettings = buildApprovalSettings(protection)
 	pipeline.MRSettings = buildMRSettings(protection)
 	pipeline.SecurityPolicyProject = buildSecurityPolicyProject(securityPolicy)
+	pipeline.ProjectMembers, pipeline.ProjectMembersKnown = buildMemberCounts(members)
 	if origin != nil && origin.MergedConf != nil {
 		if globals := extractGitLabVariables(origin.MergedConf.GlobalVariables); len(globals) > 0 {
 			pipeline.GlobalVariables = globals
@@ -67,6 +78,45 @@ func ToNormalizedPipeline(
 	}
 
 	return pipeline
+}
+
+// markInheritedRulesOverride marks a job as overridden on `rules` when the
+// rules it runs with are those of a template it extends, directly or not, and
+// the project redefined them there. An override is recorded on the name the
+// project wrote, here the template's, which no control about what runs reads;
+// without the mark, neutralising a component's scan through its template would
+// report nothing (ISSUE-410). The rules must be equal: a job with its own, or
+// with those of a nearer template, does not run with the project's.
+func markInheritedRulesOverride(pipeline *ir.NormalizedPipeline, origin *GitlabPipelineOriginData) {
+	overridden := map[string][]map[string]any{}
+	for _, template := range pipeline.HiddenJobs {
+		if len(template.Rules) > 0 && slices.Contains(template.OverriddenKeys, "rules") {
+			overridden[template.Name] = template.Rules
+		}
+	}
+	if len(overridden) == 0 {
+		return
+	}
+	for i := range pipeline.Jobs {
+		job := &pipeline.Jobs[i]
+		if slices.Contains(job.OverriddenKeys, "rules") {
+			continue
+		}
+		seen := map[string]bool{}
+		for queue := []string{job.Name}; len(queue) > 0; queue = queue[1:] {
+			name := queue[0]
+			if seen[name] || origin.JobMap[name] == nil {
+				continue
+			}
+			seen[name] = true
+			if rules, ok := overridden[name]; ok && reflect.DeepEqual(rules, job.Rules) {
+				job.Overridden = true
+				job.OverriddenKeys = append(job.OverriddenKeys, "rules")
+				break
+			}
+			queue = append(queue, origin.JobMap[name].Extends...)
+		}
+	}
 }
 
 // buildApprovalRules projects the collected merge-request approval rules
@@ -166,7 +216,15 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		return nil
 	}
 	p := protection.MRSettings
+	var unread []string
+	if !protection.PipelinesMustSucceedKnown {
+		unread = append(unread, "pipelinesMustSucceed")
+	}
+	if !protection.AllThreadsMustBeResolvedKnown {
+		unread = append(unread, "allThreadsMustBeResolved")
+	}
 	return &ir.MRSettings{
+		UnreadGates:                     unread,
 		MergeMethod:                     string(p.MergeMethod),
 		SquashOption:                    string(p.SquashOption),
 		MergePipelinesEnabled:           p.MergePipelinesEnabled,
@@ -175,6 +233,8 @@ func buildMRSettings(protection *GitlabProtectionAnalysisData) *ir.MRSettings {
 		ResolveOutdatedDiffDiscussions:  p.ResolveOutdatedDiffDiscussions,
 		PrintingMergeRequestLinkEnabled: p.PrintingMergeRequestLinkEnabled,
 		RemoveSourceBranchAfterMerge:    p.RemoveSourceBranchAfterMerge,
+		PipelinesMustSucceed:            p.OnlyAllowMergeIfPipelineSucceeds,
+		AllThreadsMustBeResolved:        p.OnlyAllowMergeIfAllDiscussionsAreResolved,
 	}
 }
 
@@ -198,6 +258,22 @@ func buildSecurityPolicyProject(data *SecurityPolicyData) *ir.SecurityPolicyProj
 		state.LinkedProjectPath = data.Project.FullPath
 	}
 	return state
+}
+
+// buildMemberCounts projects the members collection onto the IR. The second
+// return is ProjectMembersKnown: false when the collection did not run or
+// the listing was not read authoritatively, in which case no counts are
+// projected at all, so the quota rule abstains rather than judging zeros.
+func buildMemberCounts(members *GitlabMembersAnalysisData) (*ir.MemberCounts, bool) {
+	if members == nil || !members.Known {
+		return nil, false
+	}
+	return &ir.MemberCounts{
+		Owners:      members.Counts.Owners,
+		Maintainers: members.Counts.Maintainers,
+		Developers:  members.Counts.Developers,
+		Total:       members.Counts.Total,
+	}, true
 }
 
 // buildBranches flattens the GitLab protection API response into
@@ -559,6 +635,12 @@ func imageFromInfo(info GitlabPipelineImageInfo) ir.Image {
 	return img
 }
 
+// IsHiddenJob reports whether a key of a GitLab CI configuration names a
+// hidden job: GitLab never runs a job whose name starts with a dot, it only
+// serves as a template for `extends` and `!reference`, both resolved into the
+// visible job before the merged configuration is returned.
+func IsHiddenJob(name string) bool { return strings.HasPrefix(name, ".") }
+
 func buildJobs(origin *GitlabPipelineOriginData, imagesByJob map[string]ir.Image, ciConfigPath string, includes []ir.Include) []ir.Job {
 	if origin == nil || len(origin.JobMap) == 0 {
 		return nil
@@ -621,7 +703,7 @@ func buildJobs(origin *GitlabPipelineOriginData, imagesByJob map[string]ir.Image
 
 // scanGitLabJobLines returns a map from top-level job name to its
 // 1-based line number in raw. Job headers are lines that start in
-// column 1 with `<name>:`. Reserved GitLab keys (stages, variables,
+// column 1 with `<name>:`, a hidden job's leading dot included. Reserved GitLab keys (stages, variables,
 // include, workflow, default, image, services, before_script,
 // after_script, cache) are skipped. Anchors, YAML refs and nested
 // jobs are not modeled — this is a lightweight hint, not a parser.
@@ -635,7 +717,7 @@ func scanGitLabJobLines(raw string) map[string]int {
 		"workflow": {}, "image": {}, "services": {}, "before_script": {},
 		"after_script": {}, "cache": {},
 	}
-	header := regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_.:-]*)\s*:\s*(#.*)?$`)
+	header := regexp.MustCompile(`^(\.?[A-Za-z_][A-Za-z0-9_.:-]*)\s*:\s*(#.*)?$`)
 	for i, line := range strings.Split(raw, "\n") {
 		m := header.FindStringSubmatch(line)
 		if m == nil {
@@ -796,9 +878,11 @@ func enrichFromMergedConf(job *ir.Job, name string, conf *GitlabCIConf) {
 	if svc := extractGitLabServices(parsed.Services); len(svc) > 0 {
 		job.Services = svc
 	}
-	if tags := extractGitLabTags(parsed.Tags); len(tags) > 0 {
+	if tags := extractGitLabTags(jobTags(parsed, conf)); len(tags) > 0 {
 		job.Tags = tags
 	}
+	job.Keywords = jobKeywords(rawJob)
+	job.RunnerMatrix = runnerMatrix(job.Tags, parsed.Parallel)
 	if vars := extractGitLabVariables(parsed.Variables); len(vars) > 0 {
 		job.Variables = vars
 	}
@@ -1263,6 +1347,32 @@ func jobCache(job GitlabJob, conf *GitlabCIConf) any {
 		return conf.Default.Cache
 	}
 	return conf.Cache
+}
+
+// jobTags is the tags: a job runs with: its own, including an empty list,
+// else the ones under default: unless its inherit: turns them off. Like
+// cache:, GitLab's merged configuration leaves default: where it was
+// written, so without this a runner tag set once for the whole pipeline
+// would be invisible.
+func jobTags(job GitlabJob, conf *GitlabCIConf) any {
+	if job.Tags != nil || !inheritsDefault(job.Inherit, "tags") {
+		return job.Tags
+	}
+	return conf.Default.Tags
+}
+
+// jobKeywords names the keywords of a job's own merged block, sorted. A
+// keyword it inherits from default: is left out: default: reaches every job,
+// so an id_tokens set once there tells nothing about what one job does (the
+// GitHub side reads a job's own permissions block for the same reason).
+func jobKeywords(raw any) []string {
+	own := yamlMap(raw)
+	out := make([]string, 0, len(own))
+	for k := range own {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // inheritsDefault reads a job's inherit: block for one default: keyword:

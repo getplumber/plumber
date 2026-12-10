@@ -57,15 +57,16 @@ var classifiedTriggers = func() []string {
 
 // gateStrength orders the gate classes from the outsider's side: the
 // lower, the easier for an outsider to get in.
-// The two strong classes (same_repo, no_outsider) share one rank: either
-// admits no path. Gates are compared through Gate.strength, which also
-// ranks the bot-author gate.
+// The strong classes (same_repo, no_outsider, event_blocked) share one
+// rank: none admits a path. Gates are compared through Gate.strength,
+// which also ranks the bot-author gate.
 var gateStrength = map[GateClass]int{
 	GateOutsider:           0,
 	GateUnknown:            1,
 	GateMaintainerApproved: 2,
 	GateSameRepo:           3,
 	GateNoOutsider:         3,
+	GateEventBlocked:       3,
 }
 
 // strength is g's rank from the outsider's side (gateStrength). A gate on
@@ -131,10 +132,24 @@ func triggersGate(p *NormalizedPipeline, byName map[string]Job, job Job, trigger
 	return gate
 }
 
-// triggerGate is ClassifyGate of job on trigger, an outsider's for a
-// trigger the condition model does not know (fork, gollum): nothing about
-// who fires it is read.
+// triggerGate is the gate of job's own run on trigger: event_blocked when
+// an Actions policy blocks trigger for job's own workflow file, its
+// conditionGate otherwise. Only a job's own triggers go through it: a run
+// reaching a job through a call is blocked by the call's policy alone
+// (callGate), never by the calling or called file's.
 func triggerGate(p *NormalizedPipeline, byName map[string]Job, job Job, trigger string, types []string) Gate {
+	// A blocked pull_request_target never starts its privileged run. A
+	// fork pull_request run of the same job is the separate fork_pr entry.
+	if slices.Contains(job.BlockedTriggers, trigger) {
+		return Gate{Class: GateEventBlocked, Reason: BlockedNote(job.EventPolicyEvidence)}
+	}
+	return conditionGate(p, byName, job, trigger, types)
+}
+
+// conditionGate is ClassifyGate of job on trigger, an outsider's for a
+// trigger the condition model does not know (fork, gollum): nothing about
+// who fires it is read. No Actions policy is looked at.
+func conditionGate(p *NormalizedPipeline, byName map[string]Job, job Job, trigger string, types []string) Gate {
 	if _, modeled := canonicalOutsiderTypes[trigger]; !modeled {
 		return Gate{Class: GateOutsider}
 	}
@@ -160,11 +175,21 @@ func callGate(p *NormalizedPipeline, byName map[string]Job, job Job, c ReusableC
 		if !slices.Contains(c.Triggers, trigger) {
 			continue
 		}
+		if slices.Contains(c.BlockedTriggers, trigger) {
+			// The top of the chain's policy blocks the event: no run reaches
+			// the called job, whatever the calling job's own gate says.
+			g := Gate{Class: GateEventBlocked, Reason: BlockedNote(c.EventPolicyEvidence)}
+			gate = weakerOf(gate, &g)
+			continue
+		}
+		// Both sides are read by their conditions only: the calling or
+		// called file blocking trigger for its own direct runs says nothing
+		// of this call, whose event comes from the top of the chain.
 		callerSide := Gate{Class: GateUnknown, Unknown: []string{"caller " + c.Job}}
 		if known {
-			callerSide = triggerGate(p, byName, caller, trigger, caller.TriggerTypes[trigger])
+			callerSide = conditionGate(p, byName, caller, trigger, caller.TriggerTypes[trigger])
 		}
-		g := strongerGate(callerSide, triggerGate(p, byName, job, trigger, nil))
+		g := strongerGate(callerSide, conditionGate(p, byName, job, trigger, nil))
 		// What runs is the called job's checkout, never the caller's.
 		g.PinnedSha = checkoutPinnedSha(job)
 		gate = weakerOf(gate, &g)

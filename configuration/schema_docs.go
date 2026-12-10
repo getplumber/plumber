@@ -140,6 +140,66 @@ var controlFieldDocs = map[string]FieldDoc{
 	"mergeRequestSettingsMustBeCompliant.resolveOutdatedDiffDiscussions":  {},
 	"mergeRequestSettingsMustBeCompliant.printingMergeRequestLinkEnabled": {},
 	"mergeRequestSettingsMustBeCompliant.removeSourceBranchAfterMerge":    {},
+	"mergeRequestSettingsMustBeCompliant.pipelinesMustSucceed": {
+		Description: "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked.",
+	},
+	"mergeRequestSettingsMustBeCompliant.allThreadsMustBeResolved": {
+		Description: "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked.",
+	},
+	"jobsMustRunOnAuthorizedRunners.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo": {
+		Description: "Which jobs the rule applies to. Unset: the jobs with the secrets_access capability.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo.capabilities": {
+		Description: "The rule applies to the jobs carrying any of these capabilities. A name the effective capability list does not declare makes the control not evaluable.",
+	},
+	"jobsMustRunOnAuthorizedRunners.appliesTo.allJobs": {
+		Description: "The rule applies to every job instead. Exclusive with capabilities.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners": {
+		Description: "The runners a job may ask for; a job passes when it satisfies at least one entry.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners[].labels": {
+		Description: "Globs; the entry is satisfied when every one matches a label the job asks for (GitLab tags, GitHub runs-on labels). `$`, `{` and `}` are literal, so runs-on=${{ github.run_id }} can be required as written.",
+	},
+	"jobsMustRunOnAuthorizedRunners.authorizedRunners[].group": {
+		Description: "Glob on the GitHub runner group (runs-on: {group: ...}); never satisfied on GitLab.",
+	},
+	"jobsMustRunOnAuthorizedRunners.forbiddenLabels": {
+		Description: "Globs; a job asking for a matching label fails, even when an authorized entry passes it.",
+	},
+	"jobsMustRunOnAuthorizedRunners.forbidGithubOrGitlabHostedRunners": {
+		Description: "Fails a job a runner operated by GitHub or GitLab.com could pick up: every label it asks for is theirs (ubuntu-*, windows-*, macos-*, saas-*), or it names no tag on gitlab.com. Self-hosted runners are not concerned.",
+	},
+	"numberOfProjectMembersMustRespectQuota.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
+	"numberOfProjectMembersMustRespectQuota.ownerMin": {
+		Description: "Fewest members with the Owner role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.ownerMax": {
+		Description: "Most members with the Owner role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.maintainerMin": {
+		Description: "Fewest members with the Maintainer role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.maintainerMax": {
+		Description: "Most members with the Maintainer role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.developerMin": {
+		Description: "Fewest members with the Developer role the project must have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.developerMax": {
+		Description: "Most members with the Developer role the project may have. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.totalMin": {
+		Description: "Fewest members at any role the project must have, access-token bots excluded. Unset asserts nothing.",
+	},
+	"numberOfProjectMembersMustRespectQuota.totalMax": {
+		Description: "Most members at any role the project may have, access-token bots excluded. Unset asserts nothing.",
+	},
 	"projectMustHaveSecurityPolicySource.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},

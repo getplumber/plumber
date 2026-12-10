@@ -953,6 +953,109 @@
       }
     },
     {
+      "id": "CTRL-511",
+      "name": "jobsMustRunOnAuthorizedRunners",
+      "displayName": "Jobs must run on authorized runners",
+      "category": "Access and Authorization",
+      "providers": [
+        "gitlab",
+        "github"
+      ],
+      "description": "Verifies that the jobs in scope (by default the jobs that read secrets) ask for an authorized runner: GitLab tags, GitHub runs-on labels or runner group, never a forbidden label or a runner GitHub or GitLab.com operates.",
+      "requiresConfig": true,
+      "configSchema": {
+        "control": "jobsMustRunOnAuthorizedRunners",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "toggle": true,
+            "description": "Turns the control on; when false or absent the control is skipped."
+          },
+          {
+            "name": "appliesTo",
+            "type": "object",
+            "optional": true,
+            "nullable": true,
+            "description": "Which jobs the rule applies to. Unset: the jobs with the secrets_access capability.",
+            "fields": [
+              {
+                "name": "capabilities",
+                "type": "array",
+                "optional": true,
+                "description": "The rule applies to the jobs carrying any of these capabilities. A name the effective capability list does not declare makes the control not evaluable.",
+                "elem": {
+                  "type": "string",
+                  "optional": false
+                }
+              },
+              {
+                "name": "allJobs",
+                "type": "bool",
+                "optional": true,
+                "description": "The rule applies to every job instead. Exclusive with capabilities."
+              }
+            ]
+          },
+          {
+            "name": "authorizedRunners",
+            "type": "array",
+            "optional": true,
+            "description": "The runners a job may ask for; a job passes when it satisfies at least one entry.",
+            "elem": {
+              "type": "object",
+              "optional": false,
+              "fields": [
+                {
+                  "name": "labels",
+                  "type": "array",
+                  "optional": true,
+                  "description": "Globs; the entry is satisfied when every one matches a label the job asks for (GitLab tags, GitHub runs-on labels). `$`, `{` and `}` are literal, so runs-on=${{ github.run_id }} can be required as written.",
+                  "elem": {
+                    "type": "string",
+                    "optional": false
+                  }
+                },
+                {
+                  "name": "group",
+                  "type": "string",
+                  "optional": true,
+                  "description": "Glob on the GitHub runner group (runs-on: {group: ...}); never satisfied on GitLab."
+                }
+              ]
+            }
+          },
+          {
+            "name": "forbiddenLabels",
+            "type": "array",
+            "optional": true,
+            "description": "Globs; a job asking for a matching label fails, even when an authorized entry passes it.",
+            "elem": {
+              "type": "string",
+              "optional": false
+            }
+          },
+          {
+            "name": "forbidGithubOrGitlabHostedRunners",
+            "type": "bool",
+            "optional": true,
+            "description": "Fails a job a runner operated by GitHub or GitLab.com could pick up: every label it asks for is theirs (ubuntu-*, windows-*, macos-*, saas-*), or it names no tag on gitlab.com. Self-hosted runners are not concerned."
+          }
+        ]
+      },
+      "issueCodes": [
+        "ISSUE-511",
+        "ISSUE-512"
+      ],
+      "issueCodeRoles": {
+        "ISSUE-511": "hygiene",
+        "ISSUE-512": "hygiene"
+      },
+      "issueCodeEntryKinds": {}
+    },
+    {
       "id": "CTRL-504",
       "name": "mergeRequestApprovalRulesMustCoverAllProtectedBranches",
       "displayName": "MR approval rules must cover all protected branches",
@@ -1103,7 +1206,7 @@
       "providers": [
         "gitlab"
       ],
-      "description": "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal) match the configured policy.",
+      "description": "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",
       "requiresConfig": true,
       "configSchema": {
         "control": "mergeRequestSettingsMustBeCompliant",
@@ -1176,6 +1279,20 @@
             "type": "bool",
             "optional": true,
             "nullable": true
+          },
+          {
+            "name": "pipelinesMustSucceed",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "description": "Expected value of GitLab's \"Pipelines must succeed\" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked."
+          },
+          {
+            "name": "allThreadsMustBeResolved",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "description": "Expected value of GitLab's \"All threads must be resolved\" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked."
           }
         ]
       },
@@ -1184,6 +1301,148 @@
       ],
       "issueCodeRoles": {
         "ISSUE-506": "hygiene"
+      },
+      "issueCodeEntryKinds": {}
+    },
+    {
+      "id": "CTRL-1001",
+      "name": "mise-en-place",
+      "displayName": "mise-en-place",
+      "category": "Package Managers and Lockfiles",
+      "providers": [
+        "gitlab",
+        "github"
+      ],
+      "description": "Verifies the mise files of the repository: that every config has a committed, up to date lockfile whose downloads carry checksums and trusted provenance, that no tool requests a forbidden version such as latest, that tools come from authorized sources, that every mise project declares the required tasks, and, when required, that the repository uses mise at all.",
+      "requiresConfig": false,
+      "issueCodes": [
+        "ISSUE-1001",
+        "ISSUE-1002",
+        "ISSUE-1003",
+        "ISSUE-1004",
+        "ISSUE-1005",
+        "ISSUE-1006",
+        "ISSUE-1007",
+        "ISSUE-1008",
+        "ISSUE-1009",
+        "ISSUE-1010",
+        "ISSUE-1011",
+        "ISSUE-1012",
+        "ISSUE-1013",
+        "ISSUE-1014",
+        "ISSUE-1015",
+        "ISSUE-1016",
+        "ISSUE-1017",
+        "ISSUE-1018",
+        "ISSUE-1019"
+      ],
+      "issueCodeRoles": {
+        "ISSUE-1001": "hygiene",
+        "ISSUE-1002": "hygiene",
+        "ISSUE-1003": "hygiene",
+        "ISSUE-1004": "hygiene",
+        "ISSUE-1005": "hygiene",
+        "ISSUE-1006": "hygiene",
+        "ISSUE-1007": "hygiene",
+        "ISSUE-1008": "hygiene",
+        "ISSUE-1009": "hygiene",
+        "ISSUE-1010": "hygiene",
+        "ISSUE-1011": "hygiene",
+        "ISSUE-1012": "hygiene",
+        "ISSUE-1013": "hygiene",
+        "ISSUE-1014": "hygiene",
+        "ISSUE-1015": "hygiene",
+        "ISSUE-1016": "hygiene",
+        "ISSUE-1017": "hygiene",
+        "ISSUE-1018": "hygiene",
+        "ISSUE-1019": "hygiene"
+      },
+      "issueCodeEntryKinds": {}
+    },
+    {
+      "id": "CTRL-507",
+      "name": "numberOfProjectMembersMustRespectQuota",
+      "displayName": "Number of project members must respect a quota",
+      "category": "Access and Authorization",
+      "providers": [
+        "gitlab"
+      ],
+      "description": "Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of members, stay within the configured bounds.",
+      "requiresConfig": true,
+      "configSchema": {
+        "control": "numberOfProjectMembersMustRespectQuota",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "toggle": true,
+            "description": "Turns the control on; when false or absent the control is skipped."
+          },
+          {
+            "name": "ownerMin",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Fewest members with the Owner role the project must have. Unset asserts nothing."
+          },
+          {
+            "name": "ownerMax",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Most members with the Owner role the project may have. Unset asserts nothing."
+          },
+          {
+            "name": "maintainerMin",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Fewest members with the Maintainer role the project must have. Unset asserts nothing."
+          },
+          {
+            "name": "maintainerMax",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Most members with the Maintainer role the project may have. Unset asserts nothing."
+          },
+          {
+            "name": "developerMin",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Fewest members with the Developer role the project must have. Unset asserts nothing."
+          },
+          {
+            "name": "developerMax",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Most members with the Developer role the project may have. Unset asserts nothing."
+          },
+          {
+            "name": "totalMin",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Fewest members at any role the project must have, access-token bots excluded. Unset asserts nothing."
+          },
+          {
+            "name": "totalMax",
+            "type": "integer",
+            "optional": true,
+            "nullable": true,
+            "description": "Most members at any role the project may have, access-token bots excluded. Unset asserts nothing."
+          }
+        ]
+      },
+      "issueCodes": [
+        "ISSUE-507"
+      ],
+      "issueCodeRoles": {
+        "ISSUE-507": "hygiene"
       },
       "issueCodeEntryKinds": {}
     },
@@ -2461,6 +2720,96 @@
   ],
   "issueTypes": [
     {
+      "code": "ISSUE-1001",
+      "severity": "high",
+      "title": "mise: tools are declared and the lockfile is not committed",
+      "description": "A mise config file declares tools in `[tools]`, but the lockfile mise writes them to (`mise.lock`, or `mise.\u003cenv\u003e.lock` for `mise.\u003cenv\u003e.toml`) is not committed. Without it, every `mise install` resolves versions and download URLs at install time, so CI can install a different build than the one that was reviewed, and nothing checks the downloaded bytes against a recorded checksum.",
+      "remediation": "Turn lockfiles on with `[settings] lockfile = true` in the config, run `mise lock`, and commit the lockfile. Install in CI with `mise install --locked` (or `jdx/mise-action`, which adds it when a lockfile exists).",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1001",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1002",
+      "severity": "high",
+      "title": "mise: lockfiles are turned off",
+      "description": "A mise config sets `[settings] lockfile = false`. mise then never reads or writes a lockfile for the project, so tool versions and downloads are resolved at install time on every machine and in CI.",
+      "remediation": "Remove `lockfile = false` (or set it to `true`), run `mise lock`, and commit the lockfile.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1002",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1003",
+      "severity": "high",
+      "title": "mise: a tool is not locked",
+      "description": "A tool request in a mise config has no entry in the lockfile whose `specifiers` contain that request: the lockfile is stale or incomplete, so mise resolves the tool at install time. The same finding is raised when Plumber cannot read the request statically (a template value) or when the lockfile uses format 0, which records no `specifiers`: Plumber cannot prove the tool is locked, so it does not pass it.",
+      "remediation": "Run `mise lock` and commit the updated lockfile. For a format 0 lockfile, run `mise lock --upgrade` to move it to the current format. Replace a templated version with a literal one, or list the tool in `exemptPackages` if the exception is intentional.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1003",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1004",
+      "severity": "high",
+      "title": "mise: a tool is locked without a checksum",
+      "description": "A platform entry of `mise.lock` records a download URL but no `checksum`. mise then cannot verify that the bytes it downloads are the ones that were locked, so a release asset replaced upstream (a re-published GitHub release, a compromised mirror) is installed without notice.",
+      "remediation": "Run `mise lock` so mise records the checksum, and prefer a backend that publishes checksums (aqua, core tools). If the source publishes none, list the tool in `exemptPackages` once you have reviewed it.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1004",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1005",
+      "severity": "medium",
+      "title": "mise: a tool is locked with an untrusted provenance",
+      "description": "A platform entry of `mise.lock` records a provenance of a kind that is not in `trustedProvenance`. mise verifies a download against the provenance its lockfile records, so a kind you do not trust is the only proof of who built the tool.",
+      "remediation": "Lock the tool from a source that publishes a trusted provenance (`mise lock` records it), add the kind to `trustedProvenance` once you have reviewed it, or list the tool in `exemptPackages`.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1005",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1006",
+      "severity": "medium",
+      "title": "mise: a tool is locked without a provenance",
+      "description": "A download locked in `mise.lock` comes from a backend listed in `requireProvenance`, but its platform entry records no `provenance` (SLSA, cosign, minisign or GitHub attestations). The checksum only proves the bytes did not change after locking; provenance proves who built them.",
+      "remediation": "Run `mise lock` with a mise version that records provenance, use a source that publishes it, or remove the backend from `requireProvenance`.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1006",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1007",
+      "severity": "low",
+      "title": "mise: a required platform is not locked",
+      "description": "A tool that locks per-platform downloads has no entry for a platform listed in `requiredPlatforms`. CI or developers on that platform resolve the download at install time, outside the lockfile.",
+      "remediation": "Run `mise lock --platform \u003cplatform\u003e` for the missing platforms (or set `lockfile_platforms`) and commit the lockfile.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1007",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1008",
+      "severity": "low",
+      "title": "mise: the lockfile format is older than the minimum",
+      "description": "The lockfile's `lockfile_version` is older than `minimumLockfileVersion`. Older formats record less: format 0 has no `specifiers`, so it cannot prove which request a locked version belongs to.",
+      "remediation": "Run `mise lock --upgrade` to move the lockfile to the current format, and commit it.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1008",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1009",
+      "severity": "medium",
+      "title": "mise: a tool is declared in asdf's .tool-versions",
+      "description": "A tool is declared in a `.tool-versions` file and in no mise config of the same directory. mise reads `.tool-versions` but never locks it, so the tool's version and download are resolved at install time.",
+      "remediation": "Move the tool to the `[tools]` table of `mise.toml`, run `mise lock`, and commit the lockfile.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1009",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
       "code": "ISSUE-101",
       "severity": "high",
       "title": "Untrusted image source",
@@ -2468,6 +2817,106 @@
       "remediation": "Use images from an authorized registry configured in .plumber.yaml under containerImageMustComeFromAuthorizedSources.trustedUrls, or add the registry to the authorized list.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-101",
       "controlName": "containerImageMustComeFromAuthorizedSources"
+    },
+    {
+      "code": "ISSUE-1010",
+      "severity": "medium",
+      "title": "mise: the repository has no mise config",
+      "description": "`mise.required` is set, and the repository commits no mise config outside `exemptPaths` (a `.tool-versions` file alone does not count). The tools CI installs are then not declared, locked or checked with mise.",
+      "remediation": "Declare the tools CI uses in a `mise.toml`, run `mise lock`, and commit both files. Remove `required` if this repository does not use mise.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1010",
+      "controlName": "mise-en-place",
+      "subject": "presence"
+    },
+    {
+      "code": "ISSUE-1011",
+      "severity": "high",
+      "title": "mise: a tool uses a forbidden version",
+      "description": "A tool request in a mise config matches a pattern of `forbiddenVersions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it.",
+      "remediation": "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files, or list the tool in `exemptPackages` if the exception is intentional.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1011",
+      "controlName": "mise-en-place",
+      "subject": "versions"
+    },
+    {
+      "code": "ISSUE-1012",
+      "severity": "high",
+      "title": "mise: a tool version cannot be read statically",
+      "description": "A tool request in a mise config is a template (`{{ env.NODE_VERSION }}`), is empty, or is not a quoted string (`node = 24`, which mise rejects). Plumber reads files and never runs mise, so it cannot tell which version is requested or check it against `forbiddenVersions`: it reports the request instead of passing it.",
+      "remediation": "Write the version as a quoted literal (`node = \"24.11.1\"`), run `mise lock`, and commit both files. List the tool in `exemptPackages` if the version has to come from the environment.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1012",
+      "controlName": "mise-en-place",
+      "subject": "versions"
+    },
+    {
+      "code": "ISSUE-1013",
+      "severity": "high",
+      "title": "mise: a tool is not trusted",
+      "description": "A tool in a mise config matches no pattern of `trustedTools`. The pattern is matched against the tool's full mise name: its key when it names a backend (`aqua:jqlang/jq`, `github:org/repo`), or the backend its `mise.lock` entry records for a shorthand (`terraform`). The backend decides where mise downloads the tool from and how it verifies it. A shorthand with no lock entry can't be traced to a backend, so it is reported too.",
+      "remediation": "Install the tool from a trusted backend (for example `aqua:` or a core tool), add it to `trustedTools` once you have reviewed it, or list it in `exemptPackages`.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1013",
+      "controlName": "mise-en-place",
+      "subject": "sources"
+    },
+    {
+      "code": "ISSUE-1014",
+      "severity": "high",
+      "title": "mise: a locked download URL is not a trusted registry",
+      "description": "A platform entry of `mise.lock` records a download `url` that matches no pattern of `trustedRegistries`. That is the URL `mise install --locked` downloads, so a change to `mise.lock` alone can point a trusted tool at any host. Checked only when `trustedRegistries` is set.",
+      "remediation": "Run `mise lock` from a trusted source so the lockfile records its URL, or add the registry to `trustedRegistries` once you operate or trust it.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1014",
+      "controlName": "mise-en-place",
+      "subject": "sources"
+    },
+    {
+      "code": "ISSUE-1015",
+      "severity": "high",
+      "title": "mise: a URL replacement is not trusted",
+      "description": "A mise config sets `[settings] url_replacements`, and a replacement URL matches no pattern of `trustedReplacement`. mise sends the download to the replacement first, while `mise.lock` keeps the original URL, so the lockfile alone does not show where tools come from.",
+      "remediation": "Remove the replacement, or add its URL to `trustedReplacement` once you operate or trust the host.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1015",
+      "controlName": "mise-en-place",
+      "subject": "sources"
+    },
+    {
+      "code": "ISSUE-1016",
+      "severity": "medium",
+      "title": "mise: a tool option sets an untrusted URL",
+      "description": "A trusted tool sets an option that changes where it is downloaded from, to a URL that matches no pattern of `trustedOptions`: `api_url` (a GitHub or GitLab server), `url` or `platforms.\u003cplatform\u003e.url` (the asset itself), or a pip index (`registry_url`, `indexes`, `pipx_args`, `uvx_args`, `install_env`).",
+      "remediation": "Remove the option so the backend fetches from its own source, add the URL to `trustedOptions` if you operate it (a GitHub Enterprise server, an internal mirror), or list the tool in `exemptPackages` once reviewed.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1016",
+      "controlName": "mise-en-place",
+      "subject": "sources"
+    },
+    {
+      "code": "ISSUE-1017",
+      "severity": "medium",
+      "title": "mise: a project misses required tasks",
+      "description": "A mise project (a directory holding a mise config) does not declare the tasks `mise.tasks.required` asks for. When CI runs `mise run \u003ctask\u003e`, the tasks the organization expects (lint, test, a security scan) are the steps that actually run, so a project without them skips those steps. Tasks count from `[tasks]` tables, TOML task files, executable files of the task directories, and parent directories, as `mise run` sees them. Tasks from a remote (`git::`, `oci::`, `zip::`) or templated include are not read, so they never satisfy the requirement.",
+      "remediation": "Declare the missing tasks in the project's `mise.toml` (`[tasks.lint]`) or as executable files in `mise-tasks/`, or list the project's path in `exemptPaths` if it is not meant to run them.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1017",
+      "controlName": "mise-en-place",
+      "subject": "tasks"
+    },
+    {
+      "code": "ISSUE-1018",
+      "severity": "high",
+      "title": "mise: a tool is locked without a download URL or checksum",
+      "description": "A lock entry in `mise.lock` records nothing mise can verify a download against: a tool from a backend that downloads a per-platform binary (aqua, github, gitlab, ubi, http) is locked with no platform table, or a platform table has neither `url` nor `checksum`. mise then resolves and downloads the binary at install time with no checksum to check it against.",
+      "remediation": "Run `mise lock --platform \u003cplatforms\u003e` so mise records the URL and checksum of each platform, and commit the lockfile. List the tool in `exemptPackages` if its source publishes no downloadable asset you can lock.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1018",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
+    },
+    {
+      "code": "ISSUE-1019",
+      "severity": "high",
+      "title": "mise: a local config is committed",
+      "description": "A mise local config (`mise.local.toml`, `mise.\u003cenv\u003e.local.toml`, `config.local.toml` or a `conf.d/*.local.toml` fragment) is committed to the repository. mise loads it on every clone, CI included, so its tools, settings and environment apply to everyone. A local config is meant for one machine and must not be committed (https://mise.jdx.dev/glossary.html#mise-local-toml), and a reviewer reading `mise.toml` does not see what it adds.",
+      "remediation": "Move what CI needs into `mise.toml` and lock it with `mise lock`, delete the local config from the repository (`git rm --cached`), and add `*.local.toml` to `.gitignore`.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-1019",
+      "controlName": "mise-en-place",
+      "subject": "lockfile"
     },
     {
       "code": "ISSUE-102",
@@ -2923,19 +3372,46 @@
       "code": "ISSUE-506",
       "severity": "medium",
       "title": "MR settings are not compliant",
-      "description": "The project's merge-request/merge settings (merge method, squash policy, merge trains, source-branch removal, and related options) do not match the configured expectations, so merges can happen in a way the policy does not allow.",
-      "remediation": "Align the project's merge-request settings in Settings \u003e Merge requests with your policy: set the required merge method and squash option, and toggle the merge-train, skipped-pipeline, discussion-resolution, and source-branch-removal options to the expected values.",
+      "description": "The project's merge-request/merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates, and related options) do not match the configured expectations, so merges can happen in a way the policy does not allow.",
+      "remediation": "Align the project's merge-request settings in Settings \u003e Merge requests with your policy: set the required merge method and squash option, toggle the merge-train, skipped-pipeline, discussion-resolution and source-branch-removal options, and set the \"Pipelines must succeed\" and \"All threads must be resolved\" merge checks to the expected values.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-506",
       "controlName": "mergeRequestSettingsMustBeCompliant"
+    },
+    {
+      "code": "ISSUE-507",
+      "severity": "medium",
+      "title": "Project member count is outside its role quota",
+      "description": "The number of members holding a role in the project (Owner, Maintainer, Developer, or the total) is above the configured maximum or below the configured minimum, so access to the project is wider or thinner than the policy allows.",
+      "remediation": "Review the project's members in Settings \u003e Members: remove or downgrade members of a role that is over its quota, or add members of a role that is under it, so each role count falls within the configured bounds.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-507",
+      "controlName": "numberOfProjectMembersMustRespectQuota"
     },
     {
       "code": "ISSUE-510",
       "severity": "critical",
       "title": "Tag pattern not protected",
       "description": "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
-      "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rules \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
+      "remediation": "Protect all tags with one rule. On GitLab: Settings \u003e Repository \u003e Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings \u003e Rulesets \u003e Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With namePatterns configured, target those patterns instead.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-510",
       "controlName": "tagMustBeProtected"
+    },
+    {
+      "code": "ISSUE-511",
+      "severity": "high",
+      "title": "Job runs on a runner that is not authorized",
+      "description": "A job the rule applies to (by default a job that reads secrets) asks for a runner outside the authorized list: it satisfies no authorized entry, asks for a forbidden label, or can be picked up by a runner GitHub or GitLab.com operates. Its secrets, signing keys and OIDC tokens then reach infrastructure the organization does not control.",
+      "remediation": "Route the job to an authorized runner: on GitLab set its tags:, on GitHub its runs-on: labels or group, to a runner listed under jobsMustRunOnAuthorizedRunners.authorizedRunners in .plumber.yaml, without a forbidden label. If the runner is one of yours, add it to authorizedRunners.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-511",
+      "controlName": "jobsMustRunOnAuthorizedRunners"
+    },
+    {
+      "code": "ISSUE-512",
+      "severity": "high",
+      "title": "Job's runner cannot be known before it runs",
+      "description": "A job the rule applies to asks for a runner through an expression (a $VARIABLE in GitLab tags:, an input or variable in GitHub runs-on:), and whether it is authorized depends on the value the expression takes at run time. A variable is exactly how the runner rule would be bypassed.",
+      "remediation": "Write the job's runner as literal labels (GitLab tags:, GitHub runs-on:), or keep the expression inside a label an authorized entry covers whatever its value (runs-on=${{ github.run_id }} under runs-on=*). A matrix value is expanded and judged per combination.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-512",
+      "controlName": "jobsMustRunOnAuthorizedRunners"
     },
     {
       "code": "ISSUE-601",

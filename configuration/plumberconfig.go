@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/getplumber/plumber/capability/capdecl"
 	defaultconfig "github.com/getplumber/plumber/defaultConfig"
 	"github.com/getplumber/plumber/utils"
 	"github.com/sirupsen/logrus"
@@ -56,7 +57,14 @@ var validControlSchema = map[string][]string{
 		"enabled", "mergeMethod", "squashOption", "mergePipelinesEnabled",
 		"mergeTrainsEnabled", "allowMergeOnSkippedPipeline",
 		"resolveOutdatedDiffDiscussions", "printingMergeRequestLinkEnabled",
-		"removeSourceBranchAfterMerge",
+		"removeSourceBranchAfterMerge", "pipelinesMustSucceed", "allThreadsMustBeResolved",
+	},
+	"jobsMustRunOnAuthorizedRunners": {
+		"enabled", "appliesTo", "authorizedRunners", "forbiddenLabels", "forbidGithubOrGitlabHostedRunners",
+	},
+	"numberOfProjectMembersMustRespectQuota": {
+		"enabled", "ownerMin", "ownerMax", "maintainerMin", "maintainerMax",
+		"developerMin", "developerMax", "totalMin", "totalMax",
 	},
 	"cicdVariablesMustBeProtected": {
 		"enabled",
@@ -175,9 +183,17 @@ func validControlNames() []string {
 	return keys
 }
 
-// ValidControlNames returns all known control names from the configuration schema.
+// topLevelConfigControls are controls configured by a top-level key of
+// .plumber.yaml instead of a block under gitlab.controls or github.controls
+// (mise-en-place: the `mise:` block, #254). They are not
+// valid keys under a provider's controls, but they are valid control names
+// for --controls and --skip-controls.
+var topLevelConfigControls = []string{"mise-en-place"}
+
+// ValidControlNames returns every known control name: the ones configured
+// under a provider's controls and the ones configured by a top-level key.
 func ValidControlNames() []string {
-	names := validControlNames()
+	names := append(validControlNames(), topLevelConfigControls...)
 	sort.Strings(names)
 	return names
 }
@@ -225,6 +241,12 @@ type PlumberConfig struct {
 
 	// GitHub provider section (v2 schema). Same shape as GitLab.
 	GitHub *ProviderConfig `yaml:"github,omitempty"`
+
+	// Mise configures the mise checks of mise-en-place
+	// (#254). It is top level because it does not depend on the provider:
+	// the same block applies to a GitHub or a GitLab repository. Missing
+	// or `enabled: false` turns the checks off.
+	Mise *MiseConfig `yaml:"mise,omitempty"`
 
 	// Controls configuration (legacy v1 schema, top-level).
 	// After a v2 load this is the zero value; after a v1 load convertV1ToV2
@@ -365,6 +387,18 @@ type ControlsConfig struct {
 	// merge trains, source-branch removal, etc.) against per-setting optional
 	// expectations for exact equality (ISSUE-506).
 	MergeRequestSettingsMustBeCompliant *MRSettingsControlConfig `yaml:"mergeRequestSettingsMustBeCompliant,omitempty"`
+
+	// NumberOfProjectMembersMustRespectQuota control configuration (GitLab
+	// only). Flags a role whose member count falls outside its configured
+	// bounds (ISSUE-507). Every bound is optional; an unset bound asserts
+	// nothing.
+	NumberOfProjectMembersMustRespectQuota *ProjectMemberQuotaControlConfig `yaml:"numberOfProjectMembersMustRespectQuota,omitempty"`
+
+	// JobsMustRunOnAuthorizedRunners control configuration (GitLab +
+	// GitHub). Jobs in scope (by default the ones that read secrets, the
+	// secrets_access capability) must ask for an authorized runner: GitLab
+	// tags, GitHub runs-on labels and group (ISSUE-511, ISSUE-512).
+	JobsMustRunOnAuthorizedRunners *AuthorizedRunnersControlConfig `yaml:"jobsMustRunOnAuthorizedRunners,omitempty"`
 
 	// ProjectMustHaveSecurityPolicySource control configuration (GitLab only).
 	// Requires the project to link the expected GitLab security policy project
@@ -752,6 +786,191 @@ func (c *MRApprovalRulesMinApprovalsControlConfig) IsEnabled() bool {
 	return *c.Enabled
 }
 
+// ProjectMemberQuotaControlConfig configures the GitLab project member quota
+// check (ISSUE-507). GitLab-only.
+//
+// Counts come from GET /projects/:id/members/all: everyone with effective
+// access, each user once at their highest level, access-token bots excluded.
+// Owner is level 50, Maintainer 40, Developer 30; Total is every non-bot
+// member at any level. Bounds are inclusive and every bound is optional: a
+// nil bound asserts nothing, so `totalMax: 20` alone is a complete
+// configuration. The keys are the v1 platform's, unchanged, so a v1 policy
+// maps onto this block 1:1.
+type ProjectMemberQuotaControlConfig struct {
+	// Enabled controls whether this check runs.
+	Enabled *bool `yaml:"enabled,omitempty"`
+
+	OwnerMin      *int `yaml:"ownerMin,omitempty"`
+	OwnerMax      *int `yaml:"ownerMax,omitempty"`
+	MaintainerMin *int `yaml:"maintainerMin,omitempty"`
+	MaintainerMax *int `yaml:"maintainerMax,omitempty"`
+	DeveloperMin  *int `yaml:"developerMin,omitempty"`
+	DeveloperMax  *int `yaml:"developerMax,omitempty"`
+	TotalMin      *int `yaml:"totalMin,omitempty"`
+	TotalMax      *int `yaml:"totalMax,omitempty"`
+}
+
+// IsEnabled reports whether the control is enabled. Returns false when the
+// wrapper or the field is nil, the same convention as every other IsEnabled().
+func (c *ProjectMemberQuotaControlConfig) IsEnabled() bool {
+	if c == nil || c.Enabled == nil {
+		return false
+	}
+	return *c.Enabled
+}
+
+// validateBounds rejects a negative bound and a min above its max AT CONFIG
+// LOAD. A negative maximum would flag every project and an inverted pair
+// would flag every count, both deterministic but never what the operator
+// meant; refusing the file is the honest answer (spec 4.2).
+func (c *ProjectMemberQuotaControlConfig) validateBounds() error {
+	if c == nil {
+		return nil
+	}
+	type pair struct {
+		minName, maxName string
+		min, max         *int
+	}
+	pairs := []pair{
+		{"ownerMin", "ownerMax", c.OwnerMin, c.OwnerMax},
+		{"maintainerMin", "maintainerMax", c.MaintainerMin, c.MaintainerMax},
+		{"developerMin", "developerMax", c.DeveloperMin, c.DeveloperMax},
+		{"totalMin", "totalMax", c.TotalMin, c.TotalMax},
+	}
+	for _, p := range pairs {
+		// A slice, not a map: the first error reported must be the same on
+		// every run (min, then max, in the pair order above).
+		named := []struct {
+			name string
+			v    *int
+		}{{p.minName, p.min}, {p.maxName, p.max}}
+		for _, n := range named {
+			if n.v != nil && *n.v < 0 {
+				return fmt.Errorf("numberOfProjectMembersMustRespectQuota.%s: must be at least 0 (got %d)", n.name, *n.v)
+			}
+		}
+		if p.min != nil && p.max != nil && *p.min > *p.max {
+			return fmt.Errorf("numberOfProjectMembersMustRespectQuota: %s (%d) exceeds %s (%d)", p.minName, *p.min, p.maxName, *p.max)
+		}
+	}
+	return nil
+}
+
+// DefaultRunnerRuleCapability is the capability jobsMustRunOnAuthorizedRunners applies to
+// when appliesTo names none: the jobs that read secrets.
+const DefaultRunnerRuleCapability = "secrets_access"
+
+// AuthorizedRunnersControlConfig configures jobsMustRunOnAuthorizedRunners (ISSUE-511,
+// ISSUE-512), on both providers. A job in scope (AppliesTo) passes when the runner it asks
+// for satisfies at least one AuthorizedRunners entry, asks for no ForbiddenLabels label, and
+// cannot be picked up by a runner GitHub or GitLab.com operates
+// (ForbidGithubOrGitlabHostedRunners). At least one of the three rules must be set: a block
+// with none asserts nothing.
+type AuthorizedRunnersControlConfig struct {
+	// Enabled controls whether this check runs.
+	Enabled *bool `yaml:"enabled,omitempty"`
+	// AppliesTo selects the jobs the rule applies to. Unset: the jobs with the
+	// secrets_access capability.
+	AppliesTo *RunnerRuleScope `yaml:"appliesTo,omitempty"`
+	// AuthorizedRunners are the runners a job may ask for; a job passes when it satisfies
+	// at least one entry.
+	AuthorizedRunners []AuthorizedRunner `yaml:"authorizedRunners,omitempty"`
+	// ForbiddenLabels are globs; a job asking for a label one matches fails, even when an
+	// AuthorizedRunners entry passes it.
+	ForbiddenLabels []string `yaml:"forbiddenLabels,omitempty"`
+	// ForbidGithubOrGitlabHostedRunners fails a job that a runner GitHub or GitLab.com
+	// operates could pick up: every label it asks for is one of theirs (GitHub ubuntu-*,
+	// windows-*, macos-*; GitLab.com saas-*), or, on gitlab.com, it names no tag.
+	ForbidGithubOrGitlabHostedRunners bool `yaml:"forbidGithubOrGitlabHostedRunners,omitempty"`
+}
+
+// RunnerRuleScope selects the jobs jobsMustRunOnAuthorizedRunners applies to: the jobs
+// carrying any of Capabilities, or every job with AllJobs. The two are exclusive.
+type RunnerRuleScope struct {
+	Capabilities []string `yaml:"capabilities,omitempty"`
+	AllJobs      bool     `yaml:"allJobs,omitempty"`
+}
+
+// AuthorizedRunner is one authorized runner. A job satisfies it when it asks for every
+// label of Labels (globs, each matched against the labels the job asks for) and, when Group
+// is set, for a runner group Group matches (a glob; GitHub's `runs-on: {group: ...}`, never
+// satisfied on GitLab). At least one of the two is set.
+type AuthorizedRunner struct {
+	Labels []string `yaml:"labels,omitempty"`
+	Group  string   `yaml:"group,omitempty"`
+}
+
+// IsEnabled reports whether the control is enabled. Returns false when the
+// wrapper or the field is nil, the same convention as every other IsEnabled().
+func (c *AuthorizedRunnersControlConfig) IsEnabled() bool {
+	if c == nil || c.Enabled == nil {
+		return false
+	}
+	return *c.Enabled
+}
+
+// ScopeCapabilities returns the capabilities the rule applies to: appliesTo's, else
+// secrets_access. Nil when appliesTo selects every job.
+func (c *AuthorizedRunnersControlConfig) ScopeCapabilities() []string {
+	if c == nil {
+		return nil
+	}
+	if c.AppliesTo != nil {
+		if c.AppliesTo.AllJobs {
+			return nil
+		}
+		if len(c.AppliesTo.Capabilities) > 0 {
+			return c.AppliesTo.Capabilities
+		}
+	}
+	return []string{DefaultRunnerRuleCapability}
+}
+
+// HasRule reports whether at least one of the three rules is set.
+func (c *AuthorizedRunnersControlConfig) HasRule() bool {
+	return c != nil && (len(c.AuthorizedRunners) > 0 || len(c.ForbiddenLabels) > 0 || c.ForbidGithubOrGitlabHostedRunners)
+}
+
+// validate rejects AT CONFIG LOAD what would make the control assert something other than
+// what the operator wrote: appliesTo naming capabilities and allJobs together, an
+// authorized entry with neither labels nor group, a pattern that is not a valid glob (the
+// capability glob dialect: `*`, `?`, `[...]` and `\x` are special, so `$`, `{` and `}` in
+// `runs-on=${{ github.run_id }}` are literal), and an enabled block that sets appliesTo
+// but none of the rules. A block with nothing set at all is left to the config_required
+// lane (IsUnconfigured).
+func (c *AuthorizedRunnersControlConfig) validate() error {
+	if c == nil {
+		return nil
+	}
+	const key = "jobsMustRunOnAuthorizedRunners"
+	if s := c.AppliesTo; s != nil && s.AllJobs && len(s.Capabilities) > 0 {
+		return fmt.Errorf("%s.appliesTo: set capabilities or allJobs, not both", key)
+	}
+	for i, e := range c.AuthorizedRunners {
+		if len(e.Labels) == 0 && e.Group == "" {
+			return fmt.Errorf("%s.authorizedRunners[%d]: set labels, group or both", key, i)
+		}
+		patterns := e.Labels
+		if e.Group != "" {
+			patterns = append(append([]string(nil), patterns...), e.Group)
+		}
+		for _, p := range patterns {
+			if _, err := capdecl.CompileGlob(p); err != nil {
+				return fmt.Errorf("%s.authorizedRunners[%d]: pattern %q is not a valid glob: %v", key, i, p, err)
+			}
+		}
+	}
+	for _, p := range c.ForbiddenLabels {
+		if _, err := capdecl.CompileGlob(p); err != nil {
+			return fmt.Errorf("%s.forbiddenLabels: pattern %q is not a valid glob: %v", key, p, err)
+		}
+	}
+	if c.IsEnabled() && c.AppliesTo != nil && !c.HasRule() {
+		return fmt.Errorf("%s: set at least one of authorizedRunners, forbiddenLabels or forbidGithubOrGitlabHostedRunners", key)
+	}
+	return nil
+}
+
 // MRApprovalSettingsControlConfig configures the GitLab merge-request
 // approval-settings check (ISSUE-503). GitLab-only. Every expectation is
 // optional: an unset field is not checked. The booleans check only when set
@@ -860,6 +1079,14 @@ type MRSettingsControlConfig struct {
 	// RemoveSourceBranchAfterMerge is the expected delete-source-branch-after-
 	// merge default.
 	RemoveSourceBranchAfterMerge *bool `yaml:"removeSourceBranchAfterMerge,omitempty"`
+
+	// PipelinesMustSucceed is the expected "Pipelines must succeed" merge
+	// gate (GitLab: only_allow_merge_if_pipeline_succeeds).
+	PipelinesMustSucceed *bool `yaml:"pipelinesMustSucceed,omitempty"`
+
+	// AllThreadsMustBeResolved is the expected "All threads must be resolved"
+	// merge gate (GitLab: only_allow_merge_if_all_discussions_are_resolved).
+	AllThreadsMustBeResolved *bool `yaml:"allThreadsMustBeResolved,omitempty"`
 }
 
 // IsEnabled reports whether the control is enabled. Returns false when the
@@ -1458,6 +1685,12 @@ func validateControlsConfig(c *ControlsConfig) error {
 	if err := c.MergeRequestSettingsMustBeCompliant.validateEnums(); err != nil {
 		return err
 	}
+	if err := c.NumberOfProjectMembersMustRespectQuota.validateBounds(); err != nil {
+		return err
+	}
+	if err := c.JobsMustRunOnAuthorizedRunners.validate(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -1561,6 +1794,15 @@ func (c *PlumberConfig) GetMergeRequestApprovalRulesMustRequireMinimumApprovalsC
 		return nil
 	}
 	return c.ControlsFor("gitlab").MergeRequestApprovalRulesMustRequireMinimumApprovals
+}
+
+// GetNumberOfProjectMembersMustRespectQuotaConfig returns the control
+// configuration. Returns nil if not configured.
+func (c *PlumberConfig) GetNumberOfProjectMembersMustRespectQuotaConfig() *ProjectMemberQuotaControlConfig {
+	if c == nil {
+		return nil
+	}
+	return c.ControlsFor("gitlab").NumberOfProjectMembersMustRespectQuota
 }
 
 func (c *PlumberConfig) GetMergeRequestApprovalRulesMustCoverAllProtectedBranchesConfig() *EnabledOnlyControlConfig {
@@ -2077,9 +2319,59 @@ func validateControlsBlock(controlsRaw interface{}, pathPrefix string) []string 
 					warnings = append(warnings,
 						fmt.Sprintf("Unknown key %q in control %q (%s)", subKey, controlName, pathPrefix))
 				}
+				continue
+			}
+			if nestedKeys, ok := validControlNestedSchema[controlName][subKey]; ok {
+				warnings = append(warnings, validateNestedKeys(subMap[subKeyRaw], subKey, nestedKeys, controlName, pathPrefix)...)
 			}
 		}
 	}
 
+	return warnings
+}
+
+// validControlNestedSchema lists, per control, the keys of a sub-key whose value is a map
+// or a list of maps. yaml.v2 drops an unknown key there silently, and a typo would change
+// what the control checks (`appliesTo: {alljobs: true}` narrows the scope back to the
+// default; an authorized entry losing its `group` authorizes more than written).
+var validControlNestedSchema = map[string]map[string][]string{
+	"jobsMustRunOnAuthorizedRunners": {
+		"appliesTo":         {"capabilities", "allJobs"},
+		"authorizedRunners": {"labels", "group"},
+	},
+}
+
+// validateNestedKeys warns about each key of value (a map, or a list of maps) that is not
+// one of validKeys; path names it in the warning (`appliesTo`, `authorizedRunners[0]`).
+func validateNestedKeys(value any, path string, validKeys []string, controlName, pathPrefix string) []string {
+	var warnings []string
+	check := func(m map[interface{}]interface{}, at string) {
+		var keys []string
+		for k := range m {
+			if key, ok := k.(string); ok && !slices.Contains(validKeys, key) {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if suggestion := FindClosestMatch(key, validKeys); suggestion != "" {
+				warnings = append(warnings,
+					fmt.Sprintf("Unknown key %q in %s of control %q (%s). Did you mean %q?", key, at, controlName, pathPrefix, suggestion))
+			} else {
+				warnings = append(warnings,
+					fmt.Sprintf("Unknown key %q in %s of control %q (%s)", key, at, controlName, pathPrefix))
+			}
+		}
+	}
+	switch v := value.(type) {
+	case map[interface{}]interface{}:
+		check(v, path)
+	case []interface{}:
+		for i, e := range v {
+			if m, ok := e.(map[interface{}]interface{}); ok {
+				check(m, fmt.Sprintf("%s[%d]", path, i))
+			}
+		}
+	}
 	return warnings
 }

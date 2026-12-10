@@ -200,7 +200,7 @@ func generateMRComment(result *AnalysisResult, pc *configuration.PlumberConfig, 
 	// always zero, under v3.
 	var otherIssues int
 
-	mrEntries := GitLabControls(pc)
+	mrEntries := RunControls(pc, configuration.ProviderGitLab)
 	MarkSkippedByFilter(mrEntries, controlsFilterList, skipControlsList)
 	for _, e := range mrEntries {
 		findings := findingsByControl[e.ControlName]
@@ -660,8 +660,10 @@ var mrCommentControlOrder = []struct {
 	{"mergeRequestApprovalRulesMustCoverAllProtectedBranches", "MR approval rules must cover all protected branches"},
 	{"mergeRequestApprovalSettingsMustBeCompliant", "MR approval settings must be compliant"},
 	{"mergeRequestSettingsMustBeCompliant", "MR settings must be compliant"},
+	{"numberOfProjectMembersMustRespectQuota", "Number of project members must respect a quota"},
 	{"cicdVariablesMustBeProtected", "CI/CD variables must be protected"},
 	{"cicdVariablesMustBeMasked", "CI/CD variables must be masked"},
+	{"jobsMustRunOnAuthorizedRunners", "Jobs must run on authorized runners"},
 	{"pipelineMustNotIncludeHardcodedJobs", "Pipeline must not include hardcoded jobs"},
 	{"externalRefsMustNotCollide", "Includes must not use ambiguous tag/branch refs"},
 	{"includesMustBeUpToDate", "Includes must be up to date"},
@@ -683,4 +685,5 @@ var mrCommentControlOrder = []struct {
 	{"pullRequestTargetMustNotCheckoutHead", "pull_request_target workflows must not check out the PR head"},
 	{"workflowMustNotGrantPermissionsWriteAll", "Workflow must not grant write-all permissions"},
 	{"githubActionMustComeFromAuthorizedSources", "Actions must come from authorized sources"},
+	{"mise-en-place", "mise-en-place"},
 }

@@ -23,24 +23,25 @@ jobs:
         with:
           persist-credentials: false
 
-      # KNOWN MUTABILITY GAP: this SHA pin does not pin the code that
-      # actually runs. The action's own action.yaml is a Docker action
-      # referencing ghcr.io/ossf/scorecard-action:v2.4.3 by mutable tag
-      # (no digest), so a re-pushed tag changes what executes here with
-      # no change to this file. We keep the official action anyway
-      # because publish_results (the OpenSSF badge in the README) only
-      # accepts results produced by it — scorecard.dev validates the
-      # workflow and OIDC claims. A solution is still to be found
-      # (upstream digest pin, or dropping the badge for a pinned CLI).
+      # KNOWN MUTABILITY GAP: the commit locked in actions.lock does not
+      # pin the code that actually runs. The action's own action.yaml is a
+      # Docker action referencing its ghcr.io/ossf/scorecard-action image
+      # by mutable tag (no digest), so a re-pushed tag changes what
+      # executes here with no change to this file. We keep the official
+      # action anyway because publish_results (the OpenSSF badge in the
+      # README) only accepts results produced by it — scorecard.dev
+      # validates the workflow and OIDC claims. A solution is still to be
+      # found (upstream digest pin, or dropping the badge for a pinned CLI).
       - name: Run Scorecard
-        uses: ossf/scorecard-action@v2.5.0
+        uses: ossf/scorecard-action@v2.6.0
         with:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
+          fail_on_publish_error: true
 
       - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v4.39.0
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: results.sarif
 

@@ -583,6 +583,50 @@ func mergedEnv(workflowEnv map[string]string, section map[string]any) map[string
 	return out
 }
 
+// envValues lists every value of the workflow-level, job-level, container,
+// service (services sorted by name) and step-level env maps, in that order
+// (each map's keys sorted), nothing overwritten: the values mergedEnv drops
+// when a later block reuses a name are kept here. The container and service
+// env maps are not the job's environment, but a secret written there still
+// reaches the runner.
+func envValues(workflowEnv map[string]string, section map[string]any) []string {
+	blocks := []map[string]string{workflowEnv, normalizeGitHubEnv(section["env"])}
+	if container, ok := ghCastStringMap(section["container"]); ok {
+		blocks = append(blocks, normalizeGitHubEnv(container["env"]))
+	}
+	if services, ok := ghCastStringMap(section["services"]); ok {
+		names := make([]string, 0, len(services))
+		for name := range services {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if svc, ok := ghCastStringMap(services[name]); ok {
+				blocks = append(blocks, normalizeGitHubEnv(svc["env"]))
+			}
+		}
+	}
+	if steps, ok := section["steps"].([]any); ok {
+		for _, s := range steps {
+			if step, ok := ghCastStringMap(s); ok {
+				blocks = append(blocks, normalizeGitHubEnv(step["env"]))
+			}
+		}
+	}
+	var out []string
+	for _, b := range blocks {
+		keys := make([]string, 0, len(b))
+		for k := range b {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			out = append(out, b[k])
+		}
+	}
+	return out
+}
+
 // annotateUses attaches line numbers and comment pins to extracted uses refs.
 func annotateUses(uses []ir.Action, usesLines []int, usesComments map[string]string) {
 	for k := range uses {
@@ -657,10 +701,7 @@ func parseGitHubRunsOn(v any) (labels []string, expression bool) {
 func cacheAndArtifactRefs(uses []ir.Action, jobID string, runsOn []string, runsOnExpression bool) (caches []ir.CacheRef, artifacts []ir.ArtifactRef) {
 	osName, arch := runnerOSArch(runsOn, runsOnExpression)
 	for _, a := range uses {
-		name := a.Uses
-		if i := strings.Index(name, "@"); i >= 0 {
-			name = name[:i]
-		}
+		name := ir.ActionName(a.Uses)
 		withStr := func(key string) string {
 			if s, ok := a.With[key].(string); ok {
 				return s
@@ -1072,10 +1113,13 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 	} else if len(runsOn) > 0 {
 		job.RunsOn = runsOn
 	}
+	job.RunnerLabels, job.RunnerGroup, job.RunnerGroupExpression = parseGitHubRunnerLabels(section["runs-on"])
+	job.RunnerMatrix = runnerMatrix(job.RunnerLabels, job.RunnerGroup, section)
 	if jobPerms, present := section["permissions"]; present {
 		job.Permissions = normalizeGitHubPermissions(jobPerms)
 	} else if wfCtx.perms != nil {
 		job.Permissions = normalizeGitHubPermissions(wfCtx.perms)
+		job.PermissionsInherited = true
 	}
 	if scripts, scriptIfs := extractGitHubRunScripts(section["steps"]); len(scripts) > 0 {
 		job.Scripts = scripts
@@ -1089,6 +1133,8 @@ func buildJob(jobName string, section map[string]any, wfCtx workflowContext, nam
 	if env := mergedEnv(wfCtx.env, section); env != nil {
 		job.Variables = env
 	}
+	job.EnvValues = envValues(wfCtx.env, section)
+	job.ServicePasswords = servicePasswords(section)
 	if uses := extractGitHubUses(section["steps"]); len(uses) > 0 {
 		annotateUses(uses, wfCtx.usesLines[jobName], wfCtx.usesComments)
 		job.Uses = uses
@@ -1708,6 +1754,27 @@ func normalizeGitHubPermissions(v any) any {
 // `${{ secrets.X }}` templates, which stay as strings) is forwarded on
 // the IR so policies can distinguish a hard-coded literal from a
 // secret reference.
+// servicePasswords lists the `credentials.password` of each of the job's
+// `services:` that sets one, services sorted by name.
+func servicePasswords(section map[string]any) []string {
+	services, ok := ghCastStringMap(section["services"])
+	if !ok {
+		return nil
+	}
+	names := make([]string, 0, len(services))
+	for name := range services {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var out []string
+	for _, name := range names {
+		if svc, ok := parseGitHubContainer(services[name]); ok && svc.CredentialsPassword != "" {
+			out = append(out, svc.CredentialsPassword)
+		}
+	}
+	return out
+}
+
 func parseGitHubContainer(v any) (ir.Image, bool) {
 	switch c := v.(type) {
 	case string:

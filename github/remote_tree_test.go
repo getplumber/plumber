@@ -46,6 +46,10 @@ type gitRepo struct {
 	refs    []string
 	files   map[string]fakeFile
 	byRef   map[string]map[string]fakeFile
+	// commits gives a ref the oid its commit answers; tags makes a ref an
+	// annotated tag whose target is that commit oid.
+	commits map[string]string
+	tags    map[string]string
 }
 
 func (f gitRepo) tree(ref string) (map[string]fakeFile, bool) {
@@ -69,6 +73,12 @@ func (f gitRepo) answer(expr string) any {
 		return nil
 	}
 	if !hasPath {
+		if oid, ok := f.tags[ref]; ok {
+			return map[string]any{"__typename": "Tag", "target": map[string]any{"oid": oid}}
+		}
+		if oid, ok := f.commits[ref]; ok {
+			return map[string]any{"__typename": "Commit", "oid": oid}
+		}
 		return map[string]any{"__typename": "Commit"}
 	}
 	if file, ok := files[p]; ok {

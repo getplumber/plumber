@@ -57,6 +57,7 @@ const (
 	laneGitLabVariables      = "gitlab_variables"
 	laneGitLabSecurityPolicy = "gitlab_security_policy"
 	laneGitLabTagProtection  = "gitlab_tag_protection"
+	laneGitLabMembers        = "gitlab_members"
 	laneGitHubBranches       = "github_branches"
 	laneGitHubActionSource   = "github_action_source"
 	laneGitHubTags           = "github_tags"
@@ -215,6 +216,7 @@ var controlsByGatedLane = map[string]map[string][]string{
 		},
 		laneGitLabSecurityPolicy: {controlSecurityPolicy},
 		laneGitLabTagProtection:  {controlTagMustBeProtected},
+		laneGitLabMembers:        {controlProjectMemberQuota},
 	},
 	configuration.ProviderGitHub: {
 		laneGitHubBranches:     {controlBranchMustBeProtected},

@@ -3,6 +3,7 @@ package ir
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 // TestClassifyGateLabelGate covers a job gated on a workflow types filter
@@ -814,5 +815,80 @@ func TestGateBotAuthor(t *testing.T) {
 		if got := tc.gate.BotAuthor(); got != tc.want {
 			t.Errorf("%+v: BotAuthor = %v, want %v", tc.gate, got, tc.want)
 		}
+	}
+}
+
+func prtJob(name string, triggers ...string) Job {
+	return Job{Name: name, Triggers: triggers, BlockedTriggers: []string{"pull_request_target"}, EventPolicyEvidence: "GitHub default rule"}
+}
+
+func TestClassifyGates_BlockedPRTarget(t *testing.T) {
+	p := &NormalizedPipeline{Provider: ProviderGitHub, Jobs: []Job{prtJob("a", "pull_request_target")}}
+	ClassifyGates(p)
+	g := p.Jobs[0].Gate
+	if g == nil || g.Class != GateEventBlocked || g.Reason != BlockedNote("GitHub default rule") {
+		t.Fatalf("gate = %+v", g)
+	}
+}
+
+func TestClassifyGates_BlockedPRTargetWithPullRequest(t *testing.T) {
+	p := &NormalizedPipeline{Provider: ProviderGitHub, Jobs: []Job{prtJob("a", "pull_request_target", "pull_request")}}
+	ClassifyGates(p)
+	if g := p.Jobs[0].Gate; g == nil || g.Class != GateEventBlocked {
+		t.Fatalf("gate = %+v, want event_blocked", g)
+	}
+}
+
+func TestClassifyGates_BlockedPRTargetReusableCallee(t *testing.T) {
+	prt := []string{"pull_request_target"}
+	evidence := `policy "p" (repository)`
+	want := BlockedNote(evidence)
+	caller := func(job string) ReusableCaller {
+		return ReusableCaller{Job: job, Triggers: prt, BlockedTriggers: prt, EventPolicyEvidence: evidence}
+	}
+	top := Job{Name: "top/a", Triggers: prt, BlockedTriggers: prt, EventPolicyEvidence: evidence}
+	mid := Job{Name: "mid/x", Triggers: []string{"workflow_call"}, Callers: []ReusableCaller{caller("top/a")}}
+	leaf := Job{Name: "leaf/y", Triggers: []string{"workflow_call"}, Callers: []ReusableCaller{caller("mid/x")}}
+	direct := &NormalizedPipeline{Provider: ProviderGitHub, Jobs: []Job{top, mid}}
+	chain := &NormalizedPipeline{Provider: ProviderGitHub, Jobs: []Job{top, mid, leaf}}
+	for name, p := range map[string]*NormalizedPipeline{"direct": direct, "chain": chain} {
+		ClassifyGates(p)
+		for _, j := range p.Jobs[1:] {
+			if j.Gate == nil || j.Gate.Class != GateEventBlocked || j.Gate.Reason != want {
+				t.Errorf("%s: %s gate = %+v", name, j.Name, j.Gate)
+			}
+		}
+	}
+}
+
+// A call is blocked by its top of chain's policy alone: neither the called
+// file nor a middle caller's file blocking pull_request_target for its own
+// direct runs makes a call from an allowed workflow event_blocked, and a
+// middle job's own allowed run keeps its callee's gate open.
+func TestClassifyGates_OwnTriggerBlockDoesNotGateCalls(t *testing.T) {
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name                   string
+		topBlocked, midBlocked bool
+		mid, leaf              GateClass
+	}{
+		{"top allowed, mid blocked", false, true, GateOutsider, GateOutsider},
+		{"top blocked, mid allowed", true, false, GateOutsider, GateOutsider},
+		{"both blocked", true, true, GateEventBlocked, GateEventBlocked},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			p := ownTriggerChain(tc.topBlocked, tc.midBlocked)
+			ApplyEventPolicies(p, true, now)
+			ClassifyGates(p)
+			for _, c := range []struct {
+				job  Job
+				want GateClass
+			}{{p.Jobs[1], tc.mid}, {p.Jobs[2], tc.leaf}} {
+				if c.job.Gate == nil || c.job.Gate.Class != c.want {
+					t.Errorf("%s gate = %+v, want %s", c.job.Name, c.job.Gate, c.want)
+				}
+			}
+		})
 	}
 }
