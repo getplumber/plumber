@@ -49,7 +49,13 @@ func ToNormalizedPipeline(
 	// component / template can inherit their include's source pointer
 	// when the job itself has no line in the user's .gitlab-ci.yml.
 	pipeline.Includes = buildIncludes(origin, ciConfigPath)
-	pipeline.Jobs = buildJobs(origin, imagesByJob, ciConfigPath, pipeline.Includes)
+	for _, job := range buildJobs(origin, imagesByJob, ciConfigPath, pipeline.Includes) {
+		if IsHiddenJob(job.Name) {
+			pipeline.HiddenJobs = append(pipeline.HiddenJobs, job)
+			continue
+		}
+		pipeline.Jobs = append(pipeline.Jobs, job)
+	}
 	pipeline.Branches = buildBranches(protection)
 	pipeline.MRApprovalRules, pipeline.MRApprovalRulesKnown = buildApprovalRules(protection)
 	pipeline.SettingsVariables, pipeline.SettingsVariablesKnown = buildSettingsVariables(variables)
@@ -587,6 +593,12 @@ func imageFromInfo(info GitlabPipelineImageInfo) ir.Image {
 	return img
 }
 
+// IsHiddenJob reports whether a key of a GitLab CI configuration names a
+// hidden job: GitLab never runs a job whose name starts with a dot, it only
+// serves as a template for `extends` and `!reference`, both resolved into the
+// visible job before the merged configuration is returned.
+func IsHiddenJob(name string) bool { return strings.HasPrefix(name, ".") }
+
 func buildJobs(origin *GitlabPipelineOriginData, imagesByJob map[string]ir.Image, ciConfigPath string, includes []ir.Include) []ir.Job {
 	if origin == nil || len(origin.JobMap) == 0 {
 		return nil
@@ -649,7 +661,7 @@ func buildJobs(origin *GitlabPipelineOriginData, imagesByJob map[string]ir.Image
 
 // scanGitLabJobLines returns a map from top-level job name to its
 // 1-based line number in raw. Job headers are lines that start in
-// column 1 with `<name>:`. Reserved GitLab keys (stages, variables,
+// column 1 with `<name>:`, a hidden job's leading dot included. Reserved GitLab keys (stages, variables,
 // include, workflow, default, image, services, before_script,
 // after_script, cache) are skipped. Anchors, YAML refs and nested
 // jobs are not modeled — this is a lightweight hint, not a parser.
@@ -663,7 +675,7 @@ func scanGitLabJobLines(raw string) map[string]int {
 		"workflow": {}, "image": {}, "services": {}, "before_script": {},
 		"after_script": {}, "cache": {},
 	}
-	header := regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_.:-]*)\s*:\s*(#.*)?$`)
+	header := regexp.MustCompile(`^(\.?[A-Za-z_][A-Za-z0-9_.:-]*)\s*:\s*(#.*)?$`)
 	for i, line := range strings.Split(raw, "\n") {
 		m := header.FindStringSubmatch(line)
 		if m == nil {

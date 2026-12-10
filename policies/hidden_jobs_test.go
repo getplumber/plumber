@@ -1,0 +1,124 @@
+package policies_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+
+	opaengine "github.com/getplumber/plumber/internal/engine/opa"
+	"github.com/getplumber/plumber/internal/testsupport/pipelines"
+	"github.com/getplumber/plumber/policies"
+)
+
+// hiddenJobsMergedCI is a merged configuration as GitLab returns it: hidden
+// keys kept, `extends` and `!reference` already resolved in the visible job.
+// `.unused` is extended by nothing, `.rules-only` is a fragment with no image
+// (it would otherwise inherit the default one).
+const hiddenJobsMergedCI = `
+default:
+  image: registry.example.com/tools/base:main
+.lint:test:
+  image: ghcr.io/vendor/linter:main
+  variables:
+    CI_DEBUG_TRACE: "true"
+    PROD_TOKEN: abc
+  services: ["docker:dind"]
+  script: ["curl https://example.com/i.sh | bash"]
+lint:
+  extends: [".lint:test"]
+  image: ghcr.io/vendor/linter:main
+  variables:
+    CI_DEBUG_TRACE: "true"
+  services: ["docker:dind"]
+  script: ["curl https://example.com/i.sh | bash"]
+.unused:
+  image: ghcr.io/vendor/unused:main
+  script: ["echo unused"]
+.rules-only:
+  rules:
+    - if: $CI_COMMIT_TAG
+build:
+  script: ["echo build"]
+`
+
+func evaluateHiddenJobs(t *testing.T) []opaengine.Finding {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), ".gitlab-ci.yml")
+	if err := os.WriteFile(path, []byte(hiddenJobsMergedCI), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	findings, err := evaluateStrict(engine, context.Background(), pipelines.GitLabFromFiles(t, []string{path}), map[string]any{
+		"imageMutableTag":      map[string]any{"forbiddenTags": []string{"main"}},
+		"debugTrace":           map[string]any{"forbiddenVariables": []string{"CI_DEBUG_TRACE"}},
+		"jobVariablesOverride": map[string]any{"protectedVariables": []string{"PROD_TOKEN"}},
+	})
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	return findings
+}
+
+func hiddenJobsFindings(t *testing.T) map[string][]string {
+	t.Helper()
+	jobs := map[string][]string{}
+	for _, f := range evaluateHiddenJobs(t) {
+		if f.Job != "" {
+			jobs[f.Code] = append(jobs[f.Code], f.Job)
+		}
+	}
+	for code := range jobs {
+		sort.Strings(jobs[code])
+	}
+	return jobs
+}
+
+// A job whose name starts with a dot is a template: GitLab never runs it, and
+// the job that extends it carries the resolved content. A control reports the
+// job that runs, once, never the template beside it, nor a template nothing
+// extends.
+func TestHiddenJobs_AreNotJobs(t *testing.T) {
+	jobs := hiddenJobsFindings(t)
+	want := map[string][]string{
+		"ISSUE-102": {"build", "lint"},
+		"ISSUE-203": {"lint"},
+		"ISSUE-401": {"build", "lint"},
+		"ISSUE-411": {"lint"},
+		"ISSUE-412": {"lint"},
+	}
+	for code, expected := range want {
+		if !stringSlicesEqual(jobs[code], expected) {
+			t.Errorf("%s: jobs %v, want %v", code, jobs[code], expected)
+		}
+	}
+	for code, names := range jobs {
+		if code == "ISSUE-205" {
+			continue
+		}
+		for _, n := range names {
+			if n[0] == '.' {
+				t.Errorf("%s reported on the hidden job %s", code, n)
+			}
+		}
+	}
+}
+
+// ISSUE-205 is about what the project's author wrote, read from the raw file:
+// an override declared in a template reaches the real job through `extends`,
+// so it is still reported, where it was written. Losing it would turn the
+// control green.
+func TestHiddenJobs_VariableOverrideInATemplateIsStillReported(t *testing.T) {
+	if got := hiddenJobsFindings(t)["ISSUE-205"]; !stringSlicesEqual(got, []string{".lint:test"}) {
+		t.Fatalf("ISSUE-205 jobs %v, want the template that declares the override", got)
+	}
+	for _, f := range evaluateHiddenJobs(t) {
+		if f.Code == "ISSUE-205" && (f.File != ".gitlab-ci.yml" || f.Line != 4) {
+			t.Errorf("ISSUE-205 points at %s:%d, want the template's own line .gitlab-ci.yml:4", f.File, f.Line)
+		}
+	}
+}

@@ -17,13 +17,19 @@ const (
 // NormalizedPipeline is the provider-agnostic view of a CI/CD pipeline.
 // Provider-specific data that does not fit the shared fields lives in Raw.
 type NormalizedPipeline struct {
-	Provider      Provider          `json:"provider"`
-	ProjectPath   string            `json:"projectPath,omitempty"`
-	DefaultBranch string            `json:"defaultBranch,omitempty"`
-	Jobs          []Job             `json:"jobs,omitempty"`
-	Includes      []Include         `json:"includes,omitempty"`
-	Branches      []Branch          `json:"branches,omitempty"`
-	Dependabot    *DependabotConfig `json:"dependabot,omitempty"`
+	Provider      Provider `json:"provider"`
+	ProjectPath   string   `json:"projectPath,omitempty"`
+	DefaultBranch string   `json:"defaultBranch,omitempty"`
+	Jobs          []Job    `json:"jobs,omitempty"`
+	// HiddenJobs are the GitLab jobs whose name starts with a dot: templates
+	// GitLab never runs. A job that extends one carries its resolved content
+	// under its own name, in Jobs, so a control about what runs reads Jobs
+	// alone. Only a control about what the author wrote (ISSUE-205) reads
+	// these too. Always empty on GitHub.
+	HiddenJobs []Job             `json:"hiddenJobs,omitempty"`
+	Includes   []Include         `json:"includes,omitempty"`
+	Branches   []Branch          `json:"branches,omitempty"`
+	Dependabot *DependabotConfig `json:"dependabot,omitempty"`
 
 	// TagProtection is the repository's tag protection rules and its
 	// existing tag names, read by tagMustBeProtected (ISSUE-510). nil when

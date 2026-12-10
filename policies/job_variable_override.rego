@@ -12,13 +12,17 @@
 # component (e.g. `secret_detection: { variables: { SAST_DISABLED:
 # true } }`) still fires. Mirrors the legacy raw-conf scan in
 # controlGitlabPipelineJobVariablesOverride.go.
+#
+# Hidden jobs (names starting with a dot) are read here and nowhere else:
+# this rule is about what the author wrote, and an override written in a
+# template reaches the real job through `extends` without ever appearing in
+# that job's own `variables:` block.
 package job_variable_override
 
 import rego.v1
 
 deny contains finding if {
-	some i
-	job := input.pipeline.jobs[i]
+	some job in _authored_jobs
 	some var_name in _protected_variables
 	job.localVariables[var_name]
 	finding := {
@@ -55,6 +59,11 @@ deny contains finding if {
 		"location":        "root_variables",
 	}
 }
+
+_authored_jobs := array.concat(
+	object.get(input.pipeline, "jobs", []),
+	object.get(input.pipeline, "hiddenJobs", []),
+)
 
 _protected_variables := vars if {
 	vars := input.config.jobVariablesOverride.protectedVariables
