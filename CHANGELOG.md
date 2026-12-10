@@ -1,3 +1,10 @@
+## [0.7.35](https://github.com/getplumber/plumber/compare/v0.7.34...v0.7.35) (2026-12-10)
+
+
+### ✨ Features
+
+* **output:** add JUnit XML output for GitLab test reports ([#661](https://github.com/getplumber/plumber/issues/661)) ([b0cc7c6](https://github.com/getplumber/plumber/commit/b0cc7c69470b1df869543c8dd14dd4c8f728f25e)), closes [#127](https://github.com/getplumber/plumber/issues/127)
+
 ## [0.7.34](https://github.com/getplumber/plumber/compare/v0.7.33...v0.7.34) (2026-12-10)
 
 
