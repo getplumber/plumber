@@ -17,7 +17,7 @@ type FunctionMustComeFromAuthorizedSources struct {
 func defaultFunctions() Functions {
 	return Functions{
 		MustComeFromAuthorizedSources: &FunctionMustComeFromAuthorizedSources{
-			Toggle:                  control.Toggle{Enabled: true},
+			Enabled:                 true,
 			TrustedFunctions:        []string{},
 			TrustSameGroupFunctions: true,
 		},

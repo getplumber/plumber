@@ -1,0 +1,6 @@
+on:
+  pull_request_target:
+  workflow_call:
+jobs:
+  call:
+    uses: ./.github/workflows/leaf.yml

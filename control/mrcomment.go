@@ -663,6 +663,7 @@ var mrCommentControlOrder = []struct {
 	{"numberOfProjectMembersMustRespectQuota", "Number of project members must respect a quota"},
 	{"cicdVariablesMustBeProtected", "CI/CD variables must be protected"},
 	{"cicdVariablesMustBeMasked", "CI/CD variables must be masked"},
+	{"jobsMustRunOnAuthorizedRunners", "Jobs must run on authorized runners"},
 	{"pipelineMustNotIncludeHardcodedJobs", "Pipeline must not include hardcoded jobs"},
 	{"externalRefsMustNotCollide", "Includes must not use ambiguous tag/branch refs"},
 	{"includesMustBeUpToDate", "Includes must be up to date"},

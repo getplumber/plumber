@@ -14,10 +14,10 @@ stdout: |
     zsh         Generate the autocompletion script for zsh
 
   Flags:
-    -h, --help   help for completion
+    -h, --help[=true|false]   help for completion
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 
   Use "plumber completion [command] --help" for more information about a command.
 stderr: ""

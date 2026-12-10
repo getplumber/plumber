@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 14 | 2 | 0 | 87 |
+| 14 | 3 | 0 | 87 |
 
 ## Changed
 
@@ -102,6 +102,7 @@ stderr:
 -   - githubActionMustComeFromAuthorizedSources
 -   - includesMustBeUpToDate
 -   - includesMustNotUseForbiddenVersions
+-   - jobsMustRunOnAuthorizedRunners
 -   - mergeRequestApprovalRulesMustCoverAllProtectedBranches
 -   - mergeRequestApprovalRulesMustRequireMinimumApprovals
 -   - mergeRequestApprovalSettingsMustBeCompliant
@@ -168,9 +169,9 @@ stdout:
 +   version     Display the plumber version
 
   Flags:
--   -h, --help      help for plumber
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
-+   -h, --help   help for plumber
+-   -h, --help[=true|false]      help for plumber
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++   -h, --help[=true|false]   help for plumber
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -224,6 +225,7 @@ stdout:
 -   --branch           Branch to analyze (defaults to project's default branch)
 -   --print            Print the human-readable report and, on a terminal, the progress bar (default: true). Log verbosity is controlled by --verbose, file outputs by --output/--sarif/...
 -   --output           Write JSON results to file (optional)
+-   --junit            Write a JUnit XML report to file (for GitLab MR test summary widgets)
 -   --pbom             Write PBOM (Pipeline Bill of Materials) to file (optional)
 -   --pbom-cyclonedx   Write PBOM in CycloneDX format for integration with security tools
 -   --mr-comment       Post/update a Plumber comment on the merge request (requires api scope, merge request pipeline only)
@@ -238,8 +240,9 @@ stdout:
 -   --no-controls      Run no control at all: collect the pipeline, write the requested inventory
 -                      artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, exit 0.
 -                      Every control reports as skipped, never passed. --sarif / --glsast are NOT
--                      written (an empty security report clears existing alerts). Overrides the
--                      controls enabled in .plumber.yaml; cannot be combined with --controls /
+-                      written (an empty security report clears existing alerts); --junit is
+-                      written with every control marked skipped. Overrides the controls enabled
+-                      in .plumber.yaml; cannot be combined with --controls /
 -                      --skip-controls
 -   --fail-warnings    Treat configuration warnings as errors (exit 2)
 -   --ci-config-path   Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml)
@@ -286,49 +289,50 @@ stdout:
 
   Usage:
 -   plumber analyze [TARGET] [flags]
-+   plumber analyze TARGET [flags]
++   plumber analyze <target> [flags]
 
   Flags:
--       --badge                               Create/update a Plumber compliance badge on the project (requires api scope; only runs on default branch) (env: PLUMBER_ANALYZE_BADGE)
+-       --badge[=true|false]                  Create/update a Plumber compliance badge on the project (requires api scope; only runs on default branch) (env: PLUMBER_ANALYZE_BADGE)
 -       --branch string                       Branch to analyze (defaults to project's default branch) (env: PLUMBER_ANALYZE_BRANCH)
 -       --ci-config-path string               Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml) (env: PLUMBER_ANALYZE_CI_CONFIG_PATH)
 -       --config string                       Path to .plumber.yaml config file (env: PLUMBER_ANALYZE_CONFIG) (default ".plumber.yaml")
 -       --controls string                     Run only listed controls (comma-separated) (env: PLUMBER_ANALYZE_CONTROLS)
 -       --csv string                          Write CSV results to file (env: PLUMBER_ANALYZE_CSV)
 -       --debug string[="plumber-debug.md"]   Write a markdown report of every GitHub request and the rate limit to file (bare --debug: plumber-debug.md) (env: PLUMBER_ANALYZE_DEBUG)
--       --fail-warnings                       Treat configuration warnings as errors (exit 2) (env: PLUMBER_ANALYZE_FAIL_WARNINGS)
+-       --fail-warnings[=true|false]          Treat configuration warnings as errors (exit 2) (env: PLUMBER_ANALYZE_FAIL_WARNINGS)
 -       --github-url string                   GitHub Enterprise Server API host (empty = api.github.com) (env: PLUMBER_ANALYZE_GITHUB_URL)
 -       --gitlab-url string                   GitLab instance URL (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_GITLAB_URL)
 -       --glsast string                       Write a GitLab SAST report (gl-sast-report.json) to file (for the GitLab Security Dashboard / MR widget) (env: PLUMBER_ANALYZE_GLSAST)
--   -h, --help                                help for analyze
+-   -h, --help[=true|false]                   help for analyze
+-       --junit string                        Write a JUnit XML report to file (for GitLab MR test summary widgets) (env: PLUMBER_ANALYZE_JUNIT)
 -       --min-points float                    Minimum Plumber Score points to pass, 0-100 (default 100: any finding fails) (env: PLUMBER_ANALYZE_MIN_POINTS) (default 100)
 -       --min-score string                    Minimum Plumber Score letter to pass, A-E (e.g. B fails on C, D, E) (env: PLUMBER_ANALYZE_MIN_SCORE)
--       --mr-comment                          Post/update a compliance comment on the merge request (requires api scope token; only works in merge request pipelines) (env: PLUMBER_ANALYZE_MR_COMMENT)
--       --no-controls                         Run no controls at all: collect the pipeline and write the requested inventory artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, and never fail the gate (env: PLUMBER_ANALYZE_NO_CONTROLS)
+-       --mr-comment[=true|false]             Post/update a compliance comment on the merge request (requires api scope token; only works in merge request pipelines) (env: PLUMBER_ANALYZE_MR_COMMENT)
+-       --no-controls[=true|false]            Run no controls at all: collect the pipeline and write the requested inventory artifacts (PBOM, JSON, CSV, OCSF), skip evaluation, withhold the score, and never fail the gate (env: PLUMBER_ANALYZE_NO_CONTROLS)
 -       --ocsf string                         Write OCSF Compliance Finding results (JSON array) to file (for OCSF-consuming tools and GRC platforms) (env: PLUMBER_ANALYZE_OCSF)
 -   -o, --output string                       Write JSON results to file (env: PLUMBER_ANALYZE_OUTPUT)
 -       --pbom string                         Write PBOM (Pipeline Bill of Materials) to file (env: PLUMBER_ANALYZE_PBOM)
 -       --pbom-cyclonedx string               Write PBOM in CycloneDX format (for security tool integration) (env: PLUMBER_ANALYZE_PBOM_CYCLONEDX)
 -       --platform string                     Plumber platform base URL; turns on platform mode (policies and collected data come from the platform) and pushes this run's full results there over CI OIDC, taking precedence over --score-push (env: PLUMBER_ANALYZE_PLATFORM)
--       --platform-allow-http                 Allow --platform to be plain http for a non-loopback host; without it, http to anything but localhost/127.0.0.0/8/::1 is refused before any credential is sent (env: PLUMBER_ANALYZE_PLATFORM_ALLOW_HTTP)
--       --print                               Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected (env: PLUMBER_ANALYZE_PRINT) (default true)
+-       --platform-allow-http[=true|false]    Allow --platform to be plain http for a non-loopback host; without it, http to anything but localhost/127.0.0.0/8/::1 is refused before any credential is sent (env: PLUMBER_ANALYZE_PLATFORM_ALLOW_HTTP)
+-       --print[=true|false]                  Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected (env: PLUMBER_ANALYZE_PRINT) (default true)
 -       --project string                      Project path (auto-detected from git remote, required otherwise) (env: PLUMBER_ANALYZE_PROJECT)
 -       --provider string                     Force provider: 'github' or 'gitlab' (overrides auto-detection; host still auto-detected) (env: PLUMBER_ANALYZE_PROVIDER)
 -       --sarif string                        Write SARIF 2.1.0 results to file (for GitHub Code Scanning / GitLab Security Dashboard) (env: PLUMBER_ANALYZE_SARIF)
--       --score                               Banner: letter score, points, bar, severity counts on stdout; points + score in JSON, PBOM, CycloneDX; badge shows letter when set (env: PLUMBER_ANALYZE_SCORE)
+-       --score[=true|false]                  Banner: letter score, points, bar, severity counts on stdout; points + score in JSON, PBOM, CycloneDX; badge shows letter when set (env: PLUMBER_ANALYZE_SCORE)
 -       --score-endpoint string               Score service base URL (default https://score.getplumber.io); override only for a self-hosted score service (env: PLUMBER_ANALYZE_SCORE_ENDPOINT)
--       --score-point                         Like --score plus full points breakdown in stdout and MR comment; overrides --score when both are set (env: PLUMBER_ANALYZE_SCORE_POINT)
+-       --score-point[=true|false]            Like --score plus full points breakdown in stdout and MR comment; overrides --score when both are set (env: PLUMBER_ANALYZE_SCORE_POINT)
 -       --score-profile string                Scoring formula: v4 (attack paths, default) or v3 (per-code severities) (env: PLUMBER_ANALYZE_SCORE_PROFILE) (default "v4")
--       --score-push                          Publish this repo's Plumber Score to the hosted badge service (CI only; needs a CI OIDC id-token, so a local run is a no-op) (env: PLUMBER_ANALYZE_SCORE_PUSH)
+-       --score-push[=true|false]             Publish this repo's Plumber Score to the hosted badge service (CI only; needs a CI OIDC id-token, so a local run is a no-op) (env: PLUMBER_ANALYZE_SCORE_PUSH)
 -       --skip-controls string                Skip listed controls (comma-separated) (env: PLUMBER_ANALYZE_SKIP_CONTROLS)
 -       --threshold float                     Deprecated: minimum percentage of passing controls, 0-100; use --min-points / --min-score instead (env: PLUMBER_ANALYZE_THRESHOLD) (default 100)
 -
 - Global Flags:
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
-+       --branch string      Branch to analyze (defaults to the repository's default branch)
-+       --controls strings   Run only the listed controls (comma-separated)
-+   -o, --output string      Write the JSON report to this file instead of stdout
-+   -h, --help               help for analyze
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --branch string       Branch to analyze (defaults to the repository's default branch)
++       --controls strings    Run only the listed controls (comma-separated)
++   -o, --output string       Write the JSON report to this file instead of stdout
++   -h, --help[=true|false]   help for analyze
 ```
 
 ### TestHelpFlag/help-flag-help
@@ -344,10 +348,10 @@ stdout:
   Simply type plumber help [path to command] for full details.
 … 4 unchanged lines
   Flags:
-    -h, --help   help for help
+    -h, --help[=true|false]   help for help
 -
 - Global Flags:
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 ```
 
 ### TestHelpFlag/help-flag-version
@@ -366,13 +370,13 @@ stdout:
     plumber version [flags]
 
   Flags:
--   -h, --help   help for version
+-   -h, --help[=true|false]   help for version
 -
 - Global Flags:
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
-+       --json    Display as JSON
-+       --short   Display only the version number
-+   -h, --help    help for version
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --json[=true|false]    Display as JSON
++       --short[=true|false]   Display only the version number
++   -h, --help[=true|false]    help for version
 ```
 
 ### TestRoot/help
@@ -409,9 +413,9 @@ stdout:
 +   version     Display the plumber version
 
   Flags:
--   -h, --help      help for plumber
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
-+   -h, --help   help for plumber
+-   -h, --help[=true|false]      help for plumber
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++   -h, --help[=true|false]   help for plumber
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -480,8 +484,8 @@ stderr:
 -   version       Print the version information
 -
 - Flags:
--   -h, --help      help for plumber
--   -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+-   -h, --help[=true|false]      help for plumber
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 -
 - Use "plumber [command] --help" for more information about a command.
 -
@@ -490,6 +494,42 @@ stderr:
 ```
 
 ## New in v1
+
+### TestRoot/usage-spec
+
+`$ plumber --usage-spec`, exit 0
+
+New in v1: the hidden `--usage-spec` flag prints the commands as a usage spec, which `make -C v1 docs` turns into the command reference.
+
+stdout:
+
+```
+name plumber
+bin plumber
+about "CI/CD security scanner for GitHub Actions and GitLab CI"
+long_about "Plumber scans the CI/CD configuration of a GitHub or GitLab repository for risky\npatterns and security gaps: GitHub Actions workflows, GitLab CI pipelines with their\nincludes, and the repository settings. It reports the findings and a score."
+flag --usage-spec help="Print the usage spec of the commands" hide=#true
+cmd analyze help="Analyze the CI/CD configuration of a repository" {
+    long_help "Analyze reads TARGET at a branch through the provider's API and checks its\nCI/CD configuration: the GitHub Actions workflows of a GitHub repository,\nthe .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as\ngithub.com/owner/repo or gitlab.com/group/project. It writes the findings as\nJSON, and exits 1 when there are any and 2 when the analysis fails.\n\nThe token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from\nGITLAB_TOKEN for gitlab.com."
+    flag --branch help="Branch to analyze (defaults to the repository's default branch)" {
+        arg <BRANCH>
+    }
+    flag --controls help="Run only the listed controls (comma-separated)" {
+        arg <CONTROLS>
+    }
+    flag "-o --output" help="Write the JSON report to this file instead of stdout" {
+        arg <OUTPUT>
+    }
+    arg <target>
+}
+cmd help help="Help about any command" {
+    long_help "Help provides help for any command in the application.\nSimply type plumber help [path to command] for full details."
+}
+cmd version help="Display the plumber version" {
+    flag --json help="Display as JSON"
+    flag --short help="Display only the version number"
+}
+```
 
 ### TestRoot/version-json
 

@@ -19,10 +19,10 @@ stdout: |
     plumber config validate [flags]
 
   Flags:
-    -c, --config string   Path to configuration file (default ".plumber.yaml")
-        --fail-warnings   Treat configuration warnings as errors (exit 2)
-    -h, --help            help for validate
+    -c, --config string                Path to configuration file (default ".plumber.yaml")
+        --fail-warnings[=true|false]   Treat configuration warnings as errors (exit 2)
+    -h, --help[=true|false]            help for validate
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 stderr: ""

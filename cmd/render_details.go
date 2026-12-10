@@ -78,6 +78,11 @@ type detailedFinding struct {
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string
+	// EventPolicyNote says the finding keeps its severity because the
+	// repository's Actions policies could not be read
+	// (control.markEventPolicyNotes, Data "eventPolicyNote"). Printed
+	// right after GateNote. Empty otherwise.
+	EventPolicyNote string
 	// DetailLines is optional (e.g. ISSUE-505: one headline, several sub-reasons).
 	DetailLines []string
 	// Dismissed mirrors opaengine.Finding.Dismissed (#447): the platform
@@ -628,6 +633,9 @@ func renderFindingBlock(out io.Writer, f detailedFinding, indent, role string) {
 	if f.GateNote != "" {
 		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.GateNote), colorReset)
 	}
+	if f.EventPolicyNote != "" {
+		_, _ = fmt.Fprintf(out, "%s %s%s%s\n", indent, colorDim, sanitizeTerminal(f.EventPolicyNote), colorReset)
+	}
 	if f.DocURL != "" {
 		_, _ = fmt.Fprintf(out, "%s %s↳ docs: %s%s\n", indent, colorDim, f.DocURL, colorReset)
 	}
@@ -1106,6 +1114,8 @@ func buildGitHubControlStats(controlName string, stats *control.GitHubAnalysisSt
 			})
 		}
 		return lines
+	case "jobsMustRunOnAuthorizedRunners":
+		return runnerRuleStats(findings)
 	}
 	return nil
 }
@@ -1496,6 +1506,8 @@ func buildGitLabControlStats(controlName string, result *control.AnalysisResult,
 		return []statLine{
 			{Label: "Security Policy Not Linked", Value: fmt.Sprintf("%d", findingsCount)},
 		}
+	case "jobsMustRunOnAuthorizedRunners":
+		return runnerRuleStats(findings)
 	}
 	return nil
 }
@@ -1886,18 +1898,15 @@ func requiredActionReferenced(required string, pipeline *ir.NormalizedPipeline) 
 	return false
 }
 
+// actionRefMatches mirrors _ref_matches in policies/required_actions.rego: owner
+// and repository compare without case (ir.ActionName), the path after them
+// keeps its case, and a required name with its own @ref never matches.
 func actionRefMatches(reference, required string) bool {
-	if reference == "" || required == "" {
+	if reference == "" || required == "" || strings.Contains(required, "@") {
 		return false
 	}
-	normalized := reference
-	if idx := strings.Index(normalized, "@"); idx >= 0 {
-		normalized = normalized[:idx]
-	}
-	if normalized == required {
-		return true
-	}
-	return strings.HasPrefix(normalized, required+"/")
+	name, want := ir.ActionName(reference), ir.ActionName(required)
+	return name == want || strings.HasPrefix(name, want+"/")
 }
 
 func originGroupMatch(required string, data *gitlab.GitlabPipelineOriginData, kindFilter string) bool {
@@ -1954,5 +1963,23 @@ func packageManagersStatLines(configs, tools, issues int) []statLine {
 		{Label: "mise Configs Checked", Value: fmt.Sprintf("%d", configs)},
 		{Label: "mise Tools Checked", Value: fmt.Sprintf("%d", tools)},
 		{Label: "Issues Found", Value: fmt.Sprintf("%d", issues)},
+	}
+}
+
+// runnerRuleStats renders jobsMustRunOnAuthorizedRunners' stat lines: the
+// runners refused (ISSUE-511) and the ones an expression decides (ISSUE-512).
+func runnerRuleStats(findings []opaengine.Finding) []statLine {
+	unauthorized, unknowable := 0, 0
+	for _, f := range findings {
+		switch f.Code {
+		case string(control.CodeRunnerUnauthorized):
+			unauthorized++
+		case string(control.CodeRunnerUnknowable):
+			unknowable++
+		}
+	}
+	return []statLine{
+		{Label: "Unauthorized Runners", Value: fmt.Sprintf("%d", unauthorized)},
+		{Label: "Runners Decided At Run Time", Value: fmt.Sprintf("%d", unknowable)},
 	}
 }

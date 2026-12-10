@@ -24,11 +24,11 @@ stdout: |
     plumber config view [flags]
 
   Flags:
-    -c, --config string   Path to configuration file (default ".plumber.yaml")
-        --explain         Also show whether each control comes from the base or your overlay
-    -h, --help            help for view
-        --no-color        Disable colorized output
+    -c, --config string           Path to configuration file (default ".plumber.yaml")
+        --explain[=true|false]    Also show whether each control comes from the base or your overlay
+    -h, --help[=true|false]       help for view
+        --no-color[=true|false]   Disable colorized output
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 stderr: ""

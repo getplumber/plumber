@@ -1467,3 +1467,38 @@ func TestMembersLaneBookkeeping(t *testing.T) {
 		}
 	})
 }
+
+// A run whose local appliesTo names an undeclared capability does not hand that mark to a
+// policy: each policy's own appliesTo decides whether its runner control is evaluable.
+func TestReEvaluateForConfig_RunnerScope(t *testing.T) {
+	on := true
+	tests := map[string]struct {
+		scope *configuration.RunnerRuleScope
+		want  string
+	}{
+		"policy scope declared":   {},
+		"policy scope undeclared": {scope: &configuration.RunnerRuleScope{Capabilities: []string{"code_signing"}}, want: ReasonCapabilityUndeclared},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			result := &AnalysisResult{CiValid: true, GitHubPipeline: &ir.NormalizedPipeline{
+				Provider:              ir.ProviderGitHub,
+				ProjectPath:           "grp/app",
+				CapabilitiesAnnotated: true,
+				DeclaredCapabilities:  []string{"secret_detection", "secrets_access"},
+			}}
+			result.MarkNotEvaluable(controlAuthorizedRunners, ReasonCapabilityUndeclared)
+			policy := &configuration.PlumberConfig{Version: "2.0", GitHub: &configuration.ProviderConfig{Controls: configuration.ControlsConfig{
+				JobsMustRunOnAuthorizedRunners: &configuration.AuthorizedRunnersControlConfig{Enabled: &on, AppliesTo: tc.scope, ForbidGithubOrGitlabHostedRunners: true},
+			}}}
+			conf := &configuration.Configuration{PlumberConfig: &configuration.PlumberConfig{Version: "2.0"}}
+			scoped, _, ok := ReEvaluateForConfig(result, conf, configuration.ProviderGitHub, policy)
+			if !ok {
+				t.Fatal("a result carrying a pipeline must be re-evaluable")
+			}
+			if got := scoped.NotEvaluable[controlAuthorizedRunners]; got != tc.want {
+				t.Errorf("reason = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

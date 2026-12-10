@@ -16,7 +16,7 @@ stdout: |
     version     Display the plumber version
 
   Flags:
-    -h, --help   help for plumber
+    -h, --help[=true|false]   help for plumber
 
   Use "plumber [command] --help" for more information about a command.
 stderr: ""

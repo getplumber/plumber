@@ -277,6 +277,13 @@ gitlab:
       # pipelinesMustSucceed: true           # the "Pipelines must succeed" merge check
       # allThreadsMustBeResolved: true       # the "All threads must be resolved" merge check
     # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # Jobs that read secrets must ask for an authorized runner. Off for the
+    # self-scan: this repo runs on GitHub-hosted runners.
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
+    # ===========================================
     # Number of project members must respect a quota
     # ===========================================
     # Per-role member bounds, all optional and inclusive. Reads members/all
@@ -720,6 +727,13 @@ gitlab:
 github:
   controls:
     # ===========================================
+    # Jobs must run on authorized runners
+    # ===========================================
+    # Jobs that read secrets must ask for an authorized runner. Off for the
+    # self-scan: this repo runs on GitHub-hosted runners.
+    jobsMustRunOnAuthorizedRunners:
+      enabled: false
+    # ===========================================
     # Actions must be pinned by commit SHA
     # ===========================================
     # Flags workflow steps whose `uses:` reference is not a 40-character
@@ -942,9 +956,10 @@ github:
     # ===========================================
     # Workflows must not use dangerous triggers
     # ===========================================
-    # Flags `pull_request_target` and `workflow_run` triggers, which
-    # run with the base repository's secrets while being influenceable
-    # by an unprivileged caller. Combined with any user-content
+    # Flags `workflow_run` and the other triggers that run with the base
+    # repository's secrets while being influenceable by an unprivileged
+    # caller (`pull_request_target` belongs to
+    # pullRequestTargetMustNotCheckoutHead). Combined with any user-content
     # checkout this becomes a direct exfiltration path (CVE-2025-30066).
     # Use the standard `pull_request` trigger unless secrets are
     # required.

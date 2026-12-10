@@ -19,7 +19,7 @@ type ImageMustNotUseForbiddenTags struct {
 func defaultContainer() Container {
 	return Container{
 		ImageMustNotUseForbiddenTags: &ImageMustNotUseForbiddenTags{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 			Tags: []string{
 				"latest",
 				"dev",

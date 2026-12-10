@@ -14,10 +14,10 @@ stdout: |
     plumber config slim [flags]
 
   Flags:
-    -c, --config string   Path to the full configuration file (default ".plumber.yaml")
-    -h, --help            help for slim
-    -o, --output string   Write slim overlay to this file (default: stdout)
+    -c, --config string       Path to the full configuration file (default ".plumber.yaml")
+    -h, --help[=true|false]   help for slim
+    -o, --output string       Write slim overlay to this file (default: stdout)
 
   Global Flags:
-    -v, --verbose   Enable debug logging on stderr (level=debug); replaces the progress bar
+    -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 stderr: ""

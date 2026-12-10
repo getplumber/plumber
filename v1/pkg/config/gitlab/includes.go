@@ -22,10 +22,10 @@ type MustNotUseForbiddenVersions struct {
 func defaultIncludes() Includes {
 	return Includes{
 		MustBeUpToDate: &MustBeUpToDate{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		MustNotUseForbiddenVersions: &MustNotUseForbiddenVersions{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 			ForbiddenVersions: []string{
 				"latest",
 				"~latest",

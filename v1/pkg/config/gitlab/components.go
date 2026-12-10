@@ -21,7 +21,7 @@ type ComponentMustComeFromAuthorizedSources struct {
 func defaultComponents() Components {
 	return Components{
 		MustComeFromAuthorizedSources: &ComponentMustComeFromAuthorizedSources{
-			Toggle:                        control.Toggle{Enabled: true},
+			Enabled:                       true,
 			TrustedComponents:             []string{"gitlab.com/getplumber/*"},
 			TrustSameGroupComponents:      true,
 			TrustSameInstanceComponents:   true,

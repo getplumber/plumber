@@ -10,7 +10,7 @@ type Versions struct {
 
 func defaultVersions() Versions {
 	return Versions{
-		Toggle: control.Toggle{Enabled: true},
+		Enabled: true,
 		ForbiddenVersions: []string{
 			"latest",
 			"lts",

@@ -14,8 +14,8 @@ stdout: |
     plumber analyze <target> [flags]
 
   Flags:
-        --branch string      Branch to analyze (defaults to the repository's default branch)
-        --controls strings   Run only the listed controls (comma-separated)
-    -o, --output string      Write the JSON report to this file instead of stdout
-    -h, --help               help for analyze
+        --branch string       Branch to analyze (defaults to the repository's default branch)
+        --controls strings    Run only the listed controls (comma-separated)
+    -o, --output string       Write the JSON report to this file instead of stdout
+    -h, --help[=true|false]   help for analyze
 stderr: ""

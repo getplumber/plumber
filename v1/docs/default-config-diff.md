@@ -18,7 +18,7 @@ This document goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 3 | 1 | 51 | 0 |
+| 5 | 1 | 51 | 0 |
 
 ## Changed
 
@@ -38,6 +38,17 @@ v1 writes `include_plumber_defaults: true`, the value the old CLI used when the 
       - peter-evans/*
 ```
 
+### github.pipeline.jobs_must_run_on_authorized_runners
+
+v0: `github.controls.jobsMustRunOnAuthorizedRunners`
+
+v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the other booleans. v0 leaves the key commented out, which means the same. The control is off in both.
+
+```diff
+  enabled: false
++ forbid_github_or_gitlab_hosted_runners: false
+```
+
 ### gitlab.container.image_must_come_from_authorized_sources
 
 v0: `gitlab.controls.containerImageMustComeFromAuthorizedSources`
@@ -52,6 +63,17 @@ v1 writes `include_plumber_defaults: true`, the value the old CLI used when the 
 … 96 unchanged lines
       - redhat/*
       - opensuse/*
+```
+
+### gitlab.pipeline.jobs_must_run_on_authorized_runners
+
+v0: `gitlab.controls.jobsMustRunOnAuthorizedRunners`
+
+v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the other booleans. v0 leaves the key commented out, which means the same. The control is off in both.
+
+```diff
+  enabled: false
++ forbid_github_or_gitlab_hosted_runners: false
 ```
 
 ### version

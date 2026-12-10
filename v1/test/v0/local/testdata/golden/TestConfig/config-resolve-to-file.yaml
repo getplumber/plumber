@@ -152,6 +152,8 @@ files:
           enabled: false
         numberOfProjectMembersMustRespectQuota:
           enabled: false
+        jobsMustRunOnAuthorizedRunners:
+          enabled: false
         projectMustHaveSecurityPolicySource:
           enabled: false
         pipelineMustNotIncludeHardcodedJobs:
@@ -262,6 +264,8 @@ files:
         tagMustBeProtected:
           enabled: true
           requireCreationRestricted: true
+        jobsMustRunOnAuthorizedRunners:
+          enabled: false
         externalRefsMustNotCollide:
           enabled: true
         pipelineMustNotEnableDebugTrace:

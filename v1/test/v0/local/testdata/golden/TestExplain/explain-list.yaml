@@ -74,6 +74,8 @@ stdout: |
   ISSUE-506   MR settings are not compliant
   ISSUE-507   Project member count is outside its role quota
   ISSUE-510   Tag pattern not protected
+  ISSUE-511   Job runs on a runner that is not authorized
+  ISSUE-512   Job's runner cannot be known before it runs
   ISSUE-601   Missing security policy source on project
   ISSUE-701   Third-party action reference is not pinned by commit SHA
   ISSUE-702   Action is hosted in an archived repository

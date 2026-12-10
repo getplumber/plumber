@@ -23,13 +23,13 @@ type WorkflowMustNotExportEntireContext struct {
 func defaultSecrets() Secrets {
 	return Secrets{
 		CheckoutMustNotPersistCredentials: &CheckoutMustNotPersistCredentials{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		ReusableWorkflowsMustNotInherit: &ReusableWorkflowsMustNotInherit{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 		WorkflowMustNotExportEntireContext: &WorkflowMustNotExportEntireContext{
-			Toggle: control.Toggle{Enabled: true},
+			Enabled: true,
 		},
 	}
 }

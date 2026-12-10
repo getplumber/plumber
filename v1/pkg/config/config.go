@@ -146,4 +146,8 @@ type Recognizer struct {
 	GitlabIncludeTemplate  []string `json:"gitlab_include_template,omitempty"`
 	GitlabIncludeComponent []string `json:"gitlab_include_component,omitempty"`
 	GitlabIncludeProject   []string `json:"gitlab_include_project,omitempty"`
+	GitlabKeywords         []string `json:"gitlab_keywords,omitempty"`
+	GithubActions          []string `json:"github_actions,omitempty"`
+	GithubPermissions      []string `json:"github_permissions,omitempty"`
+	GithubExpressions      []string `json:"github_expressions,omitempty"`
 }

@@ -6,9 +6,9 @@ import (
 	"github.com/getplumber/plumber/capability/capdecl"
 )
 
-// builtinYAML is the CLI's built-in capability list, in the schema of spec 4.2: the only
-// built-in in this version is secret_detection, with the tools and sources verified at
-// implementation time (spec 4.2). It is printed verbatim by `plumber capabilities defaults`
+// builtinYAML is the CLI's built-in capability list, in the schema of spec 4.2:
+// secret_detection, with the tools and sources verified at implementation time (spec 4.2),
+// and secrets_access, the jobs that read secrets (plumber#680). It is printed verbatim by `plumber capabilities defaults`
 // so a user can copy and narrow it.
 //
 //go:embed builtin.yaml
@@ -56,6 +56,10 @@ func cloneRecognizers(recs []capdecl.Recognizer) []capdecl.Recognizer {
 			GitlabIncludeTemplate:  append([]string(nil), r.GitlabIncludeTemplate...),
 			GitlabIncludeComponent: append([]string(nil), r.GitlabIncludeComponent...),
 			GitlabIncludeProject:   append([]string(nil), r.GitlabIncludeProject...),
+			GitlabKeywords:         append([]string(nil), r.GitlabKeywords...),
+			GithubActions:          append([]string(nil), r.GithubActions...),
+			GithubPermissions:      append([]string(nil), r.GithubPermissions...),
+			GithubExpressions:      append([]string(nil), r.GithubExpressions...),
 		}
 	}
 	return out

@@ -1,0 +1,24 @@
+untagged:
+  script:
+    - make deploy
+  secrets:
+    DATABASE_PASSWORD:
+      vault: production/db/password@ops
+saas:
+  tags: [saas-linux-small-amd64]
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  script:
+    - ./deploy.sh
+corp-only:
+  tags: [corp]
+  script:
+    - vault kv get -field=token ci/app
+matrix:
+  parallel:
+    matrix:
+      - RUNNER: [corp, gpu]
+  tags: [linux, $RUNNER]
+  script:
+    - vault kv get -field=token ci/app

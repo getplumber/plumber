@@ -98,3 +98,30 @@ func TestRenderFindingGroups_DismissedFindingTaggedAndExcludedFromCount(t *testi
 		t.Fatalf("the live finding must not carry the dismissed tag:\n%s", out)
 	}
 }
+
+// TestActionRefMatches pins the details summary to the ISSUE-417 policy
+// (_ref_matches in policies/required_actions.rego): owner and repository
+// compare without case, the path after them keeps its case, and a required
+// name with its own @ref never matches.
+func TestActionRefMatches(t *testing.T) {
+	for _, tc := range actionRefMatchCases {
+		if got := actionRefMatches(tc.reference, tc.required); got != tc.want {
+			t.Errorf("actionRefMatches(%q, %q) = %t, want %t", tc.reference, tc.required, got, tc.want)
+		}
+	}
+}
+
+var actionRefMatchCases = []struct {
+	reference, required string
+	want                bool
+}{
+	{"myorg/security-scan@v1", "myorg/security-scan", true},
+	{"MyOrg/Security-Scan@v1", "myorg/security-scan", true},
+	{"myorg/security-scan@v1", "MyOrg/Security-Scan", true},
+	{"MYORG/security-scan/sub@v1", "myorg/security-scan", true},
+	{"myorg/security-scan/Sub@v1", "myorg/security-scan/sub", false},
+	{"myorg/security-scan-fork@v1", "myorg/security-scan", false},
+	{"myorg/security-scan@v1", "myorg/security-scan@v2", false},
+	{"./tools/scan", "./Tools/scan", false},
+	{"", "myorg/security-scan", false},
+}

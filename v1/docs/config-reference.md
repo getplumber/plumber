@@ -74,6 +74,10 @@ Recognizer finds a capability by the patterns of its fields. It carries at least
 | `gitlab_include_template` | list of strings | Patterns of GitLab templates the pipeline includes. |
 | `gitlab_include_component` | list of strings | Patterns of GitLab components the pipeline includes. |
 | `gitlab_include_project` | list of strings | Patterns of GitLab projects the pipeline includes files from. |
+| `gitlab_keywords` | list of strings | Patterns of the keywords a GitLab job sets itself, such as secrets or id_tokens. A keyword inherited from default isn't read. |
+| `github_actions` | list of strings | Patterns of the actions and reusable workflows a GitHub job uses, without their @ref. |
+| `github_permissions` | list of strings | Patterns of a GitHub job's token permissions, written scope:level, such as id-token:write. |
+| `github_expressions` | list of strings | Patterns of the contexts a GitHub job's expressions read, such as secrets.VAULT_TOKEN. |
 
 ## `github`
 
@@ -147,6 +151,18 @@ Detects security jobs weakened by allow_failure, a rules override, or when: manu
 | `allow_failure_must_be_false` | control.Toggle | Sub-control toggle requiring allow_failure to be false on matched security jobs. |
 | `rules_must_not_be_redefined` | control.Toggle | Sub-control toggle requiring rules to not be redefined on matched security jobs. |
 | `when_must_not_be_manual` | control.Toggle | Sub-control toggle requiring when to not be set to manual on matched security jobs. |
+
+### `github.pipeline.jobs_must_run_on_authorized_runners`
+
+Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
+
+| Key | Type | Description |
+|---|---|---|
+| `applies_to.capabilities` | list of strings | The rule applies to the jobs that have one of these capabilities. The default is secrets_access. |
+| `applies_to.all_jobs` | bool | The rule applies to every job. It can't be set together with capabilities. |
+| `authorized_runners` | list of objects | The runners a job may ask for. A job passes when it matches one entry: every pattern of `labels`, and the runner `group` when it is set (GitHub only). |
+| `forbidden_labels` | list of strings | Patterns of labels no job may ask for, even when an authorized runner matches. |
+| `forbid_github_or_gitlab_hosted_runners` | bool | When true, flags a job that a runner operated by GitHub or GitLab.com could pick up. |
 
 ### `github.actions.must_be_pinned_by_commit_sha`
 
@@ -399,6 +415,18 @@ Detects security jobs weakened by allow_failure, a rules override, or when: manu
 | `allow_failure_must_be_false` | control.Toggle | Sub-control toggle requiring allow_failure to be false on matched security jobs. |
 | `rules_must_not_be_redefined` | control.Toggle | Sub-control toggle requiring rules to not be redefined on matched security jobs. |
 | `when_must_not_be_manual` | control.Toggle | Sub-control toggle requiring when to not be set to manual on matched security jobs. |
+
+### `gitlab.pipeline.jobs_must_run_on_authorized_runners`
+
+Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
+
+| Key | Type | Description |
+|---|---|---|
+| `applies_to.capabilities` | list of strings | The rule applies to the jobs that have one of these capabilities. The default is secrets_access. |
+| `applies_to.all_jobs` | bool | The rule applies to every job. It can't be set together with capabilities. |
+| `authorized_runners` | list of objects | The runners a job may ask for. A job passes when it matches one entry: every pattern of `labels`, and the runner `group` when it is set (GitHub only). |
+| `forbidden_labels` | list of strings | Patterns of labels no job may ask for, even when an authorized runner matches. |
+| `forbid_github_or_gitlab_hosted_runners` | bool | When true, flags a job that a runner operated by GitHub or GitLab.com could pick up. |
 
 ### `gitlab.pipeline.must_not_include_hardcoded_jobs`
 
