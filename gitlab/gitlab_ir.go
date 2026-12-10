@@ -3,7 +3,9 @@ package gitlab
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -56,6 +58,7 @@ func ToNormalizedPipeline(
 		}
 		pipeline.Jobs = append(pipeline.Jobs, job)
 	}
+	markInheritedRulesOverride(pipeline, origin)
 	pipeline.Branches = buildBranches(protection)
 	pipeline.MRApprovalRules, pipeline.MRApprovalRulesKnown = buildApprovalRules(protection)
 	pipeline.SettingsVariables, pipeline.SettingsVariablesKnown = buildSettingsVariables(variables)
@@ -75,6 +78,45 @@ func ToNormalizedPipeline(
 	}
 
 	return pipeline
+}
+
+// markInheritedRulesOverride marks a job as overridden on `rules` when the
+// rules it runs with are those of a template it extends, directly or not, and
+// the project redefined them there. An override is recorded on the name the
+// project wrote, here the template's, which no control about what runs reads;
+// without the mark, neutralising a component's scan through its template would
+// report nothing (ISSUE-410). The rules must be equal: a job with its own, or
+// with those of a nearer template, does not run with the project's.
+func markInheritedRulesOverride(pipeline *ir.NormalizedPipeline, origin *GitlabPipelineOriginData) {
+	overridden := map[string][]map[string]any{}
+	for _, template := range pipeline.HiddenJobs {
+		if len(template.Rules) > 0 && slices.Contains(template.OverriddenKeys, "rules") {
+			overridden[template.Name] = template.Rules
+		}
+	}
+	if len(overridden) == 0 {
+		return
+	}
+	for i := range pipeline.Jobs {
+		job := &pipeline.Jobs[i]
+		if slices.Contains(job.OverriddenKeys, "rules") {
+			continue
+		}
+		seen := map[string]bool{}
+		for queue := []string{job.Name}; len(queue) > 0; queue = queue[1:] {
+			name := queue[0]
+			if seen[name] || origin.JobMap[name] == nil {
+				continue
+			}
+			seen[name] = true
+			if rules, ok := overridden[name]; ok && reflect.DeepEqual(rules, job.Rules) {
+				job.Overridden = true
+				job.OverriddenKeys = append(job.OverriddenKeys, "rules")
+				break
+			}
+			queue = append(queue, origin.JobMap[name].Extends...)
+		}
+	}
 }
 
 // buildApprovalRules projects the collected merge-request approval rules

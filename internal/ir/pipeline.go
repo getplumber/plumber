@@ -471,7 +471,8 @@ type Job struct {
 	Functions []Function `json:"functions,omitempty"`
 	// Overridden is true when the job inherits from an upstream
 	// component or template but the project locally redefined some of
-	// its keys. Lets policies distinguish "user-authored override" from
+	// its keys, on the job itself or, for `rules`, on a hidden template
+	// it extends. Lets policies distinguish "user-authored override" from
 	// "vanilla upstream definition" — the rules-redefinition guard in
 	// security_jobs_weakened depends on this signal.
 	Overridden bool `json:"overridden,omitempty"`

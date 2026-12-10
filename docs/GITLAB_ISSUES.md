@@ -18,6 +18,10 @@ because it is about what the file's author wrote and an override written in a
 template reaches the real job through `extends`. It reports the template only
 when a job that runs ends up with the override.
 
+Redefining the `rules` of a component's hidden template counts as redefining
+those of every job that inherits them: ISSUE-410 (a security job weakened)
+reports the job that runs.
+
 ## Table of contents
 
 ### Pipeline composition — `4xx`

@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"io"
+	"slices"
 	"sort"
 	"testing"
 
@@ -44,5 +45,56 @@ func TestJobTotals_SkipHiddenJobs(t *testing.T) {
 	})
 	if total != 3 || hardcoded != 2 {
 		t.Fatalf("total %d, hardcoded %d, want 3 and 2", total, hardcoded)
+	}
+}
+
+// A project neutralises a scan by redefining the rules of the component's
+// template, not of the job: the job that runs inherits them, so it is the one
+// marked. A sibling with its own rules, a job that only looks the same, and a
+// template overridden on another key stay unmarked.
+func TestToNormalizedPipeline_JobInheritingOverriddenRulesIsMarked(t *testing.T) {
+	never := []interface{}{map[interface{}]interface{}{"when": "never"}}
+	always := []interface{}{map[interface{}]interface{}{"when": "always"}}
+	job := func(rules []interface{}) map[interface{}]interface{} {
+		return map[interface{}]interface{}{"script": []interface{}{"scan"}, "rules": rules}
+	}
+	component := []GitlabPipelineJobData{
+		{Name: ".base", IsOverridden: true},
+		{Name: ".middle", Extends: []string{".base"}},
+		{Name: "x-sast", Extends: []string{".middle"}},
+		{Name: "own-rules-sast", Extends: []string{".base"}},
+		{Name: "vanilla-sast"},
+		{Name: ".image-only", IsOverridden: true},
+		{Name: "image-sast", Extends: []string{".image-only"}},
+		{Name: ".loop", Extends: []string{"loop-sast"}},
+		{Name: "loop-sast", Extends: []string{".loop"}},
+	}
+	origin := &GitlabPipelineOriginData{
+		JobMap: map[string]*GitlabPipelineJobData{},
+		JobHardcodedContent: map[string]interface{}{
+			".base":       map[interface{}]interface{}{"rules": never},
+			".image-only": map[interface{}]interface{}{"image": "alpine"},
+		},
+		MergedConf: &GitlabCIConf{GitlabJobs: map[string]interface{}{
+			".base": job(never), ".middle": job(never), "x-sast": job(never),
+			"own-rules-sast": job(always), "vanilla-sast": job(never),
+			".image-only": job(never), "image-sast": job(never),
+			".loop": job(never), "loop-sast": job(never),
+		}},
+		Origins: []GitlabPipelineOriginDataFull{{
+			GitlabPipelineOriginDataProjectSpecific: GitlabPipelineOriginDataProjectSpecific{Jobs: component},
+		}},
+	}
+	for i := range component {
+		origin.JobMap[component[i].Name] = &component[i]
+	}
+	var marked []string
+	for _, j := range ToNormalizedPipeline("g/p", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil, nil).Jobs {
+		if j.Overridden && slices.Contains(j.OverriddenKeys, "rules") {
+			marked = append(marked, j.Name)
+		}
+	}
+	if !slices.Equal(marked, []string{"x-sast"}) {
+		t.Errorf("jobs marked as inheriting overridden rules: %v, want x-sast alone", marked)
 	}
 }
