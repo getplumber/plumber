@@ -42,7 +42,7 @@ func NewCmd(log zerolog.Logger) *cobra.Command {
 	c := &analyzeCommand{log: log}
 
 	analyzeCmd := &cobra.Command{
-		Use:   "analyze TARGET",
+		Use:   "analyze <target>",
 		Short: "Analyze the CI/CD configuration of a repository",
 		Long: `Analyze reads TARGET at a branch through the provider's API and checks its
 CI/CD configuration: the GitHub Actions workflows of a GitHub repository,

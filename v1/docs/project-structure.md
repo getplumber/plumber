@@ -139,7 +139,6 @@ v1/
     output/                  one package per format
       json/ csv/ sarif/ ocsf/ glsast/ pbom/ text/
     publish/                 score push, platform push, MR comment, badge
-    tools/gendocs/           builds the docs bundle (see Documentation)
   docs/
     user/                    the user guides, published on getplumber.io
   test/                      the black-box suite, unchanged
@@ -444,19 +443,27 @@ Sources in this repository:
   in the guides import step, that the site turns into its provider tabs.
 - Contributor docs, like this file, stay in `v1/docs/`.
 
-Generated references, in JSON:
+References, in the docs bundle:
 
 | File | Built from | Replaces on the site |
 |---|---|---|
-| `commands.json` | the cobra tree: commands, flags, defaults, deprecations, exit codes | the flag tables of `reference/index.mdx` |
-| `config.json` | the Go types of `pkg/config`, with the descriptions of `docs/config-reference.md` | the field tables of `controls-configuration.mdx` |
+| `commands.json`, `commands.md` | the cobra tree: commands, arguments, flags, defaults, deprecations | the flag tables of `reference/index.mdx` |
+| `config-reference.md` | a copy of `docs/config-reference.md` | the field tables of `controls-configuration.mdx` |
 | `issues.json` | the catalog: codes, titles, descriptions, severity, remediation, examples | `issues.ts` for the `all` and `cli` scopes; platform-only issues stay on the site |
 | `controls.json` | the catalog: control keys, ids, providers, issues raised | `controlIds.ts` |
 
-`internal/tools/gendocs` builds the bundle, like kubectl's `cmd/gendocs`, so the shipped binary
-doesn't carry it. `make -C v1 docs` writes it to `v1/docs/dist/` (not committed). A test fails when
-a command, a flag or a configuration key has no description, and a golden of `commands.json` shows every
-change of the CLI surface in review.
+The repository has no generator of its own. The hidden `--usage-spec` flag prints the cobra tree as a
+[usage](https://usage.jdx.dev) spec, through usage's cobra integration, and the `usage` tool turns
+the spec into Markdown and JSON. `make -C v1 docs` writes the bundle to `v1/docs/dist/` (not
+committed). A unit test fails when a command or a flag has no description, and the golden of
+`TestRoot/usage-spec` shows every change of the CLI surface in review. Nothing checks that
+`config-reference.md` has every configuration key, so a review does. An argument is written
+`<target>` in a command's `Use`, because usage reads no other form. The exit codes are in the
+command's help.
+
+The integration is pinned to the last commit that works with the pflag version of `main`. It moves
+to a newer one after `main` does, since rule 2 of [AGENTS.md](../AGENTS.md) allows no version change
+here.
 
 Each CLI release attaches the bundle, `plumber-docs-<version>.tar.gz`: the guides, the JSON files
 and a `manifest.json` with the version and the file list. The site pins a CLI version, fetches its
@@ -514,8 +521,8 @@ Each step is one issue and one PR against `release/v1`. The issues live on the
 - keeps `make -C v1 test-integration` green, and the e2e target of each provider it touches;
 - applies the decisions of [feature-inventory.md](feature-inventory.md) for the commands it
   rewrites, and explains each golden change in its PR;
-- adds the commands it rewrites to `commands.json`, and notes in its PR the guide pages that
-  change, for the guides import (step 14);
+- describes the commands and flags it rewrites, which the command reference takes from the binary,
+  and notes in its PR the guide pages that change, for the guides import (step 14);
 - reads the old code on `release/v1` as it is after the last sync from `main`. A sync that changes
   a behavior turns its rows red for both binaries until the new code follows.
 
@@ -543,11 +550,12 @@ The steps:
 3. Config model: the Go types of `pkg/config` for the current keys of `.plumber.yaml`, with the
    inventory's decisions and the `analyze:` section (see [Configuration](#configuration)), the
    built-in default. No command reads it yet.
-4. Docs generator: `internal/tools/gendocs`, `make -C v1 docs`, `config.json` and
-   `commands.json` for the commands rewritten so far, with its golden. The guides wait for step 14.
+4. Docs: `make -C v1 docs` writes the command reference with [usage](https://usage.jdx.dev), for
+   the commands rewritten so far, and copies the configuration reference. `v1.yml` uploads both as
+   an artifact. The guides wait for step 14.
 5. `completion`, `catalog`, `capabilities`: commands with no input but the embedded catalog.
    `pkg/catalog` gets the registry and the metadata of each control, without their checks, and
-   `gendocs` adds `issues.json` and `controls.json`. The platform moves from `control` and
+   `make -C v1 docs` adds `issues.json` and `controls.json`. The platform moves from `control` and
    `capability` to `pkg/catalog`.
 6. `explain`: reads the catalog and the attack paths.
 7. `config`: viper loading in `pkg/config` (the two stages, `extends`, migrate) and the
@@ -587,7 +595,7 @@ The steps:
 13. Outputs: one PR per format (json, csv, sarif, ocsf, glsast, pbom), each with its offline rows.
     The JSON report gets a schema version key and the three scores, and loses the v0.2.x blocks.
 14. Guides import: the 8 site pages copied to `v1/docs/user/` as Markdown, brought up to date with
-    the new CLI from the notes the earlier PRs left, and added to the bundle by `gendocs`. The site
+    the new CLI from the notes the earlier PRs left, and added to the bundle. The site
     keeps its copy until the site switch.
 15. Switch: the release build and the integrations (`action.yml`, `templates/plumber.yml`,
     `Dockerfile`) use `v1/cmd/plumber`, releases attach the docs bundle, the suite drops the old
@@ -614,6 +622,11 @@ The steps:
     already covers it, to a new control, or to the reason it is left out. zizmor reads GitHub
     Actions only, and poutine also reads GitLab CI. The missing controls then come one family per
     PR, each with its Rego tests and its e2e fixture. Plumber keeps its own ISSUE codes and report.
+19. Docs data for the site: the docs of step 4 are adapted to the design of
+    [plumber#595](https://github.com/getplumber/plumber/issues/595), where the CLI generates the
+    facts and the site owns the layout. The step first settles where #595 and this document
+    disagree: whether the guides live here or on the site, and whether the release PR commits the
+    data to the site or the site downloads it when it builds.
 
 Every PR of steps 11 to 13 runs the corpus target of its provider and lists each new expected
 difference in its description.
@@ -621,4 +634,4 @@ difference in its description.
 Steps 11 and 12 can run in either order, and 13 can start as soon as one provider is done. The new
 layout is done when step 15 merges with no regression caught by the suite or the corpus, and the
 docs move is done with step 16. Step 17 depends on no other step and can run at any time. Step 18
-comes last: it needs both providers (steps 11 and 12) and the switch.
+needs both providers (steps 11 and 12) and the switch. Step 19 comes last.

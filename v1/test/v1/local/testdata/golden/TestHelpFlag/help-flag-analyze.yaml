@@ -11,7 +11,7 @@ stdout: |
   GITLAB_TOKEN for gitlab.com.
 
   Usage:
-    plumber analyze TARGET [flags]
+    plumber analyze <target> [flags]
 
   Flags:
         --branch string      Branch to analyze (defaults to the repository's default branch)

@@ -1,0 +1,29 @@
+command: plumber --usage-spec
+exit: 0
+stdout: |
+  name plumber
+  bin plumber
+  about "CI/CD security scanner for GitHub Actions and GitLab CI"
+  long_about "Plumber scans the CI/CD configuration of a GitHub or GitLab repository for risky\npatterns and security gaps: GitHub Actions workflows, GitLab CI pipelines with their\nincludes, and the repository settings. It reports the findings and a score."
+  flag --usage-spec help="Print the usage spec of the commands" hide=#true
+  cmd analyze help="Analyze the CI/CD configuration of a repository" {
+      long_help "Analyze reads TARGET at a branch through the provider's API and checks its\nCI/CD configuration: the GitHub Actions workflows of a GitHub repository,\nthe .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as\ngithub.com/owner/repo or gitlab.com/group/project. It writes the findings as\nJSON, and exits 1 when there are any and 2 when the analysis fails.\n\nThe token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from\nGITLAB_TOKEN for gitlab.com."
+      flag --branch help="Branch to analyze (defaults to the repository's default branch)" {
+          arg <BRANCH>
+      }
+      flag --controls help="Run only the listed controls (comma-separated)" {
+          arg <CONTROLS>
+      }
+      flag "-o --output" help="Write the JSON report to this file instead of stdout" {
+          arg <OUTPUT>
+      }
+      arg <target>
+  }
+  cmd help help="Help about any command" {
+      long_help "Help provides help for any command in the application.\nSimply type plumber help [path to command] for full details."
+  }
+  cmd version help="Display the plumber version" {
+      flag --json help="Display as JSON"
+      flag --short help="Display only the version number"
+  }
+stderr: ""

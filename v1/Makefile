@@ -1,4 +1,4 @@
-.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
+.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego docs
 
 # Run from the repository root with `make -C v1 <target>`.
 
@@ -61,6 +61,21 @@ REGO_COVERAGE := 100
 test-rego:
 	opa test $(POLICIES)
 	opa test --coverage --threshold $(REGO_COVERAGE) $(POLICIES) > /dev/null
+
+# The docs bundle: the command reference, written by usage
+# (https://usage.jdx.dev) from the spec `plumber --usage-spec` prints, and the
+# configuration reference. It runs the usage on PATH: install it with
+# `brew install usage` or `mise use -g usage`. CI pins its version.
+DIST := docs/dist
+
+docs:
+	rm -rf $(DIST)
+	mkdir -p $(DIST)
+	go run ./cmd/plumber --usage-spec > $(DIST)/plumber.usage.kdl
+	usage lint --warnings-as-errors $(DIST)/plumber.usage.kdl
+	usage generate json --file $(DIST)/plumber.usage.kdl > $(DIST)/commands.json
+	usage generate markdown --file $(DIST)/plumber.usage.kdl --html-encode --out-file $(DIST)/commands.md
+	cp docs/config-reference.md $(DIST)/
 
 # golangci-lint v2.15.0 with v1's config. CI runs the same version and arguments
 # through golangci-lint-action (.github/workflows/v1.yml); keep them in sync.

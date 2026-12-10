@@ -11,6 +11,7 @@ require (
 	github.com/gobwas/glob v1.0.0
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/go-version v1.9.0
+	github.com/jdx/usage/integrations/cobra v0.0.0-20261029203025-48f0d5e12060
 	github.com/machinebox/graphql v0.2.2
 	github.com/muesli/termenv v0.16.0
 	github.com/open-policy-agent/opa v1.21.2

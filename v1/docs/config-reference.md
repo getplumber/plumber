@@ -1,7 +1,7 @@
 # Configuration reference
 
 The keys of `.plumber.yaml`, as the Go types of `pkg/config` read them. Change this page in the PR that
-adds, removes or changes a key. `config.json` of the docs bundle takes its descriptions from here
+adds, removes or changes a key. The docs bundle ships it as it is
 ([project-structure.md](project-structure.md#documentation)).
 
 Every key is snake_case. A file is read on top of the built-in default, so a key it leaves out keeps
