@@ -18,8 +18,11 @@
 # template reaches the real job without ever appearing in that job's own
 # `variables:` block. It counts only when a job that runs ends up with it:
 # GitLab resolves `extends`, `!reference` and anchors into the job's merged
-# variables, so the template's value found there is the proof, whatever the
-# way it came. A template nothing uses overrides nothing.
+# variables, so the template's value found there, in a job that does not
+# declare the variable itself, is the proof, whatever the way it came. A
+# template nothing uses overrides nothing. Of two templates writing the same
+# value, both are reported when a job inherits one: the rule prefers naming
+# one place too many to missing the place the value came from.
 package job_variable_override
 
 import rego.v1
@@ -72,6 +75,7 @@ _job_overrides contains [template, var_name] if {
 	some var_name in _protected_variables
 	some job in input.pipeline.jobs
 	job.variables[var_name] == template.localVariables[var_name]
+	not job.localVariables[var_name]
 }
 
 _protected_variables := vars if {

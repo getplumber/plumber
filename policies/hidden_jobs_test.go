@@ -42,6 +42,8 @@ lint:
   rules:
     - if: $CI_COMMIT_TAG
 build:
+  variables:
+    PROD_TOKEN: never-used
   script: ["echo build"]
 `
 
@@ -123,13 +125,14 @@ func TestHiddenJobs_AreNotJobs(t *testing.T) {
 // an override declared in a template reaches the real job through `extends`,
 // so it is still reported, where it was written. Losing it would turn the
 // control green. `.unused` sets the same variable and reaches no job: GitLab
-// never applies it, so it is not an override.
+// never applies it, so it is not an override, even though `build` declares the
+// very same value itself (and is reported for it, under its own name).
 func TestHiddenJobs_VariableOverrideInATemplateIsStillReported(t *testing.T) {
-	if got := hiddenJobsFindings(t)["ISSUE-205"]; !stringSlicesEqual(got, []string{".lint:test"}) {
-		t.Fatalf("ISSUE-205 jobs %v, want the template that declares the override", got)
+	if got := hiddenJobsFindings(t)["ISSUE-205"]; !stringSlicesEqual(got, []string{".lint:test", "build"}) {
+		t.Fatalf("ISSUE-205 jobs %v, want the template a job inherits from and the job that declares its own", got)
 	}
 	for _, f := range evaluateHiddenJobs(t) {
-		if f.Code == "ISSUE-205" && (f.File != ".gitlab-ci.yml" || f.Line != 4) {
+		if f.Code == "ISSUE-205" && f.Job == ".lint:test" && (f.File != ".gitlab-ci.yml" || f.Line != 4) {
 			t.Errorf("ISSUE-205 points at %s:%d, want the template's own line .gitlab-ci.yml:4", f.File, f.Line)
 		}
 	}
