@@ -21,10 +21,10 @@ jobs:
       matrix:
         # Exact patch versions: floating specs (stable/oldstable) resolve
         # to a different toolchain over time without any workflow change.
-        # Floor is 1.26.0, the module's minimum (go.mod `go` directive, raised
-        # to 1.26 by golang.org/x/crypto v0.56.0 which clears the x/crypto/ssh
-        # advisories); 1.26.11 matches the pinned toolchain.
-        go-version: ['1.26.11', '1.26.0']
+        # Floor is 1.27.0, the module's minimum (go.mod `go` directive, raised
+        # to 1.27 because sigstore-go 1.4, go-tuf 2.5 and go-gh 2.17.1 require
+        # it); 1.27.5 matches the pinned toolchain.
+        go-version: ['1.27.5', '1.27.0']
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -47,7 +47,7 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
 
       # Build from what git actually tracks. Every other job builds the
       # working tree, which can contain generated or git-ignored files that
@@ -72,7 +72,7 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
 
       # TestCorpus is left out here and run by the Corpus job below, in
       # parallel with this one. The corpus replays 210 captured repositories
@@ -104,7 +104,7 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
 
       # The precision gate of the control package (see corpus_test.go):
       # every known path of an incident found at its tier, no clean case
@@ -123,7 +123,7 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
 
       # golangci-lint-action downloads the pinned release binary, verifies
       # its checksum, and caches the linter's analysis results between runs
@@ -132,7 +132,7 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9.3.0
         with:
-          version: v2.10.1
+          version: v2.15.0
 
       # Whole-program dead code check. The `unused` linter can't flag
       # unreachable exported functions or code kept alive only by its own
@@ -162,7 +162,7 @@ jobs:
       # tool's own failure and pass the step with the safety net switched off.
       - name: deadcode
         run: |
-          raw=$(go run golang.org/x/tools/cmd/deadcode@09747cdf594a7924dcecb506312be3bd6e437962 ./...) # v0.30.0
+          raw=$(go run golang.org/x/tools/cmd/deadcode@611c7a41af35fc968bbb59e3b70933d90a04624c ./...) # v0.53.0
           out=$(printf '%s\n' "$raw" | grep -v '^finding/identity/' | grep -v '^internal/testsupport/' | grep -v 'unreachable func: ControlsCatalog' | grep -v 'unreachable func: ConfigSchemas' || true)
           if [ -n "$out" ]; then echo "$out"; echo "dead code detected"; exit 1; fi
 
@@ -176,7 +176,7 @@ jobs:
 
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version: '1.26.11'
+          go-version: '1.27.5'
 
       - name: Install and run govulncheck
         # setup-go pins GOTOOLCHAIN=local, which makes `go` ignore the
@@ -185,7 +185,7 @@ jobs:
         # fixed in that release are picked up.
         env:
           GOTOOLCHAIN: auto
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 
   grype:
     name: Container Scan
