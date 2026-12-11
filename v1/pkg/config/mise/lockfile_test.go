@@ -11,5 +11,4 @@ func TestLockfile(t *testing.T) {
 	assert.JSONEq(t, `{"enabled": false, "require_checksums": false}`, jsonOf(t, Lockfile{}))
 	assert.JSONEq(t, `{"enabled": false, "require_checksums": false, "trusted_provenance": []}`, jsonOf(t, Lockfile{TrustedProvenance: &[]string{}}))
 	assert.JSONEq(t, `{"enabled": true, "require_checksums": true}`, jsonOf(t, defaultLockfile()))
-	assert.Equal(t, "lockfile", lockfile().Name)
 }

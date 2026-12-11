@@ -11,5 +11,4 @@ func TestSources(t *testing.T) {
 	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Sources{}))
 	assert.JSONEq(t, `{"enabled": false, "trusted_registries": []}`, jsonOf(t, Sources{TrustedRegistries: &[]string{}}))
 	assert.Equal(t, Sources{}, defaultSources())
-	assert.Equal(t, "sources", sources().Name)
 }

@@ -31,11 +31,9 @@ func NewCatalog(cliVersion string) Catalog {
 	c.add(providerGitHub, github.Controls()...)
 	c.add(providerMise, mise.Control())
 	for _, topic := range c.Controls {
-		for _, check := range topic.Checks {
-			slices.Sort(check.Providers)
-			for i := range check.Issues {
-				check.Issues[i].DocURL = docsURL + check.Issues[i].Code
-			}
+		for i, issue := range topic.Issues {
+			slices.Sort(issue.Providers)
+			topic.Issues[i].DocURL = docsURL + issue.Code
 		}
 	}
 	return c
@@ -49,13 +47,13 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 			c.Controls = append(c.Controls, control.Control{Name: topic.Name, Description: topic.Description})
 		}
 		merged := &c.Controls[t]
-		for _, check := range topic.Checks {
-			i := slices.IndexFunc(merged.Checks, func(known control.Check) bool { return known.Name == check.Name })
+		for _, issue := range topic.Issues {
+			i := slices.IndexFunc(merged.Issues, func(known control.Issue) bool { return known.Code == issue.Code })
 			if i < 0 {
-				i = len(merged.Checks)
-				merged.Checks = append(merged.Checks, check)
+				i = len(merged.Issues)
+				merged.Issues = append(merged.Issues, issue)
 			}
-			merged.Checks[i].Providers = append(merged.Checks[i].Providers, provider)
+			merged.Issues[i].Providers = append(merged.Issues[i].Providers, provider)
 		}
 	}
 }
@@ -63,10 +61,8 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 var issuesByCode = sync.OnceValue(func() map[string]control.Issue {
 	issues := map[string]control.Issue{}
 	for _, topic := range NewCatalog("").Controls {
-		for _, check := range topic.Checks {
-			for _, issue := range check.Issues {
-				issues[issue.Code] = issue
-			}
+		for _, issue := range topic.Issues {
+			issues[issue.Code] = issue
 		}
 	}
 	return issues

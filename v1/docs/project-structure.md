@@ -24,8 +24,8 @@ Packages marked with a step number don't exist yet.
 v1/
   cmd/plumber/main.go        build info, run the root command, exit code
   pkg/                       the API the platform imports (see Public API)
-    config/                  the .plumber.yaml types, their defaults and the catalog of checks and ISSUE codes
-      control/               what both providers share: the enabled toggle, the catalog's types, common checks
+    config/                  the .plumber.yaml types, their defaults and the catalog of ISSUE codes
+      control/               what both providers share: the enabled toggle, the catalog's types, common issues
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place checks, on both providers, one file per check
     identity/                finding identity (11)
@@ -97,7 +97,7 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
   [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file. `config generate` will
   build its file from it. [ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md) says what it leaves out.
-- Each check has its settings, default, id, texts and ISSUE codes in one file
+- Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 
 Loading has two stages:

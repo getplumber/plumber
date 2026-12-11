@@ -2,6 +2,7 @@ package mise
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,9 +61,9 @@ func TestControl(t *testing.T) {
 	t.Parallel()
 	got := Control()
 	assert.Equal(t, "mise", got.Name)
-	var names []string
-	for _, check := range got.Checks {
-		names = append(names, check.Name)
+	var settings []string
+	for _, issue := range got.Issues {
+		settings = append(settings, issue.Setting)
 	}
-	assert.Equal(t, []string{"lockfile", "versions", "sources", "tasks", "presence"}, names)
+	assert.Equal(t, []string{"lockfile", "versions", "sources", "tasks", "required"}, slices.Compact(settings))
 }

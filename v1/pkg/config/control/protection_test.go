@@ -8,11 +8,11 @@ import (
 
 func TestProtection(t *testing.T) {
 	t.Parallel()
-	got := Protection(Check{Name: "extra"})
+	got := Protection(Issue{Code: "extra"})
 	assert.Equal(t, "protection", got.Name)
-	var names []string
-	for _, check := range got.Checks {
-		names = append(names, check.Name)
+	var codes []string
+	for _, issue := range got.Issues {
+		codes = append(codes, issue.Code)
 	}
-	assert.Equal(t, []string{"branches", "tags", "extra"}, names)
+	assert.Equal(t, []string{"ISSUE-501", "ISSUE-505", "ISSUE-510", "extra"}, codes)
 }

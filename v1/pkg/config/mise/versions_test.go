@@ -12,5 +12,4 @@ func TestVersions(t *testing.T) {
 	got := defaultVersions()
 	assert.True(t, got.Enabled)
 	assert.Contains(t, got.ForbiddenVersions, "latest")
-	assert.Equal(t, "versions", versions().Name)
 }

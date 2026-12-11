@@ -269,12 +269,10 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 	require.NoError(t, err)
 	codes := map[string][]string{}
 	for _, topic := range config.NewCatalog("").Controls {
-		for _, check := range topic.Checks {
-			for _, provider := range check.Providers {
-				name := path.Join("policies", provider, topic.Name, check.Name, "policy.rego")
-				for _, issue := range check.Issues {
-					codes[name] = append(codes[name], issue.Code)
-				}
+		for _, issue := range topic.Issues {
+			for _, provider := range issue.Providers {
+				name := path.Join("policies", provider, topic.Name, issue.Setting, "policy.rego")
+				codes[name] = append(codes[name], issue.Code)
 			}
 		}
 	}
@@ -282,7 +280,7 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 	raised, described := map[string]bool{}, map[string]bool{}
 	for name, module := range c.Modules {
 		if path.Base(name) == "policy.rego" {
-			assert.Contains(t, codes, name, "a policy of a check the catalog doesn't have")
+			assert.Contains(t, codes, name, "a policy whose setting has no issue in the catalog")
 		}
 		for _, code := range codes[name] {
 			described[code] = true

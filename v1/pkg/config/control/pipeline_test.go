@@ -8,11 +8,11 @@ import (
 
 func TestPipeline(t *testing.T) {
 	t.Parallel()
-	got := Pipeline(Check{Name: "extra"})
+	got := Pipeline(Issue{Code: "extra"})
 	assert.Equal(t, "pipeline", got.Name)
-	var names []string
-	for _, check := range got.Checks {
-		names = append(names, check.Name)
+	var codes []string
+	for _, issue := range got.Issues {
+		codes = append(codes, issue.Code)
 	}
-	assert.Equal(t, []string{"colliding_refs", "debug_trace", "unverified_scripts", "docker_in_docker", "weakened_security_jobs", "authorized_runners", "extra"}, names)
+	assert.Equal(t, []string{"ISSUE-402", "ISSUE-203", "ISSUE-411", "ISSUE-412", "ISSUE-413", "ISSUE-410", "ISSUE-511", "ISSUE-512", "extra"}, codes)
 }
