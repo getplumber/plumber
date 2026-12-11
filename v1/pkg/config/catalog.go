@@ -27,15 +27,9 @@ type Catalog struct {
 
 func NewCatalog(cliVersion string) Catalog {
 	c := Catalog{Version: catalogVersion, CLIVersion: cliVersion}
-	c.add(providerGitLab, gitlab.Controls()...)
 	c.add(providerGitHub, github.Controls()...)
+	c.add(providerGitLab, gitlab.Controls()...)
 	c.add(providerMise, mise.Control())
-	for _, topic := range c.Controls {
-		for i, issue := range topic.Issues {
-			slices.Sort(issue.Providers)
-			topic.Issues[i].DocURL = docsURL + issue.Code
-		}
-	}
 	return c
 }
 
@@ -51,6 +45,7 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 			i := slices.IndexFunc(merged.Issues, func(known control.Issue) bool { return known.Code == issue.Code })
 			if i < 0 {
 				i = len(merged.Issues)
+				issue.DocURL = docsURL + issue.Code
 				merged.Issues = append(merged.Issues, issue)
 			}
 			merged.Issues[i].Providers = append(merged.Issues[i].Providers, provider)

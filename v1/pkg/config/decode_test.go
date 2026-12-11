@@ -10,6 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func readSettings(t *testing.T, src string) map[string]any {
+	t.Helper()
+	v := viper.New()
+	v.SetConfigType("yaml")
+	require.NoError(t, v.ReadConfig(strings.NewReader(src)))
+	return v.AllSettings()
+}
+
 func TestDecode(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -101,11 +109,8 @@ func TestDecode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			v := viper.New()
-			v.SetConfigType("yaml")
-			require.NoError(t, v.ReadConfig(strings.NewReader(tt.yaml)))
 			got := Default()
-			err := Decode(v.AllSettings(), got)
+			err := Decode(readSettings(t, tt.yaml), got)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return

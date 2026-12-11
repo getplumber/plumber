@@ -54,8 +54,8 @@ func TestNewCatalog(t *testing.T) {
 		names = append(names, c.Name)
 	}
 	assert.Equal(t, []string{
-		"container", "protection", "pipeline", "merge_request", "project", "variables", "includes",
-		"components", "functions", "actions", "secrets", "workflow", "mise",
+		"container", "protection", "pipeline", "actions", "secrets", "workflow", "merge_request",
+		"project", "variables", "includes", "components", "functions", "mise",
 	}, names, "a control is identified by its name")
 	issue := got.Controls[0].Issues[0]
 	assert.Equal(t, "ISSUE-102", issue.Code)
@@ -144,13 +144,10 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 	for _, issue := range catalogIssues() {
 		for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation, -1) {
 			path := strings.Split(key, ".")
-			if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) || hasKey(root, path) {
+			if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) {
 				continue
 			}
-			assert.Contains(t, issue.Remediation, "in the github or gitlab section", "%s: .plumber.yaml has no %s", issue.Code, key)
-			for _, provider := range issue.Providers {
-				assert.True(t, hasKey(root, append([]string{provider}, path...)), "%s: .plumber.yaml has no %s.%s", issue.Code, provider, key)
-			}
+			assert.True(t, hasKey(root, path), "%s: .plumber.yaml has no %s", issue.Code, key)
 		}
 	}
 }
