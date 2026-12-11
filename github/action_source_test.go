@@ -1095,6 +1095,8 @@ func TestScanActionSource_GuardsProveTheSkip(t *testing.T) {
 		{"-x keeps the path", []string{"[ -x $RUNNER_TEMP/bin/helm ] || " + getA}, "$RUNNER_TEMP/bin/helm", nil, false},
 		{"if ! -x keeps the path", []string{"if [ ! -x $RUNNER_TEMP/bin/helm ]; then", getA, "fi"}, "$RUNNER_TEMP/bin/helm", nil, false},
 		{"-x drops the double quotes", []string{`[ -x "$HOME/.cargo/bin/rustup" ] || ` + getA}, "$HOME/.cargo/bin/rustup", nil, false},
+		{"-x keeps an unquoted tilde", []string{"[ -x ~/.cargo/bin/rustup ] || " + getA}, "~/.cargo/bin/rustup", nil, false},
+		{"-x keeps the quotes around a tilde", []string{`[ -x "~/.cargo/bin/rustup" ] || ` + getA}, `"~/.cargo/bin/rustup"`, nil, false},
 		{"-x on a bare name is a file of the working directory", []string{"[ -x helm ] || " + getA}, "./helm", nil, false},
 		{"command -v keeps a path too", []string{"command -v ./bin/helm || " + getA}, "./bin/helm", nil, false},
 	}

@@ -64,7 +64,7 @@ var ubuntuToolPaths = map[string]bool{
 
 // homeSpellings rewrites the ways a script names the hosted Ubuntu
 // runner's home directory to the one ubuntuToolPaths uses.
-var homeSpellings = strings.NewReplacer("${HOME}/", "$HOME/", "/home/runner/", "$HOME/")
+var homeSpellings = strings.NewReplacer("~/", "$HOME/", "${HOME}/", "$HOME/", "/home/runner/", "$HOME/")
 
 // latestImage is the image each family's "-latest" label runs today:
 // ubuntu-latest moves to a newer image when GitHub says so, and this
