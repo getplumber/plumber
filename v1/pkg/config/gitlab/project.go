@@ -3,11 +3,13 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Project struct {
-	MembersMustRespectQuota      *MembersMustRespectQuota      `json:"members_must_respect_quota,omitzero"`
-	MustHaveSecurityPolicySource *MustHaveSecurityPolicySource `json:"must_have_security_policy_source,omitzero"`
+	control.Toggle
+
+	MemberQuota          MemberQuota          `json:"member_quota"`
+	SecurityPolicySource SecurityPolicySource `json:"security_policy_source"`
 }
 
-type MembersMustRespectQuota struct {
+type MemberQuota struct {
 	control.Toggle
 
 	OwnerMin *int `json:"owner_min,omitzero"`
@@ -27,7 +29,7 @@ type MembersMustRespectQuota struct {
 	TotalMax *int `json:"total_max,omitzero"`
 }
 
-type MustHaveSecurityPolicySource struct {
+type SecurityPolicySource struct {
 	control.Toggle
 
 	ExpectedProjectID *int `json:"expected_project_id,omitzero"`
@@ -37,7 +39,6 @@ type MustHaveSecurityPolicySource struct {
 
 func defaultProject() Project {
 	return Project{
-		MembersMustRespectQuota:      &MembersMustRespectQuota{},
-		MustHaveSecurityPolicySource: &MustHaveSecurityPolicySource{},
+		Enabled: true,
 	}
 }

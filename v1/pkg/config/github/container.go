@@ -3,10 +3,12 @@ package github
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Container struct {
-	ImageMustNotUseForbiddenTags *ImageMustNotUseForbiddenTags `json:"image_must_not_use_forbidden_tags,omitzero"`
+	control.Toggle
+
+	ForbiddenTags ForbiddenTags `json:"forbidden_tags"`
 }
 
-type ImageMustNotUseForbiddenTags struct {
+type ForbiddenTags struct {
 	control.Toggle
 
 	Tags []string `json:"tags,omitzero"`
@@ -18,7 +20,8 @@ type ImageMustNotUseForbiddenTags struct {
 
 func defaultContainer() Container {
 	return Container{
-		ImageMustNotUseForbiddenTags: &ImageMustNotUseForbiddenTags{
+		Enabled: true,
+		ForbiddenTags: ForbiddenTags{
 			Enabled: true,
 			Tags: []string{
 				"latest",

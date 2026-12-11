@@ -9,33 +9,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 func TestGithub(t *testing.T) {
 	t.Parallel()
-	type want struct {
-		json string
-	}
-	tests := []struct {
-		name    string
-		section Github
-		want    want
-	}{
-		{name: "no control", want: want{json: `{}`}},
-		{
-			name:    "one control",
-			section: Github{Actions: Actions{MustNotBeArchived: &MustNotBeArchived{}}},
-			want:    want{json: `{"actions": {"must_not_be_archived": {"enabled": false}}}`},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := json.Marshal(tt.section)
-			require.NoError(t, err)
-			assert.JSONEq(t, tt.want.json, string(got))
-		})
-	}
+	data, err := json.Marshal(Github{})
+	require.NoError(t, err)
+	var got map[string]control.Toggle
+	require.NoError(t, json.Unmarshal(data, &got))
+	assert.Equal(t, map[string]control.Toggle{"container": {}, "protection": {}, "pipeline": {}, "actions": {}, "secrets": {}, "workflow": {}}, got, "the zero section lists every topic, turned off")
 }
 
 func jsonKeys(t *testing.T, v any) []string {
@@ -49,14 +33,22 @@ func jsonKeys(t *testing.T, v any) []string {
 
 func TestDefault(t *testing.T) {
 	t.Parallel()
+	off := []string{
+		"Pipeline.AuthorizedRunners",
+		"Workflow.RequiredActions",
+	}
 	got := Default()
+	var gotOff []string
 	topics := reflect.ValueOf(got).Elem()
-	for i := range topics.NumField() {
-		topic := topics.Field(i)
-		for j := range topic.NumField() {
-			assert.False(t, topic.Field(j).IsNil(), "%s.%s has no default", topics.Type().Field(i).Name, topic.Type().Field(j).Name)
+	for topicField, topic := range topics.Fields() {
+		assert.True(t, topic.FieldByName("Enabled").Bool(), "%s is off by default", topicField.Name)
+		for checkField, check := range topic.Fields() {
+			if !checkField.Anonymous && !check.FieldByName("Enabled").Bool() {
+				gotOff = append(gotOff, topicField.Name+"."+checkField.Name)
+			}
 		}
 	}
-	got.Container.ImageMustNotUseForbiddenTags.Tags[0] = "changed"
-	assert.Equal(t, "latest", Default().Container.ImageMustNotUseForbiddenTags.Tags[0])
+	assert.ElementsMatch(t, off, gotOff, "checks off by default")
+	got.Container.ForbiddenTags.Tags[0] = "changed"
+	assert.Equal(t, "latest", Default().Container.ForbiddenTags.Tags[0])
 }

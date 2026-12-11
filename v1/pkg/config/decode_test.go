@@ -37,14 +37,24 @@ func TestDecode(t *testing.T) {
 			want: want{change: func(c *Config) { c.Analyze.MinScore = &MinScore{Static: "A", Depth: "C"} }},
 		},
 		{
-			name: "control turned off, its other keys kept",
-			yaml: "github:\n  container:\n    image_must_not_use_forbidden_tags:\n      enabled: false\n",
-			want: want{change: func(c *Config) { c.Github.Container.ImageMustNotUseForbiddenTags.Enabled = false }},
+			name: "check turned off, its other keys kept",
+			yaml: "github:\n  container:\n    forbidden_tags:\n      enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Container.ForbiddenTags.Enabled = false }},
+		},
+		{
+			name: "control turned off, its checks kept",
+			yaml: "github:\n  container:\n    enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
 		},
 		{
 			name: "list replaced",
-			yaml: "gitlab:\n  container:\n    image_must_not_use_forbidden_tags:\n      tags: [edge]\n",
-			want: want{change: func(c *Config) { c.Gitlab.Container.ImageMustNotUseForbiddenTags.Tags = []string{"edge"} }},
+			yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: [edge]\n",
+			want: want{change: func(c *Config) { c.Gitlab.Container.ForbiddenTags.Tags = []string{"edge"} }},
+		},
+		{
+			name: "check off by default turned on",
+			yaml: "gitlab:\n  merge_request:\n    approval_coverage:\n      enabled: true\n",
+			want: want{change: func(c *Config) { c.Gitlab.MergeRequest.ApprovalCoverage.Enabled = true }},
 		},
 		{
 			name: "mise and capabilities",
@@ -78,7 +88,7 @@ func TestDecode(t *testing.T) {
 		{name: "v0 controls", yaml: "github:\n  controls:\n    a: {enabled: true}\n", want: want{error: `decode the configuration: json: unknown field "controls"`}},
 		{
 			name: "unknown key in a control",
-			yaml: "github:\n  container:\n    image_must_not_use_forbidden_tags:\n      enable: false\n",
+			yaml: "github:\n  container:\n    forbidden_tags:\n      enable: false\n",
 			want: want{error: `decode the configuration: json: unknown field "enable"`},
 		},
 		{
@@ -116,8 +126,9 @@ func TestDecodeEmpty(t *testing.T) {
 	}{
 		{name: "no settings"},
 		{name: "provider", settings: map[string]any{"github": nil, "gitlab": map[string]any{}}},
-		{name: "control", settings: map[string]any{"github": map[string]any{"container": map[string]any{"image_must_not_use_forbidden_tags": nil}}}},
-		{name: "list", settings: map[string]any{"gitlab": map[string]any{"container": map[string]any{"image_must_not_use_forbidden_tags": map[string]any{"tags": nil}}}}},
+		{name: "control", settings: map[string]any{"github": map[string]any{"container": nil}}},
+		{name: "check", settings: map[string]any{"github": map[string]any{"container": map[string]any{"forbidden_tags": nil}}}},
+		{name: "list", settings: map[string]any{"gitlab": map[string]any{"container": map[string]any{"forbidden_tags": map[string]any{"tags": nil}}}}},
 		{name: "mise check", settings: map[string]any{"mise": map[string]any{"tasks": nil}}},
 	}
 	for _, tt := range tests {

@@ -35,3 +35,9 @@ func TestToggleEmbedded(t *testing.T) {
 		})
 	}
 }
+
+func TestToggleIsEnabled(t *testing.T) {
+	t.Parallel()
+	assert.True(t, Toggle{Enabled: true}.IsEnabled())
+	assert.False(t, Toggle{}.IsEnabled())
+}

@@ -139,14 +139,16 @@ usage. Proposed: delete the hand-written list and keep the examples and exit cod
 | `releaseWorkflowsMustNotRestoreUntrustedCache` (renamed) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | `config migrate` renames it. |
 | `pipelineMustNotLeakSecretsInConfig` (removed control) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | |
 
-Controls themselves are out of scope here: 26 GitLab and 26 GitHub controls ship, and 27 GitHub
-controls are benched in `configuration/registry.go`. Their future belongs to the control work.
+Controls themselves are out of scope here: v0 ships 27 GitLab and 27 GitHub controls, which become the
+checks of v1's controls (next section). The 27 GitHub controls benched in `configuration/registry.go`
+stay out of v1, and [monorepo#934](https://github.com/getplumber/monorepo/issues/934) lists them.
 
 ### Key names in v1
 
-Every key of v1's `.plumber.yaml` is snake_case. A control sits at its path in the provider's
-section, `<provider>.<topic>.<name>`, the name the CLI, the report and the Rego package use
-(`github.container.image_must_not_use_forbidden_tags`). There is no `controls:` level under the
+Every key of v1's `.plumber.yaml` is snake_case. A control covers a topic and holds named checks,
+and each v0 control becomes one check ([ADR 0013](adr/0013-one-control-per-topic.md)). A check sits at
+`<provider>.<control>.<check>` (`github.container.forbidden_tags`), which is also its Rego package,
+and the CLI and the report name the control (`container`). There is no `controls:` level under the
 provider. A v0 file has keys v1 doesn't know, and `config migrate` will rewrite it.
 
 Top level and `analyze`:
@@ -154,66 +156,67 @@ Top level and `analyze`:
 | v0 | v1 |
 |---|---|
 | `version`, `extends` | `version`, `extends` |
-| `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<topic>.<name>`, `github.<topic>.<name>` (table below) |
+| `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
 | `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check; v0 reads a missing one as on, so `config migrate` writes `enabled: true` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
 
-Every control keeps its `enabled` field. Other fields go from camelCase to snake_case
-(`trustedUrls` → `trusted_urls`, `includePlumberDefaults` → `include_plumber_defaults`), with one
-rename the tracer made: `containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`.
+Every check keeps the `enabled` field of its v0 control, and every control has one of its own, on by
+default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`,
+`includePlumberDefaults` → `include_plumber_defaults`), with one rename the tracer made:
+`containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`.
 
 Controls (G: GitLab, H: GitHub):
 
-| v0 key | v1 path | On |
+| v0 control | v1 check | On |
 |---|---|---|
-| `containerImageMustNotUseForbiddenTags` | `container.image_must_not_use_forbidden_tags` | G H |
-| `containerImageMustComeFromAuthorizedSources` | `container.image_must_come_from_authorized_sources` | G |
-| `branchMustBeProtected` | `protection.branch_must_be_protected` | G H |
-| `tagMustBeProtected` | `protection.tag_must_be_protected` | G H |
-| `mergeRequestApprovalRulesMustRequireMinimumApprovals` | `merge_request.approval_rules_must_require_minimum_approvals` | G |
-| `mergeRequestApprovalRulesMustCoverAllProtectedBranches` | `merge_request.approval_rules_must_cover_all_protected_branches` | G |
-| `mergeRequestApprovalSettingsMustBeCompliant` | `merge_request.approval_settings_must_be_compliant` | G |
-| `mergeRequestSettingsMustBeCompliant` | `merge_request.settings_must_be_compliant` | G |
-| `numberOfProjectMembersMustRespectQuota` | `project.members_must_respect_quota` | G |
-| `projectMustHaveSecurityPolicySource` | `project.must_have_security_policy_source` | G |
-| `cicdVariablesMustBeProtected` | `variables.must_be_protected` | G |
-| `cicdVariablesMustBeMasked` | `variables.must_be_masked` | G |
-| `externalRefsMustNotCollide` | `pipeline.external_refs_must_not_collide` | G H |
-| `pipelineMustNotEnableDebugTrace` | `pipeline.must_not_enable_debug_trace` | G H |
-| `pipelineMustNotExecuteUnverifiedScripts` | `pipeline.must_not_execute_unverified_scripts` | G H |
-| `pipelineMustNotUseDockerInDocker` | `pipeline.must_not_use_docker_in_docker` | G H |
-| `securityJobsMustNotBeWeakened` | `pipeline.security_jobs_must_not_be_weakened` | G H |
-| `jobsMustRunOnAuthorizedRunners` | `pipeline.jobs_must_run_on_authorized_runners` | G H |
-| `pipelineMustNotIncludeHardcodedJobs` | `pipeline.must_not_include_hardcoded_jobs` | G |
-| `pipelineMustNotOverrideJobVariables` | `pipeline.must_not_override_job_variables` | G |
-| `pipelineMustNotUseUnsafeVariableExpansion` | `pipeline.must_not_use_unsafe_variable_expansion` | G |
-| `pipelineMustIncludeComponent` | `pipeline.must_include_component` | G |
-| `pipelineMustIncludeTemplate` | `pipeline.must_include_template` | G |
-| `includesMustBeUpToDate` | `includes.must_be_up_to_date` | G |
-| `includesMustNotUseForbiddenVersions` | `includes.must_not_use_forbidden_versions` | G |
-| `componentMustComeFromAuthorizedSources` | `components.must_come_from_authorized_sources` | G |
-| `functionMustComeFromAuthorizedSources` | `functions.must_come_from_authorized_sources` | G |
-| `actionsMustBePinnedByCommitSha` | `actions.must_be_pinned_by_commit_sha` | H |
-| `githubActionMustComeFromAuthorizedSources` | `actions.must_come_from_authorized_sources` | H |
-| `actionsMustNotBeArchived` | `actions.must_not_be_archived` | H |
-| `actionRefsMustExistUpstream` | `actions.refs_must_exist_upstream` | H |
-| `actionsMustNotCarryKnownCVEs` | `actions.must_not_carry_known_cves` | H |
-| `actionsMustNotExecuteMutableRemoteCode` | `actions.must_not_execute_mutable_remote_code` | H |
-| `checkoutMustNotPersistCredentials` | `secrets.checkout_must_not_persist_credentials` | H |
-| `reusableWorkflowsMustNotInheritSecrets` | `secrets.reusable_workflows_must_not_inherit` | H |
-| `workflowMustNotExportEntireSecretsContext` | `secrets.workflow_must_not_export_entire_context` | H |
-| `workflowMustNotInjectUserInputInScripts` | `workflow.must_not_inject_user_input_in_scripts` | H |
-| `workflowMustNotWriteUntrustedContentToGitHubEnv` | `workflow.must_not_write_untrusted_content_to_github_env` | H |
-| `workflowMustNotUseDangerousTriggers` | `workflow.must_not_use_dangerous_triggers` | H |
-| `pullRequestTargetMustNotCheckoutHead` | `workflow.pull_request_target_must_not_checkout_head` | H |
-| `untrustedTriggersMustNotWriteCache` | `workflow.untrusted_triggers_must_not_write_cache` | H |
-| `workflowsMustDeclarePermissions` | `workflow.must_declare_permissions` | H |
-| `workflowMustNotGrantPermissionsWriteAll` | `workflow.must_not_grant_permissions_write_all` | H |
-| `workflowMustIncludeRequiredActions` | `workflow.must_include_required_actions` | H |
-| `workflowsMustBeValid` | `workflow.must_be_valid` | H |
+| `containerImageMustNotUseForbiddenTags` | `container.forbidden_tags` | G H |
+| `containerImageMustComeFromAuthorizedSources` | `container.authorized_sources` | G |
+| `branchMustBeProtected` | `protection.branches` | G H |
+| `tagMustBeProtected` | `protection.tags` | G H |
+| `mergeRequestApprovalRulesMustRequireMinimumApprovals` | `merge_request.minimum_approvals` | G |
+| `mergeRequestApprovalRulesMustCoverAllProtectedBranches` | `merge_request.approval_coverage` | G |
+| `mergeRequestApprovalSettingsMustBeCompliant` | `merge_request.approval_settings` | G |
+| `mergeRequestSettingsMustBeCompliant` | `merge_request.merge_settings` | G |
+| `numberOfProjectMembersMustRespectQuota` | `project.member_quota` | G |
+| `projectMustHaveSecurityPolicySource` | `project.security_policy_source` | G |
+| `cicdVariablesMustBeProtected` | `variables.protected` | G |
+| `cicdVariablesMustBeMasked` | `variables.masked` | G |
+| `externalRefsMustNotCollide` | `pipeline.colliding_refs` | G H |
+| `pipelineMustNotEnableDebugTrace` | `pipeline.debug_trace` | G H |
+| `pipelineMustNotExecuteUnverifiedScripts` | `pipeline.unverified_scripts` | G H |
+| `pipelineMustNotUseDockerInDocker` | `pipeline.docker_in_docker` | G H |
+| `securityJobsMustNotBeWeakened` | `pipeline.weakened_security_jobs` | G H |
+| `jobsMustRunOnAuthorizedRunners` | `pipeline.authorized_runners` | G H |
+| `pipelineMustNotIncludeHardcodedJobs` | `pipeline.hardcoded_jobs` | G |
+| `pipelineMustNotOverrideJobVariables` | `pipeline.overridden_variables` | G |
+| `pipelineMustNotUseUnsafeVariableExpansion` | `pipeline.unsafe_variable_expansion` | G |
+| `pipelineMustIncludeComponent` | `pipeline.required_components` | G |
+| `pipelineMustIncludeTemplate` | `pipeline.required_templates` | G |
+| `includesMustBeUpToDate` | `includes.outdated` | G |
+| `includesMustNotUseForbiddenVersions` | `includes.forbidden_versions` | G |
+| `componentMustComeFromAuthorizedSources` | `components.authorized_sources` | G |
+| `functionMustComeFromAuthorizedSources` | `functions.authorized_sources` | G |
+| `actionsMustBePinnedByCommitSha` | `actions.pinned_by_sha` | H |
+| `githubActionMustComeFromAuthorizedSources` | `actions.authorized_sources` | H |
+| `actionsMustNotBeArchived` | `actions.archived` | H |
+| `actionRefsMustExistUpstream` | `actions.missing_refs` | H |
+| `actionsMustNotCarryKnownCVEs` | `actions.known_cves` | H |
+| `actionsMustNotExecuteMutableRemoteCode` | `actions.mutable_remote_code` | H |
+| `checkoutMustNotPersistCredentials` | `secrets.persisted_credentials` | H |
+| `reusableWorkflowsMustNotInheritSecrets` | `secrets.inherited_secrets` | H |
+| `workflowMustNotExportEntireSecretsContext` | `secrets.exported_context` | H |
+| `workflowMustNotInjectUserInputInScripts` | `workflow.script_injection` | H |
+| `workflowMustNotWriteUntrustedContentToGitHubEnv` | `workflow.env_injection` | H |
+| `workflowMustNotUseDangerousTriggers` | `workflow.dangerous_triggers` | H |
+| `pullRequestTargetMustNotCheckoutHead` | `workflow.untrusted_checkout` | H |
+| `untrustedTriggersMustNotWriteCache` | `workflow.untrusted_cache_writes` | H |
+| `workflowsMustDeclarePermissions` | `workflow.missing_permissions` | H |
+| `workflowMustNotGrantPermissionsWriteAll` | `workflow.write_all_permissions` | H |
+| `workflowMustIncludeRequiredActions` | `workflow.required_actions` | H |
+| `workflowsMustBeValid` | `workflow.invalid_workflows` | H |
 
-The 27 benched GitHub controls get their path when they leave the bench.
+The 27 benched GitHub controls have no v1 check.
 
 ## Removals in v1
 

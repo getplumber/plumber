@@ -2,10 +2,13 @@ package gitlab
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,13 +34,15 @@ func TestControls(t *testing.T) {
 			name:    "default",
 			section: def,
 			want: want{controls: []policy.Control{
-				{Path: "container.image_must_not_use_forbidden_tags", Config: def.Container.ImageMustNotUseForbiddenTags},
+				{Name: "container", Checks: []policy.Check{
+					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
+				}},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
+			want:    want{controls: []policy.Control{{Name: "container"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -48,12 +53,67 @@ func TestControls(t *testing.T) {
 	}
 }
 
+func everyCheckOn() *configgitlab.Gitlab {
+	section := configgitlab.Default()
+	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
+		for _, field := range topic.Fields() {
+			field.FieldByName("Enabled").SetBool(true)
+		}
+	}
+	return section
+}
+
+func checkNames(all []policy.Control) []string {
+	var names []string
+	for _, c := range all {
+		for _, check := range c.Checks {
+			names = append(names, c.Name+"."+check.Name)
+		}
+	}
+	return names
+}
+
+func TestControlsFollowEnabled(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		checks []string
+	}
+	type test struct {
+		name string
+		off  string
+		want want
+	}
+	all := controls(everyCheckOn())
+	without := func(off func(name string) bool) want {
+		return want{checks: slices.DeleteFunc(checkNames(all), off)}
+	}
+	var tests []test
+	for _, c := range all {
+		tests = append(tests, test{
+			name: c.Name,
+			off:  fmt.Sprintf(`{%q: {"enabled": false}}`, c.Name),
+			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
+		})
+		for _, check := range c.Checks {
+			tests = append(tests, test{
+				name: c.Name + "." + check.Name,
+				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, check.Name),
+				want: without(func(name string) bool { return name == c.Name+"."+check.Name }),
+			})
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			section := everyCheckOn()
+			require.NoError(t, json.Unmarshal([]byte(tt.off), section))
+			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section)))
+		})
+	}
+}
+
 func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
-	data, err := json.Marshal(configgitlab.Default())
-	require.NoError(t, err)
-	var topics map[string]map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &topics))
 	root := filepath.Join("..", "..", "policy", "policies", "gitlab")
 	var policies []string
 	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
@@ -62,11 +122,5 @@ func TestControlsMatchPolicies(t *testing.T) {
 		}
 		return err
 	}))
-	var got []string
-	for _, c := range controls(configgitlab.Default()) {
-		got = append(got, c.Path)
-		topic, name, _ := strings.Cut(c.Path, ".")
-		assert.Contains(t, topics[topic], name, "%s is not a control of the GitLab section", c.Path)
-	}
-	assert.ElementsMatch(t, policies, got)
+	assert.ElementsMatch(t, policies, checkNames(controls(everyCheckOn())))
 }

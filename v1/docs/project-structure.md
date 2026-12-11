@@ -108,7 +108,7 @@ v1/
     config/                  the .plumber.yaml model, Load, Validate, defaults
       default.go             the built-in default, in Go
       control/               what every control has in common: its enabled toggle
-      github/ gitlab/        the controls of each provider, typed, grouped by topic, with their defaults
+      github/ gitlab/        the controls of each provider, typed, one file per control, with their defaults
       mise/                  the mise-en-place checks, on both providers, one file per check
     catalog/                 controls, issue types, score letter
     identity/                finding identity
@@ -131,7 +131,7 @@ v1/
       policies/              embedded Rego (see Policies)
         .regal/              Regal config
         plumber/             the entrypoint, data.plumber.deny
-        github/ gitlab/      one policy set per provider: <topic>/<control>/ with its policy,
+        github/ gitlab/      one policy set per provider: <control>/<check>/ with its policy,
                              _test.rego and testdata/
         lib/                 Rego functions both sets share, one directory per topic, with their tests
     finding/                 findings and attack paths
@@ -233,16 +233,17 @@ no JSON Schema of the file. The first design had one, with a validation stage be
 parity test against the Go types. All three were removed, so the types are the only model. Editors
 get no schema for the file, and allowed values are checked in Go where a check exists.
 
-Every key of the file is snake_case, and its `version` is `3.0`. A control sits at its path in its
-provider's section, `github.container.image_must_not_use_forbidden_tags`: the name the CLI, the
-report and the control's Rego package use. There is no `controls:` level, so a v0 file has keys
-v1 doesn't know, and `config migrate` rewrites it. Every control has an `enabled` key, which turns off a
-control the default turns on. [feature-inventory.md](feature-inventory.md#key-names-in-v1) maps
-each v0 key to its v1 path.
+Every key of the file is snake_case, and its `version` is `3.0`. A control is a topic of its
+provider's section, such as `github.container`, and holds named checks, such as
+`github.container.forbidden_tags` ([ADR 0013](adr/0013-one-control-per-topic.md)). The CLI and the
+report name the control. There is no `controls:` level, so a v0 file has keys v1 doesn't know, and
+`config migrate` rewrites it. Every control and every check has an `enabled` key, and a check runs
+when both are on. [feature-inventory.md](feature-inventory.md#key-names-in-v1) maps each v0 control
+to its v1 check.
 
 The built-in default is written in Go: `config.Default()` puts together `github.Default()`,
-`gitlab.Default()`, `mise.Default()` and the `analyze` defaults. Each topic file of a provider holds
-the defaults of its controls next to their types, and each file of `mise/` the default of its
+`gitlab.Default()`, `mise.Default()` and the `analyze` defaults. Each control's file holds
+the defaults of its checks next to their types, and each file of `mise/` the default of its
 check. There is no default YAML file. Until the switch,
 [default-config-diff.md](default-config-diff.md) compares it with the old CLI's
 `defaultConfig/.plumber.yaml`, after the renames, with a note on each difference. A
@@ -260,7 +261,7 @@ Loading happens in two stages:
    or check without `enabled` is an error.
 
 Checks that span several values, such as the syntax of a `required` expression or a score gate on
-a stage that doesn't run, come with the code that needs them: the controls that read `required`,
+a stage that doesn't run, come with the code that needs them: the checks that read `required`,
 and `analyze` (step 7).
 
 The default has no score gate. `analyze` requires 100 points when the merged configuration sets
@@ -354,40 +355,35 @@ and [Regal](https://github.com/open-policy-agent/regal) enforces it.
   turned off in the config, or an inline `# regal ignore:<rule>`, names one rule and says why, like
   a `//nolint`.
 - Files are formatted with `opa fmt` (Rego v1 syntax) and pass `opa check --strict`.
-- A package matches its directory, as Regal's `directory-package-mismatch` requires. A control's
+- A package matches its directory, as Regal's `directory-package-mismatch` requires. A check's
   package is its path in the provider's section of `.plumber.yaml` (`pkg/config/<provider>`):
-  `github.container.image_must_not_use_forbidden_tags` in
-  `github/container/image_must_not_use_forbidden_tags/` holds the control at the JSON path
-  `container.image_must_not_use_forbidden_tags` of `config/github.Github`. Shared functions are
+  `github.container.forbidden_tags` in `github/container/forbidden_tags/` holds the check at the JSON
+  path `container.forbidden_tags` of `config/github.Github`. Shared functions are
   `lib.<topic>` in `lib/<topic>/`, and the entrypoint is `plumber` in `plumber/`.
 - Each analyzer makes one evaluation, of `data.plumber.deny`, through `policy.Eval`, which takes a
   `policy.Input`: a `Document` and its `Controls`. The document is the provider's typed document
-  (`internal/provider/<provider>`, `Github` or `Gitlab`, built from `model/`), and its
-  `Provider()` returns `github` or `gitlab`. The Rego input is `{provider, document, controls}`,
-  which OPA encodes from a Go struct. The controls are the ones to run: all of them, or the
-  `--controls` ones. Each is a `policy.Control`, a path and a config. `plumber.rego` runs the
-  policy of each control with the document as its input and the control's config as
-  `input.config`, and adds the control's path to each finding. It has one rule per provider,
-  because a `data[provider]` lookup could reach `data.plumber` itself, which the compiler rejects
-  as recursive.
-- A control's policy maps the document to the arguments of a `policies/lib` function, and the
-  function returns the findings: code, severity, file, line and message. A control is named by
-  that path (`container.image_must_not_use_forbidden_tags`) on the CLI and in the report, and Go
-  sorts the findings. The policy engine has its own model, apart from the configuration, the way an
-  API keeps its own model: `pkg/config/<provider>` is the model `.plumber.yaml` fills, and each
-  provider's `controls.go` maps it to a `[]policy.Control`, one line per control that has a
-  policy. A control with no configuration is turned off: it keeps its place in the list with a nil
-  config, so `--controls` knows its name and says it is turned off, and it doesn't run.
-  `enabled: false` isn't read yet and will do the same from step 7. The file can then change without reaching the Rego. A test checks that
-  the mapping holds exactly the controls that have a policy, each at a path of the provider's
-  section.
-  `policy.Select` keeps the `--controls` ones.
+  (`internal/provider/<provider>`, `Github` or `Gitlab`, built from `model/`), and its `Provider()`
+  returns `github` or `gitlab`. The Rego input is `{provider, document, controls}`, which OPA
+  encodes from a Go struct. The controls are the ones to run: all of them, or the `--controls` ones.
+  Each is a `policy.Control`, a name and its checks, and each check has a name and a config.
+  `plumber.rego` runs the policy of each check with the document as its input and the check's config
+  as `input.config`, and adds the control's name to each finding. It has one rule per provider,
+  because a `data[provider]` lookup could reach `data.plumber` itself, which the compiler rejects as
+  recursive.
+- A check's policy maps the document to the arguments of a `policies/lib` function, and the function
+  returns the findings: code, severity, file, line and message. The CLI and the report name the
+  control (`container`), and Go sorts the findings. Each provider's `controls.go` maps its section
+  of the configuration to a `[]policy.Control`, one `policy.Check` per check that has a policy, and
+  `policy.Select` keeps the `--controls` ones. The engine has its own model, apart from the
+  configuration, and [ADR 0009](adr/0009-the-policy-engine-has-its-own-model.md) says why and what
+  happens to a control that is off. Until step 7 reads the file, only the built-in default sets
+  `enabled`.
 - Policies declare no input schema. A schema would be a third hand-written copy of the model,
   next to the Go structs and the official schemas their names follow, and nothing would keep it in
   sync. The Rego tests, at 100% coverage, check what a policy reads.
 - Every rule that raises a finding has metadata annotations: title, description, `entrypoint: true`,
-  and custom fields for the control key and, for each ISSUE code it raises, the code and its
-  severity. The catalog step decides whether `pkg/catalog` reads the codes from these annotations
+  and a custom field with each ISSUE code it raises and its severity. The package path names the
+  control and the check, so the annotations don't. The catalog step decides whether `pkg/catalog` reads the codes from these annotations
   instead of from Go. Regal's `missing-metadata` rule is on for every file but the `_test.rego`
   ones.
 
@@ -559,8 +555,8 @@ The steps:
    `capability` to `pkg/catalog`.
 6. `explain`: reads the catalog and the attack paths.
 7. `config`: viper loading in `pkg/config` (the two stages, `extends`, migrate) and the
-   subcommands, with the merges and removals the inventory decides (`resolve` into `view`). A
-   control with `enabled: false` is turned off from this step. The platform moves from
+   subcommands, with the merges and removals the inventory decides (`resolve` into `view`). An
+   `enabled: false` in the file turns off its control or check from this step. The platform moves from
    `configuration` and `defaultConfig` to `pkg/config`.
 8. `score-compare`: not rewritten, since the inventory removes it. Its rows go at the switch.
 9. `analyze` input handling: flags and their `analyze:` keys, target resolution, the ref to

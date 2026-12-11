@@ -263,7 +263,7 @@ Each provider's `controls.go` maps its section of the config (`pkg/config/github
 `pkg/config/gitlab`) to the policy engine's list of controls, and the
 `--controls`, `--skip-controls` and `--no-controls` flags filter that list. `policy` then
 evaluates `data.plumber.deny` once on the document with that list next to it, and
-`plumber.rego` runs the policy of each control in the list. A control that
+`plumber.rego` runs the policy of each check of each control in the list. A check that
 needs resolved imports or settings reports "not run" when its stage was off, never "passed".
 
 A run has three scores, plus the overall score of today:
@@ -293,7 +293,7 @@ sequenceDiagram
     A->>K: Evaluate(document, config, filters)
     K->>K: map the provider's section to the list of controls and keep the selected ones
     K->>K: one OPA evaluation of data.plumber.deny (policies/provider with policies/lib)
-    K-->>A: raw findings, controls not run
+    K-->>A: raw findings, checks not run
     A->>F: Finalize(findings)
     F->>F: links, fingerprints, dismissals
     F-->>A: findings

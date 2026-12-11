@@ -49,8 +49,8 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name:     "unknown control",
 			path:     "g/p",
-			controls: []string{"bogus", "container.image_must_not_use_forbidden_tags"},
-			want:     want{error: errorContains("unknown control names: bogus (valid: container.image_must_not_use_forbidden_tags)")},
+			controls: []string{"bogus", "container"},
+			want:     want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 	}
 	for _, tt := range tests {
@@ -83,7 +83,7 @@ func TestAnalyzerRun(t *testing.T) {
 			branch: "issue-103",
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:2:container.image_must_not_use_forbidden_tags"},
+				findings: []string{"ISSUE-103:2:container"},
 				branch:   "issue-103",
 				logs:     "bad",
 			},

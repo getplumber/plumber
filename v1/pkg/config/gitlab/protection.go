@@ -3,11 +3,13 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Protection struct {
-	BranchMustBeProtected *BranchMustBeProtected `json:"branch_must_be_protected,omitzero"`
-	TagMustBeProtected    *TagMustBeProtected    `json:"tag_must_be_protected,omitzero"`
+	control.Toggle
+
+	Branches ProtectedBranches `json:"branches"`
+	Tags     ProtectedTags     `json:"tags"`
 }
 
-type BranchMustBeProtected struct {
+type ProtectedBranches struct {
 	control.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
@@ -23,7 +25,7 @@ type BranchMustBeProtected struct {
 	MinPushAccessLevel int `json:"min_push_access_level"`
 }
 
-type TagMustBeProtected struct {
+type ProtectedTags struct {
 	control.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
@@ -33,7 +35,8 @@ type TagMustBeProtected struct {
 
 func defaultProtection() Protection {
 	return Protection{
-		BranchMustBeProtected: &BranchMustBeProtected{
+		Enabled: true,
+		Branches: ProtectedBranches{
 			Enabled: true,
 			NamePatterns: []string{
 				"main",
@@ -46,7 +49,7 @@ func defaultProtection() Protection {
 			MinMergeAccessLevel:    30,
 			MinPushAccessLevel:     40,
 		},
-		TagMustBeProtected: &TagMustBeProtected{
+		Tags: ProtectedTags{
 			Enabled:                   true,
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,

@@ -3,11 +3,13 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Container struct {
-	ImageMustNotUseForbiddenTags       *ImageMustNotUseForbiddenTags       `json:"image_must_not_use_forbidden_tags,omitzero"`
-	ImageMustComeFromAuthorizedSources *ImageMustComeFromAuthorizedSources `json:"image_must_come_from_authorized_sources,omitzero"`
+	control.Toggle
+
+	ForbiddenTags     ForbiddenTags              `json:"forbidden_tags"`
+	AuthorizedSources ContainerAuthorizedSources `json:"authorized_sources"`
 }
 
-type ImageMustNotUseForbiddenTags struct {
+type ForbiddenTags struct {
 	control.Toggle
 
 	Tags []string `json:"tags,omitzero"`
@@ -17,7 +19,7 @@ type ImageMustNotUseForbiddenTags struct {
 	ExemptImages []string `json:"exempt_images,omitzero"`
 }
 
-type ImageMustComeFromAuthorizedSources struct {
+type ContainerAuthorizedSources struct {
 	control.Toggle
 
 	TrustedURLs []string `json:"trusted_urls,omitzero"`
@@ -29,7 +31,8 @@ type ImageMustComeFromAuthorizedSources struct {
 
 func defaultContainer() Container {
 	return Container{
-		ImageMustNotUseForbiddenTags: &ImageMustNotUseForbiddenTags{
+		Enabled: true,
+		ForbiddenTags: ForbiddenTags{
 			Enabled: true,
 			Tags: []string{
 				"latest",
@@ -41,7 +44,7 @@ func defaultContainer() Container {
 			},
 			MustBePinnedByDigest: true,
 		},
-		ImageMustComeFromAuthorizedSources: &ImageMustComeFromAuthorizedSources{
+		AuthorizedSources: ContainerAuthorizedSources{
 			Enabled:                true,
 			IncludePlumberDefaults: true,
 			TrustedURLs: []string{

@@ -1,8 +1,8 @@
 # METADATA
 # title: Container images
 # description: |
-#   Checks container image references for the control
-#   container.image_must_not_use_forbidden_tags, the same way on both providers.
+#   Checks container image references for the check
+#   container.forbidden_tags, the same way on both providers.
 package lib.images
 
 # METADATA
@@ -12,7 +12,7 @@ package lib.images
 #   tag, ISSUE-103 for an image without a digest when the configuration asks
 #   for one. Each image is an object with ref, job, file, line, unresolved
 #   (the reference still holds a variable, so it is skipped) and default_tag
-#   (the tag an untagged reference gets). config is the control's block of
+#   (the tag an untagged reference gets). config is the check's block of
 #   .plumber.yaml: tags, must_be_pinned_by_digest and exempt_images.
 #   An image on an exempt_images entry and on a forbidden tag is exempt from
 #   both checks.

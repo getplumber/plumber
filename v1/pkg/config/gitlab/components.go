@@ -3,10 +3,12 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Components struct {
-	MustComeFromAuthorizedSources *ComponentMustComeFromAuthorizedSources `json:"must_come_from_authorized_sources,omitzero"`
+	control.Toggle
+
+	AuthorizedSources ComponentAuthorizedSources `json:"authorized_sources"`
 }
 
-type ComponentMustComeFromAuthorizedSources struct {
+type ComponentAuthorizedSources struct {
 	control.Toggle
 
 	TrustedComponents []string `json:"trusted_components,omitzero"`
@@ -20,7 +22,8 @@ type ComponentMustComeFromAuthorizedSources struct {
 
 func defaultComponents() Components {
 	return Components{
-		MustComeFromAuthorizedSources: &ComponentMustComeFromAuthorizedSources{
+		Enabled: true,
+		AuthorizedSources: ComponentAuthorizedSources{
 			Enabled:                       true,
 			TrustedComponents:             []string{"gitlab.com/getplumber/*"},
 			TrustSameGroupComponents:      true,

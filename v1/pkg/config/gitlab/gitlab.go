@@ -1,15 +1,15 @@
 package gitlab
 
 type Gitlab struct {
-	Container    Container    `json:"container,omitzero"`
-	Protection   Protection   `json:"protection,omitzero"`
-	MergeRequest MergeRequest `json:"merge_request,omitzero"`
-	Project      Project      `json:"project,omitzero"`
-	Variables    Variables    `json:"variables,omitzero"`
-	Pipeline     Pipeline     `json:"pipeline,omitzero"`
-	Includes     Includes     `json:"includes,omitzero"`
-	Components   Components   `json:"components,omitzero"`
-	Functions    Functions    `json:"functions,omitzero"`
+	Container    Container    `json:"container"`
+	Protection   Protection   `json:"protection"`
+	MergeRequest MergeRequest `json:"merge_request"`
+	Project      Project      `json:"project"`
+	Variables    Variables    `json:"variables"`
+	Pipeline     Pipeline     `json:"pipeline"`
+	Includes     Includes     `json:"includes"`
+	Components   Components   `json:"components"`
+	Functions    Functions    `json:"functions"`
 }
 
 func Default() *Gitlab {

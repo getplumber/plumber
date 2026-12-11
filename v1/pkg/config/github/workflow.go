@@ -3,34 +3,36 @@ package github
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Workflow struct {
-	MustNotInjectUserInputInScripts         *MustNotInjectUserInputInScripts         `json:"must_not_inject_user_input_in_scripts,omitzero"`
-	MustNotWriteUntrustedContentToGitHubEnv *MustNotWriteUntrustedContentToGitHubEnv `json:"must_not_write_untrusted_content_to_github_env,omitzero"`
-	MustNotUseDangerousTriggers             *MustNotUseDangerousTriggers             `json:"must_not_use_dangerous_triggers,omitzero"`
-	PullRequestTargetMustNotCheckoutHead    *PullRequestTargetMustNotCheckoutHead    `json:"pull_request_target_must_not_checkout_head,omitzero"`
-	UntrustedTriggersMustNotWriteCache      *UntrustedTriggersMustNotWriteCache      `json:"untrusted_triggers_must_not_write_cache,omitzero"`
-	MustDeclarePermissions                  *MustDeclarePermissions                  `json:"must_declare_permissions,omitzero"`
-	MustNotGrantPermissionsWriteAll         *MustNotGrantPermissionsWriteAll         `json:"must_not_grant_permissions_write_all,omitzero"`
-	MustIncludeRequiredActions              *MustIncludeRequiredActions              `json:"must_include_required_actions,omitzero"`
-	MustBeValid                             *MustBeValid                             `json:"must_be_valid,omitzero"`
+	control.Toggle
+
+	ScriptInjection      ScriptInjection      `json:"script_injection"`
+	EnvInjection         EnvInjection         `json:"env_injection"`
+	DangerousTriggers    DangerousTriggers    `json:"dangerous_triggers"`
+	UntrustedCheckout    UntrustedCheckout    `json:"untrusted_checkout"`
+	UntrustedCacheWrites UntrustedCacheWrites `json:"untrusted_cache_writes"`
+	MissingPermissions   MissingPermissions   `json:"missing_permissions"`
+	WriteAllPermissions  WriteAllPermissions  `json:"write_all_permissions"`
+	RequiredActions      RequiredActions      `json:"required_actions"`
+	InvalidWorkflows     InvalidWorkflows     `json:"invalid_workflows"`
 }
 
-type MustNotInjectUserInputInScripts struct {
+type ScriptInjection struct {
 	control.Toggle
 }
 
-type MustNotWriteUntrustedContentToGitHubEnv struct {
+type EnvInjection struct {
 	control.Toggle
 }
 
-type MustNotUseDangerousTriggers struct {
+type DangerousTriggers struct {
 	control.Toggle
 }
 
-type PullRequestTargetMustNotCheckoutHead struct {
+type UntrustedCheckout struct {
 	control.Toggle
 }
 
-type UntrustedTriggersMustNotWriteCache struct {
+type UntrustedCacheWrites struct {
 	control.Toggle
 
 	ExemptWorkflows []string `json:"exempt_workflows,omitzero"`
@@ -38,15 +40,15 @@ type UntrustedTriggersMustNotWriteCache struct {
 	ExemptJobs []string `json:"exempt_jobs,omitzero"`
 }
 
-type MustDeclarePermissions struct {
+type MissingPermissions struct {
 	control.Toggle
 }
 
-type MustNotGrantPermissionsWriteAll struct {
+type WriteAllPermissions struct {
 	control.Toggle
 }
 
-type MustIncludeRequiredActions struct {
+type RequiredActions struct {
 	control.Toggle
 
 	Required string `json:"required,omitzero"`
@@ -54,39 +56,40 @@ type MustIncludeRequiredActions struct {
 	RequiredGroups [][]string `json:"required_groups,omitzero"`
 }
 
-type MustBeValid struct {
+type InvalidWorkflows struct {
 	control.Toggle
 }
 
 func defaultWorkflow() Workflow {
 	return Workflow{
-		MustNotInjectUserInputInScripts: &MustNotInjectUserInputInScripts{
+		Enabled: true,
+		ScriptInjection: ScriptInjection{
 			Enabled: true,
 		},
-		MustNotWriteUntrustedContentToGitHubEnv: &MustNotWriteUntrustedContentToGitHubEnv{
+		EnvInjection: EnvInjection{
 			Enabled: true,
 		},
-		MustNotUseDangerousTriggers: &MustNotUseDangerousTriggers{
+		DangerousTriggers: DangerousTriggers{
 			Enabled: true,
 		},
-		PullRequestTargetMustNotCheckoutHead: &PullRequestTargetMustNotCheckoutHead{
+		UntrustedCheckout: UntrustedCheckout{
 			Enabled: true,
 		},
-		UntrustedTriggersMustNotWriteCache: &UntrustedTriggersMustNotWriteCache{
+		UntrustedCacheWrites: UntrustedCacheWrites{
 			Enabled:         true,
 			ExemptWorkflows: []string{},
 			ExemptJobs:      []string{},
 		},
-		MustDeclarePermissions: &MustDeclarePermissions{
+		MissingPermissions: MissingPermissions{
 			Enabled: true,
 		},
-		MustNotGrantPermissionsWriteAll: &MustNotGrantPermissionsWriteAll{
+		WriteAllPermissions: WriteAllPermissions{
 			Enabled: true,
 		},
-		MustIncludeRequiredActions: &MustIncludeRequiredActions{
+		RequiredActions: RequiredActions{
 			RequiredGroups: [][]string{},
 		},
-		MustBeValid: &MustBeValid{
+		InvalidWorkflows: InvalidWorkflows{
 			Enabled: true,
 		},
 	}

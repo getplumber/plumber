@@ -18,9 +18,9 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 ### github/TestGitHubIssue102/forbidden-tags-only
 
-`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls container.image_must_not_use_forbidden_tags -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A control is named by its path in the provider's schema, `container.image_must_not_use_forbidden_tags`, also the package of its policy, in `--controls` and in each finding, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
+The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -30,7 +30,7 @@ New in the v1 report, `findings`:
 [
   {
     "code": "ISSUE-102",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".github/workflows/ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -41,7 +41,7 @@ New in the v1 report, `findings`:
   },
   {
     "code": "ISSUE-103",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".github/workflows/ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -55,9 +55,9 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue103/default
 
-`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls container.image_must_not_use_forbidden_tags -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A control is named by its path in the provider's schema, `container.image_must_not_use_forbidden_tags`, also the package of its policy, in `--controls` and in each finding, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
+The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -67,7 +67,7 @@ New in the v1 report, `findings`:
 [
   {
     "code": "ISSUE-103",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".github/workflows/ci.yml",
     "image": "node:22",
     "job": "build",
@@ -81,9 +81,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue102/forbidden-tags-only
 
-`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls container.image_must_not_use_forbidden_tags -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A control is named by its path in the provider's schema, `container.image_must_not_use_forbidden_tags`, also the package of its policy, in `--controls` and in each finding, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
+The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
 
 Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -93,7 +93,7 @@ New in the v1 report, `findings`:
 [
   {
     "code": "ISSUE-102",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".gitlab-ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -104,7 +104,7 @@ New in the v1 report, `findings`:
   },
   {
     "code": "ISSUE-103",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".gitlab-ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -118,9 +118,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue103/default
 
-`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls container.image_must_not_use_forbidden_tags -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A control is named by its path in the provider's schema, `container.image_must_not_use_forbidden_tags`, also the package of its policy, in `--controls` and in each finding, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
+The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
 
 Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -130,7 +130,7 @@ New in the v1 report, `findings`:
 [
   {
     "code": "ISSUE-103",
-    "control": "container.image_must_not_use_forbidden_tags",
+    "control": "container",
     "file": ".gitlab-ci.yml",
     "image": "node:22",
     "job": "build",

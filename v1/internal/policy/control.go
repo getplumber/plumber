@@ -6,24 +6,39 @@ import (
 	"strings"
 )
 
-type Control struct {
-	Path   string `json:"path"`
-	Config any    `json:"config"`
+type Config interface {
+	IsEnabled() bool
 }
 
-func Add[T any](controls []Control, path string, config *T) []Control {
-	if config == nil {
-		return append(controls, Control{Path: path})
+type Check struct {
+	Name   string `json:"name"`
+	Config Config `json:"config"`
+}
+
+type Control struct {
+	Name   string  `json:"name"`
+	Checks []Check `json:"checks"`
+}
+
+func NewControl(name string, config Config, checks ...Check) Control {
+	c := Control{Name: name}
+	if !config.IsEnabled() {
+		return c
 	}
-	return append(controls, Control{Path: path, Config: config})
+	for _, check := range checks {
+		if check.Config.IsEnabled() {
+			c.Checks = append(c.Checks, check)
+		}
+	}
+	return c
 }
 
 func Select(all []Control, names []string) ([]Control, error) {
 	var valid, unknown, off []string
 	for _, c := range all {
-		valid = append(valid, c.Path)
-		if c.Config == nil && slices.Contains(names, c.Path) {
-			off = append(off, c.Path)
+		valid = append(valid, c.Name)
+		if len(c.Checks) == 0 && slices.Contains(names, c.Name) {
+			off = append(off, c.Name)
 		}
 	}
 	for _, n := range names {
@@ -39,6 +54,6 @@ func Select(all []Control, names []string) ([]Control, error) {
 		return nil, fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
 	}
 	return slices.DeleteFunc(slices.Clone(all), func(c Control) bool {
-		return c.Config == nil || len(names) > 0 && !slices.Contains(names, c.Path)
+		return len(c.Checks) == 0 || len(names) > 0 && !slices.Contains(names, c.Name)
 	}), nil
 }
