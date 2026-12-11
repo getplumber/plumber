@@ -1,0 +1,22 @@
+command: plumber completion fish --help
+exit: 0
+stdout: |
+  Generate the autocompletion script for the fish shell.
+
+  To load completions in your current shell session:
+
+  	plumber completion fish | source
+
+  To load completions for every new session, execute once:
+
+  	plumber completion fish > ~/.config/fish/completions/plumber.fish
+
+  You will need to start a new shell for this setup to take effect.
+
+  Usage:
+    plumber completion fish [flags]
+
+  Flags:
+    -h, --help[=true|false]              help for fish
+        --no-descriptions[=true|false]   disable completion descriptions
+stderr: ""

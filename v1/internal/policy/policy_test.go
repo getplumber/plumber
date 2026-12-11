@@ -3,15 +3,20 @@ package policy
 import (
 	"encoding/json"
 	"io/fs"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/open-policy-agent/opa/v1/ast"
 	"github.com/open-policy-agent/opa/v1/rego"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 func errorContains(s string) assert.ErrorAssertionFunc {
@@ -225,9 +230,19 @@ func TestFindings(t *testing.T) {
 		want want
 	}{
 		{
-			name: "deny set",
+			name: "severity of the code",
 			rs:   result([]any{map[string]any{"code": "ISSUE-102", "line": 3, "control": "a"}}),
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a"}}, error: assert.NoError},
+			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a", Severity: "medium"}}, error: assert.NoError},
+		},
+		{
+			name: "severity set by the policy",
+			rs:   result([]any{map[string]any{"code": "ISSUE-102", "severity": "low"}}),
+			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Severity: "low"}}, error: assert.NoError},
+		},
+		{
+			name: "unknown code",
+			rs:   result([]any{map[string]any{"code": "ISSUE-999"}}),
+			want: want{error: errorContains("the catalog has no ISSUE-999")},
 		},
 		{name: "empty deny set", rs: result([]any{}), want: want{findings: []finding.Finding{}, error: assert.NoError}},
 		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no deny set")}},
@@ -246,4 +261,44 @@ func TestFindings(t *testing.T) {
 			assert.Equal(t, tt.want.findings, got)
 		})
 	}
+}
+
+func TestPolicyCodesMatchCatalog(t *testing.T) {
+	t.Parallel()
+	c, err := compiler()
+	require.NoError(t, err)
+	code := regexp.MustCompile(`^ISSUE-\d+$`)
+	raised := map[string]bool{}
+	for _, module := range c.Modules {
+		ast.WalkTerms(module, func(term *ast.Term) bool {
+			if s, ok := term.Value.(ast.String); ok && code.MatchString(string(s)) {
+				raised[string(s)] = true
+			}
+			return false
+		})
+	}
+	described := map[string]bool{}
+	var uncatalogued []string
+	for name := range c.Modules {
+		if path.Base(name) == "policy.rego" {
+			uncatalogued = append(uncatalogued, name)
+		}
+	}
+	for _, control := range config.NewCatalog("").Controls {
+		for _, check := range control.Checks {
+			for _, provider := range check.Providers {
+				name := path.Join("policies", provider, control.Name, check.Name, "policy.rego")
+				if _, ok := c.Modules[name]; !ok {
+					continue
+				}
+				uncatalogued = slices.DeleteFunc(uncatalogued, func(n string) bool { return n == name })
+				for _, issue := range check.Issues {
+					described[issue.Code] = true
+				}
+			}
+		}
+	}
+	assert.Empty(t, uncatalogued, "policies of a check the catalog doesn't have")
+	assert.NotEmpty(t, raised)
+	assert.Equal(t, described, raised, "the codes of the catalog and of the policies")
 }

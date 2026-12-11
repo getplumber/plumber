@@ -11,4 +11,5 @@ func TestTasks(t *testing.T) {
 	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Tasks{}))
 	assert.JSONEq(t, `{"enabled": true, "required": ["lint"]}`, jsonOf(t, Tasks{Enabled: true, Required: []string{"lint"}}))
 	assert.Equal(t, Tasks{}, defaultTasks())
+	assert.Equal(t, "tasks", tasks().Name)
 }

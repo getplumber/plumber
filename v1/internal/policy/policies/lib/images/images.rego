@@ -34,7 +34,6 @@ _image_findings(img, ref, config) := {f |
 
 _forbidden_tag(img, tag, config) := {
 	"code": "ISSUE-102",
-	"severity": "medium",
 	"file": img.file,
 	"line": img.line,
 	"job": img.job,
@@ -47,7 +46,6 @@ _forbidden_tag(img, tag, config) := {
 
 _not_pinned(img, ref, pinned_by_digest) := {
 	"code": "ISSUE-103",
-	"severity": "high",
 	"file": img.file,
 	"line": img.line,
 	"job": img.job,

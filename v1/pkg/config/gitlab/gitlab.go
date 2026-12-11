@@ -1,5 +1,7 @@
 package gitlab
 
+import "github.com/getplumber/plumber/v1/pkg/config/control"
+
 type Gitlab struct {
 	Container    Container    `json:"container"`
 	Protection   Protection   `json:"protection"`
@@ -23,5 +25,19 @@ func Default() *Gitlab {
 		Includes:     defaultIncludes(),
 		Components:   defaultComponents(),
 		Functions:    defaultFunctions(),
+	}
+}
+
+func Controls() []control.Control {
+	return []control.Control{
+		container(),
+		protection(),
+		pipeline(),
+		mergeRequest(),
+		project(),
+		variables(),
+		includes(),
+		components(),
+		functions(),
 	}
 }

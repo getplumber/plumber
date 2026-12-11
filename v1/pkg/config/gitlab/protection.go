@@ -56,3 +56,10 @@ func defaultProtection() Protection {
 		},
 	}
 }
+
+func protection() control.Control {
+	return control.Protection(
+		control.ProtectedBranches(),
+		control.ProtectedTags(),
+	)
+}

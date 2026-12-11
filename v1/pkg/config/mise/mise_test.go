@@ -55,3 +55,15 @@ func jsonOf(t *testing.T, v any) string {
 	require.NoError(t, err)
 	return string(data)
 }
+
+func TestControl(t *testing.T) {
+	t.Parallel()
+	got := Control()
+	assert.Equal(t, "mise", got.Name)
+	var names []string
+	for _, check := range got.Checks {
+		names = append(names, check.Name)
+		assert.Equal(t, "CTRL-1001", check.ID, "the old CLI has one mise control")
+	}
+	assert.Equal(t, []string{"lockfile", "versions", "sources", "tasks", "presence"}, names)
+}

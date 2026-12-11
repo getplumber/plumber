@@ -117,3 +117,14 @@ func defaultPipeline() Pipeline {
 		},
 	}
 }
+
+func pipeline() control.Control {
+	return control.Pipeline(
+		control.CollidingRefs(),
+		control.DebugTrace(),
+		control.UnverifiedScripts(),
+		control.DockerInDocker(),
+		control.WeakenedSecurityJobs(),
+		control.AuthorizedRunners(),
+	)
+}

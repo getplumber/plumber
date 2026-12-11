@@ -9,4 +9,5 @@ import (
 func TestComponents(t *testing.T) {
 	t.Parallel()
 	assert.ElementsMatch(t, []string{"enabled", "authorized_sources"}, jsonKeys(t, Components{}))
+	assert.Equal(t, []string{"authorized_sources"}, checkNames(components()))
 }

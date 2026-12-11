@@ -81,7 +81,6 @@ test_finding_fields if {
 	f.code == "ISSUE-102"
 	f == {
 		"code": "ISSUE-102",
-		"severity": "medium",
 		"file": "ci.yml",
 		"line": 3,
 		"job": "build",

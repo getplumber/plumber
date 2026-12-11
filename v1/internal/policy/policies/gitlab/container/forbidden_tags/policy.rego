@@ -12,12 +12,6 @@ import data.lib.images
 # title: Forbidden tag or missing digest
 # entrypoint: true
 # description: The image of a job is on a forbidden tag (ISSUE-102) or has no digest (ISSUE-103).
-# custom:
-#   issues:
-#     - code: ISSUE-102
-#       severity: medium
-#     - code: ISSUE-103
-#       severity: high
 deny := images.findings(_images, input.config)
 
 _images contains {
