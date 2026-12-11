@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"github.com/open-policy-agent/opa/v1/rego"
 
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 const query = "data.plumber.deny"
@@ -99,6 +101,13 @@ func findings(rs rego.ResultSet) ([]finding.Finding, error) {
 	var out []finding.Finding
 	if err := json.Unmarshal(data, &out); err != nil {
 		return nil, fmt.Errorf("decode the findings: %w", err)
+	}
+	for i, f := range out {
+		issue, ok := config.LookupIssue(f.Code)
+		if !ok {
+			return nil, fmt.Errorf("the catalog has no %s", f.Code)
+		}
+		out[i].Severity = cmp.Or(f.Severity, issue.Severity)
 	}
 	finding.Sort(out)
 	return out, nil

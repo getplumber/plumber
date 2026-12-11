@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 14 | 4 | 0 | 87 |
+| 20 | 4 | 8 | 73 |
 
 ## Changed
 
@@ -133,6 +133,26 @@ stderr:
 -   - workflowsMustDeclarePermissions
 -
 + The command is terminated due to an error: unknown control names: bogusControl (valid: container)
+```
+
+### TestCompletion/completion
+
+`$ plumber completion`, exit 0
+
+The global `-v, --verbose` flag is gone: `PLUMBER_LOG_LEVEL` replaces it. The other lines, and the scripts themselves, are the same.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for plumber for the specified shell.
+  See each sub-command's help for details on how to use the generated script.
+… 11 unchanged lines
+    -h, --help[=true|false]   help for completion
+
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+-
+  Use "plumber completion [command] --help" for more information about a command.
 ```
 
 ### TestHelpFlag/help-flag
@@ -333,6 +353,102 @@ stdout:
 +       --controls strings    Run only the listed controls (comma-separated)
 +   -o, --output string       Write the JSON report to this file instead of stdout
 +   -h, --help[=true|false]   help for analyze
+```
+
+### TestHelpFlag/help-flag-completion
+
+`$ plumber completion --help`, exit 0
+
+Same change as `TestCompletion/completion`: no `-v, --verbose`.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for plumber for the specified shell.
+  See each sub-command's help for details on how to use the generated script.
+… 11 unchanged lines
+    -h, --help[=true|false]   help for completion
+
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+-
+  Use "plumber completion [command] --help" for more information about a command.
+```
+
+### TestHelpFlag/help-flag-completion-bash
+
+`$ plumber completion bash --help`, exit 0
+
+Same change as `TestCompletion/completion`: no `-v, --verbose`.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for the bash shell.
+
+… 23 unchanged lines
+    -h, --help[=true|false]              help for bash
+        --no-descriptions[=true|false]   disable completion descriptions
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+```
+
+### TestHelpFlag/help-flag-completion-fish
+
+`$ plumber completion fish --help`, exit 0
+
+Same change as `TestCompletion/completion`: no `-v, --verbose`.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for the fish shell.
+
+… 14 unchanged lines
+    -h, --help[=true|false]              help for fish
+        --no-descriptions[=true|false]   disable completion descriptions
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+```
+
+### TestHelpFlag/help-flag-completion-powershell
+
+`$ plumber completion powershell --help`, exit 0
+
+Same change as `TestCompletion/completion`: no `-v, --verbose`.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for powershell.
+
+… 11 unchanged lines
+    -h, --help[=true|false]              help for powershell
+        --no-descriptions[=true|false]   disable completion descriptions
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+```
+
+### TestHelpFlag/help-flag-completion-zsh
+
+`$ plumber completion zsh --help`, exit 0
+
+Same change as `TestCompletion/completion`: no `-v, --verbose`.
+
+stdout:
+
+```diff
+  Generate the autocompletion script for the zsh shell.
+
+… 25 unchanged lines
+    -h, --help[=true|false]              help for zsh
+        --no-descriptions[=true|false]   disable completion descriptions
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 ```
 
 ### TestHelpFlag/help-flag-help
@@ -567,14 +683,24 @@ stdout:
 dev
 ```
 
+## Identical
+
+- `TestCompletion/completion-bash`
+- `TestCompletion/completion-bash-no-descriptions`
+- `TestCompletion/completion-fish`
+- `TestCompletion/completion-fish-no-descriptions`
+- `TestCompletion/completion-powershell`
+- `TestCompletion/completion-powershell-no-descriptions`
+- `TestCompletion/completion-zsh`
+- `TestCompletion/completion-zsh-no-descriptions`
+
 ## Only in v0
 
 The commands not rewritten yet, and the rows the rewrite leaves out.
 
 - TestAnalyze (8): `analyze-bad-min-points`, `analyze-bad-min-score`, `analyze-bad-provider`, `analyze-bad-score-profile`, `analyze-bad-threshold`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`, `analyze-unknown-skip-control`
-- TestCompletion (9): `completion`, `completion-bash`, `completion-bash-no-descriptions`, `completion-fish`, `completion-fish-no-descriptions`, `completion-powershell`, `completion-powershell-no-descriptions`, `completion-zsh`, `completion-zsh-no-descriptions`
 - TestConfig (32): `config`, `config-diff`, `config-diff-no-color`, `config-generate`, `config-generate-exists`, `config-generate-force`, `config-generate-force-short`, `config-generate-overlay`, `config-init-force-output`, `config-init-no-terminal`, `config-init-short-flags`, `config-migrate`, `config-migrate-in-place`, `config-migrate-output`, `config-migrate-up-to-date`, `config-resolve`, `config-resolve-short-output`, `config-resolve-to-file`, `config-slim`, `config-slim-short-output`, `config-slim-to-file`, `config-validate-fail-warnings`, `config-validate-invalid-yaml`, `config-validate-legacy`, `config-validate-missing`, `config-validate-ok`, `config-validate-warning`, `config-view-default-file`, `config-view-explain`, `config-view-no-color`, `config-view-no-file`, `config-view-overlay`
 - TestExplain (11): `explain-all`, `explain-all-json`, `explain-attack-all-from-run`, `explain-attack-from-run`, `explain-attack-no-cache`, `explain-attack-project-no-cache`, `explain-code`, `explain-code-json`, `explain-list`, `explain-list-json`, `explain-unknown-code`
-- TestHelpFlag (19): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-completion`, `help-flag-completion-bash`, `help-flag-completion-fish`, `help-flag-completion-powershell`, `help-flag-completion-zsh`, `help-flag-config`, `help-flag-config-diff`, `help-flag-config-generate`, `help-flag-config-init`, `help-flag-config-migrate`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-validate`, `help-flag-config-view`, `help-flag-explain`, `help-flag-score-compare`
+- TestHelpFlag (14): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-config`, `help-flag-config-diff`, `help-flag-config-generate`, `help-flag-config-init`, `help-flag-config-migrate`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-validate`, `help-flag-config-view`, `help-flag-explain`, `help-flag-score-compare`
 - TestRoot (5): `capabilities`, `capabilities-defaults`, `catalog`, `help-analyze`, `version-verbose`
 - TestScoreCompare (3): `score-compare`, `score-compare-missing-input`, `score-compare-to-file`

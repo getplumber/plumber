@@ -56,3 +56,7 @@ func defaultProtection() Protection {
 		},
 	}
 }
+
+func protection() control.Control {
+	return control.Protection()
+}

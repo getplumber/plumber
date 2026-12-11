@@ -1,157 +1,106 @@
 # Feature inventory
 
-Every command, flag, output format and `.plumber.yaml` key of the CLI on `release/v1`, with a
-proposed decision for each: keep, merge, deprecate or remove. It answers
-[getplumber/monorepo#683](https://github.com/getplumber/monorepo/issues/683).
+What v1 keeps, changes, adds and removes compared with the old CLI (v0). Each rewrite step applies the decisions
+for its commands ([project-structure.md](project-structure.md#rewrite-order)). Anything not listed here is kept as
+it is. v1 is a major release: what it removes goes with no warning release first, and the v1 migration guide and
+`CHANGELOG.md` list it.
 
-The decisions are applied as each command is rewritten under `v1/`, in the order of
-[project-structure.md](project-structure.md) (rule 2 of [AGENTS.md](../AGENTS.md) forbids editing
-`cmd/`). v1 is a major release: the new binary drops what this file removes or deprecates, with no
-warning release first (see [Removals in v1](#removals-in-v1)). Bugs found on the way are listed at the end; they are fixed on `main`, like any fix
-outside `v1/`. [new-features.md](new-features.md) lists what v1 adds or changes, built or planned.
+"Users" are the integrations that pass a flag: the GitHub Action (`action.yml`) and the GitLab component
+(`templates/plumber.yml`, through `PLUMBER_ANALYZE_*` variables).
 
-Column meanings:
+## What changes for users
 
-- Docs: where a user can read about it. "help" means only the `--help` text.
-- Rows: the rows of the v1 suite that run it (`test/v0/local` test and row names, or `e2e` for the
-  rows of `test/v0/e2e`). `TestHelpFlag` rows are left out, since every command has one.
-- Users: the integrations that pass it: the GitHub Action (`action.yml`), the GitLab component
-  (`templates/plumber.yml`, through `PLUMBER_ANALYZE_*` variables) and the self-scan workflow
-  (`.github/workflows/plumber-action.yml`).
+Built:
+
+| Change | v0 |
+|---|---|
+| `analyze github.com/owner/repo` or `analyze gitlab.com/group/project`: the host names the provider | `--provider`, `--project` and `--gitlab-url` |
+| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic | 27 controls on each |
+| An unknown name in `--controls` is an error that lists the provider's controls, before any request | Accepted when the other provider has the control |
+| The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN`, and `GITLAB_TOKEN` | Falls back to `gh auth token` |
+| A run reads only the repository's own files | Fetches every import, and the settings a control needs |
+| Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
+| An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
+| `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
+| `PLUMBER_LOG_LEVEL` sets the log level: `debug`, `info` (default), `warn` or `error` | `--verbose` |
+
+Planned:
+
+| Change | Step |
+|---|---|
+| `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | 7 |
+| The `mise` section and each of its checks must say `enabled`; v0 reads a missing one as on | 7 |
+| `--resolve-depth` and `--sanity` read imports and settings; a check whose stage is off says "not run" | 9, 11, 12 |
+| A missing token or right fails at the start, with exit 2; v0 goes on and reports the settings as unknown | 9 |
+| The ref can be a branch, a tag or a commit, and a local run needs no `git` binary | 9 |
+| Three scores, Static, Depth and Sanity, each with its gate | 9, 13 |
+| The checks of zizmor and poutine | 18 |
 
 ## Commands
 
-| Command | Defined in | Docs | Rows | Decision | Why |
-|---|---|---|---|---|---|
-| `analyze [TARGET]` | `cmd/analyze_gitlab.go` | README | `TestAnalyze/*`, e2e | keep | The product. |
-| `capabilities` | `cmd/capabilities.go` | README | `TestRoot/capabilities` | keep | Parent of `defaults`. |
-| `capabilities defaults` | `cmd/capabilities.go` | README, `docs/PBOM.md` | `TestRoot/capabilities-defaults` | keep | Starting point for the `capabilities` key. |
-| `catalog` | `cmd/catalog.go` | none | `TestRoot/catalog` | keep, document | The platform and the docs site read its JSON (comment at `cmd/catalog.go:21`). README never names it. |
-| `completion <shell>` | cobra | help | `TestCompletion/*` | keep | Built into cobra, costs nothing. |
-| `config` | `cmd/config.go` | README | `TestConfig/config` | keep | Parent of the config subcommands. |
-| `config view` | `cmd/config.go` | help | `TestConfig/config-view-*` | keep, absorb `resolve` | Shows the effective config. |
-| `config resolve` | `cmd/config_resolve.go` | help | `TestConfig/config-resolve*` | merge into `view` | Same loading and marshalling as `view`; it only adds `-o`. `view -o FILE` (no color) covers it. |
-| `config diff` | `cmd/config.go` | help | `TestConfig/config-diff*` | keep, fix | Compares raw keys with the default and ignores `extends`, so an overlay shows every missing key as removed. |
-| `config generate` | `cmd/config.go` | README | `TestConfig/config-generate*` | keep | Full commented template; `--overlay` writes the minimal starter. |
-| `config init` | `cmd/init.go` | README | `TestConfig/config-init-*` | keep | Interactive counterpart of `generate --overlay`. Refuses to run without a TTY or when `CI` is set. |
-| `config migrate` | `cmd/config_migrate.go` | `docs/plumber-yaml-v2-migration.md` | `TestConfig/config-migrate*` | keep, align flags | Needed while v1 files exist. Flags differ from its siblings (see below). |
-| `config slim` | `cmd/config_slim.go` | help | `TestConfig/config-slim*` | keep | Inverse of `resolve`. |
-| `config validate` | `cmd/config.go` | README | `TestConfig/config-validate-*` | keep | |
-| `explain [CODE \| -a N]` | `cmd/explain.go`, `cmd/explain_attack.go` | README | `TestExplain/*` | keep | |
-| `score-compare` | `cmd/score_compare.go` | `docs/scoring-v4-migration.md` | `TestScoreCompare/*` | remove | Hidden. Its own comment calls it "a Radar operational tool, not a user-facing analyze workflow" (`cmd/score_compare.go:378`). It belongs in an internal tool. |
-| `version` | `cmd/version.go` | README | `TestRoot/version*` | keep, add `--json` and `--short` | Only the command prints the version: `plumber --version` stays an unknown flag (`TestRoot/version-flag-unsupported`). It follows golangci-lint's `version`, without `--debug`: one line with the version, Go version, commit and date, `--json` for the same as JSON, `--short` for the version alone. |
-| `help` | cobra | help | `TestRoot/help*` | keep | |
+Kept as they are: `analyze`, `completion`, `explain`, `help`, and `config` with `generate`, `init`, `slim` and
+`validate`. `config generate` builds its file from `config.Default()`, and `--overlay` still writes the minimal
+starter.
 
-### Flags of commands other than `analyze`
-
-| Flag | Commands | Decision | Why |
-|---|---|---|---|
-| `-v`, `--verbose` (global) | all | replace with `PLUMBER_LOG_LEVEL` | The variable sets the level of the zerolog logger: `debug`, `info` (the default), `warn` or `error`; any other value means `info`, as golangci-lint's `LOG_LEVEL`. See "Removals in v1". |
-| `--no-descriptions` | `completion <shell>` | keep | cobra built-in. |
-| `-c`, `--config` | `config view/diff/resolve/slim/validate` | keep | |
-| `--no-color` | `config view/diff` | keep | |
-| `--explain` | `config view` | keep | Prints its lines in random order; the row sorts them (known quirk). |
-| `--fail-warnings` | `config validate` | keep | Same meaning as on `analyze`. |
-| `-o`, `--output`; `-f`, `--force`; `--overlay` | `config generate/init/resolve/slim` | keep | |
-| `--input`, `--output`, `--in-place` | `config migrate` | deprecate `--input`, add `-c/--config` and `-o` | Every other config subcommand reads its file with `-c/--config` and writes with `-o`. |
-| `--all`, `--list`, `--json` | `explain` | keep | `--all --json` overlaps `catalog` on issue codes only; `catalog` also carries controls and schemas. |
-| `-a`, `--attack`; `--project`; `--provider`; `--run` | `explain` | keep | |
-| `--input`, `--output` | `score-compare` | remove | With the command. |
+| Command | Decision | Why |
+|---|---|---|
+| `capabilities`, `capabilities defaults` | remove | `config view` prints the built-in list too. `pkg/config` keeps it. |
+| `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
+| `config view` | keep, absorb `resolve` | `view -o FILE` writes the effective configuration without color. It also prints the built-in capabilities. `--explain` prints its lines in random order in v0. |
+| `config resolve` | merge into `view` | The same loading; it only adds `-o`. |
+| `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. |
+| `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. |
+| `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
+| `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
+| `-v`, `--verbose` (global) | replace with `PLUMBER_LOG_LEVEL` | `-v` stays unused. |
 
 ## `analyze` flags
 
-Every `analyze` flag also reads `PLUMBER_ANALYZE_<FLAG>` (the map at `cmd/analyze_gitlab.go:631`).
-The GitLab component relies on this and passes nothing on the command line. Keep it.
+Every flag also reads `PLUMBER_ANALYZE_<FLAG>`, which the component relies on. The flags with a key below are also
+read from the `analyze:` section ([Configuration](project-structure.md#configuration)). Flags that aren't listed are
+kept as they are.
 
-The flags that decide what a run checks also get a key in the `analyze:` section of
-`.plumber.yaml`, named in the Decision column: a flag wins over its variable, which wins over the
-file. The flags that describe one run (target, project, branch, URLs, outputs, publish, tokens)
-stay flags only ([Configuration](project-structure.md#configuration)).
+| Flag | Users | Decision |
+|---|---|---|
+| `--resolve-depth N\|max` (new) | Action, component (default `max`) | Default 0, key `resolve_depth`. Fetches imported actions, reusable workflows, includes and components. On GitLab it is 0 or `max`. |
+| `--sanity` (new) | Action, component (default on) | Default off, key `sanity`. Reads protections, rulesets, project settings and, on GitHub, environments, workflow states and default token permissions. |
+| `--min-points`, `--min-score` | Action, component | Keep, keys `min_points` and `min_score`. Add a gate per stage: `--min-score static=A,depth=C,sanity=A`. |
+| `--controls`, `--skip-controls` | Action, component | Keep, keys `controls` and `skip_controls`. |
+| `--fail-warnings` | Action, component | Keep, key `fail_warnings`. |
+| `--score-profile` | | Keep, key `score_profile`. Drop `v3` once Radar no longer compares the two. |
+| `--glsast`, `--mr-comment`, `--badge`, `--ci-config-path` | component | Keep, and warn on GitHub, where they do nothing useful. |
+| `--threshold` | Action and component pass it when not 100 | Remove: deprecated since the gate moved to the score. The Action and the component stop passing it first. |
+| `--score` | component (documented as a no-op) | Remove: it does nothing. |
 
-| Flag | Docs | Rows | Users | Decision | Why |
-|---|---|---|---|---|---|
-| `--gitlab-url` | help | | component | keep | |
-| `--github-url` | help | | Action | keep | GitHub Enterprise Server. |
-| `--project` | help | `analyze-*-no-token` | Action, component | keep | |
-| `--provider` | help | `analyze-bad-provider` | | keep | Needed when the host doesn't tell. |
-| `--branch` | help | e2e | component | keep | |
-| `--config` | help | `analyze-missing-config` | Action, component | keep | |
-| `--min-points`, `--min-score` | README, `docs/scoring.md` | `analyze-bad-min-*` | Action, component | keep, add per-stage gates, key `min_points`, `min_score` | The score gate. `--min-score A` gates the overall score; `--min-score static=A,depth=C,sanity=A` gates each stage ([analyze-flow.md](analyze-flow.md#evaluation-score-outputs-and-exit-code)). A gate on a stage that is off is a usage error. |
-| `--threshold` | `docs/scoring.md` (deprecated) | `analyze-bad-threshold` | Action and component pass it when not 100 | remove | Deprecated since the gate moved to the score (2026-07-09). It already prints a warning (`cmd/analyze_gitlab.go:710`). Drop it from the Action and the component first. |
-| `--print` | help | | component | keep | |
-| `-o`, `--output` | README | e2e | Action, component, self-scan | keep | |
-| `--csv` | README, `docs/FINGERPRINT.md` | | | keep | Documented, no integration passes it. |
-| `--ocsf` | README, `docs/OCSF.md` | | | keep | Same. |
-| `--sarif` | README | | Action (uploaded to Code Scanning), self-scan | keep | |
-| `--junit` | README | | | keep | GitLab test report, new on `main` in 0.7.35. |
-| `--glsast` | README | | component | keep, warn on GitHub | Written on GitHub too, where nothing reads a GitLab SAST report. |
-| `--pbom`, `--pbom-cyclonedx` | README, `docs/PBOM.md` | | Action, component | keep | |
-| `--mr-comment` | none | | component | keep, warn on GitHub | GitLab only. On GitHub it is ignored without a word (`provider/github.go:149`). |
-| `--badge` | none | | component | keep, warn on GitHub | Same as `--mr-comment`. |
-| `--ci-config-path` | help | | component | keep, warn on GitHub | Only the GitLab path reads it. |
-| `--score` | `docs/scoring.md`, `docs/PBOM.md` (deprecated) | | component (input documented as a no-op) | remove | Does nothing: the banner is on by default (`cmd/analyze_shared.go:471`). Its help still describes behavior. |
-| `--score-point` | help | | Action (`score: true`), component, self-scan | keep | The only live score-display flag once `--score` goes. A rename to `--score-details` could come with the removal of `--score`. |
-| `--score-profile` | `docs/scoring.md`, `docs/scoring-v4-migration.md` | `analyze-bad-score-profile` | | keep, key `score_profile` | `v4` is the default. Drop `v3` once Radar no longer compares the two; until then nothing to do. |
-| `--score-push`, `--score-endpoint` | README (through inputs) | | Action, component | keep | |
-| `--platform`, `--platform-allow-http` | `docs/platform-push-testing.md` | `analyze-platform-plain-http` | Action, component | keep | |
-| `--controls`, `--skip-controls` | help | `analyze-unknown-*`, e2e | Action, component | keep, key `controls`, `skip_controls` | |
-| `--no-controls` | README | `analyze-no-controls-with-controls` | | keep | PBOM-only runs. |
-| `--fail-warnings` | README | | Action, component, self-scan | keep, key `fail_warnings` | |
-| `--resolve-depth N\|max` (new) | none yet | | Action, component (default `max`) | add, default 0, key `resolve_depth` | Fetches imported actions, reusable workflows, includes and components down to N levels, or with `max` until nothing is left or the run reaches its budget of 100. Today every run resolves them with no depth limit; the rewrite makes a CLI run static by default ([analyze-flow.md](analyze-flow.md)). On GitLab the server merges the includes, so the depth is 0 or `max`. |
-| `--sanity` (new) | none yet | | Action, component (default on) | add, default `false`, key `sanity` | Reads branch protection, rulesets, project settings and, on GitHub, environments, workflow states and default token permissions. Today a run reads them whenever a control needs them, and the GitHub ones on every run. The e2e rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab) need it. |
-
-The long help of `analyze` has a hand-written "Optional flags" list next to cobra's own list. It has
-drifted: it lacks `--csv`, `--ocsf`, `--sarif`, `--glsast`, `--platform` and
-`--platform-allow-http`, and it describes `--badge` and `--mr-comment` differently from the flag
-usage. Proposed: delete the hand-written list and keep the examples and exit codes.
+The help loses its hand-written "Optional flags" list, which has drifted from the real flags, and keeps the examples
+and exit codes.
 
 ## Output formats
 
-| Output | Format | Docs | Users | Decision | Why |
-|---|---|---|---|---|---|
-| Text report on stdout | | README | everyone | keep | |
-| `--output` JSON | no schema version key; `cliVersion` and `plumberScore.profileId` | README, several docs | Action, component, `explain --run` | keep, add a schema version and the three scores | Consumers can't tell report shapes apart today. The Static, Depth and Sanity scores sit next to the overall score, which stays in `plumberScore`. |
-| v0.2.x per-control blocks in the JSON (`*Result`, `cmd/legacy_json*.go`) | same file as `--output` | none | unknown | remove | Spliced into the JSON outside platform mode; the flat `findings` array is deleted to make room (`cmd/analyze_gitlab.go:1197`). The new report keeps `findings` as its only shape. Before the json output step, search the Action, the component, the platform and Radar for a reader. |
-| CSV | `cmd/csv.go` | README | | keep | |
-| OCSF | OCSF 1.8.0 | `docs/OCSF.md` | | keep | |
-| SARIF | 2.1.0 | README | Action | keep | |
-| GitLab SAST | schema 15.0.4 | README | component | keep | |
-| PBOM | `pbomVersion` 1.0.0 | `docs/PBOM.md` | Action, component | keep | |
-| PBOM CycloneDX | CycloneDX 1.5 | `docs/PBOM.md` | Action, component | keep | |
-| Run cache (`<user cache>/plumber/runs`) | same bytes as `--output` | `docs/scoring.md` | `explain -a` | keep | Written on every run. |
-| MR comment, badge | GitLab API | none | component | keep | |
-| Score push | hosted score service | README (through inputs) | Action, component | keep | |
-| Platform push | contract `schema_version: 1` | `docs/platform-push-testing.md` | Action, component | keep | |
+Kept: the text report, CSV, OCSF 1.8.0, SARIF 2.1.0, JUnit, GitLab SAST 15.0.4, PBOM and its CycloneDX 1.5 form,
+the run cache that `explain -a` reads, the MR comment, the badge, and the score and platform pushes.
+
+The JSON report changes:
+
+- It gets a schema version key, and the three scores next to the overall one, which stays in `plumberScore`.
+- It loses the v0.2.x blocks, one per control, which replace the `findings` array outside platform mode. Before step
+  13 removes them, search the Action, the component, the platform and Radar for a reader.
 
 ## `.plumber.yaml` keys
 
-| Key | Docs | Decision | Why |
-|---|---|---|---|
-| `version` | README, migration doc | keep | |
-| `analyze` (new) | none yet | add | `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile`: the `analyze` flags that decide what a run checks. A platform admin sets them here; platform mode forces none. |
-| `extends: plumber:default` | README, default config comments | keep, document in the migration doc | |
-| `gitlab.controls`, `github.controls` | README, `docs/GITLAB_ISSUES.md`, `docs/GITHUB_ISSUES.md` | keep | |
-| `<provider>.auth.requireAuth` | none | remove | Parsed (`configuration/plumberconfig.go:303`) and never read. |
-| `capabilities` | `docs/PBOM.md`, default config comments | keep | Ignored in platform mode. |
-| top-level `controls` (schema v1) | migration doc | remove (turn into an error) | Converted with a warning that already says v1 support will be removed; the migration doc promises rejection in 1.0.0. `config migrate` handles the upgrade. |
-| top-level `engine` | migration doc | remove (turn into an error) | Ignored with a warning today. Goes with `controls`. |
-| `includePlumberDefaults` (per control) | default config comments | keep | Only on the two allowlist controls, only with `extends`. |
-| `releaseWorkflowsMustNotRestoreUntrustedCache` (renamed) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | `config migrate` renames it. |
-| `pipelineMustNotLeakSecretsInConfig` (removed control) | `docs/GITHUB_ISSUES.md` | keep the warning, remove with v1 | |
-
-Controls themselves are out of scope here: v0 ships 27 GitLab and 27 GitHub controls, which become the
-checks of v1's controls (next section). The 27 GitHub controls benched in `configuration/registry.go`
-stay out of v1, and [monorepo#934](https://github.com/getplumber/monorepo/issues/934) lists them.
+| Key | Decision | Why |
+|---|---|---|
+| `analyze` (new) | add | See the flags above. |
+| `extends`, `capabilities` | keep | Document both in the migration guide. Platform mode ignores `capabilities`. |
+| `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources, and only with `extends`. |
+| `<provider>.auth.requireAuth` | remove | Parsed and never read. |
+| top-level `controls` and `engine` | turn into an error | v0 converts the first and ignores the second, with a warning. `config migrate` handles both. |
+| `releaseWorkflowsMustNotRestoreUntrustedCache`, `pipelineMustNotLeakSecretsInConfig` | remove with v1 | A renamed control and a removed one, which v0 warns about. |
 
 ### Key names in v1
 
-Every key of v1's `.plumber.yaml` is snake_case. A control covers a topic and holds named checks,
-and each v0 control becomes one check ([ADR 0013](adr/0013-one-control-per-topic.md)). A check sits at
-`<provider>.<control>.<check>` (`github.container.forbidden_tags`), which is also its Rego package,
-and the CLI and the report name the control (`container`). There is no `controls:` level under the
-provider. A v0 file has keys v1 doesn't know, and `config migrate` will rewrite it.
-
-Top level and `analyze`:
+Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-control-per-topic.md)), and
+`config migrate` will rewrite a v0 file.
 
 | v0 | v1 |
 |---|---|
@@ -216,39 +165,31 @@ Controls (G: GitLab, H: GitHub):
 | `workflowMustIncludeRequiredActions` | `workflow.required_actions` | H |
 | `workflowsMustBeValid` | `workflow.invalid_workflows` | H |
 
-The 27 benched GitHub controls have no v1 check.
+The 27 GitHub controls benched in `configuration/registry.go` have no v1 check
+([monorepo#934](https://github.com/getplumber/monorepo/issues/934)).
 
 ## Removals in v1
 
-The new binary drops each item below outright. Nothing warns first: the new binary first ships at
-the switch step, so a warning release from it can't come before the removal. `CHANGELOG.md` and a
-v1 migration guide list every item with its replacement. The suite runs both binaries until the
-switch, so the rows of the old behavior stay until then.
+The rows of `test/v0` keep the old behavior until the switch, which deletes them.
 
-| Item | Replacement | Golden rows that change at the switch |
-|---|---|---|
-| `analyze --threshold` | `--min-score` or `--min-points`; the Action and the component stop passing it | `TestAnalyze/analyze-bad-threshold` (removed or turned into an unknown-flag row), `TestHelpFlag/help-flag-analyze` |
-| `analyze --score` | none: the banner is on by default | `TestHelpFlag/help-flag-analyze` |
-| `score-compare` | an internal tool for Radar | `TestScoreCompare/*` and `TestHelpFlag/help-flag-score-compare` removed; `TestExplain` keeps its inputs under a new folder name |
-| `config resolve` | `config view -o` | `TestConfig/config-resolve*`, `TestHelpFlag/help-flag-config-resolve`, `help-flag-config`, `help-flag-config-view` |
-| `config migrate --input` | `-c/--config` | `TestHelpFlag/help-flag-config-migrate` |
-| `auth.requireAuth` | none: it never did anything | none |
-| top-level `controls` and `engine` | `config migrate` | `TestConfig/config-validate-legacy` (becomes an error); `TestConfig/config-migrate*` unchanged |
-| v0.2.x blocks in the JSON | the `findings` array | e2e goldens (their `report` loses the blocks) |
-| `-v`, `--verbose` | `PLUMBER_LOG_LEVEL=debug`; `-v` stays unused | `TestRoot/version-verbose` stays in `test/v0/local`; `test/v1/local` has no such row, and its `--help` rows have no `-v` |
+| Item | Replacement |
+|---|---|
+| `analyze --threshold` | `--min-score` or `--min-points` |
+| `analyze --score` | none: the banner is on by default |
+| `score-compare` | an internal tool for Radar |
+| `capabilities`, `capabilities defaults` | `config view` |
+| `catalog` | `explain --all --json` for the ISSUE codes, `config generate` for the controls and checks |
+| `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
+| `config resolve` | `config view -o` |
+| `config migrate --input` | `-c/--config` |
+| `auth.requireAuth` | none: it never did anything |
+| top-level `controls` and `engine` | `config migrate` |
+| v0.2.x blocks in the JSON | the `findings` array |
+| `-v`, `--verbose` | `PLUMBER_LOG_LEVEL=debug` |
 
-## Follow-up during the rewrite
-
-1. Apply the decisions above as each command is rewritten, and list the removals in the v1
-   migration guide.
-2. Delete the hand-written flag list from the `analyze` long help.
-3. Add `version --json` and `--short`, the JSON schema version key and the GitHub warnings for `--glsast`,
-   `--mr-comment`, `--badge` and `--ci-config-path`.
-4. Document `catalog` in the README, and `extends` and `capabilities` in the migration doc.
-5. Static by default: the Action and the component get inputs for `--resolve-depth` and
-   `--sanity` at the switch step, with the defaults `max` and on, so their users keep today's
-   coverage. The release notes say that a CLI run no longer reads imports or settings unless
-   asked.
+The release notes also say that a CLI run no longer reads imports or settings unless asked. The Action and the
+component get inputs for `--resolve-depth` and `--sanity` at the switch, on by default, so their users keep today's
+coverage.
 
 ## Bugs found, to fix on `main`
 

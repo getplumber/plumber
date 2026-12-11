@@ -3,15 +3,21 @@ package policy
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/open-policy-agent/opa/v1/ast"
 	"github.com/open-policy-agent/opa/v1/rego"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 func errorContains(s string) assert.ErrorAssertionFunc {
@@ -225,9 +231,19 @@ func TestFindings(t *testing.T) {
 		want want
 	}{
 		{
-			name: "deny set",
+			name: "severity of the code",
 			rs:   result([]any{map[string]any{"code": "ISSUE-102", "line": 3, "control": "a"}}),
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a"}}, error: assert.NoError},
+			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a", Severity: "medium"}}, error: assert.NoError},
+		},
+		{
+			name: "severity set by the policy",
+			rs:   result([]any{map[string]any{"code": "ISSUE-102", "severity": "low"}}),
+			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Severity: "low"}}, error: assert.NoError},
+		},
+		{
+			name: "unknown code",
+			rs:   result([]any{map[string]any{"code": "ISSUE-999"}}),
+			want: want{error: errorContains("the catalog has no ISSUE-999")},
 		},
 		{name: "empty deny set", rs: result([]any{}), want: want{findings: []finding.Finding{}, error: assert.NoError}},
 		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no deny set")}},
@@ -246,4 +262,57 @@ func TestFindings(t *testing.T) {
 			assert.Equal(t, tt.want.findings, got)
 		})
 	}
+}
+
+func raisedCodes(c *ast.Compiler, module *ast.Module) []string {
+	issueCode := regexp.MustCompile(`^ISSUE-\d+$`)
+	codes := map[string]bool{}
+	seen := map[*ast.Rule]bool{}
+	var visit func(rule *ast.Rule)
+	visit = func(rule *ast.Rule) {
+		if seen[rule] {
+			return
+		}
+		seen[rule] = true
+		ast.WalkTerms(rule, func(term *ast.Term) bool {
+			if s, ok := term.Value.(ast.String); ok && issueCode.MatchString(string(s)) {
+				codes[string(s)] = true
+			}
+			return false
+		})
+		for dependency := range c.Graph.Dependencies(rule) {
+			if next, ok := dependency.(*ast.Rule); ok {
+				visit(next)
+			}
+		}
+	}
+	for _, rule := range module.Rules {
+		visit(rule)
+	}
+	return slices.Collect(maps.Keys(codes))
+}
+
+func TestPolicyCodesMatchCatalog(t *testing.T) {
+	t.Parallel()
+	c, err := compiler()
+	require.NoError(t, err)
+	codes := map[string][]string{}
+	for _, topic := range config.NewCatalog("").Controls {
+		for _, issue := range topic.Issues {
+			for _, provider := range issue.Providers {
+				name := path.Join("policies", provider, topic.Name, issue.Setting, "policy.rego")
+				codes[name] = append(codes[name], issue.Code)
+			}
+		}
+	}
+	var policies int
+	for name, module := range c.Modules {
+		if path.Base(name) != "policy.rego" {
+			continue
+		}
+		policies++
+		assert.Contains(t, codes, name, "a policy whose setting has no issue in the catalog")
+		assert.ElementsMatch(t, codes[name], raisedCodes(c, module), "the codes of the catalog and of %s", name)
+	}
+	assert.Positive(t, policies)
 }

@@ -1,0 +1,62 @@
+capabilities:
+  - name: secret_detection
+    recognizers:
+      - tool: gitleaks
+        images: ["*zricethezav/gitleaks*", "*gitleaks/gitleaks*"]
+        commands: ["*gitleaks*"]
+      - tool: betterleaks
+        images: ["*betterleaks/betterleaks*"]
+        commands: ["*betterleaks*"]
+      - tool: trufflehog
+        images: ["*trufflesecurity/trufflehog*"]
+        commands: ["*trufflehog*"]
+      - tool: detect-secrets
+        commands: ["*detect-secrets*", "*detect_secrets*"]
+      - tool: ggshield
+        images: ["*gitguardian/ggshield*"]
+        commands: ["*ggshield secret*", "*ggshield scan*"]
+      - tool: gitlab-secret-detection
+        images: ["registry.gitlab.com/security-products/secrets*"]
+        gitlab_report_types: ["secret_detection"]
+        gitlab_include_template: ["Jobs/Secret-Detection*", "Security/Secret-Detection*"]
+        gitlab_include_component: ["*/secret-detection/*"]
+  - name: secrets_access
+    recognizers:
+      - tool: vault
+        github_actions: ["hashicorp/vault-action"]
+        commands: ["*vault *kv get*", "*vault read *", "*vault -* read *"]
+      - tool: aws-secrets-manager
+        github_actions: ["aws-actions/aws-secretsmanager-get-secrets"]
+        commands: ["*aws *secretsmanager get-secret-value*"]
+      - tool: aws-ssm-parameter-store
+        commands: ["*aws *ssm get-parameter*--with-decryption*"]
+      - tool: gcp-secret-manager
+        github_actions: ["google-github-actions/get-secretmanager-secrets"]
+        commands: ["*gcloud *secrets versions access*"]
+      - tool: azure-key-vault
+        github_actions: ["azure/get-keyvault-secrets"]
+        commands: ["*az *keyvault secret show*"]
+      - tool: 1password
+        github_actions: ["1password/load-secrets-action"]
+        commands: ["op read *", "* op read *", "*(op read *", "*`op read *", "op item get *", "* op item get *", "*(op item get *", "*`op item get *", "op inject *", "* op inject *", "op run *", "* op run *"]
+      - tool: bitwarden
+        github_actions: ["bitwarden/sm-action"]
+        commands: ["*bws secret get*", "bw get *", "* bw get *", "*(bw get *", "*`bw get *"]
+      - tool: doppler
+        github_actions: ["dopplerhq/secrets-fetch-action"]
+        commands: ["*doppler secrets get*", "*doppler secrets download*", "*doppler run *"]
+      - tool: infisical
+        github_actions: ["infisical/secrets-action"]
+        commands: ["*infisical secrets get*", "*infisical export*", "*infisical run *"]
+      - tool: conjur
+        github_actions: ["cyberark/conjur-action"]
+        commands: ["*conjur variable get*", "*conjur variable value*", "summon *", "* summon *", "*(summon *", "*`summon *"]
+      - tool: kubernetes-secrets
+        commands: ["*kubectl *get secret[ s/]*-o*", "*kubectl *get -* secret[ s/]*-o*"]
+      - tool: gitlab-secrets
+        gitlab_keywords: ["secrets"]
+      - tool: oidc
+        gitlab_keywords: ["id_tokens"]
+        github_permissions: ["id-token:write"]
+      - tool: github-secrets
+        github_expressions: ["secrets", "secrets.*"]

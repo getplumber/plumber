@@ -35,3 +35,7 @@ func defaultContainer() Container {
 		},
 	}
 }
+
+func container() control.Control {
+	return control.Container()
+}

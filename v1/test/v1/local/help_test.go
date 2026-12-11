@@ -9,6 +9,11 @@ func TestHelpFlag(t *testing.T) {
 	tests := []cliCase{
 		{name: "help-flag", args: []string{"--help"}},
 		{name: "help-flag-analyze", args: []string{"analyze", "--help"}},
+		{name: "help-flag-completion", args: []string{"completion", "--help"}},
+		{name: "help-flag-completion-bash", args: []string{"completion", "bash", "--help"}},
+		{name: "help-flag-completion-fish", args: []string{"completion", "fish", "--help"}},
+		{name: "help-flag-completion-powershell", args: []string{"completion", "powershell", "--help"}},
+		{name: "help-flag-completion-zsh", args: []string{"completion", "zsh", "--help"}},
 		{name: "help-flag-help", args: []string{"help", "--help"}},
 		{name: "help-flag-version", args: []string{"version", "--help"}},
 	}

@@ -1,5 +1,7 @@
 package github
 
+import "github.com/getplumber/plumber/v1/pkg/config/control"
+
 type Github struct {
 	Container  Container  `json:"container"`
 	Protection Protection `json:"protection"`
@@ -17,5 +19,16 @@ func Default() *Github {
 		Actions:    defaultActions(),
 		Secrets:    defaultSecrets(),
 		Workflow:   defaultWorkflow(),
+	}
+}
+
+func Controls() []control.Control {
+	return []control.Control{
+		container(),
+		protection(),
+		pipeline(),
+		actions(),
+		secrets(),
+		workflow(),
 	}
 }

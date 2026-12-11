@@ -1,0 +1,51 @@
+package control
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestControlJSON(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		json string
+	}
+	tests := []struct {
+		name    string
+		control Control
+		want    want
+	}{
+		{
+			name: "every field",
+			control: Control{Name: "container", Description: "Images.", Issues: []Issue{{
+				Code: "ISSUE-1", Setting: "tags", Providers: []string{"gitlab"}, RequiresTier: TierPremium,
+				Severity: SeverityLow, Title: "Title", Description: "Description", Remediation: "Fix",
+				NestedRemediation: "Nested fix", DocURL: "https://example.com", Role: RoleEntry, EntryKind: EntryPRTarget,
+			}}},
+			want: want{json: `{"name": "container", "description": "Images.", "issues": [{
+				"code": "ISSUE-1", "setting": "tags", "providers": ["gitlab"], "requiresTier": "premium",
+				"severity": "low", "title": "Title", "description": "Description", "remediation": "Fix",
+				"nestedRemediation": "Nested fix", "docUrl": "https://example.com", "role": "entry", "entryKind": "pr_target"
+			}]}`},
+		},
+		{
+			name:    "optional fields left out",
+			control: Control{Issues: []Issue{{}}},
+			want: want{json: `{"name": "", "description": "", "issues": [{
+				"code": "", "setting": "", "providers": null, "severity": "", "title": "", "description": "",
+				"remediation": "", "docUrl": "", "role": ""
+			}]}`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := json.Marshal(tt.control)
+			require.NoError(t, err)
+			assert.JSONEq(t, tt.want.json, string(got))
+		})
+	}
+}

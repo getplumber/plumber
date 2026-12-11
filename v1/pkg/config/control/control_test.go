@@ -8,6 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func issueCodes(c Control) []string {
+	var codes []string
+	for _, issue := range c.Issues {
+		codes = append(codes, issue.Code)
+	}
+	return codes
+}
+
 func TestToggleEmbedded(t *testing.T) {
 	t.Parallel()
 	type config struct {

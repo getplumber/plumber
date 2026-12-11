@@ -151,3 +151,17 @@ func defaultContainer() Container {
 		},
 	}
 }
+
+func container() control.Control {
+	return control.Container(
+		control.Issue{
+			Code:        "ISSUE-101",
+			Setting:     "authorized_sources",
+			Severity:    control.SeverityHigh,
+			Title:       "Untrusted image source",
+			Description: "A container image is pulled from a registry that is not listed in the authorized sources. Using untrusted registries increases supply chain attack risk.",
+			Remediation: "Use images from an authorized registry configured in .plumber.yaml under gitlab.container.authorized_sources.trusted_urls, or add the registry to the authorized list.",
+			Role:        control.RoleHygiene,
+		},
+	)
+}

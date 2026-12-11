@@ -2,6 +2,7 @@ package mise
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -54,4 +55,15 @@ func jsonOf(t *testing.T, v any) string {
 	data, err := json.Marshal(v)
 	require.NoError(t, err)
 	return string(data)
+}
+
+func TestControl(t *testing.T) {
+	t.Parallel()
+	got := Control()
+	assert.Equal(t, "mise", got.Name)
+	var settings []string
+	for _, issue := range got.Issues {
+		settings = append(settings, issue.Setting)
+	}
+	assert.Equal(t, []string{"lockfile", "versions", "sources", "tasks", "required"}, slices.Compact(settings))
 }

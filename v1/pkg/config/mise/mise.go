@@ -1,6 +1,10 @@
 package mise
 
-import "github.com/getplumber/plumber/v1/pkg/config/control"
+import (
+	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+)
 
 type Mise struct {
 	control.Toggle
@@ -28,5 +32,33 @@ func Default() *Mise {
 		Tasks:          defaultTasks(),
 		ExemptPackages: []string{},
 		ExemptPaths:    []string{},
+	}
+}
+
+func Control() control.Control {
+	return control.Control{
+		Name:        "mise",
+		Description: "The mise files of the repository: lockfiles, versions, sources and tasks.",
+		Issues: slices.Concat(
+			lockfile(),
+			versions(),
+			sources(),
+			tasks(),
+			presence(),
+		),
+	}
+}
+
+func presence() []control.Issue {
+	return []control.Issue{
+		{
+			Code:        "ISSUE-1010",
+			Setting:     "required",
+			Severity:    control.SeverityMedium,
+			Title:       "mise: the repository has no mise config",
+			Description: "`mise.required` is set, and the repository commits no mise config outside `mise.exempt_paths` (a `.tool-versions` file alone does not count). The tools CI installs are then not declared, locked or checked with mise.",
+			Remediation: "Declare the tools CI uses in a `mise.toml`, run `mise lock`, and commit both files. Remove `mise.required` if this repository does not use mise.",
+			Role:        control.RoleHygiene,
+		},
 	}
 }

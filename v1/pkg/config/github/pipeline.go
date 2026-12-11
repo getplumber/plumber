@@ -117,3 +117,7 @@ func defaultPipeline() Pipeline {
 		},
 	}
 }
+
+func pipeline() control.Control {
+	return control.Pipeline()
+}

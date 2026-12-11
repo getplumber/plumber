@@ -22,3 +22,30 @@ func defaultVariables() Variables {
 		Enabled: true,
 	}
 }
+
+func variables() control.Control {
+	return control.Control{
+		Name:        "variables",
+		Description: "The CI/CD variables set in the project settings.",
+		Issues: []control.Issue{
+			{
+				Code:        "ISSUE-201",
+				Setting:     "protected",
+				Severity:    control.SeverityMedium,
+				Title:       "CI/CD settings variable is not protected",
+				Description: "A project CI/CD settings variable is not marked protected, so it is injected into pipelines running on unprotected branches. Anyone who can push to such a branch can exfiltrate its value.",
+				Remediation: "Mark the variable protected in Settings > CI/CD > Variables so it is only exposed to pipelines on protected branches and tags.",
+				Role:        control.RolePrivilege,
+			},
+			{
+				Code:        "ISSUE-202",
+				Setting:     "masked",
+				Severity:    control.SeverityMedium,
+				Title:       "CI/CD settings variable is not masked",
+				Description: "A project CI/CD settings variable is not masked, so its value prints verbatim in every job log a project member can read.",
+				Remediation: "Enable masking in Settings > CI/CD > Variables. GitLab requires a value of at least 8 characters; restructure the secret if it cannot be masked by length.",
+				Role:        control.RolePrivilege,
+			},
+		},
+	}
+}
