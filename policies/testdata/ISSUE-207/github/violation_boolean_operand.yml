@@ -8,7 +8,7 @@
 # number or an expression as an index picks an item and keeps the field
 # after it. An expression nested deeper than the reduction reads is kept
 # whole.
-# Expected hits: 13, one per job.
+# Expected hits: 14, one per job.
 name: operand
 on: push
 jobs:
@@ -64,3 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: ': ${{ github.event.commits[github.event.number].message }}'
+  deep_index:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ toJSON(fromJSON(toJSON(fromJSON(github.event.head_commit['message'])))) }}"

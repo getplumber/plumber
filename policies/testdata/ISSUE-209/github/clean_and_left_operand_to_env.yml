@@ -1,0 +1,16 @@
+# The comment body is only a condition: && expands to one of the literals or
+# to an empty string (#624). Expect 0.
+name: And left operand to env
+on: [issue_comment]
+
+jobs:
+  direct:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "HAS_BODY=${{ github.event.comment.body && 'yes' || 'no' }}" >> "$GITHUB_ENV"
+  bound:
+    runs-on: ubuntu-latest
+    env:
+      HAS_BODY: ${{ github.event.comment.body && 'yes' || 'no' }}
+    steps:
+      - run: echo "HAS_BODY=$HAS_BODY" >> "$GITHUB_ENV"

@@ -419,6 +419,7 @@ func TestIssue206_TemplateInjection(t *testing.T) {
 				"violation_boolean_operand/call_argument",
 				"violation_boolean_operand/comparison_or_operand",
 				"violation_boolean_operand/contains_and_operand",
+				"violation_boolean_operand/deep_index",
 				"violation_boolean_operand/deep_nesting",
 				"violation_boolean_operand/group_operand",
 				"violation_boolean_operand/index_field",
@@ -434,6 +435,27 @@ func TestIssue206_TemplateInjection(t *testing.T) {
 			// An index holding a literal reads the field it names.
 			fixture:      "violation_index_field.yml",
 			expectedHits: []string{"violation_index_field/bad"},
+		},
+		{
+			// The left operand of && only comes out when it is empty (#624).
+			fixture:      "clean_and_left_operand.yml",
+			expectedHits: nil,
+		},
+		{
+			// The last operand of an && chain still reaches the script.
+			fixture: "violation_and_operand.yml",
+			expectedHits: []string{
+				"violation_and_operand/and_after_or",
+				"violation_and_operand/argument_before_and",
+				"violation_and_operand/both_sides",
+				"violation_and_operand/group_in_or",
+				"violation_and_operand/index_with_and",
+				"violation_and_operand/last_of_chain",
+				"violation_and_operand/or_after_and",
+				"violation_and_operand/or_before_and",
+				"violation_and_operand/right_of_and",
+				"violation_and_operand/right_of_group",
+			},
 		},
 	}
 
@@ -5126,17 +5148,18 @@ func TestIssue209_GitHubEnvInjection(t *testing.T) {
 		// A number as an index keeps the field after it.
 		{"violation_index_number_to_env.yml", []string{"violation_index_number_to_env/bad"}},
 		// Clean — each MUST stay silent (true-negative / false-positive guards).
-		{"clean_env_binding.yml", nil},          // env-bound title (single-line) to $GITHUB_ENV
-		{"clean_env_bound_ref_to_env.yml", nil}, // env-bound ref (single-line) to $GITHUB_ENV
-		{"clean_env_base64.yml", nil},           // env-bound body, but base64-encoded
-		{"clean_literal.yml", nil},              // static value
-		{"clean_pr_number.yml", nil},            // numeric field, not injectable
-		{"clean_head_sha.yml", nil},             // SHA, not injectable
-		{"clean_action_enum.yml", nil},          // enum, not injectable
-		{"clean_base_default_branch.yml", nil},  // base repo metadata (#230), not the fork's
-		{"clean_tojson.yml", nil},               // toJSON escapes the newline
-		{"clean_cross_line.yml", nil},           // sink and expression on different lines
-		{"clean_boolean_to_env.yml", nil},       // comparison / contains() is true or false (#624)
+		{"clean_env_binding.yml", nil},             // env-bound title (single-line) to $GITHUB_ENV
+		{"clean_env_bound_ref_to_env.yml", nil},    // env-bound ref (single-line) to $GITHUB_ENV
+		{"clean_env_base64.yml", nil},              // env-bound body, but base64-encoded
+		{"clean_literal.yml", nil},                 // static value
+		{"clean_pr_number.yml", nil},               // numeric field, not injectable
+		{"clean_head_sha.yml", nil},                // SHA, not injectable
+		{"clean_action_enum.yml", nil},             // enum, not injectable
+		{"clean_base_default_branch.yml", nil},     // base repo metadata (#230), not the fork's
+		{"clean_tojson.yml", nil},                  // toJSON escapes the newline
+		{"clean_cross_line.yml", nil},              // sink and expression on different lines
+		{"clean_boolean_to_env.yml", nil},          // comparison / contains() is true or false (#624)
+		{"clean_and_left_operand_to_env.yml", nil}, // the left operand of && only comes out empty (#624)
 	}
 
 	engine := opaengine.New()
