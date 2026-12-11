@@ -198,9 +198,8 @@ func markGatedFindings(findings []opaengine.Finding, sit *Situation) {
 			continue
 		}
 		if fires, _ := guardFires(f.Data); fires {
-			guard, _ := f.Data["downloadGuard"].(string)
 			findings[i].Data["occurrenceSeverity"] = string(SeverityLow)
-			findings[i].Data["gateNote"] = "the download never runs: " + guard + " is preinstalled on the runner"
+			findings[i].Data["gateNote"] = neverRunsNote(downloadGuards(f.Data))
 			continue
 		}
 		if sit == nil {

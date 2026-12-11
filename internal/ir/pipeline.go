@@ -983,8 +983,14 @@ type MutableRemoteExec struct {
 	// preinstalled-tool guard (`if ! command -v X`, `command -v X ||`,
 	// `which X ||`, `[ -x <path> ] ||`, `test -x ... ||`, `type X
 	// >/dev/null ||`): the download never runs on a runner where X is
-	// already on PATH. Empty when no such guard wraps the fetch.
+	// already on PATH. A check on a file keeps its path (it holds a `/`):
+	// X on PATH says nothing about that file. Empty when no such guard
+	// wraps the fetch.
 	DownloadGuard string `json:"downloadGuard,omitempty"`
+	// OtherDownloadGuards are the other guards when the action has several
+	// guarded downloads: none runs only when all these tools and
+	// DownloadGuard are there.
+	OtherDownloadGuards []string `json:"otherDownloadGuards,omitempty"`
 	// DownloadVerified is true when a checksum or signature check
 	// (sha256sum -c/--check, shasum -a 256/512 -c, sha512sum -c, gpg
 	// --verify, cosign verify-blob, or a literal 64-hex digest compared

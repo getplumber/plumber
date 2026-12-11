@@ -42,6 +42,7 @@ _signals contains sig if {
 		"uses": action.uses,
 		"line": object.get(action, "line", 0),
 		"guard": object.get(mre, "downloadGuard", ""),
+		"otherGuards": object.get(mre, "otherDownloadGuards", []),
 		"verified": object.get(mre, "downloadVerified", false),
 		"runsOn": object.get(job, "runsOn", []),
 		"runsOnExpression": object.get(job, "runsOnExpression", false),
@@ -60,6 +61,7 @@ _signals contains sig if {
 		"uses": "",
 		"line": 0,
 		"guard": object.get(mre, "downloadGuard", ""),
+		"otherGuards": object.get(mre, "otherDownloadGuards", []),
 		"verified": object.get(mre, "downloadVerified", false),
 		"runsOn": [],
 		"runsOnExpression": false,
@@ -94,8 +96,14 @@ _guard_fields(sig) := object.union(
 		"runsOn": sig.runsOn,
 		"runsOnExpression": sig.runsOnExpression,
 	},
-	_container_fields(sig),
+	object.union(_container_fields(sig), _other_guards_fields(sig)),
 ) if sig.guard != ""
+
+# _other_guards_fields carries the guards of the action's other guarded
+# downloads: control/trust.go needs every one of them to fire.
+default _other_guards_fields(_) := {}
+
+_other_guards_fields(sig) := {"otherDownloadGuards": sig.otherGuards} if count(sig.otherGuards) > 0
 
 # _container_fields carries `container: true` when the job runs its steps
 # inside a container (container:, job.image): the guard then checks the

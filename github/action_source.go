@@ -139,6 +139,12 @@ var (
 		`|!\s*\[\s*-x\s+([^;)&|\s]+?)\s*\]` +
 		`|test\s+!\s*-x\s+([^;)&|\s]+)`)
 
+	// reAndCondition and reOrCondition: the shell operators that join a
+	// guard-check to another condition, between commands (`&&`, `||`) or
+	// inside one `test` (`-a`, `-o`).
+	reAndCondition = regexp.MustCompile(`&&|\s-a\s`)
+	reOrCondition  = regexp.MustCompile(`\|\||\s-o\s`)
+
 	// reIfKeyword: the `if`/`then`/`else`/`elif`/`fi` keywords
 	// ifBlockGuard walks to track block nesting AND where the `then`
 	// branch of a negated check ends, matched as whole shell words.
@@ -312,7 +318,9 @@ func (h fetchHit) isProtected() bool {
 // when EVERY "exec"-tier hit is individually protected (isProtected),
 // never just the reported one, so one unguarded, unverified fetch
 // keeps the whole action's anchor alive even when another fetch in the
-// same source is fully guarded. nil when hits is empty.
+// same source is fully guarded. The guards are those of every fetch that
+// is not verified, since each of them must hold; DownloadVerified is set
+// only when every fetch is verified. nil when hits is empty.
 func strongestExecHit(hits []fetchHit) *ir.MutableRemoteExec {
 	if len(hits) == 0 {
 		return nil
@@ -339,13 +347,21 @@ func strongestExecHit(hits []fetchHit) *ir.MutableRemoteExec {
 	}
 	reported := execHits[0]
 	result := &ir.MutableRemoteExec{Tier: "exec", URL: reported.url, Ref: reported.ref, File: reported.sourceFile}
+	var guards []string
 	for _, h := range execHits {
 		if !h.isProtected() {
 			return result
 		}
+		if !h.verified && !slices.Contains(guards, h.guard) {
+			guards = append(guards, h.guard)
+		}
 	}
-	result.DownloadGuard = reported.guard
-	result.DownloadVerified = reported.verified
+	if len(guards) == 0 {
+		result.DownloadVerified = true
+		return result
+	}
+	result.DownloadGuard = guards[0]
+	result.OtherDownloadGuards = guards[1:]
 	return result
 }
 
@@ -524,14 +540,16 @@ func commandStart(joined string, fetchPos int) int {
 
 // sameLineGuard checks whether the command at joined[pos:] is
 // immediately preceded (modulo trailing whitespace) by `||`, whose
-// left-hand side (back to the start of the line, or the previous `;`
-// or `&&`) is a guard-check (reGuardCheck), anchored at the very start
+// left-hand side (back to the start of the line, or the previous `;`)
+// is a guard-check (reGuardCheck), anchored at the very start
 // of the command (past any leading whitespace, `(` or `{`): the
 // direct short-circuit form `command -v X || <fetch>`. A leading `!`
 // on that command (`! command -v X || <fetch>`) is a NEGATED check: it
 // inverts the semantics (the fetch then runs exactly when X IS
 // present), so it is refused before reGuardCheck ever runs, never
-// matched as a guard.
+// matched as a guard. So is a check joined to another condition
+// (`[ "$FORCE" != true ] && command -v X || <fetch>`): the fetch then
+// also runs when that condition fails, whether or not X is present.
 func sameLineGuard(joined string, pos int) string {
 	lineStart := strings.LastIndexByte(joined[:pos], '\n') + 1
 	before := strings.TrimRight(joined[lineStart:pos], " \t")
@@ -543,8 +561,8 @@ func sameLineGuard(joined string, pos int) string {
 	if i := strings.LastIndex(lhs, ";"); i+1 > cut {
 		cut = i + 1
 	}
-	if i := strings.LastIndex(lhs, "&&"); i+2 > cut {
-		cut = i + 2
+	if reAndCondition.MatchString(lhs[cut:]) {
+		return ""
 	}
 	cond := strings.TrimLeft(lhs[cut:], " \t({")
 	cond = reYAMLRunKey.ReplaceAllString(cond, "")
@@ -554,31 +572,30 @@ func sameLineGuard(joined string, pos int) string {
 	return guardCheckTool(reGuardCheck, cond)
 }
 
-// guardCheckTool extracts the tool (or the path whose basename is the
-// tool) a guard-check regex matched in cond, "" when it did not match
-// at all.
+// guardCheckTool extracts the tool a guard-check regex matched in cond,
+// or the file path it checks, kept whole; "" when it did not match at
+// all. A `-x` check always reads a file, so a bare name becomes a path in
+// the working directory (`./X`), never a tool on PATH. The double quotes
+// around a name or path are dropped, except around a `~`, which the shell
+// does not expand there.
 func guardCheckTool(re *regexp.Regexp, cond string) string {
 	m := re.FindStringSubmatch(cond)
 	if m == nil {
 		return ""
 	}
 	for _, g := range m[1:] {
-		if g != "" {
-			return toolBasename(g)
+		if g == "" {
+			continue
 		}
+		if !strings.HasPrefix(g, `"~`) {
+			g = strings.Trim(g, `"`)
+		}
+		if !strings.Contains(g, "/") && slices.Contains(strings.Fields(m[0]), "-x") {
+			g = "./" + g
+		}
+		return g
 	}
 	return ""
-}
-
-// toolBasename is the final path segment of s: a guard naming a path
-// ("[ -x /usr/local/bin/rustup ] ||") checks for the tool at that path,
-// so its basename is the tool.
-func toolBasename(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.LastIndexByte(s, '/'); i >= 0 {
-		s = s[i+1:]
-	}
-	return s
 }
 
 // ifBlockGuard scans joined for the nearest enclosing `if !
@@ -591,7 +608,9 @@ func toolBasename(s string) string {
 // branch's absence-guard means), so a fetch there is never guarded,
 // whatever the condition says. "" when fetchPos is not inside such a
 // guarded body at all, or the innermost block enclosing it is not a
-// guard-check (an ordinary `if` with unrelated logic never counts).
+// guard-check (an ordinary `if` with unrelated logic never counts). A
+// condition with an alternative (`if ! command -v X || [ "$FORCE" = true ]`)
+// is no guard either: its body also runs when X is present.
 func ifBlockGuard(joined string, fetchPos int) string {
 	type openIf struct {
 		condStart, condEnd, thenPos, thenEnd int
@@ -643,7 +662,11 @@ func ifBlockGuard(joined string, fetchPos int) string {
 			if bestSpan != -1 && span >= bestSpan {
 				continue // a previously found, more tightly enclosing block wins
 			}
-			if tool := guardCheckTool(reIfGuardCheck, joined[top.condStart:top.condEnd]); tool != "" {
+			cond := joined[top.condStart:top.condEnd]
+			if reOrCondition.MatchString(cond) {
+				continue
+			}
+			if tool := guardCheckTool(reIfGuardCheck, cond); tool != "" {
 				best, bestSpan = tool, span
 			}
 		}

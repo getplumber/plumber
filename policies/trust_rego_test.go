@@ -454,6 +454,9 @@ func TestIssue714_DownloadGuardAndRunsOn(t *testing.T) {
 	if guard, _ := f.Data["downloadGuard"].(string); guard != "rustup" {
 		t.Fatalf("downloadGuard = %q, want %q (Data=%+v)", guard, "rustup", f.Data)
 	}
+	if _, ok := f.Data["otherDownloadGuards"]; ok {
+		t.Fatalf("otherDownloadGuards set on an action with one guard (Data=%+v)", f.Data)
+	}
 	runsOn, _ := f.Data["runsOn"].([]any)
 	if len(runsOn) != 1 || runsOn[0] != "ubuntu-latest" {
 		t.Fatalf("runsOn = %+v, want [ubuntu-latest]", f.Data["runsOn"])
@@ -472,6 +475,17 @@ func TestIssue714_DownloadGuardAndRunsOn(t *testing.T) {
 	f = findingOfCode(t, findings, "ISSUE-714")
 	if c, _ := f.Data["container"].(bool); !c {
 		t.Fatalf("container = %v, want true (Data=%+v)", f.Data["container"], f.Data)
+	}
+
+	// An action with several guarded downloads carries every guard.
+	pipeline.Jobs[0].Uses[0].Metadata.MutableRemoteExec.OtherDownloadGuards = []string{"uv"}
+	findings, err = evaluateStrict(engine, context.Background(), pipeline, nil)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	f = findingOfCode(t, findings, "ISSUE-714")
+	if others, _ := f.Data["otherDownloadGuards"].([]any); len(others) != 1 || others[0] != "uv" {
+		t.Fatalf("otherDownloadGuards = %+v, want [uv]", f.Data["otherDownloadGuards"])
 	}
 }
 

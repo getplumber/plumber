@@ -35,6 +35,13 @@ func TestPreinstalled(t *testing.T) {
 		{"an ubuntu image the table does not carry", "ubuntu-20.04", "rustup", false, false},
 		{"unknown image", "self-hosted", "rustup", false, false},
 		{"empty image", "", "go", false, false},
+		{"ubuntu rustup path", "ubuntu-24.04", "$HOME/.cargo/bin/rustup", true, true},
+		{"ubuntu rustup path, braces", "ubuntu-24.04", "${HOME}/.cargo/bin/rustup", true, true},
+		{"ubuntu rustup path, spelled out", "ubuntu-24.04", "/home/runner/.cargo/bin/rustup", true, true},
+		{"ubuntu helm path", "ubuntu-24.04", "/usr/local/bin/helm", true, true},
+		{"ubuntu path of another directory", "ubuntu-24.04", "/usr/bin/helm", false, false},
+		{"macos installs rustup elsewhere", "macos", "$HOME/.cargo/bin/rustup", false, false},
+		{"a path no image installs", "ubuntu-24.04", "$RUNNER_TEMP/bin/helm", false, false},
 		{"case insensitive image and tool", "Ubuntu-24.04", "RUSTUP", true, true},
 	}
 	for _, tc := range cases {

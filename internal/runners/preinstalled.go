@@ -48,6 +48,24 @@ var preinstalledTools = map[string]map[string]bool{
 	}),
 }
 
+// ubuntuToolPaths is where the Ubuntu images install the tools a script
+// may check by path, read from the same repository's install scripts. The
+// other images use other places (macOS installs rustup with Homebrew), so
+// they have no entry.
+var ubuntuToolPaths = map[string]bool{
+	"$HOME/.cargo/bin/rustup": true,
+	"$HOME/.cargo/bin/cargo":  true,
+	"/usr/local/bin/aws":      true,
+	"/usr/local/bin/helm":     true,
+	"/usr/bin/docker":         true,
+	"/usr/bin/gh":             true,
+	"/usr/bin/kubectl":        true,
+}
+
+// homeSpellings rewrites the ways a script names the hosted Ubuntu
+// runner's home directory to the one ubuntuToolPaths uses.
+var homeSpellings = strings.NewReplacer("${HOME}/", "$HOME/", "/home/runner/", "$HOME/")
+
 // latestImage is the image each family's "-latest" label runs today:
 // ubuntu-latest moves to a newer image when GitHub says so, and this
 // table with it.
@@ -70,11 +88,17 @@ func toolSet(tools []string, extra ...string) map[string]bool {
 // "windows", case insensitive: LabelImages), and whether the image itself is one this
 // table covers at all. known is false for any other image: a
 // download-guard check against an unknown image answers nothing, it does
-// not answer "not preinstalled".
+// not answer "not preinstalled". A tool holding a `/` is a file path: it
+// is preinstalled when the image is known to install it there, and not
+// known otherwise.
 func Preinstalled(image, tool string) (preinstalled, known bool) {
 	tools, ok := preinstalledTools[strings.ToLower(image)]
 	if !ok {
 		return false, false
+	}
+	if strings.Contains(tool, "/") {
+		installed := strings.HasPrefix(strings.ToLower(image), "ubuntu-") && ubuntuToolPaths[homeSpellings.Replace(tool)]
+		return installed, installed
 	}
 	return tools[strings.ToLower(tool)], true
 }

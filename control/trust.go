@@ -40,8 +40,9 @@ var siblingOrganizations = [][2]string{
 // its fact state unknown: the guard is real, but whether it fires cannot
 // be decided statically, because the job runs its steps inside a
 // container (container:, job.image: the guard checks the container, not
-// the hosted image) or its runner label is not a plain hosted label
-// runners.LabelImages can answer for.
+// the hosted image), its runner label is not a plain hosted label
+// runners.LabelImages can answer for, or the guard checks a file path the
+// image is not known to install.
 func suppressed(f opaengine.Finding) (suppress, unknownRunner bool) {
 	data := f.Data
 	if truthy(data["downloadVerified"]) {
@@ -53,13 +54,14 @@ func suppressed(f opaengine.Finding) (suppress, unknownRunner bool) {
 	return guardFires(data)
 }
 
-// guardFires reports whether the preinstalled-tool guard a finding names
-// (Data "downloadGuard") fires on every image its job runs on, so the
-// download behind it never runs. unknownRunner is suppressed's: the guard
-// is real, but nothing static decides it. Both false without a guard.
+// guardFires reports whether every preinstalled-tool guard a finding names
+// (downloadGuards) fires on every image its job runs on, so no download
+// behind them ever runs. unknownRunner is suppressed's: the guards are
+// real, but nothing static decides them. Both false without a guard, or
+// when one tool is known to be missing: its download runs.
 func guardFires(data map[string]any) (fires, unknownRunner bool) {
-	guard, _ := data["downloadGuard"].(string)
-	if guard == "" {
+	guards := downloadGuards(data)
+	if len(guards) == 0 {
 		return false, false
 	}
 	if truthy(data["container"]) {
@@ -69,16 +71,45 @@ func guardFires(data map[string]any) (fires, unknownRunner bool) {
 	if !known {
 		return false, true
 	}
+	undecided := false
 	for _, image := range images {
-		preinstalled, known := runners.Preinstalled(image, guard)
-		if !known {
-			return false, true
-		}
-		if !preinstalled {
-			return false, false
+		for _, guard := range guards {
+			preinstalled, known := runners.Preinstalled(image, guard)
+			if !known {
+				undecided = true
+			} else if !preinstalled {
+				return false, false
+			}
 		}
 	}
-	return true, false
+	return !undecided, undecided
+}
+
+// downloadGuards is every tool or file path the downloads of a finding
+// check for before they run (Data "downloadGuard", then
+// "otherDownloadGuards"). Empty without a guard.
+func downloadGuards(data map[string]any) []string {
+	guard, _ := data["downloadGuard"].(string)
+	if guard == "" {
+		return nil
+	}
+	guards := []string{guard}
+	others, _ := data["otherDownloadGuards"].([]any)
+	for _, o := range others {
+		if s, ok := o.(string); ok {
+			guards = append(guards, s)
+		}
+	}
+	return guards
+}
+
+// neverRunsNote says why a finding whose guards all fire (guardFires) is
+// downgraded.
+func neverRunsNote(guards []string) string {
+	if last := len(guards) - 1; last > 0 {
+		return "the download never runs: " + strings.Join(guards[:last], ", ") + " and " + guards[last] + " are preinstalled on the runner"
+	}
+	return "the download never runs: " + guards[0] + " is preinstalled on the runner"
 }
 
 // runnerImagesFromData reads the job's own runs-on facts (runsOn,
