@@ -1,0 +1,10 @@
+# github.event.commits[0].message is a commit message: a number as an index
+# picks an item and keeps the field after it. Expect 1 on bad.
+name: Index number to env
+on: push
+
+jobs:
+  bad:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "DATA=${{ github.event.commits[0].message }}" >> "$GITHUB_ENV"

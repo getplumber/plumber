@@ -1341,6 +1341,23 @@ signal in false positives.
   run: echo "Title is $TITLE"
 ```
 
+An expression that can only expand to `true` or `false` is not flagged
+either: a comparison (`==`, `!=`, `<`, `>`, `<=`, `>=`), a `!`
+negation, a `contains()` / `startsWith()` / `endsWith()` call, or an
+`&&` / `||` combination of only those. A field on the left of `&&` is
+not flagged either: `&&` expands to its left operand only when that is
+empty. The check still fires when the field is the right operand of
+`&&` or an operand of `||`:
+
+```yaml
+# not flagged: the script only ever sees true or false
+- run: echo "approve=${{ github.event.comment.body == '/approve' }}" >> "$GITHUB_OUTPUT"
+# not flagged: the script only ever sees yes or no
+- run: echo "${{ github.event.comment.body && 'yes' || 'no' }}"
+# flagged: || expands to the comment body when the comparison is false
+- run: echo "${{ github.event.comment.body == '/approve' || github.event.comment.body }}"
+```
+
 When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout).
 
 ---
@@ -1382,7 +1399,10 @@ Attacker-controlled content reaches `$GITHUB_ENV` or `$GITHUB_PATH`.
 Those files are sticky: every following step inherits the variables and
 PATH entries they define. Injecting `NODE_OPTIONS=--require=./exfil.js`
 hijacks every later Node invocation; front-loading a directory onto
-`$GITHUB_PATH` shadows a real binary. Two shapes are flagged.
+`$GITHUB_PATH` shadows a real binary. Two shapes are flagged. As for
+ISSUE-207, an expression that expands to `true` or `false` (a comparison,
+`!`, `contains()` and the like) is not untrusted content, and neither is
+a field on the left of `&&`.
 
 **Direct.** The untrusted expression and the redirect are on the same
 `run:` line.

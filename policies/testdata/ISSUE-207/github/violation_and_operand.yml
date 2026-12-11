@@ -1,0 +1,50 @@
+# The field is the last operand of an && chain, or an || operand outside
+# one, so its text reaches the script. The first eight jobs ran the payload
+# on GitHub: getplumber-examples/github-actions-miscellaneous-knowledge,
+# branch test/2026-12-11-and-left-operand, run 48749212225.
+# In argument_before_and and index_with_and, the && belongs to another call
+# argument and to an index, so the field is not its left operand.
+# Expected hits: 10, one per job.
+name: and operand
+on: push
+jobs:
+  right_of_and:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ 'a' && github.event.head_commit.message }}"
+  both_sides:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ github.event.head_commit.message && github.event.head_commit.message }}"
+  last_of_chain:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ github.event.head_commit.message && 'a' && github.event.head_commit.message }}"
+  right_of_group:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ (github.event.head_commit.message && 'a') && github.event.head_commit.message }}"
+  or_before_and:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ github.event.head_commit.message || 'a' && 'b' }}"
+  or_after_and:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ github.event.head_commit.message && '' || github.event.head_commit.message }}"
+  and_after_or:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ '' || 'a' && github.event.head_commit.message }}"
+  group_in_or:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ (github.event.head_commit.message || 'a') || 'b' }}"
+  argument_before_and:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ format('a', github.event.head_commit.message, true && 'b') }}"
+  index_with_and:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ": ${{ toJSON(github.event.commits[contains('a', 'a') && 0 == 1].message) }}"
