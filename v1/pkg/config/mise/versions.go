@@ -30,7 +30,6 @@ func defaultVersions() Versions {
 
 func versions() control.Check {
 	return control.Check{
-		ID:          miseID,
 		Name:        "versions",
 		Title:       "mise tools must not use forbidden versions",
 		Description: "No tool request uses a forbidden version.",

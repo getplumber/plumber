@@ -154,9 +154,7 @@ func defaultContainer() Container {
 
 func container() control.Control {
 	return control.Container(
-		control.ForbiddenTags(),
 		control.Check{
-			ID:          "CTRL-101",
 			Name:        "authorized_sources",
 			Title:       "Container images must come from authorized sources",
 			Description: "Verifies that container images referenced in the pipeline are pulled only from an authorized registry.",

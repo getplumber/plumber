@@ -1,16 +1,23 @@
 package control
 
-func Pipeline(checks ...Check) Control {
+func Pipeline(extra ...Check) Control {
 	return Control{
+		ID:          "CTRL-400",
 		Name:        "pipeline",
 		Description: "What the jobs run, where they run, how they are configured, and what the pipeline must include.",
-		Checks:      checks,
+		Checks: append([]Check{
+			collidingRefs(),
+			debugTrace(),
+			unverifiedScripts(),
+			dockerInDocker(),
+			weakenedSecurityJobs(),
+			authorizedRunners(),
+		}, extra...),
 	}
 }
 
-func CollidingRefs() Check {
+func collidingRefs() Check {
 	return Check{
-		ID:          "CTRL-402",
 		Name:        "colliding_refs",
 		Title:       "Includes must not use ambiguous tag/branch refs",
 		Description: "Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs.",
@@ -28,9 +35,8 @@ func CollidingRefs() Check {
 	}
 }
 
-func DebugTrace() Check {
+func debugTrace() Check {
 	return Check{
-		ID:          "CTRL-203",
 		Name:        "debug_trace",
 		Title:       "Pipeline must not enable debug trace",
 		Description: "Detects pipelines that enable CI debug tracing, which prints masked variable values into job logs.",
@@ -47,9 +53,8 @@ func DebugTrace() Check {
 	}
 }
 
-func UnverifiedScripts() Check {
+func unverifiedScripts() Check {
 	return Check{
-		ID:          "CTRL-411",
 		Name:        "unverified_scripts",
 		Title:       "Pipeline must not execute unverified scripts",
 		Description: "Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.",
@@ -67,9 +72,8 @@ func UnverifiedScripts() Check {
 	}
 }
 
-func DockerInDocker() Check {
+func dockerInDocker() Check {
 	return Check{
-		ID:          "CTRL-412",
 		Name:        "docker_in_docker",
 		Title:       "Pipeline must not use Docker-in-Docker",
 		Description: "Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon.",
@@ -94,9 +98,8 @@ func DockerInDocker() Check {
 	}
 }
 
-func WeakenedSecurityJobs() Check {
+func weakenedSecurityJobs() Check {
 	return Check{
-		ID:          "CTRL-410",
 		Name:        "weakened_security_jobs",
 		Title:       "Security jobs must not be weakened",
 		Description: "Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped.",
@@ -113,9 +116,8 @@ func WeakenedSecurityJobs() Check {
 	}
 }
 
-func AuthorizedRunners() Check {
+func authorizedRunners() Check {
 	return Check{
-		ID:          "CTRL-511",
 		Name:        "authorized_runners",
 		Title:       "Jobs must run on authorized runners",
 		Description: "Verifies that the jobs in scope (by default the jobs that read secrets) ask for an authorized runner: GitLab tags, GitHub runs-on labels or runner group, never a forbidden label or a runner GitHub or GitLab.com operates.",

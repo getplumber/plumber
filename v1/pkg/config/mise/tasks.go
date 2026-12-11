@@ -14,7 +14,6 @@ func defaultTasks() Tasks {
 
 func tasks() control.Check {
 	return control.Check{
-		ID:          miseID,
 		Name:        "tasks",
 		Title:       "mise projects must declare the required tasks",
 		Description: "Every mise project declares the required tasks.",

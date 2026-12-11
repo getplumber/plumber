@@ -39,11 +39,11 @@ func defaultSecrets() Secrets {
 
 func secrets() control.Control {
 	return control.Control{
+		ID:          "CTRL-300",
 		Name:        "secrets",
 		Description: "How the workflows handle secrets and credentials.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-307",
 				Name:        "persisted_credentials",
 				Title:       "Checkout must not persist credentials",
 				Description: "Detects checkout steps that persist credentials in .git/config, especially when a later step uploads that path into an artifact.",
@@ -67,7 +67,6 @@ func secrets() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-302",
 				Name:        "inherited_secrets",
 				Title:       "Reusable workflows must not inherit secrets",
 				Description: "Detects reusable workflow calls made with secrets: inherit, which forwards every secret visible to the caller regardless of what the reusable workflow needs.",
@@ -83,7 +82,6 @@ func secrets() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-309",
 				Name:        "exported_context",
 				Title:       "Workflows must not expose all secrets at once",
 				Description: "Flags workflow steps that serialize the entire secrets context with toJson, exposing every secret the job can access.",

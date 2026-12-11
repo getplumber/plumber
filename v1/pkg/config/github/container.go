@@ -37,7 +37,5 @@ func defaultContainer() Container {
 }
 
 func container() control.Control {
-	return control.Container(
-		control.ForbiddenTags(),
-	)
+	return control.Container()
 }

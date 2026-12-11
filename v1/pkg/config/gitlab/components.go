@@ -35,11 +35,11 @@ func defaultComponents() Components {
 
 func components() control.Control {
 	return control.Control{
+		ID:          "CTRL-1200",
 		Name:        "components",
 		Description: "Where the CI/CD components come from.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-414",
 				Name:        "authorized_sources",
 				Title:       "Components must come from authorized sources",
 				Description: "Verifies that every CI/CD component the pipeline includes comes from a trusted source: an allowlisted pattern, the project's own root namespace, or the same GitLab instance.",

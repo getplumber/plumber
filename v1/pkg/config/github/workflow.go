@@ -97,11 +97,11 @@ func defaultWorkflow() Workflow {
 
 func workflow() control.Control {
 	return control.Control{
+		ID:          "CTRL-800",
 		Name:        "workflow",
 		Description: "The workflows' triggers, permissions and scripts, and the actions they must use.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-207",
 				Name:        "script_injection",
 				Title:       "Workflows must not inject user input in scripts",
 				Description: "Detects workflow run scripts that inline user-controlled template expressions directly, letting attacker-controlled values break out and execute commands.",
@@ -118,7 +118,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-209",
 				Name:        "env_injection",
 				Title:       "Workflows must not write untrusted content to $GITHUB_ENV",
 				Description: "Detects workflows that write user-controlled content to GITHUB_ENV or GITHUB_PATH, letting an attacker override variables or hijack later steps.",
@@ -135,7 +134,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-802",
 				Name:        "dangerous_triggers",
 				Title:       "Workflows must not use dangerous triggers",
 				Description: "Detects workflows reachable via a trigger that runs with base-repository secrets while being influenceable by an unprivileged caller, combined with checking out fork-controlled code.",
@@ -152,7 +150,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-804",
 				Name:        "untrusted_checkout",
 				Title:       "pull_request_target workflows must not check out the PR head",
 				Description: "Detects pull_request_target workflows that explicitly check out the pull request head, combining access to base-repo secrets with PR-author-controlled code.",
@@ -169,7 +166,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-705",
 				Name:        "untrusted_cache_writes",
 				Title:       "Untrusted triggers must not write the cache",
 				Description: "Flags jobs granted cache write (cache-mode: write or write-only) on an event GitHub restricts to read-only cache access, such as pull_request_target, issue_comment or workflow_run: code in such a run can poison the caches default-branch runs restore. Exempted workflows and jobs are listed as accepted risk.",
@@ -186,7 +182,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-801",
 				Name:        "missing_permissions",
 				Title:       "Workflows must declare permissions",
 				Description: "Verifies that workflows declare an explicit permissions block instead of falling back to the repository's default GITHUB_TOKEN permissions.",
@@ -202,7 +197,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-803",
 				Name:        "write_all_permissions",
 				Title:       "Workflow must not grant write-all permissions",
 				Description: "Detects workflow permissions blocks that grant write-all, giving the GITHUB_TOKEN write access to every API scope.",
@@ -218,7 +212,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-417",
 				Name:        "required_actions",
 				Title:       "Workflows must include required actions",
 				Description: "Verifies that every action or reusable workflow declared as required in the configuration is actually referenced by the project's workflows.",
@@ -234,7 +227,6 @@ func workflow() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-423",
 				Name:        "invalid_workflows",
 				Title:       "Workflow files must be valid",
 				Description: "Verifies that every workflow file under .github/workflows can be parsed as YAML; GitHub shows a file it cannot read as invalid and does not run it, so that workflow silently does nothing. GitHub's own schema checks, such as a job without runs-on, are out of scope.",

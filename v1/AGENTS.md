@@ -90,10 +90,11 @@ have the `cli` build tag.
 
 ## Adding a check
 
-It goes in the file of its control, `pkg/config/<provider>/<control>.go`: its settings, default, id, texts and ISSUE
-codes. When both providers have the check, its id, texts and codes go in `pkg/config/control/<control>.go`, once. Add
+It goes in the file of its control, `pkg/config/<provider>/<control>.go`: its settings, default, texts and ISSUE
+codes. When both providers have the check, its texts and codes go in `pkg/config/control/<control>.go`, once. Add
 its keys to `docs/config-reference.md`. The tests fail when a check has settings and no description, or when a policy
-raises a code the catalog doesn't have. A new id or code also goes in the frozen lists of `pkg/config/catalog_test.go`,
+raises a code the catalog doesn't have. A new control gets a `CTRL-` id, and its checks
+have none. A new id or code also goes in the frozen lists of `pkg/config/catalog_test.go`,
 and an existing one never changes ([ADR 0014](docs/adr/0014-issue-codes-live-in-go.md)).
 
 Its policy goes in `internal/policy/policies/<provider>/<control>/<check>/`, with its tests, and gets its line in the

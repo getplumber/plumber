@@ -226,11 +226,11 @@ func defaultActions() Actions {
 
 func actions() control.Control {
 	return control.Control{
+		ID:          "CTRL-700",
 		Name:        "actions",
 		Description: "The third-party actions the workflows use.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-701",
 				Name:        "pinned_by_sha",
 				Title:       "Third-party actions must be pinned by commit SHA",
 				Description: "Requires third-party GitHub Actions to be pinned to a full commit SHA instead of a mutable tag or branch reference.",
@@ -247,7 +247,6 @@ func actions() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-713",
 				Name:        "authorized_sources",
 				Title:       "Actions must come from authorized sources",
 				Description: "Verifies that third-party GitHub Actions referenced in workflows come from an authorized owner, org allowlist, or minimum-popularity source.",
@@ -263,7 +262,6 @@ func actions() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-702",
 				Name:        "archived",
 				Title:       "Actions must not reference archived repositories",
 				Description: "Flags actions hosted in a GitHub repository that has been archived, since it no longer receives maintenance or security fixes.",
@@ -279,7 +277,6 @@ func actions() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-707",
 				Name:        "missing_refs",
 				Title:       "Actions must pin commits that exist upstream",
 				Description: "Verifies that a pinned action commit SHA actually exists in the action's upstream repository.",
@@ -296,7 +293,6 @@ func actions() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-703",
 				Name:        "known_cves",
 				Title:       "Actions must not carry known CVEs",
 				Description: "Verifies that the pinned version of every third-party action is free of published security advisories in the GitHub Advisory Database.",
@@ -313,7 +309,6 @@ func actions() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-714",
 				Name:        "mutable_remote_code",
 				Title:       "Actions must not execute mutable remote code",
 				Description: "Detects third-party actions whose own source fetches and executes code from a mutable ref without verifying it against a checksum, including obfuscated fetch-then-execute patterns.",

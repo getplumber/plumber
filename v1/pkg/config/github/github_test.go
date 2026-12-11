@@ -53,14 +53,6 @@ func TestDefault(t *testing.T) {
 	assert.Equal(t, "latest", Default().Container.ForbiddenTags.Tags[0])
 }
 
-func checkNames(c control.Control) []string {
-	var names []string
-	for _, check := range c.Checks {
-		names = append(names, check.Name)
-	}
-	return names
-}
-
 func TestControls(t *testing.T) {
 	t.Parallel()
 	var got []string

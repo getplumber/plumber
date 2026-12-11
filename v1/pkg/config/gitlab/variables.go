@@ -25,11 +25,11 @@ func defaultVariables() Variables {
 
 func variables() control.Control {
 	return control.Control{
+		ID:          "CTRL-200",
 		Name:        "variables",
 		Description: "The CI/CD variables set in the project settings.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-201",
 				Name:        "protected",
 				Title:       "CI/CD variables must be protected",
 				Description: "Verifies that CI/CD settings variables are marked protected so they are not exposed to pipelines running on unprotected branches.",
@@ -45,7 +45,6 @@ func variables() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-202",
 				Name:        "masked",
 				Title:       "CI/CD variables must be masked",
 				Description: "Verifies that CI/CD settings variables are masked so their values do not print in job logs.",

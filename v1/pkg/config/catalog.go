@@ -46,7 +46,7 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 		t := slices.IndexFunc(c.Controls, func(known control.Control) bool { return known.Name == topic.Name })
 		if t < 0 {
 			t = len(c.Controls)
-			c.Controls = append(c.Controls, control.Control{Name: topic.Name, Description: topic.Description})
+			c.Controls = append(c.Controls, control.Control{ID: topic.ID, Name: topic.Name, Description: topic.Description})
 		}
 		merged := &c.Controls[t]
 		for _, check := range topic.Checks {

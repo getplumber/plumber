@@ -25,7 +25,6 @@ func defaultLockfile() Lockfile {
 
 func lockfile() control.Check {
 	return control.Check{
-		ID:          miseID,
 		Name:        "lockfile",
 		Title:       "mise configs must have a complete lockfile",
 		Description: "Every mise config has a committed, up to date lockfile with checksums.",

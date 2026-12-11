@@ -1,16 +1,19 @@
 package control
 
-func Protection(checks ...Check) Control {
+func Protection(extra ...Check) Control {
 	return Control{
+		ID:          "CTRL-500",
 		Name:        "protection",
 		Description: "The protection of branches and tags in the project settings.",
-		Checks:      checks,
+		Checks: append([]Check{
+			protectedBranches(),
+			protectedTags(),
+		}, extra...),
 	}
 }
 
-func ProtectedBranches() Check {
+func protectedBranches() Check {
 	return Check{
-		ID:          "CTRL-501",
 		Name:        "branches",
 		Title:       "Branch must be protected",
 		Description: "Verifies that the analyzed branch is protected and that the protection settings are compliant: direct pushes and force pushes blocked, access levels tight enough, and code owner approval enforced where required.",
@@ -35,9 +38,8 @@ func ProtectedBranches() Check {
 	}
 }
 
-func ProtectedTags() Check {
+func protectedTags() Check {
 	return Check{
-		ID:          "CTRL-510",
 		Name:        "tags",
 		Title:       "Tag must be protected",
 		Description: "Verifies that release tag patterns in use (configured ones and those workflows trigger on) are protected: tag updates and deletions blocked and tag creation restricted.",

@@ -29,11 +29,11 @@ func defaultFunctions() Functions {
 
 func functions() control.Control {
 	return control.Control{
+		ID:          "CTRL-1300",
 		Name:        "functions",
 		Description: "Where the CI/CD functions come from.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-415",
 				Name:        "authorized_sources",
 				Title:       "Functions must come from authorized sources",
 				Description: "Verifies that every CI/CD function referenced by a job's run: steps comes from a trusted source: an allowlisted pattern or the project's own root namespace on the same GitLab instance.",

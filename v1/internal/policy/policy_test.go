@@ -267,38 +267,33 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 	t.Parallel()
 	c, err := compiler()
 	require.NoError(t, err)
-	code := regexp.MustCompile(`^ISSUE-\d+$`)
-	raised := map[string]bool{}
-	for _, module := range c.Modules {
+	codes := map[string][]string{}
+	for _, topic := range config.NewCatalog("").Controls {
+		for _, check := range topic.Checks {
+			for _, provider := range check.Providers {
+				name := path.Join("policies", provider, topic.Name, check.Name, "policy.rego")
+				for _, issue := range check.Issues {
+					codes[name] = append(codes[name], issue.Code)
+				}
+			}
+		}
+	}
+	issueCode := regexp.MustCompile(`^ISSUE-\d+$`)
+	raised, described := map[string]bool{}, map[string]bool{}
+	for name, module := range c.Modules {
+		if path.Base(name) == "policy.rego" {
+			assert.Contains(t, codes, name, "a policy of a check the catalog doesn't have")
+		}
+		for _, code := range codes[name] {
+			described[code] = true
+		}
 		ast.WalkTerms(module, func(term *ast.Term) bool {
-			if s, ok := term.Value.(ast.String); ok && code.MatchString(string(s)) {
+			if s, ok := term.Value.(ast.String); ok && issueCode.MatchString(string(s)) {
 				raised[string(s)] = true
 			}
 			return false
 		})
 	}
-	described := map[string]bool{}
-	var uncatalogued []string
-	for name := range c.Modules {
-		if path.Base(name) == "policy.rego" {
-			uncatalogued = append(uncatalogued, name)
-		}
-	}
-	for _, control := range config.NewCatalog("").Controls {
-		for _, check := range control.Checks {
-			for _, provider := range check.Providers {
-				name := path.Join("policies", provider, control.Name, check.Name, "policy.rego")
-				if _, ok := c.Modules[name]; !ok {
-					continue
-				}
-				uncatalogued = slices.DeleteFunc(uncatalogued, func(n string) bool { return n == name })
-				for _, issue := range check.Issues {
-					described[issue.Code] = true
-				}
-			}
-		}
-	}
-	assert.Empty(t, uncatalogued, "policies of a check the catalog doesn't have")
 	assert.NotEmpty(t, raised)
 	assert.Equal(t, described, raised, "the codes of the catalog and of the policies")
 }

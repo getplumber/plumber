@@ -70,11 +70,11 @@ func defaultMergeRequest() MergeRequest {
 
 func mergeRequest() control.Control {
 	return control.Control{
+		ID:          "CTRL-900",
 		Name:        "merge_request",
 		Description: "The approval rules and the merge request settings of the project.",
 		Checks: []control.Check{
 			{
-				ID:           "CTRL-502",
 				Name:         "minimum_approvals",
 				Title:        "MR approval rules must require a minimum number of approvals",
 				Description:  "Verifies that every merge request approval rule covering all protected branches requires at least the configured minimum number of approvals.",
@@ -91,7 +91,6 @@ func mergeRequest() control.Control {
 				},
 			},
 			{
-				ID:           "CTRL-504",
 				Name:         "approval_coverage",
 				Title:        "MR approval rules must cover all protected branches",
 				Description:  "Verifies that at least one merge request approval rule applies to every protected branch, so none can be merged without a required approval.",
@@ -108,7 +107,6 @@ func mergeRequest() control.Control {
 				},
 			},
 			{
-				ID:           "CTRL-503",
 				Name:         "approval_settings",
 				Title:        "MR approval settings must be compliant",
 				Description:  "Verifies that the project's merge request approval settings (author and committer approval, rule overrides, re-authentication, approval reset on new commits) meet the configured policy.",
@@ -125,7 +123,6 @@ func mergeRequest() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-506",
 				Name:        "merge_settings",
 				Title:       "MR settings must be compliant",
 				Description: "Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.",

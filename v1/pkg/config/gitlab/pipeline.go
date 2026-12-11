@@ -185,14 +185,7 @@ func defaultPipeline() Pipeline {
 
 func pipeline() control.Control {
 	return control.Pipeline(
-		control.CollidingRefs(),
-		control.DebugTrace(),
-		control.UnverifiedScripts(),
-		control.DockerInDocker(),
-		control.WeakenedSecurityJobs(),
-		control.AuthorizedRunners(),
 		control.Check{
-			ID:          "CTRL-401",
 			Name:        "hardcoded_jobs",
 			Title:       "Pipeline must not include hardcoded jobs",
 			Description: "Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include.",
@@ -208,7 +201,6 @@ func pipeline() control.Control {
 			},
 		},
 		control.Check{
-			ID:          "CTRL-205",
 			Name:        "overridden_variables",
 			Title:       "Pipeline must not override job variables",
 			Description: "Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings.",
@@ -224,7 +216,6 @@ func pipeline() control.Control {
 			},
 		},
 		control.Check{
-			ID:          "CTRL-204",
 			Name:        "unsafe_variable_expansion",
 			Title:       "Pipeline must not use unsafe variable expansion",
 			Description: "Detects CI variables expanded in a shell re-interpretation context such as eval or sh -c, where an attacker-controlled value could execute as code.",
@@ -241,7 +232,6 @@ func pipeline() control.Control {
 			},
 		},
 		control.Check{
-			ID:          "CTRL-408",
 			Name:        "required_components",
 			Title:       "Pipeline must include required components",
 			Description: "Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden.",
@@ -265,7 +255,6 @@ func pipeline() control.Control {
 			},
 		},
 		control.Check{
-			ID:          "CTRL-405",
 			Name:        "required_templates",
 			Title:       "Pipeline must include required templates",
 			Description: "Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden.",

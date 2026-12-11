@@ -17,6 +17,8 @@ The 9 checks that GitHub and GitLab share are described once, in `pkg/config/con
 works out the providers of each check. The description isn't part of the `Config` type, so a file can't set
 it and `config view` doesn't print it.
 
-A `CTRL-` id or an ISSUE code never changes or gets another meaning: the platform keys its data on
-them. `pkg/config/catalog_test.go` holds the whole list. The five mise checks share `CTRL-1001`, because the
-old CLI has one mise control.
+A control has one `CTRL-` id, such as `CTRL-100` for `container`, and its checks have none: a check is named
+by its path, `container.forbidden_tags`. The old CLI has one id per check, because each check was a control
+there. The new ids are round numbers, which the old CLI never used, so an old id can't be mistaken for a
+new one. An id or an ISSUE code never changes or gets another meaning. `pkg/config/catalog_test.go` holds
+both lists.

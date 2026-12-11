@@ -43,11 +43,11 @@ func defaultIncludes() Includes {
 
 func includes() control.Control {
 	return control.Control{
+		ID:          "CTRL-1100",
 		Name:        "includes",
 		Description: "The versions of the templates and components the pipeline includes.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-403",
 				Name:        "outdated",
 				Title:       "Includes must be up to date",
 				Description: "Verifies that included CI/CD components and templates use the latest available version.",
@@ -63,7 +63,6 @@ func includes() control.Control {
 				},
 			},
 			{
-				ID:          "CTRL-404",
 				Name:        "forbidden_versions",
 				Title:       "Includes must not use forbidden versions",
 				Description: "Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference.",

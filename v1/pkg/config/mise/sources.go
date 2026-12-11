@@ -20,7 +20,6 @@ func defaultSources() Sources {
 
 func sources() control.Check {
 	return control.Check{
-		ID:          miseID,
 		Name:        "sources",
 		Title:       "mise tools must come from trusted sources",
 		Description: "Where tools are fetched from, through their backend, the settings that redirect fetching, and the tool options that change the download location.",

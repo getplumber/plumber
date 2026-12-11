@@ -1,16 +1,18 @@
 package control
 
-func Container(checks ...Check) Control {
+func Container(extra ...Check) Control {
 	return Control{
+		ID:          "CTRL-100",
 		Name:        "container",
 		Description: "Where the jobs' container images come from and how they are referenced.",
-		Checks:      checks,
+		Checks: append([]Check{
+			forbiddenTags(),
+		}, extra...),
 	}
 }
 
-func ForbiddenTags() Check {
+func forbiddenTags() Check {
 	return Check{
-		ID:          "CTRL-102",
 		Name:        "forbidden_tags",
 		Title:       "Container images must not use forbidden reference",
 		Description: "Flags container images referenced by mutable or forbidden tags (such as latest) and, when configured, requires images to be pinned by digest.",

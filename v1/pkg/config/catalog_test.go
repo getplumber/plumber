@@ -1,7 +1,7 @@
 package config
 
 import (
-	"encoding/json"
+	"iter"
 	"reflect"
 	"regexp"
 	"slices"
@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	"github.com/getplumber/plumber/v1/pkg/config/github"
@@ -17,24 +16,29 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
-func checkNames(c control.Control) []string {
-	var names []string
-	for _, check := range c.Checks {
-		names = append(names, check.Name)
+func catalogChecks() iter.Seq2[string, control.Check] {
+	return func(yield func(string, control.Check) bool) {
+		for _, c := range NewCatalog("").Controls {
+			for _, check := range c.Checks {
+				if !yield(c.Name+"."+check.Name, check) {
+					return
+				}
+			}
+		}
 	}
-	return names
 }
 
-func configChecks(t *testing.T, section any) []string {
-	t.Helper()
-	data, err := json.Marshal(section)
-	require.NoError(t, err)
-	var keys map[string]any
-	require.NoError(t, json.Unmarshal(data, &keys))
+func configChecks(section reflect.Type) []string {
+	if section.Kind() == reflect.Pointer {
+		section = section.Elem()
+	}
 	var names []string
-	for key, value := range keys {
-		if block, ok := value.(map[string]any); ok && block["enabled"] != nil {
-			names = append(names, key)
+	for field := range section.Fields() {
+		if field.Anonymous || field.Type.Kind() != reflect.Struct {
+			continue
+		}
+		if _, ok := field.Type.FieldByName("Enabled"); ok {
+			names = append(names, jsonName(field))
 		}
 	}
 	return names
@@ -54,7 +58,6 @@ func TestNewCatalog(t *testing.T) {
 		"components", "functions", "actions", "secrets", "workflow", "mise",
 	}, names)
 	check := got.Controls[0].Checks[0]
-	assert.Equal(t, "CTRL-102", check.ID)
 	assert.Equal(t, "forbidden_tags", check.Name)
 	assert.Equal(t, []string{"github", "gitlab"}, check.Providers)
 	issue := check.Issues[0]
@@ -62,33 +65,6 @@ func TestNewCatalog(t *testing.T) {
 	assert.Equal(t, "https://getplumber.io/docs/cli/issues/ISSUE-102", issue.DocURL)
 	assert.Equal(t, "entry", issue.Role)
 	assert.Equal(t, "mutable_dependency", issue.EntryKind)
-}
-
-func TestNewCatalogMergesProviders(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		want []string
-	}{
-		{name: "container.forbidden_tags", want: []string{"github", "gitlab"}},
-		{name: "container.authorized_sources", want: []string{"gitlab"}},
-		{name: "actions.archived", want: []string{"github"}},
-		{name: "mise.lockfile", want: []string{"github", "gitlab"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			var got [][]string
-			for _, c := range NewCatalog("").Controls {
-				for _, check := range c.Checks {
-					if c.Name+"."+check.Name == tt.name {
-						got = append(got, check.Providers)
-					}
-				}
-			}
-			assert.Equal(t, [][]string{tt.want}, got, "the catalog lists a check once, with its providers")
-		})
-	}
 }
 
 func TestNewCatalogReturnsNewValues(t *testing.T) {
@@ -105,50 +81,31 @@ func TestNewCatalogReturnsNewValues(t *testing.T) {
 
 func TestChecksMatchConfig(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
+	want := map[string][]string{"mise.presence": {"github", "gitlab"}}
+	for _, check := range configChecks(reflect.TypeFor[mise.Mise]()) {
+		want["mise."+check] = []string{"github", "gitlab"}
+	}
+	sections := []struct {
 		provider string
-		section  any
+		typ      reflect.Type
 	}{
-		{provider: "github", section: github.Default()},
-		{provider: "gitlab", section: gitlab.Default()},
+		{provider: "github", typ: reflect.TypeFor[github.Github]()},
+		{provider: "gitlab", typ: reflect.TypeFor[gitlab.Gitlab]()},
 	}
-	for _, tt := range tests {
-		t.Run(tt.provider, func(t *testing.T) {
-			t.Parallel()
-			data, err := json.Marshal(tt.section)
-			require.NoError(t, err)
-			var topics map[string]json.RawMessage
-			require.NoError(t, json.Unmarshal(data, &topics))
-			var want, got []string
-			for topic, section := range topics {
-				for _, check := range configChecks(t, section) {
-					want = append(want, topic+"."+check)
-				}
+	for _, section := range sections {
+		for topic := range section.typ.Fields() {
+			for _, check := range configChecks(topic.Type) {
+				name := jsonName(topic) + "." + check
+				want[name] = append(want[name], section.provider)
 			}
-			for _, c := range NewCatalog("").Controls {
-				for _, check := range c.Checks {
-					if c.Name != "mise" && slices.Contains(check.Providers, tt.provider) {
-						got = append(got, c.Name+"."+check.Name)
-					}
-				}
-			}
-			assert.ElementsMatch(t, want, got)
-		})
-	}
-}
-
-func TestMiseChecksMatchConfig(t *testing.T) {
-	t.Parallel()
-	want := []string{"presence"}
-	for field := range reflect.TypeFor[mise.Mise]().Fields() {
-		if field.Type.Kind() != reflect.Struct || field.Anonymous {
-			continue
-		}
-		if _, ok := field.Type.FieldByName("Enabled"); ok {
-			want = append(want, jsonName(field))
 		}
 	}
-	assert.ElementsMatch(t, want, checkNames(mise.Control()))
+	got := map[string][]string{}
+	for name, check := range catalogChecks() {
+		assert.NotContains(t, got, name, "the catalog lists a check once")
+		got[name] = check.Providers
+	}
+	assert.Equal(t, want, got)
 }
 
 func jsonName(field reflect.StructField) string {
@@ -184,22 +141,16 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 		controls = append(controls, c.Name)
 	}
 	dotted := regexp.MustCompile(`[a-z_]+(?:\.[a-z_]+)+`)
-	for _, c := range NewCatalog("").Controls {
-		for _, check := range c.Checks {
-			for _, issue := range check.Issues {
-				for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation, -1) {
-					path := strings.Split(key, ".")
-					if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) {
-						continue
-					}
-					if len(check.Providers) == 1 || c.Name == "mise" || slices.Contains(sections, path[0]) {
-						assert.True(t, hasKey(root, path), "%s: .plumber.yaml has no %s", issue.Code, key)
-						continue
-					}
-					assert.Contains(t, issue.Remediation, "in the github or gitlab section", "%s: %s needs its section", issue.Code, key)
-					for _, section := range sections {
-						assert.True(t, hasKey(root, append([]string{section}, path...)), "%s: .plumber.yaml has no %s.%s", issue.Code, section, key)
-					}
+	for _, check := range catalogChecks() {
+		for _, issue := range check.Issues {
+			for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation, -1) {
+				path := strings.Split(key, ".")
+				if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) || hasKey(root, path) {
+					continue
+				}
+				assert.Contains(t, issue.Remediation, "in the github or gitlab section", "%s: .plumber.yaml has no %s", issue.Code, key)
+				for _, provider := range check.Providers {
+					assert.True(t, hasKey(root, append([]string{provider}, path...)), "%s: .plumber.yaml has no %s.%s", issue.Code, provider, key)
 				}
 			}
 		}
@@ -209,72 +160,25 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 func TestIDsAreFrozen(t *testing.T) {
 	t.Parallel()
 	want := map[string]string{
-		"container.forbidden_tags":           "CTRL-102",
-		"container.authorized_sources":       "CTRL-101",
-		"protection.branches":                "CTRL-501",
-		"protection.tags":                    "CTRL-510",
-		"pipeline.colliding_refs":            "CTRL-402",
-		"pipeline.debug_trace":               "CTRL-203",
-		"pipeline.unverified_scripts":        "CTRL-411",
-		"pipeline.docker_in_docker":          "CTRL-412",
-		"pipeline.weakened_security_jobs":    "CTRL-410",
-		"pipeline.authorized_runners":        "CTRL-511",
-		"pipeline.hardcoded_jobs":            "CTRL-401",
-		"pipeline.overridden_variables":      "CTRL-205",
-		"pipeline.unsafe_variable_expansion": "CTRL-204",
-		"pipeline.required_components":       "CTRL-408",
-		"pipeline.required_templates":        "CTRL-405",
-		"merge_request.minimum_approvals":    "CTRL-502",
-		"merge_request.approval_coverage":    "CTRL-504",
-		"merge_request.approval_settings":    "CTRL-503",
-		"merge_request.merge_settings":       "CTRL-506",
-		"project.member_quota":               "CTRL-507",
-		"project.security_policy_source":     "CTRL-601",
-		"variables.protected":                "CTRL-201",
-		"variables.masked":                   "CTRL-202",
-		"includes.outdated":                  "CTRL-403",
-		"includes.forbidden_versions":        "CTRL-404",
-		"components.authorized_sources":      "CTRL-414",
-		"functions.authorized_sources":       "CTRL-415",
-		"actions.pinned_by_sha":              "CTRL-701",
-		"actions.authorized_sources":         "CTRL-713",
-		"actions.archived":                   "CTRL-702",
-		"actions.missing_refs":               "CTRL-707",
-		"actions.known_cves":                 "CTRL-703",
-		"actions.mutable_remote_code":        "CTRL-714",
-		"secrets.persisted_credentials":      "CTRL-307",
-		"secrets.inherited_secrets":          "CTRL-302",
-		"secrets.exported_context":           "CTRL-309",
-		"workflow.script_injection":          "CTRL-207",
-		"workflow.env_injection":             "CTRL-209",
-		"workflow.dangerous_triggers":        "CTRL-802",
-		"workflow.untrusted_checkout":        "CTRL-804",
-		"workflow.untrusted_cache_writes":    "CTRL-705",
-		"workflow.missing_permissions":       "CTRL-801",
-		"workflow.write_all_permissions":     "CTRL-803",
-		"workflow.required_actions":          "CTRL-417",
-		"workflow.invalid_workflows":         "CTRL-423",
-		"mise.lockfile":                      "CTRL-1001",
-		"mise.versions":                      "CTRL-1001",
-		"mise.sources":                       "CTRL-1001",
-		"mise.tasks":                         "CTRL-1001",
-		"mise.presence":                      "CTRL-1001",
+		"container":     "CTRL-100",
+		"variables":     "CTRL-200",
+		"secrets":       "CTRL-300",
+		"pipeline":      "CTRL-400",
+		"protection":    "CTRL-500",
+		"project":       "CTRL-600",
+		"actions":       "CTRL-700",
+		"workflow":      "CTRL-800",
+		"merge_request": "CTRL-900",
+		"mise":          "CTRL-1000",
+		"includes":      "CTRL-1100",
+		"components":    "CTRL-1200",
+		"functions":     "CTRL-1300",
 	}
 	got := map[string]string{}
 	for _, c := range NewCatalog("").Controls {
-		for _, check := range c.Checks {
-			got[c.Name+"."+check.Name] = check.ID
-		}
+		got[c.Name] = c.ID
 	}
-	assert.Equal(t, want, got, "an id never changes: the platform keys its data on it")
-	uses := map[string]int{}
-	for _, id := range got {
-		uses[id]++
-	}
-	delete(uses, "CTRL-1001")
-	for id, n := range uses {
-		assert.Equal(t, 1, n, "%s is used by %d checks", id, n)
-	}
+	assert.Equal(t, want, got, "an id never changes or gets another meaning")
 }
 
 func TestCodesAreFrozen(t *testing.T) {
@@ -355,12 +259,10 @@ func TestCodesAreFrozen(t *testing.T) {
 		"ISSUE-1019": "high",
 	}
 	got := map[string]string{}
-	for _, c := range NewCatalog("").Controls {
-		for _, check := range c.Checks {
-			for _, issue := range check.Issues {
-				assert.NotContains(t, got, issue.Code, "a code belongs to one check")
-				got[issue.Code] = issue.Severity
-			}
+	for _, check := range catalogChecks() {
+		for _, issue := range check.Issues {
+			assert.NotContains(t, got, issue.Code, "a code belongs to one check")
+			got[issue.Code] = issue.Severity
 		}
 	}
 	assert.Equal(t, want, got, "a code never changes or gets another meaning")
@@ -370,21 +272,20 @@ func TestEveryTextIsSet(t *testing.T) {
 	t.Parallel()
 	for _, c := range NewCatalog("").Controls {
 		assert.NotEmpty(t, c.Description, c.Name)
-		for _, check := range c.Checks {
-			name := c.Name + "." + check.Name
-			assert.NotEmpty(t, check.Title, name)
-			assert.NotEmpty(t, check.Description, name)
-			assert.NotEmpty(t, check.Providers, name)
-			assert.NotEmpty(t, check.Issues, name)
-			assert.Contains(t, []string{"", "premium", "ultimate"}, check.RequiresTier, name)
-			for _, issue := range check.Issues {
-				assert.NotEmpty(t, issue.Title, issue.Code)
-				assert.NotEmpty(t, issue.Description, issue.Code)
-				assert.NotEmpty(t, issue.Remediation, issue.Code)
-				assert.Contains(t, []string{"low", "medium", "high", "critical"}, issue.Severity, issue.Code)
-				assert.Contains(t, []string{"entry", "privilege", "gate", "hygiene"}, issue.Role, issue.Code)
-				assert.True(t, issue.EntryKind == "" || issue.Role == "entry", issue.Code)
-			}
+	}
+	for name, check := range catalogChecks() {
+		assert.NotEmpty(t, check.Title, name)
+		assert.NotEmpty(t, check.Description, name)
+		assert.NotEmpty(t, check.Providers, name)
+		assert.NotEmpty(t, check.Issues, name)
+		assert.Contains(t, []string{"", "premium", "ultimate"}, check.RequiresTier, name)
+		for _, issue := range check.Issues {
+			assert.NotEmpty(t, issue.Title, issue.Code)
+			assert.NotEmpty(t, issue.Description, issue.Code)
+			assert.NotEmpty(t, issue.Remediation, issue.Code)
+			assert.Contains(t, []string{"low", "medium", "high", "critical"}, issue.Severity, issue.Code)
+			assert.Contains(t, []string{"entry", "privilege", "gate", "hygiene"}, issue.Role, issue.Code)
+			assert.True(t, issue.EntryKind == "" || issue.Role == "entry", issue.Code)
 		}
 	}
 }
@@ -393,15 +294,13 @@ func TestTextsNameV1Keys(t *testing.T) {
 	t.Parallel()
 	camelCase := regexp.MustCompile(`\b[a-z]+[A-Z]\w*`)
 	allowed := []string{"toJSON", "toJson", "vX", "pinnedVia"}
-	for _, c := range NewCatalog("").Controls {
-		for _, check := range c.Checks {
-			texts := []string{check.Title, check.Description}
-			for _, issue := range check.Issues {
-				texts = append(texts, issue.Title, issue.Description, issue.Remediation)
-			}
-			for _, text := range texts {
-				assert.Subset(t, allowed, camelCase.FindAllString(text, -1), "%s.%s names a v0 key", c.Name, check.Name)
-			}
+	for name, check := range catalogChecks() {
+		texts := []string{check.Title, check.Description}
+		for _, issue := range check.Issues {
+			texts = append(texts, issue.Title, issue.Description, issue.Remediation)
+		}
+		for _, text := range texts {
+			assert.Subset(t, allowed, camelCase.FindAllString(text, -1), "%s names a v0 key", name)
 		}
 	}
 }

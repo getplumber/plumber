@@ -45,11 +45,11 @@ func defaultProject() Project {
 
 func project() control.Control {
 	return control.Control{
+		ID:          "CTRL-600",
 		Name:        "project",
 		Description: "The members of the project and its security policy project.",
 		Checks: []control.Check{
 			{
-				ID:          "CTRL-507",
 				Name:        "member_quota",
 				Title:       "Number of project members must respect a quota",
 				Description: "Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of members, stay within the configured bounds.",
@@ -65,7 +65,6 @@ func project() control.Control {
 				},
 			},
 			{
-				ID:           "CTRL-601",
 				Name:         "security_policy_source",
 				Title:        "Project must have a security policy source",
 				Description:  "Verifies that the project directly links the expected GitLab security policy project.",
