@@ -1,0 +1,25 @@
+# && returns its left operand only when that operand is falsy, and the only
+# falsy text is the empty string. A field on the left of && never reaches
+# the script, so a field used as a ternary condition is safe (#624).
+# Checked on GitHub over 9 payloads, $(touch /tmp/injected) among them:
+# getplumber-examples/github-actions-miscellaneous-knowledge,
+# branch test/2026-12-11-and-left-operand, run 48749212225.
+# Expected hits: 0.
+name: and left
+on: push
+jobs:
+  forms:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          : ${{ github.event.head_commit.message && 'a' }}
+          : ${{ github.event.head_commit.message && 'a' || 'b' }}
+          : ${{ github.event.head_commit.message && true }}
+          : ${{ github.event.head_commit.message && github.event.head_commit.message == 'x' }}
+          : ${{ github.event.head_commit.message && 'a' && 'b' }}
+          : ${{ (github.event.head_commit.message && 'a') || 'b' }}
+          : ${{ (github.event.head_commit.message || 'a') && 'b' }}
+          : ${{ 'a' && (github.event.head_commit.message && 'b') }}
+          : ${{ toJSON(github.event.head_commit.message) && 'a' }}
+          : ${{ '' || github.event.head_commit.message && 'b' }}
+          : ${{ github.event.head_commit.message && '' || 'b' }}
