@@ -25,7 +25,6 @@ func defaultVariables() Variables {
 
 func variables() control.Control {
 	return control.Control{
-		ID:          "CTRL-200",
 		Name:        "variables",
 		Description: "The CI/CD variables set in the project settings.",
 		Checks: []control.Check{

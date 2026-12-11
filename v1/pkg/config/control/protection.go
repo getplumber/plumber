@@ -2,7 +2,6 @@ package control
 
 func Protection(extra ...Check) Control {
 	return Control{
-		ID:          "CTRL-500",
 		Name:        "protection",
 		Description: "The protection of branches and tags in the project settings.",
 		Checks: append([]Check{

@@ -45,7 +45,6 @@ func defaultProject() Project {
 
 func project() control.Control {
 	return control.Control{
-		ID:          "CTRL-600",
 		Name:        "project",
 		Description: "The members of the project and its security policy project.",
 		Checks: []control.Check{

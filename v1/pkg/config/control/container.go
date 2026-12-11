@@ -2,7 +2,6 @@ package control
 
 func Container(extra ...Check) Control {
 	return Control{
-		ID:          "CTRL-100",
 		Name:        "container",
 		Description: "Where the jobs' container images come from and how they are referenced.",
 		Checks: append([]Check{

@@ -59,7 +59,6 @@ func jsonOf(t *testing.T, v any) string {
 func TestControl(t *testing.T) {
 	t.Parallel()
 	got := Control()
-	assert.Equal(t, "CTRL-1000", got.ID)
 	assert.Equal(t, "mise", got.Name)
 	var names []string
 	for _, check := range got.Checks {

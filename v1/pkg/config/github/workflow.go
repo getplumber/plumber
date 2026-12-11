@@ -97,7 +97,6 @@ func defaultWorkflow() Workflow {
 
 func workflow() control.Control {
 	return control.Control{
-		ID:          "CTRL-800",
 		Name:        "workflow",
 		Description: "The workflows' triggers, permissions and scripts, and the actions they must use.",
 		Checks: []control.Check{

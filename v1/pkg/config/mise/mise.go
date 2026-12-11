@@ -33,7 +33,6 @@ func Default() *Mise {
 
 func Control() control.Control {
 	return control.Control{
-		ID:          "CTRL-1000",
 		Name:        "mise",
 		Description: "The mise files of the repository: lockfiles, versions, sources and tasks.",
 		Checks: []control.Check{

@@ -35,7 +35,6 @@ func defaultComponents() Components {
 
 func components() control.Control {
 	return control.Control{
-		ID:          "CTRL-1200",
 		Name:        "components",
 		Description: "Where the CI/CD components come from.",
 		Checks: []control.Check{

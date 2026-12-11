@@ -56,7 +56,7 @@ func TestNewCatalog(t *testing.T) {
 	assert.Equal(t, []string{
 		"container", "protection", "pipeline", "merge_request", "project", "variables", "includes",
 		"components", "functions", "actions", "secrets", "workflow", "mise",
-	}, names)
+	}, names, "a control is identified by its name")
 	check := got.Controls[0].Checks[0]
 	assert.Equal(t, "forbidden_tags", check.Name)
 	assert.Equal(t, []string{"github", "gitlab"}, check.Providers)
@@ -81,9 +81,9 @@ func TestNewCatalogReturnsNewValues(t *testing.T) {
 
 func TestChecksMatchConfig(t *testing.T) {
 	t.Parallel()
-	want := map[string][]string{"mise.presence": {"github", "gitlab"}}
+	want := map[string][]string{"mise.presence": {"mise"}}
 	for _, check := range configChecks(reflect.TypeFor[mise.Mise]()) {
-		want["mise."+check] = []string{"github", "gitlab"}
+		want["mise."+check] = []string{"mise"}
 	}
 	sections := []struct {
 		provider string
@@ -155,30 +155,6 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestIDsAreFrozen(t *testing.T) {
-	t.Parallel()
-	want := map[string]string{
-		"container":     "CTRL-100",
-		"variables":     "CTRL-200",
-		"secrets":       "CTRL-300",
-		"pipeline":      "CTRL-400",
-		"protection":    "CTRL-500",
-		"project":       "CTRL-600",
-		"actions":       "CTRL-700",
-		"workflow":      "CTRL-800",
-		"merge_request": "CTRL-900",
-		"mise":          "CTRL-1000",
-		"includes":      "CTRL-1100",
-		"components":    "CTRL-1200",
-		"functions":     "CTRL-1300",
-	}
-	got := map[string]string{}
-	for _, c := range NewCatalog("").Controls {
-		got[c.Name] = c.ID
-	}
-	assert.Equal(t, want, got, "an id never changes or gets another meaning")
 }
 
 func TestCodesAreFrozen(t *testing.T) {

@@ -226,7 +226,6 @@ func defaultActions() Actions {
 
 func actions() control.Control {
 	return control.Control{
-		ID:          "CTRL-700",
 		Name:        "actions",
 		Description: "The third-party actions the workflows use.",
 		Checks: []control.Check{

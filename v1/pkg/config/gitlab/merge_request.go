@@ -70,7 +70,6 @@ func defaultMergeRequest() MergeRequest {
 
 func mergeRequest() control.Control {
 	return control.Control{
-		ID:          "CTRL-900",
 		Name:        "merge_request",
 		Description: "The approval rules and the merge request settings of the project.",
 		Checks: []control.Check{

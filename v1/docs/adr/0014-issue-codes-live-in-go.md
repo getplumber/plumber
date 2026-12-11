@@ -17,8 +17,11 @@ The 9 checks that GitHub and GitLab share are described once, in `pkg/config/con
 works out the providers of each check. The description isn't part of the `Config` type, so a file can't set
 it and `config view` doesn't print it.
 
-A control has one `CTRL-` id, such as `CTRL-100` for `container`, and its checks have none: a check is named
-by its path, `container.forbidden_tags`. The old CLI has one id per check, because each check was a control
-there. The new ids are round numbers, which the old CLI never used, so an old id can't be mistaken for a
-new one. An id or an ISSUE code never changes or gets another meaning. `pkg/config/catalog_test.go` holds
-both lists.
+A control is identified by its name, such as `container`, and a check by its path, such as
+`container.forbidden_tags`. Both are the keys of `.plumber.yaml`. The old CLI also gives each control a
+`CTRL-` id. v1 has none: a number says neither what a control does nor which provider it belongs to.
+
+mise counts as a provider in the catalog, because its settings have their own section in `.plumber.yaml`. Its
+checks still run on GitHub and GitLab repositories.
+
+An ISSUE code never changes or gets another meaning. `pkg/config/catalog_test.go` holds the whole list.

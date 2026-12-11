@@ -29,7 +29,6 @@ func defaultFunctions() Functions {
 
 func functions() control.Control {
 	return control.Control{
-		ID:          "CTRL-1300",
 		Name:        "functions",
 		Description: "Where the CI/CD functions come from.",
 		Checks: []control.Check{

@@ -43,7 +43,6 @@ func defaultIncludes() Includes {
 
 func includes() control.Control {
 	return control.Control{
-		ID:          "CTRL-1100",
 		Name:        "includes",
 		Description: "The versions of the templates and components the pipeline includes.",
 		Checks: []control.Check{

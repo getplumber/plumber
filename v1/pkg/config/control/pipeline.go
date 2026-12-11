@@ -2,7 +2,6 @@ package control
 
 func Pipeline(extra ...Check) Control {
 	return Control{
-		ID:          "CTRL-400",
 		Name:        "pipeline",
 		Description: "What the jobs run, where they run, how they are configured, and what the pipeline must include.",
 		Checks: append([]Check{

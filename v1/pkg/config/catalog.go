@@ -16,6 +16,7 @@ const (
 
 	providerGitHub = "github"
 	providerGitLab = "gitlab"
+	providerMise   = "mise"
 )
 
 type Catalog struct {
@@ -28,8 +29,7 @@ func NewCatalog(cliVersion string) Catalog {
 	c := Catalog{Version: catalogVersion, CLIVersion: cliVersion}
 	c.add(providerGitLab, gitlab.Controls()...)
 	c.add(providerGitHub, github.Controls()...)
-	c.add(providerGitLab, mise.Control())
-	c.add(providerGitHub, mise.Control())
+	c.add(providerMise, mise.Control())
 	for _, topic := range c.Controls {
 		for _, check := range topic.Checks {
 			slices.Sort(check.Providers)
@@ -46,7 +46,7 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 		t := slices.IndexFunc(c.Controls, func(known control.Control) bool { return known.Name == topic.Name })
 		if t < 0 {
 			t = len(c.Controls)
-			c.Controls = append(c.Controls, control.Control{ID: topic.ID, Name: topic.Name, Description: topic.Description})
+			c.Controls = append(c.Controls, control.Control{Name: topic.Name, Description: topic.Description})
 		}
 		merged := &c.Controls[t]
 		for _, check := range topic.Checks {

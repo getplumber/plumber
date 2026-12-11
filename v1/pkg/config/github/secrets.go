@@ -39,7 +39,6 @@ func defaultSecrets() Secrets {
 
 func secrets() control.Control {
 	return control.Control{
-		ID:          "CTRL-300",
 		Name:        "secrets",
 		Description: "How the workflows handle secrets and credentials.",
 		Checks: []control.Check{
