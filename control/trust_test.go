@@ -114,6 +114,37 @@ func TestSuppressed_GuardReadsTheImageTheLabelRuns(t *testing.T) {
 	}
 }
 
+// TestSuppressed_EveryGuardMustFire pins that one missing tool is enough
+// for a download to run, and that a file path no image is known to install
+// decides nothing.
+func TestSuppressed_EveryGuardMustFire(t *testing.T) {
+	cases := []struct {
+		name              string
+		guard             string
+		others            []any
+		suppress, unknown bool
+	}{
+		{"both ship", "rustup", []any{"helm"}, true, false},
+		{"the second is missing", "rustup", []any{"uv"}, false, false},
+		{"the first is missing", "uv", []any{"rustup"}, false, false},
+		{"an unknown path", "$RUNNER_TEMP/bin/helm", nil, false, true},
+		{"an unknown path next to a tool that ships", "rustup", []any{"$RUNNER_TEMP/bin/helm"}, false, true},
+		{"an unknown path next to a missing tool", "$RUNNER_TEMP/bin/helm", []any{"uv"}, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			suppress, unknown := suppressed(findingWithData(map[string]any{
+				"downloadGuard":       tc.guard,
+				"otherDownloadGuards": tc.others,
+				"runsOn":              []any{"ubuntu-latest"},
+			}))
+			if suppress != tc.suppress || unknown != tc.unknown {
+				t.Errorf("got (%v, %v), want (%v, %v)", suppress, unknown, tc.suppress, tc.unknown)
+			}
+		})
+	}
+}
+
 func TestSuppressed_NoSignalsAtAll(t *testing.T) {
 	suppress, unknown := suppressed(findingWithData(nil))
 	if suppress || unknown {

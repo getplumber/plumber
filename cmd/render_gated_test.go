@@ -37,3 +37,18 @@ func TestGatedFindingPrintsItsNoteAfterTheLocation(t *testing.T) {
 		t.Errorf("unexpected note: %s", buf.String())
 	}
 }
+
+// TestGatedFindingPrintsItsNoteInTheIndividualFindings pins the same note
+// in the contextual report's block, under the finding it is about only.
+func TestGatedFindingPrintsItsNoteInTheIndividualFindings(t *testing.T) {
+	const note = "the download never runs: rustup is preinstalled on the runner"
+	g := findingCodeGroup{Code: control.CodeActionMutableRemoteExec, Findings: []detailedFinding{
+		{Code: control.CodeActionMutableRemoteExec, Message: "guarded", Location: "ci.yml:9", GateNote: note, ContextualSeverity: "low"},
+		{Code: control.CodeActionMutableRemoteExec, Message: "not guarded", Location: "ci.yml:13", ContextualSeverity: "low"},
+	}}
+	out := strings.Join(codeGroupLines(g, "", 200, termCaps{Color: colorOff}), "\n")
+	first, at, second := strings.Index(out, "ci.yml:9"), strings.Index(out, note), strings.Index(out, "ci.yml:13")
+	if first < 0 || at < first || second < at || strings.Count(out, note) != 1 {
+		t.Errorf("the note must print once, under its own finding's location:\n%s", out)
+	}
+}

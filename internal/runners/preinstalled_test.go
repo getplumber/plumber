@@ -24,11 +24,26 @@ func TestPreinstalled(t *testing.T) {
 		{"no ubuntu image ships pnpm", "ubuntu-22.04", "pnpm", false, true},
 		{"no ubuntu image ships uv", "ubuntu-24.04", "uv", false, true},
 		{"macos has no docker", "macos", "docker", false, true},
-		{"windows has no rustup", "windows", "rustup", false, true},
+		{"macos go is only in the tool cache", "macos", "go", false, true},
+		{"macos has no kubectl", "macos", "kubectl", false, true},
+		{"windows rustup preinstalled", "windows", "rustup", true, true},
+		{"windows cargo preinstalled", "windows", "cargo", true, true},
+		{"windows has no terraform", "windows", "terraform", false, true},
 		{"windows docker preinstalled", "windows", "docker", true, true},
-		{"an ubuntu image the table does not carry", "ubuntu-26.04", "rustup", false, false},
+		{"ubuntu-26.04 rustup preinstalled", "ubuntu-26.04", "rustup", true, true},
+		{"ubuntu-26.04 has no terraform", "ubuntu-26.04", "terraform", false, true},
+		{"an ubuntu image the table does not carry", "ubuntu-20.04", "rustup", false, false},
 		{"unknown image", "self-hosted", "rustup", false, false},
 		{"empty image", "", "go", false, false},
+		{"ubuntu rustup path", "ubuntu-24.04", "$HOME/.cargo/bin/rustup", true, true},
+		{"ubuntu rustup path, braces", "ubuntu-24.04", "${HOME}/.cargo/bin/rustup", true, true},
+		{"ubuntu rustup path, spelled out", "ubuntu-24.04", "/home/runner/.cargo/bin/rustup", true, true},
+		{"ubuntu rustup path, tilde", "ubuntu-24.04", "~/.cargo/bin/rustup", true, true},
+		{"a quoted tilde is not the home directory", "ubuntu-24.04", `"~/.cargo/bin/rustup"`, false, false},
+		{"ubuntu helm path", "ubuntu-24.04", "/usr/local/bin/helm", true, true},
+		{"ubuntu path of another directory", "ubuntu-24.04", "/usr/bin/helm", false, false},
+		{"macos installs rustup elsewhere", "macos", "$HOME/.cargo/bin/rustup", false, false},
+		{"a path no image installs", "ubuntu-24.04", "$RUNNER_TEMP/bin/helm", false, false},
 		{"case insensitive image and tool", "Ubuntu-24.04", "RUSTUP", true, true},
 	}
 	for _, tc := range cases {
@@ -75,7 +90,7 @@ func TestPlainHostedLabel(t *testing.T) {
 
 // TestLabelImages pins how a job's runs-on labels resolve to the hosted
 // images they run: each plain label to its image (ubuntu-latest to
-// ubuntu-24.04 today), an expression, a label the parser does not read
+// ubuntu-26.04 today), an expression, a label the parser does not read
 // or no label at all never.
 func TestLabelImages(t *testing.T) {
 	cases := []struct {
@@ -85,7 +100,7 @@ func TestLabelImages(t *testing.T) {
 		images     []string
 		known      bool
 	}{
-		{"ubuntu-latest", []string{"ubuntu-latest"}, false, []string{"ubuntu-24.04"}, true},
+		{"ubuntu-latest", []string{"ubuntu-latest"}, false, []string{"ubuntu-26.04"}, true},
 		{"ubuntu-22.04", []string{"ubuntu-22.04"}, false, []string{"ubuntu-22.04"}, true},
 		{"macos-14", []string{"macos-14"}, false, []string{"macos"}, true},
 		{"windows-2022", []string{"windows-2022"}, false, []string{"windows"}, true},
@@ -93,7 +108,7 @@ func TestLabelImages(t *testing.T) {
 		{"larger runner", []string{"ubuntu-latest-8-cores"}, false, nil, false},
 		{"expression", []string{"${{ matrix.os }}"}, true, nil, false},
 		{"no labels", nil, false, nil, false},
-		{"several labels", []string{"ubuntu-latest", "ubuntu-22.04"}, false, []string{"ubuntu-24.04", "ubuntu-22.04"}, true},
+		{"several labels", []string{"ubuntu-latest", "ubuntu-22.04"}, false, []string{"ubuntu-26.04", "ubuntu-22.04"}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

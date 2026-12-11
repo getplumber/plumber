@@ -1051,3 +1051,65 @@ func TestScanActionSource_DownloadVerifiedBeforeTheRunOfTheWholeToken(t *testing
 		})
 	}
 }
+
+// runStep is an action.yml with one composite run step holding lines.
+func runStep(lines ...string) map[string]string {
+	return map[string]string{"action.yml": "runs:\n  using: composite\n  steps:\n    - run: |\n        " +
+		strings.Join(lines, "\n        ") + "\n"}
+}
+
+// TestScanActionSource_GuardsProveTheSkip pins that the guards reported are
+// every check the downloads depend on, and that a check which does not
+// decide alone whether the download runs is no guard at all.
+func TestScanActionSource_GuardsProveTheSkip(t *testing.T) {
+	const (
+		getA   = "curl -sSf https://a.example/x | sh"
+		getB   = "curl -sSf https://b.example/y | sh"
+		digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	)
+	verified := []string{
+		"curl -fsSL -o install.sh https://raw.githubusercontent.com/o/r/main/install.sh",
+		`[ "$(sha256sum install.sh | cut -d' ' -f1)" = "` + digest + `" ]`,
+		"sh install.sh",
+	}
+	cases := []struct {
+		name     string
+		lines    []string
+		guard    string
+		others   []string
+		verified bool
+	}{
+		{"two guarded downloads", []string{"command -v rustup || " + getA, "command -v uv || " + getB}, "rustup", []string{"uv"}, false},
+		{"the same two, swapped", []string{"command -v uv || " + getB, "command -v rustup || " + getA}, "uv", []string{"rustup"}, false},
+		{"the same guard twice", []string{"command -v rustup || " + getA, "command -v rustup || " + getB}, "rustup", nil, false},
+		{"a verified download alone", verified, "", nil, true},
+		{"a verified download, then a guarded one", append(append([]string(nil), verified...), "command -v uv || "+getB), "uv", nil, false},
+
+		{"if with an || alternative", []string{`if ! command -v helm >/dev/null || [ "$FORCE" = true ]; then`, getA, "fi"}, "", nil, false},
+		{"if with a -o alternative", []string{`if test ! -x /usr/local/bin/helm -o "$FORCE" = true; then`, getA, "fi"}, "", nil, false},
+		{"if narrowed by &&", []string{`if ! command -v helm >/dev/null && [ "$SKIP" != true ]; then`, getA, "fi"}, "helm", nil, false},
+		{"|| with a condition before the check", []string{`[ "$FORCE" != true ] && command -v helm || ` + getA}, "", nil, false},
+		{"|| with a condition after the check", []string{`command -v helm && [ "$FORCE" != true ] || ` + getA}, "", nil, false},
+		{"|| with a -a condition after the check", []string{`test -x /usr/local/bin/helm -a "$FORCE" != true || ` + getA}, "", nil, false},
+
+		{"-x keeps the path", []string{"[ -x $RUNNER_TEMP/bin/helm ] || " + getA}, "$RUNNER_TEMP/bin/helm", nil, false},
+		{"if ! -x keeps the path", []string{"if [ ! -x $RUNNER_TEMP/bin/helm ]; then", getA, "fi"}, "$RUNNER_TEMP/bin/helm", nil, false},
+		{"-x drops the double quotes", []string{`[ -x "$HOME/.cargo/bin/rustup" ] || ` + getA}, "$HOME/.cargo/bin/rustup", nil, false},
+		{"-x keeps an unquoted tilde", []string{"[ -x ~/.cargo/bin/rustup ] || " + getA}, "~/.cargo/bin/rustup", nil, false},
+		{"-x keeps the quotes around a tilde", []string{`[ -x "~/.cargo/bin/rustup" ] || ` + getA}, `"~/.cargo/bin/rustup"`, nil, false},
+		{"-x on a bare name is a file of the working directory", []string{"[ -x helm ] || " + getA}, "./helm", nil, false},
+		{"command -v keeps a path too", []string{"command -v ./bin/helm || " + getA}, "./bin/helm", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := ScanActionSource(runStep(tc.lines...))
+			if got == nil {
+				t.Fatal("expected a mutable-remote-exec signal, got nil")
+			}
+			if got.DownloadGuard != tc.guard || !slices.Equal(got.OtherDownloadGuards, tc.others) || got.DownloadVerified != tc.verified {
+				t.Errorf("guard = %q, others = %q, verified = %v, want %q, %q, %v",
+					got.DownloadGuard, got.OtherDownloadGuards, got.DownloadVerified, tc.guard, tc.others, tc.verified)
+			}
+		})
+	}
+}
