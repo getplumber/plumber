@@ -1,7 +1,7 @@
 # The golden suites run the binary
 
 The suites in `test/` build plumber, run it as a user would and compare the result with a golden file
-written by hand. [AGENTS.md](../../AGENTS.md) says how to work with them. These choices look odd in the
+written by hand. [test/README.md](../../test/README.md) says how to work with them. These choices look odd in the
 code:
 
 - The binary is built with `-buildvcs=false`, which keeps its version at `dev`. Outputs stay stable,

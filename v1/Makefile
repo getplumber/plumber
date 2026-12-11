@@ -21,7 +21,7 @@ test-integration-v1:
 # controls rewritten so far. They need an exported token: GITHUB_TOKEN (or
 # GH_TOKEN) for the GitHub tests, GITLAB_TOKEN for the GitLab ones, and fail
 # without it. The settings rows of test/v0/e2e also need the token to read the
-# fixture's protection and settings (AGENTS.md, "e2e rows"). test-e2e runs both
+# fixture's protection and settings (test/README.md). test-e2e runs both
 # providers. Run one test with
 # `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v0/e2e`. The rows run
 # one at a time, and -p 1 keeps the two packages from running at once: two
