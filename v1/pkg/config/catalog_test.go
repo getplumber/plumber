@@ -134,7 +134,7 @@ func hasKey(typ reflect.Type, path []string) bool {
 func TestTextsNameKeysByTheirPath(t *testing.T) {
 	t.Parallel()
 	root := reflect.TypeFor[Config]()
-	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|actions\.lock)`)
+	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|actions\.lock)(\W|$)`)
 	sections := []string{"github", "gitlab"}
 	var controls []string
 	for _, c := range NewCatalog("").Controls {
@@ -142,7 +142,7 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 	}
 	dotted := regexp.MustCompile(`[a-z_]+(?:\.[a-z_]+)+`)
 	for _, issue := range catalogIssues() {
-		for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation, -1) {
+		for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation+" "+issue.NestedRemediation, -1) {
 			path := strings.Split(key, ".")
 			if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) {
 				continue
@@ -253,12 +253,25 @@ func TestEveryTextIsSet(t *testing.T) {
 	}
 }
 
+func TestNestedRemediation(t *testing.T) {
+	t.Parallel()
+	var got []string
+	for _, issue := range catalogIssues() {
+		if issue.NestedRemediation != "" {
+			got = append(got, issue.Code)
+		}
+	}
+	assert.ElementsMatch(t, []string{
+		"ISSUE-402", "ISSUE-701", "ISSUE-702", "ISSUE-703", "ISSUE-707", "ISSUE-713", "ISSUE-714", "ISSUE-715", "ISSUE-716",
+	}, got, "the codes a nested action can raise")
+}
+
 func TestTextsNameV1Keys(t *testing.T) {
 	t.Parallel()
 	camelCase := regexp.MustCompile(`\b[a-z]+[A-Z]\w*`)
 	allowed := []string{"toJSON", "toJson", "vX", "pinnedVia"}
 	for _, issue := range catalogIssues() {
-		for _, text := range []string{issue.Title, issue.Description, issue.Remediation} {
+		for _, text := range []string{issue.Title, issue.Description, issue.Remediation, issue.NestedRemediation} {
 			assert.Subset(t, allowed, camelCase.FindAllString(text, -1), "%s names a v0 key", issue.Code)
 		}
 	}
@@ -286,4 +299,13 @@ func TestLookupIssue(t *testing.T) {
 			assert.Equal(t, tt.want, want{severity: got.Severity, ok: ok})
 		})
 	}
+}
+
+func TestLookupIssueReturnsNewValues(t *testing.T) {
+	t.Parallel()
+	got, ok := LookupIssue("ISSUE-102")
+	assert.True(t, ok)
+	got.Providers[0] = "changed"
+	want, _ := LookupIssue("ISSUE-102")
+	assert.Equal(t, "github", want.Providers[0])
 }

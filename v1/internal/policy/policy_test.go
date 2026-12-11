@@ -3,6 +3,7 @@ package policy
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -263,6 +264,34 @@ func TestFindings(t *testing.T) {
 	}
 }
 
+func raisedCodes(c *ast.Compiler, module *ast.Module) []string {
+	issueCode := regexp.MustCompile(`^ISSUE-\d+$`)
+	codes := map[string]bool{}
+	seen := map[*ast.Rule]bool{}
+	var visit func(rule *ast.Rule)
+	visit = func(rule *ast.Rule) {
+		if seen[rule] {
+			return
+		}
+		seen[rule] = true
+		ast.WalkTerms(rule, func(term *ast.Term) bool {
+			if s, ok := term.Value.(ast.String); ok && issueCode.MatchString(string(s)) {
+				codes[string(s)] = true
+			}
+			return false
+		})
+		for dependency := range c.Graph.Dependencies(rule) {
+			if next, ok := dependency.(*ast.Rule); ok {
+				visit(next)
+			}
+		}
+	}
+	for _, rule := range module.Rules {
+		visit(rule)
+	}
+	return slices.Collect(maps.Keys(codes))
+}
+
 func TestPolicyCodesMatchCatalog(t *testing.T) {
 	t.Parallel()
 	c, err := compiler()
@@ -276,22 +305,14 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 			}
 		}
 	}
-	issueCode := regexp.MustCompile(`^ISSUE-\d+$`)
-	raised, described := map[string]bool{}, map[string]bool{}
+	var policies int
 	for name, module := range c.Modules {
-		if path.Base(name) == "policy.rego" {
-			assert.Contains(t, codes, name, "a policy whose setting has no issue in the catalog")
+		if path.Base(name) != "policy.rego" {
+			continue
 		}
-		for _, code := range codes[name] {
-			described[code] = true
-		}
-		ast.WalkTerms(module, func(term *ast.Term) bool {
-			if s, ok := term.Value.(ast.String); ok && issueCode.MatchString(string(s)) {
-				raised[string(s)] = true
-			}
-			return false
-		})
+		policies++
+		assert.Contains(t, codes, name, "a policy whose setting has no issue in the catalog")
+		assert.ElementsMatch(t, codes[name], raisedCodes(c, module), "the codes of the catalog and of %s", name)
 	}
-	assert.NotEmpty(t, raised)
-	assert.Equal(t, described, raised, "the codes of the catalog and of the policies")
+	assert.Positive(t, policies)
 }

@@ -27,15 +27,16 @@ type Control struct {
 }
 
 type Issue struct {
-	Code         string   `json:"code"`
-	Setting      string   `json:"setting"`
-	Providers    []string `json:"providers"`
-	RequiresTier string   `json:"requiresTier,omitempty"`
-	Severity     string   `json:"severity"`
-	Title        string   `json:"title"`
-	Description  string   `json:"description"`
-	Remediation  string   `json:"remediation"`
-	DocURL       string   `json:"docUrl"`
-	Role         string   `json:"role"`
-	EntryKind    string   `json:"entryKind,omitempty"`
+	Code              string   `json:"code"`
+	Setting           string   `json:"setting"`
+	Providers         []string `json:"providers"`
+	RequiresTier      string   `json:"requiresTier,omitempty"`
+	Severity          string   `json:"severity"`
+	Title             string   `json:"title"`
+	Description       string   `json:"description"`
+	Remediation       string   `json:"remediation"`
+	NestedRemediation string   `json:"nestedRemediation,omitempty"`
+	DocURL            string   `json:"docUrl"`
+	Role              string   `json:"role"`
+	EntryKind         string   `json:"entryKind,omitempty"`
 }

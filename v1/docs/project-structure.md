@@ -178,7 +178,8 @@ maintained by hand, to this repository:
 [usage](https://usage.jdx.dev) generates the command reference from the spec that the hidden `--usage-spec` flag
 prints. A test fails when a command or a flag has no description. Nothing checks that `config-reference.md` has
 every key, so a review does. Write an argument as `<target>` in a command's `Use`: usage reads no other form.
-Its cobra integration stays at the last commit that works with the pflag version of `main`.
+Its cobra integration stays at the last commit that works with the pflag version of `main`. It leaves out cobra's
+own `completion` command, so the reference doesn't have it and a guide covers it (step 14).
 
 The bundle has no file for the checks and their ISSUE codes. The site keeps its own `issues.ts` and
 `controlIds.ts` until step 19.

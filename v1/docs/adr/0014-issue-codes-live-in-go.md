@@ -8,8 +8,8 @@ the role the score gives them. A policy returns the code and the facts of a find
 copy in the Rego, as metadata or in each finding, would drift from it. The old CLI has both.
 
 A policy still writes the code it raises. `TestPolicyCodesMatchCatalog` compares the codes written in
-the Rego with those of the settings that have a policy, and fails when one side has a code the other
-doesn't. A policy may set a severity itself when a finding differs from its code's default. A code the
+each policy, and in the functions it calls, with those of its setting, and fails when one side has a code the
+other doesn't. A policy may set a severity itself when a finding differs from its code's default. A code the
 catalog doesn't know stops the run, because the finding would have no severity.
 
 A control holds its issues directly. A level for the checks in between would need titles and descriptions that

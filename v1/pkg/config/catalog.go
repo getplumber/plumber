@@ -65,5 +65,6 @@ var issuesByCode = sync.OnceValue(func() map[string]control.Issue {
 
 func LookupIssue(code string) (control.Issue, bool) {
 	issue, ok := issuesByCode()[code]
+	issue.Providers = slices.Clone(issue.Providers)
 	return issue, ok
 }
