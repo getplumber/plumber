@@ -71,7 +71,7 @@ The analyzers run the built-in default (`github.Default()` and `gitlab.Default()
 | One policy per provider, shared `lib` | `github/` and `gitlab/` each have their policy, at the check's path in the configuration (`container/forbidden_tags/`). Both call `lib/images`. | Built: `internal/policy/policies/` |
 | Policies tested in Rego | `_test.rego` and `testdata/` sit next to each policy, and `make -C v1 test-rego` fails below 100% coverage. v0 tests policies from Go. | Built: `Makefile:67` |
 | Regal, `opa fmt`, `opa check --strict` | Every Regal rule is on. | Built: `internal/policy/policies/.regal/`, `Makefile:80` |
-| METADATA annotations | Each policy carries its title, control, check, issue codes and severities. | Built: `internal/policy/policies/*/container/forbidden_tags/policy.rego` |
+| METADATA annotations | Each policy carries its title, issue codes and severities. | Built: `internal/policy/policies/*/container/forbidden_tags/policy.rego` |
 | opa and regal from brew | `brew install opa regal` locally. CI pins the versions, with opa matching the OPA library in go.mod. | Built: `Makefile`, `.github/workflows/v1.yml` |
 | First check | `container.forbidden_tags` (ISSUE-102 and 103) on both providers. | Built: `pkg/config/github/container.go`, `pkg/config/gitlab/container.go` |
 | "Not run" status | A check whose stage was off says so instead of passing. | Planned: [analyze-flow.md](analyze-flow.md#evaluation-score-outputs-and-exit-code) |

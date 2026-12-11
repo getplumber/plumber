@@ -13,8 +13,6 @@ import data.lib.images
 # entrypoint: true
 # description: The image of a job is on a forbidden tag (ISSUE-102) or has no digest (ISSUE-103).
 # custom:
-#   control: container
-#   check: forbidden_tags
 #   issues:
 #     - code: ISSUE-102
 #       severity: medium

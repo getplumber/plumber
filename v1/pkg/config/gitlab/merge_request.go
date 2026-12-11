@@ -65,8 +65,5 @@ func defaultMergeRequest() MergeRequest {
 		MinimumApprovals: MinimumApprovals{
 			MinimumRequiredApprovals: 1,
 		},
-		ApprovalCoverage: ApprovalCoverage{},
-		ApprovalSettings: ApprovalSettings{},
-		MergeSettings:    MergeSettings{},
 	}
 }

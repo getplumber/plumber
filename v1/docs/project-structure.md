@@ -372,21 +372,18 @@ and [Regal](https://github.com/open-policy-agent/regal) enforces it.
   recursive.
 - A check's policy maps the document to the arguments of a `policies/lib` function, and the function
   returns the findings: code, severity, file, line and message. The CLI and the report name the
-  control (`container`), and Go sorts the findings. The policy engine has its own model, apart from
-  the configuration, the way an API keeps its own model: `pkg/config/<provider>` is the model
-  `.plumber.yaml` fills, and each provider's `controls.go` maps it to a `[]policy.Control`, one
-  `policy.Check` per check that has a policy, so the file can change without reaching the Rego. A
-  check that is off is left out. A control that is off, or whose checks all are, keeps its place in
-  the list with no check, so `--controls` knows its name and says it is turned off. Until step 7
-  reads the file, only the built-in default sets `enabled`. A test checks that the mapping holds
-  exactly the checks that have a policy, each at a path of the provider's section. `policy.Select`
-  keeps the `--controls` ones.
+  control (`container`), and Go sorts the findings. Each provider's `controls.go` maps its section
+  of the configuration to a `[]policy.Control`, one `policy.Check` per check that has a policy, and
+  `policy.Select` keeps the `--controls` ones. The engine has its own model, apart from the
+  configuration, and [ADR 0009](adr/0009-the-policy-engine-has-its-own-model.md) says why and what
+  happens to a control that is off. Until step 7 reads the file, only the built-in default sets
+  `enabled`.
 - Policies declare no input schema. A schema would be a third hand-written copy of the model,
   next to the Go structs and the official schemas their names follow, and nothing would keep it in
   sync. The Rego tests, at 100% coverage, check what a policy reads.
 - Every rule that raises a finding has metadata annotations: title, description, `entrypoint: true`,
-  and custom fields for the control, the check and, for each ISSUE code it raises, the code and its
-  severity. The catalog step decides whether `pkg/catalog` reads the codes from these annotations
+  and a custom field with each ISSUE code it raises and its severity. The package path names the
+  control and the check, so the annotations don't. The catalog step decides whether `pkg/catalog` reads the codes from these annotations
   instead of from Go. Regal's `missing-metadata` rule is on for every file but the `_test.rego`
   ones.
 

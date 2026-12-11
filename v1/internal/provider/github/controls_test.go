@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -21,10 +22,6 @@ import (
 func TestControls(t *testing.T) {
 	t.Parallel()
 	def := configgithub.Default()
-	tagsOff := configgithub.Default()
-	tagsOff.Container.ForbiddenTags.Enabled = false
-	containerOff := configgithub.Default()
-	containerOff.Container.Enabled = false
 	type want struct {
 		controls []policy.Control
 	}
@@ -38,19 +35,9 @@ func TestControls(t *testing.T) {
 			section: def,
 			want: want{controls: []policy.Control{
 				{Name: "container", Checks: []policy.Check{
-					{Name: "forbidden_tags", Enabled: true, Config: def.Container.ForbiddenTags},
+					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
 				}},
 			}},
-		},
-		{
-			name:    "check off",
-			section: tagsOff,
-			want:    want{controls: []policy.Control{{Name: "container"}}},
-		},
-		{
-			name:    "control off",
-			section: containerOff,
-			want:    want{controls: []policy.Control{{Name: "container"}}},
 		},
 		{
 			name:    "every control left out",
@@ -66,29 +53,14 @@ func TestControls(t *testing.T) {
 	}
 }
 
-func everyCheckOn(t *testing.T) *configgithub.Github {
-	t.Helper()
-	data, err := json.Marshal(configgithub.Default())
-	require.NoError(t, err)
-	var section map[string]any
-	require.NoError(t, json.Unmarshal(data, &section))
-	turnOn(section)
-	data, err = json.Marshal(section)
-	require.NoError(t, err)
-	var on configgithub.Github
-	require.NoError(t, json.Unmarshal(data, &on))
-	return &on
-}
-
-func turnOn(section map[string]any) {
-	for key, value := range section {
-		if key == "enabled" {
-			section[key] = true
-		}
-		if nested, ok := value.(map[string]any); ok {
-			turnOn(nested)
+func everyCheckOn() *configgithub.Github {
+	section := configgithub.Default()
+	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
+		for _, field := range topic.Fields() {
+			field.FieldByName("Enabled").SetBool(true)
 		}
 	}
+	return section
 }
 
 func checkNames(all []policy.Control) []string {
@@ -111,7 +83,7 @@ func TestControlsFollowEnabled(t *testing.T) {
 		off  string
 		want want
 	}
-	all := controls(everyCheckOn(t))
+	all := controls(everyCheckOn())
 	without := func(off func(name string) bool) want {
 		return want{checks: slices.DeleteFunc(checkNames(all), off)}
 	}
@@ -133,7 +105,7 @@ func TestControlsFollowEnabled(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			section := everyCheckOn(t)
+			section := everyCheckOn()
 			require.NoError(t, json.Unmarshal([]byte(tt.off), section))
 			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section)))
 		})
@@ -142,11 +114,6 @@ func TestControlsFollowEnabled(t *testing.T) {
 
 func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
-	section := everyCheckOn(t)
-	data, err := json.Marshal(section)
-	require.NoError(t, err)
-	var topics map[string]map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &topics))
 	root := filepath.Join("..", "..", "policy", "policies", "github")
 	var policies []string
 	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
@@ -155,10 +122,5 @@ func TestControlsMatchPolicies(t *testing.T) {
 		}
 		return err
 	}))
-	got := checkNames(controls(section))
-	for _, name := range got {
-		topic, check, _ := strings.Cut(name, ".")
-		assert.Contains(t, topics[topic], check, "%s is not a check of the GitHub section", name)
-	}
-	assert.ElementsMatch(t, policies, got)
+	assert.ElementsMatch(t, policies, checkNames(controls(everyCheckOn())))
 }

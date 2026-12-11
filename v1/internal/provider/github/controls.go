@@ -8,8 +8,8 @@ import (
 func controls(s *configgithub.Github) []policy.Control {
 	c := s.Container
 	return []policy.Control{
-		policy.NewControl("container", c.Enabled,
-			policy.Check{Name: "forbidden_tags", Enabled: c.ForbiddenTags.Enabled, Config: c.ForbiddenTags},
+		policy.NewControl("container", c,
+			policy.Check{Name: "forbidden_tags", Config: c.ForbiddenTags},
 		),
 	}
 }

@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 14 | 3 | 0 | 87 |
+| 14 | 4 | 0 | 87 |
 
 ## Changed
 
@@ -77,7 +77,7 @@ stderr:
 
 `$ plumber analyze github.com/a/b --controls bogusControl` (v0: `$ plumber analyze --provider github --project a/b --controls bogusControl`), exit 2
 
-The row passes the target `github.com/a/b` instead of `--provider github --project a/b`. The only control rewritten so far is the valid one, listed on the error line by its path in the provider's schema (`container.image_must_not_use_forbidden_tags`, also the package of its policy) instead of the old camelCase key. The analyzer checks the controls when it's built, with the target, so the error reaches main's error line, as in `analyze-bad-target`.
+The row passes the target `github.com/a/b` instead of `--provider github --project a/b`. The only control rewritten so far is the valid one, listed on the error line by its name, `container`, instead of the old camelCase key. The analyzer checks the controls when it's built, with the target, so the error reaches main's error line, as in `analyze-bad-target`.
 
 stderr:
 
@@ -132,7 +132,7 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: container.image_must_not_use_forbidden_tags)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: container)
 ```
 
 ### TestHelpFlag/help-flag
@@ -494,6 +494,18 @@ stderr:
 ```
 
 ## New in v1
+
+### TestAnalyze/analyze-check-as-control
+
+`$ plumber analyze github.com/a/b --controls container.forbidden_tags`, exit 2
+
+New in v1: `--controls` takes control names, such as `container`. A check of a control, `container.forbidden_tags`, isn't one, so the error lists the valid controls.
+
+stderr:
+
+```
+The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: container)
+```
 
 ### TestRoot/usage-spec
 

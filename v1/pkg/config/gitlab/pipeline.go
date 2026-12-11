@@ -143,8 +143,6 @@ func defaultPipeline() Pipeline {
 			RulesMustNotBeRedefined: control.Toggle{Enabled: true},
 			WhenMustNotBeManual:     control.Toggle{Enabled: true},
 		},
-		AuthorizedRunners: AuthorizedRunners{},
-		HardcodedJobs:     HardcodedJobs{},
 		OverriddenVariables: OverriddenVariables{
 			Enabled: true,
 			Variables: []string{

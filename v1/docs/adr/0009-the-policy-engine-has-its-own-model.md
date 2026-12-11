@@ -6,10 +6,11 @@ The engine runs a list of `policy.Control`, a name and the checks to run, each w
 there when its policy is written, and a test checks that the two match: a check left out would never
 run, and one without a policy would find nothing.
 
-`policy.NewControl` leaves out the checks that are off. A control that is off, or whose checks all are,
-stays in the list with no check, so that `--controls` can say it is turned off instead of unknown.
-`Eval` rejects an input with no document or no control, because it could only find nothing and look
-like a clean run.
+`policy.NewControl` leaves out the checks that are off. It asks each config, through the
+`policy.Config` interface that `control.Toggle` implements, so a line of `controls.go` can't pair a
+check with another one's `enabled`. A control that is off, or whose checks all are, stays in the list
+with no check, so that `--controls` can say it is turned off instead of unknown. `Eval` rejects an
+input with no document or no control, because it could only find nothing and look like a clean run.
 
 `plumber.rego` has one rule per provider. A single `data[provider]` lookup could reach `data.plumber`
 itself, which OPA's compiler rejects as recursive.

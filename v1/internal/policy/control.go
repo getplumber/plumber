@@ -6,10 +6,13 @@ import (
 	"strings"
 )
 
+type Config interface {
+	IsEnabled() bool
+}
+
 type Check struct {
-	Name    string `json:"name"`
-	Enabled bool   `json:"-"`
-	Config  any    `json:"config"`
+	Name   string `json:"name"`
+	Config Config `json:"config"`
 }
 
 type Control struct {
@@ -17,13 +20,13 @@ type Control struct {
 	Checks []Check `json:"checks"`
 }
 
-func NewControl(name string, enabled bool, checks ...Check) Control {
+func NewControl(name string, config Config, checks ...Check) Control {
 	c := Control{Name: name}
-	if !enabled {
+	if !config.IsEnabled() {
 		return c
 	}
 	for _, check := range checks {
-		if check.Enabled {
+		if check.Config.IsEnabled() {
 			c.Checks = append(c.Checks, check)
 		}
 	}

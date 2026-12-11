@@ -38,14 +38,16 @@ func (d doc) Provider() string { return d.provider }
 
 func (d doc) MarshalJSON() ([]byte, error) { return json.Marshal(d.fields) }
 
+type fields map[string]any
+
+func (fields) IsEnabled() bool { return true }
+
 func TestEval(t *testing.T) {
 	t.Parallel()
 	const control = "container"
-	controls := []Control{NewControl(control, true, Check{
-		Name:    "forbidden_tags",
-		Enabled: true,
-		Config:  map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true},
-	})}
+	controls := []Control{{Name: control, Checks: []Check{
+		{Name: "forbidden_tags", Config: fields{"tags": []string{"latest"}, "must_be_pinned_by_digest": true}},
+	}}}
 	type want struct {
 		findings []finding.Finding
 		error    assert.ErrorAssertionFunc

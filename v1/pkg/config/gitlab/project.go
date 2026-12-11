@@ -39,8 +39,6 @@ type SecurityPolicySource struct {
 
 func defaultProject() Project {
 	return Project{
-		Enabled:              true,
-		MemberQuota:          MemberQuota{},
-		SecurityPolicySource: SecurityPolicySource{},
+		Enabled: true,
 	}
 }

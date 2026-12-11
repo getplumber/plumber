@@ -9,18 +9,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 func TestGithub(t *testing.T) {
 	t.Parallel()
-	type topic struct {
-		Enabled bool `json:"enabled"`
-	}
 	data, err := json.Marshal(Github{})
 	require.NoError(t, err)
-	var got map[string]topic
+	var got map[string]control.Toggle
 	require.NoError(t, json.Unmarshal(data, &got))
-	assert.Equal(t, map[string]topic{"container": {}, "protection": {}, "pipeline": {}, "actions": {}, "secrets": {}, "workflow": {}}, got, "the zero section lists every topic, turned off")
+	assert.Equal(t, map[string]control.Toggle{"container": {}, "protection": {}, "pipeline": {}, "actions": {}, "secrets": {}, "workflow": {}}, got, "the zero section lists every topic, turned off")
 }
 
 func jsonKeys(t *testing.T, v any) []string {

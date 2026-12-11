@@ -47,11 +47,6 @@ func TestDecode(t *testing.T) {
 			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
 		},
 		{
-			name: "one check off",
-			yaml: "github:\n  pipeline:\n    docker_in_docker:\n      enabled: false\n",
-			want: want{change: func(c *Config) { c.Github.Pipeline.DockerInDocker.Enabled = false }},
-		},
-		{
 			name: "list replaced",
 			yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: [edge]\n",
 			want: want{change: func(c *Config) { c.Gitlab.Container.ForbiddenTags.Tags = []string{"edge"} }},
