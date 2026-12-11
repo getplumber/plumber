@@ -647,6 +647,8 @@ func TestMarkGatedFindingsDowngradesTheGuardedDownload(t *testing.T) {
 		{"image without the tool", "ISSUE-714", map[string]any{"downloadGuard": "terraform", "runsOn": []any{"ubuntu-24.04"}}, ""},
 		{"every guard ships", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "otherDownloadGuards": []any{"helm"}, "runsOn": []any{"ubuntu-latest"}},
 			"the download never runs: rustup and helm are preinstalled on the runner"},
+		{"three guards all ship", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "otherDownloadGuards": []any{"helm", "gh"}, "runsOn": []any{"ubuntu-latest"}},
+			"the download never runs: rustup, helm and gh are preinstalled on the runner"},
 		{"one guard of two is missing", "ISSUE-714", map[string]any{"downloadGuard": "rustup", "otherDownloadGuards": []any{"uv"}, "runsOn": []any{"ubuntu-latest"}}, ""},
 		{"a path the image installs", "ISSUE-714", map[string]any{"downloadGuard": "$HOME/.cargo/bin/rustup", "runsOn": []any{"ubuntu-latest"}},
 			"the download never runs: $HOME/.cargo/bin/rustup is preinstalled on the runner"},
