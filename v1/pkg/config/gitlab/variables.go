@@ -3,21 +3,24 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Variables struct {
-	MustBeProtected *MustBeProtected `json:"must_be_protected,omitzero"`
-	MustBeMasked    *MustBeMasked    `json:"must_be_masked,omitzero"`
+	control.Toggle
+
+	Protected ProtectedVariables `json:"protected"`
+	Masked    MaskedVariables    `json:"masked"`
 }
 
-type MustBeProtected struct {
+type ProtectedVariables struct {
 	control.Toggle
 }
 
-type MustBeMasked struct {
+type MaskedVariables struct {
 	control.Toggle
 }
 
 func defaultVariables() Variables {
 	return Variables{
-		MustBeProtected: &MustBeProtected{},
-		MustBeMasked:    &MustBeMasked{},
+		Enabled:   true,
+		Protected: ProtectedVariables{},
+		Masked:    MaskedVariables{},
 	}
 }

@@ -6,7 +6,10 @@ import (
 )
 
 func controls(s *configgithub.Github) []policy.Control {
-	var out []policy.Control
-	out = policy.Add(out, "container.image_must_not_use_forbidden_tags", s.Container.ImageMustNotUseForbiddenTags)
-	return out
+	c := s.Container
+	return []policy.Control{
+		policy.NewControl("container", c.Enabled,
+			policy.Check{Name: "forbidden_tags", Enabled: c.ForbiddenTags.Enabled, Config: c.ForbiddenTags},
+		),
+	}
 }

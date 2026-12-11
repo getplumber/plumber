@@ -3,42 +3,44 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Pipeline struct {
-	ExternalRefsMustNotCollide        *ExternalRefsMustNotCollide        `json:"external_refs_must_not_collide,omitzero"`
-	MustNotEnableDebugTrace           *MustNotEnableDebugTrace           `json:"must_not_enable_debug_trace,omitzero"`
-	MustNotExecuteUnverifiedScripts   *MustNotExecuteUnverifiedScripts   `json:"must_not_execute_unverified_scripts,omitzero"`
-	MustNotUseDockerInDocker          *MustNotUseDockerInDocker          `json:"must_not_use_docker_in_docker,omitzero"`
-	SecurityJobsMustNotBeWeakened     *SecurityJobsMustNotBeWeakened     `json:"security_jobs_must_not_be_weakened,omitzero"`
-	JobsMustRunOnAuthorizedRunners    *JobsMustRunOnAuthorizedRunners    `json:"jobs_must_run_on_authorized_runners,omitzero"`
-	MustNotIncludeHardcodedJobs       *MustNotIncludeHardcodedJobs       `json:"must_not_include_hardcoded_jobs,omitzero"`
-	MustNotOverrideJobVariables       *MustNotOverrideJobVariables       `json:"must_not_override_job_variables,omitzero"`
-	MustNotUseUnsafeVariableExpansion *MustNotUseUnsafeVariableExpansion `json:"must_not_use_unsafe_variable_expansion,omitzero"`
-	MustIncludeComponent              *MustIncludeComponent              `json:"must_include_component,omitzero"`
-	MustIncludeTemplate               *MustIncludeTemplate               `json:"must_include_template,omitzero"`
+	control.Toggle
+
+	CollidingRefs           CollidingRefs           `json:"colliding_refs"`
+	DebugTrace              DebugTrace              `json:"debug_trace"`
+	UnverifiedScripts       UnverifiedScripts       `json:"unverified_scripts"`
+	DockerInDocker          DockerInDocker          `json:"docker_in_docker"`
+	WeakenedSecurityJobs    WeakenedSecurityJobs    `json:"weakened_security_jobs"`
+	AuthorizedRunners       AuthorizedRunners       `json:"authorized_runners"`
+	HardcodedJobs           HardcodedJobs           `json:"hardcoded_jobs"`
+	OverriddenVariables     OverriddenVariables     `json:"overridden_variables"`
+	UnsafeVariableExpansion UnsafeVariableExpansion `json:"unsafe_variable_expansion"`
+	RequiredComponents      RequiredComponents      `json:"required_components"`
+	RequiredTemplates       RequiredTemplates       `json:"required_templates"`
 }
 
-type ExternalRefsMustNotCollide struct {
+type CollidingRefs struct {
 	control.Toggle
 }
 
-type MustNotEnableDebugTrace struct {
+type DebugTrace struct {
 	control.Toggle
 
 	ForbiddenVariables []string `json:"forbidden_variables,omitzero"`
 }
 
-type MustNotExecuteUnverifiedScripts struct {
+type UnverifiedScripts struct {
 	control.Toggle
 
 	TrustedURLs []string `json:"trusted_urls,omitzero"`
 }
 
-type MustNotUseDockerInDocker struct {
+type DockerInDocker struct {
 	control.Toggle
 
 	DetectInsecureDaemon bool `json:"detect_insecure_daemon"`
 }
 
-type SecurityJobsMustNotBeWeakened struct {
+type WeakenedSecurityJobs struct {
 	control.Toggle
 
 	SecurityJobPatterns []string `json:"security_job_patterns,omitzero"`
@@ -50,7 +52,7 @@ type SecurityJobsMustNotBeWeakened struct {
 	WhenMustNotBeManual control.Toggle `json:"when_must_not_be_manual"`
 }
 
-type JobsMustRunOnAuthorizedRunners struct {
+type AuthorizedRunners struct {
 	control.Toggle
 
 	AppliesTo RunnerScope `json:"applies_to,omitzero"`
@@ -74,17 +76,17 @@ type AuthorizedRunner struct {
 	Group string `json:"group,omitempty"`
 }
 
-type MustNotIncludeHardcodedJobs struct {
+type HardcodedJobs struct {
 	control.Toggle
 }
 
-type MustNotOverrideJobVariables struct {
+type OverriddenVariables struct {
 	control.Toggle
 
 	Variables []string `json:"variables,omitzero"`
 }
 
-type MustNotUseUnsafeVariableExpansion struct {
+type UnsafeVariableExpansion struct {
 	control.Toggle
 
 	DangerousVariables []string `json:"dangerous_variables,omitzero"`
@@ -92,7 +94,7 @@ type MustNotUseUnsafeVariableExpansion struct {
 	AllowedPatterns []string `json:"allowed_patterns,omitzero"`
 }
 
-type MustIncludeComponent struct {
+type RequiredComponents struct {
 	control.Toggle
 
 	Required string `json:"required,omitzero"`
@@ -100,7 +102,7 @@ type MustIncludeComponent struct {
 	RequiredGroups [][]string `json:"required_groups,omitzero"`
 }
 
-type MustIncludeTemplate struct {
+type RequiredTemplates struct {
 	control.Toggle
 
 	Required string `json:"required,omitzero"`
@@ -110,22 +112,23 @@ type MustIncludeTemplate struct {
 
 func defaultPipeline() Pipeline {
 	return Pipeline{
-		ExternalRefsMustNotCollide: &ExternalRefsMustNotCollide{
+		Enabled: true,
+		CollidingRefs: CollidingRefs{
 			Enabled: true,
 		},
-		MustNotEnableDebugTrace: &MustNotEnableDebugTrace{
+		DebugTrace: DebugTrace{
 			Enabled:            true,
 			ForbiddenVariables: []string{"CI_DEBUG_TRACE", "CI_DEBUG_SERVICES"},
 		},
-		MustNotExecuteUnverifiedScripts: &MustNotExecuteUnverifiedScripts{
+		UnverifiedScripts: UnverifiedScripts{
 			Enabled:     true,
 			TrustedURLs: []string{},
 		},
-		MustNotUseDockerInDocker: &MustNotUseDockerInDocker{
+		DockerInDocker: DockerInDocker{
 			Enabled:              true,
 			DetectInsecureDaemon: true,
 		},
-		SecurityJobsMustNotBeWeakened: &SecurityJobsMustNotBeWeakened{
+		WeakenedSecurityJobs: WeakenedSecurityJobs{
 			Enabled: true,
 			SecurityJobPatterns: []string{
 				"*-sast",
@@ -140,9 +143,9 @@ func defaultPipeline() Pipeline {
 			RulesMustNotBeRedefined: control.Toggle{Enabled: true},
 			WhenMustNotBeManual:     control.Toggle{Enabled: true},
 		},
-		JobsMustRunOnAuthorizedRunners: &JobsMustRunOnAuthorizedRunners{},
-		MustNotIncludeHardcodedJobs:    &MustNotIncludeHardcodedJobs{},
-		MustNotOverrideJobVariables: &MustNotOverrideJobVariables{
+		AuthorizedRunners: AuthorizedRunners{},
+		HardcodedJobs:     HardcodedJobs{},
+		OverriddenVariables: OverriddenVariables{
 			Enabled: true,
 			Variables: []string{
 				"SECURE_ANALYZERS_PREFIX",
@@ -157,7 +160,7 @@ func defaultPipeline() Pipeline {
 				"LICENSE_SCANNING_DISABLED",
 			},
 		},
-		MustNotUseUnsafeVariableExpansion: &MustNotUseUnsafeVariableExpansion{
+		UnsafeVariableExpansion: UnsafeVariableExpansion{
 			Enabled: true,
 			DangerousVariables: []string{
 				"CI_MERGE_REQUEST_TITLE",
@@ -173,10 +176,10 @@ func defaultPipeline() Pipeline {
 			},
 			AllowedPatterns: []string{},
 		},
-		MustIncludeComponent: &MustIncludeComponent{
+		RequiredComponents: RequiredComponents{
 			RequiredGroups: [][]string{},
 		},
-		MustIncludeTemplate: &MustIncludeTemplate{
+		RequiredTemplates: RequiredTemplates{
 			RequiredGroups: [][]string{},
 		},
 	}

@@ -3,21 +3,23 @@ package github
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Actions struct {
-	MustBePinnedByCommitSHA         *MustBePinnedByCommitSHA         `json:"must_be_pinned_by_commit_sha,omitzero"`
-	MustComeFromAuthorizedSources   *MustComeFromAuthorizedSources   `json:"must_come_from_authorized_sources,omitzero"`
-	MustNotBeArchived               *MustNotBeArchived               `json:"must_not_be_archived,omitzero"`
-	RefsMustExistUpstream           *RefsMustExistUpstream           `json:"refs_must_exist_upstream,omitzero"`
-	MustNotCarryKnownCVEs           *MustNotCarryKnownCVEs           `json:"must_not_carry_known_cves,omitzero"`
-	MustNotExecuteMutableRemoteCode *MustNotExecuteMutableRemoteCode `json:"must_not_execute_mutable_remote_code,omitzero"`
+	control.Toggle
+
+	PinnedBySHA       PinnedBySHA       `json:"pinned_by_sha"`
+	AuthorizedSources AuthorizedSources `json:"authorized_sources"`
+	Archived          Archived          `json:"archived"`
+	MissingRefs       MissingRefs       `json:"missing_refs"`
+	KnownCVEs         KnownCVEs         `json:"known_cves"`
+	MutableRemoteCode MutableRemoteCode `json:"mutable_remote_code"`
 }
 
-type MustBePinnedByCommitSHA struct {
+type PinnedBySHA struct {
 	control.Toggle
 
 	TrustedOwners []string `json:"trusted_owners,omitzero"`
 }
 
-type MustComeFromAuthorizedSources struct {
+type AuthorizedSources struct {
 	control.Toggle
 
 	TrustGitHubOfficialActions bool `json:"trust_github_official_actions"`
@@ -31,29 +33,30 @@ type MustComeFromAuthorizedSources struct {
 	IncludePlumberDefaults bool `json:"include_plumber_defaults"`
 }
 
-type MustNotBeArchived struct {
+type Archived struct {
 	control.Toggle
 }
 
-type RefsMustExistUpstream struct {
+type MissingRefs struct {
 	control.Toggle
 }
 
-type MustNotCarryKnownCVEs struct {
+type KnownCVEs struct {
 	control.Toggle
 }
 
-type MustNotExecuteMutableRemoteCode struct {
+type MutableRemoteCode struct {
 	control.Toggle
 }
 
 func defaultActions() Actions {
 	return Actions{
-		MustBePinnedByCommitSHA: &MustBePinnedByCommitSHA{
+		Enabled: true,
+		PinnedBySHA: PinnedBySHA{
 			Enabled:       true,
 			TrustedOwners: []string{"actions", "github", "dependabot"},
 		},
-		MustComeFromAuthorizedSources: &MustComeFromAuthorizedSources{
+		AuthorizedSources: AuthorizedSources{
 			Enabled:                    true,
 			TrustGitHubOfficialActions: true,
 			TrustSameOrgActions:        true,
@@ -206,16 +209,16 @@ func defaultActions() Actions {
 				"peter-evans/*",
 			},
 		},
-		MustNotBeArchived: &MustNotBeArchived{
+		Archived: Archived{
 			Enabled: true,
 		},
-		RefsMustExistUpstream: &RefsMustExistUpstream{
+		MissingRefs: MissingRefs{
 			Enabled: true,
 		},
-		MustNotCarryKnownCVEs: &MustNotCarryKnownCVEs{
+		KnownCVEs: KnownCVEs{
 			Enabled: true,
 		},
-		MustNotExecuteMutableRemoteCode: &MustNotExecuteMutableRemoteCode{
+		MutableRemoteCode: MutableRemoteCode{
 			Enabled: true,
 		},
 	}

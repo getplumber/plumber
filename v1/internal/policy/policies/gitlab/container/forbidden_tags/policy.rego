@@ -4,7 +4,7 @@
 #   The image of each job, its own or the one `extends` gives it, or the
 #   default image when it has none and inherits it, must not use a forbidden
 #   tag, and must be pinned by digest when the configuration asks for it.
-package gitlab.container.image_must_not_use_forbidden_tags
+package gitlab.container.forbidden_tags
 
 import data.lib.images
 
@@ -13,7 +13,8 @@ import data.lib.images
 # entrypoint: true
 # description: The image of a job is on a forbidden tag (ISSUE-102) or has no digest (ISSUE-103).
 # custom:
-#   control: container.image_must_not_use_forbidden_tags
+#   control: container
+#   check: forbidden_tags
 #   issues:
 #     - code: ISSUE-102
 #       severity: medium

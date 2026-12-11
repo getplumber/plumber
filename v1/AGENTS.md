@@ -76,7 +76,7 @@ skills reads the file and applies it.
    `.github/workflows/v1.yml` runs the suite on that PR. A red result means a command, flag, output
    format or control changed on `main`: add or refresh the rows before merging. No test covers
    `defaultConfig/.plumber.yaml`, so look at its diff in every sync. Copy a change into the Go default
-   of `v1/pkg/config` (the `default<Topic>` function of the control's topic file, the file of the mise
+   of `v1/pkg/config` (the `default<Control>` function of the control's file, the file of the mise
    check, or `default.go`), and regenerate `docs/default-config-diff.md` (see "Comparison with the
    old CLI"). On a conflict in a
    workflow's `pull_request` trigger, keep release/v1's `branches: [main]`. Once v1 ships, the
@@ -154,9 +154,10 @@ v1/
   cmd/plumber/                   main: fills the build info, runs `cli.Execute`, prints an error and exits with its code
   pkg/config/                    the .plumber.yaml model: the Go types (Config, Analyze, Capability), the
                                  built-in default in Go (default.go, Default) and Decode, which reads settings into them;
-                                 control/ holds Toggle, the enabled key of every control; github/ and gitlab/ hold
-                                 each provider's controls, one file per topic with its defaults, and Default; mise/
-                                 holds the mise-en-place checks the same way, one file per check
+                                 control/ holds Toggle, the enabled key of every control and check; github/ and
+                                 gitlab/ hold each provider's controls, one file per control with its checks and
+                                 their defaults, and Default; mise/ holds the mise-en-place checks the same way,
+                                 one file per check
   internal/cli/                  root command (rootCommand, as in golangci-lint); one package per command group (analyze/,
                                  which picks the provider's Analyzer, prints the report and keeps the exit code, and version/)
   internal/finding/              the finding type and its sort order
@@ -165,10 +166,11 @@ v1/
   internal/output/json/          the JSON report
   internal/policy/               runs a list of controls on a document in one OPA evaluation of data.plumber.deny
                                  (Eval takes an Input: a Document and its Controls); control.go holds
-                                 the engine's model, Control (path and config), and Select, which picks the
-                                 --controls ones
+                                 the engine's model, Control (a name and its checks) and Check (a name and a
+                                 config), NewControl, which leaves out the checks that are off, and Select, which
+                                 picks the --controls ones
     policies/                    embedded Rego: .regal/ config, plumber/ (the entrypoint),
-                                 github/ and gitlab/ (<topic>/<control>/ with its _test.rego and testdata/), lib/
+                                 github/ and gitlab/ (<control>/<check>/ with its _test.rego and testdata/), lib/
                                  (shared functions)
   internal/provider/github/      the GitHub Analyzer: fetches the workflows in one GraphQL query through go-gh
                                  (client.go), reads them into the GitHub policy input and runs the controls, which
@@ -262,7 +264,8 @@ The e2e tests check the ISSUE codes on real providers. A row runs
 `plumber analyze <fixture repo> --branch issue-<number> --controls <control> -o report.json`
 against `getplumber-examples/plumber-cli-e2e` (GitHub) or `getplumber/examples/plumber-cli-e2e`
 (GitLab). It covers a code that its fixture raises from its own files and settings. It runs one
-control and fetches nothing from another repository: no remote action, reusable workflow, include
+control, and on v1 all of its checks that are on, so a fixture that breaks two checks of a control shows
+both. It fetches nothing from another repository: no remote action, reusable workflow, include
 or component. A GitHub row costs about 7 API requests.
 
 The fixtures are the `issue-<number>` branches of the fixture repositories, and the project

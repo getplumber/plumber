@@ -40,8 +40,12 @@ func (d doc) MarshalJSON() ([]byte, error) { return json.Marshal(d.fields) }
 
 func TestEval(t *testing.T) {
 	t.Parallel()
-	const control = "container.image_must_not_use_forbidden_tags"
-	config := map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true}
+	const control = "container"
+	controls := []Control{NewControl(control, true, Check{
+		Name:    "forbidden_tags",
+		Enabled: true,
+		Config:  map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true},
+	})}
 	type want struct {
 		findings []finding.Finding
 		error    assert.ErrorAssertionFunc
@@ -60,7 +64,7 @@ func TestEval(t *testing.T) {
 						"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
 					}},
 				}},
-				Controls: []Control{{Path: control, Config: config}},
+				Controls: controls,
 			},
 			want: want{
 				findings: []finding.Finding{
@@ -90,7 +94,7 @@ func TestEval(t *testing.T) {
 						}},
 					},
 				}},
-				Controls: []Control{{Path: control, Config: config}},
+				Controls: controls,
 			},
 			want: want{
 				findings: []finding.Finding{{
@@ -105,7 +109,7 @@ func TestEval(t *testing.T) {
 			name: "empty document",
 			input: Input{
 				Document: doc{provider: "github", fields: map[string]any{"workflows": []any{}}},
-				Controls: []Control{{Path: control, Config: config}},
+				Controls: controls,
 			},
 			want: want{findings: []finding.Finding{}, error: assert.NoError},
 		},
@@ -116,13 +120,13 @@ func TestEval(t *testing.T) {
 					"path": ".github/workflows/ci.yml",
 					"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
 				}}}},
-				Controls: []Control{{Path: control, Config: config}},
+				Controls: controls,
 			},
 			want: want{findings: []finding.Finding{}, error: assert.NoError},
 		},
 		{
 			name:  "no document",
-			input: Input{Controls: []Control{{Path: control, Config: config}}},
+			input: Input{Controls: controls},
 			want:  want{error: errorContains("no document to evaluate")},
 		},
 		{
@@ -137,7 +141,7 @@ func TestEval(t *testing.T) {
 		},
 		{
 			name:  "document not encodable",
-			input: Input{Document: doc{provider: "github", fields: func() {}}, Controls: []Control{{Path: control, Config: config}}},
+			input: Input{Document: doc{provider: "github", fields: func() {}}, Controls: controls},
 			want:  want{error: errorContains("evaluate data.plumber.deny")},
 		},
 	}
@@ -220,8 +224,8 @@ func TestFindings(t *testing.T) {
 	}{
 		{
 			name: "deny set",
-			rs:   result([]any{map[string]any{"code": "ISSUE-102", "line": 3, "control": "a.b"}}),
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a.b"}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "ISSUE-102", "line": 3, "control": "a"}}),
+			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a"}}, error: assert.NoError},
 		},
 		{name: "empty deny set", rs: result([]any{}), want: want{findings: []finding.Finding{}, error: assert.NoError}},
 		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no deny set")}},

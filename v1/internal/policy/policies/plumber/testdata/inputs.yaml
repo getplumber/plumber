@@ -14,14 +14,28 @@ one_control:
   provider: github
   document: {workflows: *workflows}
   controls:
-    - path: container.image_must_not_use_forbidden_tags
-      config: {tags: [latest], must_be_pinned_by_digest: false}
+    - name: container
+      checks:
+        - name: forbidden_tags
+          config: {tags: [latest], must_be_pinned_by_digest: false}
 config_reaches_policy:
   provider: github
   document: {workflows: *workflows}
   controls:
-    - path: container.image_must_not_use_forbidden_tags
-      config: {tags: [], must_be_pinned_by_digest: true}
+    - name: container
+      checks:
+        - name: forbidden_tags
+          config: {tags: [], must_be_pinned_by_digest: true}
+two_checks:
+  provider: github
+  document: {workflows: *workflows}
+  controls:
+    - name: container
+      checks:
+        - name: forbidden_tags
+          config: {tags: [latest], must_be_pinned_by_digest: false}
+        - name: other_check
+          config: {}
 no_controls:
   provider: github
   document: {workflows: *workflows}
@@ -30,11 +44,15 @@ gitlab:
   provider: gitlab
   document: {ci: *ci}
   controls:
-    - path: container.image_must_not_use_forbidden_tags
-      config: {tags: [latest], must_be_pinned_by_digest: false}
+    - name: container
+      checks:
+        - name: forbidden_tags
+          config: {tags: [latest], must_be_pinned_by_digest: false}
 other_provider_controls:
   provider: gitlab
   document: {workflows: *workflows}
   controls:
-    - path: container.image_must_not_use_forbidden_tags
-      config: {tags: [latest], must_be_pinned_by_digest: true}
+    - name: container
+      checks:
+        - name: forbidden_tags
+          config: {tags: [latest], must_be_pinned_by_digest: true}

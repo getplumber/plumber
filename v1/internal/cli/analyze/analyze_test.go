@@ -69,7 +69,7 @@ func TestNewCmd(t *testing.T) {
 			name: "unknown control",
 			env:  map[string]string{"GITHUB_TOKEN": "ght"},
 			args: []string{"github.com/o/r", "--controls", "bogus"},
-			want: want{error: errorContains("unknown control names: bogus (valid: container.image_must_not_use_forbidden_tags)")},
+			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 		{name: "github no token", args: []string{"github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
 		{name: "gitlab no token", args: []string{"gitlab.com/g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
@@ -181,7 +181,7 @@ func TestAnalyzeCommandReadArgs(t *testing.T) {
 
 func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 	t.Parallel()
-	opts := analyzeOptions{Branch: "main", Controls: []string{"container.image_must_not_use_forbidden_tags"}, Output: "report.json"}
+	opts := analyzeOptions{Branch: "main", Controls: []string{"container"}, Output: "report.json"}
 	type want struct {
 		error    assert.ErrorAssertionFunc
 		analyzer func(t *testing.T) Analyzer
@@ -197,7 +197,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 			path: "o/r",
 			want: want{error: assert.NoError, analyzer: func(t *testing.T) Analyzer {
 				t.Helper()
-				a, err := github.NewAnalyzer(zerolog.Nop(), "o/r", "main", []string{"container.image_must_not_use_forbidden_tags"})
+				a, err := github.NewAnalyzer(zerolog.Nop(), "o/r", "main", []string{"container"})
 				require.NoError(t, err)
 				return a
 			}},
@@ -214,7 +214,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 			path: "g/p",
 			want: want{error: assert.NoError, analyzer: func(t *testing.T) Analyzer {
 				t.Helper()
-				a, err := gitlab.NewAnalyzer(zerolog.Nop(), "gitlab.com", "g/p", "main", []string{"container.image_must_not_use_forbidden_tags"})
+				a, err := gitlab.NewAnalyzer(zerolog.Nop(), "gitlab.com", "g/p", "main", []string{"container"})
 				require.NoError(t, err)
 				return a
 			}},

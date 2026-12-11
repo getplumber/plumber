@@ -1,12 +1,12 @@
 package github
 
 type Github struct {
-	Container  Container  `json:"container,omitzero"`
-	Protection Protection `json:"protection,omitzero"`
-	Pipeline   Pipeline   `json:"pipeline,omitzero"`
-	Actions    Actions    `json:"actions,omitzero"`
-	Secrets    Secrets    `json:"secrets,omitzero"`
-	Workflow   Workflow   `json:"workflow,omitzero"`
+	Container  Container  `json:"container"`
+	Protection Protection `json:"protection"`
+	Pipeline   Pipeline   `json:"pipeline"`
+	Actions    Actions    `json:"actions"`
+	Secrets    Secrets    `json:"secrets"`
+	Workflow   Workflow   `json:"workflow"`
 }
 
 func Default() *Github {

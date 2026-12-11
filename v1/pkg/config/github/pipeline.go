@@ -3,37 +3,39 @@ package github
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Pipeline struct {
-	ExternalRefsMustNotCollide      *ExternalRefsMustNotCollide      `json:"external_refs_must_not_collide,omitzero"`
-	MustNotEnableDebugTrace         *MustNotEnableDebugTrace         `json:"must_not_enable_debug_trace,omitzero"`
-	MustNotExecuteUnverifiedScripts *MustNotExecuteUnverifiedScripts `json:"must_not_execute_unverified_scripts,omitzero"`
-	MustNotUseDockerInDocker        *MustNotUseDockerInDocker        `json:"must_not_use_docker_in_docker,omitzero"`
-	SecurityJobsMustNotBeWeakened   *SecurityJobsMustNotBeWeakened   `json:"security_jobs_must_not_be_weakened,omitzero"`
-	JobsMustRunOnAuthorizedRunners  *JobsMustRunOnAuthorizedRunners  `json:"jobs_must_run_on_authorized_runners,omitzero"`
+	control.Toggle
+
+	CollidingRefs        CollidingRefs        `json:"colliding_refs"`
+	DebugTrace           DebugTrace           `json:"debug_trace"`
+	UnverifiedScripts    UnverifiedScripts    `json:"unverified_scripts"`
+	DockerInDocker       DockerInDocker       `json:"docker_in_docker"`
+	WeakenedSecurityJobs WeakenedSecurityJobs `json:"weakened_security_jobs"`
+	AuthorizedRunners    AuthorizedRunners    `json:"authorized_runners"`
 }
 
-type ExternalRefsMustNotCollide struct {
+type CollidingRefs struct {
 	control.Toggle
 }
 
-type MustNotEnableDebugTrace struct {
+type DebugTrace struct {
 	control.Toggle
 
 	ForbiddenVariables []string `json:"forbidden_variables,omitzero"`
 }
 
-type MustNotExecuteUnverifiedScripts struct {
+type UnverifiedScripts struct {
 	control.Toggle
 
 	TrustedURLs []string `json:"trusted_urls,omitzero"`
 }
 
-type MustNotUseDockerInDocker struct {
+type DockerInDocker struct {
 	control.Toggle
 
 	DetectInsecureDaemon bool `json:"detect_insecure_daemon"`
 }
 
-type SecurityJobsMustNotBeWeakened struct {
+type WeakenedSecurityJobs struct {
 	control.Toggle
 
 	SecurityJobPatterns []string `json:"security_job_patterns,omitzero"`
@@ -45,7 +47,7 @@ type SecurityJobsMustNotBeWeakened struct {
 	WhenMustNotBeManual control.Toggle `json:"when_must_not_be_manual"`
 }
 
-type JobsMustRunOnAuthorizedRunners struct {
+type AuthorizedRunners struct {
 	control.Toggle
 
 	AppliesTo RunnerScope `json:"applies_to,omitzero"`
@@ -71,22 +73,23 @@ type AuthorizedRunner struct {
 
 func defaultPipeline() Pipeline {
 	return Pipeline{
-		ExternalRefsMustNotCollide: &ExternalRefsMustNotCollide{
+		Enabled: true,
+		CollidingRefs: CollidingRefs{
 			Enabled: true,
 		},
-		MustNotEnableDebugTrace: &MustNotEnableDebugTrace{
+		DebugTrace: DebugTrace{
 			Enabled:            true,
 			ForbiddenVariables: []string{"ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"},
 		},
-		MustNotExecuteUnverifiedScripts: &MustNotExecuteUnverifiedScripts{
+		UnverifiedScripts: UnverifiedScripts{
 			Enabled:     true,
 			TrustedURLs: []string{},
 		},
-		MustNotUseDockerInDocker: &MustNotUseDockerInDocker{
+		DockerInDocker: DockerInDocker{
 			Enabled:              true,
 			DetectInsecureDaemon: true,
 		},
-		SecurityJobsMustNotBeWeakened: &SecurityJobsMustNotBeWeakened{
+		WeakenedSecurityJobs: WeakenedSecurityJobs{
 			Enabled: true,
 			SecurityJobPatterns: []string{
 				"*codeql*",
@@ -112,6 +115,6 @@ func defaultPipeline() Pipeline {
 			RulesMustNotBeRedefined: control.Toggle{Enabled: true},
 			WhenMustNotBeManual:     control.Toggle{Enabled: true},
 		},
-		JobsMustRunOnAuthorizedRunners: &JobsMustRunOnAuthorizedRunners{},
+		AuthorizedRunners: AuthorizedRunners{},
 	}
 }

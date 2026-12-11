@@ -37,8 +37,8 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name:     "unknown control",
 			path:     "o/r",
-			controls: []string{"bogus", "container.image_must_not_use_forbidden_tags"},
-			want:     want{error: errorContains("unknown control names: bogus (valid: container.image_must_not_use_forbidden_tags)")},
+			controls: []string{"bogus", "container"},
+			want:     want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 	}
 	for _, tt := range tests {
@@ -97,7 +97,7 @@ func TestAnalyzerRun(t *testing.T) {
 			branch: "issue-103",
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:container.image_must_not_use_forbidden_tags"},
+				findings: []string{"ISSUE-103:3:container"},
 				refs:     "refs/heads/issue-103 refs/heads/issue-103:.github/workflows",
 				logs:     "job bad is a mapping",
 			},
@@ -119,7 +119,7 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:container.image_must_not_use_forbidden_tags"},
+				findings: []string{"ISSUE-103:3:container"},
 				refs:     head,
 				logs:     "parse .github/workflows/broken.yml",
 			},

@@ -3,10 +3,12 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Functions struct {
-	MustComeFromAuthorizedSources *FunctionMustComeFromAuthorizedSources `json:"must_come_from_authorized_sources,omitzero"`
+	control.Toggle
+
+	AuthorizedSources FunctionAuthorizedSources `json:"authorized_sources"`
 }
 
-type FunctionMustComeFromAuthorizedSources struct {
+type FunctionAuthorizedSources struct {
 	control.Toggle
 
 	TrustedFunctions []string `json:"trusted_functions,omitzero"`
@@ -16,7 +18,8 @@ type FunctionMustComeFromAuthorizedSources struct {
 
 func defaultFunctions() Functions {
 	return Functions{
-		MustComeFromAuthorizedSources: &FunctionMustComeFromAuthorizedSources{
+		Enabled: true,
+		AuthorizedSources: FunctionAuthorizedSources{
 			Enabled:                 true,
 			TrustedFunctions:        []string{},
 			TrustSameGroupFunctions: true,

@@ -1,6 +1,6 @@
-package gitlab.container.image_must_not_use_forbidden_tags_test
+package gitlab.container.forbidden_tags_test
 
-import data.gitlab.container.image_must_not_use_forbidden_tags as policy
+import data.gitlab.container.forbidden_tags as policy
 
 # The inputs of testdata/inputs.yaml, which opa test loads as data next to
 # the policy.

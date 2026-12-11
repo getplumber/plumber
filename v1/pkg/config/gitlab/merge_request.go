@@ -3,23 +3,25 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type MergeRequest struct {
-	ApprovalRulesMustRequireMinimumApprovals   *ApprovalRulesMustRequireMinimumApprovals   `json:"approval_rules_must_require_minimum_approvals,omitzero"`
-	ApprovalRulesMustCoverAllProtectedBranches *ApprovalRulesMustCoverAllProtectedBranches `json:"approval_rules_must_cover_all_protected_branches,omitzero"`
-	ApprovalSettingsMustBeCompliant            *ApprovalSettingsMustBeCompliant            `json:"approval_settings_must_be_compliant,omitzero"`
-	SettingsMustBeCompliant                    *SettingsMustBeCompliant                    `json:"settings_must_be_compliant,omitzero"`
+	control.Toggle
+
+	MinimumApprovals MinimumApprovals `json:"minimum_approvals"`
+	ApprovalCoverage ApprovalCoverage `json:"approval_coverage"`
+	ApprovalSettings ApprovalSettings `json:"approval_settings"`
+	MergeSettings    MergeSettings    `json:"merge_settings"`
 }
 
-type ApprovalRulesMustRequireMinimumApprovals struct {
+type MinimumApprovals struct {
 	control.Toggle
 
 	MinimumRequiredApprovals int `json:"minimum_required_approvals"`
 }
 
-type ApprovalRulesMustCoverAllProtectedBranches struct {
+type ApprovalCoverage struct {
 	control.Toggle
 }
 
-type ApprovalSettingsMustBeCompliant struct {
+type ApprovalSettings struct {
 	control.Toggle
 
 	PreventApprovalByAuthor *bool `json:"prevent_approval_by_author,omitzero"`
@@ -33,7 +35,7 @@ type ApprovalSettingsMustBeCompliant struct {
 	BehaviorWhenCommitIsAdded *string `json:"behavior_when_commit_is_added,omitzero"`
 }
 
-type SettingsMustBeCompliant struct {
+type MergeSettings struct {
 	control.Toggle
 
 	MergeMethod *string `json:"merge_method,omitzero"`
@@ -59,11 +61,12 @@ type SettingsMustBeCompliant struct {
 
 func defaultMergeRequest() MergeRequest {
 	return MergeRequest{
-		ApprovalRulesMustRequireMinimumApprovals: &ApprovalRulesMustRequireMinimumApprovals{
+		Enabled: true,
+		MinimumApprovals: MinimumApprovals{
 			MinimumRequiredApprovals: 1,
 		},
-		ApprovalRulesMustCoverAllProtectedBranches: &ApprovalRulesMustCoverAllProtectedBranches{},
-		ApprovalSettingsMustBeCompliant:            &ApprovalSettingsMustBeCompliant{},
-		SettingsMustBeCompliant:                    &SettingsMustBeCompliant{},
+		ApprovalCoverage: ApprovalCoverage{},
+		ApprovalSettings: ApprovalSettings{},
+		MergeSettings:    MergeSettings{},
 	}
 }

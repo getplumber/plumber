@@ -4,7 +4,7 @@
 #   The container images of the workflows' jobs, and the images their
 #   `uses: docker://` steps run, must not use a forbidden tag, and must be
 #   pinned by digest when the configuration asks for it.
-package github.container.image_must_not_use_forbidden_tags
+package github.container.forbidden_tags
 
 import data.lib.images
 
@@ -13,7 +13,8 @@ import data.lib.images
 # entrypoint: true
 # description: An image of a job is on a forbidden tag (ISSUE-102) or has no digest (ISSUE-103).
 # custom:
-#   control: container.image_must_not_use_forbidden_tags
+#   control: container
+#   check: forbidden_tags
 #   issues:
 #     - code: ISSUE-102
 #       severity: medium

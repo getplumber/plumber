@@ -8,7 +8,7 @@ func TestGitHubIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "forbidden-tags-only",
-			args: []string{"analyze", githubTarget, "--branch", "issue-102", "--controls", "container.image_must_not_use_forbidden_tags", "-o", "report.json"},
+			args: []string{"analyze", githubTarget, "--branch", "issue-102", "--controls", "container", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -22,7 +22,7 @@ func TestGitHubIssue103(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", githubTarget, "--branch", "issue-103", "--controls", "container.image_must_not_use_forbidden_tags", "-o", "report.json"},
+			args: []string{"analyze", githubTarget, "--branch", "issue-103", "--controls", "container", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {

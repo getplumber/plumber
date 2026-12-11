@@ -3,11 +3,13 @@ package github
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Protection struct {
-	BranchMustBeProtected *BranchMustBeProtected `json:"branch_must_be_protected,omitzero"`
-	TagMustBeProtected    *TagMustBeProtected    `json:"tag_must_be_protected,omitzero"`
+	control.Toggle
+
+	Branches ProtectedBranches `json:"branches"`
+	Tags     ProtectedTags     `json:"tags"`
 }
 
-type BranchMustBeProtected struct {
+type ProtectedBranches struct {
 	control.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
@@ -19,7 +21,7 @@ type BranchMustBeProtected struct {
 	CodeOwnerApprovalRequired bool `json:"code_owner_approval_required"`
 }
 
-type TagMustBeProtected struct {
+type ProtectedTags struct {
 	control.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
@@ -29,7 +31,8 @@ type TagMustBeProtected struct {
 
 func defaultProtection() Protection {
 	return Protection{
-		BranchMustBeProtected: &BranchMustBeProtected{
+		Enabled: true,
+		Branches: ProtectedBranches{
 			Enabled: true,
 			NamePatterns: []string{
 				"main",
@@ -40,7 +43,7 @@ func defaultProtection() Protection {
 			},
 			DefaultMustBeProtected: true,
 		},
-		TagMustBeProtected: &TagMustBeProtected{
+		Tags: ProtectedTags{
 			Enabled:                   true,
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,

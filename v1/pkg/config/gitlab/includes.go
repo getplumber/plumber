@@ -3,15 +3,17 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Includes struct {
-	MustBeUpToDate              *MustBeUpToDate              `json:"must_be_up_to_date,omitzero"`
-	MustNotUseForbiddenVersions *MustNotUseForbiddenVersions `json:"must_not_use_forbidden_versions,omitzero"`
+	control.Toggle
+
+	Outdated          OutdatedIncludes  `json:"outdated"`
+	ForbiddenVersions ForbiddenVersions `json:"forbidden_versions"`
 }
 
-type MustBeUpToDate struct {
+type OutdatedIncludes struct {
 	control.Toggle
 }
 
-type MustNotUseForbiddenVersions struct {
+type ForbiddenVersions struct {
 	control.Toggle
 
 	ForbiddenVersions []string `json:"forbidden_versions,omitzero"`
@@ -21,10 +23,11 @@ type MustNotUseForbiddenVersions struct {
 
 func defaultIncludes() Includes {
 	return Includes{
-		MustBeUpToDate: &MustBeUpToDate{
+		Enabled: true,
+		Outdated: OutdatedIncludes{
 			Enabled: true,
 		},
-		MustNotUseForbiddenVersions: &MustNotUseForbiddenVersions{
+		ForbiddenVersions: ForbiddenVersions{
 			Enabled: true,
 			ForbiddenVersions: []string{
 				"latest",

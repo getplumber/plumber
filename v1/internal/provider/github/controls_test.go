@@ -2,10 +2,12 @@ package github
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,6 +21,10 @@ import (
 func TestControls(t *testing.T) {
 	t.Parallel()
 	def := configgithub.Default()
+	tagsOff := configgithub.Default()
+	tagsOff.Container.ForbiddenTags.Enabled = false
+	containerOff := configgithub.Default()
+	containerOff.Container.Enabled = false
 	type want struct {
 		controls []policy.Control
 	}
@@ -31,13 +37,25 @@ func TestControls(t *testing.T) {
 			name:    "default",
 			section: def,
 			want: want{controls: []policy.Control{
-				{Path: "container.image_must_not_use_forbidden_tags", Config: def.Container.ImageMustNotUseForbiddenTags},
+				{Name: "container", Checks: []policy.Check{
+					{Name: "forbidden_tags", Enabled: true, Config: def.Container.ForbiddenTags},
+				}},
 			}},
+		},
+		{
+			name:    "check off",
+			section: tagsOff,
+			want:    want{controls: []policy.Control{{Name: "container"}}},
+		},
+		{
+			name:    "control off",
+			section: containerOff,
+			want:    want{controls: []policy.Control{{Name: "container"}}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgithub.Github{},
-			want:    want{controls: []policy.Control{{Path: "container.image_must_not_use_forbidden_tags"}}},
+			want:    want{controls: []policy.Control{{Name: "container"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -48,9 +66,84 @@ func TestControls(t *testing.T) {
 	}
 }
 
+func everyCheckOn(t *testing.T) *configgithub.Github {
+	t.Helper()
+	data, err := json.Marshal(configgithub.Default())
+	require.NoError(t, err)
+	var section map[string]any
+	require.NoError(t, json.Unmarshal(data, &section))
+	turnOn(section)
+	data, err = json.Marshal(section)
+	require.NoError(t, err)
+	var on configgithub.Github
+	require.NoError(t, json.Unmarshal(data, &on))
+	return &on
+}
+
+func turnOn(section map[string]any) {
+	for key, value := range section {
+		if key == "enabled" {
+			section[key] = true
+		}
+		if nested, ok := value.(map[string]any); ok {
+			turnOn(nested)
+		}
+	}
+}
+
+func checkNames(all []policy.Control) []string {
+	var names []string
+	for _, c := range all {
+		for _, check := range c.Checks {
+			names = append(names, c.Name+"."+check.Name)
+		}
+	}
+	return names
+}
+
+func TestControlsFollowEnabled(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		checks []string
+	}
+	type test struct {
+		name string
+		off  string
+		want want
+	}
+	all := controls(everyCheckOn(t))
+	without := func(off func(name string) bool) want {
+		return want{checks: slices.DeleteFunc(checkNames(all), off)}
+	}
+	var tests []test
+	for _, c := range all {
+		tests = append(tests, test{
+			name: c.Name,
+			off:  fmt.Sprintf(`{%q: {"enabled": false}}`, c.Name),
+			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
+		})
+		for _, check := range c.Checks {
+			tests = append(tests, test{
+				name: c.Name + "." + check.Name,
+				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, check.Name),
+				want: without(func(name string) bool { return name == c.Name+"."+check.Name }),
+			})
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			section := everyCheckOn(t)
+			require.NoError(t, json.Unmarshal([]byte(tt.off), section))
+			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section)))
+		})
+	}
+}
+
 func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
-	data, err := json.Marshal(configgithub.Default())
+	section := everyCheckOn(t)
+	data, err := json.Marshal(section)
 	require.NoError(t, err)
 	var topics map[string]map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(data, &topics))
@@ -62,11 +155,10 @@ func TestControlsMatchPolicies(t *testing.T) {
 		}
 		return err
 	}))
-	var got []string
-	for _, c := range controls(configgithub.Default()) {
-		got = append(got, c.Path)
-		topic, name, _ := strings.Cut(c.Path, ".")
-		assert.Contains(t, topics[topic], name, "%s is not a control of the GitHub section", c.Path)
+	got := checkNames(controls(section))
+	for _, name := range got {
+		topic, check, _ := strings.Cut(name, ".")
+		assert.Contains(t, topics[topic], check, "%s is not a check of the GitHub section", name)
 	}
 	assert.ElementsMatch(t, policies, got)
 }

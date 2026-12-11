@@ -1,8 +1,8 @@
 # METADATA
 # title: Container images
 # description: |
-#   Checks container image references for the control
-#   container.image_must_not_use_forbidden_tags, the same way on both providers.
+#   Checks container image references for the check
+#   container.forbidden_tags, the same way on both providers.
 package lib.images
 
 # METADATA
