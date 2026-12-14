@@ -4,9 +4,10 @@ The keys of `.plumber.yaml`, as the Go types of `pkg/config` read them. Change t
 adds, removes or changes a key. The docs bundle ships it as it is
 ([project-structure.md](project-structure.md#documentation)).
 
-Every key is snake_case, and a key in another case, such as `GitHub`, is an error. A file is read on top of the
-built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the default one
-([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `version` is required and must be the string
+Every key is snake_case. A key in another case, such as `GitHub`, is an error that gives the right spelling,
+and an unknown key is an error that suggests the closest key or lists the valid ones. A file is read on top of
+the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
+default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both

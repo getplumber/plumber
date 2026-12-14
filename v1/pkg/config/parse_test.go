@@ -38,21 +38,26 @@ func TestNew(t *testing.T) {
 		{name: "github controls", settings: map[string]any{"github": map[string]any{"controls": map[string]any{"a": true}}}, want: want{error: v0}},
 		{name: "gitlab controls", settings: map[string]any{"version": "3.0", "gitlab": map[string]any{"controls": map[string]any{"a": true}}}, want: want{error: v0}},
 		{name: "empty top-level controls", settings: map[string]any{"version": "3.0", "controls": map[string]any{}}, want: want{error: v0}},
-		{name: "top-level key in another case", settings: map[string]any{"Version": "3.0"}, want: want{error: `key "Version" must be snake_case`}},
+		{name: "top-level key in another case", settings: map[string]any{"Version": "3.0"}, want: want{error: `key "Version" must be snake_case: write "version"`}},
 		{
 			name:     "nested key in another case",
 			settings: map[string]any{"version": "3.0", "github": map[string]any{"Container": map[string]any{"enabled": false}}},
-			want:     want{error: `key "github.Container" must be snake_case`},
+			want:     want{error: `key "github.Container" must be snake_case: write "container"`},
 		},
 		{
 			name:     "key in a list in another case",
 			settings: map[string]any{"version": "3.0", "capabilities": []any{map[string]any{"Name": "x"}}},
-			want:     want{error: `key "capabilities[0].Name" must be snake_case`},
+			want:     want{error: `key "capabilities[0].Name" must be snake_case: write "name"`},
+		},
+		{
+			name:     "value of the wrong type",
+			settings: map[string]any{"version": "3.0", "github": map[string]any{"container": map[string]any{"enabled": "yes"}}},
+			want:     want{error: "decode the configuration: json: cannot unmarshal string into Go struct field"},
 		},
 		{
 			name:     "unknown key",
 			settings: map[string]any{"version": "3.0", "github": map[string]any{"container": map[string]any{"not_a_real_option": true}}},
-			want:     want{error: `decode the configuration: json: unknown field "not_a_real_option"`},
+			want:     want{error: `unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`},
 		},
 	}
 	for _, tt := range tests {

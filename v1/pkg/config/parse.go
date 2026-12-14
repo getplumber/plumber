@@ -3,9 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
-	"strings"
 )
 
 const (
@@ -19,7 +16,7 @@ func New(settings map[string]any) (*Config, error) {
 	if isV0(settings) {
 		return nil, errV0
 	}
-	if err := checkKeys(settings, ""); err != nil {
+	if err := checkKeys(settings); err != nil {
 		return nil, err
 	}
 	if err := checkVersion(settings); err != nil {
@@ -30,31 +27,6 @@ func New(settings map[string]any) (*Config, error) {
 		return nil, err
 	}
 	return cfg, nil
-}
-
-func checkKeys(value any, path string) error {
-	switch v := value.(type) {
-	case map[string]any:
-		for _, key := range slices.Sorted(maps.Keys(v)) {
-			name := key
-			if path != "" {
-				name = path + "." + key
-			}
-			if key != strings.ToLower(key) {
-				return fmt.Errorf("key %q must be snake_case", name)
-			}
-			if err := checkKeys(v[key], name); err != nil {
-				return err
-			}
-		}
-	case []any:
-		for i, item := range v {
-			if err := checkKeys(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func isV0(settings map[string]any) bool {

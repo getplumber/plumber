@@ -8,7 +8,7 @@ This has consequences for anyone who changes it:
 
 - encoding/json decodes a list into the elements already there and keeps their other fields, so
   `capabilities` is cleared first. A list in the file replaces the default one.
-- Null values and empty sections are removed before decoding. Viper drops them too, so a file reads
-  the same with or without it.
+- Null values and empty sections are removed before decoding, so a file reads the same with or
+  without them.
 - Strings are never converted. A value from an environment variable needs its type before the call.
 - An unknown key is an error, and after an error the configuration may be partly filled.

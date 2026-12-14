@@ -69,7 +69,7 @@ func TestLoad(t *testing.T) {
 		{name: "missing file in PLUMBER_CONFIG", envPath: "missing.yaml", want: want{is: fs.ErrNotExist, error: "open missing.yaml"}},
 		{name: "named file", path: off, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }}},
 		{name: "file without extension", path: noExt, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }}},
-		{name: "uppercase keys", path: upper, want: want{error: `read upper.yaml: key "GitHub" must be snake_case`}},
+		{name: "uppercase keys", path: upper, want: want{error: `read upper.yaml: key "GitHub" must be snake_case: write "github"`}},
 		{name: "v0 empty controls", path: emptyControls, want: want{error: "read controls.yaml: this is a v0 configuration"}},
 		{name: "no path, no default file", want: want{change: func(*config.Config) {}}},
 		{
@@ -84,7 +84,7 @@ func TestLoad(t *testing.T) {
 		{name: "broken YAML", path: broken, want: want{error: "read broken.yaml: parse the configuration: yaml: line "}},
 		{name: "not a mapping", path: list, want: want{error: "read list.yaml: parse the configuration: "}},
 		{name: "directory", path: "sub", want: want{error: "read the configuration: "}},
-		{name: "unknown key", path: unknown, want: want{error: `read unknown.yaml: decode the configuration: json: unknown field "not_a_real_option"`}},
+		{name: "unknown key", path: unknown, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
