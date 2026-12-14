@@ -106,14 +106,16 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 the file they name, which must then exist, or else `.plumber.yaml` in the working directory, if there is one:
 
 1. `env.Load` reads the file and parses its YAML into a map.
-2. `config.New(settings)` checks the map: every key is snake_case, `version` must be `"3.0"`, and a file of the
-   old CLI is an error that points to `plumber config migrate`.
-3. `config.Decode` reads it on top of `config.Default()`. An unknown key or a value of the wrong type is an
-   error ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)).
+2. `config.New(settings)` checks the map. A file of the old CLI is an error that points to
+   `plumber config migrate`. Each key must be one the Go types have: the error gives the path of a key it
+   doesn't know, and the right spelling, the closest key or the valid ones. `version` must be `"3.0"`.
+3. `config.Decode` reads it on top of `config.Default()`. A value of the wrong type is an error
+   ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)).
 
 Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 9 adds
 the `PLUMBER_ANALYZE_*` variables and the flags of the `analyze:` keys, which win over the file. Variables are
-strings, so a boolean or a number is converted before `Decode`. Checks that span several values, such as the
+strings, so a boolean or a number is converted before `Decode`
+([ADR 0016](adr/0016-analyze-keys-layer-through-one-table.md)). Checks that span several values, such as the
 syntax of a `required` expression, come with the code that needs them.
 
 The `analyze:` section holds the options that decide what a run checks:
