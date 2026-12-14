@@ -93,6 +93,7 @@ func TestDecode(t *testing.T) {
 			want: want{error: "decode the configuration: mise.tasks: enabled is missing (want true or false)"},
 		},
 		{name: "unknown top-level key", yaml: "engine: {a: 1}\n", want: want{error: `decode the configuration: json: unknown field "engine"`}},
+		{name: "extends", yaml: "extends: plumber:default\n", want: want{error: `decode the configuration: json: unknown field "extends"`}},
 		{name: "v0 controls", yaml: "github:\n  controls:\n    a: {enabled: true}\n", want: want{error: `decode the configuration: json: unknown field "controls"`}},
 		{
 			name: "unknown key in a control",

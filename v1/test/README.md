@@ -31,7 +31,7 @@ the fixture raises from its own files and settings, and fetches nothing from ano
 3. Write the golden from a run you have read. It has the command, the exit code and the normalized JSON report.
 
 On v1, `--controls` runs every check of the control that is on, so a fixture that breaks two of them shows both. A row
-only passes the flags the rewrite has so far (no `--config` before step 7).
+only passes the flags the rewrite has so far. With no `.plumber.yaml` in the sandbox, it runs the built-in default.
 
 Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v1/e2e`.
 

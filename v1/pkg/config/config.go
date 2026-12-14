@@ -15,7 +15,6 @@ import (
 
 type Config struct {
 	Version      string         `json:"version"`
-	Extends      string         `json:"extends,omitempty"`
 	Analyze      Analyze        `json:"analyze,omitzero"`
 	Github       *github.Github `json:"github,omitzero"`
 	Gitlab       *gitlab.Gitlab `json:"gitlab,omitzero"`

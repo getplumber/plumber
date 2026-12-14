@@ -100,15 +100,18 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 
-Loading has two stages:
+Loading has three stages:
 
-1. Viper layers the sources, lowest first: the file, `PLUMBER_*` variables, flags (step 7).
-2. `config.Decode` reads the result on top of `config.Default()`. An unknown key or a value of the wrong type is
+1. `config.Read` parses the file and checks its `version`, which must be `"3.0"`. A file of the old CLI is an
+   error that points to `plumber config migrate`.
+2. Viper layers the sources, lowest first: the file, `PLUMBER_*` variables, flags. `internal/cli/config` merges
+   the file into the viper that `Execute` sets up; the variables and flags of the `analyze:` keys come with step 9.
+3. `config.Decode` reads the result on top of `config.Default()`. An unknown key or a value of the wrong type is
    an error ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)). Variables are strings, so a boolean
    or a number is converted before this stage. Viper ignores key case, so a key in the wrong case is accepted.
 
-The built-in default, which `extends: plumber:default` also names, isn't a viper layer: `Decode` has to see what
-the file leaves out. Checks that span several values, such as the syntax of a `required` expression, come with
+Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)), and the
+default isn't a viper layer: `Decode` has to see what the file leaves out. Checks that span several values, such as the syntax of a `required` expression, come with
 the code that needs them.
 
 The `analyze:` section holds the options that decide what a run checks:
@@ -240,9 +243,14 @@ Done:
 
 To do:
 
-7. `config`: viper loading, `extends`, migrate, and the subcommands, with `resolve` merged into `view`. `view`
-   prints the built-in capabilities, as the old CLI does. From this step, `enabled: false` in the file turns a
-   control or a check off. Every config in `test/v0/local/testdata/inputs` fails the way its golden expects.
+7. `config`, in five issues:
+   - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
+     or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
+   - monorepo#969: `view`, with `resolve` merged into it, and `diff`. `view` prints the built-in capabilities, as
+     the old CLI does.
+   - monorepo#970: `generate` and `slim`.
+   - monorepo#971: `migrate`.
+   - monorepo#972: `init`.
 8. `score-compare`: not rewritten. Its rows go at the switch.
 9. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
    `--resolve-depth`, `--sanity`, the score gates, preflight, and the usage errors raised before any request. The

@@ -49,7 +49,8 @@ starter.
 | `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. |
 | `config view` | keep, absorb `resolve` | `view -o FILE` writes the effective configuration without color. It also prints the built-in capabilities. `--explain` prints its lines in random order in v0. |
 | `config resolve` | merge into `view` | The same loading; it only adds `-o`. |
-| `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. |
+| `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay. |
+| `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
@@ -92,8 +93,9 @@ The JSON report changes:
 | Key | Decision | Why |
 |---|---|---|
 | `analyze` (new) | add | See the flags above. |
-| `extends`, `capabilities` | keep | Document both in the migration guide. Platform mode ignores `capabilities`. |
-| `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources, and only with `extends`. |
+| `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
+| `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
+| `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources. |
 | `<provider>.auth.requireAuth` | remove | Parsed and never read. |
 | top-level `controls` and `engine` | turn into an error | v0 converts the first and ignores the second, with a warning. `config migrate` handles both. |
 | `releaseWorkflowsMustNotRestoreUntrustedCache`, `pipelineMustNotLeakSecretsInConfig` | remove with v1 | A renamed control and a removed one, which v0 warns about. |
@@ -105,7 +107,7 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 
 | v0 | v1 |
 |---|---|
-| `version`, `extends` | `version`, `extends` |
+| `version`, `extends` | `version: "3.0"`, no `extends` |
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
 | `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check; v0 reads a missing one as on, so `config migrate` writes `enabled: true` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
@@ -184,6 +186,9 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
 | `config resolve` | `config view -o` |
 | `config migrate --input` | `-c/--config` |
+| `config validate --fail-warnings` | none: loading has only errors |
+| `extends: plumber:default` | none: every file overlays the built-in default |
+| a file without `extends`, read as the whole configuration | none: `config migrate` rewrites it as an overlay |
 | `auth.requireAuth` | none: it never did anything |
 | top-level `controls` and `engine` | `config migrate` |
 | v0.2.x blocks in the JSON | the `findings` array |
