@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 20 | 4 | 8 | 73 |
+| 24 | 6 | 8 | 69 |
 
 ## Changed
 
@@ -155,6 +155,192 @@ stdout:
   Use "plumber completion [command] --help" for more information about a command.
 ```
 
+### TestExplain/explain-code
+
+`$ plumber explain ISSUE-101`, exit 2 (v0: 0)
+
+`explain` takes a control, not an ISSUE code, so `ISSUE-101` is an unknown control: exit 2, on main's error line, pointing to `--list`.
+
+stdout:
+
+```diff
+- ISSUE-101: Untrusted image source
+- Control:     containerImageMustComeFromAuthorizedSources
+-
+- Description:
+-   A container image is pulled from a registry that is not listed in the
+-   authorized sources. Using untrusted registries increases supply chain
+-   attack risk.
+-
+- Remediation:
+-   Use images from an authorized registry configured in .plumber.yaml under
+-   containerImageMustComeFromAuthorizedSources.trustedUrls, or add the
+-   registry to the authorized list.
+-
+- Documentation: https://getplumber.io/docs/cli/issues/ISSUE-101
+```
+
+stderr:
+
+```diff
++ The command is terminated due to an error: unknown control ISSUE-101; run 'plumber explain --list' to see the controls
+```
+
+### TestExplain/explain-list
+
+`$ plumber explain --list`, exit 0
+
+`--list` lists the 13 controls of the v1 catalog with their descriptions, instead of the 104 ISSUE codes.
+
+stdout:
+
+```diff
+- ISSUE-1001  mise: tools are declared and the lockfile is not committed
+- ISSUE-1002  mise: lockfiles are turned off
+- ISSUE-1003  mise: a tool is not locked
+- ISSUE-1004  mise: a tool is locked without a checksum
+- ISSUE-1005  mise: a tool is locked with an untrusted provenance
+- ISSUE-1006  mise: a tool is locked without a provenance
+- ISSUE-1007  mise: a required platform is not locked
+- ISSUE-1008  mise: the lockfile format is older than the minimum
+- ISSUE-1009  mise: a tool is declared in asdf's .tool-versions
+- ISSUE-101   Untrusted image source
+- ISSUE-1010  mise: the repository has no mise config
+- ISSUE-1011  mise: a tool uses a forbidden version
+- ISSUE-1012  mise: a tool version cannot be read statically
+- ISSUE-1013  mise: a tool is not trusted
+- ISSUE-1014  mise: a locked download URL is not a trusted registry
+- ISSUE-1015  mise: a URL replacement is not trusted
+- ISSUE-1016  mise: a tool option sets an untrusted URL
+- ISSUE-1017  mise: a project misses required tasks
+- ISSUE-1018  mise: a tool is locked without a download URL or checksum
+- ISSUE-1019  mise: a local config is committed
+- ISSUE-102   Forbidden container image tag
+- ISSUE-103   Container image is not pinned by digest
+- ISSUE-201   CI/CD settings variable is not protected
+- ISSUE-202   CI/CD settings variable is not masked
+- ISSUE-203   Pipeline enables CI debug trace
+- ISSUE-204   Unsafe variable expansion
+- ISSUE-205   Job variable overrides controlled variable
+- ISSUE-207   Template injection in workflow script
+- ISSUE-208   Deprecated workflow commands re-enabled
+- ISSUE-209   Untrusted content written to $GITHUB_ENV or $GITHUB_PATH
+- ISSUE-210   Workflow gates behaviour on a spoofable actor/bot check
+- ISSUE-211   Unsound `if:` condition (tautology, contradiction, or missing ${{ }})
+- ISSUE-212   `contains()` built-in misused (argument order or type)
+- ISSUE-213   Entire `github` context serialised with toJson(github)
+- ISSUE-214   Package installed without a pinned version or lockfile
+- ISSUE-215   Maintainer-adjacent template (`vars.*` or `inputs.*`) expanded into a shell script
+- ISSUE-302   Reusable workflow called with `secrets: inherit`
+- ISSUE-303   Secret dereferenced via fromJSON bypasses log redaction
+- ISSUE-305   Deploy / release job uses secrets without an `environment:` gate
+- ISSUE-306   GitHub App token issued with revocation disabled
+- ISSUE-307   Checkout persists credentials in .git/config (latent)
+- ISSUE-308   Secret accessed via a dynamic index `secrets[expr]`
+- ISSUE-309   Entire secrets context exported via toJson(secrets)
+- ISSUE-310   Persisted checkout credentials packed into an uploaded artifact
+- ISSUE-401   Hardcoded job
+- ISSUE-402   Reference collides with both a tag and a branch
+- ISSUE-403   Outdated template
+- ISSUE-404   Forbidden include version
+- ISSUE-405   Missing required template
+- ISSUE-406   Forbidden override of required template
+- ISSUE-408   Missing required component
+- ISSUE-409   Forbidden override of required component
+- ISSUE-410   Security job weakened
+- ISSUE-411   Unverified script execution
+- ISSUE-412   Docker-in-Docker service detected
+- ISSUE-413   Docker-in-Docker with insecure daemon configuration
+- ISSUE-414   Untrusted GitLab CI/CD component source
+- ISSUE-415   Untrusted GitLab CI/CD function reference
+- ISSUE-417   Required action or reusable workflow is missing
+- ISSUE-418   Workflow has no concurrency block
+- ISSUE-419   Workflow uses a known misfeature pattern
+- ISSUE-420   Workflow script contains obfuscation (zero-width / bidi / non-ASCII homoglyphs)
+- ISSUE-421   Publish step relies on a static token instead of OIDC trusted publishing
+- ISSUE-422   Workflow has no explicit name
+- ISSUE-423   Workflow file is not valid
+- ISSUE-501   Branch protection missing
+- ISSUE-502   Merge request approval rule requires too few approvals
+- ISSUE-503   MR approval settings are not compliant
+- ISSUE-504   No approval rule covers all protected branches
+- ISSUE-505   Branch protection configuration not compliant
+- ISSUE-506   MR settings are not compliant
+- ISSUE-507   Project member count is outside its role quota
+- ISSUE-510   Tag pattern not protected
+- ISSUE-511   Job runs on a runner that is not authorized
+- ISSUE-512   Job's runner cannot be known before it runs
+- ISSUE-601   Missing security policy source on project
+- ISSUE-701   Third-party action reference is not pinned by commit SHA
+- ISSUE-702   Action is hosted in an archived repository
+- ISSUE-703   Action version carries a published security advisory
+- ISSUE-704   Container registry password is hard-coded in the workflow
+- ISSUE-705   Untrusted trigger granted cache write
+- ISSUE-706   Dockerfile FROM reference is not pinned by digest
+- ISSUE-707   Pinned commit SHA does not belong to the action's repository
+- ISSUE-708   `# vX.Y.Z` comment does not match the SHA
+- ISSUE-709   Action pin is behind the latest upstream release
+- ISSUE-711   Third-party action duplicates functionality already on the runner
+- ISSUE-712   Release / publish workflow produces unsigned artefacts
+- ISSUE-713   Action comes from an unauthorized source
+- ISSUE-714   Action fetches and runs remote code from a mutable ref (in the open)
+- ISSUE-715   Action obfuscates a remote code fetch/exec
+- ISSUE-716   Action source could not be verified
+- ISSUE-801   Workflow has no explicit `permissions:` block
+- ISSUE-802   Dangerous workflow trigger
+- ISSUE-803   Excessive workflow permissions
+- ISSUE-804   pull_request_target workflow explicitly checks out the PR head
+- ISSUE-901   Dependabot re-enables insecure external code execution
+- ISSUE-902   Dependabot ecosystem has no cooldown window
+- ISSUE-903   Repository has workflows but no dependency update tool
+- ISSUE-904   No static analysis scanner runs in CI
+- ISSUE-905   Repository has no SECURITY.md policy file
++ actions        The third-party actions the workflows use.
++ components     Where the CI/CD components come from.
++ container      Where the jobs' container images come from and how they are referenced.
++ functions      Where the CI/CD functions come from.
++ includes       The versions of the templates and components the pipeline includes.
++ merge_request  The approval rules and the merge request settings of the project.
++ mise           The mise files of the repository: lockfiles, versions, sources and tasks.
++ pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
++ project        The members of the project and its security policy project.
++ protection     The protection of branches and tags in the project settings.
++ secrets        How the workflows handle secrets and credentials.
++ variables      The CI/CD variables set in the project settings.
++ workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
+```
+
+### TestExplain/explain-unknown-code
+
+`$ plumber explain BOGUS`, exit 2
+
+One line on main's error line instead of the whole usage, the `--verbose` flag and cobra's `Error:` line. The name is an unknown control, and the line points to `--list`.
+
+stderr:
+
+```diff
+- Usage:
+-   plumber explain [ISSUE-CODE | -a N] [flags]
+-
+- Flags:
+-       --all[=true|false]    Show detailed information for all issue codes
+-   -a, --attack string       Print attack path N of the last analyze run, with its findings (N or all)
+-   -h, --help[=true|false]   help for explain
+-       --json[=true|false]   Output in JSON format
+-       --list[=true|false]   List all issue codes with short descriptions
+-       --project string      With --attack: read the last cached run of this project (owner/repo) instead of the last run
+-       --provider string     With --attack --project: the provider of the project ('github' or 'gitlab') when both have a cached run
+-       --run string          With --attack: read this JSON report (written by analyze --output) instead of the cache
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+-
+- Error: unknown issue code: BOGUS
+-
+- Run 'plumber explain --list' to see all available issue codes
++ The command is terminated due to an error: unknown control BOGUS; run 'plumber explain --list' to see the controls
+```
+
 ### TestHelpFlag/help-flag
 
 `$ plumber --help`, exit 0
@@ -185,6 +371,7 @@ stdout:
 -   version       Print the version information
 +   analyze     Analyze the CI/CD configuration of a repository
 +   completion  Generate the autocompletion script for the specified shell
++   explain     Show a control and every issue code it can raise
 +   help        Help about any command
 +   version     Display the plumber version
 
@@ -451,6 +638,59 @@ stdout:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 ```
 
+### TestHelpFlag/help-flag-explain
+
+`$ plumber explain --help`, exit 0
+
+The help of `explain <control>`: `--list` only. `--all`, `--json` and the ISSUE code argument are gone, `-a` and its flags come with step 13, and the global `-v, --verbose` is gone.
+
+stdout:
+
+```diff
+- Display detailed information about a Plumber issue code, including
+- its description, remediation guidance, and documentation link.
+-
+- Use --list to see all available issue codes, or --all for a full reference dump.
++ Display a control of Plumber: what it checks, and every issue code it can
++ raise, with its severity, the setting of .plumber.yaml that turns it on, its
++ description, its remediation and its documentation link.
+
+- With -a N (--attack N), print attack path N of the last plumber analyze run,
+- numbered as its report numbers them, with every finding on it and their
+- documentation; -a all prints every path. The run is read from the user cache
+- directory (plumber/runs), where every analyze run keeps its JSON report;
+- --project owner/repo (with --provider when two providers have it) reads that
+- project's last run instead, and --run report.json reads a report written by
+- plumber analyze --output, a CI artifact for instance.
++ Use --list to see all available controls.
+
+  Examples:
+-   plumber explain ISSUE-412
+-   plumber explain -a 1
+-   plumber explain -a all --project owner/repo
+-   plumber explain -a 2 --run plumber-report.json
++   plumber explain container
++   plumber explain --list
+
+  Usage:
+-   plumber explain [ISSUE-CODE | -a N] [flags]
++   plumber explain <control> [flags]
+
+  Flags:
+-       --all[=true|false]    Show detailed information for all issue codes
+-   -a, --attack string       Print attack path N of the last analyze run, with its findings (N or all)
++       --list[=true|false]   List all available controls
+    -h, --help[=true|false]   help for explain
+-       --json[=true|false]   Output in JSON format
+-       --list[=true|false]   List all issue codes with short descriptions
+-       --project string      With --attack: read the last cached run of this project (owner/repo) instead of the last run
+-       --provider string     With --attack --project: the provider of the project ('github' or 'gitlab') when both have a cached run
+-       --run string          With --attack: read this JSON report (written by analyze --output) instead of the cache
+-
+- Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
+```
+
 ### TestHelpFlag/help-flag-help
 
 `$ plumber help --help`, exit 0
@@ -525,6 +765,7 @@ stdout:
 -   version       Print the version information
 +   analyze     Analyze the CI/CD configuration of a repository
 +   completion  Generate the autocompletion script for the specified shell
++   explain     Show a control and every issue code it can raise
 +   help        Help about any command
 +   version     Display the plumber version
 
@@ -623,6 +864,67 @@ stderr:
 The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: container)
 ```
 
+### TestExplain/explain-control
+
+`$ plumber explain container`, exit 0
+
+New in v1: `explain <control>` prints the control's description and providers, then every ISSUE code it can raise, with its severity, setting, providers, description, remediation and docs link.
+
+stdout:
+
+```
+container: Where the jobs' container images come from and how they are referenced.
+Providers: github, gitlab
+
+ISSUE-101  high  Untrusted image source
+  Setting:      authorized_sources (gitlab)
+  Description:  A container image is pulled from a registry that is not
+                listed in the authorized sources. Using untrusted
+                registries increases supply chain attack risk.
+  Remediation:  Use images from an authorized registry configured in
+                .plumber.yaml under
+                gitlab.container.authorized_sources.trusted_urls, or add
+                the registry to the authorized list.
+  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-101
+────────────────────────────────────────────────────────────
+ISSUE-102  medium  Forbidden container image tag
+  Setting:      forbidden_tags (github, gitlab)
+  Description:  A container image in the pipeline uses a tag that is
+                forbidden by the configuration (e.g., 'latest', 'dev').
+                Mutable tags make builds non-reproducible because the
+                underlying image can change without notice.
+  Remediation:  Pin the image to a specific immutable version tag (e.g.,
+                'python:3.12.1' instead of 'python:latest'). Configure
+                forbidden tags in .plumber.yaml under
+                github.container.forbidden_tags.tags or
+                gitlab.container.forbidden_tags.tags.
+  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-102
+────────────────────────────────────────────────────────────
+ISSUE-103  high  Container image is not pinned by digest
+  Setting:      forbidden_tags (github, gitlab)
+  Description:  A container image in the pipeline is not pinned by its
+                SHA256 digest. Without digest pinning, a tag can be
+                reassigned to a different image, introducing supply chain
+                risks.
+  Remediation:  Pin the image using its digest: 'image:
+                registry.example.com/myimage@sha256:abc123...'. You can
+                find the digest with 'docker inspect
+                --format={{.RepoDigests}} <image>'.
+  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-103
+```
+
+### TestExplain/explain-no-argument
+
+`$ plumber explain`, exit 2
+
+New in v1: `explain` needs one control, and the error points to `--list`.
+
+stderr:
+
+```
+The command is terminated due to an error: explain takes one control (got 0 arguments); run 'plumber explain --list' to see the controls
+```
+
 ### TestRoot/usage-spec
 
 `$ plumber --usage-spec`, exit 0
@@ -649,6 +951,11 @@ cmd analyze help="Analyze the CI/CD configuration of a repository" {
         arg <OUTPUT>
     }
     arg <target>
+}
+cmd explain help="Show a control and every issue code it can raise" {
+    long_help "Display a control of Plumber: what it checks, and every issue code it can\nraise, with its severity, the setting of .plumber.yaml that turns it on, its\ndescription, its remediation and its documentation link.\n\nUse --list to see all available controls.\n\nExamples:\n  plumber explain container\n  plumber explain --list"
+    flag --list help="List all available controls"
+    arg <control>
 }
 cmd help help="Help about any command" {
     long_help "Help provides help for any command in the application.\nSimply type plumber help [path to command] for full details."
@@ -700,7 +1007,7 @@ The commands not rewritten yet, and the rows the rewrite leaves out.
 
 - TestAnalyze (8): `analyze-bad-min-points`, `analyze-bad-min-score`, `analyze-bad-provider`, `analyze-bad-score-profile`, `analyze-bad-threshold`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`, `analyze-unknown-skip-control`
 - TestConfig (32): `config`, `config-diff`, `config-diff-no-color`, `config-generate`, `config-generate-exists`, `config-generate-force`, `config-generate-force-short`, `config-generate-overlay`, `config-init-force-output`, `config-init-no-terminal`, `config-init-short-flags`, `config-migrate`, `config-migrate-in-place`, `config-migrate-output`, `config-migrate-up-to-date`, `config-resolve`, `config-resolve-short-output`, `config-resolve-to-file`, `config-slim`, `config-slim-short-output`, `config-slim-to-file`, `config-validate-fail-warnings`, `config-validate-invalid-yaml`, `config-validate-legacy`, `config-validate-missing`, `config-validate-ok`, `config-validate-warning`, `config-view-default-file`, `config-view-explain`, `config-view-no-color`, `config-view-no-file`, `config-view-overlay`
-- TestExplain (11): `explain-all`, `explain-all-json`, `explain-attack-all-from-run`, `explain-attack-from-run`, `explain-attack-no-cache`, `explain-attack-project-no-cache`, `explain-code`, `explain-code-json`, `explain-list`, `explain-list-json`, `explain-unknown-code`
-- TestHelpFlag (14): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-config`, `help-flag-config-diff`, `help-flag-config-generate`, `help-flag-config-init`, `help-flag-config-migrate`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-validate`, `help-flag-config-view`, `help-flag-explain`, `help-flag-score-compare`
+- TestExplain (8): `explain-all`, `explain-all-json`, `explain-attack-all-from-run`, `explain-attack-from-run`, `explain-attack-no-cache`, `explain-attack-project-no-cache`, `explain-code-json`, `explain-list-json`
+- TestHelpFlag (13): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-config`, `help-flag-config-diff`, `help-flag-config-generate`, `help-flag-config-init`, `help-flag-config-migrate`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-validate`, `help-flag-config-view`, `help-flag-score-compare`
 - TestRoot (5): `capabilities`, `capabilities-defaults`, `catalog`, `help-analyze`, `version-verbose`
 - TestScoreCompare (3): `score-compare`, `score-compare-missing-input`, `score-compare-to-file`
