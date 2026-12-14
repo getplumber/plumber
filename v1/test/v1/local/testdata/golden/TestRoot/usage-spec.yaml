@@ -11,6 +11,9 @@ stdout: |
       flag --branch help="Branch to analyze (defaults to the repository's default branch)" {
           arg <BRANCH>
       }
+      flag "-c --config" help="Path to the configuration file" default=".plumber.yaml" {
+          arg <CONFIG>
+      }
       flag --controls help="Run only the listed controls (comma-separated)" {
           arg <CONTROLS>
       }
@@ -18,6 +21,15 @@ stdout: |
           arg <OUTPUT>
       }
       arg <target>
+  }
+  cmd config help="Manage the .plumber.yaml configuration" {
+      long_help "Commands that read and check the .plumber.yaml configuration. A file is read\non top of the built-in default: a key it leaves out keeps its default value."
+      cmd validate help="Check a configuration file" {
+          long_help "Validate reads a configuration file on top of the built-in default and reports\nthe first error: a YAML syntax error, a version other than \"3.0\", a file of\nthe old CLI, an unknown key or a value of the wrong type.\n\nExamples:\n  plumber config validate\n  plumber config validate -c custom-plumber.yaml"
+          flag "-c --config" help="Path to the configuration file" default=".plumber.yaml" {
+              arg <CONFIG>
+          }
+      }
   }
   cmd explain help="Show a control and every issue code it can raise" {
       long_help "Display a control of Plumber: what it checks, and every issue code it can\nraise, with its severity, the setting of .plumber.yaml that turns it on, its\ndescription, its remediation and its documentation link.\n\nUse --list to see all available controls.\n\nExamples:\n  plumber explain container\n  plumber explain --list"

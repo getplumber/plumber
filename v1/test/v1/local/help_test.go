@@ -14,6 +14,8 @@ func TestHelpFlag(t *testing.T) {
 		{name: "help-flag-completion-fish", args: []string{"completion", "fish", "--help"}},
 		{name: "help-flag-completion-powershell", args: []string{"completion", "powershell", "--help"}},
 		{name: "help-flag-completion-zsh", args: []string{"completion", "zsh", "--help"}},
+		{name: "help-flag-config", args: []string{"config", "--help"}},
+		{name: "help-flag-config-validate", args: []string{"config", "validate", "--help"}},
 		{name: "help-flag-explain", args: []string{"explain", "--help"}},
 		{name: "help-flag-help", args: []string{"help", "--help"}},
 		{name: "help-flag-version", args: []string{"version", "--help"}},

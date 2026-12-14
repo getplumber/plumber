@@ -1,0 +1,9 @@
+# Minimal overlay: keeps the default, turns one control off on GitHub and one check off on GitLab.
+version: "3.0"
+github:
+  container:
+    enabled: false
+gitlab:
+  container:
+    forbidden_tags:
+      enabled: false

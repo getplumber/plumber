@@ -1,0 +1,4 @@
+command: plumber config validate -c warning.plumber.yaml --fail-warnings
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: unknown flag: --fail-warnings\n"

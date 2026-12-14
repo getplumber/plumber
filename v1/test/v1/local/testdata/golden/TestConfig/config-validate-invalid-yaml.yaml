@@ -1,0 +1,4 @@
+command: plumber config validate -c invalid.plumber.yaml
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: read invalid.plumber.yaml: parse the configuration: yaml: line 2: did not find expected ',' or ']'\n"
