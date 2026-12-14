@@ -10,11 +10,10 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
+	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	"github.com/getplumber/plumber/v1/internal/provider/github"
@@ -34,12 +33,12 @@ func equalError(s string) assert.ErrorAssertionFunc {
 	}
 }
 
-var tokenVars = []string{"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN"}
+var envVars = []string{"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN", "PLUMBER_CONFIG"}
 
-func setEnv(t *testing.T, env map[string]string) {
+func setEnv(t *testing.T, vars map[string]string) {
 	t.Helper()
-	for _, k := range tokenVars {
-		t.Setenv(k, env[k])
+	for _, k := range envVars {
+		t.Setenv(k, vars[k])
 	}
 }
 
@@ -101,6 +100,12 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"github.com/o/r", "-c", "missing.yaml"},
 			want: want{error: errorContains("missing.yaml")},
 		},
+		{
+			name: "configuration named with PLUMBER_CONFIG",
+			env:  map[string]string{"GITHUB_TOKEN": "ght", "PLUMBER_CONFIG": v0},
+			args: []string{"github.com/o/r"},
+			want: want{error: errorContains(`run "plumber config migrate"`)},
+		},
 		{name: "github no token", args: []string{"github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
 		{name: "gitlab no token", args: []string{"gitlab.com/g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
 	}
@@ -108,7 +113,7 @@ func TestNewCmd(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, tt.env)
 			var out, logs bytes.Buffer
-			cmd := NewCmd(zerolog.New(&logs), viper.New())
+			cmd := NewCmd(zerolog.New(&logs), env.New())
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
@@ -198,7 +203,7 @@ func TestAnalyzeCommandReadArgs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{log: zerolog.Nop(), v: viper.New(), opts: analyzeOptions{Config: clicfg.DefaultFile}}
+			c := &analyzeCommand{log: zerolog.Nop(), v: env.New()}
 			tt.want.error(t, c.readArgs(nil, tt.args))
 			var want Analyzer
 			if tt.want.analyzer != nil {

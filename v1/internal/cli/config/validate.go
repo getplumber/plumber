@@ -1,10 +1,14 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/getplumber/plumber/v1/internal/env"
+	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type validateOptions struct {
@@ -42,9 +46,10 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	if _, err := Load(c.v, c.opts.Config, true); err != nil {
+	path := cmp.Or(c.opts.Config, c.v.GetString(env.ConfigKey), plumberconfig.DefaultFile)
+	if _, err := env.Load(c.v, path); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(cmd.OutOrStdout(), "Configuration %s is valid.\n", c.opts.Config)
+	_, err := fmt.Fprintf(cmd.OutOrStdout(), "Configuration %s is valid.\n", path)
 	return err
 }

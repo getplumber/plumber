@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/viper"
 
 	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
+	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
@@ -93,7 +94,7 @@ func (c *analyzeCommand) readArgs(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("a target is <host>/<path>, such as github.com/owner/repo (got %q)", s)
 	}
 	host = strings.TrimPrefix(strings.ToLower(host), "www.")
-	cfg, err := clicfg.Load(c.v, c.opts.Config, c.opts.Config != clicfg.DefaultFile)
+	cfg, err := env.Load(c.v, c.opts.Config)
 	if err != nil {
 		return err
 	}

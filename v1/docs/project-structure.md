@@ -54,9 +54,10 @@ Rules for the code:
 
 - Nothing under `v1/` imports the old packages. `depguard` fails the lint when it does.
 - Only `internal/cli` imports cobra and binds flags. Other packages take their inputs as arguments and write to
-  an `io.Writer`, so a unit test calls them directly. The global viper is set up once, in `Execute`.
-- Only `pkg/config` reads `.plumber.yaml`, and only `internal/gitrepo` imports go-git. Nothing runs the `git`
-  binary.
+  an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: the root builds one instance
+  with `env.New()` and passes it to the logger and to the commands that need it.
+- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. Viper reads the `PLUMBER_*` variables
+  and the flags bound to them, never the file. Only `internal/gitrepo` imports go-git. Nothing runs the `git` binary.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
@@ -100,19 +101,20 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 
-Loading has three stages:
+`env.New()` returns the Viper instance, which reads the variables prefixed with `PLUMBER_`. `analyze` and
+`config validate` take `-c/--config`, and `PLUMBER_CONFIG` stands in when it isn't given. `env.Load(v, path)` reads
+the file they name, which must then exist, or else `.plumber.yaml` in the working directory, if there is one:
 
-1. `config.Read` parses the file and checks its `version`, which must be `"3.0"`. A file of the old CLI is an
-   error that points to `plumber config migrate`.
-2. Viper layers the sources, lowest first: the file, `PLUMBER_*` variables, flags. `internal/cli/config` merges
-   the file into the viper that `Execute` sets up; the variables and flags of the `analyze:` keys come with step 9.
-3. `config.Decode` reads the result on top of `config.Default()`. An unknown key or a value of the wrong type is
-   an error ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)). Variables are strings, so a boolean
-   or a number is converted before this stage. Viper ignores key case, so a key in the wrong case is accepted.
+1. `env.Load` reads the file and parses its YAML into a map.
+2. `config.New(settings)` checks the map: every key is snake_case, `version` must be `"3.0"`, and a file of the
+   old CLI is an error that points to `plumber config migrate`.
+3. `config.Decode` reads it on top of `config.Default()`. An unknown key or a value of the wrong type is an
+   error ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)).
 
-Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)), and the
-default isn't a viper layer: `Decode` has to see what the file leaves out. Checks that span several values, such as the syntax of a `required` expression, come with
-the code that needs them.
+Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 9 adds
+the `PLUMBER_ANALYZE_*` variables and the flags of the `analyze:` keys, which win over the file. Variables are
+strings, so a boolean or a number is converted before `Decode`. Checks that span several values, such as the
+syntax of a `required` expression, come with the code that needs them.
 
 The `analyze:` section holds the options that decide what a run checks:
 
@@ -175,21 +177,17 @@ maintained by hand, to this repository:
 - Guides in `v1/docs/user/` (step 14), in Markdown with front matter (title, description, sidebar order). GitHub
   alerts (`> [!NOTE]`) stand for the site's `Aside` component. The import settles how a page separates GitHub
   from GitLab, which the site turns into tabs.
-- The docs bundle, which `make -C v1 docs` writes to `docs/dist/`: the command reference (`commands.json` and
-  `commands.md`) and a copy of `config-reference.md`.
+- The docs bundle: the command reference and a copy of `config-reference.md`. Its own PR builds it and decides
+  how the command reference is written.
 
-[usage](https://usage.jdx.dev) generates the command reference from the spec that the hidden `--usage-spec` flag
-prints. A test fails when a command or a flag has no description. Nothing checks that `config-reference.md` has
-every key, so a review does. Write an argument as `<target>` in a command's `Use`: usage reads no other form.
-Its cobra integration stays at the last commit that works with the pflag version of `main`. It leaves out cobra's
-own `completion` command, so the reference doesn't have it and a guide covers it (step 14).
+A test fails when a command or a flag has no description. Nothing checks that `config-reference.md` has every
+key, so a review does.
 
 The bundle has no file for the checks and their ISSUE codes. The site keeps its own `issues.ts` and
 `controlIds.ts` until step 19.
 
 From the switch on, each release attaches the bundle as `plumber-docs-<version>.tar.gz`, with the guides and a
-`manifest.json`. The site pins a CLI version and renders its bundle at build time. Until then `v1.yml` uploads it
-as a CI artifact.
+`manifest.json`. The site pins a CLI version and renders its bundle at build time.
 
 ## Reference repositories
 

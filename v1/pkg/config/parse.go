@@ -3,45 +3,63 @@ package config
 import (
 	"errors"
 	"fmt"
-	"os"
+	"maps"
+	"slices"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
-const Version = "3.0"
+const (
+	Version     = "3.0"
+	DefaultFile = ".plumber.yaml"
+)
 
 var errV0 = errors.New(`this is a v0 configuration: run "plumber config migrate" to rewrite it`)
 
-func Read(path string) (map[string]any, error) {
-	data, err := os.ReadFile(path) //nolint:gosec // the user names the file to read, as with -c
-	if err != nil {
-		return nil, fmt.Errorf("read the configuration: %w", err)
-	}
-	settings, err := Parse(data)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
-	}
-	return settings, nil
-}
-
-func Parse(data []byte) (map[string]any, error) {
-	var settings map[string]any
-	if err := yaml.Unmarshal(data, &settings); err != nil {
-		return nil, fmt.Errorf("parse the configuration: %w", err)
-	}
+func New(settings map[string]any) (*Config, error) {
 	if isV0(settings) {
 		return nil, errV0
+	}
+	if err := checkKeys(settings, ""); err != nil {
+		return nil, err
 	}
 	if err := checkVersion(settings); err != nil {
 		return nil, err
 	}
-	return settings, nil
+	cfg := Default()
+	if err := Decode(settings, cfg); err != nil {
+		return nil, err
+	}
+	return cfg, nil
+}
+
+func checkKeys(value any, path string) error {
+	switch v := value.(type) {
+	case map[string]any:
+		for _, key := range slices.Sorted(maps.Keys(v)) {
+			name := key
+			if path != "" {
+				name = path + "." + key
+			}
+			if key != strings.ToLower(key) {
+				return fmt.Errorf("key %q must be snake_case", name)
+			}
+			if err := checkKeys(v[key], name); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for i, item := range v {
+			if err := checkKeys(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func isV0(settings map[string]any) bool {
 	for key, value := range settings {
-		switch strings.ToLower(key) {
+		switch key {
 		case "version":
 			if isV0Version(value) {
 				return true
@@ -49,8 +67,10 @@ func isV0(settings map[string]any) bool {
 		case "controls", "engine":
 			return true
 		case "github", "gitlab":
-			if section, ok := value.(map[string]any); ok && hasKeyFold(section, "controls") {
-				return true
+			if section, ok := value.(map[string]any); ok {
+				if _, found := section["controls"]; found {
+					return true
+				}
 			}
 		}
 	}
@@ -65,15 +85,6 @@ func isV0Version(value any) bool {
 		return v == 1 || v == 2
 	case float64:
 		return v == 1 || v == 2
-	}
-	return false
-}
-
-func hasKeyFold(m map[string]any, key string) bool {
-	for k := range m {
-		if strings.EqualFold(k, key) {
-			return true
-		}
 	}
 	return false
 }

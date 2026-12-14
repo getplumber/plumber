@@ -1,100 +1,72 @@
 package config
 
 import (
-	"io/fs"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestParse(t *testing.T) {
+func TestNew(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		settings map[string]any
-		error    string
+		change func(c *Config)
+		error  string
 	}
 	const v0 = `this is a v0 configuration: run "plumber config migrate" to rewrite it`
 	tests := []struct {
-		name string
-		yaml string
-		want want
+		name     string
+		settings map[string]any
+		want     want
 	}{
 		{
-			name: "v1 file",
-			yaml: "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n",
-			want: want{settings: map[string]any{
-				"version": "3.0",
-				"github":  map[string]any{"container": map[string]any{"enabled": false}},
-			}},
+			name:     "v1 settings",
+			settings: map[string]any{"version": "3.0", "github": map[string]any{"container": map[string]any{"enabled": false}}},
+			want:     want{change: func(c *Config) { c.Github.Container.Enabled = false }},
 		},
-		{name: "empty file", yaml: "", want: want{error: `version is missing (want "3.0")`}},
-		{name: "only a comment", yaml: "# only a comment\n", want: want{error: `version is missing (want "3.0")`}},
-		{name: "version as a number", yaml: "version: 3.0\n", want: want{error: `version must be a string: write version: "3.0", in quotes`}},
-		{name: "v0 version as a number", yaml: "version: 2.0\n", want: want{error: v0}},
-		{name: "v0 version 1 as a number", yaml: "version: 1\n", want: want{error: v0}},
-		{name: "version 2.0", yaml: "version: \"2.0\"\n", want: want{error: v0}},
-		{name: "version 1.0", yaml: "version: \"1.0\"\n", want: want{error: v0}},
-		{name: "top-level controls", yaml: "version: \"3.0\"\ncontrols: {}\n", want: want{error: v0}},
-		{name: "engine", yaml: "version: \"3.0\"\nengine: {}\n", want: want{error: v0}},
-		{name: "github controls in another case", yaml: "version: \"3.0\"\nGitHub:\n  controls: {}\n", want: want{error: v0}},
-		{name: "gitlab controls", yaml: "version: \"3.0\"\ngitlab:\n  controls: {}\n", want: want{error: v0}},
-		{name: "v0 file without version", yaml: "github:\n  controls: {}\n", want: want{error: v0}},
-		{name: "unsupported version", yaml: "version: \"4.0\"\n", want: want{error: `unsupported version "4.0" (want "3.0")`}},
-		{name: "broken YAML", yaml: "version: \"3.0\"\ngithub: [controls\n", want: want{error: "yaml: line "}},
-		{name: "not a mapping", yaml: "- a\n", want: want{error: "cannot unmarshal"}},
+		{name: "only the version", settings: map[string]any{"version": "3.0"}, want: want{change: func(*Config) {}}},
+		{name: "no settings", settings: nil, want: want{error: `version is missing (want "3.0")`}},
+		{name: "version as a number", settings: map[string]any{"version": 3.0}, want: want{error: `version must be a string: write version: "3.0", in quotes`}},
+		{name: "version as a boolean", settings: map[string]any{"version": true}, want: want{error: `version must be a string`}},
+		{name: "unsupported version", settings: map[string]any{"version": "4.0"}, want: want{error: `unsupported version "4.0" (want "3.0")`}},
+		{name: "v0 version 2.0", settings: map[string]any{"version": "2.0"}, want: want{error: v0}},
+		{name: "v0 version 1.0", settings: map[string]any{"version": "1.0"}, want: want{error: v0}},
+		{name: "v0 version as a float", settings: map[string]any{"version": 2.0}, want: want{error: v0}},
+		{name: "v0 version as an int", settings: map[string]any{"version": 1}, want: want{error: v0}},
+		{name: "top-level controls", settings: map[string]any{"version": "3.0", "controls": map[string]any{"a": true}}, want: want{error: v0}},
+		{name: "engine", settings: map[string]any{"version": "3.0", "engine": "x"}, want: want{error: v0}},
+		{name: "github controls", settings: map[string]any{"github": map[string]any{"controls": map[string]any{"a": true}}}, want: want{error: v0}},
+		{name: "gitlab controls", settings: map[string]any{"version": "3.0", "gitlab": map[string]any{"controls": map[string]any{"a": true}}}, want: want{error: v0}},
+		{name: "empty top-level controls", settings: map[string]any{"version": "3.0", "controls": map[string]any{}}, want: want{error: v0}},
+		{name: "top-level key in another case", settings: map[string]any{"Version": "3.0"}, want: want{error: `key "Version" must be snake_case`}},
+		{
+			name:     "nested key in another case",
+			settings: map[string]any{"version": "3.0", "github": map[string]any{"Container": map[string]any{"enabled": false}}},
+			want:     want{error: `key "github.Container" must be snake_case`},
+		},
+		{
+			name:     "key in a list in another case",
+			settings: map[string]any{"version": "3.0", "capabilities": []any{map[string]any{"Name": "x"}}},
+			want:     want{error: `key "capabilities[0].Name" must be snake_case`},
+		},
+		{
+			name:     "unknown key",
+			settings: map[string]any{"version": "3.0", "github": map[string]any{"container": map[string]any{"not_a_real_option": true}}},
+			want:     want{error: `decode the configuration: json: unknown field "not_a_real_option"`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Parse([]byte(tt.yaml))
+			got, err := New(tt.settings)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want.settings, got)
-		})
-	}
-}
-
-func TestRead(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	valid := filepath.Join(dir, "valid.yaml")
-	require.NoError(t, os.WriteFile(valid, []byte("version: \"3.0\"\n"), 0o600))
-	invalid := filepath.Join(dir, "invalid.yaml")
-	require.NoError(t, os.WriteFile(invalid, []byte("version: \"2.0\"\n"), 0o600))
-	type want struct {
-		settings map[string]any
-		is       error
-		error    string
-	}
-	tests := []struct {
-		name string
-		path string
-		want want
-	}{
-		{name: "valid file", path: valid, want: want{settings: map[string]any{"version": "3.0"}}},
-		{name: "missing file", path: filepath.Join(dir, "missing.yaml"), want: want{is: fs.ErrNotExist, error: "read the configuration: open " + filepath.Join(dir, "missing.yaml")}},
-		{name: "directory", path: dir, want: want{error: "read " + dir}},
-		{name: "invalid file", path: invalid, want: want{error: "read " + invalid + ": this is a v0 configuration"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := Read(tt.path)
-			if tt.want.error != "" {
-				assert.ErrorContains(t, err, tt.want.error)
-				if tt.want.is != nil {
-					require.ErrorIs(t, err, tt.want.is)
-				}
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.settings, got)
+			want := Default()
+			tt.want.change(want)
+			assert.Equal(t, want, got)
 		})
 	}
 }

@@ -81,11 +81,10 @@ make -C v1 test-e2e             # both e2e suites. Needs GITHUB_TOKEN (or GH_TOK
 make -C v1 test-e2e-github      # one provider, both CLIs (or test-e2e-gitlab)
 make -C v1 test-e2e-v1-github   # one provider, the rewrite only (or test-e2e-v1-gitlab)
 make -C v1 test-rego            # the policies' tests, failing below 100% coverage. Needs opa
-make -C v1 docs                 # the docs bundle, in docs/dist/ (not committed). Needs usage
 make -C v1 lint                 # golangci-lint, Regal, opa fmt and opa check. Needs opa and regal
 ```
 
-`brew install opa regal usage` installs the tools. `make test` at the root doesn't run these suites, because their files
+`brew install opa regal` installs the tools. `make test` at the root doesn't run these suites, because their files
 have the `cli` build tag.
 
 ## Adding a check

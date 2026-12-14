@@ -8,16 +8,16 @@ import (
 	"github.com/spf13/viper"
 )
 
-func New(w io.Writer) zerolog.Logger {
+func New(w io.Writer, v *viper.Viper) zerolog.Logger {
 	out := zerolog.ConsoleWriter{
 		Out:          w,
 		PartsExclude: []string{zerolog.TimestampFieldName},
 	}
-	return zerolog.New(out).Level(level())
+	return zerolog.New(out).Level(level(v))
 }
 
-func level() zerolog.Level {
-	switch strings.ToLower(viper.GetString("log_level")) {
+func level(v *viper.Viper) zerolog.Level {
+	switch strings.ToLower(v.GetString("log_level")) {
 	case "debug":
 		return zerolog.DebugLevel
 	case "warn":
