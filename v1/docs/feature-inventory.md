@@ -180,7 +180,7 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `score-compare` | an internal tool for Radar |
 | `capabilities`, `capabilities defaults` | `config view` |
 | `catalog` | `explain <control>` for the ISSUE codes, `config generate` for the controls and checks |
-| `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An unknown name prints the list of controls. |
+| `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. |
 | `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
 | `config resolve` | `config view -o` |
 | `config migrate --input` | `-c/--config` |

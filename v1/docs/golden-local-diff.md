@@ -159,7 +159,7 @@ stdout:
 
 `$ plumber explain ISSUE-101`, exit 2 (v0: 0)
 
-`explain` takes a control, not an ISSUE code, so `ISSUE-101` is an unknown control: exit 2, on main's error line, pointing to `--list`.
+`explain` takes a control, not an ISSUE code, so `ISSUE-101` exits 2, on main's error line, with the control the code belongs to and the command that explains it.
 
 stdout:
 
@@ -183,7 +183,7 @@ stdout:
 stderr:
 
 ```diff
-+ The command is terminated due to an error: unknown control ISSUE-101; run 'plumber explain --list' to see the controls
++ The command is terminated due to an error: ISSUE-101 belongs to control container; run 'plumber explain container'
 ```
 
 ### TestExplain/explain-list

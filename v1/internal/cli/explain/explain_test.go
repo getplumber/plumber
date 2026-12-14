@@ -83,7 +83,17 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "issue code",
 			args: []string{"ISSUE-101"},
-			want: want{error: assert.Error, message: "unknown control ISSUE-101; run 'plumber explain --list' to see the controls"},
+			want: want{error: assert.Error, message: "ISSUE-101 belongs to control container; run 'plumber explain container'"},
+		},
+		{
+			name: "issue number",
+			args: []string{"101"},
+			want: want{error: assert.Error, message: "ISSUE-101 belongs to control container; run 'plumber explain container'"},
+		},
+		{
+			name: "unknown name",
+			args: []string{"BOGUS"},
+			want: want{error: assert.Error, message: "unknown control BOGUS; run 'plumber explain --list' to see the controls"},
 		},
 		{name: "--list", args: []string{"--list"}, want: want{error: assert.NoError, output: list.String()}},
 		{name: "--list with a control", args: []string{"--list", "container"}, want: want{error: assert.Error}},
@@ -113,7 +123,7 @@ func TestReadArgs(t *testing.T) {
 	}{
 		{name: "one", args: []string{"container"}},
 		{name: "--list alone", list: true, args: nil},
-		{name: "--list with a control", list: true, args: []string{"container"}, want: "explain --list takes no control (got 1 arguments)"},
+		{name: "--list with a control", list: true, args: []string{"container"}, want: "explain --list takes no control (got 1 argument)"},
 		{name: "unknown name is left to run", args: []string{"BOGUS"}},
 		{name: "none", args: nil, want: "explain takes one control (got 0 arguments); run 'plumber explain --list' to see the controls"},
 		{name: "two", args: []string{"a", "b"}, want: "explain takes one control (got 2 arguments); run 'plumber explain --list' to see the controls"},
@@ -140,16 +150,19 @@ func TestCompleteControl(t *testing.T) {
 	}
 	tests := []struct {
 		name string
+		list bool
 		args []string
 		want want
 	}{
 		{name: "first argument", args: nil, want: want{names: controlNames(allControls()), directive: cobra.ShellCompDirectiveNoFileComp}},
+		{name: "--list takes no control", list: true, args: nil, want: want{directive: cobra.ShellCompDirectiveNoFileComp}},
 		{name: "second argument", args: []string{"container"}, want: want{directive: cobra.ShellCompDirectiveNoFileComp}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			names, directive := completeControl(nil, tt.args, "")
+			c := &explainCommand{opts: explainOptions{List: tt.list}}
+			names, directive := c.completeControl(nil, tt.args, "")
 			assert.Equal(t, tt.want.names, names)
 			assert.Equal(t, tt.want.directive, directive)
 		})
@@ -334,6 +347,52 @@ func TestWrap(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, wrap(tt.text))
+		})
+	}
+}
+
+func TestControlOf(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name string
+		code string
+		ok   bool
+	}
+	tests := []struct {
+		name string
+		arg  string
+		want want
+	}{
+		{name: "full code", arg: "ISSUE-2", want: want{name: "a", code: "ISSUE-2", ok: true}},
+		{name: "number", arg: "1", want: want{name: "a", code: "ISSUE-1", ok: true}},
+		{name: "lower case with spaces", arg: " issue-1 ", want: want{name: "a", code: "ISSUE-1", ok: true}},
+		{name: "unknown code", arg: "ISSUE-3", want: want{}},
+		{name: "control name", arg: "a", want: want{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			name, code, ok := controlOf(testControls(), tt.arg)
+			assert.Equal(t, tt.want, want{name: name, code: code, ok: ok})
+		})
+	}
+}
+
+func TestArguments(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		n    int
+		want string
+	}{
+		{name: "none", n: 0, want: "0 arguments"},
+		{name: "one", n: 1, want: "1 argument"},
+		{name: "two", n: 2, want: "2 arguments"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, arguments(tt.n))
 		})
 	}
 }

@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	textWidth = 74
-	indent    = "                "
-	listHint  = "run 'plumber explain --list' to see the controls"
-	rule      = "────────────────────────────────────────────────────────────"
+	textWidth   = 74
+	issuePrefix = "ISSUE-"
+	indent      = "                "
+	listHint    = "run 'plumber explain --list' to see the controls"
+	rule        = "────────────────────────────────────────────────────────────"
 )
 
 type explainOptions struct {
@@ -46,7 +47,7 @@ Examples:
   plumber explain container
   plumber explain --list`,
 		Args:              c.readArgs,
-		ValidArgsFunction: completeControl,
+		ValidArgsFunction: c.completeControl,
 		RunE:              c.run,
 	}
 
@@ -67,6 +68,9 @@ func (c *explainCommand) run(cmd *cobra.Command, args []string) error {
 	}
 	ctrl, ok := lookup(controls, args[0])
 	if !ok {
+		if name, code, found := controlOf(controls, args[0]); found {
+			return fmt.Errorf("%s belongs to control %s; run 'plumber explain %s'", code, name, name)
+		}
 		return fmt.Errorf("unknown control %s; %s", args[0], listHint)
 	}
 	return writeControl(cmd.OutOrStdout(), ctrl)
@@ -75,15 +79,22 @@ func (c *explainCommand) run(cmd *cobra.Command, args []string) error {
 func (c *explainCommand) readArgs(_ *cobra.Command, args []string) error {
 	switch {
 	case c.opts.List && len(args) > 0:
-		return fmt.Errorf("explain --list takes no control (got %d arguments)", len(args))
+		return fmt.Errorf("explain --list takes no control (got %s)", arguments(len(args)))
 	case !c.opts.List && len(args) != 1:
-		return fmt.Errorf("explain takes one control (got %d arguments); %s", len(args), listHint)
+		return fmt.Errorf("explain takes one control (got %s); %s", arguments(len(args)), listHint)
 	}
 	return nil
 }
 
-func completeControl(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
-	if len(args) > 0 {
+func arguments(n int) string {
+	if n == 1 {
+		return "1 argument"
+	}
+	return fmt.Sprintf("%d arguments", n)
+}
+
+func (c *explainCommand) completeControl(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+	if c.opts.List || len(args) > 0 {
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	return controlNames(allControls()), cobra.ShellCompDirectiveNoFileComp
@@ -99,7 +110,7 @@ func allControls() []control.Control {
 }
 
 func codeNumber(code string) int {
-	n, err := strconv.Atoi(strings.TrimPrefix(code, "ISSUE-"))
+	n, err := strconv.Atoi(strings.TrimPrefix(code, issuePrefix))
 	if err != nil {
 		return 0
 	}
@@ -113,6 +124,16 @@ func lookup(controls []control.Control, name string) (control.Control, bool) {
 		return control.Control{}, false
 	}
 	return controls[i], true
+}
+
+func controlOf(controls []control.Control, arg string) (name, code string, ok bool) {
+	code = issuePrefix + strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(arg)), issuePrefix)
+	for _, c := range controls {
+		if slices.ContainsFunc(c.Issues, func(issue control.Issue) bool { return issue.Code == code }) {
+			return c.Name, code, true
+		}
+	}
+	return "", "", false
 }
 
 func controlNames(controls []control.Control) []string {
