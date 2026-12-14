@@ -18,12 +18,12 @@ type Analyzer struct {
 	controls []policy.Control
 }
 
-func NewAnalyzer(log zerolog.Logger, path, branch string, names []string) (*Analyzer, error) {
+func NewAnalyzer(log zerolog.Logger, cfg *configgithub.Github, path, branch string, names []string) (*Analyzer, error) {
 	owner, repo, ok := strings.Cut(path, "/")
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
 		return nil, fmt.Errorf("a GitHub target is github.com/owner/repo (got %q)", Host+"/"+path)
 	}
-	selected, err := policy.Select(controls(configgithub.Default()), names)
+	selected, err := policy.Select(controls(cfg), names)
 	if err != nil {
 		return nil, err
 	}

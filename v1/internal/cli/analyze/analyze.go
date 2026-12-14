@@ -10,12 +10,15 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 
+	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 	"github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Analyzer interface {
@@ -24,6 +27,7 @@ type Analyzer interface {
 
 type analyzeOptions struct {
 	Branch   string
+	Config   string
 	Controls []string
 	Output   string
 }
@@ -33,13 +37,14 @@ type analyzeCommand struct {
 	opts analyzeOptions
 
 	log      zerolog.Logger
+	v        *viper.Viper
 	analyzer Analyzer
 
 	exitCode int
 }
 
-func NewCmd(log zerolog.Logger) *cobra.Command {
-	c := &analyzeCommand{log: log}
+func NewCmd(log zerolog.Logger, v *viper.Viper) *cobra.Command {
+	c := &analyzeCommand{log: log, v: v}
 
 	analyzeCmd := &cobra.Command{
 		Use:   "analyze <target>",
@@ -61,6 +66,7 @@ GITLAB_TOKEN for gitlab.com.`,
 	fs.SortFlags = false
 
 	fs.StringVar(&c.opts.Branch, "branch", "", "Branch to analyze (defaults to the repository's default branch)")
+	clicfg.AddConfigFlag(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
 
@@ -87,7 +93,11 @@ func (c *analyzeCommand) readArgs(_ *cobra.Command, args []string) error {
 		return fmt.Errorf("a target is <host>/<path>, such as github.com/owner/repo (got %q)", s)
 	}
 	host = strings.TrimPrefix(strings.ToLower(host), "www.")
-	a, err := c.newAnalyzer(host, path)
+	cfg, err := clicfg.Load(c.v, c.opts.Config, c.opts.Config != clicfg.DefaultFile)
+	if err != nil {
+		return err
+	}
+	a, err := c.newAnalyzer(cfg, host, path)
 	if err != nil {
 		return err
 	}
@@ -95,31 +105,31 @@ func (c *analyzeCommand) readArgs(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-type analyzerFactory func(c *analyzeCommand, host, path string) (Analyzer, error)
+type analyzerFactory func(c *analyzeCommand, cfg *config.Config, host, path string) (Analyzer, error)
 
 var factories = map[string]analyzerFactory{
 	"github.com": newGitHub,
 	"gitlab.com": newGitLab,
 }
 
-func (c *analyzeCommand) newAnalyzer(host, path string) (Analyzer, error) {
+func (c *analyzeCommand) newAnalyzer(cfg *config.Config, host, path string) (Analyzer, error) {
 	factory, ok := factories[host]
 	if !ok {
 		return nil, fmt.Errorf("no analyzer for host %s (supported: %s)", host, strings.Join(slices.Sorted(maps.Keys(factories)), ", "))
 	}
-	return factory(c, host, path)
+	return factory(c, cfg, host, path)
 }
 
-func newGitHub(c *analyzeCommand, _, path string) (Analyzer, error) {
-	a, err := github.NewAnalyzer(c.log, path, c.opts.Branch, c.opts.Controls)
+func newGitHub(c *analyzeCommand, cfg *config.Config, _, path string) (Analyzer, error) {
+	a, err := github.NewAnalyzer(c.log, cfg.Github, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}
 	return a, nil
 }
 
-func newGitLab(c *analyzeCommand, host, path string) (Analyzer, error) {
-	a, err := gitlab.NewAnalyzer(c.log, host, path, c.opts.Branch, c.opts.Controls)
+func newGitLab(c *analyzeCommand, cfg *config.Config, host, path string) (Analyzer, error) {
+	a, err := gitlab.NewAnalyzer(c.log, cfg.Gitlab, host, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}

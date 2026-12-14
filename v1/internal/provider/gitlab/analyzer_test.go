@@ -20,6 +20,7 @@ func TestNewAnalyzer(t *testing.T) {
 	tests := []struct {
 		name     string
 		path     string
+		config   func(c *configgitlab.Gitlab)
 		controls []string
 		want     want
 	}{
@@ -42,6 +43,13 @@ func TestNewAnalyzer(t *testing.T) {
 			}},
 		},
 		{
+			name:     "control turned off in the configuration",
+			path:     "g/p",
+			config:   func(c *configgitlab.Gitlab) { c.Container.Enabled = false },
+			controls: []string{"container"},
+			want:     want{error: errorContains("controls turned off in the configuration: container")},
+		},
+		{
 			name: "project without a namespace",
 			path: "p",
 			want: want{error: errorContains(`a GitLab target is <host>/<namespace>/<project> (got "gitlab.com/p")`)},
@@ -56,7 +64,11 @@ func TestNewAnalyzer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := NewAnalyzer(zerolog.Nop(), "gitlab.com", tt.path, "main", tt.controls)
+			cfg := configgitlab.Default()
+			if tt.config != nil {
+				tt.config(cfg)
+			}
+			got, err := NewAnalyzer(zerolog.Nop(), cfg, "gitlab.com", tt.path, "main", tt.controls)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.analyzer, got)
 		})

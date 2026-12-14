@@ -10,13 +10,16 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	"github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 func errorContains(s string) assert.ErrorAssertionFunc {
@@ -46,8 +49,17 @@ func plumberError(code int) assert.ErrorAssertionFunc {
 	}
 }
 
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "plumber.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	return path
+}
+
 //nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestNewCmd(t *testing.T) {
+	v0 := writeConfig(t, "version: \"2.0\"\n")
+	off := writeConfig(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
 	type want struct {
 		error assert.ErrorAssertionFunc
 		logs  string
@@ -71,6 +83,24 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"github.com/o/r", "--controls", "bogus"},
 			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
+		{
+			name: "v0 configuration",
+			env:  map[string]string{"GITHUB_TOKEN": "ght"},
+			args: []string{"github.com/o/r", "-c", v0},
+			want: want{error: errorContains(`run "plumber config migrate"`)},
+		},
+		{
+			name: "control turned off in the configuration",
+			env:  map[string]string{"GITHUB_TOKEN": "ght"},
+			args: []string{"github.com/o/r", "--config", off, "--controls", "container"},
+			want: want{error: errorContains("controls turned off in the configuration: container")},
+		},
+		{
+			name: "missing configuration named with -c",
+			env:  map[string]string{"GITHUB_TOKEN": "ght"},
+			args: []string{"github.com/o/r", "-c", "missing.yaml"},
+			want: want{error: errorContains("missing.yaml")},
+		},
 		{name: "github no token", args: []string{"github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
 		{name: "gitlab no token", args: []string{"gitlab.com/g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
 	}
@@ -78,7 +108,7 @@ func TestNewCmd(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, tt.env)
 			var out, logs bytes.Buffer
-			cmd := NewCmd(zerolog.New(&logs))
+			cmd := NewCmd(zerolog.New(&logs), viper.New())
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
@@ -95,7 +125,7 @@ func TestNewCmd(t *testing.T) {
 func wantGitHub(path string) func(*testing.T) Analyzer {
 	return func(t *testing.T) Analyzer {
 		t.Helper()
-		a, err := github.NewAnalyzer(zerolog.Nop(), path, "", nil)
+		a, err := github.NewAnalyzer(zerolog.Nop(), config.Default().Github, path, "", nil)
 		require.NoError(t, err)
 		return a
 	}
@@ -104,7 +134,7 @@ func wantGitHub(path string) func(*testing.T) Analyzer {
 func wantGitLab(host, path string) func(*testing.T) Analyzer {
 	return func(t *testing.T) Analyzer {
 		t.Helper()
-		a, err := gitlab.NewAnalyzer(zerolog.Nop(), host, path, "", nil)
+		a, err := gitlab.NewAnalyzer(zerolog.Nop(), config.Default().Gitlab, host, path, "", nil)
 		require.NoError(t, err)
 		return a
 	}
@@ -168,7 +198,7 @@ func TestAnalyzeCommandReadArgs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{log: zerolog.Nop()}
+			c := &analyzeCommand{log: zerolog.Nop(), v: viper.New(), opts: analyzeOptions{Config: clicfg.DefaultFile}}
 			tt.want.error(t, c.readArgs(nil, tt.args))
 			var want Analyzer
 			if tt.want.analyzer != nil {
@@ -197,7 +227,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 			path: "o/r",
 			want: want{error: assert.NoError, analyzer: func(t *testing.T) Analyzer {
 				t.Helper()
-				a, err := github.NewAnalyzer(zerolog.Nop(), "o/r", "main", []string{"container"})
+				a, err := github.NewAnalyzer(zerolog.Nop(), config.Default().Github, "o/r", "main", []string{"container"})
 				require.NoError(t, err)
 				return a
 			}},
@@ -214,7 +244,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 			path: "g/p",
 			want: want{error: assert.NoError, analyzer: func(t *testing.T) Analyzer {
 				t.Helper()
-				a, err := gitlab.NewAnalyzer(zerolog.Nop(), "gitlab.com", "g/p", "main", []string{"container"})
+				a, err := gitlab.NewAnalyzer(zerolog.Nop(), config.Default().Gitlab, "gitlab.com", "g/p", "main", []string{"container"})
 				require.NoError(t, err)
 				return a
 			}},
@@ -226,7 +256,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := &analyzeCommand{log: zerolog.Nop(), opts: opts}
-			got, err := c.newAnalyzer(tt.host, tt.path)
+			got, err := c.newAnalyzer(config.Default(), tt.host, tt.path)
 			tt.want.error(t, err)
 			var want Analyzer
 			if tt.want.analyzer != nil {
@@ -257,7 +287,7 @@ func TestFactories(t *testing.T) {
 			t.Parallel()
 			factory, ok := factories[tt.host]
 			require.True(t, ok, "no factory for %s", tt.host)
-			got, err := factory(&analyzeCommand{log: zerolog.Nop()}, tt.host, tt.path)
+			got, err := factory(&analyzeCommand{log: zerolog.Nop()}, config.Default(), tt.host, tt.path)
 			require.NoError(t, err)
 			assert.IsType(t, tt.want.analyzer, got)
 		})
