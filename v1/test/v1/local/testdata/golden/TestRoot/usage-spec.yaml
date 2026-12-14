@@ -19,6 +19,11 @@ stdout: |
       }
       arg <target>
   }
+  cmd explain help="Show a control and every issue code it can raise" {
+      long_help "Display a control of Plumber: what it checks, and every issue code it can\nraise, with its severity, the setting of .plumber.yaml that turns it on, its\ndescription, its remediation and its documentation link.\n\nUse --list to see all available controls.\n\nExamples:\n  plumber explain container\n  plumber explain --list"
+      flag --list help="List all available controls"
+      arg <control>
+  }
   cmd help help="Help about any command" {
       long_help "Help provides help for any command in the application.\nSimply type plumber help [path to command] for full details."
   }

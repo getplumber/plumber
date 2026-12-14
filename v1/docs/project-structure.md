@@ -235,10 +235,11 @@ Done:
 4. Docs bundle: the command and configuration references.
 5. `completion`, the catalog and the built-in capability list in `pkg/config`. The `catalog` and `capabilities`
    commands are not rewritten.
+6. `explain`: reads the catalog. `-a` and its flags come with step 13, which writes the report and the run cache
+   they read.
 
 To do:
 
-6. `explain`: reads the catalog and the attack paths.
 7. `config`: viper loading, `extends`, migrate, and the subcommands, with `resolve` merged into `view`. `view`
    prints the built-in capabilities, as the old CLI does. From this step, `enabled: false` in the file turns a
    control or a check off. Every config in `test/v0/local/testdata/inputs` fails the way its golden expects.
@@ -260,7 +261,8 @@ To do:
 12. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
     environments, workflow states and default token permissions in sanity.
 13. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
-    report gets a schema version and the three scores, and loses the v0.2.x blocks.
+    report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
+    cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 14. Guides import: the 8 pages of the site copied to `v1/docs/user/`, brought up to date and added to the bundle.
     The site keeps its copy until step 16.
 15. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`, and

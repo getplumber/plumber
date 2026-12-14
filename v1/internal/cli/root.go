@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze"
+	"github.com/getplumber/plumber/v1/internal/cli/explain"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
@@ -57,7 +58,7 @@ includes, and the repository settings. It reports the findings and a score.`,
 	fs.Lookup("usage-spec").Hidden = true
 
 	logger := log.New(os.Stderr)
-	rootCmd.AddCommand(analyze.NewCmd(logger), version.NewCmd(info))
+	rootCmd.AddCommand(analyze.NewCmd(logger), explain.NewCmd(), version.NewCmd(info))
 
 	c.cmd = rootCmd
 	return c

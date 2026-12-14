@@ -12,6 +12,7 @@ stdout: |
   Available Commands:
     analyze     Analyze the CI/CD configuration of a repository
     completion  Generate the autocompletion script for the specified shell
+    explain     Show a control and every issue code it can raise
     help        Help about any command
     version     Display the plumber version
 

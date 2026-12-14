@@ -1,0 +1,5 @@
+command: plumber explain BOGUS
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: unknown control BOGUS; run 'plumber explain --list' to see the controls

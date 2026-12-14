@@ -1,0 +1,20 @@
+command: plumber explain --help
+exit: 0
+stdout: |
+  Display a control of Plumber: what it checks, and every issue code it can
+  raise, with its severity, the setting of .plumber.yaml that turns it on, its
+  description, its remediation and its documentation link.
+
+  Use --list to see all available controls.
+
+  Examples:
+    plumber explain container
+    plumber explain --list
+
+  Usage:
+    plumber explain <control> [flags]
+
+  Flags:
+        --list[=true|false]   List all available controls
+    -h, --help[=true|false]   help for explain
+stderr: ""
