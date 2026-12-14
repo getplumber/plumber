@@ -38,7 +38,7 @@ Planned:
 
 ## Commands
 
-Kept as they are: `analyze`, `completion`, `explain`, `help`, and `config` with `generate`, `init`, `slim` and
+Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`, `init`, `slim` and
 `validate`. `config generate` builds its file from `config.Default()`, and `--overlay` still writes the minimal
 starter.
 
@@ -46,6 +46,7 @@ starter.
 |---|---|---|
 | `capabilities`, `capabilities defaults` | remove | `config view` prints the built-in list too. `pkg/config` keeps it. |
 | `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
+| `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. |
 | `config view` | keep, absorb `resolve` | `view -o FILE` writes the effective configuration without color. It also prints the built-in capabilities. `--explain` prints its lines in random order in v0. |
 | `config resolve` | merge into `view` | The same loading; it only adds `-o`. |
 | `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. |
@@ -178,7 +179,8 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `analyze --score` | none: the banner is on by default |
 | `score-compare` | an internal tool for Radar |
 | `capabilities`, `capabilities defaults` | `config view` |
-| `catalog` | `explain --all --json` for the ISSUE codes, `config generate` for the controls and checks |
+| `catalog` | `explain <control>` for the ISSUE codes, `config generate` for the controls and checks |
+| `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. |
 | `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
 | `config resolve` | `config view -o` |
 | `config migrate --input` | `-c/--config` |

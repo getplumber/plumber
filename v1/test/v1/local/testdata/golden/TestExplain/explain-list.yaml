@@ -1,0 +1,17 @@
+command: plumber explain --list
+exit: 0
+stdout: |
+  actions        The third-party actions the workflows use.
+  components     Where the CI/CD components come from.
+  container      Where the jobs' container images come from and how they are referenced.
+  functions      Where the CI/CD functions come from.
+  includes       The versions of the templates and components the pipeline includes.
+  merge_request  The approval rules and the merge request settings of the project.
+  mise           The mise files of the repository: lockfiles, versions, sources and tasks.
+  pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
+  project        The members of the project and its security policy project.
+  protection     The protection of branches and tags in the project settings.
+  secrets        How the workflows handle secrets and credentials.
+  variables      The CI/CD variables set in the project settings.
+  workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
+stderr: ""

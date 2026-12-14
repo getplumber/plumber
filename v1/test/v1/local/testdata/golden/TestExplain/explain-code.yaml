@@ -1,0 +1,5 @@
+command: plumber explain ISSUE-101
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: ISSUE-101 belongs to control container; run 'plumber explain container'

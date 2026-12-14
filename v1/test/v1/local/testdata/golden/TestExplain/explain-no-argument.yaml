@@ -1,0 +1,5 @@
+command: plumber explain
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: explain takes one control (got 0 arguments); run 'plumber explain --list' to see the controls
