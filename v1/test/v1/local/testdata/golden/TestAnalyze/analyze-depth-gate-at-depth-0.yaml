@@ -1,4 +1,0 @@
-command: plumber analyze github.com/a/b --min-score depth=C
-exit: 2
-stdout: ""
-stderr: "The command is terminated due to an error: min_score: a depth gate needs resolve_depth above 0\n"

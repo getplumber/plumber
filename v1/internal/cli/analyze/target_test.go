@@ -21,17 +21,22 @@ func TestParseTarget(t *testing.T) {
 		err    string
 	}
 	shape := func(s string) string {
-		return `a target is <host>/<path>, such as github.com/owner/repo (got "` + s + `")`
+		return `a target is owner/repo, a URL or a git remote (got "` + s + `")`
+	}
+	url := func(s string) string {
+		return `a target names its host with a URL: write "https://` + s + `"`
 	}
 	tests := []struct {
-		name  string
-		input string
-		want  want
+		name        string
+		input       string
+		defaultHost string
+		want        want
 	}{
-		{name: "bare", input: "github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "bare", input: "github.com/o/r", want: want{err: shape("github.com/o/r")}},
 		{name: "url with www, upper case, .git and slash", input: "https://www.GitHub.com/o/r.git/", want: want{target: target{"github.com", "o/r"}}},
 		{name: "http", input: "http://github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
-		{name: "subgroups", input: "gitlab.example.com/g/sub/p", want: want{target: target{"gitlab.example.com", "g/sub/p"}}},
+		{name: "subgroups", input: "gitlab.example.com/g/sub/p", want: want{err: shape("gitlab.example.com/g/sub/p")}},
+		{name: "relative path", input: "../a/b", want: want{err: shape("../a/b")}},
 		{name: "scp-like", input: "git@gitlab.example.com:g/p.git", want: want{target: target{"gitlab.example.com", "g/p"}}},
 		{name: "ssh", input: "ssh://git@github.com/o/r.git", want: want{target: target{"github.com", "o/r"}}},
 		{name: "ssh with a port", input: "ssh://git@gitlab.corp.io:2222/g/p", want: want{target: target{"gitlab.corp.io", "g/p"}}},
@@ -39,13 +44,13 @@ func TestParseTarget(t *testing.T) {
 		{name: "https with a port", input: "https://gitlab.corp.io:8443/g/p", want: want{target: target{"gitlab.corp.io:8443", "g/p"}}},
 		{name: "browser url with a trailing path", input: "https://github.com/o/r/tree/main", want: want{target: target{"github.com", "o/r/tree/main"}}},
 		{name: "browser url with a query and a fragment", input: "https://gitlab.com/g/p?tab=readme#top", want: want{target: target{"gitlab.com", "g/p"}}},
-		{name: "fragment alone", input: "github.com/o/r#readme", want: want{target: target{"github.com", "o/r"}}},
-		{name: "user without a colon", input: "user@github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "fragment alone", input: "https://github.com/o/r#readme", want: want{target: target{"github.com", "o/r"}}},
+		{name: "user without a colon", input: "user@github.com/o/r", want: want{err: shape("github.com/o/r")}},
 		{name: "scp-like with an all-digit owner", input: "git@github.com:1234/repo.git", want: want{target: target{"github.com", "1234/repo"}}},
 		{name: "scp-like with an all-digit group and subgroups", input: "git@gitlab.example.com:42/sub/p.git", want: want{target: target{"gitlab.example.com", "42/sub/p"}}},
 		{name: "scp-like without a user", input: "github.com:o/r.git", want: want{target: target{"github.com", "o/r"}}},
 		{name: "scp-like without a user, subgroups", input: "gitlab.example.com:g/sub/p.git", want: want{target: target{"gitlab.example.com", "g/sub/p"}}},
-		{name: "port without a scheme", input: "gitlab.corp.io:8443/g/p", want: want{target: target{"gitlab.corp.io:8443", "g/p"}}},
+		{name: "port without a scheme", input: "gitlab.corp.io:8443/g/p", want: want{err: shape("gitlab.corp.io:8443/g/p")}},
 		{name: "single-label host with a scheme", input: "https://gitlab:8443/g/p", want: want{target: target{"gitlab:8443", "g/p"}}},
 		{name: "default https port", input: "https://github.com:443/o/r", want: want{target: target{"github.com", "o/r"}}},
 		{name: "default http port", input: "http://gitlab.corp.io:80/g/p", want: want{target: target{"gitlab.corp.io", "g/p"}}},
@@ -61,11 +66,24 @@ func TestParseTarget(t *testing.T) {
 		{name: "empty segment", input: "gitlab.com//p", want: want{err: shape("gitlab.com//p")}},
 		{name: "host alone", input: "gitlab.com", want: want{err: shape("gitlab.com")}},
 		{name: "empty", input: "", want: want{err: shape("")}},
+		{name: "owner and repo", input: "o/r", defaultHost: "github.com", want: want{target: target{"github.com", "o/r"}}},
+		{name: "group path", input: "g/sub/p.git/", defaultHost: "gitlab.com", want: want{target: target{"gitlab.com", "g/sub/p"}}},
+		{name: "group with a dot", input: "my.team/p", defaultHost: "gitlab.com", want: want{target: target{"gitlab.com", "my.team/p"}}},
+		{name: "url on another host", input: "https://gitlab.corp.io/g/p", defaultHost: "gitlab.com", want: want{target: target{"gitlab.corp.io", "g/p"}}},
+		{name: "remote on another host", input: "git@ghes.corp.io:o/r.git", defaultHost: "github.com", want: want{target: target{"ghes.corp.io", "o/r"}}},
+		{name: "host without a scheme", input: "github.com/o/r", defaultHost: "github.com", want: want{err: url("github.com/o/r")}},
+		{name: "www host without a scheme", input: "www.gitlab.com/g/p", defaultHost: "gitlab.com", want: want{err: url("www.gitlab.com/g/p")}},
+		{name: "ghe.com host without a scheme", input: "acme.ghe.com/o/r", defaultHost: "github.com", want: want{err: url("acme.ghe.com/o/r")}},
+		{name: "port without a scheme on a path", input: "gitlab.corp.io:8443/g/p", defaultHost: "gitlab.com", want: want{err: url("gitlab.corp.io:8443/g/p")}},
+		{name: "user without a colon on a path", input: "user:" + secret + "@github.com/o/r", defaultHost: "github.com", want: want{err: url("github.com/o/r")}},
+		{name: "empty segment on a path", input: "o//r", defaultHost: "github.com", want: want{err: shape("o//r")}},
+		{name: "one segment", input: "o", defaultHost: "github.com", want: want{err: shape("o")}},
+		{name: "empty path", input: "", defaultHost: "github.com", want: want{err: shape("")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := parseTarget(tt.input)
+			got, err := parseTarget(tt.input, tt.defaultHost)
 			if tt.want.err != "" {
 				require.EqualError(t, err, tt.want.err)
 				assert.NotContains(t, err.Error(), secret)
@@ -135,7 +153,7 @@ func TestOriginTarget(t *testing.T) {
 		{
 			name: "not a clone",
 			want: want{err: func(dir string) string {
-				return "no target given, and " + dir + " isn't a git clone: give a target, such as github.com/owner/repo"
+				return "no target given, and " + dir + " isn't a git clone: give a target, such as owner/repo"
 			}},
 		},
 		{
@@ -149,14 +167,14 @@ func TestOriginTarget(t *testing.T) {
 			name:  "origin that isn't a target",
 			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "/srv/git/repo"}},
 			want: want{err: func(dir string) string {
-				return "the origin remote of " + dir + ` isn't a target: a target is <host>/<path>, such as github.com/owner/repo (got "/srv/git/repo")`
+				return "the origin remote of " + dir + ` isn't a target: a target is owner/repo, a URL or a git remote (got "/srv/git/repo")`
 			}},
 		},
 		{
 			name:  "origin with credentials that isn't a target",
 			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://u:" + secret + "@host.example.com"}},
 			want: want{err: func(dir string) string {
-				return "the origin remote of " + dir + ` isn't a target: a target is <host>/<path>, such as github.com/owner/repo (got "https://host.example.com")`
+				return "the origin remote of " + dir + ` isn't a target: a target is owner/repo, a URL or a git remote (got "https://host.example.com")`
 			}},
 		},
 		{

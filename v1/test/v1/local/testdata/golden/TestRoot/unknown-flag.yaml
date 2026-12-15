@@ -1,4 +1,4 @@
-command: plumber analyze --nope
+command: plumber analyze github --nope
 exit: 2
 stdout: ""
 stderr: "The command is terminated due to an error: unknown flag: --nope\n"

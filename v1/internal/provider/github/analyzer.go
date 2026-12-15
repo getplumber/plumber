@@ -21,7 +21,10 @@ type Analyzer struct {
 func NewAnalyzer(log zerolog.Logger, cfg *configgithub.Github, host, path, ref string, only, skip []string) (*Analyzer, error) {
 	owner, repo, ok := strings.Cut(path, "/")
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
-		return nil, fmt.Errorf("a GitHub target is <host>/owner/repo (got %q)", host+"/"+path)
+		if ok && strings.Contains(owner, ".") {
+			return nil, fmt.Errorf("a GitHub target on another host is a URL: write %q", "https://"+path)
+		}
+		return nil, fmt.Errorf("a GitHub target is owner/repo (got %q on %s)", path, host)
 	}
 	selected, err := policy.Select(controls(cfg), only, skip)
 	if err != nil {

@@ -8,64 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestResolveDepthMarshalJSON(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		json string
-	}
-	tests := []struct {
-		name  string
-		depth ResolveDepth
-		want  want
-	}{
-		{name: "zero", want: want{json: `0`}},
-		{name: "levels", depth: ResolveDepth{Levels: 2}, want: want{json: `2`}},
-		{name: "max", depth: ResolveDepth{Max: true}, want: want{json: `"max"`}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := json.Marshal(tt.depth)
-			require.NoError(t, err)
-			assert.JSONEq(t, tt.want.json, string(got))
-		})
-	}
-}
-
-func TestResolveDepthUnmarshalJSON(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		depth ResolveDepth
-		error string
-	}
-	tests := []struct {
-		name string
-		json string
-		want want
-	}{
-		{name: "levels", json: `3`, want: want{depth: ResolveDepth{Levels: 3}}},
-		{name: "max", json: `"max"`, want: want{depth: ResolveDepth{Max: true}}},
-		{name: "null", json: `null`},
-		{name: "string", json: `"2"`, want: want{depth: ResolveDepth{Levels: 2}}},
-		{name: "other string", json: `"all"`, want: want{error: `resolve_depth: "all" is neither a number nor "max"`}},
-		{name: "negative", json: `-1`, want: want{error: "resolve_depth: -1 is negative"}},
-		{name: "not a number", json: `true`, want: want{error: "resolve_depth: json: cannot unmarshal bool into Go value of type int"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			var got ResolveDepth
-			err := json.Unmarshal([]byte(tt.json), &got)
-			if tt.want.error != "" {
-				assert.EqualError(t, err, tt.want.error)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.depth, got)
-		})
-	}
-}
-
 func TestMinScoreMarshalJSON(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -128,13 +70,6 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 	}
 }
 
-func TestResolveDepthUnmarshalMapstructure(t *testing.T) {
-	t.Parallel()
-	var got ResolveDepth
-	require.NoError(t, got.UnmarshalMapstructure(2))
-	assert.Equal(t, ResolveDepth{Levels: 2}, got)
-}
-
 func TestMinScoreUnmarshalMapstructure(t *testing.T) {
 	t.Parallel()
 	var got MinScore
@@ -175,68 +110,6 @@ func TestParseMinScore(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.score, got)
-		})
-	}
-}
-
-func TestParseResolveDepth(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		depth ResolveDepth
-		error string
-	}
-	tests := []struct {
-		name string
-		in   string
-		want want
-	}{
-		{name: "zero", in: "0"},
-		{name: "levels", in: "3", want: want{depth: ResolveDepth{Levels: 3}}},
-		{name: "max", in: "max", want: want{depth: ResolveDepth{Max: true}}},
-		{name: "max in upper case", in: "MAX", want: want{depth: ResolveDepth{Max: true}}},
-		{name: "max in mixed case", in: "Max", want: want{depth: ResolveDepth{Max: true}}},
-		{name: "negative", in: "-1", want: want{error: "resolve_depth: -1 is negative"}},
-		{name: "word", in: "deep", want: want{error: `resolve_depth: "deep" is neither a number nor "max"`}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := ParseResolveDepth(tt.in)
-			if tt.want.error != "" {
-				assert.EqualError(t, err, tt.want.error)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.depth, got)
-		})
-	}
-}
-
-func TestAnalyzeValidate(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		error string
-	}
-	tests := []struct {
-		name    string
-		analyze Analyze
-		want    want
-	}{
-		{name: "depth gate without depth", analyze: Analyze{MinScore: &MinScore{Depth: "C"}}, want: want{error: "min_score: a depth gate needs resolve_depth above 0"}},
-		{name: "depth gate with max", analyze: Analyze{MinScore: &MinScore{Depth: "C"}, ResolveDepth: ResolveDepth{Max: true}}},
-		{name: "depth gate with levels", analyze: Analyze{MinScore: &MinScore{Depth: "C"}, ResolveDepth: ResolveDepth{Levels: 1}}},
-		{name: "overall gate", analyze: Analyze{MinScore: &MinScore{Overall: "B"}}},
-		{name: "nothing", analyze: Analyze{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			err := tt.analyze.Validate()
-			if tt.want.error != "" {
-				assert.EqualError(t, err, tt.want.error)
-				return
-			}
-			assert.NoError(t, err)
 		})
 	}
 }

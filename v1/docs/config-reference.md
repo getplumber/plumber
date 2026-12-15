@@ -35,20 +35,15 @@ The top level of the file.
 
 ## Analyze
 
-The analyze options that have a key: how deep a run resolves imports and how strict the score gate is. A flag wins over its PLUMBER_ANALYZE_* variable, which wins over the file, and an empty flag or variable counts as unset. A flag or variable replaces the whole key. Every other option of `analyze` is a flag only.
+The analyze option that has a key: how strict the score gate is. A flag wins over its PLUMBER_ANALYZE_* variable, which wins over the file, and an empty flag or variable counts as unset. A flag or variable replaces the whole key. Every other option of `analyze` is a flag only.
 
 | Key | Type | Description |
 |---|---|---|
-| `resolve_depth` | ResolveDepth | How many levels of remote includes, components, actions and reusable workflows a run fetches. The flag is --resolve-depth and the variable PLUMBER_ANALYZE_RESOLVE_DEPTH. |
 | `min_score` | MinScore | The lowest score letter that passes, overall or per stage. The flag is --min-score and the variable PLUMBER_ANALYZE_MIN_SCORE. With none, a run needs 100 points. |
-
-## ResolveDepth
-
-ResolveDepth is a number of levels, or every level. In the file it is a non-negative integer or "max", in any case. The flag and the variable take the same two forms as a string: 2 or max.
 
 ## MinScore
 
-MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and settings keys. The flag and the variable take a letter (B) or stages (static=A,depth=C,settings=B). A depth gate needs resolve_depth above 0.
+MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and settings keys. The flag and the variable take a letter (B) or stages (static=A,depth=C,settings=B).
 
 | Key | Type | Description |
 |---|---|---|

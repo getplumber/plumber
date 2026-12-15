@@ -76,12 +76,12 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name: "project without a namespace",
 			path: "p",
-			want: want{error: errorContains(`a GitLab target is <host>/<namespace>/<project> (got "gitlab.com/p")`)},
+			want: want{error: errorContains(`a GitLab target is group/project, with any subgroups (got "p" on gitlab.com)`)},
 		},
 		{
 			name: "browser url with /-/",
 			path: "g/p/-/tree/main",
-			want: want{error: errorContains(`a GitLab target is <host>/<namespace>/<project> (got "gitlab.com/g/p/-/tree/main")`)},
+			want: want{error: errorContains(`a GitLab target is group/project, with any subgroups (got "g/p/-/tree/main" on gitlab.com)`)},
 		},
 		{
 			name: "unknown control",

@@ -122,7 +122,6 @@ The `analyze:` section holds the options that decide what a run checks:
 
 ```yaml
 analyze:
-  resolve_depth: max
   min_score:
     static: A
     depth: C
@@ -141,8 +140,8 @@ Remote repositories are read through the provider's API, at one commit, and neve
 - GitHub: one GraphQL query returns the commit and the workflow files. REST only reads a blob that GraphQL
   truncates, and what GraphQL has no field for.
 - GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`.
-- By default a run reads the target's own files and nothing else. Imported material needs `--resolve-depth`, and
-  the settings APIs are read when an enabled check needs them ([analyze-flow.md](analyze-flow.md#settings)).
+- A run reads every import the token can read, and the settings APIs when an enabled check needs them
+  ([analyze-flow.md](analyze-flow.md#resolve)).
 - A project referenced many times at the same ref will be read once per run.
 - Without a target, `analyze` reads the `origin` remote and `HEAD` commit from the clone's files. A local
   run will read the files of that clone too.
@@ -194,8 +193,8 @@ accident on real CI configurations. Each is pinned by tag and commit, so a tag t
 | GitLab | [fdroid/fdroidclient](https://gitlab.com/fdroid/fdroidclient) | 2.0.3 | `522dd82fa60ac52b31cccf9a457707477a3ce238` | Android |
 
 The harness will be `v1/test/corpus`, a package of `_test.go` files with the `corpus` build tag and its own copy of
-the shared code. Each row analyzes a project with both binaries, the new one with
-`--resolve-depth=max`, and compares the normalized reports. A difference fails the row unless
+the shared code. Each row analyzes a project with both binaries
+and compares the normalized reports. A difference fails the row unless
 `testdata/expected/<provider>/<row>.yaml` lists it with its reason. At the switch, the last agreed reports become
 goldens.
 
@@ -232,8 +231,8 @@ To do:
    - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
    - monorepo#971: `migrate`. It keeps every key and refuses a key with no v1 name.
 7. `score-compare`: not rewritten. Its rows go at the switch.
-8. `analyze` inputs: `--provider`, `--ref` (branch, tag or commit), `--min-score` and `--resolve-depth` with their
-   variables and `analyze:` keys, the target and the provider lookup, preflight, and the usage errors raised before any
+8. `analyze` inputs: the `github` and `gitlab` subcommands, `--ref` (branch, tag or commit), `--min-score` with its
+   variable and `analyze:` key, the target, preflight, and the usage errors raised before any
    request. There is no `--sanity`. The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.
@@ -254,8 +253,8 @@ To do:
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
       `default-config-diff.md`.
-    - The Action and the component default to `--resolve-depth=max`, so their users keep what today's CLI
-      checks.
+    - `action.yml` runs `analyze github` and `templates/plumber.yml` runs `analyze gitlab`. `analyze` alone prints
+      its help and checks nothing.
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From
       then on, `main` takes `release/v1`.

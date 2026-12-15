@@ -55,12 +55,17 @@ func TestNewAnalyzer(t *testing.T) {
 			only:   []string{"container"},
 			want:   want{error: errorContains("controls turned off in the configuration: container")},
 		},
-		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o")`)}},
-		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o/r/x")`)}},
+		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is owner/repo (got "o" on github.com)`)}},
+		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)}},
+		{
+			name: "host in the path",
+			path: "ghes.corp.io/o/r",
+			want: want{error: errorContains(`a GitHub target on another host is a URL: write "https://ghes.corp.io/o/r"`)},
+		},
 		{
 			name: "browser URL of a branch",
 			path: "o/r/tree/main",
-			want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o/r/tree/main")`)},
+			want: want{error: errorContains(`a GitHub target is owner/repo (got "o/r/tree/main" on github.com)`)},
 		},
 		{name: "empty repo", path: "o/", want: want{error: errorContains("a GitHub target is")}},
 		{

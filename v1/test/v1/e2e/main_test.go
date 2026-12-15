@@ -17,8 +17,8 @@ const (
 )
 
 const (
-	githubTarget = "github.com/getplumber-examples/plumber-cli-e2e"
-	gitlabTarget = "gitlab.com/getplumber/examples/plumber-cli-e2e"
+	githubTarget = "getplumber-examples/plumber-cli-e2e"
+	gitlabTarget = "getplumber/examples/plumber-cli-e2e"
 )
 
 var plumberBin string

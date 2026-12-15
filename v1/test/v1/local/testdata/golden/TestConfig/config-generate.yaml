@@ -7,7 +7,6 @@ files:
   .plumber.yaml: |
     version: "3.0"
     analyze:
-      resolve_depth: 0
       min_score: null
     github:
       container:

@@ -122,11 +122,6 @@ func TestDiff(t *testing.T) {
 			}},
 		},
 		{
-			name:   "value with its own encoding",
-			change: func(c *plumberconfig.Config) { c.Analyze.ResolveDepth = plumberconfig.ResolveDepth{Max: true} },
-			want:   []change{{key: "analyze.resolve_depth", from: "0", to: `"max"`}},
-		},
-		{
 			name:   "pointer set on one side",
 			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = &plumberconfig.MinScore{Overall: "B"} },
 			want:   []change{{key: "analyze.min_score", from: "{}", to: `"B"`}},

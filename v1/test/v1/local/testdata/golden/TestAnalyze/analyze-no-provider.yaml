@@ -1,4 +1,23 @@
 command: plumber analyze
-exit: 2
-stdout: ""
-stderr: "The command is terminated due to an error: no target given, and <WORK> isn't a git clone: give a target, such as github.com/owner/repo\n"
+exit: 0
+stdout: |
+  Analyze checks the CI/CD configuration of a repository. Name its provider:
+  plumber analyze github for a GitHub repository, plumber analyze gitlab for a
+  GitLab project.
+
+  Usage:
+    plumber analyze [flags]
+    plumber analyze [command]
+
+  Available Commands:
+    github      Analyze the GitHub Actions workflows of a GitHub repository
+    gitlab      Analyze the .gitlab-ci.yml of a GitLab project
+
+  Flags:
+    -h, --help[=true|false]   help for analyze
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber analyze [command] --help" for more information about a command.
+stderr: ""

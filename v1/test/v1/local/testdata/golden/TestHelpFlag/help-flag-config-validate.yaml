@@ -3,8 +3,7 @@ exit: 0
 stdout: |
   Validate reads a configuration file on top of the built-in default and reports
   the first error: a YAML syntax error, a version other than "3.0", a file of
-  the old CLI, an unknown key, a value of the wrong type, or a min_score depth
-  gate while resolve_depth is 0.
+  the old CLI, an unknown key or a value of the wrong type.
 
   Examples:
     plumber config validate

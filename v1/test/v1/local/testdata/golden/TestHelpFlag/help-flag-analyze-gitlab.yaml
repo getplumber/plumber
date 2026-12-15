@@ -1,0 +1,48 @@
+command: plumber analyze gitlab --help
+exit: 0
+stdout: |
+  Analyze reads a GitLab project at a ref through the API and checks its
+  .gitlab-ci.yml. It writes the findings as JSON.
+
+  The target is group/project on gitlab.com, with any subgroups. On a
+  self-managed host, it is a URL or a git remote:
+    group/subgroup/project
+    https://gitlab.example.com/group/project
+    git@gitlab.example.com:group/project.git
+  The API is always called over https: an http:// target only names the host.
+  Without a target, analyze reads the origin remote of the git clone in the
+  working directory, at its HEAD commit.
+
+  The ref is a branch, a tag or a commit SHA. It defaults to the project's
+  default branch, or to HEAD when there is no target.
+
+  The token comes from GITLAB_TOKEN.
+
+  Environment variables, below their flag and above .plumber.yaml:
+    PLUMBER_ANALYZE_REF        --ref
+    PLUMBER_ANALYZE_MIN_SCORE  --min-score
+
+  Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
+  input is wrong or the analysis fails.
+
+  Examples:
+    plumber analyze gitlab group/project
+    plumber analyze gitlab https://gitlab.example.com/group/project --ref v1.2.0
+    plumber analyze gitlab --skip-controls container
+
+  Usage:
+    plumber analyze gitlab [target] [flags]
+
+  Flags:
+        --ref string               Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
+    -c, --config string            Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+        --no-config[=true|false]   Read no configuration file, only the built-in default
+        --controls strings         Run only the listed controls (comma-separated)
+        --skip-controls strings    Run every control but the listed ones (comma-separated)
+        --min-score string         Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B
+    -o, --output string            Write the JSON report to this file instead of stdout
+    -h, --help[=true|false]        help for gitlab
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+stderr: ""

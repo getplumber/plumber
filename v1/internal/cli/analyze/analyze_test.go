@@ -36,7 +36,7 @@ func equalError(s string) assert.ErrorAssertionFunc {
 
 var envVars = []string{
 	"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN", "PLUMBER_CONFIG",
-	"PLUMBER_ANALYZE_MIN_SCORE", "PLUMBER_ANALYZE_RESOLVE_DEPTH", "PLUMBER_ANALYZE_REF", "PLUMBER_ANALYZE_PROVIDER",
+	"PLUMBER_ANALYZE_MIN_SCORE", "PLUMBER_ANALYZE_REF",
 }
 
 func setEnv(t *testing.T, vars map[string]string) {
@@ -70,6 +70,7 @@ func TestNewCmd(t *testing.T) {
 	type want struct {
 		error assert.ErrorAssertionFunc
 		logs  string
+		out   string
 	}
 	tests := []struct {
 		name string
@@ -78,152 +79,120 @@ func TestNewCmd(t *testing.T) {
 		args []string
 		want want
 	}{
-		{name: "no target outside a clone", args: []string{}, want: want{error: errorContains("no target given, and " + work + " isn't a git clone")}},
-		{name: "two targets", args: []string{"github.com/o/r", "gitlab.com/g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
-		{name: "unknown flag", args: []string{"github.com/o/r", "--bogus"}, want: want{error: errorContains("unknown flag: --bogus")}},
-		{name: "--branch is gone", args: []string{"github.com/o/r", "--branch", "main"}, want: want{error: errorContains("unknown flag: --branch")}},
+		{name: "no target outside a clone", args: []string{"github"}, want: want{error: errorContains("no target given, and " + work + " isn't a git clone")}},
+		{name: "two targets", args: []string{"github", "o/r", "g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
+		{name: "unknown flag", args: []string{"github", "o/r", "--bogus"}, want: want{error: errorContains("unknown flag: --bogus")}},
+		{name: "--branch is gone", args: []string{"github", "o/r", "--branch", "main"}, want: want{error: errorContains("unknown flag: --branch")}},
 		{
 			name: "bad target",
-			args: []string{"notaurl::x"},
-			want: want{error: errorContains(`a target is <host>/<path>, such as github.com/owner/repo (got "notaurl::x")`)},
+			args: []string{"github", "notaurl::x"},
+			want: want{error: errorContains(`a target is owner/repo, a URL or a git remote (got "notaurl::x")`)},
 		},
 		{
 			name: "unknown control",
-			args: []string{"github.com/o/r", "--controls", "bogus"},
+			args: []string{"github", "o/r", "--controls", "bogus"},
 			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 		{
 			name: "unknown control to skip",
-			args: []string{"gitlab.com/g/p", "--skip-controls", "bogus"},
+			args: []string{"gitlab", "g/p", "--skip-controls", "bogus"},
 			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 		{
 			name: "--controls with --skip-controls",
-			args: []string{"github.com/o/r", "--controls", "container", "--skip-controls", "container"},
+			args: []string{"github", "o/r", "--controls", "container", "--skip-controls", "container"},
 			want: want{error: equalError("--controls and --skip-controls can't be used together")},
 		},
 		{
 			name: "v0 configuration",
-			args: []string{"github.com/o/r", "-c", v0},
+			args: []string{"github", "o/r", "-c", v0},
 			want: want{error: errorContains(`run "plumber config migrate"`)},
 		},
 		{
 			name: "control turned off in the configuration",
-			args: []string{"github.com/o/r", "--config", off, "--controls", "container"},
+			args: []string{"github", "o/r", "--config", off, "--controls", "container"},
 			want: want{error: errorContains("controls turned off in the configuration: container")},
 		},
 		{
 			name: "missing configuration named with -c",
-			args: []string{"github.com/o/r", "-c", "missing.yaml"},
+			args: []string{"github", "o/r", "-c", "missing.yaml"},
 			want: want{error: errorContains("missing.yaml")},
 		},
 		{
 			name: "configuration named with PLUMBER_CONFIG",
 			env:  map[string]string{"PLUMBER_CONFIG": v0},
-			args: []string{"github.com/o/r"},
+			args: []string{"github", "o/r"},
 			want: want{error: errorContains(`run "plumber config migrate"`)},
 		},
 		{
 			name: "--no-config skips PLUMBER_CONFIG",
 			env:  map[string]string{"PLUMBER_CONFIG": v0},
-			args: []string{"github.com/o/r", "--no-config"},
+			args: []string{"github", "o/r", "--no-config"},
 			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
 		{
 			name: "-c with --no-config",
-			args: []string{"github.com/o/r", "-c", off, "--no-config"},
+			args: []string{"github", "o/r", "-c", off, "--no-config"},
 			want: want{error: errorContains("[config no-config] were all set")},
 		},
 		{
 			name: "configuration found in the working directory",
 			cwd:  "found",
-			args: []string{"github.com/o/r"},
+			args: []string{"github", "o/r"},
 			want: want{error: errorContains(`run "plumber config migrate"`)},
 		},
 		{
 			name: "bad --min-score names the flag",
-			args: []string{"github.com/o/r", "--min-score", "Z"},
+			args: []string{"github", "o/r", "--min-score", "Z"},
 			want: want{error: equalError(`--min-score: min_score: "Z" is not a letter from A to E`)},
 		},
 		{
 			name: "bad PLUMBER_ANALYZE_MIN_SCORE names the variable",
 			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
-			args: []string{"github.com/o/r"},
+			args: []string{"github", "o/r"},
 			want: want{error: equalError(`PLUMBER_ANALYZE_MIN_SCORE: min_score: "Z" is not a letter from A to E`)},
 		},
 		{
 			name: "bad min_score in the file names the file",
-			args: []string{"github.com/o/r", "-c", badScore},
+			args: []string{"github", "o/r", "-c", badScore},
 			want: want{error: errorContains("read " + badScore + ": decode the configuration:")},
 		},
 		{
 			name: "--min-score wins over a bad variable",
 			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
-			args: []string{"github.com/o/r", "--min-score", "B"},
+			args: []string{"github", "o/r", "--min-score", "B"},
 			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
 		{
-			name: "bad --resolve-depth names the flag",
-			args: []string{"github.com/o/r", "--resolve-depth", "deep"},
-			want: want{error: equalError(`--resolve-depth: resolve_depth: "deep" is neither a number nor "max"`)},
-		},
-		{
-			name: "bad PLUMBER_ANALYZE_RESOLVE_DEPTH names the variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_RESOLVE_DEPTH": "-1"},
-			args: []string{"github.com/o/r"},
-			want: want{error: equalError("PLUMBER_ANALYZE_RESOLVE_DEPTH: resolve_depth: -1 is negative")},
-		},
-		{
-			name: "depth gate at depth 0",
-			args: []string{"github.com/o/r", "--min-score", "depth=C"},
-			want: want{error: equalError("min_score: a depth gate needs resolve_depth above 0")},
-		},
-		{
-			name: "depth gate with a depth",
-			args: []string{"github.com/o/r", "--min-score", "depth=C", "--resolve-depth", "1"},
+			name: "depth gate",
+			args: []string{"github", "o/r", "--min-score", "depth=C"},
 			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
+		{name: "--provider is gone", args: []string{"github", "o/r", "--provider", "github"}, want: want{error: errorContains("unknown flag: --provider")}},
+		{name: "--resolve-depth is gone", args: []string{"github", "o/r", "--resolve-depth", "1"}, want: want{error: errorContains("unknown flag: --resolve-depth")}},
 		{
-			name: "unknown provider",
-			args: []string{"github.com/o/r", "--provider", "bitbucket"},
-			want: want{error: equalError(`--provider must be github or gitlab (got "bitbucket")`)},
+			name: "host that names the other provider",
+			args: []string{"gitlab", "https://github.com/o/r"},
+			want: want{error: equalError("github.com is a GitHub host: run plumber analyze github")},
 		},
 		{
-			name: "provider contradicts the host",
-			args: []string{"github.com/o/r", "--provider", "gitlab"},
-			want: want{error: equalError("--provider gitlab contradicts github.com")},
+			name: "host without a scheme",
+			args: []string{"github", "github.com/o/r"},
+			want: want{error: equalError(`a target names its host with a URL: write "https://github.com/o/r"`)},
 		},
 		{
-			name: "bad PLUMBER_ANALYZE_PROVIDER names the variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "bitbucket"},
-			args: []string{"code.corp.io/g/p"},
-			want: want{error: equalError(`PLUMBER_ANALYZE_PROVIDER must be github or gitlab (got "bitbucket")`)},
-		},
-		{
-			name: "PLUMBER_ANALYZE_PROVIDER contradicts the host",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "gitlab"},
-			args: []string{"github.com/o/r"},
-			want: want{error: equalError("PLUMBER_ANALYZE_PROVIDER gitlab contradicts github.com")},
-		},
-		{
-			name: "--provider wins over a bad PLUMBER_ANALYZE_PROVIDER",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "bitbucket"},
-			args: []string{"github.com/o/r", "--provider", "github"},
-			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
-		},
-		{
-			name: "host with no provider",
-			args: []string{"git.example.com/g/p"},
-			want: want{error: equalError("can't tell the provider of git.example.com: pass --provider github or --provider gitlab")},
-		},
-		{
-			name: "PLUMBER_ANALYZE_PROVIDER picks GitLab",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "gitlab"},
-			args: []string{"code.corp.io/g/p"},
+			name: "self-managed GitLab",
+			args: []string{"gitlab", "https://gitlab.corp.io/g/p"},
 			want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"},
 		},
-		{name: "github no token", args: []string{"github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
-		{name: "gitlab no token", args: []string{"gitlab.com/g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
+		{name: "no subcommand", args: []string{}, want: want{error: assert.NoError, out: "Available Commands:"}},
+		{
+			name: "target without a subcommand",
+			args: []string{"github.com/o/r"},
+			want: want{error: equalError(`unknown command "github.com/o/r": run plumber analyze github <target> or plumber analyze gitlab <target>`)},
+		},
+		{name: "github no token", args: []string{"github", "o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
+		{name: "gitlab no token", args: []string{"gitlab", "g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,6 +205,7 @@ func TestNewCmd(t *testing.T) {
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
 			tt.want.error(t, cmd.Execute())
+			assert.Contains(t, out.String(), tt.want.out)
 			if tt.want.logs == "" {
 				assert.Empty(t, logs.String())
 			} else {
@@ -288,6 +258,7 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 	}
 	tests := []struct {
 		name string
+		spec providerSpec
 		env  map[string]string
 		dir  string
 		args []string
@@ -295,104 +266,126 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 	}{
 		{
 			name: "github.com, default branch",
-			args: []string{"github.com/o/r"},
+			spec: githubSpec,
+			args: []string{"o/r"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "", nil, nil)},
 		},
 		{
 			name: "ref from PLUMBER_ANALYZE_REF",
+			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
-			args: []string{"github.com/o/r"},
+			args: []string{"o/r"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
 		},
 		{
 			name: "--ref wins over PLUMBER_ANALYZE_REF",
+			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
-			args: []string{"github.com/o/r", "--ref", "main"},
+			args: []string{"o/r", "--ref", "main"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "main", nil, nil)},
 		},
 		{
 			name: "an empty --ref is unset",
+			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
-			args: []string{"github.com/o/r", "--ref="},
+			args: []string{"o/r", "--ref="},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
 		},
 		{
 			name: "--controls",
-			args: []string{"github.com/o/r", "--controls", "container"},
+			spec: githubSpec,
+			args: []string{"o/r", "--controls", "container"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "", []string{"container"}, nil)},
 		},
 		{
 			name: "--skip-controls",
-			args: []string{"github.com/owner/repo", "--skip-controls", "container"},
+			spec: githubSpec,
+			args: []string{"owner/repo", "--skip-controls", "container"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "owner/repo", "", nil, []string{"container"})},
 		},
 		{
+			name: "GitHub Enterprise Server",
+			spec: githubSpec,
+			args: []string{"https://github.corp.io/o/r"},
+			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.corp.io", "o/r", "", nil, nil)},
+		},
+		{
 			name: "--controls on GitLab",
-			args: []string{"gitlab.com/g/p", "--controls", "container"},
+			spec: gitlabSpec,
+			args: []string{"g/p", "--controls", "container"},
 			want: want{error: assert.NoError, analyzer: wantGitLab(def, "gitlab.com", "g/p", "", []string{"container"}, nil)},
 		},
 		{
 			name: "--skip-controls on GitLab",
-			args: []string{"gitlab.com/g/s/p", "--skip-controls", "container"},
+			spec: gitlabSpec,
+			args: []string{"g/s/p", "--skip-controls", "container"},
 			want: want{error: assert.NoError, analyzer: wantGitLab(def, "gitlab.com", "g/s/p", "", nil, []string{"container"})},
 		},
 		{
-			name: "PLUMBER_ANALYZE_PROVIDER on a host that doesn't tell",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "gitlab"},
-			args: []string{"code.corp.io/g/p"},
-			want: want{error: assert.NoError, analyzer: wantGitLab(def, "code.corp.io", "g/p", "", nil, nil)},
+			name: "GitLab group with a dot",
+			spec: gitlabSpec,
+			args: []string{"my.team/p"},
+			want: want{error: assert.NoError, analyzer: wantGitLab(def, "gitlab.com", "my.team/p", "", nil, nil)},
 		},
 		{
-			name: "--provider wins over PLUMBER_ANALYZE_PROVIDER",
-			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "gitlab"},
-			args: []string{"code.corp.io/o/r", "--provider", "GitHub"},
-			want: want{error: assert.NoError, analyzer: wantGitHub(def, "code.corp.io", "o/r", "", nil, nil)},
-		},
-		{
-			name: "the gitlab: section of the file, at a commit",
-			args: []string{"code.corp.io/g/p", "-c", glFile, "--ref", "0123abc"},
+			name: "the gitlab: section of the file, at a commit, on a self-managed host",
+			spec: gitlabSpec,
+			args: []string{"git@code.corp.io:g/p.git", "-c", glFile, "--ref", "0123abc"},
 			want: want{error: assert.NoError, analyzer: wantGitLab(glCfg, "code.corp.io", "g/p", "0123abc", nil, nil)},
 		},
 		{
 			name: "no target: origin at HEAD",
+			spec: githubSpec,
 			dir:  clone,
 			args: []string{},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", head, nil, nil)},
 		},
 		{
 			name: "no target: --ref over HEAD",
+			spec: githubSpec,
 			dir:  clone,
 			args: []string{"--ref", "v2"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v2", nil, nil)},
 		},
 		{
 			name: "no target: PLUMBER_ANALYZE_REF over HEAD",
+			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
 			dir:  clone,
 			args: []string{},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
 		},
 		{
+			name: "no target: origin on the other provider",
+			spec: gitlabSpec,
+			dir:  clone,
+			args: []string{},
+			want: want{error: equalError("github.com is a GitHub host: run plumber analyze github")},
+		},
+		{
 			name: "a check given as a control",
-			args: []string{"github.com/o/r", "--controls", "forbidden_tags"},
+			spec: githubSpec,
+			args: []string{"o/r", "--controls", "forbidden_tags"},
 			want: want{error: equalError("unknown control names: forbidden_tags (valid: container)")},
 		},
 		{
 			name: "GitLab browser url",
+			spec: gitlabSpec,
 			args: []string{"https://gitlab.com/g/p/-/tree/main?ref_type=heads"},
-			want: want{error: equalError(`a GitLab target is <host>/<namespace>/<project> (got "gitlab.com/g/p/-/tree/main")`)},
+			want: want{error: equalError(`a GitLab target is group/project, with any subgroups (got "g/p/-/tree/main" on gitlab.com)`)},
 		},
 		{
 			name: "bad path for GitHub",
-			args: []string{"github.com/o/r/x"},
-			want: want{error: errorContains("a GitHub target is <host>/owner/repo")},
+			spec: githubSpec,
+			args: []string{"o/r/x"},
+			want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, tt.env)
 			t.Chdir(cmp.Or(tt.dir, work))
-			c := newAnalyzeCommand(new(zerolog.Nop()))
+			c := newAnalyzeCommand(new(zerolog.Nop()), tt.spec)
 			c.cmd.SetContext(t.Context())
 			require.NoError(t, c.cmd.ParseFlags(tt.args))
 			tt.want.error(t, c.preRunE(c.cmd, c.cmd.Flags().Args()))
@@ -408,9 +401,8 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 //nolint:paralleltest // it sets the PLUMBER_ANALYZE_ variables, which the whole package shares
 func TestBindScore(t *testing.T) {
 	type want struct {
-		error        assert.ErrorAssertionFunc
-		minScore     *config.MinScore
-		resolveDepth config.ResolveDepth
+		error    assert.ErrorAssertionFunc
+		minScore *config.MinScore
 	}
 	tests := []struct {
 		name string
@@ -421,19 +413,19 @@ func TestBindScore(t *testing.T) {
 		{name: "nothing given", want: want{error: assert.NoError}},
 		{
 			name: "flags",
-			args: []string{"--min-score", "static=A,depth=C", "--resolve-depth", "max"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Static: "A", Depth: "C"}, resolveDepth: config.ResolveDepth{Max: true}},
+			args: []string{"--min-score", "static=A,depth=C"},
+			want: want{error: assert.NoError, minScore: &config.MinScore{Static: "A", Depth: "C"}},
 		},
 		{
 			name: "variables",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "b", "PLUMBER_ANALYZE_RESOLVE_DEPTH": "2"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "B"}, resolveDepth: config.ResolveDepth{Levels: 2}},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "b"},
+			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "B"}},
 		},
 		{
 			name: "a flag wins over a bad variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z", "PLUMBER_ANALYZE_RESOLVE_DEPTH": "deep"},
-			args: []string{"--min-score", "C", "--resolve-depth", "1"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "C"}, resolveDepth: config.ResolveDepth{Levels: 1}},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
+			args: []string{"--min-score", "C"},
+			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "C"}},
 		},
 		{
 			name: "an empty flag leaves the variable",
@@ -446,27 +438,14 @@ func TestBindScore(t *testing.T) {
 			args: []string{"--min-score", "deep=A"},
 			want: want{error: errorContains("--min-score: min_score: ")},
 		},
-		{
-			name: "bad --resolve-depth",
-			args: []string{"--resolve-depth", "-2"},
-			want: want{error: equalError("--resolve-depth: resolve_depth: -2 is negative")},
-		},
-		{
-			name: "bad PLUMBER_ANALYZE_RESOLVE_DEPTH",
-			env:  map[string]string{"PLUMBER_ANALYZE_RESOLVE_DEPTH": "deep"},
-			want: want{error: equalError(`PLUMBER_ANALYZE_RESOLVE_DEPTH: resolve_depth: "deep" is neither a number nor "max"`)},
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, tt.env)
-			c := newAnalyzeCommand(new(zerolog.Nop()))
+			c := newAnalyzeCommand(new(zerolog.Nop()), githubSpec)
 			require.NoError(t, c.cmd.ParseFlags(tt.args))
 			fs := c.cmd.Flags()
 			err := bindScore(c.env, fs, "analyze.min_score", "min-score", "PLUMBER_ANALYZE_MIN_SCORE", config.ParseMinScore)
-			if err == nil {
-				err = bindScore(c.env, fs, "analyze.resolve_depth", "resolve-depth", "PLUMBER_ANALYZE_RESOLVE_DEPTH", config.ParseResolveDepth)
-			}
 			tt.want.error(t, err)
 			if err != nil {
 				return
@@ -474,7 +453,6 @@ func TestBindScore(t *testing.T) {
 			cfg, _, err := c.env.Load(env.LoaderOptions{NoConfig: true})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.minScore, cfg.Analyze.MinScore)
-			assert.Equal(t, tt.want.resolveDepth, cfg.Analyze.ResolveDepth)
 		})
 	}
 }
@@ -496,17 +474,17 @@ func TestResolveTarget(t *testing.T) {
 	}{
 		{
 			name: "target and ref",
-			args: []string{"github.com/o/r"},
+			args: []string{"o/r"},
 			ref:  "main",
 			want: want{error: assert.NoError, target: target{host: "github.com", path: "o/r"}, ref: "main"},
 		},
 		{
 			name: "target, no ref",
-			args: []string{"gitlab.com/g/p"},
+			args: []string{"https://gitlab.com/g/p"},
 			want: want{error: assert.NoError, target: target{host: "gitlab.com", path: "g/p"}},
 		},
-		{name: "bad target", args: []string{"x"}, want: want{error: errorContains("a target is <host>/<path>")}},
-		{name: "no target outside a clone", want: want{error: equalError("no target given, and " + work + " isn't a git clone: give a target, such as github.com/owner/repo")}},
+		{name: "bad target", args: []string{"x"}, want: want{error: equalError(`a target is owner/repo, a URL or a git remote (got "x")`)}},
+		{name: "no target outside a clone", want: want{error: equalError("no target given, and " + work + " isn't a git clone: give a target, such as owner/repo")}},
 		{
 			name: "no target in a clone",
 			dir:  clone,
@@ -522,68 +500,10 @@ func TestResolveTarget(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Chdir(cmp.Or(tt.dir, work))
-			got, ref, err := resolveTarget(tt.args, tt.ref)
+			got, ref, err := resolveTarget(tt.args, tt.ref, "github.com")
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.target, got)
 			assert.Equal(t, tt.want.ref, ref)
-		})
-	}
-}
-
-func TestFactories(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		error    assert.ErrorAssertionFunc
-		analyzer Analyzer
-	}
-	tests := []struct {
-		name     string
-		provider string
-		target   target
-		want     want
-	}{
-		{
-			name:     "github",
-			provider: providerGitHub,
-			target:   target{host: "github.example.com", path: "o/r"},
-			want:     want{error: assert.NoError, analyzer: &github.Analyzer{}},
-		},
-		{
-			name:     "github path too long",
-			provider: providerGitHub,
-			target:   target{host: "github.com", path: "o/r/x"},
-			want:     want{error: errorContains("a GitHub target is")},
-		},
-		{
-			name:     "gitlab",
-			provider: providerGitLab,
-			target:   target{host: "code.corp.io", path: "g/p"},
-			want:     want{error: assert.NoError, analyzer: &gitlab.Analyzer{}},
-		},
-		{
-			name:     "gitlab path too short",
-			provider: providerGitLab,
-			target:   target{host: "gitlab.com", path: "p"},
-			want:     want{error: errorContains("a GitLab target is")},
-		},
-	}
-	covered := map[string]bool{}
-	for _, tt := range tests {
-		covered[tt.provider] = true
-	}
-	for provider := range factories {
-		require.True(t, covered[provider], "no row for %s", provider)
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := factories[tt.provider](&analyzeCommand{log: new(zerolog.Nop()), target: tt.target}, config.Default())
-			tt.want.error(t, err)
-			if tt.want.analyzer == nil {
-				assert.Nil(t, got)
-				return
-			}
-			assert.IsType(t, tt.want.analyzer, got)
 		})
 	}
 }

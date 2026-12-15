@@ -1,106 +1,134 @@
 package analyze
 
 import (
-	"cmp"
-	"slices"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/provider/github"
+	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-func TestDetectProvider(t *testing.T) {
+func TestCheckHost(t *testing.T) {
 	t.Parallel()
 
 	type want struct {
-		provider string
-		err      string
-	}
-	ambiguous := func(host string) string {
-		return "can't tell the provider of " + host + ": pass --provider github or --provider gitlab"
+		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {
-		name     string
-		flag     string
-		source   string
-		host     string
-		sections []string
-		want     want
+		name string
+		spec providerSpec
+		host string
+		want want
 	}{
-		{name: "github.com", host: "github.com", want: want{provider: "github"}},
-		{name: "gitlab.com", host: "gitlab.com", want: want{provider: "gitlab"}},
-		{name: "ghe.com", host: "octocorp.ghe.com", want: want{provider: "github"}},
-		{name: "gitlab in the host", host: "gitlab.example.com", want: want{provider: "gitlab"}},
-		{name: "github in the host", host: "github.corp.io", want: want{provider: "github"}},
-		{name: "github section only", host: "code.corp.io", sections: []string{"github"}, want: want{provider: "github"}},
-		{name: "gitlab section only", host: "code.corp.io", sections: []string{"gitlab"}, want: want{provider: "gitlab"}},
-		{name: "both sections", host: "code.corp.io", sections: []string{"github", "gitlab"}, want: want{err: ambiguous("code.corp.io")}},
-		{name: "no section", host: "code.corp.io", want: want{err: ambiguous("code.corp.io")}},
-		{name: "both names in the host", host: "gitlab.github.corp", want: want{err: ambiguous("gitlab.github.corp")}},
-		{name: "flag in mixed case", flag: "GitLab", host: "code.corp.io", want: want{provider: "gitlab"}},
-		{name: "flag in upper case", flag: "GITHUB", host: "code.corp.io", want: want{provider: "github"}},
-		{name: "flag wins over the sections", flag: "github", host: "code.corp.io", sections: []string{"gitlab"}, want: want{provider: "github"}},
-		{name: "flag contradicts gitlab.com", flag: "github", host: "gitlab.com", want: want{err: "--provider github contradicts gitlab.com"}},
-		{name: "flag contradicts github.com", flag: "gitlab", host: "github.com", want: want{err: "--provider gitlab contradicts github.com"}},
-		{name: "flag contradicts ghe.com", flag: "GitLab", host: "octocorp.ghe.com", want: want{err: "--provider gitlab contradicts octocorp.ghe.com"}},
-		{name: "flag not supported", flag: "bitbucket", host: "code.corp.io", want: want{err: `--provider must be github or gitlab (got "bitbucket")`}},
-		{name: "variable", flag: "gitlab", source: "PLUMBER_ANALYZE_PROVIDER", host: "code.corp.io", want: want{provider: "gitlab"}},
+		{name: "github.com on GitHub", spec: githubSpec, host: "github.com", want: want{error: assert.NoError}},
+		{name: "ghe.com on GitHub", spec: githubSpec, host: "acme.ghe.com", want: want{error: assert.NoError}},
+		{name: "another host on GitHub", spec: githubSpec, host: "code.corp.io", want: want{error: assert.NoError}},
+		{name: "gitlab.com on GitLab", spec: gitlabSpec, host: "gitlab.com", want: want{error: assert.NoError}},
+		{name: "another host on GitLab", spec: gitlabSpec, host: "gitlab.corp.io", want: want{error: assert.NoError}},
 		{
-			name:   "variable not supported",
-			flag:   "bitbucket",
-			source: "PLUMBER_ANALYZE_PROVIDER",
-			host:   "code.corp.io",
-			want:   want{err: `PLUMBER_ANALYZE_PROVIDER must be github or gitlab (got "bitbucket")`},
+			name: "github.com on GitLab",
+			spec: gitlabSpec,
+			host: "github.com",
+			want: want{error: equalError("github.com is a GitHub host: run plumber analyze github")},
 		},
 		{
-			name:   "variable contradicts github.com",
-			flag:   "gitlab",
-			source: "PLUMBER_ANALYZE_PROVIDER",
-			host:   "github.com",
-			want:   want{err: "PLUMBER_ANALYZE_PROVIDER gitlab contradicts github.com"},
+			name: "ghe.com on GitLab",
+			spec: gitlabSpec,
+			host: "acme.ghe.com",
+			want: want{error: equalError("acme.ghe.com is a GitHub host: run plumber analyze github")},
+		},
+		{
+			name: "gitlab.com on GitHub",
+			spec: githubSpec,
+			host: "gitlab.com",
+			want: want{error: equalError("gitlab.com is a GitLab host: run plumber analyze gitlab")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := detectProvider(tt.flag, cmp.Or(tt.source, "--provider"), tt.host, func(key string) bool {
-				return slices.Contains(tt.sections, key)
-			})
-			if tt.want.err != "" {
-				assert.EqualError(t, err, tt.want.err)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.provider, got)
+			tt.want.error(t, checkHost(tt.spec, tt.host))
 		})
 	}
 }
 
-func TestHostProvider(t *testing.T) {
+func TestProviderSpecOwnsHost(t *testing.T) {
 	t.Parallel()
 
 	type want struct {
-		provider string
-		exact    bool
+		owns bool
 	}
 	tests := []struct {
 		name string
+		spec providerSpec
 		host string
 		want want
 	}{
-		{name: "github.com", host: "github.com", want: want{provider: "github", exact: true}},
-		{name: "ghe.com", host: "octocorp.ghe.com", want: want{provider: "github", exact: true}},
-		{name: "gitlab.com", host: "gitlab.com", want: want{provider: "gitlab", exact: true}},
-		{name: "github in the host", host: "github.corp.io", want: want{provider: "github"}},
-		{name: "gitlab in the host", host: "gitlab.example.com", want: want{provider: "gitlab"}},
-		{name: "both names", host: "gitlab.github.corp"},
-		{name: "neither name", host: "code.corp.io"},
+		{name: "GitHub, github.com", spec: githubSpec, host: "github.com", want: want{owns: true}},
+		{name: "GitHub, ghe.com", spec: githubSpec, host: "acme.ghe.com", want: want{owns: true}},
+		{name: "GitHub, gitlab.com", spec: githubSpec, host: "gitlab.com"},
+		{name: "GitLab, gitlab.com", spec: gitlabSpec, host: "gitlab.com", want: want{owns: true}},
+		{name: "GitLab, ghe.com", spec: gitlabSpec, host: "acme.ghe.com"},
+		{name: "GitLab, self-managed", spec: gitlabSpec, host: "gitlab.corp.io"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			provider, exact := hostProvider(tt.host)
-			assert.Equal(t, tt.want, want{provider: provider, exact: exact})
+			assert.Equal(t, tt.want.owns, tt.spec.ownsHost(tt.host))
+		})
+	}
+}
+
+func TestProviderSpecFactory(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error    assert.ErrorAssertionFunc
+		analyzer Analyzer
+	}
+	tests := []struct {
+		name   string
+		spec   providerSpec
+		target target
+		want   want
+	}{
+		{
+			name:   "github",
+			spec:   githubSpec,
+			target: target{host: "github.example.com", path: "o/r"},
+			want:   want{error: assert.NoError, analyzer: &github.Analyzer{}},
+		},
+		{
+			name:   "github path too long",
+			spec:   githubSpec,
+			target: target{host: "github.com", path: "o/r/x"},
+			want:   want{error: errorContains("a GitHub target is")},
+		},
+		{
+			name:   "gitlab",
+			spec:   gitlabSpec,
+			target: target{host: "code.corp.io", path: "g/p"},
+			want:   want{error: assert.NoError, analyzer: &gitlab.Analyzer{}},
+		},
+		{
+			name:   "gitlab path too short",
+			spec:   gitlabSpec,
+			target: target{host: "gitlab.com", path: "p"},
+			want:   want{error: errorContains("a GitLab target is")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := tt.spec.factory(&analyzeCommand{log: new(zerolog.Nop()), target: tt.target}, config.Default())
+			tt.want.error(t, err)
+			if tt.want.analyzer == nil {
+				assert.Nil(t, got)
+				return
+			}
+			assert.IsType(t, tt.want.analyzer, got)
 		})
 	}
 }

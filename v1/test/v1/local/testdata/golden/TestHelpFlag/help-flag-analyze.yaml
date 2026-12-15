@@ -1,59 +1,23 @@
 command: plumber analyze --help
 exit: 0
 stdout: |
-  Analyze reads a repository at a ref through the provider's API and checks its
-  CI/CD configuration: the GitHub Actions workflows of a GitHub repository,
-  the .gitlab-ci.yml of a GitLab project. It writes the findings as JSON.
-
-  The target is <host>/<path>, a URL or a git remote:
-    github.com/owner/repo
-    https://gitlab.example.com/group/subgroup/project
-    git@github.com:owner/repo.git
-  The API is always called over https: an http:// target only names the host.
-  Without a target, analyze reads the origin remote of the git clone in the
-  working directory, at its HEAD commit.
-
-  The provider comes from --provider, else from the host: github.com and
-  *.ghe.com are GitHub, gitlab.com is GitLab, then a host that contains
-  "github" or "gitlab". Else the github: or gitlab: section of .plumber.yaml
-  decides. Else pass --provider.
-
-  The ref is a branch, a tag or a commit SHA. It defaults to the repository's
-  default branch, or to HEAD when there is no target.
-
-  The token comes from GITHUB_TOKEN or GH_TOKEN on every GitHub host, and from
-  GITLAB_TOKEN on every GitLab host.
-
-  Environment variables, below their flag and above .plumber.yaml:
-    PLUMBER_ANALYZE_PROVIDER       --provider
-    PLUMBER_ANALYZE_REF            --ref
-    PLUMBER_ANALYZE_MIN_SCORE      --min-score
-    PLUMBER_ANALYZE_RESOLVE_DEPTH  --resolve-depth
-
-  Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
-  input is wrong or the analysis fails.
-
-  Examples:
-    plumber analyze github.com/owner/repo
-    plumber analyze gitlab.example.com/group/project --ref v1.2.0
-    plumber analyze code.corp.io/group/project --provider gitlab
-    plumber analyze --skip-controls container
+  Analyze checks the CI/CD configuration of a repository. Name its provider:
+  plumber analyze github for a GitHub repository, plumber analyze gitlab for a
+  GitLab project.
 
   Usage:
-    plumber analyze [target] [flags]
+    plumber analyze [flags]
+    plumber analyze [command]
+
+  Available Commands:
+    github      Analyze the GitHub Actions workflows of a GitHub repository
+    gitlab      Analyze the .gitlab-ci.yml of a GitLab project
 
   Flags:
-        --provider string          Provider of the target, github or gitlab (default: from the host)
-        --ref string               Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
-    -c, --config string            Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
-        --no-config[=true|false]   Read no configuration file, only the built-in default
-        --controls strings         Run only the listed controls (comma-separated)
-        --skip-controls strings    Run every control but the listed ones (comma-separated)
-        --min-score string         Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B
-        --resolve-depth string     Levels of includes and actions to resolve: a number, or max (default 0)
-    -o, --output string            Write the JSON report to this file instead of stdout
-    -h, --help[=true|false]        help for analyze
+    -h, --help[=true|false]   help for analyze
 
   Global Flags:
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber analyze [command] --help" for more information about a command.
 stderr: ""

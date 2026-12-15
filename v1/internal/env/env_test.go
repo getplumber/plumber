@@ -150,15 +150,10 @@ func TestLoad(t *testing.T) {
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
 		},
 		{
-			name: "depth from variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_RESOLVE_DEPTH": "max"},
-			want: want{change: func(c *config.Config) { c.Analyze.ResolveDepth = config.ResolveDepth{Max: true} }},
-		},
-		{
 			name: "flag with no config",
 			opts: LoaderOptions{NoConfig: true},
-			args: []string{"--resolve-depth", "2"},
-			want: want{change: func(c *config.Config) { c.Analyze.ResolveDepth = config.ResolveDepth{Levels: 2} }},
+			args: []string{"--min-score", "static=A"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Static: "A"} }},
 		},
 		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `min_score: "Z" is not a letter from A to E`}},
 		{
@@ -206,51 +201,9 @@ func newBound(t *testing.T) (*Env, *pflag.FlagSet) {
 	e := New()
 	flags := pflag.NewFlagSet("analyze", pflag.ContinueOnError)
 	flags.String("min-score", "", "")
-	flags.String("resolve-depth", "", "")
 	e.BindFlag("analyze.min_score", flags.Lookup("min-score"))
-	e.BindFlag("analyze.resolve_depth", flags.Lookup("resolve-depth"))
 	e.BindEnv("analyze.min_score", "PLUMBER_ANALYZE_MIN_SCORE")
-	e.BindEnv("analyze.resolve_depth", "PLUMBER_ANALYZE_RESOLVE_DEPTH")
 	return e, flags
-}
-
-func TestInFile(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	require.NoError(t, os.WriteFile("github.yaml", []byte("version: \"3.0\"\nGitHub:\n  container:\n    enabled: false\n"), 0o600))
-	type want struct {
-		github bool
-		gitlab bool
-	}
-	tests := []struct {
-		name  string
-		opts  LoaderOptions
-		first *LoaderOptions
-		want  want
-	}{
-		{name: "file with only github", opts: LoaderOptions{Config: "github.yaml"}, want: want{github: true}},
-		{name: "no config", opts: LoaderOptions{NoConfig: true}},
-		{name: "a second load forgets the first file", first: &LoaderOptions{Config: "github.yaml"}, opts: LoaderOptions{NoConfig: true}},
-		{name: "not loaded"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("PLUMBER_CONFIG", "")
-			t.Setenv("PLUMBER_ANALYZE_MIN_SCORE", "A")
-			e, _ := newBound(t)
-			if tt.first != nil {
-				_, _, err := e.Load(*tt.first)
-				require.NoError(t, err)
-			}
-			if tt.opts != (LoaderOptions{}) {
-				_, _, err := e.Load(tt.opts)
-				require.NoError(t, err)
-			}
-			assert.Equal(t, tt.want.github, e.InFile("github"))
-			assert.Equal(t, tt.want.gitlab, e.InFile("gitlab"))
-			assert.False(t, e.InFile("analyze"))
-		})
-	}
 }
 
 func TestFind(t *testing.T) {

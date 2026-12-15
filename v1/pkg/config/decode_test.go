@@ -44,13 +44,9 @@ func TestDecoderConfig(t *testing.T) {
 		{name: "empty file", want: want{change: func(*Config) {}}},
 		{
 			name: "analyze options",
-			yaml: "version: \"3.0\"\nanalyze:\n  resolve_depth: max\n  min_score: A\n",
-			want: want{change: func(c *Config) {
-				c.Analyze.ResolveDepth = ResolveDepth{Max: true}
-				c.Analyze.MinScore = &MinScore{Overall: "A"}
-			}},
+			yaml: "version: \"3.0\"\nanalyze:\n  min_score: A\n",
+			want: want{change: func(c *Config) { c.Analyze.MinScore = &MinScore{Overall: "A"} }},
 		},
-		{name: "resolve depth as a number", yaml: "analyze:\n  resolve_depth: 2\n", want: want{change: func(c *Config) { c.Analyze.ResolveDepth = ResolveDepth{Levels: 2} }}},
 		{
 			name: "score letters per stage",
 			yaml: "analyze:\n  min_score:\n    static: A\n    depth: C\n",
@@ -98,7 +94,8 @@ func TestDecoderConfig(t *testing.T) {
 			}},
 		},
 		{name: "null keeps the default", yaml: "github:\n  container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
-		{name: "list for a resolve depth", yaml: "analyze:\n  resolve_depth: [1]\n", want: want{error: "resolve_depth"}},
+		{name: "resolve depth is unknown", yaml: "analyze:\n  resolve_depth: max\n", want: want{error: "resolve_depth"}},
+		{name: "list for a min score", yaml: "analyze:\n  min_score: [A]\n", want: want{error: "min_score"}},
 		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
 		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
 		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
@@ -138,21 +135,21 @@ func TestUnmarshalMapstructure(t *testing.T) {
 		value any
 		want  string
 	}{
-		{name: "passed as JSON", value: "max"},
+		{name: "passed as JSON", value: "a"},
 		{name: "not JSON", value: math.Inf(1), want: "json: unsupported value: +Inf"},
-		{name: "rejected", value: "min", want: `resolve_depth: "min" is neither a number nor "max"`},
+		{name: "rejected", value: "Z", want: `min_score: "Z" is not a letter from A to E`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var got ResolveDepth
+			var got MinScore
 			err := unmarshalMapstructure(tt.value, &got)
 			if tt.want != "" {
 				assert.EqualError(t, err, tt.want)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, ResolveDepth{Max: true}, got)
+			assert.Equal(t, MinScore{Overall: "A"}, got)
 		})
 	}
 }

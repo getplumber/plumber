@@ -24,7 +24,6 @@ type LoaderOptions struct {
 
 type Env struct {
 	v     *viper.Viper
-	file  *viper.Viper
 	flags map[string]*pflag.Flag
 }
 
@@ -40,10 +39,6 @@ func (e *Env) BindFlag(key string, f *pflag.Flag) {
 
 func (e *Env) BindEnv(key, name string) {
 	_ = e.v.BindEnv(key, name) //nolint:errcheck // viper fails only when no key is given
-}
-
-func (e *Env) InFile(key string) bool {
-	return e.file != nil && e.file.InConfig(key)
 }
 
 func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
@@ -77,7 +72,6 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 }
 
 func (e *Env) read(path string) error {
-	e.file = nil
 	if path == "" {
 		return e.v.ReadConfig(strings.NewReader(""))
 	}
@@ -100,7 +94,6 @@ func (e *Env) read(path string) error {
 	if err := e.v.ReadConfig(bytes.NewReader(data)); err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	e.file = file
 	return nil
 }
 

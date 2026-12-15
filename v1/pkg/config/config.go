@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
@@ -24,72 +23,7 @@ type Config struct {
 }
 
 type Analyze struct {
-	ResolveDepth ResolveDepth `json:"resolve_depth,omitzero"`
-	MinScore     *MinScore    `json:"min_score,omitzero"`
-}
-
-func (a Analyze) Validate() error {
-	if a.MinScore != nil && a.MinScore.Depth != "" && a.ResolveDepth.Levels == 0 && !a.ResolveDepth.Max {
-		return errors.New("min_score: a depth gate needs resolve_depth above 0")
-	}
-	return nil
-}
-
-type ResolveDepth struct {
-	Levels int
-	Max    bool
-}
-
-const resolveDepthMax = "max"
-
-func ParseResolveDepth(s string) (ResolveDepth, error) {
-	s = strings.TrimSpace(s)
-	if strings.EqualFold(s, resolveDepthMax) {
-		return ResolveDepth{Max: true}, nil
-	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return ResolveDepth{}, fmt.Errorf("resolve_depth: %q is neither a number nor %q", s, resolveDepthMax)
-	}
-	if n < 0 {
-		return ResolveDepth{}, fmt.Errorf("resolve_depth: %d is negative", n)
-	}
-	return ResolveDepth{Levels: n}, nil
-}
-
-func (d ResolveDepth) MarshalJSON() ([]byte, error) {
-	if d.Max {
-		return json.Marshal(resolveDepthMax)
-	}
-	return json.Marshal(d.Levels)
-}
-
-func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		return nil
-	}
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		parsed, err := ParseResolveDepth(s)
-		if err != nil {
-			return err
-		}
-		*d = parsed
-		return nil
-	}
-	var n int
-	if err := json.Unmarshal(data, &n); err != nil {
-		return fmt.Errorf("resolve_depth: %w", err)
-	}
-	if n < 0 {
-		return fmt.Errorf("resolve_depth: %d is negative", n)
-	}
-	*d = ResolveDepth{Levels: n}
-	return nil
-}
-
-func (d *ResolveDepth) UnmarshalMapstructure(value any) error {
-	return unmarshalMapstructure(value, d)
+	MinScore *MinScore `json:"min_score,omitzero"`
 }
 
 type MinScore struct {
