@@ -19,7 +19,7 @@ stdout: |
     -f, --force[=true|false]   Overwrite the file if it exists
     -h, --help[=true|false]    help for generate
     -o, --output string        Path of the file to write (default ".plumber.yaml")
-        --providers strings    Providers whose section to write: github, gitlab, mise (default [github,gitlab,mise])
+        --providers strings    Providers whose section to write (default [github,gitlab,mise])
 
   Global Flags:
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)

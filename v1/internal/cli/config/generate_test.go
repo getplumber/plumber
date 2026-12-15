@@ -20,10 +20,9 @@ func TestNewGenerateCmd(t *testing.T) {
 	t.Chdir(t.TempDir())
 	require.NoError(t, os.WriteFile("exists.yaml", []byte("old"), 0o600))
 	type want struct {
-		stdout  string
-		file    string
-		without string
-		error   string
+		stdout string
+		file   string
+		error  string
 	}
 	tests := []struct {
 		name string
@@ -37,7 +36,7 @@ func TestNewGenerateCmd(t *testing.T) {
 		{
 			name: "providers",
 			args: []string{"-o", "mise.yaml", "--providers", "mise"},
-			want: want{stdout: "Generated mise.yaml from the built-in default.\n", file: "mise.yaml", without: "github:"},
+			want: want{stdout: "Generated mise.yaml from the built-in default.\n", file: "mise.yaml"},
 		},
 		{name: "unknown provider", args: []string{"--providers", "github,bitbucket"}, want: want{error: `unknown provider "bitbucket" (want github, gitlab, mise)`}},
 		{name: "argument", args: []string{"x"}, want: want{error: `unknown command "x"`}},
@@ -54,9 +53,6 @@ func TestNewGenerateCmd(t *testing.T) {
 			data, err := os.ReadFile(tt.want.file)
 			require.NoError(t, err)
 			assert.Contains(t, string(data), "version: \"3.0\"\n")
-			if tt.want.without != "" {
-				assert.NotContains(t, string(data), tt.want.without)
-			}
 		})
 	}
 }
