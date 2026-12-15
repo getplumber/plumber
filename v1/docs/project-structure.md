@@ -4,7 +4,7 @@ The layout of the rewritten CLI, how it reads its configuration and repositories
 lives, and the order of the rewrite.
 
 The new CLI is written from scratch under `v1/` and imports nothing from the packages at the repository root.
-The old code is a reference, deleted at the switch (step 15). It was not worth moving: one `cmd/` package of
+The old code is a reference, deleted at the switch (step 13). It was not worth moving: one `cmd/` package of
 51,000 lines, flags in package variables, one pipeline model that fits neither provider, policies tested from
 Go, and public packages that were never designed as an API. The suite in `v1/test` runs the built binary, so
 it judges both CLIs.
@@ -28,22 +28,20 @@ v1/
       control/               what both providers share: the enabled toggle, the catalog's types, common issues
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place checks, on both providers, one file per check
-    identity/                finding identity (11)
-    gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (11)
+    identity/                finding identity (10)
+    gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (10)
   internal/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
-    preflight/               checks the token and rights the chosen options need (9)
-    gitrepo/                 go-git: the remote, branch and HEAD of a local clone (9)
+    preflight/               checks the token and rights the chosen options need (8)
+    gitrepo/                 go-git: the remote, branch and HEAD of a local clone (8)
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
-    score/                   the score and its gates (9)
-    output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (13)
+    score/                   the score and its gates (8)
+    output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (12)
     publish/                 score push, platform push, MR comment, badge
-  docs/
-    user/                    the user guides, published on getplumber.io (14)
   test/                      the black-box suite
 ```
 
@@ -83,7 +81,7 @@ Rules for the code:
 
 - A package or an exported name of `pkg/` exists because the platform or the new CLI needs it. Its name
   explains itself, since the code has no comments, and no cobra or viper type appears in a signature.
-- The platform moves once, at step 20. It stores policies under the v0 names, which the released CLI reads, so
+- The platform moves once, at step 16. It stores policies under the v0 names, which the released CLI reads, so
   an earlier move would have to translate them back.
 - Until the switch, `release/v1` has no release. The platform then pins a pre-release tag, `v1.0.0-alpha.N`,
   never a pseudo-version. The workflow that pushes these tags comes with the move.
@@ -115,7 +113,7 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 3. `viper.Unmarshal` decodes them on top of `config.Default()`, with `config.DecoderConfig`. A value of the wrong
    type is an error ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)).
 
-Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 9 binds
+Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 8 binds
 a flag and a `PLUMBER_ANALYZE_*` variable to each `analyze:` key, and Viper lets them win over the file. Checks
 that span several values, such as the syntax of a `required` expression, come with the code that needs them.
 
@@ -174,23 +172,8 @@ Brew may install a newer one: CI is the reference.
 
 ## Documentation
 
-The user documentation moves from [getplumber.io](https://github.com/getplumber/getplumber.io), where it is
-maintained by hand, to this repository:
-
-- Guides in `v1/docs/user/` (step 14), in Markdown with front matter (title, description, sidebar order). GitHub
-  alerts (`> [!NOTE]`) stand for the site's `Aside` component. The import settles how a page separates GitHub
-  from GitLab, which the site turns into tabs.
-- The docs bundle: the command reference and a copy of `config-reference.md`. Its own PR builds it and decides
-  how the command reference is written.
-
-A test fails when a command or a flag has no description. Nothing checks that `config-reference.md` has every
-key, so a review does.
-
-The bundle has no file for the checks and their ISSUE codes. The site keeps its own `issues.ts` and
-`controlIds.ts` until step 19.
-
-From the switch on, each release attaches the bundle as `plumber-docs-<version>.tar.gz`, with the guides and a
-`manifest.json`. The site pins a CLI version and renders its bundle at build time.
+The user documentation gets its own PR at the end of the refactoring (step 17). Until then, the refactoring
+writes no guide, command reference or site data. A test fails when a command or a flag has no description.
 
 ## Reference repositories
 
@@ -228,7 +211,6 @@ Each step is one issue and one PR against `release/v1`, on the
 
 - keeps `make -C v1 test-integration` green, and the e2e target of each provider it touches;
 - applies the decisions of [feature-inventory.md](feature-inventory.md) and explains each golden change in its PR;
-- notes in its PR the guide pages that change, for step 14;
 - reads the old code as it is after the last sync from `main`.
 
 Done:
@@ -236,15 +218,14 @@ Done:
 1. Skeleton: root command, `version`, exit codes.
 2. Tracer: `container.forbidden_tags`, end to end on both providers.
 3. Config model: the types and defaults of `pkg/config`.
-4. Docs bundle: the command and configuration references.
-5. `completion`, the catalog and the built-in capability list in `pkg/config`. The `catalog` and `capabilities`
+4. `completion`, the catalog and the built-in capability list in `pkg/config`. The `catalog` and `capabilities`
    commands are not rewritten.
-6. `explain`: reads the catalog. `-a` and its flags come with step 13, which writes the report and the run cache
+5. `explain`: reads the catalog. `-a` and its flags come with step 12, which writes the report and the run cache
    they read.
 
 To do:
 
-7. `config`, in five issues:
+6. `config`, in five issues:
    - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
      or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
    - monorepo#969: `view`, with `resolve` merged into it, and `diff`. `view` prints the built-in capabilities, as
@@ -252,13 +233,13 @@ To do:
    - monorepo#970: `generate` and `slim`.
    - monorepo#971: `migrate`.
    - monorepo#972: `init`.
-8. `score-compare`: not rewritten. Its rows go at the switch.
-9. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
+7. `score-compare`: not rewritten. Its rows go at the switch.
+8. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
    `--resolve-depth`, `--sanity`, the score gates, preflight, and the usage errors raised before any request. The
    design is [analyze-flow.md](analyze-flow.md).
-10. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
-    change between two runs. The OCSF one did in monorepo#688.
-11. GitLab provider, on top of step 2:
+9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
+   change between two runs. The OCSF one did in monorepo#688.
+10. GitLab provider, on top of step 2:
     - static: `pkg/gitlab`, the typed model with `include:local`, CI/CD variables and the custom CI file path of
       the project settings, then the policies, one control per PR. The model already expands what one file
       settles ([ADR 0007](adr/0007-resolve-what-one-gitlab-file-settles.md)).
@@ -267,15 +248,12 @@ To do:
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
     findings the platform reads.
-12. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
+11. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
     environments, workflow states and default token permissions in sanity.
-13. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
+12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
-14. Guides import: the 8 pages of the site copied to `v1/docs/user/`, brought up to date and added to the bundle.
-    The site keeps its copy until step 16.
-15. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`, and
-    releases attach the docs bundle.
+13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
       `default-config-diff.md`.
     - The Action and the component default to `--resolve-depth=max` and `--sanity`, so their users keep what
@@ -283,22 +261,18 @@ To do:
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From
       then on, `main` takes `release/v1`.
-16. Site switch, in getplumber.io: the site renders the bundle of a pinned release, deletes the moved pages and
-    redirects their URLs.
-17. Build tools: `v1/mise.toml` pins Go, golangci-lint, opa and regal with [mise](https://mise.jdx.dev/), at the
+14. Build tools: `v1/mise.toml` pins Go, golangci-lint, opa and regal with [mise](https://mise.jdx.dev/), at the
     versions `v1.yml` uses, and replaces the brew installs. The step decides whether `v1.yml` uses
     `jdx/mise-action` or a check that both pin the same versions.
-18. Checks of [zizmor](https://github.com/zizmorcore/zizmor) and
+15. Checks of [zizmor](https://github.com/zizmorcore/zizmor) and
     [poutine](https://github.com/boostsecurityio/poutine): first an inventory in `v1/docs/` that maps each of their
     rules to an existing check, a new one, or the reason to leave it out. Then the missing checks, one family per
     PR, with Plumber's own ISSUE codes.
-19. Docs data for the site: adapt step 4 to [plumber#595](https://github.com/getplumber/plumber/issues/595), where
-    the CLI generates the facts and the site owns the layout. The step first settles where the guides live, whether
-    the release commits the data to the site or the site downloads it, and how the checks and ISSUE codes of
-    `pkg/config` reach the site, since no command prints them all.
-20. Platform: `platform/backend` moves to the `pkg/` packages, and its stored policies to the v1 names
+16. Platform: `platform/backend` moves to the `pkg/` packages, and its stored policies to the v1 names
     ([monorepo#939](https://github.com/getplumber/monorepo/issues/939)).
+17. Documentation, in one PR: the user guides, the command and configuration references, and what the site
+    needs to render them. It settles how they are written and published.
 
-Steps 11 and 12 can run in either order, and 13 can start when one of them is done. Every PR of steps 11 to 13 runs
-the corpus of its provider and lists each new expected difference. Step 17 can run at any time, step 18 needs both
-providers and the switch, step 19 the finished docs, and step 20 comes last.
+Steps 10 and 11 can run in either order, and 12 can start when one of them is done. Every PR of steps 10 to 12 runs
+the corpus of its provider and lists each new expected difference. Step 14 can run at any time, step 15 needs both
+providers and the switch, step 16 comes after the switch, and step 17 comes last.

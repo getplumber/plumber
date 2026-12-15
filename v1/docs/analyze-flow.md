@@ -1,6 +1,6 @@
 # The `analyze` flow
 
-The design of the rewritten `plumber analyze`, for steps 9 to 13 of the
+The design of the rewritten `plumber analyze`, for steps 8 to 12 of the
 [rewrite order](project-structure.md#rewrite-order). Built so far: reading the CI files of a remote repository,
 parsing them and running the controls.
 

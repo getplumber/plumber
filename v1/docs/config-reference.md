@@ -1,8 +1,7 @@
 # Configuration reference
 
 The keys of `.plumber.yaml`, as the Go types of `pkg/config` read them. Change this page in the PR that
-adds, removes or changes a key. The docs bundle ships it as it is
-([project-structure.md](project-structure.md#documentation)).
+adds, removes or changes a key.
 
 Every key is snake_case. Keys are read case-insensitively, so `GitHub` reads as `github`. An unknown key is an
 error that gives the right spelling, suggests the closest key or lists the valid ones. A file is read on top of
