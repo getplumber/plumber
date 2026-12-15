@@ -30,7 +30,7 @@ Planned:
 | Change | Step |
 |---|---|
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | 7 |
-| The `mise` section and each of its checks must say `enabled`; v0 reads a missing one as on | 7 |
+| The `mise` section and each of its checks must say `enabled`; a v0 file without `extends` reads a missing one as on | 7 |
 | `--resolve-depth` and `--sanity` read imports and settings; a check whose stage is off says "not run" | 9, 11, 12 |
 | A missing token or right fails at the start, with exit 2; v0 goes on and reports the settings as unknown | 9 |
 | The ref can be a branch, a tag or a commit, and a local run needs no `git` binary | 9 |
@@ -54,7 +54,7 @@ Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`,
 | `config generate --overlay` | remove | Every file is an overlay in v1, so a file with only `version: "3.0"` is already the starter. |
 | `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
-| `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. |
+| `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
 | `-v`, `--verbose` (global) | replace with `PLUMBER_LOG_LEVEL` | `-v` stays unused. |
@@ -106,20 +106,24 @@ The JSON report changes:
 ### Key names in v1
 
 Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-control-per-topic.md)), and
-`config migrate` will rewrite a v0 file.
+`config migrate` rewrites a v0 file.
 
 | v0 | v1 |
 |---|---|
 | `version`, `extends` | `version: "3.0"`, no `extends` |
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
-| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check; v0 reads a missing one as on, so `config migrate` writes `enabled: true` |
+| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none. The section gets `enabled: true` in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others get `enabled: false` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
 
 Every check keeps the `enabled` field of its v0 control, and every control has one of its own, on by
 default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`,
 `includePlumberDefaults` → `include_plumber_defaults`), with one rename the tracer made:
-`containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`.
+`containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`. A file without `extends` gets
+`include_plumber_defaults: false` on its allowlists, because v0 used that file's list alone. The lists and
+the `trust_*` switches it leaves out are written empty and off, which is how v0 read them there.
+
+A file at `version: "3.0"` that still has v0 keys, or with an empty `version`, is migrated like any v0 file.
 
 Controls (G: GitLab, H: GitHub):
 
@@ -191,9 +195,10 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `config generate --overlay` | none: a file with only `version: "3.0"` is the starter |
 | `config slim` | `config migrate` for a v0 file, `config diff` for what a file changes |
 | `config migrate --input` | `-c/--config` |
+| `config migrate --in-place` | `-o <file> -f` |
 | `config validate --fail-warnings` | none: loading has only errors |
 | `extends: plumber:default` | none: every file overlays the built-in default |
-| a file without `extends`, read as the whole configuration | none: `config migrate` rewrites it as an overlay |
+| a file without `extends`, read as the whole configuration | none: `config migrate` keeps every key, and the file overlays the default |
 | `auth.requireAuth` | none: it never did anything |
 | top-level `controls` and `engine` | `config migrate` |
 | v0.2.x blocks in the JSON | the `findings` array |

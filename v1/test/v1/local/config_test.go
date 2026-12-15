@@ -11,6 +11,8 @@ func TestConfig(t *testing.T) {
 		warning = "warning.plumber.yaml"
 		legacy  = "legacy.plumber.yaml"
 		invalid = "invalid.plumber.yaml"
+		v0      = "v0.plumber.yaml"
+		v0Top   = "v0-top.plumber.yaml"
 	)
 	tests := []cliCase{
 		{name: "config", args: []string{"config"}},
@@ -37,6 +39,47 @@ func TestConfig(t *testing.T) {
 			outputFiles: []string{"mise.yaml"},
 		},
 		{name: "config-generate-providers-unknown", args: []string{"config", "generate", "--providers", "bitbucket"}},
+
+		{
+			name:   "config-migrate",
+			args:   []string{"config", "migrate", "-c", v0},
+			inputs: []string{v0},
+		},
+		{
+			name:   "config-migrate-top-level",
+			args:   []string{"config", "migrate", "-c", v0Top},
+			inputs: []string{v0Top},
+		},
+		{
+			name:        "config-migrate-output",
+			args:        []string{"config", "migrate", "-c", v0, "--output", "migrated.yaml"},
+			inputs:      []string{v0},
+			outputFiles: []string{"migrated.yaml"},
+		},
+		{
+			name:   "config-migrate-exists",
+			args:   []string{"config", "migrate", "-c", v0, "-o", "migrated.yaml"},
+			inputs: []string{v0},
+			setup:  [][]string{{"config", "generate", "-o", "migrated.yaml"}},
+		},
+		{
+			name:        "config-migrate-force",
+			args:        []string{"config", "migrate", "-c", v0, "-o", "migrated.yaml", "--force"},
+			inputs:      []string{v0},
+			setup:       [][]string{{"config", "generate", "-o", "migrated.yaml"}},
+			outputFiles: []string{"migrated.yaml"},
+		},
+		{
+			name:   "config-migrate-up-to-date",
+			args:   []string{"config", "migrate", "-c", overlay},
+			inputs: []string{overlay},
+		},
+		{
+			name:   "config-migrate-unknown",
+			args:   []string{"config", "migrate", "-c", legacy},
+			inputs: []string{legacy},
+		},
+		{name: "config-migrate-missing", args: []string{"config", "migrate", "-c", "missing.yaml"}},
 
 		{name: "config-validate-ok", args: []string{"config", "validate", "-c", overlay}, inputs: []string{overlay}},
 		{

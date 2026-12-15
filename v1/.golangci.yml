@@ -258,6 +258,11 @@ linters:
       - path: pkg/config/(github|gitlab|mise)/
         linters:
           - goconst
+      # The v0 to v1 table of config migrate is data too: its rows copy the
+      # table of docs/feature-inventory.md, control names repeated.
+      - path: pkg/config/migrate_controls\.go
+        linters:
+          - goconst
 
       # The comment ratchet: files that had comments before the ban and still
       # do. Only remove entries. The list is empty, so every file is checked.

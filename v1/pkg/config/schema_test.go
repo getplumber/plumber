@@ -26,7 +26,7 @@ func TestSchemaOf(t *testing.T) {
 		hidden  string
 	}
 	_ = root{}.hidden
-	leafSection := &schema{keys: map[string]*schema{"enabled": nil}}
+	leafSection := &schema{keys: map[string]*schema{"enabled": nil}, order: []string{"enabled"}}
 	type want struct {
 		schema *schema
 	}
@@ -43,16 +43,35 @@ func TestSchemaOf(t *testing.T) {
 			want: want{schema: &schema{keys: map[string]*schema{
 				"enabled": nil,
 				"score":   nil,
-				"items":   {keys: map[string]*schema{"name": nil}},
+				"items":   {keys: map[string]*schema{"name": nil}, order: []string{"name"}},
 				"section": leafSection,
 				"Plain":   nil,
-			}}},
+			}, order: []string{"enabled", "score", "items", "section", "Plain"}}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.schema, schemaOf(tt.typ))
+		})
+	}
+}
+
+func TestConfigSchemaOrder(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		prefix []string
+	}
+	tests := []struct {
+		name string
+		want want
+	}{
+		{name: "top level", want: want{prefix: []string{"version", "analyze", "github", "gitlab", "mise", "capabilities"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.prefix, configSchema().order[:len(tt.want.prefix)])
 		})
 	}
 }

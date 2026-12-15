@@ -1,0 +1,7 @@
+version: "1.0"
+controls:
+  containerImageMustNotUseForbiddenTags:
+    enabled: true
+    tags: [latest]
+engine:
+  type: rego

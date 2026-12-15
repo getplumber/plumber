@@ -13,7 +13,8 @@ import (
 )
 
 type schema struct {
-	keys map[string]*schema
+	keys  map[string]*schema
+	order []string
 }
 
 var configSchema = sync.OnceValue(func() *schema {
@@ -32,6 +33,7 @@ func schemaOf(t reflect.Type) *schema {
 	s := &schema{keys: map[string]*schema{}}
 	for key, f := range jsonkey.Fields(t) {
 		s.keys[key] = schemaOf(f.Type)
+		s.order = append(s.order, key)
 	}
 	return s
 }

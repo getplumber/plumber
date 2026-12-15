@@ -1,0 +1,23 @@
+command: plumber config migrate --help
+exit: 0
+stdout: |
+  Migrate rewrites a v0 configuration file with the v1 key names. It keeps every
+  key and drops the comments. A key with no v1 name stops it: delete the key,
+  then run it again. It prints the result to stdout unless --output names a file.
+
+  Examples:
+    plumber config migrate
+    plumber config migrate -c old.yaml -o .plumber.yaml --force
+
+  Usage:
+    plumber config migrate [flags]
+
+  Flags:
+    -c, --config string        Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+    -f, --force[=true|false]   Overwrite the file if it exists
+    -h, --help[=true|false]    help for migrate
+    -o, --output string        Path of the file to write (default: stdout)
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+stderr: ""

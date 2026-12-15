@@ -34,7 +34,7 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 	if opts.NoConfig {
 		return config.Default(), "", nil
 	}
-	path, err := e.find(opts.Config)
+	path, err := e.Find(opts.Config)
 	if err != nil {
 		return nil, "", err
 	}
@@ -61,7 +61,7 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 	return cfg, path, nil
 }
 
-func (e *Env) find(flag string) (string, error) {
+func (e *Env) Find(flag string) (string, error) {
 	if path := cmp.Or(flag, e.v.GetString(configKey)); path != "" {
 		return path, nil
 	}

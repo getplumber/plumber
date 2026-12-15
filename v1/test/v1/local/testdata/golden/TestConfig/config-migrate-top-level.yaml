@@ -1,0 +1,11 @@
+command: plumber config migrate -c v0-top.plumber.yaml
+exit: 0
+stdout: |
+  version: "3.0"
+  gitlab:
+    container:
+      forbidden_tags:
+        enabled: true
+        tags:
+          - latest
+stderr: "Migrated v0-top.plumber.yaml to stdout.\n"
