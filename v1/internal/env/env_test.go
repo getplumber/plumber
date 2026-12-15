@@ -142,3 +142,39 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestFind(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	require.NoError(t, os.Mkdir("sub", 0o700))
+	type want struct {
+		path string
+	}
+	tests := []struct {
+		name        string
+		flag        string
+		envPath     string
+		cwd         string
+		defaultFile bool
+		want        want
+	}{
+		{name: "flag", flag: "a.yaml", envPath: "b.yaml", want: want{path: "a.yaml"}},
+		{name: "PLUMBER_CONFIG", envPath: "b.yaml", want: want{path: "b.yaml"}},
+		{name: "default file in the working directory", defaultFile: true, want: want{path: filepath.Join(dir, config.DefaultFile)}},
+		{name: "default file in a parent", defaultFile: true, cwd: "sub", want: want{path: filepath.Join(dir, config.DefaultFile)}},
+		{name: "no file", want: want{path: ""}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.NoError(t, os.RemoveAll(filepath.Join(dir, config.DefaultFile)))
+			if tt.defaultFile {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, config.DefaultFile), nil, 0o600))
+			}
+			t.Chdir(filepath.Join(dir, tt.cwd))
+			t.Setenv("PLUMBER_CONFIG", tt.envPath)
+			got, err := New().Find(tt.flag)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.path, got)
+		})
+	}
+}

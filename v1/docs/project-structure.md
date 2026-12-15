@@ -94,7 +94,7 @@ The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no 
 none, and Go checks the allowed values. [config-reference.md](config-reference.md) describes every key.
 
 - Keys are snake_case and `version` is `3.0`. A check sits at `<provider>.<control>.<check>`
-  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` will rewrite a v0 file, with the names of
+  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file, with the names of
   [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file. `config generate` will
   build its file from it. [ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md) says what it leaves out.
@@ -230,7 +230,7 @@ To do:
      or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
    - monorepo#969: `diff`. `view` and `resolve` are not rewritten.
    - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
-   - monorepo#971: `migrate`.
+   - monorepo#971: `migrate`. It keeps every key and refuses a key with no v1 name.
    - monorepo#972: `init`.
 7. `score-compare`: not rewritten. Its rows go at the switch.
 8. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),

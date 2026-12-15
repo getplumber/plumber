@@ -1,0 +1,28 @@
+command: plumber config migrate -c v0.plumber.yaml -o migrated.yaml --force
+exit: 0
+stdout: ""
+stderr: |
+  Migrated v0.plumber.yaml to migrated.yaml.
+  Comments are not kept.
+files:
+  migrated.yaml: |
+    version: "3.0"
+    github:
+      actions:
+        authorized_sources:
+          enabled: true
+          trust_same_org_actions: false
+          trusted_github_actions:
+            - my-org/*
+          include_plumber_defaults: false
+    gitlab:
+      container:
+        forbidden_tags:
+          enabled: true
+          tags:
+            - latest
+            - dev
+    mise:
+      lockfile:
+        enabled: true
+        require_checksums: false

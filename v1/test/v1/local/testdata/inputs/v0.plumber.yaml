@@ -1,0 +1,20 @@
+# Plumber v0 configuration.
+version: "2.0"
+extends: plumber:default
+github:
+  controls:
+    # Allowlist
+    githubActionMustComeFromAuthorizedSources:
+      enabled: true
+      trustSameOrgActions: false
+      includePlumberDefaults: false
+      trustedGithubActions:
+        - my-org/*
+gitlab:
+  controls:
+    containerImageMustNotUseForbiddenTags:
+      enabled: true
+      tags: [latest, dev]
+mise:
+  lockfile:
+    requireChecksums: false

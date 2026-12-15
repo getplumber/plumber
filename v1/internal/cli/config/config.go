@@ -1,7 +1,7 @@
 package config
 
 import (
-	"fmt"
+	"errors"
 
 	"github.com/spf13/cobra"
 
@@ -20,9 +20,11 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 			return cmd.Help()
 		},
 	}
-	configCmd.AddCommand(newDiffCmd(), newGenerateCmd(), newValidateCmd())
+	configCmd.AddCommand(newDiffCmd(), newGenerateCmd(), newMigrateCmd(), newValidateCmd())
 	return configCmd
 }
+
+var errNoConfig = errors.New("no " + plumberconfig.DefaultFile + " in the working directory or its parents: name a file with -c")
 
 func load(e *env.Env, opts env.LoaderOptions) (*plumberconfig.Config, string, error) {
 	cfg, path, err := e.Load(opts)
@@ -30,7 +32,7 @@ func load(e *env.Env, opts env.LoaderOptions) (*plumberconfig.Config, string, er
 		return nil, "", err
 	}
 	if path == "" {
-		return nil, "", fmt.Errorf("no %s in the working directory or its parents: name a file with -c", plumberconfig.DefaultFile)
+		return nil, "", errNoConfig
 	}
 	return cfg, path, nil
 }

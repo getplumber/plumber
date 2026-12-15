@@ -27,6 +27,7 @@ func TestNewCmd(t *testing.T) {
 		{name: "no subcommand prints the help", args: nil, want: want{stdout: "validate"}},
 		{name: "validate reads the named file", args: []string{"validate", "-c", "missing.yaml"}, want: want{error: "missing.yaml"}},
 		{name: "diff reads the named file", args: []string{"diff", "-c", "missing.yaml"}, want: want{error: "missing.yaml"}},
+		{name: "migrate reads the named file", args: []string{"migrate", "-c", "missing.yaml"}, want: want{error: "read missing.yaml"}},
 		{name: "generate writes the named file", args: []string{"generate", "-o", filepath.Join("missing", "x.yaml")}, want: want{error: "write the configuration"}},
 	}
 	for _, tt := range tests {

@@ -1,0 +1,26 @@
+command: plumber config migrate -c v0.plumber.yaml
+exit: 0
+stdout: |
+  version: "3.0"
+  github:
+    actions:
+      authorized_sources:
+        enabled: true
+        trust_same_org_actions: false
+        trusted_github_actions:
+          - my-org/*
+        include_plumber_defaults: false
+  gitlab:
+    container:
+      forbidden_tags:
+        enabled: true
+        tags:
+          - latest
+          - dev
+  mise:
+    lockfile:
+      enabled: true
+      require_checksums: false
+stderr: |
+  Migrated v0.plumber.yaml to stdout.
+  Comments are not kept.

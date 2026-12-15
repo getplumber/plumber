@@ -1,0 +1,4 @@
+command: plumber config migrate -c legacy.plumber.yaml
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: migrate legacy.plumber.yaml: these keys have no v1 name: github.controls.releaseWorkflowsMustNotRestoreUntrustedCache: delete them, then run \"plumber config migrate\" again\n"
