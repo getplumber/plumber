@@ -15,6 +15,23 @@ func TestConfig(t *testing.T) {
 	tests := []cliCase{
 		{name: "config", args: []string{"config"}},
 
+		{name: "config-generate", args: []string{"config", "generate"}, outputFiles: []string{".plumber.yaml"}},
+		{
+			name:  "config-generate-exists",
+			args:  []string{"config", "generate"},
+			setup: [][]string{{"config", "generate"}},
+		},
+		{
+			name:  "config-generate-force",
+			args:  []string{"config", "generate", "--force", "--output", "custom.yaml"},
+			setup: [][]string{{"config", "generate", "-o", "custom.yaml"}},
+		},
+		{
+			name:  "config-generate-force-short",
+			args:  []string{"config", "generate", "-f"},
+			setup: [][]string{{"config", "generate"}},
+		},
+
 		{name: "config-validate-ok", args: []string{"config", "validate", "-c", overlay}, inputs: []string{overlay}},
 		{
 			name:   "config-validate-warning",

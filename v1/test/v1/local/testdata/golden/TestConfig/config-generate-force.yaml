@@ -1,0 +1,5 @@
+command: plumber config generate --force --output custom.yaml
+exit: 0
+stdout: |
+  Generated custom.yaml from the built-in default.
+stderr: ""

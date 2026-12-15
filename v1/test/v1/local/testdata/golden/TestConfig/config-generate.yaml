@@ -1,0 +1,623 @@
+command: plumber config generate
+exit: 0
+stdout: |
+  Generated .plumber.yaml from the built-in default.
+stderr: ""
+files:
+  .plumber.yaml: |
+    version: "3.0"
+    analyze:
+      resolve_depth: 0
+      sanity: false
+      min_score: null
+      min_points: null
+      fail_warnings: false
+      controls: []
+      skip_controls: []
+      score_profile: v4
+    github:
+      container:
+        enabled: true
+        forbidden_tags:
+          enabled: true
+          tags:
+            - latest
+            - dev
+            - development
+            - staging
+            - main
+            - master
+          must_be_pinned_by_digest: true
+          exempt_images: []
+      protection:
+        enabled: true
+        branches:
+          enabled: true
+          name_patterns:
+            - main
+            - master
+            - release/*
+            - production
+            - dev
+          default_must_be_protected: true
+          allow_force_push: false
+          code_owner_approval_required: false
+        tags:
+          enabled: true
+          name_patterns: []
+          require_creation_restricted: true
+      pipeline:
+        enabled: true
+        colliding_refs:
+          enabled: true
+        debug_trace:
+          enabled: true
+          forbidden_variables:
+            - ACTIONS_STEP_DEBUG
+            - ACTIONS_RUNNER_DEBUG
+        unverified_scripts:
+          enabled: true
+          trusted_urls: []
+        docker_in_docker:
+          enabled: true
+          detect_insecure_daemon: true
+        weakened_security_jobs:
+          enabled: true
+          security_job_patterns:
+            - '*codeql*'
+            - '*dependency-review*'
+            - '*trufflehog*'
+            - '*gitleaks*'
+            - '*osv-scanner*'
+            - '*semgrep*'
+            - '*trivy*'
+            - '*snyk*'
+            - '*-sast'
+            - '*-sast-*'
+            - '*-scan'
+            - '*scan*'
+            - '*-security'
+            - '*-security-*'
+            - '*-audit'
+            - '*-audit-*'
+            - '*secret*detect*'
+            - '*detect*secret*'
+          allow_failure_must_be_false:
+            enabled: true
+          rules_must_not_be_redefined:
+            enabled: true
+          when_must_not_be_manual:
+            enabled: true
+        authorized_runners:
+          enabled: false
+          applies_to:
+            capabilities: []
+            all_jobs: false
+          authorized_runners: []
+          forbidden_labels: []
+          forbid_github_or_gitlab_hosted_runners: false
+      actions:
+        enabled: true
+        pinned_by_sha:
+          enabled: true
+          trusted_owners:
+            - actions
+            - github
+            - dependabot
+        authorized_sources:
+          enabled: true
+          trust_github_official_actions: true
+          trust_same_org_actions: true
+          minimum_stars: 20000
+          trusted_github_actions:
+            - aws-actions/*
+            - google-github-actions/*
+            - googleapis/*
+            - Azure/*
+            - cloudflare/*
+            - hashicorp/*
+            - pulumi/*
+            - digitalocean/*
+            - ibm/*
+            - oracle-actions/*
+            - canonical/*
+            - fastly/*
+            - docker/*
+            - gradle/*
+            - goreleaser/*
+            - bazel-contrib/*
+            - jfrog/*
+            - jfrog-fastci/*
+            - dagger/*
+            - buildkite/*
+            - CircleCI-Public/*
+            - earthly/*
+            - pypa/*
+            - ruby/*
+            - denoland/*
+            - oven-sh/*
+            - astral-sh/*
+            - golangci/*
+            - dart-lang/*
+            - erlef/*
+            - haskell-actions/*
+            - julia-actions/*
+            - ocaml/*
+            - conda-incubator/*
+            - r-lib/*
+            - sbt/*
+            - VirtusLab/*
+            - gleam-lang/*
+            - getplumber/*
+            - step-security/*
+            - ossf/*
+            - sigstore/*
+            - slsa-framework/*
+            - aquasecurity/*
+            - anchore/*
+            - snyk/*
+            - SonarSource/*
+            - trufflesecurity/*
+            - gitleaks/*
+            - chainguard-dev/*
+            - GitGuardian/*
+            - bridgecrewio/*
+            - zaproxy/*
+            - Checkmarx/*
+            - veracode/*
+            - tenable/*
+            - semgrep/*
+            - in-toto/*
+            - sonatype/*
+            - sonatype-nexus-community/*
+            - checkmarx-ts/*
+            - Qualys/*
+            - orcasecurity/*
+            - oxsecurity/*
+            - codecov/*
+            - getsentry/*
+            - DataDog/*
+            - cypress-io/*
+            - CodSpeedHQ/*
+            - codspeedhq/*
+            - JetBrains/*
+            - microsoft/*
+            - atlassian/*
+            - Shopify/*
+            - netlify/*
+            - planetscale/*
+            - supabase/*
+            - expo/*
+            - grafana/*
+            - honeycombio/*
+            - newrelic/*
+            - saucelabs/*
+            - mongodb/*
+            - adobe/*
+            - facebook/*
+            - helm/*
+            - kubernetes-sigs/*
+            - opentofu/*
+            - ansible/*
+            - ansible-community/*
+            - pnpm/*
+            - anthropics/*
+            - openai/*
+            - slackapi/*
+            - google/*
+            - golang/*
+            - dependabot/*
+            - rubygems/*
+            - apple-actions/*
+            - redhat-actions/*
+            - graalvm/*
+            - arduino/*
+            - msys2/*
+            - android-actions/*
+            - changesets/*
+            - tauri-apps/*
+            - biomejs/*
+            - bufbuild/*
+            - reviewdog/*
+            - hadolint/*
+            - gittools/*
+            - fsfe/*
+            - cachix/*
+            - nix-community/*
+            - DeterminateSystems/*
+            - 1Password/*
+            - tailscale/*
+            - octokit/*
+            - NuGet/*
+            - depot/*
+            - chromaui/*
+            - signpath/*
+            - rust-lang/*
+            - apache/*
+            - Homebrew/*
+            - PyO3/*
+            - EmbarkStudios/*
+            - bytecodealliance/*
+            - emscripten-core/*
+            - devcontainers/*
+            - renovatebot/*
+            - prefix-dev/*
+            - scientific-python/*
+            - browserstack/*
+            - digicert/*
+            - zizmorcore/*
+            - go-task/*
+            - namespacelabs/*
+            - voidzero-dev/*
+            - crowdin/*
+            - linear/*
+            - qltysh/*
+            - flatpak/*
+            - peter-evans/*
+          include_plumber_defaults: true
+        archived:
+          enabled: true
+        missing_refs:
+          enabled: true
+        known_cves:
+          enabled: true
+        mutable_remote_code:
+          enabled: true
+      secrets:
+        enabled: true
+        persisted_credentials:
+          enabled: true
+        inherited_secrets:
+          enabled: true
+        exported_context:
+          enabled: true
+      workflow:
+        enabled: true
+        script_injection:
+          enabled: true
+        env_injection:
+          enabled: true
+        dangerous_triggers:
+          enabled: true
+        untrusted_checkout:
+          enabled: true
+        untrusted_cache_writes:
+          enabled: true
+          exempt_workflows: []
+          exempt_jobs: []
+        missing_permissions:
+          enabled: true
+        write_all_permissions:
+          enabled: true
+        required_actions:
+          enabled: false
+          required: ""
+          required_groups: []
+        invalid_workflows:
+          enabled: true
+    gitlab:
+      container:
+        enabled: true
+        forbidden_tags:
+          enabled: true
+          tags:
+            - latest
+            - dev
+            - development
+            - staging
+            - main
+            - master
+          must_be_pinned_by_digest: true
+          exempt_images: []
+        authorized_sources:
+          enabled: true
+          trusted_urls:
+            - docker.io/library/*
+            - docker.io/docker:*
+            - docker.io/getplumber/plumber:*
+            - docker.io/getplumber/plumber@sha256:*
+            - getplumber/plumber:*
+            - $CI_REGISTRY_IMAGE:*
+            - $CI_REGISTRY_IMAGE/*
+            - $CI_REGISTRY/*
+            - ${CI_REGISTRY}/*
+            - ${CI_REGISTRY_IMAGE}:*
+            - ${CI_REGISTRY_IMAGE}/*
+            - ${CI_DEPENDENCY_PROXY_DIRECT_GROUP_IMAGE_PREFIX}/*
+            - registry.gitlab.com/security-products/*
+            - registry.gitlab.com/gitlab-org/*
+            - registry.gitlab.com/pipeline-components/*
+            - docker.io/node:*
+            - docker.io/python:*
+            - docker.io/golang:*
+            - docker.io/rust:*
+            - docker.io/alpine:*
+            - docker.io/ubuntu:*
+            - docker.io/debian:*
+            - docker.io/curlimages/*
+            - docker.io/alpine/*
+            - docker.io/golangci/*
+            - docker.io/koalaman/*
+            - docker.io/hadolint/*
+            - docker.io/semgrep/*
+            - docker.io/sonarsource/*
+            - docker.io/aquasec/*
+            - docker.io/cypress/*
+            - docker.io/gittools/*
+            - docker.io/renovate/*
+            - docker.io/gitlab/*
+            - docker.io/lycheeverse/*
+            - docker.io/hugomods/*
+            - docker.io/fsfe/*
+            - docker.io/hashicorp/*
+            - docker.io/cimg/*
+            - docker.io/circleci/*
+            - docker.io/amazon/*
+            - docker.io/google/*
+            - docker.io/nvidia/*
+            - docker.io/bitnami/*
+            - docker.io/intel/*
+            - docker.io/rocm/*
+            - docker.io/redhat/*
+            - docker.io/opensuse/*
+            - docker.io/gentoo/*
+            - docker.io/nixos/*
+            - docker.io/rustlang/*
+            - docker.io/amd64/*
+            - docker.io/arm32v6/*
+            - docker.io/arm32v7/*
+            - docker.io/arm64v8/*
+            - docker.io/i386/*
+            - docker.io/ppc64le/*
+            - docker.io/riscv64/*
+            - docker.io/s390x/*
+            - docker.io/continuumio/*
+            - docker.io/oven/*
+            - docker.io/snapcore/*
+            - docker.io/bufbuild/*
+            - docker.io/getsentry/*
+            - docker.io/zricethezav/*
+            - docker.io/pandoc/*
+            - docker.io/bats/*
+            - docker.io/davidanson/*
+            - docker.io/jdkato/*
+            - mcr.microsoft.com/*
+            - quay.io/buildah/*
+            - quay.io/podman/*
+            - quay.io/containers/*
+            - quay.io/centos/*
+            - quay.io/pypa/*
+            - quay.io/gnome_infrastructure/*
+            - ghcr.io/astral-sh/*
+            - ghcr.io/renovatebot/*
+            - ghcr.io/containerbase/*
+            - ghcr.io/canonical/*
+            - ghcr.io/graalvm/*
+            - ghcr.io/terraform-linters/*
+            - ghcr.io/prefix-dev/*
+            - ghcr.io/cirruslabs/*
+            - ghcr.io/streetsidesoftware/*
+            - ghcr.io/igorshubovych/*
+            - ghcr.io/tcort/*
+            - gcr.io/kaniko-project/*
+            - gcr.io/go-containerregistry/*
+            - gcr.io/google.com/cloudsdktool/*
+            - gcr.io/oss-fuzz-base/*
+            - nvcr.io/nvidia/*
+            - registry.suse.com/*
+            - registry.fedoraproject.org/*
+            - registry.hub.docker.com/library/*
+            - library/*
+            - redhat/*
+            - opensuse/*
+          trust_docker_hub_official_images: true
+          include_plumber_defaults: true
+      protection:
+        enabled: true
+        branches:
+          enabled: true
+          name_patterns:
+            - main
+            - master
+            - release/*
+            - production
+            - dev
+          default_must_be_protected: true
+          allow_force_push: false
+          code_owner_approval_required: false
+          min_merge_access_level: 30
+          min_push_access_level: 40
+        tags:
+          enabled: true
+          name_patterns: []
+          require_creation_restricted: true
+      merge_request:
+        enabled: true
+        minimum_approvals:
+          enabled: false
+          minimum_required_approvals: 1
+        approval_coverage:
+          enabled: false
+        approval_settings:
+          enabled: false
+          prevent_approval_by_author: null
+          prevent_approvals_by_committers: null
+          prevent_editing_approval_rules_in_mr: null
+          require_re_auth_to_approve: null
+          behavior_when_commit_is_added: null
+        merge_settings:
+          enabled: false
+          merge_method: null
+          squash_option: null
+          merge_pipelines_enabled: null
+          merge_trains_enabled: null
+          allow_merge_on_skipped_pipeline: null
+          resolve_outdated_diff_discussions: null
+          printing_merge_request_link_enabled: null
+          remove_source_branch_after_merge: null
+          pipelines_must_succeed: null
+          all_threads_must_be_resolved: null
+      project:
+        enabled: true
+        member_quota:
+          enabled: false
+          owner_min: null
+          owner_max: null
+          maintainer_min: null
+          maintainer_max: null
+          developer_min: null
+          developer_max: null
+          total_min: null
+          total_max: null
+        security_policy_source:
+          enabled: false
+          expected_project_id: null
+          expected_project_path: null
+      variables:
+        enabled: true
+        protected:
+          enabled: false
+        masked:
+          enabled: false
+      pipeline:
+        enabled: true
+        colliding_refs:
+          enabled: true
+        debug_trace:
+          enabled: true
+          forbidden_variables:
+            - CI_DEBUG_TRACE
+            - CI_DEBUG_SERVICES
+        unverified_scripts:
+          enabled: true
+          trusted_urls: []
+        docker_in_docker:
+          enabled: true
+          detect_insecure_daemon: true
+        weakened_security_jobs:
+          enabled: true
+          security_job_patterns:
+            - '*-sast'
+            - secret_detection
+            - container_scanning
+            - '*_dependency_scanning'
+            - gemnasium-*
+            - dast
+            - dast_*
+            - license_scanning
+          allow_failure_must_be_false:
+            enabled: false
+          rules_must_not_be_redefined:
+            enabled: true
+          when_must_not_be_manual:
+            enabled: true
+        authorized_runners:
+          enabled: false
+          applies_to:
+            capabilities: []
+            all_jobs: false
+          authorized_runners: []
+          forbidden_labels: []
+          forbid_github_or_gitlab_hosted_runners: false
+        hardcoded_jobs:
+          enabled: false
+        overridden_variables:
+          enabled: true
+          variables:
+            - SECURE_ANALYZERS_PREFIX
+            - SAST_DISABLED
+            - SAST_EXCLUDED_PATHS
+            - SAST_EXCLUDED_ANALYZERS
+            - SECRET_DETECTION_DISABLED
+            - SECRET_DETECTION_EXCLUDED_PATHS
+            - CONTAINER_SCANNING_DISABLED
+            - DAST_DISABLED
+            - DEPENDENCY_SCANNING_DISABLED
+            - LICENSE_SCANNING_DISABLED
+        unsafe_variable_expansion:
+          enabled: true
+          dangerous_variables:
+            - CI_MERGE_REQUEST_TITLE
+            - CI_MERGE_REQUEST_DESCRIPTION
+            - CI_COMMIT_MESSAGE
+            - CI_COMMIT_TITLE
+            - CI_COMMIT_TAG_MESSAGE
+            - CI_COMMIT_REF_NAME
+            - CI_COMMIT_REF_SLUG
+            - CI_COMMIT_BRANCH
+            - CI_MERGE_REQUEST_SOURCE_BRANCH_NAME
+            - CI_EXTERNAL_PULL_REQUEST_SOURCE_BRANCH_NAME
+          allowed_patterns: []
+        required_components:
+          enabled: false
+          required: ""
+          required_groups: []
+        required_templates:
+          enabled: false
+          required: ""
+          required_groups: []
+      includes:
+        enabled: true
+        outdated:
+          enabled: true
+        forbidden_versions:
+          enabled: true
+          forbidden_versions:
+            - latest
+            - ~latest
+            - main
+            - master
+            - HEAD
+          default_branch_is_forbidden_version: true
+      components:
+        enabled: true
+        authorized_sources:
+          enabled: true
+          trusted_components:
+            - gitlab.com/getplumber/*
+          trust_same_group_components: true
+          trust_same_instance_components: true
+          trust_gitlab_official_components: true
+      functions:
+        enabled: true
+        authorized_sources:
+          enabled: true
+          trusted_functions: []
+          trust_same_group_functions: true
+    mise:
+      enabled: false
+      required: false
+      lockfile:
+        enabled: true
+        require_checksums: true
+        require_provenance: []
+        trusted_provenance: null
+        required_platforms: []
+        minimum_lockfile_version: null
+      versions:
+        enabled: true
+        forbidden_versions:
+          - latest
+          - lts
+          - lts/*
+          - lts-*
+          - stable
+          - nightly
+          - beta
+          - branch:*
+          - path:*
+          - system
+          - sub-*
+          - prefix:*
+      sources:
+        enabled: false
+        trusted_tools: []
+        trusted_registries: null
+        trusted_replacement: []
+        trusted_options: []
+      tasks:
+        enabled: false
+        required: []
+      exempt_packages: []
+      exempt_paths: []
+    capabilities: []

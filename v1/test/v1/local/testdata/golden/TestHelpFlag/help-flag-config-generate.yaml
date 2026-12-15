@@ -1,0 +1,23 @@
+command: plumber config generate --help
+exit: 0
+stdout: |
+  Generate writes the built-in default configuration to a file, with every key
+  and its default value. A file is read on top of the built-in default, so you
+  can delete the keys you don't change.
+
+  Examples:
+    plumber config generate
+    plumber config generate --output my-plumber.yaml
+    plumber config generate --force
+
+  Usage:
+    plumber config generate [flags]
+
+  Flags:
+    -f, --force[=true|false]   Overwrite the file if it exists
+    -h, --help[=true|false]    help for generate
+    -o, --output string        Path of the file to write (default ".plumber.yaml")
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+stderr: ""
