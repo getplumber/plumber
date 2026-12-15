@@ -1,17 +1,24 @@
 {
-  "version": 1,
   "skills": {
+    "cli-style": {
+      "commit": "6390219d4ad6ee0909e5125bb139117c26e886f6",
+      "computedHash": "7b8c8b4b01c501adf4ff8341e52f02cea2ae6a49dfadbd707bfd916d9b9aa5e7",
+      "skillPath": "cli-style/SKILL.md",
+      "source": "spf13/cli-style",
+      "sourceType": "github"
+    },
     "humanizer": {
-      "source": "blader/humanizer",
-      "sourceType": "github",
+      "computedHash": "62d4eba31b0be2589d17b27fd211fd80fb9e19cd5046be47ff985807fc4636ca",
       "skillPath": "SKILL.md",
-      "computedHash": "1e67c3a4a675bd0c961b1fd8ebb718174f9a61a547d9bedad2ade5eb99cce831"
+      "source": "blader/humanizer",
+      "sourceType": "github"
     },
     "use-modern-go": {
-      "source": "JetBrains/go-modern-guidelines",
-      "sourceType": "github",
+      "computedHash": "5e6931a904e875288ded4f015ded45ccbeb854558686a729eb07f904b15e8109",
       "skillPath": "plugin/skills/use-modern-go/SKILL.md",
-      "computedHash": "c308fc949fc8a369b5ea0f2d57072789eda8d05f420b972c67576b285b7ba539"
+      "source": "JetBrains/go-modern-guidelines",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
