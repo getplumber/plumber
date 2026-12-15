@@ -260,6 +260,48 @@ func TestHiddenJobs_TwoTemplatesWithTheInheritedValueAreBothNamed(t *testing.T) 
 	}
 }
 
+// securityJobFindings runs the ISSUE-410 control on a component whose merged
+// configuration is `merged` and whose jobs are `jobs`: a job flagged
+// IsOverridden carries the project's blocking `rules` in the hardcoded content,
+// as the collector records it. It returns the ISSUE-410 findings only.
+func securityJobFindings(t *testing.T, merged string, jobs []gitlab.GitlabPipelineJobData) []opaengine.Finding {
+	t.Helper()
+	var conf gitlab.GitlabCIConf
+	if err := yaml.Unmarshal([]byte(merged), &conf); err != nil {
+		t.Fatal(err)
+	}
+	origin := &gitlab.GitlabPipelineOriginData{
+		MergedConf:          &conf,
+		JobMap:              map[string]*gitlab.GitlabPipelineJobData{},
+		JobHardcodedContent: map[string]interface{}{},
+		Origins: []gitlab.GitlabPipelineOriginDataFull{{
+			GitlabPipelineOriginDataGeneric:         gitlab.GitlabPipelineOriginDataGeneric{OriginType: "component"},
+			GitlabPipelineOriginDataProjectSpecific: gitlab.GitlabPipelineOriginDataProjectSpecific{Jobs: jobs},
+		}},
+	}
+	for i := range jobs {
+		origin.JobMap[jobs[i].Name] = &jobs[i]
+		if jobs[i].IsOverridden {
+			origin.JobHardcodedContent[jobs[i].Name] = map[interface{}]interface{}{
+				"rules": []interface{}{map[interface{}]interface{}{"when": "never"}},
+			}
+		}
+	}
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	findings, err := evaluateStrict(engine, context.Background(),
+		gitlab.ToNormalizedPipeline("g/p", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil, nil),
+		map[string]any{"securityJobsWeakened": map[string]any{
+			"securityJobPatterns": []string{"*-sast"}, "rulesMustNotBeRedefined": true,
+		}})
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	return slices.DeleteFunc(findings, func(f opaengine.Finding) bool { return f.Code != "ISSUE-410" })
+}
+
 // A component's scan stopped through its template: the project redefines the
 // template's `rules`, the job that runs inherits them, and ISSUE-410 names that
 // job, from the collected origins to the finding. The same rules shipped by the
@@ -275,42 +317,10 @@ x-sast:
   rules: [{when: never}]
 `
 	evaluate := func(overridden bool) []opaengine.Finding {
-		t.Helper()
-		var conf gitlab.GitlabCIConf
-		if err := yaml.Unmarshal([]byte(merged), &conf); err != nil {
-			t.Fatal(err)
-		}
-		jobs := []gitlab.GitlabPipelineJobData{
+		return securityJobFindings(t, merged, []gitlab.GitlabPipelineJobData{
 			{Name: ".base", IsOverridden: overridden},
 			{Name: "x-sast", Extends: []string{".base"}},
-		}
-		origin := &gitlab.GitlabPipelineOriginData{
-			MergedConf:          &conf,
-			JobMap:              map[string]*gitlab.GitlabPipelineJobData{".base": &jobs[0], "x-sast": &jobs[1]},
-			JobHardcodedContent: map[string]interface{}{},
-			Origins: []gitlab.GitlabPipelineOriginDataFull{{
-				GitlabPipelineOriginDataGeneric:         gitlab.GitlabPipelineOriginDataGeneric{OriginType: "component"},
-				GitlabPipelineOriginDataProjectSpecific: gitlab.GitlabPipelineOriginDataProjectSpecific{Jobs: jobs},
-			}},
-		}
-		if overridden {
-			origin.JobHardcodedContent[".base"] = map[interface{}]interface{}{
-				"rules": []interface{}{map[interface{}]interface{}{"when": "never"}},
-			}
-		}
-		engine := opaengine.New()
-		if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
-			t.Fatalf("load embedded policies: %v", err)
-		}
-		findings, err := evaluateStrict(engine, context.Background(),
-			gitlab.ToNormalizedPipeline("g/p", "main", ".gitlab-ci.yml", origin, nil, nil, nil, nil, nil),
-			map[string]any{"securityJobsWeakened": map[string]any{
-				"securityJobPatterns": []string{"*-sast"}, "rulesMustNotBeRedefined": true,
-			}})
-		if err != nil {
-			t.Fatalf("evaluate: %v", err)
-		}
-		return slices.DeleteFunc(findings, func(f opaengine.Finding) bool { return f.Code != "ISSUE-410" })
+		})
 	}
 	got := evaluate(true)
 	if len(got) != 1 || got[0].Job != "x-sast" || got[0].Data["detail"] != "rules_override" {
@@ -318,5 +328,58 @@ x-sast:
 	}
 	if got := evaluate(false); len(got) != 0 {
 		t.Errorf("the component's own rules: ISSUE-410 findings %+v, want none", got)
+	}
+}
+
+// Pins "directly or not": the override sits on .base, two extends away from the
+// job that runs, and the rules reach x-sast through .mid, so it is still reported.
+func TestHiddenJobs_SecurityJobStoppedThroughAChainOfTemplatesIsReported(t *testing.T) {
+	const merged = `
+.base:
+  script: [scan]
+  rules: [{when: never}]
+.mid:
+  extends: .base
+  script: [scan]
+  rules: [{when: never}]
+x-sast:
+  extends: .mid
+  script: [scan]
+  rules: [{when: never}]
+`
+	got := securityJobFindings(t, merged, []gitlab.GitlabPipelineJobData{
+		{Name: ".base", IsOverridden: true},
+		{Name: ".mid", Extends: []string{".base"}},
+		{Name: "x-sast", Extends: []string{".mid"}},
+	})
+	if len(got) != 1 || got[0].Job != "x-sast" || got[0].Data["detail"] != "rules_override" {
+		t.Errorf("override two templates up: ISSUE-410 findings %+v, want one on x-sast for its rules", got)
+	}
+}
+
+// Pins "the rules must be equal": the project blocked .base, but x-sast runs
+// with those of the nearer .mid, which block too but are not the project's, so
+// the job is stopped by the component's own rules and nothing is reported.
+func TestHiddenJobs_SecurityJobStoppedByANearerTemplatesOwnRulesIsNotReported(t *testing.T) {
+	const merged = `
+.base:
+  script: [scan]
+  rules: [{when: never}]
+.mid:
+  extends: .base
+  script: [scan]
+  rules: [{if: '$CI_PIPELINE_SOURCE == "push"', when: never}]
+x-sast:
+  extends: .mid
+  script: [scan]
+  rules: [{if: '$CI_PIPELINE_SOURCE == "push"', when: never}]
+`
+	got := securityJobFindings(t, merged, []gitlab.GitlabPipelineJobData{
+		{Name: ".base", IsOverridden: true},
+		{Name: ".mid", Extends: []string{".base"}},
+		{Name: "x-sast", Extends: []string{".mid"}},
+	})
+	if len(got) != 0 {
+		t.Errorf("job stopped by a nearer template's own rules: ISSUE-410 findings %+v, want none", got)
 	}
 }
