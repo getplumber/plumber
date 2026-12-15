@@ -104,22 +104,6 @@ func TestCheckKeys(t *testing.T) {
 	}
 }
 
-func TestJoinPath(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name, path, key, want string
-	}{
-		{name: "top level", path: "", key: "github", want: "github"},
-		{name: "nested", path: "github", key: "container", want: "github.container"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, joinPath(tt.path, tt.key))
-		})
-	}
-}
-
 func TestFoldKey(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

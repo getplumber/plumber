@@ -13,20 +13,6 @@ import (
 	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
-func executeDiff(t *testing.T, envPath string, args ...string) (string, error) {
-	t.Helper()
-	t.Setenv("PLUMBER_CONFIG", envPath)
-	cmd := newDiffCmd()
-	cmd.SilenceUsage = true
-	cmd.SilenceErrors = true
-	var out bytes.Buffer
-	cmd.SetOut(&out)
-	cmd.SetErr(&bytes.Buffer{})
-	cmd.SetArgs(args)
-	err := cmd.Execute()
-	return out.String(), err
-}
-
 //nolint:paralleltest // it sets PLUMBER_CONFIG, which the whole package shares
 func TestNewDiffCmd(t *testing.T) {
 	overlay := writeFile(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
@@ -51,7 +37,7 @@ func TestNewDiffCmd(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stdout, err := executeDiff(t, tt.envPath, tt.args...)
+			stdout, err := execute(t, newDiffCmd, tt.envPath, tt.args...)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return

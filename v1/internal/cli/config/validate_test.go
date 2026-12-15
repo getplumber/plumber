@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -17,10 +18,10 @@ func writeFile(t *testing.T, body string) string {
 	return path
 }
 
-func executeValidate(t *testing.T, envPath string, args ...string) (string, error) {
+func execute(t *testing.T, newCmd func() *cobra.Command, envPath string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("PLUMBER_CONFIG", envPath)
-	cmd := newValidateCmd()
+	cmd := newCmd()
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true
 	var out bytes.Buffer
@@ -55,7 +56,7 @@ func TestValidate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stdout, err := executeValidate(t, tt.envPath, tt.args...)
+			stdout, err := execute(t, newValidateCmd, tt.envPath, tt.args...)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -69,10 +70,10 @@ func TestValidate(t *testing.T) {
 func TestValidateDefaultFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	_, err := executeValidate(t, "")
+	_, err := execute(t, newValidateCmd, "")
 	require.EqualError(t, err, "no .plumber.yaml in the working directory or its parents: name a file with -c")
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".plumber.yaml"), []byte("version: \"3.0\"\n"), 0o600))
-	stdout, err := executeValidate(t, "")
+	stdout, err := execute(t, newValidateCmd, "")
 	require.NoError(t, err)
 	assert.Equal(t, "Configuration "+filepath.Join(dir, ".plumber.yaml")+" is valid.\n", stdout)
 }

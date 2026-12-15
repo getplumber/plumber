@@ -54,11 +54,12 @@ func TestAddNoColor(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var noColor bool
 			fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
-			AddNoColor(fs, &noColor)
+			AddNoColor(fs)
 			require.NoError(t, fs.Parse(tt.args))
-			assert.Equal(t, tt.want.noColor, noColor)
+			got, err := fs.GetBool("no-color")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.noColor, got)
 		})
 	}
 }
@@ -78,18 +79,16 @@ func TestUseColor(t *testing.T) {
 		w       io.Writer
 		want    want
 	}{
-		{name: "buffer", w: &bytes.Buffer{}, want: want{color: false}},
-		{name: "regular file", w: file, want: want{color: false}},
-		{name: "--no-color", addFlag: true, args: []string{"--no-color"}, w: file, want: want{color: false}},
-		{name: "flag not given", addFlag: true, w: file, want: want{color: false}},
+		{name: "buffer, no flag", w: &bytes.Buffer{}, want: want{color: false}},
+		{name: "regular file, flag not given", addFlag: true, w: file, want: want{color: false}},
+		{name: "--no-color returns before looking at the writer", addFlag: true, args: []string{"--no-color"}, w: file, want: want{color: false}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			cmd := &cobra.Command{Use: "test"}
 			if tt.addFlag {
-				var noColor bool
-				AddNoColor(cmd.Flags(), &noColor)
+				AddNoColor(cmd.Flags())
 			}
 			require.NoError(t, cmd.ParseFlags(tt.args))
 			assert.Equal(t, tt.want.color, UseColor(cmd, tt.w))

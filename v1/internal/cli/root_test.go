@@ -130,7 +130,6 @@ func TestRootCommandExecute(t *testing.T) {
 	type want struct {
 		error  assert.ErrorAssertionFunc
 		stdout string
-		stderr string
 	}
 	tests := []struct {
 		name string
@@ -183,7 +182,7 @@ func TestRootCommandExecute(t *testing.T) {
 			} else {
 				assert.True(t, strings.HasPrefix(stdout.String(), tt.want.stdout), "stdout %q has no prefix %q", stdout, tt.want.stdout)
 			}
-			assert.Equal(t, tt.want.stderr, stderr.String())
+			assert.Empty(t, stderr.String(), "the root prints nothing")
 		})
 	}
 }

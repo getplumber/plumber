@@ -2,8 +2,8 @@ package config
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"reflect"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/env"
+	"github.com/getplumber/plumber/v1/internal/jsonkey"
 	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
@@ -86,12 +87,12 @@ func printDiff(w io.Writer, path string, changes []change, color bool) error {
 	default:
 		fmt.Fprintf(&b, "%s changes %d keys from the default:\n", path, len(changes))
 	}
+	red, green, reset := "", "", ""
+	if color {
+		red, green, reset = colorRed, colorGreen, colorReset
+	}
 	for _, ch := range changes {
-		if color {
-			fmt.Fprintf(&b, "  %s: %s%s%s → %s%s%s\n", ch.key, colorRed, ch.from, colorReset, colorGreen, ch.to, colorReset)
-			continue
-		}
-		fmt.Fprintf(&b, "  %s: %s → %s\n", ch.key, ch.from, ch.to)
+		fmt.Fprintf(&b, "  %s: %s%s%s → %s%s%s\n", ch.key, red, ch.from, reset, green, ch.to, reset)
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
@@ -107,27 +108,13 @@ func diff(base, cfg *plumberconfig.Config) ([]change, error) {
 
 func walk(key string, base, cfg reflect.Value, changes *[]change) error {
 	if base.Kind() == reflect.Pointer {
-		if base.IsNil() && cfg.IsNil() {
-			return nil
-		}
 		return walk(key, deref(base), deref(cfg), changes)
 	}
 	if base.Kind() != reflect.Struct || base.Type().Implements(marshalerType) {
 		return compare(key, base, cfg, changes)
 	}
-	for field := range base.Type().Fields() {
-		if !field.IsExported() && !field.Anonymous {
-			continue
-		}
-		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
-		if name == "-" {
-			continue
-		}
-		fieldKey := key
-		if !field.Anonymous || name != "" {
-			fieldKey = join(key, cmp.Or(name, field.Name))
-		}
-		if err := walk(fieldKey, base.FieldByIndex(field.Index), cfg.FieldByIndex(field.Index), changes); err != nil {
+	for name, field := range jsonkey.Fields(base.Type()) {
+		if err := walk(jsonkey.Join(key, name), base.FieldByIndex(field.Index), cfg.FieldByIndex(field.Index), changes); err != nil {
 			return err
 		}
 	}
@@ -142,23 +129,13 @@ func deref(v reflect.Value) reflect.Value {
 }
 
 func compare(key string, base, cfg reflect.Value, changes *[]change) error {
-	from, err := json.Marshal(base.Interface(), json.Deterministic(true))
-	if err != nil {
-		return fmt.Errorf("encode %s: %w", key, err)
-	}
-	to, err := json.Marshal(cfg.Interface(), json.Deterministic(true))
-	if err != nil {
+	from, errFrom := json.Marshal(base.Interface(), json.Deterministic(true))
+	to, errTo := json.Marshal(cfg.Interface(), json.Deterministic(true))
+	if err := errors.Join(errFrom, errTo); err != nil {
 		return fmt.Errorf("encode %s: %w", key, err)
 	}
 	if !bytes.Equal(from, to) {
 		*changes = append(*changes, change{key: key, from: string(from), to: string(to)})
 	}
 	return nil
-}
-
-func join(prefix, name string) string {
-	if prefix == "" {
-		return name
-	}
-	return prefix + "." + name
 }

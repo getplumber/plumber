@@ -24,15 +24,12 @@ func Execute(info version.BuildInfo) error {
 }
 
 type rootCommand struct {
-	cmd     *cobra.Command
-	noColor bool
-	level   string
-	log     zerolog.Logger
+	cmd *cobra.Command
+	log zerolog.Logger
 }
 
 func newRootCommand(info version.BuildInfo) *rootCommand {
-	c := &rootCommand{level: os.Getenv("PLUMBER_LOG_LEVEL")}
-	c.log = log.New(os.Stderr, c.level, true)
+	c := &rootCommand{}
 
 	rootCmd := &cobra.Command{
 		Use:   "plumber",
@@ -44,14 +41,14 @@ includes, and the repository settings. It reports the findings and a score.`,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
-			c.log = log.New(cmd.ErrOrStderr(), c.level, !flag.UseColor(cmd, cmd.ErrOrStderr()))
+			c.log = log.New(cmd.ErrOrStderr(), os.Getenv("PLUMBER_LOG_LEVEL"), flag.UseColor(cmd, cmd.ErrOrStderr()))
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 
-	flag.AddNoColor(rootCmd.PersistentFlags(), &c.noColor)
+	flag.AddNoColor(rootCmd.PersistentFlags())
 
 	rootCmd.AddCommand(
 		analyze.NewCmd(&c.log),

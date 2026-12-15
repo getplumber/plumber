@@ -17,8 +17,8 @@ func AddConfig(fs *pflag.FlagSet, path *string) {
 	fs.StringVarP(path, "config", "c", "", "Path to the configuration file (default: PLUMBER_CONFIG, else "+config.DefaultFile+" in the working directory or a parent)")
 }
 
-func AddNoColor(fs *pflag.FlagSet, noColor *bool) {
-	fs.BoolVar(noColor, noColorName, false, "Print without colors (default: colors only on a terminal)")
+func AddNoColor(fs *pflag.FlagSet) {
+	fs.Bool(noColorName, false, "Print without colors (default: colors only on a terminal)")
 }
 
 func UseColor(cmd *cobra.Command, w io.Writer) bool {
