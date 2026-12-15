@@ -9,7 +9,7 @@ Read what the task needs:
 |---|---|
 | [project-structure.md](docs/project-structure.md) | Layout, code rules, configuration, policies, rewrite order |
 | [feature-inventory.md](docs/feature-inventory.md) | What v1 keeps, changes and removes, and the v0 to v1 names |
-| [analyze-flow.md](docs/analyze-flow.md) | Design of `analyze`, for steps 9 to 13 |
+| [analyze-flow.md](docs/analyze-flow.md) | Design of `analyze`, for steps 8 to 12 |
 | [config-reference.md](docs/config-reference.md) | Every key of `.plumber.yaml`, for users |
 | [docs/adr/](docs/adr/) | The reasons that aren't visible in the code |
 | [test/README.md](test/README.md) | How to add a row, e2e fixtures, codes not tested, known quirks |
@@ -40,7 +40,7 @@ Read what the task needs:
      are, apart from the `branches: [main]` filter on the `pull_request` trigger of their workflows, which keeps them
      off our PRs.
    - additions to `go.mod` and `go.sum`: never a version change of a dependency `main` has, nor of the `go` directive,
-     before the switch (step 15).
+     before the switch (step 13).
 
    If something else needs a fix, fix it on `main`, and the next sync brings it. The `scope` job of `v1.yml` fails a
    PR that breaks this rule.
