@@ -19,4 +19,7 @@ stdout: |
   Flags:
     -h, --help[=true|false]              help for fish
         --no-descriptions[=true|false]   disable completion descriptions
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

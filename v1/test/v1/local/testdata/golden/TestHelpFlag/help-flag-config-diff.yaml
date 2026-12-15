@@ -1,0 +1,24 @@
+command: plumber config diff --help
+exit: 0
+stdout: |
+  Diff reads a configuration file on top of the built-in default and prints each
+  key whose value differs from the default, with the default value and the value
+  of the file. A key the file leaves out keeps its default, so it isn't listed.
+
+  On a terminal, the default value is red and the value of the file green.
+
+  Examples:
+    plumber config diff
+    plumber config diff -c custom-plumber.yaml
+    plumber config diff --no-color
+
+  Usage:
+    plumber config diff [flags]
+
+  Flags:
+    -c, --config string       Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+    -h, --help[=true|false]   help for diff
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+stderr: ""

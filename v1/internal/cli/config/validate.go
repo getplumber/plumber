@@ -7,7 +7,6 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/env"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type validateCommand struct {
@@ -41,12 +40,9 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	_, path, err := c.env.Load(c.opts)
+	_, path, err := load(c.env, c.opts)
 	if err != nil {
 		return err
-	}
-	if path == "" {
-		return fmt.Errorf("no %s in the working directory or its parents: name a file with -c", plumberconfig.DefaultFile)
 	}
 	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Configuration %s is valid.\n", path)
 	return err

@@ -9,10 +9,14 @@ stdout: |
     plumber config [command]
 
   Available Commands:
+    diff        Show what a configuration file changes from the built-in default
     validate    Check a configuration file
 
   Flags:
     -h, --help[=true|false]   help for config
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 
   Use "plumber config [command] --help" for more information about a command.
 stderr: ""

@@ -1,0 +1,7 @@
+command: plumber config diff -c overlay.plumber.yaml
+exit: 0
+stdout: |
+  overlay.plumber.yaml changes 2 keys from the default:
+    github.container.enabled: true → false
+    gitlab.container.forbidden_tags.enabled: true → false
+stderr: ""

@@ -33,6 +33,13 @@ func TestConfig(t *testing.T) {
 			inputs: []string{invalid},
 		},
 		{name: "config-validate-missing", args: []string{"config", "validate", "-c", "missing.yaml"}},
+
+		{name: "config-diff", args: []string{"config", "diff", "-c", overlay}, inputs: []string{overlay}},
+		{
+			name:   "config-diff-no-color",
+			args:   []string{"config", "diff", "--config", overlay, "--no-color"},
+			inputs: []string{overlay},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -15,4 +15,7 @@ stdout: |
   Flags:
     -c, --config string       Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
     -h, --help[=true|false]   help for validate
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

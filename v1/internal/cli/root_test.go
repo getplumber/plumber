@@ -142,6 +142,11 @@ func TestRootCommandExecute(t *testing.T) {
 			args: []string{"version"},
 			want: want{error: assert.NoError, stdout: "plumber has version 1.2.3 built with go1.0 from abc on today\n"},
 		},
+		{
+			name: "--no-color on any command",
+			args: []string{"version", "--no-color"},
+			want: want{error: assert.NoError, stdout: "plumber has version 1.2.3 built with go1.0 from abc on today\n"},
+		},
 		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version")}},
 		{name: "no -v shorthand", args: []string{"-v"}, want: want{error: equalError("unknown shorthand flag: 'v' in -v")}},
 		{name: "no argument prints the help", args: nil, want: want{error: assert.NoError, stdout: "Plumber scans"}},

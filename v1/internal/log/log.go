@@ -7,9 +7,10 @@ import (
 	"github.com/rs/zerolog"
 )
 
-func New(w io.Writer, levelName string) zerolog.Logger {
+func New(w io.Writer, levelName string, color bool) zerolog.Logger {
 	out := zerolog.ConsoleWriter{
 		Out:          w,
+		NoColor:      !color,
 		PartsExclude: []string{zerolog.TimestampFieldName},
 	}
 	return zerolog.New(out).Level(level(levelName))

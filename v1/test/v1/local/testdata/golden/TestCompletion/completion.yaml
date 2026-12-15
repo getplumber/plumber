@@ -16,5 +16,8 @@ stdout: |
   Flags:
     -h, --help[=true|false]   help for completion
 
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
   Use "plumber completion [command] --help" for more information about a command.
 stderr: ""

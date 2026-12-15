@@ -6,11 +6,13 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze"
 	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
 	"github.com/getplumber/plumber/v1/internal/cli/explain"
+	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
@@ -23,6 +25,7 @@ func Execute(info version.BuildInfo) error {
 
 type rootCommand struct {
 	cmd *cobra.Command
+	log zerolog.Logger
 }
 
 func newRootCommand(info version.BuildInfo) *rootCommand {
@@ -37,14 +40,18 @@ includes, and the repository settings. It reports the findings and a score.`,
 		Args:          cobra.NoArgs,
 		SilenceErrors: true,
 		SilenceUsage:  true,
+		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
+			c.log = log.New(cmd.ErrOrStderr(), os.Getenv("PLUMBER_LOG_LEVEL"), flag.UseColor(cmd, cmd.ErrOrStderr()))
+		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
 		},
 	}
 
-	logger := log.New(os.Stderr, os.Getenv("PLUMBER_LOG_LEVEL"))
+	flag.AddNoColor(rootCmd.PersistentFlags())
+
 	rootCmd.AddCommand(
-		analyze.NewCmd(logger),
+		analyze.NewCmd(&c.log),
 		clicfg.NewCmd(),
 		explain.NewCmd(),
 		version.NewCmd(info),

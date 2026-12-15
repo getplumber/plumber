@@ -135,7 +135,8 @@ func TestNewCmd(t *testing.T) {
 			setEnv(t, tt.env)
 			t.Chdir(filepath.Join(work, tt.cwd))
 			var out, logs bytes.Buffer
-			cmd := NewCmd(zerolog.New(&logs))
+			logger := zerolog.New(&logs)
+			cmd := NewCmd(&logger)
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
@@ -225,7 +226,7 @@ func TestAnalyzeCommandReadArgs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{log: zerolog.Nop(), env: env.New(), opts: analyzeOptions{LoaderOptions: env.LoaderOptions{NoConfig: true}}}
+			c := &analyzeCommand{log: new(zerolog.Nop()), env: env.New(), opts: analyzeOptions{LoaderOptions: env.LoaderOptions{NoConfig: true}}}
 			err := c.readArgs(nil, tt.args)
 			if err == nil {
 				err = c.preRunE(nil, nil)
@@ -286,7 +287,7 @@ func TestAnalyzeCommandNewAnalyzer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{log: zerolog.Nop(), opts: opts}
+			c := &analyzeCommand{log: new(zerolog.Nop()), opts: opts}
 			got, err := c.newAnalyzer(config.Default(), tt.host, tt.path)
 			tt.want.error(t, err)
 			var want Analyzer
@@ -318,7 +319,7 @@ func TestFactories(t *testing.T) {
 			t.Parallel()
 			factory, ok := factories[tt.host]
 			require.True(t, ok, "no factory for %s", tt.host)
-			got, err := factory(&analyzeCommand{log: zerolog.Nop()}, config.Default(), tt.host, tt.path)
+			got, err := factory(&analyzeCommand{log: new(zerolog.Nop())}, config.Default(), tt.host, tt.path)
 			require.NoError(t, err)
 			assert.IsType(t, tt.want.analyzer, got)
 		})
@@ -343,7 +344,8 @@ var twoFindings = []finding.Finding{{Code: "ISSUE-103", Line: 3}, {Code: "ISSUE-
 func newTestCommand(t *testing.T, a Analyzer, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
 	t.Helper()
 	stdout, logs = &bytes.Buffer{}, &bytes.Buffer{}
-	c = &analyzeCommand{log: zerolog.New(logs), opts: analyzeOptions{Output: outFile}, analyzer: a}
+	logger := zerolog.New(logs)
+	c = &analyzeCommand{log: &logger, opts: analyzeOptions{Output: outFile}, analyzer: a}
 	cmd = &cobra.Command{}
 	cmd.SetContext(t.Context())
 	cmd.SetOut(stdout)

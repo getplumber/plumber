@@ -1,7 +1,6 @@
 package config
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -9,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/getplumber/plumber/v1/internal/jsonkey"
 )
 
 type schema struct {
@@ -29,16 +30,8 @@ func schemaOf(t reflect.Type) *schema {
 		return nil
 	}
 	s := &schema{keys: map[string]*schema{}}
-	for f := range t.Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		switch {
-		case name == "-":
-		case f.Anonymous && name == "":
-			maps.Copy(s.keys, schemaOf(f.Type).keys)
-		case !f.IsExported():
-		default:
-			s.keys[cmp.Or(name, f.Name)] = schemaOf(f.Type)
-		}
+	for key, f := range jsonkey.Fields(t) {
+		s.keys[key] = schemaOf(f.Type)
 	}
 	return s
 }
@@ -54,7 +47,7 @@ func (s *schema) check(value any, path string) error {
 	switch v := value.(type) {
 	case map[string]any:
 		for _, key := range slices.Sorted(maps.Keys(v)) {
-			name := joinPath(path, key)
+			name := jsonkey.Join(path, key)
 			child, ok := s.keys[key]
 			if !ok {
 				return s.unknown(key, name)
@@ -90,13 +83,6 @@ func (s *schema) unknown(key, name string) error {
 		return fmt.Errorf("unknown key %q: did you mean %q?", name, best)
 	}
 	return fmt.Errorf("unknown key %q (valid keys here: %s)", name, strings.Join(valid, ", "))
-}
-
-func joinPath(path, key string) string {
-	if path == "" {
-		return key
-	}
-	return path + "." + key
 }
 
 func foldKey(k string) string {

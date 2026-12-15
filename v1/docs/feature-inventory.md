@@ -23,6 +23,7 @@ Built:
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
 | `PLUMBER_LOG_LEVEL` sets the log level: `debug`, `info` (default), `warn` or `error` | `--verbose` |
+| Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 
 Planned:
 
@@ -44,12 +45,12 @@ starter.
 
 | Command | Decision | Why |
 |---|---|---|
-| `capabilities`, `capabilities defaults` | remove | `config view` prints the built-in list too. `pkg/config` keeps it. |
+| `capabilities`, `capabilities defaults` | remove | No command prints the built-in list. It stays in `pkg/config/capabilities.yaml`. |
 | `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
 | `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. |
-| `config view` | keep, absorb `resolve` | `view -o FILE` writes the effective configuration without color. It also prints the built-in capabilities. `--explain` prints its lines in random order in v0. |
-| `config resolve` | merge into `view` | The same loading; it only adds `-o`. |
-| `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay. |
+| `config view` | remove | It prints the whole configuration, hundreds of lines for a file that changes two keys. `config diff` shows what a file changes. |
+| `config resolve` | remove | `config view` that writes to a file, for the same reason. |
+| `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay, and `diff` lists only the keys whose value differs from the default. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
@@ -180,11 +181,11 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `analyze --threshold` | `--min-score` or `--min-points` |
 | `analyze --score` | none: the banner is on by default |
 | `score-compare` | an internal tool for Radar |
-| `capabilities`, `capabilities defaults` | `config view` |
+| `capabilities`, `capabilities defaults` | none: the built-in list is in `pkg/config/capabilities.yaml` |
 | `catalog` | `explain <control>` for the ISSUE codes, `config generate` for the controls and checks |
 | `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. |
 | `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
-| `config resolve` | `config view -o` |
+| `config view`, `config resolve` | `config diff` for what a file changes |
 | `config migrate --input` | `-c/--config` |
 | `config validate --fail-warnings` | none: loading has only errors |
 | `extends: plumber:default` | none: every file overlays the built-in default |
