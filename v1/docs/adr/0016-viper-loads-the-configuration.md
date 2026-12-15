@@ -1,23 +1,25 @@
-# The analyze keys layer through one table
+# Viper loads the configuration
 
-`analyze` reads its keys from three places: the file, a `PLUMBER_ANALYZE_*` variable and a flag. A flag wins
-over its variable, the variable wins over the file, and the file wins over the built-in default.
+The commands that read `.plumber.yaml`, `analyze` and `config validate`, load it the way golangci-lint loads
+`.golangci.yml`. Each command builds an `env.Env` with `env.New()`, which holds its own Viper instance.
+`Env.Load` finds the file, reads it, checks it, decodes it on top of `config.Default()` and returns its path.
+`analyze` loads it in `PreRunE`.
 
-Viper could layer them, but each key would still need code that turns a variable's string into its type:
-`Decode` never converts strings ([ADR 0010](0010-decode-the-configuration-through-json.md)), and `min_score` is a
-letter or an object. Viper also lowercases keys and drops empty maps, which once hid a v0 file, and a flag bound
-to the instance the root shares showed up in the help of every command.
+`-c` names the file, `PLUMBER_CONFIG` names it when `-c` is absent, and otherwise Viper looks for
+`.plumber.yaml` in the working directory, then in each parent up to the root. `--no-config` skips the file.
 
-So Viper reads only the variables, and `pkg/config` has one table of the `analyze` keys, each with its path and
-how to parse a string for it. The variable name comes from the path (`analyze.min_points` is
-`PLUMBER_ANALYZE_MIN_POINTS`), and `internal/cli/analyze` adds one flag per row. `internal/env` builds a map in
-the file's shape from the flags the user set and the variables that are set, then `Decode` reads it after the
-file, into the same `Config`. A JSON decode only touches the keys it is given, so the second pass sits on top of
-the first.
+Viper merges the file, the variables and the flags into one set of keys, so the precedence of step 9 comes from
+Viper: each `analyze:` key gets a flag bound with `BindPFlag` and a variable bound with `BindEnv`, and the flag
+wins over the variable, which wins over the file. An earlier version read the file with yaml.v3 and used Viper
+for the variables only. It needed precedence written by hand in each command and a second decode for the flags.
+
+The root shares no instance: a flag bound to one shared instance showed up in the help of every command.
 
 This has consequences for anyone who changes it:
 
-- A new `analyze` key needs its row, or it has no flag and no variable.
-- The map is checked and decoded like a file: an unknown key or a value of the wrong type is an error.
-- The step that builds the map knows where each value came from, so a view of the effective configuration can
-  show it.
+- `AllSettings` and `Unmarshal` skip a variable that `AutomaticEnv` reads, until its key is bound with
+  `BindEnv` or appears in the file.
+- A string-slice flag can't be bound (spf13/viper#1448). golangci-lint merges those by hand, and so will step 9.
+- The search can find a file in a parent directory, such as a repository's own `.plumber.yaml` when Plumber
+  runs from a subdirectory. A unit test that reads no file changes to a temporary directory first.
+- `AllSettings` drops empty sections, so the check for a v0 file asks `InConfig`, which still sees them.

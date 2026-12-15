@@ -4,11 +4,17 @@ The keys of `.plumber.yaml`, as the Go types of `pkg/config` read them. Change t
 adds, removes or changes a key. The docs bundle ships it as it is
 ([project-structure.md](project-structure.md#documentation)).
 
-Every key is snake_case. A key in another case, such as `GitHub`, is an error that gives the right spelling,
-and an unknown key is an error that suggests the closest key or lists the valid ones. A file is read on top of
+Every key is snake_case. Keys are read case-insensitively, so `GitHub` reads as `github`. An unknown key is an
+error that gives the right spelling, suggests the closest key or lists the valid ones. A file is read on top of
 the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
-default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `version` is required and must be the string
+default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
+ignored. A string that reads as the key's type, such as `"true"` for a boolean, is accepted
+([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
+
+`analyze` and `config validate` read the file that `-c` names, or else the one `PLUMBER_CONFIG` names. Otherwise
+they look for `.plumber.yaml` in the working directory, then in each parent directory. `analyze` runs on the
+built-in default when there is none, or with `--no-config`; `config validate` reports an error.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on

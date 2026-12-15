@@ -54,10 +54,11 @@ Rules for the code:
 
 - Nothing under `v1/` imports the old packages. `depguard` fails the lint when it does.
 - Only `internal/cli` imports cobra and binds flags. Other packages take their inputs as arguments and write to
-  an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: the root builds one instance
-  with `env.New()` and passes it to the logger and to the commands that need it.
-- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. Viper reads the `PLUMBER_*` variables
-  and the flags bound to them, never the file. Only `internal/gitrepo` imports go-git. Nothing runs the `git` binary.
+  an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: each command that reads the
+  configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
+  viper.
+- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. Viper finds and reads the file, and the
+  `PLUMBER_*` variables. Only `internal/gitrepo` imports go-git. Nothing runs the `git` binary.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
@@ -101,22 +102,21 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 
-`env.New()` returns the Viper instance, which reads the variables prefixed with `PLUMBER_`. `analyze` and
-`config validate` take `-c/--config`, and `PLUMBER_CONFIG` stands in when it isn't given. `env.Load(v, path)` reads
-the file they name, which must then exist, or else `.plumber.yaml` in the working directory, if there is one:
+`analyze` and `config validate` each build an `env.Env` with `env.New()`. Its Viper instance reads the variables
+prefixed with `PLUMBER_` ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `Env.Load` takes the file that
+`-c/--config` names, then the one in `PLUMBER_CONFIG`, which must then exist. Otherwise Viper looks for
+`.plumber.yaml` from the working directory up to the root, and none means the built-in default:
 
-1. `env.Load` reads the file and parses its YAML into a map.
-2. `config.New(settings)` checks the map. A file of the old CLI is an error that points to
-   `plumber config migrate`. Each key must be one the Go types have: the error gives the path of a key it
-   doesn't know, and the right spelling, the closest key or the valid ones. `version` must be `"3.0"`.
-3. `config.Decode` reads it on top of `config.Default()`. A value of the wrong type is an error
-   ([ADR 0010](adr/0010-decode-the-configuration-through-json.md)).
+1. Viper reads the file. A YAML error names the file.
+2. `config.Check` checks the settings. A file of the old CLI is an error that points to `plumber config migrate`.
+   Each key must be one the Go types have: the error gives the path of a key it doesn't know, and the right
+   spelling, the closest key or the valid ones. `version` must be `"3.0"`.
+3. `viper.Unmarshal` decodes them on top of `config.Default()`, with `config.DecoderConfig`. A value of the wrong
+   type is an error ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)).
 
-Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 9 adds
-the `PLUMBER_ANALYZE_*` variables and the flags of the `analyze:` keys, which win over the file. Variables are
-strings, so a boolean or a number is converted before `Decode`
-([ADR 0016](adr/0016-analyze-keys-layer-through-one-table.md)). Checks that span several values, such as the
-syntax of a `required` expression, come with the code that needs them.
+Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 9 binds
+a flag and a `PLUMBER_ANALYZE_*` variable to each `analyze:` key, and Viper lets them win over the file. Checks
+that span several values, such as the syntax of a `required` expression, come with the code that needs them.
 
 The `analyze:` section holds the options that decide what a run checks:
 
