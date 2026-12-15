@@ -40,7 +40,7 @@ type ResolveDepth struct {
 
 const resolveDepthMax = "max"
 
-func (d *ResolveDepth) MarshalJSON() ([]byte, error) {
+func (d ResolveDepth) MarshalJSON() ([]byte, error) {
 	if d.Max {
 		return json.Marshal(resolveDepthMax)
 	}
@@ -83,7 +83,7 @@ type MinScore struct {
 
 type minScoreStages MinScore
 
-func (s *MinScore) MarshalJSON() ([]byte, error) {
+func (s MinScore) MarshalJSON() ([]byte, error) {
 	if s.Overall != "" {
 		return json.Marshal(s.Overall)
 	}

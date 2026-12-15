@@ -53,6 +53,10 @@ func TestLoad(t *testing.T) {
 	broken := write("broken.yaml", "version: \"3.0\"\ngithub: [controls\n")
 	list := write("list.yaml", "- a\n")
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o700))
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "other"), 0o700))
+	for _, name := range []string{".plumber.yml", ".plumber.json", ".plumber.env"} {
+		write(filepath.Join("other", name), "version: \"2.0\"\n")
+	}
 	type want struct {
 		change func(c *config.Config)
 		file   string
@@ -63,6 +67,8 @@ func TestLoad(t *testing.T) {
 		name        string
 		opts        LoaderOptions
 		envPath     string
+		env         map[string]string
+		first       *LoaderOptions
 		cwd         string
 		defaultFile string
 		want        want
@@ -87,6 +93,14 @@ func TestLoad(t *testing.T) {
 			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
 			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
+		{name: "no path, other extensions ignored", cwd: "other", want: want{change: func(*config.Config) {}}},
+		{
+			name: "PLUMBER_VERSION leaves the file alone",
+			opts: LoaderOptions{Config: off},
+			env:  map[string]string{"PLUMBER_VERSION": "2.0", "PLUMBER_GITHUB": "x"},
+			want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off},
+		},
+		{name: "a second load forgets the first file", first: &LoaderOptions{Config: off}, want: want{change: func(*config.Config) {}}},
 		{name: "no path, invalid default file", defaultFile: "version: \"2.0\"\n", want: want{error: "/.plumber.yaml: this is a v0 configuration"}},
 		{name: "missing named file", opts: LoaderOptions{Config: "missing.yaml"}, want: want{is: fs.ErrNotExist, error: "read the configuration: open missing.yaml"}},
 		{name: "empty file", opts: LoaderOptions{Config: empty}, want: want{error: `read empty.yaml: version is missing (want "3.0")`}},
@@ -104,7 +118,15 @@ func TestLoad(t *testing.T) {
 			}
 			t.Chdir(filepath.Join(dir, tt.cwd))
 			t.Setenv("PLUMBER_CONFIG", tt.envPath)
-			got, path, err := New().Load(tt.opts)
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			e := New()
+			if tt.first != nil {
+				_, _, err := e.Load(*tt.first)
+				require.NoError(t, err)
+			}
+			got, path, err := e.Load(tt.opts)
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 				if tt.want.is != nil {

@@ -13,7 +13,8 @@ This has consequences for anyone who changes it:
 - Viper lowercases every key, so `GitHub` reads as `github`. Viper v1 has no case-sensitive mode.
 - Viper drops null values and empty sections, so a file reads the same with or without them. A key with an
   empty value is never checked, even an unknown one.
-- The decode is weakly typed: the string `"true"` reads as a boolean and `"2"` as a number. A value that can't
-  be converted, such as `"yes"` for a boolean, is an error.
+- The decode is strictly typed, as `encoding/json` was: `"true"`, `""` and `0` are not booleans, and `a,b` is
+  not a list. Viper's default decoder is weakly typed, so `enabled: ""` would turn a control off without an
+  error. A variable is a string, so step 9 converts each one to its key's type.
 - An unknown key is an error. `config.Check` reports it first, with the right spelling or the closest key, and
   mapstructure reports any key the check misses.

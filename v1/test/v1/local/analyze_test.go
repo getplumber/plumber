@@ -23,6 +23,13 @@ func TestAnalyze(t *testing.T) {
 			args:   []string{"analyze", "github.com/a/b", "-c", "legacy.plumber.yaml"},
 			inputs: []string{"legacy.plumber.yaml"},
 		},
+		{name: "analyze-config-found", args: []string{"analyze", "github.com/a/b"}, inputs: []string{".plumber.yaml"}},
+		{name: "analyze-no-config", args: []string{"analyze", "github.com/a/b", "--no-config"}, inputs: []string{".plumber.yaml"}},
+		{
+			name:   "analyze-config-and-no-config",
+			args:   []string{"analyze", "github.com/a/b", "-c", "overlay.plumber.yaml", "--no-config"},
+			inputs: []string{"overlay.plumber.yaml"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

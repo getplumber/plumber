@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"reflect"
-	"slices"
 
 	"github.com/go-viper/mapstructure/v2"
 )
@@ -12,11 +11,8 @@ func DecoderConfig(c *mapstructure.DecoderConfig) {
 	c.TagName = "json"
 	c.Squash = true
 	c.ErrorUnused = true
-	hooks := []mapstructure.DecodeHookFunc{replaceList}
-	if c.DecodeHook != nil {
-		hooks = slices.Insert(hooks, 0, c.DecodeHook)
-	}
-	c.DecodeHook = mapstructure.ComposeDecodeHookFunc(hooks...)
+	c.WeaklyTypedInput = false
+	c.DecodeHook = replaceList
 }
 
 func replaceList(from, to reflect.Value) (any, error) {

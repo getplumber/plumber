@@ -8,7 +8,7 @@ Every key is snake_case. Keys are read case-insensitively, so `GitHub` reads as 
 error that gives the right spelling, suggests the closest key or lists the valid ones. A file is read on top of
 the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
 default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
-ignored. A string that reads as the key's type, such as `"true"` for a boolean, is accepted
+ignored. A value of another type is an error: `"true"` and `0` are not booleans
 ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 

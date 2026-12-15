@@ -3,28 +3,31 @@ package config
 import (
 	"math"
 	"reflect"
-	"strings"
 	"testing"
 
-	"github.com/spf13/viper"
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func readViper(t *testing.T, src string) *viper.Viper {
+func parseYAML(t *testing.T, src string) map[string]any {
 	t.Helper()
-	v := viper.New()
-	v.SetConfigType("yaml")
-	require.NoError(t, v.ReadConfig(strings.NewReader(src)))
-	return v
+	var settings map[string]any
+	require.NoError(t, yaml.Unmarshal([]byte(src), &settings))
+	return settings
 }
 
 func decode(t *testing.T, src string) (*Config, error) {
 	t.Helper()
 	got := Default()
-	return got, readViper(t, src).Unmarshal(got, DecoderConfig)
+	c := &mapstructure.DecoderConfig{Result: got}
+	DecoderConfig(c)
+	dec, err := mapstructure.NewDecoder(c)
+	require.NoError(t, err)
+	return got, dec.Decode(parseYAML(t, src))
 }
 
 func TestDecoderConfig(t *testing.T) {
@@ -96,7 +99,10 @@ func TestDecoderConfig(t *testing.T) {
 			}},
 		},
 		{name: "null keeps the default", yaml: "github:\n  container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
-		{name: "string read as a boolean", yaml: "analyze:\n  sanity: \"true\"\n", want: want{change: func(c *Config) { c.Analyze.Sanity = true }}},
+		{name: "string for a boolean", yaml: "analyze:\n  sanity: \"true\"\n", want: want{error: "analyze.sanity"}},
+		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
+		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
+		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
 		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
 		{name: "wrong type", yaml: "analyze:\n  sanity: \"yes\"\n", want: want{error: "analyze.sanity"}},
 		{name: "unknown score stage", yaml: "analyze:\n  min_score:\n    statc: A\n", want: want{error: `min_score: unknown stage "statc" (want static, depth or sanity)`}},

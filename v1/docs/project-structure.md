@@ -57,8 +57,9 @@ Rules for the code:
   an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: each command that reads the
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
-- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. Viper finds and reads the file, and the
-  `PLUMBER_*` variables. Only `internal/gitrepo` imports go-git. Nothing runs the `git` binary.
+- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. `env.Env` finds the file and reads
+  `PLUMBER_CONFIG`, and a new Viper instance reads the file. Only `internal/gitrepo` imports go-git. Nothing runs
+  the `git` binary.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
@@ -102,9 +103,9 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 
-`analyze` and `config validate` each build an `env.Env` with `env.New()`. Its Viper instance reads the variables
-prefixed with `PLUMBER_` ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `Env.Load` takes the file that
-`-c/--config` names, then the one in `PLUMBER_CONFIG`, which must then exist. Otherwise Viper looks for
+`analyze` and `config validate` each build an `env.Env` with `env.New()`
+([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `Env.Load` takes the file that
+`-c/--config` names, then the one in `PLUMBER_CONFIG`, which must then exist. Otherwise it looks for
 `.plumber.yaml` from the working directory up to the root, and none means the built-in default:
 
 1. Viper reads the file. A YAML error names the file.

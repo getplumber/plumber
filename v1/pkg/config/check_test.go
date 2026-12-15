@@ -1,10 +1,27 @@
 package config
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 )
+
+func inFile(settings map[string]any) func(key string) bool {
+	return func(key string) bool {
+		var value any = settings
+		for part := range strings.SplitSeq(key, ".") {
+			section, ok := value.(map[string]any)
+			if !ok {
+				return false
+			}
+			if value, ok = section[part]; !ok {
+				return false
+			}
+		}
+		return true
+	}
+}
 
 func TestCheck(t *testing.T) {
 	t.Parallel()
@@ -29,7 +46,7 @@ func TestCheck(t *testing.T) {
 		{name: "engine", yaml: "version: \"3.0\"\nengine: x\n", want: v0},
 		{name: "github controls", yaml: "github:\n  controls:\n    a: true\n", want: v0},
 		{name: "gitlab controls", yaml: "version: \"3.0\"\ngitlab:\n  controls: {}\n", want: v0},
-		{name: "key in another case", yaml: "Version: \"3.0\"\nGitHub:\n  Container:\n    Enabled: false\n"},
+		{name: "key in another case", yaml: "version: \"3.0\"\nGitHub: {}\n", want: `key "GitHub" must be snake_case: write "github"`},
 		{name: "key with a dash", yaml: "version: \"3.0\"\ngithub:\n  container:\n    forbidden-tags: {enabled: true}\n", want: `key "github.container.forbidden-tags" must be snake_case: write "forbidden_tags"`},
 		{
 			name: "unknown key",
@@ -41,8 +58,8 @@ func TestCheck(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			v := readViper(t, tt.yaml)
-			err := Check(v.AllSettings(), v.InConfig)
+			settings := parseYAML(t, tt.yaml)
+			err := Check(settings, inFile(settings))
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
