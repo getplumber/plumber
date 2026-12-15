@@ -6,9 +6,6 @@ reads it alone, so that `config.Check` names an unknown key of the file and neve
 it again, and `viper.Unmarshal` decodes it, with the flags and variables bound on it, on top of `config.Default()`.
 `Load` returns the configuration and the path it read. `analyze` loads it in `PreRunE`.
 
-`-c` names the file, `PLUMBER_CONFIG` names it when `-c` is absent, and otherwise `Env.Load` looks for
-`.plumber.yaml` in the working directory, then in each parent up to the root. `--no-config` skips the file.
-
 `PLUMBER_CONFIG` is read with `os.Getenv`. The Viper instance of `Env` has no `AutomaticEnv`. With it,
 `PLUMBER_VERSION`, which the GitHub Action sets to a release of the CLI, replaced the file's `version`, and any
 `PLUMBER_<KEY>` could change a setting. A variable counts only when a command binds it with `Env.BindEnv`. Each

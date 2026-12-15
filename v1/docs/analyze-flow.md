@@ -4,17 +4,13 @@ The design of the rewritten `plumber analyze`, for steps 8 to 12 of the
 [rewrite order](project-structure.md#rewrite-order). Built so far: reading the CI files of a remote repository,
 parsing them and running the controls.
 
-A run has five stages before the evaluation:
+A run has five phases before the evaluation:
 
 1. Preflight: the token is set, it can read the repository, and the ref exists.
 2. Source: the files of a local clone, or of a remote repository through the provider's API.
 3. Static analysis of the workflows or of `.gitlab-ci.yml`.
 4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
 5. Settings: the project settings, such as branch protection, read when an enabled check needs them.
-
-Stages 4 and 5 have no switch. A run reads every import the token can read, and the settings an enabled check needs.
-An import or a check the token can't read for is "not run". `min_score` can also be set in the `analyze:` section of
-`.plumber.yaml` ([Configuration](project-structure.md#configuration)).
 
 ## Overview
 
@@ -64,9 +60,9 @@ sequenceDiagram
 
 ## Inputs, configuration and preflight
 
-The options and where each lives are in [feature-inventory.md](feature-inventory.md#analyze-flags). A flag wins over
-its variable, which wins over the file, and an empty one counts as unset. The target, the ref and the checks below run
-on the merged values, and every error is a usage error that exits 2 before any request.
+The options, where each lives and which one wins are in [feature-inventory.md](feature-inventory.md#analyze-flags).
+The target, the ref and the checks below run on the merged values, and every error is a usage error that exits 2
+before any request.
 
 The subcommand names the provider: `analyze github` or `analyze gitlab`. `analyze` alone prints its help, and
 `analyze <target>` is an error that names both subcommands.
@@ -78,6 +74,9 @@ A target is read in this order:
 3. Anything else is a path on github.com or gitlab.com: `owner/repo`, or `group/subgroup/project`. A GitLab group with
    a dot in its name stays a path. A path whose first segment is github.com, gitlab.com, a `*.ghe.com` host, a `www.`
    host, or has a port or a user, is an error that gives the URL to write.
+
+A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a
+path after the project is refused.
 
 Without a target, `internal/gitrepo` finds the clone from the working directory or one of its parents, linked worktrees
 included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
@@ -97,7 +96,7 @@ the host:
 The API is always called over https: an `http://` target only names the host, and a port in it is kept. A default port
 (443, or 80 for `http://`) and an ssh port are dropped.
 
-The token is `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host. v0's
+The token is `GITHUB_TOKEN`, then `GH_TOKEN`, on every GitHub host, and `GITLAB_TOKEN` on every GitLab host. v0's
 `GH_ENTERPRISE_TOKEN` and the `gh auth login` credential aren't read.
 
 `--ref` takes a branch, a tag or a commit SHA. Empty means the repository's default branch, or `HEAD` without a target.
@@ -122,11 +121,18 @@ token and no network.
 
 ## Source and static analysis
 
-[Repository access](project-structure.md#repository-access) describes how a remote repository is read. On GitLab, the
-files of `include:local` are fetched too, level by level. Each provider expands its own document (GitLab's `extends`,
-`default`, `!reference` and anchors, GitHub's matrix images), keeps the file and line of every node, and records the
-imports for the resolve stage. A node whose shape is wrong gives a warning and is left out
-([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
+A remote repository is read through the provider's API, at one commit, and never cloned
+([ADR 0004](adr/0004-read-a-branch-at-one-commit.md)):
+
+- GitHub: one GraphQL query returns the commit and the workflow files. REST only reads a blob that GraphQL truncates,
+  and what GraphQL has no field for.
+- GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`. The files of
+  `include:local` are fetched too, level by level.
+- A project referenced many times at the same ref is read once per run.
+
+Each provider expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
+images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
+wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 
 ## Resolve
 
@@ -191,10 +197,6 @@ A finding counts in the score of the file it is in, whatever its control: a forb
 push, the badge, the platform and `plumberScore` keep reading the overall score. `--min-score` and the `min_score` key
 gate on the overall score (`A`) or on each stage (`static=A,depth=C,settings=A`). With no `min_score`, a run needs 100
 points, as today.
-
-The attack paths may be simpler to find on a graph of the repository than in the provider's document. A draft of such a
-graph was dropped. Think of it again if a policy has to rebuild a graph in Rego, as today's
-`policies/situation/situation.rego` does.
 
 ## Behaviors kept from today's CLI
 

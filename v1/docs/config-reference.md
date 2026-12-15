@@ -8,7 +8,7 @@ error that gives the right spelling, suggests the closest key or lists the valid
 the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
 default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
 ignored. A value of another type is an error: `"true"` and `0` are not booleans
-([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). `version` is required and must be the string
+([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
 `analyze` and `config validate` read the file that `-c` names, or else the one `PLUMBER_CONFIG` names. Otherwise

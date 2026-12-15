@@ -5,8 +5,8 @@ for its commands ([project-structure.md](project-structure.md#rewrite-order)). A
 it is. v1 is a major release: what it removes goes with no warning release first, and the v1 migration guide and
 `CHANGELOG.md` list it.
 
-"Users" are the integrations that pass a flag: the GitHub Action (`action.yml`) and the GitLab component
-(`templates/plumber.yml`, through `PLUMBER_ANALYZE_*` variables).
+The Users columns name the [integrations](glossary.md#where-it-runs) that pass an option: the GitHub Action
+(`action.yml`) and the GitLab component (`templates/plumber.yml`, through `PLUMBER_ANALYZE_*` variables).
 
 ## What changes for users
 
@@ -18,27 +18,25 @@ Built:
 | The target can be a git remote (`git@host:path.git`), and without one `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, with no `git` binary | A local run reads the files on disk |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
-| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic | 27 controls on each |
+| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists the provider's controls, before any request | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
-| A run reads only the repository's own files | Fetches every import, and the settings a control needs |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
 | `PLUMBER_LOG_LEVEL` sets the log level: `debug`, `info` (default), `warn` or `error` | `--verbose` |
 | Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
+| `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | Unknown keys are ignored |
+| The `mise` section and each of its checks must say `enabled` | A check that doesn't say is on |
 
 Planned:
 
 | Change | Step |
 |---|---|
-| `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | 7 |
-| The `mise` section and each of its checks must say `enabled`; a v0 file without `extends` reads a missing one as on | 7 |
-| A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 9, 11, 12 |
-| A local run needs no `git` binary | 9 |
-| `plumber doctor` checks the setup and the rights of the token, check by check | after 11, 12 |
-| Three scores, Static, Depth and Settings, each with its gate | 9, 13 |
-| The checks of zizmor and poutine | 18 |
+| A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 10, 11 |
+| `plumber doctor` checks the setup and the rights of the token, check by check | after 10, 11 |
+| Three scores, Static, Depth and Settings, each with its gate | 10 to 12 |
+| The checks of zizmor and poutine | 15 |
 
 ## Commands
 
@@ -50,14 +48,14 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 |---|---|---|
 | `capabilities`, `capabilities defaults` | remove | No command prints the built-in list. It stays in `pkg/config/capabilities.yaml`. |
 | `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
-| `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. |
+| `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. `--all` and `--json` go. |
 | `config view` | remove | It prints the whole configuration, hundreds of lines for a file that changes two keys. `config diff` shows what a file changes. |
 | `config resolve` | remove | `config view` that writes to a file, for the same reason. |
 | `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay, and `diff` lists only the keys whose value differs from the default. |
 | `config generate --overlay` | remove | Every file is an overlay in v1, so a file with only `version: "3.0"` is already the starter. |
 | `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
-| `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
+| `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o <file> -f` replaces `--in-place`, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
 | `analyze` | split into `analyze github` and `analyze gitlab` | The subcommand names the provider, so `--provider` and the lookup from the host go. `analyze` alone prints its help. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
@@ -73,7 +71,7 @@ are.
 
 | Input | Flag | Variable | Key | Users | Decision |
 |---|---|---|---|---|---|
-| Target | `analyze github\|gitlab [target]` | | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com. Another host is named only by an `http(s)://` or `ssh://` URL or a git remote, so a GitLab group with a dot in its name stays a path. A path that starts with github.com, gitlab.com, a `*.ghe.com` host, a `www.` host or a port is refused with the URL to write. Without a target, the `origin` of the clone. A host that is github.com, `*.ghe.com` or gitlab.com and belongs to the other subcommand is a usage error. A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a path after the project is refused. The API is called over https, even for an `http://` target. |
+| Target | `analyze github\|gitlab [target]` | | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
 | Ref | `--ref` | `PLUMBER_ANALYZE_REF` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch`. |
 | Controls | `--controls`, `--skip-controls` | | | Action, component | Kept as flags, and an error when both are given. No key and no variable: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
 | Score gate | `--min-score` | `PLUMBER_ANALYZE_MIN_SCORE` | `min_score` | Action, component | A letter, or one per stage: `--min-score static=A,depth=C,settings=B`. |
@@ -101,6 +99,14 @@ Kept as they are:
 
 The help loses its hand-written "Optional flags" list, which has drifted from the real flags, and keeps the examples
 and exit codes.
+
+### The GitLab component at the switch
+
+The component sets `PLUMBER_ANALYZE_CONTROLS`, `_SKIP_CONTROLS`, `_PROJECT`, `_GITLAB_URL`, `_BRANCH`, `_FAIL_WARNINGS`,
+`_MIN_POINTS`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`, and v1 ignores all of them. At the switch it must stop
+setting them and run `analyze gitlab` with flags and the target instead, or its controls filter, project, branch and gate would be dropped
+without an error. `_CONFIG` comes from the `config_file` input, and v1 reads `PLUMBER_CONFIG`: the component passes `-c`
+or sets `PLUMBER_CONFIG`, or a custom file is silently replaced by `.plumber.yaml` or the default.
 
 ## Output formats
 
@@ -199,57 +205,3 @@ Controls (G: GitLab, H: GitHub):
 
 The 27 GitHub controls benched in `configuration/registry.go` have no v1 check
 ([monorepo#934](https://github.com/getplumber/monorepo/issues/934)).
-
-## Removals in v1
-
-The rows of `test/v0` keep the old behavior until the switch, which deletes them.
-
-| Item | Replacement |
-|---|---|
-| `analyze --threshold`, `--min-points` | `--min-score` |
-| `analyze --sanity` | none: a run reads the settings when an enabled check needs them |
-| `analyze --no-controls` | `--controls` and `--skip-controls` |
-| `analyze --fail-warnings` | none: loading has only errors |
-| `analyze --score-profile` | none: v1 scores with v4 only |
-| `analyze --provider` | `analyze github`, `analyze gitlab` |
-| `analyze --github-url`, `--gitlab-url`, `--project` | the target: `owner/repo`, or a URL on another host |
-| `analyze --branch` | `--ref`, which also takes a tag or a commit |
-| `analyze --score` | none: the banner is on by default |
-| `score-compare` | an internal tool for Radar |
-| `capabilities`, `capabilities defaults` | none: the built-in list is in `pkg/config/capabilities.yaml` |
-| `catalog` | `explain <control>` for the ISSUE codes, `config generate` for the controls and checks |
-| `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. |
-| `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
-| `config view`, `config resolve` | `config diff` for what a file changes |
-| `config generate --overlay` | none: a file with only `version: "3.0"` is the starter |
-| `config slim` | `config migrate` for a v0 file, `config diff` for what a file changes |
-| `config migrate --input` | `-c/--config` |
-| `config migrate --in-place` | `-o <file> -f` |
-| `config validate --fail-warnings` | none: loading has only errors |
-| `extends: plumber:default` | none: every file overlays the built-in default |
-| a file without `extends`, read as the whole configuration | none: `config migrate` keeps every key, and the file overlays the default |
-| `auth.requireAuth` | none: it never did anything |
-| top-level `controls` and `engine` | `config migrate` |
-| v0.2.x blocks in the JSON | the `findings` array |
-| `-v`, `--verbose` | `PLUMBER_LOG_LEVEL=debug` |
-
-The release notes also say that a run reads every import and setting the token can read, and lists the rest as "not
-run". The token needs the rights for what the enabled checks read.
-
-The component sets `PLUMBER_ANALYZE_CONTROLS`, `_SKIP_CONTROLS`, `_PROJECT`, `_GITLAB_URL`, `_BRANCH`, `_FAIL_WARNINGS`,
-`_MIN_POINTS`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`, and v1 ignores all of them. At the switch it must stop
-setting them and run `analyze gitlab` with flags and the target instead, or its controls filter, project, branch and gate would be dropped
-without an error. `_CONFIG` comes from the `config_file` input, and v1 reads `PLUMBER_CONFIG`: the component passes `-c`
-or sets `PLUMBER_CONFIG`, or a custom file is silently replaced by `.plumber.yaml` or the default.
-
-## Bugs found, to fix on `main`
-
-- Unknown top-level keys of `.plumber.yaml` are ignored without a warning
-  (`ValidateKnownKeys` only walks `controls`); `docs/plumber-yaml-v2-migration.md:116` says they warn.
-- `controlsConfigIsZero` (`configuration/v1_to_v2.go:70`) checks 25 of the 42 control fields, so a v1
-  file whose `controls:` only holds GitHub controls is not converted and gets no warning.
-- `docs/plumber-yaml-v2-migration.md` lists `pipelineMustIncludeComponent` as a GitHub example (it is
-  GitLab only) and calls 0.3.x current.
-- `templates/plumber.yml:47` mentions a `sarif_file` input the component doesn't have.
-- The comments at `configuration/plumberconfig.go:220` and `:276` describe an `enabledControls`
-  allowlist and an "absent means enabled" rule that the code doesn't have.
