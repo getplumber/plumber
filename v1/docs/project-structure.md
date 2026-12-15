@@ -172,7 +172,7 @@ Brew may install a newer one: CI is the reference.
 
 ## Documentation
 
-The user documentation gets its own PR at the end of the refactoring (step 17). Until then, the refactoring
+The user documentation gets its own PR at the end of the refactoring (step 18). Until then, the refactoring
 writes no guide, command reference or site data. A test fails when a command or a flag has no description.
 
 ## Reference repositories
@@ -225,13 +225,12 @@ Done:
 
 To do:
 
-6. `config`, in five issues:
+6. `config`, in four issues:
    - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
      or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
    - monorepo#969: `diff`. `view` and `resolve` are not rewritten.
    - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
    - monorepo#971: `migrate`. It keeps every key and refuses a key with no v1 name.
-   - monorepo#972: `init`.
 7. `score-compare`: not rewritten. Its rows go at the switch.
 8. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
    `--resolve-depth`, `--sanity`, the score gates, preflight, and the usage errors raised before any request. The
@@ -269,9 +268,12 @@ To do:
     PR, with Plumber's own ISSUE codes.
 16. Platform: `platform/backend` moves to the `pkg/` packages, and its stored policies to the v1 names
     ([monorepo#939](https://github.com/getplumber/monorepo/issues/939)).
-17. Documentation, in one PR: the user guides, the command and configuration references, and what the site
+17. `config init` (monorepo#972): its questions on the v1 controls and checks, and its answers written on top of
+    `config.Default()`. The switch deletes the old `cmd/init.go` and its `test/v0` rows, so this step reads them
+    from the last commit before the switch, and released binaries have no `config init` between the two.
+18. Documentation, in one PR: the user guides, the command and configuration references, and what the site
     needs to render them. It settles how they are written and published.
 
 Steps 10 and 11 can run in either order, and 12 can start when one of them is done. Every PR of steps 10 to 12 runs
 the corpus of its provider and lists each new expected difference. Step 14 can run at any time, step 15 needs both
-providers and the switch, step 16 comes after the switch, and step 17 comes last.
+providers and the switch, steps 16 and 17 come after the switch, and step 18 comes last.
