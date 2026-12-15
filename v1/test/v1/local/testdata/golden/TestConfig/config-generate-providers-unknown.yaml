@@ -1,0 +1,5 @@
+command: plumber config generate --providers bitbucket
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: unknown provider "bitbucket" (want github, gitlab, mise)

@@ -10,6 +10,7 @@ stdout: |
 
   Available Commands:
     diff        Show what a configuration file changes from the built-in default
+    generate    Write the built-in default to a configuration file
     validate    Check a configuration file
 
   Flags:

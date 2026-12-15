@@ -20,7 +20,7 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 			return cmd.Help()
 		},
 	}
-	configCmd.AddCommand(newDiffCmd(), newValidateCmd())
+	configCmd.AddCommand(newDiffCmd(), newGenerateCmd(), newValidateCmd())
 	return configCmd
 }
 

@@ -39,9 +39,9 @@ Planned:
 
 ## Commands
 
-Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`, `init`, `slim` and
-`validate`. `config generate` builds its file from `config.Default()`, and `--overlay` still writes the minimal
-starter.
+Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`, `init` and `validate`.
+`config generate` builds its file from `config.Default()`, and `--providers` keeps only the `github`, `gitlab` or
+`mise` sections it names.
 
 | Command | Decision | Why |
 |---|---|---|
@@ -51,6 +51,8 @@ starter.
 | `config view` | remove | It prints the whole configuration, hundreds of lines for a file that changes two keys. `config diff` shows what a file changes. |
 | `config resolve` | remove | `config view` that writes to a file, for the same reason. |
 | `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay, and `diff` lists only the keys whose value differs from the default. |
+| `config generate --overlay` | remove | Every file is an overlay in v1, so a file with only `version: "3.0"` is already the starter. |
+| `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o` is new, as in the other subcommands. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
@@ -186,6 +188,8 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `explain ISSUE-…`, `explain --all`, `explain --json` | `explain <control>`. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. |
 | `CTRL-` ids | the name of the control (`container`) or the path of the check (`container.forbidden_tags`) |
 | `config view`, `config resolve` | `config diff` for what a file changes |
+| `config generate --overlay` | none: a file with only `version: "3.0"` is the starter |
+| `config slim` | `config migrate` for a v0 file, `config diff` for what a file changes |
 | `config migrate --input` | `-c/--config` |
 | `config validate --fail-warnings` | none: loading has only errors |
 | `extends: plumber:default` | none: every file overlays the built-in default |

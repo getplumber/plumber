@@ -229,7 +229,7 @@ To do:
    - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
      or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
    - monorepo#969: `diff`. `view` and `resolve` are not rewritten.
-   - monorepo#970: `generate` and `slim`.
+   - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
    - monorepo#971: `migrate`.
    - monorepo#972: `init`.
 7. `score-compare`: not rewritten. Its rows go at the switch.
