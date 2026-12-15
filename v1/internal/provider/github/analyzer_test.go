@@ -23,6 +23,7 @@ func TestNewAnalyzer(t *testing.T) {
 	tests := []struct {
 		name     string
 		path     string
+		config   func(c *configgithub.Github)
 		controls []string
 		want     want
 	}{
@@ -30,6 +31,13 @@ func TestNewAnalyzer(t *testing.T) {
 			name: "owner/repo, with the flags",
 			path: "o/r",
 			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), owner: "o", repo: "r", branch: "main"}, controls: controls(configgithub.Default())}},
+		},
+		{
+			name:     "control turned off in the configuration",
+			path:     "o/r",
+			config:   func(c *configgithub.Github) { c.Container.Enabled = false },
+			controls: []string{"container"},
+			want:     want{error: errorContains("controls turned off in the configuration: container")},
 		},
 		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o")`)}},
 		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o/r/x")`)}},
@@ -44,7 +52,11 @@ func TestNewAnalyzer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := NewAnalyzer(zerolog.Nop(), tt.path, "main", tt.controls)
+			cfg := configgithub.Default()
+			if tt.config != nil {
+				tt.config(cfg)
+			}
+			got, err := NewAnalyzer(zerolog.Nop(), cfg, tt.path, "main", tt.controls)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.analyzer, got)
 		})

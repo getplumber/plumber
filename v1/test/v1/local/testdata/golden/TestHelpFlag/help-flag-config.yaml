@@ -1,0 +1,18 @@
+command: plumber config --help
+exit: 0
+stdout: |
+  Commands that read and check the .plumber.yaml configuration. A file is read
+  on top of the built-in default: a key it leaves out keeps its default value.
+
+  Usage:
+    plumber config [flags]
+    plumber config [command]
+
+  Available Commands:
+    validate    Check a configuration file
+
+  Flags:
+    -h, --help[=true|false]   help for config
+
+  Use "plumber config [command] --help" for more information about a command.
+stderr: ""

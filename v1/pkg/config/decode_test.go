@@ -2,23 +2,35 @@ package config
 
 import (
 	"math"
-	"strings"
+	"reflect"
 	"testing"
 
-	"github.com/spf13/viper"
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func readSettings(t *testing.T, src string) map[string]any {
+func parseYAML(t *testing.T, src string) map[string]any {
 	t.Helper()
-	v := viper.New()
-	v.SetConfigType("yaml")
-	require.NoError(t, v.ReadConfig(strings.NewReader(src)))
-	return v.AllSettings()
+	var settings map[string]any
+	require.NoError(t, yaml.Unmarshal([]byte(src), &settings))
+	return settings
 }
 
-func TestDecode(t *testing.T) {
+func decode(t *testing.T, src string) (*Config, error) {
+	t.Helper()
+	got := Default()
+	c := &mapstructure.DecoderConfig{Result: got}
+	DecoderConfig(c)
+	dec, err := mapstructure.NewDecoder(c)
+	require.NoError(t, err)
+	return got, dec.Decode(parseYAML(t, src))
+}
+
+func TestDecoderConfig(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		change func(c *Config)
@@ -39,6 +51,7 @@ func TestDecode(t *testing.T) {
 				c.Analyze.MinPoints = new(float64(80))
 			}},
 		},
+		{name: "resolve depth as a number", yaml: "analyze:\n  resolve_depth: 2\n", want: want{change: func(c *Config) { c.Analyze.ResolveDepth = ResolveDepth{Levels: 2} }}},
 		{
 			name: "score letters per stage",
 			yaml: "analyze:\n  min_score:\n    static: A\n    depth: C\n",
@@ -55,9 +68,21 @@ func TestDecode(t *testing.T) {
 			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
 		},
 		{
+			name: "key in another case",
+			yaml: "GitHub:\n  Container:\n    Enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
+		},
+		{
 			name: "list replaced",
 			yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: [edge]\n",
 			want: want{change: func(c *Config) { c.Gitlab.Container.ForbiddenTags.Tags = []string{"edge"} }},
+		},
+		{
+			name: "list of objects replaced",
+			yaml: "github:\n  pipeline:\n    authorized_runners: {authorized_runners: [{group: g}]}\n",
+			want: want{change: func(c *Config) {
+				c.Github.Pipeline.AuthorizedRunners.AuthorizedRunners = []github.AuthorizedRunner{{Group: "g"}}
+			}},
 		},
 		{
 			name: "check off by default turned on",
@@ -73,44 +98,19 @@ func TestDecode(t *testing.T) {
 				c.Capabilities = []Capability{{Name: "sbom", Recognizers: []Recognizer{{Tool: "syft", Images: []string{"anchore/syft*"}}}}}
 			}},
 		},
-		{
-			name: "mise check with enabled",
-			yaml: "mise:\n  enabled: true\n  tasks:\n    enabled: true\n    required: [lint]\n",
-			want: want{change: func(c *Config) {
-				c.Mise.Enabled = true
-				c.Mise.Tasks.Enabled = true
-				c.Mise.Tasks.Required = []string{"lint"}
-			}},
-		},
-		{
-			name: "mise without enabled",
-			yaml: "mise:\n  required: true\n",
-			want: want{error: "decode the configuration: mise: enabled is missing (want true or false)"},
-		},
-		{
-			name: "mise check without enabled",
-			yaml: "mise:\n  enabled: true\n  tasks:\n    required: [lint]\n",
-			want: want{error: "decode the configuration: mise.tasks: enabled is missing (want true or false)"},
-		},
-		{name: "unknown top-level key", yaml: "engine: {a: 1}\n", want: want{error: `decode the configuration: json: unknown field "engine"`}},
-		{name: "v0 controls", yaml: "github:\n  controls:\n    a: {enabled: true}\n", want: want{error: `decode the configuration: json: unknown field "controls"`}},
-		{
-			name: "unknown key in a control",
-			yaml: "github:\n  container:\n    forbidden_tags:\n      enable: false\n",
-			want: want{error: `decode the configuration: json: unknown field "enable"`},
-		},
-		{
-			name: "wrong type",
-			yaml: "analyze:\n  sanity: \"yes\"\n",
-			want: want{error: "decode the configuration: json: cannot unmarshal string into Go struct field "},
-		},
-		{name: "unknown score stage", yaml: "analyze:\n  min_score:\n    statc: A\n", want: want{error: `decode the configuration: min_score: unknown stage "statc" (want static, depth or sanity)`}},
+		{name: "null keeps the default", yaml: "github:\n  container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
+		{name: "string for a boolean", yaml: "analyze:\n  sanity: \"true\"\n", want: want{error: "analyze.sanity"}},
+		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
+		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
+		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
+		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
+		{name: "wrong type", yaml: "analyze:\n  sanity: \"yes\"\n", want: want{error: "analyze.sanity"}},
+		{name: "unknown score stage", yaml: "analyze:\n  min_score:\n    statc: A\n", want: want{error: `min_score: unknown stage "statc" (want static, depth or sanity)`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := Default()
-			err := Decode(readSettings(t, tt.yaml), got)
+			got, err := decode(t, tt.yaml)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -123,43 +123,37 @@ func TestDecode(t *testing.T) {
 	}
 }
 
-func TestDecodeEmpty(t *testing.T) {
+func TestReplaceList(t *testing.T) {
+	t.Parallel()
+	list := []string{"a", "b"}
+	got, err := replaceList(reflect.ValueOf([]string{"c"}), reflect.ValueOf(&list).Elem())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"c"}, got)
+	assert.Nil(t, list)
+}
+
+func TestUnmarshalMapstructure(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		settings map[string]any
+		name  string
+		value any
+		want  string
 	}{
-		{name: "no settings"},
-		{name: "provider", settings: map[string]any{"github": nil, "gitlab": map[string]any{}}},
-		{name: "control", settings: map[string]any{"github": map[string]any{"container": nil}}},
-		{name: "check", settings: map[string]any{"github": map[string]any{"container": map[string]any{"forbidden_tags": nil}}}},
-		{name: "list", settings: map[string]any{"gitlab": map[string]any{"container": map[string]any{"forbidden_tags": map[string]any{"tags": nil}}}}},
-		{name: "mise check", settings: map[string]any{"mise": map[string]any{"tasks": nil}}},
+		{name: "passed as JSON", value: "max"},
+		{name: "not JSON", value: math.Inf(1), want: "json: unsupported value: +Inf"},
+		{name: "rejected", value: "min", want: `resolve_depth: "min" is neither a number nor "max"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := Default()
-			require.NoError(t, Decode(tt.settings, got))
-			assert.Equal(t, Default(), got)
+			var got ResolveDepth
+			err := unmarshalMapstructure(tt.value, &got)
+			if tt.want != "" {
+				assert.EqualError(t, err, tt.want)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, ResolveDepth{Max: true}, got)
 		})
 	}
-}
-
-func TestDecodeTwice(t *testing.T) {
-	t.Parallel()
-	capability := func(name string, recognizer map[string]any) map[string]any {
-		return map[string]any{"capabilities": []any{map[string]any{"name": name, "recognizers": []any{recognizer}}}}
-	}
-	got := Default()
-	require.NoError(t, Decode(capability("sbom", map[string]any{"tool": "syft", "images": []any{"anchore/syft*"}}), got))
-	require.NoError(t, Decode(capability("scan", map[string]any{"commands": []any{"trivy *"}}), got))
-	require.NoError(t, Decode(map[string]any{"version": "3.0"}, got))
-	assert.Equal(t, []Capability{{Name: "scan", Recognizers: []Recognizer{{Commands: []string{"trivy *"}}}}}, got.Capabilities)
-}
-
-func TestDecodeNotJSON(t *testing.T) {
-	t.Parallel()
-	err := Decode(map[string]any{"version": math.Inf(1)}, &Config{})
-	assert.EqualError(t, err, "decode the configuration: json: unsupported value: +Inf")
 }

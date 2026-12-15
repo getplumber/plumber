@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b -c overlay.plumber.yaml --controls container
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: controls turned off in the configuration: container\n"

@@ -125,3 +125,17 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveDepthUnmarshalMapstructure(t *testing.T) {
+	t.Parallel()
+	var got ResolveDepth
+	require.NoError(t, got.UnmarshalMapstructure(2))
+	assert.Equal(t, ResolveDepth{Levels: 2}, got)
+}
+
+func TestMinScoreUnmarshalMapstructure(t *testing.T) {
+	t.Parallel()
+	var got MinScore
+	require.NoError(t, got.UnmarshalMapstructure(map[string]any{"static": "a"}))
+	assert.Equal(t, MinScore{Static: "A"}, got)
+}

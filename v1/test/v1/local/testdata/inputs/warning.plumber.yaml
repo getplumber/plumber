@@ -1,0 +1,6 @@
+# Valid YAML with a key Plumber does not know: an error in v1.
+version: "3.0"
+github:
+  container:
+    enabled: true
+    not_a_real_option: true

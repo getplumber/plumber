@@ -15,7 +15,6 @@ import (
 
 type Config struct {
 	Version      string         `json:"version"`
-	Extends      string         `json:"extends,omitempty"`
 	Analyze      Analyze        `json:"analyze,omitzero"`
 	Github       *github.Github `json:"github,omitzero"`
 	Gitlab       *gitlab.Gitlab `json:"gitlab,omitzero"`
@@ -69,6 +68,10 @@ func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
 	}
 	*d = ResolveDepth{Levels: n}
 	return nil
+}
+
+func (d *ResolveDepth) UnmarshalMapstructure(value any) error {
+	return unmarshalMapstructure(value, d)
 }
 
 type MinScore struct {
@@ -126,6 +129,10 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 	}
 	*s = out
 	return nil
+}
+
+func (s *MinScore) UnmarshalMapstructure(value any) error {
+	return unmarshalMapstructure(value, s)
 }
 
 func scoreLetter(s string) (string, bool) {

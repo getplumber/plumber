@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b -c overlay.plumber.yaml --no-config
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: if any flags in the group [config no-config] are set none of the others can be; [config no-config] were all set\n"

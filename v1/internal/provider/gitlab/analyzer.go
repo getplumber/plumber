@@ -18,11 +18,11 @@ type Analyzer struct {
 	controls []policy.Control
 }
 
-func NewAnalyzer(log zerolog.Logger, host, path, branch string, names []string) (*Analyzer, error) {
+func NewAnalyzer(log zerolog.Logger, cfg *configgitlab.Gitlab, host, path, branch string, names []string) (*Analyzer, error) {
 	if !strings.Contains(path, "/") {
 		return nil, fmt.Errorf("a GitLab target is <host>/<namespace>/<project> (got %q)", host+"/"+path)
 	}
-	selected, err := policy.Select(controls(configgitlab.Default()), names)
+	selected, err := policy.Select(controls(cfg), names)
 	if err != nil {
 		return nil, err
 	}

@@ -4,8 +4,17 @@ The keys of `.plumber.yaml`, as the Go types of `pkg/config` read them. Change t
 adds, removes or changes a key. The docs bundle ships it as it is
 ([project-structure.md](project-structure.md#documentation)).
 
-Every key is snake_case. A file is read on top of the built-in default, so a key it leaves out keeps
-its default value, and a list in the file replaces the default one.
+Every key is snake_case. Keys are read case-insensitively, so `GitHub` reads as `github`. An unknown key is an
+error that gives the right spelling, suggests the closest key or lists the valid ones. A file is read on top of
+the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
+default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
+ignored. A value of another type is an error: `"true"` and `0` are not booleans
+([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). `version` is required and must be the string
+`"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
+
+`analyze` and `config validate` read the file that `-c` names, or else the one `PLUMBER_CONFIG` names. Otherwise
+they look for `.plumber.yaml` in the working directory, then in each parent directory. `analyze` runs on the
+built-in default when there is none, or with `--no-config`; `config validate` reports an error.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
@@ -19,7 +28,6 @@ The top level of the file.
 | Key | Type | Description |
 |---|---|---|
 | `version` | string | The version of the file's format. |
-| `extends` | string | The configuration this one builds on. The only value is plumber:default. |
 | `analyze` | Analyze | The options that decide what a run checks. |
 | `github` | github.Github | The GitHub controls. |
 | `gitlab` | gitlab.Gitlab | The GitLab controls. |
@@ -231,7 +239,7 @@ Verifies that third-party GitHub Actions referenced in workflows come from an au
 | `trust_same_org_actions` | bool | Trusts actions whose owner is the same org or user as the scanned repository. |
 | `minimum_stars` | int | When greater than 0, trusts any action whose upstream repository has at least this many GitHub stars; 0 disables the star check. |
 | `trusted_github_actions` | list of strings | Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively. |
-| `include_plumber_defaults` | bool | In overlay mode, unions Plumber's curated default trusted list with trusted_github_actions; set false to trust only the listed entries; ignored in legacy mode. |
+| `include_plumber_defaults` | bool | Unions Plumber's curated default trusted list with trusted_github_actions; set false to trust only the listed entries. |
 
 #### `github.actions.archived`
 
@@ -413,7 +421,7 @@ Verifies that container images referenced in the pipeline are pulled only from a
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. |
 | `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as nginx or alpine. |
-| `include_plumber_defaults` | bool | In overlay mode, unions Plumber's curated default trusted list with trusted_urls; set false to trust only the listed entries; ignored in legacy mode. |
+| `include_plumber_defaults` | bool | Unions Plumber's curated default trusted list with trusted_urls; set false to trust only the listed entries. |
 
 ### `gitlab.protection`
 

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/rs/zerolog"
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -16,13 +15,8 @@ const (
 	colorError = "\x1b[31mERR\x1b[0m \x1b[1merror\x1b[0m\n"
 )
 
-func setLevel(t *testing.T, value string) {
-	t.Helper()
-	viper.Set("log_level", value)
-	t.Cleanup(viper.Reset)
-}
-
-func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
+func TestNew(t *testing.T) {
+	t.Parallel()
 	type want struct {
 		log string
 	}
@@ -35,11 +29,11 @@ func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
 		{name: "debug", level: "debug", want: want{log: colorDebug + colorInfo + colorWarn + colorError}},
 		{name: "error", level: "error", want: want{log: colorError}},
 	}
-	for _, tt := range tests { //nolint:paralleltest // writes the global viper
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setLevel(t, tt.level)
+			t.Parallel()
 			var out bytes.Buffer
-			logger := New(&out)
+			logger := New(&out, tt.level)
 			logger.Debug().Msg("debug")
 			logger.Info().Msg("info")
 			logger.Warn().Msg("warn")
@@ -49,7 +43,8 @@ func TestNew(t *testing.T) { //nolint:paralleltest // writes the global viper
 	}
 }
 
-func TestLevel(t *testing.T) { //nolint:paralleltest // writes the global viper
+func TestLevel(t *testing.T) {
+	t.Parallel()
 	type want struct {
 		level zerolog.Level
 	}
@@ -68,10 +63,10 @@ func TestLevel(t *testing.T) { //nolint:paralleltest // writes the global viper
 		{name: "trace is not a level of the CLI", value: "trace", want: want{level: zerolog.InfoLevel}},
 		{name: "unknown is info", value: "nope", want: want{level: zerolog.InfoLevel}},
 	}
-	for _, tt := range tests { //nolint:paralleltest // writes the global viper
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setLevel(t, tt.value)
-			assert.Equal(t, tt.want.level, level())
+			t.Parallel()
+			assert.Equal(t, tt.want.level, level(tt.value))
 		})
 	}
 }

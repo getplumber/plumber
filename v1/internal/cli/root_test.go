@@ -9,7 +9,6 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -50,35 +49,10 @@ func TestExecute(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Cleanup(viper.Reset)
 			args := os.Args
 			t.Cleanup(func() { os.Args = args })
 			os.Args = tt.args
 			tt.want.error(t, Execute(testInfo()))
-		})
-	}
-}
-
-func TestSetupEnv(t *testing.T) {
-	type want struct {
-		value string
-	}
-	tests := []struct {
-		name  string
-		env   string
-		value string
-		key   string
-		want  want
-	}{
-		{name: "key reads PLUMBER_<KEY>", env: "PLUMBER_LOG_LEVEL", value: "debug", key: "log_level", want: want{value: "debug"}},
-		{name: "no prefix, not read", env: "LOG_LEVEL", value: "debug", key: "log_level", want: want{value: ""}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Cleanup(viper.Reset)
-			setupEnv()
-			t.Setenv(tt.env, tt.value)
-			assert.Equal(t, tt.want.value, viper.GetString(tt.key))
 		})
 	}
 }
@@ -171,8 +145,14 @@ func TestRootCommandExecute(t *testing.T) {
 		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version")}},
 		{name: "no -v shorthand", args: []string{"-v"}, want: want{error: equalError("unknown shorthand flag: 'v' in -v")}},
 		{name: "no argument prints the help", args: nil, want: want{error: assert.NoError, stdout: "Plumber scans"}},
-		{name: "--usage-spec prints the usage spec", args: []string{"--usage-spec"}, want: want{error: assert.NoError, stdout: "name plumber\nbin plumber\n"}},
 		{name: "unknown command", args: []string{"bogus"}, want: want{error: equalError(`unknown command "bogus" for "plumber"`)}},
+		{
+			name: "-c reaches a subcommand",
+			args: []string{"config", "validate", "-c", "missing.yaml"},
+			want: want{error: func(t assert.TestingT, err error, msgAndArgs ...any) bool {
+				return assert.ErrorContains(t, err, "open missing.yaml", msgAndArgs...)
+			}},
+		},
 		{
 			name: "a command's error comes back as it is",
 			args: []string{"failed"},

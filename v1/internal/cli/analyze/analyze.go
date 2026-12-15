@@ -11,11 +11,14 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
+	"github.com/getplumber/plumber/v1/internal/cli/flag"
+	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 	"github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Analyzer interface {
@@ -23,6 +26,8 @@ type Analyzer interface {
 }
 
 type analyzeOptions struct {
+	env.LoaderOptions
+
 	Branch   string
 	Controls []string
 	Output   string
@@ -33,13 +38,16 @@ type analyzeCommand struct {
 	opts analyzeOptions
 
 	log      zerolog.Logger
+	env      *env.Env
+	host     string
+	path     string
 	analyzer Analyzer
 
 	exitCode int
 }
 
 func NewCmd(log zerolog.Logger) *cobra.Command {
-	c := &analyzeCommand{log: log}
+	c := &analyzeCommand{log: log, env: env.New()}
 
 	analyzeCmd := &cobra.Command{
 		Use:   "analyze <target>",
@@ -53,6 +61,7 @@ JSON, and exits 1 when there are any and 2 when the analysis fails.
 The token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from
 GITLAB_TOKEN for gitlab.com.`,
 		Args:               c.readArgs,
+		PreRunE:            c.preRunE,
 		Run:                c.execute,
 		PersistentPostRunE: c.persistentPostRunE,
 	}
@@ -61,8 +70,12 @@ GITLAB_TOKEN for gitlab.com.`,
 	fs.SortFlags = false
 
 	fs.StringVar(&c.opts.Branch, "branch", "", "Branch to analyze (defaults to the repository's default branch)")
+	flag.AddConfig(fs, &c.opts.Config)
+	fs.BoolVar(&c.opts.NoConfig, "no-config", false, "Read no configuration file, only the built-in default")
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
+
+	analyzeCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 
 	c.cmd = analyzeCmd
 
@@ -86,8 +99,16 @@ func (c *analyzeCommand) readArgs(_ *cobra.Command, args []string) error {
 	if !ok || host == "" || !strings.Contains(host, ".") || slices.Contains(strings.Split(path, "/"), "") {
 		return fmt.Errorf("a target is <host>/<path>, such as github.com/owner/repo (got %q)", s)
 	}
-	host = strings.TrimPrefix(strings.ToLower(host), "www.")
-	a, err := c.newAnalyzer(host, path)
+	c.host, c.path = strings.TrimPrefix(strings.ToLower(host), "www."), path
+	return nil
+}
+
+func (c *analyzeCommand) preRunE(*cobra.Command, []string) error {
+	cfg, _, err := c.env.Load(c.opts.LoaderOptions)
+	if err != nil {
+		return err
+	}
+	a, err := c.newAnalyzer(cfg, c.host, c.path)
 	if err != nil {
 		return err
 	}
@@ -95,31 +116,31 @@ func (c *analyzeCommand) readArgs(_ *cobra.Command, args []string) error {
 	return nil
 }
 
-type analyzerFactory func(c *analyzeCommand, host, path string) (Analyzer, error)
+type analyzerFactory func(c *analyzeCommand, cfg *config.Config, host, path string) (Analyzer, error)
 
 var factories = map[string]analyzerFactory{
 	"github.com": newGitHub,
 	"gitlab.com": newGitLab,
 }
 
-func (c *analyzeCommand) newAnalyzer(host, path string) (Analyzer, error) {
+func (c *analyzeCommand) newAnalyzer(cfg *config.Config, host, path string) (Analyzer, error) {
 	factory, ok := factories[host]
 	if !ok {
 		return nil, fmt.Errorf("no analyzer for host %s (supported: %s)", host, strings.Join(slices.Sorted(maps.Keys(factories)), ", "))
 	}
-	return factory(c, host, path)
+	return factory(c, cfg, host, path)
 }
 
-func newGitHub(c *analyzeCommand, _, path string) (Analyzer, error) {
-	a, err := github.NewAnalyzer(c.log, path, c.opts.Branch, c.opts.Controls)
+func newGitHub(c *analyzeCommand, cfg *config.Config, _, path string) (Analyzer, error) {
+	a, err := github.NewAnalyzer(c.log, cfg.Github, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}
 	return a, nil
 }
 
-func newGitLab(c *analyzeCommand, host, path string) (Analyzer, error) {
-	a, err := gitlab.NewAnalyzer(c.log, host, path, c.opts.Branch, c.opts.Controls)
+func newGitLab(c *analyzeCommand, cfg *config.Config, host, path string) (Analyzer, error) {
+	a, err := gitlab.NewAnalyzer(c.log, cfg.Gitlab, host, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}

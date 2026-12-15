@@ -1,0 +1,18 @@
+command: plumber config validate --help
+exit: 0
+stdout: |
+  Validate reads a configuration file on top of the built-in default and reports
+  the first error: a YAML syntax error, a version other than "3.0", a file of
+  the old CLI, an unknown key or a value of the wrong type.
+
+  Examples:
+    plumber config validate
+    plumber config validate -c custom-plumber.yaml
+
+  Usage:
+    plumber config validate [flags]
+
+  Flags:
+    -c, --config string       Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+    -h, --help[=true|false]   help for validate
+stderr: ""
