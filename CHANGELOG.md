@@ -1,3 +1,15 @@
+## [0.7.38](https://github.com/getplumber/plumber/compare/v0.7.37...v0.7.38) (2026-12-15)
+
+
+### 🔧 Chores
+
+* **deps:** golang.org/x/net 0.64.0 for the IDNA advisory GO-2026-7051 ([#717](https://github.com/getplumber/plumber/issues/717)) ([95baa8b](https://github.com/getplumber/plumber/commit/95baa8b755da7f090b03b81728c30ec0a4b401db))
+
+
+### ✅ Tests
+
+* **policies:** a security job stopped through its template raises ISSUE-410 ([#710](https://github.com/getplumber/plumber/issues/710)) ([abef1bf](https://github.com/getplumber/plumber/commit/abef1bfd44ed6357548c0b15123eedffc62f0fee))
+
 ## [0.7.37](https://github.com/getplumber/plumber/compare/v0.7.36...v0.7.37) (2026-12-10)
 
 
