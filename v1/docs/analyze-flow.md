@@ -81,8 +81,9 @@ The provider comes from the first rule that decides:
    GitHub, and the other way round.
 5. Otherwise, exit 2, asking for `--provider github|gitlab`.
 
-Without a target, `internal/gitrepo` opens the clone with go-git, from the working directory or one of its parents,
-linked worktrees included, and the rules run on the host of `origin`. Nothing runs the `git` binary. A `--provider`,
+Without a target, `internal/gitrepo` finds the clone from the working directory or one of its parents, linked worktrees
+included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
+rules run on the host of `origin`. Nothing runs the `git` binary. A `--provider`,
 or a `PLUMBER_ANALYZE_PROVIDER`, that contradicts github.com or gitlab.com is an error that names where the value came
 from. The API base follows the host:
 

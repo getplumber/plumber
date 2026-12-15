@@ -34,7 +34,7 @@ v1/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
-    gitrepo/                 go-git: the origin remote and HEAD commit of a local clone (8)
+    gitrepo/                 reads the origin remote and HEAD commit from a local clone's files (8)
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
@@ -56,8 +56,8 @@ Rules for the code:
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
 - Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. `env.Env` finds the file and reads
-  `PLUMBER_CONFIG`, and a new Viper instance reads the file. Only `internal/gitrepo` imports go-git. Nothing runs
-  the `git` binary.
+  `PLUMBER_CONFIG`, and a new Viper instance reads the file. `internal/gitrepo` reads the clone's files with
+  the standard library, and nothing runs the `git` binary.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
@@ -144,7 +144,7 @@ Remote repositories are read through the provider's API, at one commit, and neve
 - By default a run reads the target's own files and nothing else. Imported material needs `--resolve-depth`, and
   the settings APIs are read when an enabled check needs them ([analyze-flow.md](analyze-flow.md#settings)).
 - A project referenced many times at the same ref will be read once per run.
-- Without a target, `analyze` opens the clone with go-git to read its `origin` remote and `HEAD` commit. A local
+- Without a target, `analyze` reads the `origin` remote and `HEAD` commit from the clone's files. A local
   run will read the files of that clone too.
 
 ## Policies

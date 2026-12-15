@@ -19,7 +19,7 @@ func parseTarget(s string) (target, error) {
 	s, _, _ = strings.Cut(s, "#")
 	s, _, _ = strings.Cut(s, "?")
 	if scheme, rest, ok := strings.Cut(s, "://"); ok {
-		rest = withoutUser(rest)
+		rest, _ = withoutUser(rest)
 		shown := scheme + "://" + rest
 		scheme = strings.ToLower(scheme)
 		if scheme != "https" && scheme != "http" && scheme != "ssh" {
@@ -31,9 +31,9 @@ func parseTarget(s string) (target, error) {
 		}
 		return splitTarget(authority+"/"+path, shown, false)
 	}
-	s = withoutUser(s)
+	s, user := withoutUser(s)
 	rest := s
-	if host, path, ok := strings.Cut(s, ":"); ok && !strings.Contains(host, "/") && !startsWithPort(path) {
+	if host, path, ok := strings.Cut(s, ":"); ok && !strings.Contains(host, "/") && (user || !startsWithPort(path)) {
 		rest = host + "/" + path
 	}
 	return splitTarget(rest, s, true)
@@ -48,12 +48,12 @@ func splitTarget(rest, shown string, needDot bool) (target, error) {
 	return target{host: strings.TrimPrefix(strings.ToLower(host), "www."), path: path}, nil
 }
 
-func withoutUser(s string) string {
+func withoutUser(s string) (string, bool) {
 	authority, _, _ := strings.Cut(s, "/")
 	if _, host, ok := strings.CutLast(authority, "@"); ok {
-		return host + s[len(authority):]
+		return host + s[len(authority):], true
 	}
-	return s
+	return s, false
 }
 
 func startsWithPort(s string) bool {

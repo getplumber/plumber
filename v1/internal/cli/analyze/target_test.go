@@ -41,6 +41,8 @@ func TestParseTarget(t *testing.T) {
 		{name: "browser url with a query and a fragment", input: "https://gitlab.com/g/p?tab=readme#top", want: want{target: target{"gitlab.com", "g/p"}}},
 		{name: "fragment alone", input: "github.com/o/r#readme", want: want{target: target{"github.com", "o/r"}}},
 		{name: "user without a colon", input: "user@github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "scp-like with an all-digit owner", input: "git@github.com:1234/repo.git", want: want{target: target{"github.com", "1234/repo"}}},
+		{name: "scp-like with an all-digit group and subgroups", input: "git@gitlab.example.com:42/sub/p.git", want: want{target: target{"gitlab.example.com", "42/sub/p"}}},
 		{name: "scp-like without a user", input: "github.com:o/r.git", want: want{target: target{"github.com", "o/r"}}},
 		{name: "scp-like without a user, subgroups", input: "gitlab.example.com:g/sub/p.git", want: want{target: target{"gitlab.example.com", "g/sub/p"}}},
 		{name: "port without a scheme", input: "gitlab.corp.io:8443/g/p", want: want{target: target{"gitlab.corp.io:8443", "g/p"}}},
@@ -111,6 +113,24 @@ func TestOriginTarget(t *testing.T) {
 			steps:  [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@gitlab.example.com:g/p.git"}},
 			commit: true,
 			want:   want{target: target{"gitlab.example.com", "g/p"}, commit: true},
+		},
+		{
+			name: "partial clone",
+			steps: [][]string{
+				{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r"},
+				{"config", "core.repositoryformatversion", "1"}, {"config", "extensions.partialclone", "origin"},
+			},
+			commit: true,
+			want:   want{target: target{"github.com", "o/r"}, commit: true},
+		},
+		{
+			name: "sparse checkout with a worktree config",
+			steps: [][]string{
+				{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r"},
+				{"config", "core.repositoryformatversion", "1"}, {"config", "extensions.worktreeConfig", "true"},
+			},
+			commit: true,
+			want:   want{target: target{"github.com", "o/r"}, commit: true},
 		},
 		{
 			name: "not a clone",
