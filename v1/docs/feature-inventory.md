@@ -40,7 +40,8 @@ Planned:
 ## Commands
 
 Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`, `init` and `validate`.
-`config generate` builds its file from `config.Default()`.
+`config generate` builds its file from `config.Default()`, and `--providers` keeps only the `github`, `gitlab` or
+`mise` sections it names.
 
 | Command | Decision | Why |
 |---|---|---|

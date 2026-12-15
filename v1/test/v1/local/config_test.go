@@ -31,6 +31,12 @@ func TestConfig(t *testing.T) {
 			args:  []string{"config", "generate", "-f"},
 			setup: [][]string{{"config", "generate"}},
 		},
+		{
+			name:        "config-generate-providers",
+			args:        []string{"config", "generate", "--providers", "mise", "-o", "mise.yaml"},
+			outputFiles: []string{"mise.yaml"},
+		},
+		{name: "config-generate-providers-unknown", args: []string{"config", "generate", "--providers", "bitbucket"}},
 
 		{name: "config-validate-ok", args: []string{"config", "validate", "-c", overlay}, inputs: []string{overlay}},
 		{

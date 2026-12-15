@@ -1,0 +1,54 @@
+command: plumber config generate --providers mise -o mise.yaml
+exit: 0
+stdout: |
+  Generated mise.yaml from the built-in default.
+stderr: ""
+files:
+  mise.yaml: |
+    version: "3.0"
+    analyze:
+      resolve_depth: 0
+      sanity: false
+      min_score: null
+      min_points: null
+      fail_warnings: false
+      controls: []
+      skip_controls: []
+      score_profile: v4
+    mise:
+      enabled: false
+      required: false
+      lockfile:
+        enabled: true
+        require_checksums: true
+        require_provenance: []
+        trusted_provenance: null
+        required_platforms: []
+        minimum_lockfile_version: null
+      versions:
+        enabled: true
+        forbidden_versions:
+          - latest
+          - lts
+          - lts/*
+          - lts-*
+          - stable
+          - nightly
+          - beta
+          - branch:*
+          - path:*
+          - system
+          - sub-*
+          - prefix:*
+      sources:
+        enabled: false
+        trusted_tools: []
+        trusted_registries: null
+        trusted_replacement: []
+        trusted_options: []
+      tasks:
+        enabled: false
+        required: []
+      exempt_packages: []
+      exempt_paths: []
+    capabilities: []
