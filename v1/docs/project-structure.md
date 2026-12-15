@@ -228,8 +228,7 @@ To do:
 6. `config`, in five issues:
    - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
      or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
-   - monorepo#969: `view`, with `resolve` merged into it, and `diff`. `view` prints the built-in capabilities, as
-     the old CLI does.
+   - monorepo#969: `diff`. `view` and `resolve` are not rewritten.
    - monorepo#970: `generate` and `slim`.
    - monorepo#971: `migrate`.
    - monorepo#972: `init`.

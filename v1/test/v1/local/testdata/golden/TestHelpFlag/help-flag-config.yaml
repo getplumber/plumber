@@ -9,6 +9,7 @@ stdout: |
     plumber config [command]
 
   Available Commands:
+    diff        Show what a configuration file changes from the built-in default
     validate    Check a configuration file
 
   Flags:

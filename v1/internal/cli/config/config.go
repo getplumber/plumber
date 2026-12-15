@@ -1,6 +1,13 @@
 package config
 
-import "github.com/spf13/cobra"
+import (
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"github.com/getplumber/plumber/v1/internal/env"
+	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
+)
 
 func NewCmd() *cobra.Command {
 	configCmd := &cobra.Command{
@@ -13,6 +20,17 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 			return cmd.Help()
 		},
 	}
-	configCmd.AddCommand(newValidateCmd())
+	configCmd.AddCommand(newDiffCmd(), newValidateCmd())
 	return configCmd
+}
+
+func load(e *env.Env, opts env.LoaderOptions) (*plumberconfig.Config, string, error) {
+	cfg, path, err := e.Load(opts)
+	if err != nil {
+		return nil, "", err
+	}
+	if path == "" {
+		return nil, "", fmt.Errorf("no %s in the working directory or its parents: name a file with -c", plumberconfig.DefaultFile)
+	}
+	return cfg, path, nil
 }
