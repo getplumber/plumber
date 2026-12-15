@@ -1,0 +1,4 @@
+command: plumber analyze --provider bogus code.corp.io/a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: --provider must be github or gitlab (got \"bogus\")\n"

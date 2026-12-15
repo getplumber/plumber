@@ -18,16 +18,16 @@ type Analyzer struct {
 	controls []policy.Control
 }
 
-func NewAnalyzer(log zerolog.Logger, cfg *configgithub.Github, path, branch string, names []string) (*Analyzer, error) {
+func NewAnalyzer(log zerolog.Logger, cfg *configgithub.Github, host, path, ref string, only, skip []string) (*Analyzer, error) {
 	owner, repo, ok := strings.Cut(path, "/")
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
-		return nil, fmt.Errorf("a GitHub target is github.com/owner/repo (got %q)", Host+"/"+path)
+		return nil, fmt.Errorf("a GitHub target is <host>/owner/repo (got %q)", host+"/"+path)
 	}
-	selected, err := policy.Select(controls(cfg), names)
+	selected, err := policy.Select(controls(cfg), only, skip)
 	if err != nil {
 		return nil, err
 	}
-	return &Analyzer{log: log, client: NewClient(log, owner, repo, branch), controls: selected}, nil
+	return &Analyzer{log: log, client: NewClient(log, host, owner, repo, ref), controls: selected}, nil
 }
 
 func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {

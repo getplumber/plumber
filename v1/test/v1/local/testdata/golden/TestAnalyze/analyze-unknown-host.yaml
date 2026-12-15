@@ -1,0 +1,4 @@
+command: plumber analyze code.corp.io/a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: can't tell the provider of code.corp.io: pass --provider github or --provider gitlab\n"

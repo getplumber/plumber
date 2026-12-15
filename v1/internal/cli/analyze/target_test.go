@@ -1,0 +1,174 @@
+package analyze
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const secret = "SECRET"
+
+func TestParseTarget(t *testing.T) {
+	t.Parallel()
+
+	type want struct {
+		target target
+		err    string
+	}
+	shape := func(s string) string {
+		return `a target is <host>/<path>, such as github.com/owner/repo (got "` + s + `")`
+	}
+	tests := []struct {
+		name  string
+		input string
+		want  want
+	}{
+		{name: "bare", input: "github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "url with www, upper case, .git and slash", input: "https://www.GitHub.com/o/r.git/", want: want{target: target{"github.com", "o/r"}}},
+		{name: "http", input: "http://github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "subgroups", input: "gitlab.example.com/g/sub/p", want: want{target: target{"gitlab.example.com", "g/sub/p"}}},
+		{name: "scp-like", input: "git@gitlab.example.com:g/p.git", want: want{target: target{"gitlab.example.com", "g/p"}}},
+		{name: "ssh", input: "ssh://git@github.com/o/r.git", want: want{target: target{"github.com", "o/r"}}},
+		{name: "ssh with a port", input: "ssh://git@gitlab.corp.io:2222/g/p", want: want{target: target{"gitlab.corp.io", "g/p"}}},
+		{name: "ssh with the default port", input: "ssh://git@github.com:22/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "https with a port", input: "https://gitlab.corp.io:8443/g/p", want: want{target: target{"gitlab.corp.io:8443", "g/p"}}},
+		{name: "browser url with a trailing path", input: "https://github.com/o/r/tree/main", want: want{target: target{"github.com", "o/r/tree/main"}}},
+		{name: "browser url with a query and a fragment", input: "https://gitlab.com/g/p?tab=readme#top", want: want{target: target{"gitlab.com", "g/p"}}},
+		{name: "fragment alone", input: "github.com/o/r#readme", want: want{target: target{"github.com", "o/r"}}},
+		{name: "user without a colon", input: "user@github.com/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "scp-like without a user", input: "github.com:o/r.git", want: want{target: target{"github.com", "o/r"}}},
+		{name: "scp-like without a user, subgroups", input: "gitlab.example.com:g/sub/p.git", want: want{target: target{"gitlab.example.com", "g/sub/p"}}},
+		{name: "port without a scheme", input: "gitlab.corp.io:8443/g/p", want: want{target: target{"gitlab.corp.io:8443", "g/p"}}},
+		{name: "single-label host with a scheme", input: "https://gitlab:8443/g/p", want: want{target: target{"gitlab:8443", "g/p"}}},
+		{name: "default https port", input: "https://github.com:443/o/r", want: want{target: target{"github.com", "o/r"}}},
+		{name: "default http port", input: "http://gitlab.corp.io:80/g/p", want: want{target: target{"gitlab.corp.io", "g/p"}}},
+		{name: "http port on https", input: "https://gitlab.corp.io:80/g/p", want: want{target: target{"gitlab.corp.io:80", "g/p"}}},
+		{name: "credentials", input: "https://gitlab-ci-token:" + secret + "@gitlab/g/p.git", want: want{target: target{"gitlab", "g/p"}}},
+		{name: "credentials in a bad target", input: "https://gitlab-ci-token:" + secret + "@gitlab", want: want{err: shape("https://gitlab")}},
+		{name: "credentials with a bad scheme", input: "ftp://u:" + secret + "@host/o/r", want: want{err: `a target's scheme is https://, http:// or ssh:// (got "ftp://host/o/r")`}},
+		{name: "single-label host without a scheme", input: "gitlab/g/p", want: want{err: shape("gitlab/g/p")}},
+		{name: "scheme not supported", input: "ftp://github.com/o/r", want: want{err: `a target's scheme is https://, http:// or ssh:// (got "ftp://github.com/o/r")`}},
+		{name: "not a url", input: "notaurl::x", want: want{err: shape("notaurl::x")}},
+		{name: "no host", input: "o/r", want: want{err: shape("o/r")}},
+		{name: "empty path", input: "github.com/", want: want{err: shape("github.com/")}},
+		{name: "empty segment", input: "gitlab.com//p", want: want{err: shape("gitlab.com//p")}},
+		{name: "host alone", input: "gitlab.com", want: want{err: shape("gitlab.com")}},
+		{name: "empty", input: "", want: want{err: shape("")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := parseTarget(tt.input)
+			if tt.want.err != "" {
+				require.EqualError(t, err, tt.want.err)
+				assert.NotContains(t, err.Error(), secret)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.target, got)
+		})
+	}
+}
+
+func requireGit(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git isn't on PATH")
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...).CombinedOutput()
+	require.NoError(t, err, string(out))
+	return strings.TrimSpace(string(out))
+}
+
+//nolint:paralleltest // requireGit sets the git variables, which forbids t.Parallel
+func TestOriginTarget(t *testing.T) {
+	requireGit(t)
+
+	type want struct {
+		target target
+		commit bool
+		err    func(dir string) string
+	}
+	tests := []struct {
+		name   string
+		steps  [][]string
+		commit bool
+		want   want
+	}{
+		{
+			name:   "clone with origin",
+			steps:  [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@gitlab.example.com:g/p.git"}},
+			commit: true,
+			want:   want{target: target{"gitlab.example.com", "g/p"}, commit: true},
+		},
+		{
+			name: "not a clone",
+			want: want{err: func(dir string) string {
+				return "no target given, and " + dir + " isn't a git clone: give a target, such as github.com/owner/repo"
+			}},
+		},
+		{
+			name:  "no origin",
+			steps: [][]string{{"init", "-q"}},
+			want: want{err: func(dir string) string {
+				return "no target given, and the clone at " + dir + " has no origin remote: give a target"
+			}},
+		},
+		{
+			name:  "origin that isn't a target",
+			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "/srv/git/repo"}},
+			want: want{err: func(dir string) string {
+				return "the origin remote of " + dir + ` isn't a target: a target is <host>/<path>, such as github.com/owner/repo (got "/srv/git/repo")`
+			}},
+		},
+		{
+			name:  "origin with credentials that isn't a target",
+			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://u:" + secret + "@host.example.com"}},
+			want: want{err: func(dir string) string {
+				return "the origin remote of " + dir + ` isn't a target: a target is <host>/<path>, such as github.com/owner/repo (got "https://host.example.com")`
+			}},
+		},
+		{
+			name:  "no commit",
+			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://github.com/o/r"}},
+			want: want{err: func(dir string) string {
+				return "no target given, and the clone at " + dir + " has no commit: give a target"
+			}},
+		},
+	}
+	for _, tt := range tests { //nolint:paralleltest // t.Setenv forbids t.Parallel
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for _, step := range tt.steps {
+				git(t, dir, step...)
+			}
+			if tt.commit {
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o600))
+				git(t, dir, "add", "f")
+				git(t, dir, "commit", "-q", "-m", "c")
+			}
+			got, sha, err := originTarget(dir)
+			if tt.want.err != nil {
+				require.EqualError(t, err, tt.want.err(dir))
+				assert.NotContains(t, err.Error(), secret)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.target, got)
+			if tt.want.commit {
+				assert.Equal(t, git(t, dir, "rev-parse", "HEAD"), sha)
+			}
+		})
+	}
+}

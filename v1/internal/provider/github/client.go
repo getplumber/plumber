@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strings"
 	"time"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
@@ -18,24 +19,69 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
 )
 
-const Host = "github.com"
-
 const timeout = 60 * time.Second
 
 type Client struct {
 	log         zerolog.Logger
+	host        string
 	owner, repo string
-	branch      string
+	ref         string
 
 	Token     string
 	Transport http.RoundTripper
 }
 
-func NewClient(log zerolog.Logger, owner, repo, branch string) *Client {
-	return &Client{log: log, owner: owner, repo: repo, branch: branch}
+func NewClient(log zerolog.Logger, host, owner, repo, ref string) *Client {
+	return &Client{log: log, host: host, owner: owner, repo: repo, ref: ref}
 }
 
-func (c *Client) String() string { return Host + "/" + c.owner + "/" + c.repo }
+func (c *Client) String() string { return c.host + "/" + c.owner + "/" + c.repo }
+
+func (c *Client) repoPath() string {
+	return fmt.Sprintf("repos/%s/%s", url.PathEscape(c.owner), url.PathEscape(c.repo))
+}
+
+func (c *Client) noDefaultCommit() error {
+	return fmt.Errorf("%s/%s has no commit on its default branch", c.owner, c.repo)
+}
+
+func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, error) {
+	var repo struct {
+		DefaultBranch string `json:"default_branch"`
+	}
+	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath(), nil, &repo)
+	switch {
+	case status(err) == http.StatusNotFound:
+		return "", fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
+	case err != nil:
+		return "", fmt.Errorf("read the workflows of %s/%s: %w", c.owner, c.repo, err)
+	case c.ref == "" && repo.DefaultBranch == "":
+		return "", c.noDefaultCommit()
+	}
+	var commit struct {
+		SHA string `json:"sha"`
+	}
+	ref := (&url.URL{Path: cmp.Or(c.ref, repo.DefaultBranch)}).EscapedPath()
+	err = rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+ref, nil, &commit)
+	if err == nil {
+		return commit.SHA, nil
+	}
+	switch status(err) {
+	case http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity:
+		if c.ref == "" {
+			return "", c.noDefaultCommit()
+		}
+		return "", fmt.Errorf("%s/%s has no ref %s", c.owner, c.repo, c.ref)
+	}
+	return "", fmt.Errorf("read the workflows of %s/%s: %w", c.owner, c.repo, err)
+}
+
+func status(err error) int {
+	if e, ok := errors.AsType[*ghapi.HTTPError](err); ok {
+		return e.StatusCode
+	}
+	return 0
+}
 
 const workflowsQuery = `query($owner: String!, $name: String!, $commit: String!, $tree: String!) {
   repository(owner: $owner, name: $name) {
@@ -73,16 +119,16 @@ func (e treeEntry) isWorkflow() bool {
 }
 
 func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
-	ref := "HEAD"
-	if c.branch != "" {
-		ref = "refs/heads/" + c.branch
+	rest, raw, gql, err := c.apiClients()
+	if err != nil {
+		return nil, err
 	}
-	gql, rest, err := c.apiClients()
+	sha, err := c.resolve(ctx, rest)
 	if err != nil {
 		return nil, err
 	}
 	var data workflowsData
-	vars := map[string]any{"owner": c.owner, "name": c.repo, "commit": ref, "tree": ref + ":" + WorkflowsDir}
+	vars := map[string]any{"owner": c.owner, "name": c.repo, "commit": sha, "tree": sha + ":" + WorkflowsDir}
 	if err := gql.DoWithContext(ctx, workflowsQuery, vars, &data); err != nil {
 		return nil, fmt.Errorf("read the workflows of %s/%s: %w", c.owner, c.repo, err)
 	}
@@ -91,12 +137,9 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 	case r == nil:
 		return nil, fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
 	case r.Commit == nil || r.Commit.OID == "":
-		if c.branch == "" {
-			return nil, fmt.Errorf("%s/%s has no commit on its default branch", c.owner, c.repo)
-		}
-		return nil, fmt.Errorf("%s/%s has no branch %s", c.owner, c.repo, c.branch)
+		return nil, fmt.Errorf("read the workflows of %s/%s: no commit %s", c.owner, c.repo, sha)
 	}
-	s := &snapshot.Snapshot{Commit: r.Commit.OID, Files: map[string][]byte{}}
+	s := &snapshot.Snapshot{Commit: sha, Files: map[string][]byte{}}
 	c.log.Debug().Str("target", c.String()).Str("commit", s.Commit).Msg("fetched")
 	if r.Workflows == nil {
 		return s, nil
@@ -110,18 +153,17 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 			s.Files[p] = []byte(*e.Object.Text)
 			continue
 		}
-		raw, err := c.raw(ctx, rest, p, s.Commit)
+		data, err := c.raw(ctx, raw, p, s.Commit)
 		if err != nil {
 			return nil, err
 		}
-		s.Files[p] = raw
+		s.Files[p] = data
 	}
 	return s, nil
 }
 
 func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, file, commit string) ([]byte, error) {
-	p := fmt.Sprintf("repos/%s/%s/contents/%s?ref=%s", url.PathEscape(c.owner), url.PathEscape(c.repo),
-		(&url.URL{Path: file}).EscapedPath(), url.QueryEscape(commit))
+	p := fmt.Sprintf("%s/contents/%s?ref=%s", c.repoPath(), (&url.URL{Path: file}).EscapedPath(), url.QueryEscape(commit))
 	resp, err := rest.RequestWithContext(ctx, http.MethodGet, p, nil)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", file, err)
@@ -133,28 +175,49 @@ func (c *Client) raw(ctx context.Context, rest *ghapi.RESTClient, file, commit s
 	return data, nil
 }
 
-func (c *Client) apiClients() (*ghapi.GraphQLClient, *ghapi.RESTClient, error) {
-	tok, err := c.token()
+func (c *Client) apiClients() (rest, raw *ghapi.RESTClient, gql *ghapi.GraphQLClient, err error) {
+	opts, err := c.options()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	opts := ghapi.ClientOptions{
-		Host:         Host,
-		AuthToken:    tok,
-		Transport:    c.Transport,
-		Timeout:      timeout,
-		LogIgnoreEnv: true,
+	if rest, err = ghapi.NewRESTClient(opts); err != nil {
+		return nil, nil, nil, err
 	}
-	gql, err := ghapi.NewGraphQLClient(opts)
-	if err != nil {
-		return nil, nil, err
+	if gql, err = ghapi.NewGraphQLClient(opts); err != nil {
+		return nil, nil, nil, err
 	}
 	opts.Headers = map[string]string{"Accept": "application/vnd.github.raw+json"}
-	rest, err := ghapi.NewRESTClient(opts)
-	if err != nil {
-		return nil, nil, err
+	if raw, err = ghapi.NewRESTClient(opts); err != nil {
+		return nil, nil, nil, err
 	}
-	return gql, rest, nil
+	return rest, raw, gql, nil
+}
+
+func (c *Client) options() (ghapi.ClientOptions, error) {
+	tok, err := c.token()
+	if err != nil {
+		return ghapi.ClientOptions{}, err
+	}
+	return ghapi.ClientOptions{
+		Host:         c.host,
+		AuthToken:    tok,
+		Transport:    authTransport{host: c.host, token: tok, rt: cmp.Or(c.Transport, http.DefaultTransport)},
+		Timeout:      timeout,
+		LogIgnoreEnv: true,
+	}, nil
+}
+
+type authTransport struct {
+	host, token string
+	rt          http.RoundTripper
+}
+
+func (a authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Header.Get("Authorization") == "" && strings.EqualFold(req.URL.Host, a.host) {
+		req = req.Clone(req.Context())
+		req.Header.Set("Authorization", "token "+a.token)
+	}
+	return a.rt.RoundTrip(req)
 }
 
 func (c *Client) token() (string, error) {

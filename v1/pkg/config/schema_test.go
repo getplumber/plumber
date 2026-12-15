@@ -91,8 +91,8 @@ func TestCheckKeys(t *testing.T) {
 		{name: "key in another case", settings: map[string]any{"GitHub": map[string]any{}}, want: want{error: `key "GitHub" must be snake_case: write "github"`}},
 		{
 			name:     "camelCase key",
-			settings: map[string]any{"analyze": map[string]any{"failWarnings": true}},
-			want:     want{error: `key "analyze.failWarnings" must be snake_case: write "fail_warnings"`},
+			settings: map[string]any{"analyze": map[string]any{"resolveDepth": 1}},
+			want:     want{error: `key "analyze.resolveDepth" must be snake_case: write "resolve_depth"`},
 		},
 		{
 			name:     "near miss",

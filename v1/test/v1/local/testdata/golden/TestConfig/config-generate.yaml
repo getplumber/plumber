@@ -8,13 +8,7 @@ files:
     version: "3.0"
     analyze:
       resolve_depth: 0
-      sanity: false
       min_score: null
-      min_points: null
-      fail_warnings: false
-      controls: []
-      skip_controls: []
-      score_profile: v4
     github:
       container:
         enabled: true

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
@@ -24,13 +25,14 @@ type Config struct {
 
 type Analyze struct {
 	ResolveDepth ResolveDepth `json:"resolve_depth,omitzero"`
-	Sanity       bool         `json:"sanity,omitzero"`
 	MinScore     *MinScore    `json:"min_score,omitzero"`
-	MinPoints    *float64     `json:"min_points,omitzero"`
-	FailWarnings bool         `json:"fail_warnings,omitzero"`
-	Controls     []string     `json:"controls,omitempty"`
-	SkipControls []string     `json:"skip_controls,omitempty"`
-	ScoreProfile string       `json:"score_profile,omitempty"`
+}
+
+func (a Analyze) Validate() error {
+	if a.MinScore != nil && a.MinScore.Depth != "" && a.ResolveDepth.Levels == 0 && !a.ResolveDepth.Max {
+		return errors.New("min_score: a depth gate needs resolve_depth above 0")
+	}
+	return nil
 }
 
 type ResolveDepth struct {
@@ -39,6 +41,21 @@ type ResolveDepth struct {
 }
 
 const resolveDepthMax = "max"
+
+func ParseResolveDepth(s string) (ResolveDepth, error) {
+	s = strings.TrimSpace(s)
+	if strings.EqualFold(s, resolveDepthMax) {
+		return ResolveDepth{Max: true}, nil
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		return ResolveDepth{}, fmt.Errorf("resolve_depth: %q is neither a number nor %q", s, resolveDepthMax)
+	}
+	if n < 0 {
+		return ResolveDepth{}, fmt.Errorf("resolve_depth: %d is negative", n)
+	}
+	return ResolveDepth{Levels: n}, nil
+}
 
 func (d ResolveDepth) MarshalJSON() ([]byte, error) {
 	if d.Max {
@@ -53,10 +70,11 @@ func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
 	}
 	var s string
 	if err := json.Unmarshal(data, &s); err == nil {
-		if s != resolveDepthMax {
-			return fmt.Errorf("resolve_depth: %q is neither a number nor %q", s, resolveDepthMax)
+		parsed, err := ParseResolveDepth(s)
+		if err != nil {
+			return err
 		}
-		*d = ResolveDepth{Max: true}
+		*d = parsed
 		return nil
 	}
 	var n int
@@ -75,13 +93,53 @@ func (d *ResolveDepth) UnmarshalMapstructure(value any) error {
 }
 
 type MinScore struct {
-	Overall string `json:"-"`
-	Static  string `json:"static,omitempty"`
-	Depth   string `json:"depth,omitempty"`
-	Sanity  string `json:"sanity,omitempty"`
+	Overall  string `json:"-"`
+	Static   string `json:"static,omitempty"`
+	Depth    string `json:"depth,omitempty"`
+	Settings string `json:"settings,omitempty"`
 }
 
 type minScoreStages MinScore
+
+func ParseMinScore(s string) (MinScore, error) {
+	if !strings.Contains(s, "=") && !strings.Contains(s, ",") {
+		overall, ok := scoreLetter(s)
+		if !ok {
+			return MinScore{}, fmt.Errorf("min_score: %q is not a letter from A to E", s)
+		}
+		return MinScore{Overall: overall}, nil
+	}
+	var out MinScore
+	seen := map[string]bool{}
+	for part := range strings.SplitSeq(s, ",") {
+		stage, letter, ok := strings.Cut(part, "=")
+		if !ok {
+			return MinScore{}, fmt.Errorf("min_score: %q is not a stage=letter pair", strings.TrimSpace(part))
+		}
+		stage = strings.TrimSpace(stage)
+		if seen[stage] {
+			return MinScore{}, fmt.Errorf("min_score: stage %q given twice", stage)
+		}
+		seen[stage] = true
+		if err := setStage(&out, stage, letter); err != nil {
+			return MinScore{}, err
+		}
+	}
+	return out, nil
+}
+
+func setStage(s *MinScore, stage, letter string) error {
+	target, known := map[string]*string{"static": &s.Static, "depth": &s.Depth, "settings": &s.Settings}[stage]
+	if !known {
+		return fmt.Errorf("min_score: unknown stage %q (want static, depth or settings)", stage)
+	}
+	upper, ok := scoreLetter(letter)
+	if !ok {
+		return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, letter)
+	}
+	*target = upper
+	return nil
+}
 
 func (s MinScore) MarshalJSON() ([]byte, error) {
 	if s.Overall != "" {
@@ -94,13 +152,13 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return nil
 	}
-	var letter string
-	if err := json.Unmarshal(data, &letter); err == nil {
-		overall, ok := scoreLetter(letter)
-		if !ok {
-			return fmt.Errorf("min_score: %q is not a letter from A to E", letter)
+	var text string
+	if err := json.Unmarshal(data, &text); err == nil {
+		parsed, err := ParseMinScore(text)
+		if err != nil {
+			return err
 		}
-		*s = MinScore{Overall: overall}
+		*s = parsed
 		return nil
 	}
 	var stages map[string]string
@@ -108,23 +166,12 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("min_score: neither a letter nor an object of stage letters: %w", err)
 	}
 	if len(stages) == 0 {
-		return errors.New("min_score: no stage given (want static, depth or sanity)")
+		return errors.New("min_score: no stage given (want static, depth or settings)")
 	}
 	var out MinScore
 	for _, stage := range slices.Sorted(maps.Keys(stages)) {
-		letter, ok := scoreLetter(stages[stage])
-		switch stage {
-		case "static":
-			out.Static = letter
-		case "depth":
-			out.Depth = letter
-		case "sanity":
-			out.Sanity = letter
-		default:
-			return fmt.Errorf("min_score: unknown stage %q (want static, depth or sanity)", stage)
-		}
-		if !ok {
-			return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, stages[stage])
+		if err := setStage(&out, stage, stages[stage]); err != nil {
+			return err
 		}
 	}
 	*s = out

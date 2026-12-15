@@ -14,11 +14,9 @@ func TestDefault(t *testing.T) {
 	require.NotNil(t, got.Github)
 	require.NotNil(t, got.Gitlab)
 	require.NotNil(t, got.Mise)
-	assert.Nil(t, got.Analyze.MinPoints, "a default would also gate a run that sets min_score only")
-	got.Analyze.ScoreProfile = "v3"
+	assert.Equal(t, Analyze{}, got.Analyze)
 	got.Github.Container.ForbiddenTags.Tags[0] = "changed"
 	got.Mise.Versions.ForbiddenVersions[0] = "changed"
-	assert.Equal(t, "v4", Default().Analyze.ScoreProfile)
 	assert.Equal(t, "latest", Default().Github.Container.ForbiddenTags.Tags[0])
 	assert.Equal(t, "latest", Default().Mise.Versions.ForbiddenVersions[0])
 }

@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: PLUMBER_ANALYZE_MIN_SCORE: min_score: \"Z\" is not a letter from A to E\n"

@@ -16,6 +16,7 @@ type cliCase struct {
 	setup       [][]string
 	outputFiles []string
 	sortLines   bool
+	env         []string
 }
 
 func runCase(t *testing.T, tt cliCase) {

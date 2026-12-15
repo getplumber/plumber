@@ -34,7 +34,7 @@ v1/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
-    gitrepo/                 go-git: the remote, branch and HEAD of a local clone (8)
+    gitrepo/                 go-git: the origin remote and HEAD commit of a local clone (8)
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
@@ -113,8 +113,9 @@ none, and Go checks the allowed values. [config-reference.md](config-reference.m
 3. `viper.Unmarshal` decodes them on top of `config.Default()`, with `config.DecoderConfig`. A value of the wrong
    type is an error ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)).
 
-Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 8 binds
-a flag and a `PLUMBER_ANALYZE_*` variable to each `analyze:` key, and Viper lets them win over the file. Checks
+Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `analyze`
+binds a flag and a `PLUMBER_ANALYZE_*` variable to each `analyze:` key, and Viper lets them win over the file. Only the
+variables a command binds are read. Checks
 that span several values, such as the syntax of a `required` expression, come with the code that needs them.
 
 The `analyze:` section holds the options that decide what a run checks:
@@ -122,17 +123,15 @@ The `analyze:` section holds the options that decide what a run checks:
 ```yaml
 analyze:
   resolve_depth: max
-  sanity: true
   min_score:
     static: A
     depth: C
-    sanity: A
-  fail_warnings: true
+    settings: A
 ```
 
-Its other keys are `min_points`, `controls`, `skip_controls` and `score_profile`. An option that describes one
-run stays a flag only: the target, project, branch, provider, URLs, outputs, `--print`, publishing and tokens. A
-flag wins over its `PLUMBER_ANALYZE_*` variable, which wins over the file. Platform mode forces none of them.
+It has these two keys only. An option that describes one run has no key: the target, provider, ref, controls,
+outputs, `--print`, publishing and tokens. A flag wins over its `PLUMBER_ANALYZE_*` variable, which wins over the file.
+Platform mode forces none of them.
 
 ## Repository access
 
@@ -143,9 +142,10 @@ Remote repositories are read through the provider's API, at one commit, and neve
   truncates, and what GraphQL has no field for.
 - GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`.
 - By default a run reads the target's own files and nothing else. Imported material needs `--resolve-depth`, and
-  the settings APIs need `--sanity` ([analyze-flow.md](analyze-flow.md)).
+  the settings APIs are read when an enabled check needs them ([analyze-flow.md](analyze-flow.md#settings)).
 - A project referenced many times at the same ref will be read once per run.
-- A local run will open the clone with go-git to read its remote, branch and `HEAD`.
+- Without a target, `analyze` opens the clone with go-git to read its `origin` remote and `HEAD` commit. A local
+  run will read the files of that clone too.
 
 ## Policies
 
@@ -195,13 +195,13 @@ accident on real CI configurations. Each is pinned by tag and commit, so a tag t
 
 The harness will be `v1/test/corpus`, a package of `_test.go` files with the `corpus` build tag and its own copy of
 the shared code. Each row analyzes a project with both binaries, the new one with
-`--resolve-depth=max --sanity`, and compares the normalized reports. A difference fails the row unless
+`--resolve-depth=max`, and compares the normalized reports. A difference fails the row unless
 `testdata/expected/<provider>/<row>.yaml` lists it with its reason. At the switch, the last agreed reports become
 goldens.
 
 It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
 a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The step that
-writes it settles how the old binary is pinned: whether `--branch <tag>` works on both providers, and whether a
+writes it settles how the old binary is pinned: whether `--ref <tag>` works on both providers, and whether a
 run inside a shallow clone reads the files on disk or the default branch through the API.
 
 ## Rewrite order
@@ -232,9 +232,9 @@ To do:
    - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
    - monorepo#971: `migrate`. It keeps every key and refuses a key with no v1 name.
 7. `score-compare`: not rewritten. Its rows go at the switch.
-8. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
-   `--resolve-depth`, `--sanity`, the score gates, preflight, and the usage errors raised before any request. The
-   design is [analyze-flow.md](analyze-flow.md).
+8. `analyze` inputs: `--provider`, `--ref` (branch, tag or commit), `--min-score` and `--resolve-depth` with their
+   variables and `analyze:` keys, the target and the provider lookup, preflight, and the usage errors raised before any
+   request. There is no `--sanity`. The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.
 10. GitLab provider, on top of step 2:
@@ -242,20 +242,20 @@ To do:
       the project settings, then the policies, one control per PR. The model already expands what one file
       settles ([ADR 0007](adr/0007-resolve-what-one-gitlab-file-settles.md)).
     - resolve: the `ciConfig` merge, and which include brought which job.
-    - sanity: the settings and their policies.
+    - settings: the settings and their policies.
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
     findings the platform reads.
 11. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
-    environments, workflow states and default token permissions in sanity.
+    environments, workflow states and default token permissions in settings.
 12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
       `default-config-diff.md`.
-    - The Action and the component default to `--resolve-depth=max` and `--sanity`, so their users keep what
-      today's CLI checks.
+    - The Action and the component default to `--resolve-depth=max`, so their users keep what today's CLI
+      checks.
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From
       then on, `main` takes `release/v1`.

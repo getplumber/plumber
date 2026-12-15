@@ -1,4 +1,4 @@
-command: plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls container -o report.json
+command: plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json
 exit: 1
 report: |
   {

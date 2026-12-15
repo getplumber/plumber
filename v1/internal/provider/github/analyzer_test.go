@@ -2,6 +2,7 @@ package github
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/policy"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
@@ -21,32 +23,57 @@ func TestNewAnalyzer(t *testing.T) {
 		analyzer *Analyzer
 	}
 	tests := []struct {
-		name     string
-		path     string
-		config   func(c *configgithub.Github)
-		controls []string
-		want     want
+		name   string
+		host   string
+		path   string
+		config func(c *configgithub.Github)
+		only   []string
+		skip   []string
+		want   want
 	}{
 		{
 			name: "owner/repo, with the flags",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), owner: "o", repo: "r", branch: "main"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
 		},
 		{
-			name:     "control turned off in the configuration",
-			path:     "o/r",
-			config:   func(c *configgithub.Github) { c.Container.Enabled = false },
-			controls: []string{"container"},
-			want:     want{error: errorContains("controls turned off in the configuration: container")},
+			name: "GHES host",
+			host: "ghes.corp.io",
+			path: "o/r",
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "ghes.corp.io", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
 		},
-		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o")`)}},
-		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is github.com/owner/repo (got "github.com/o/r/x")`)}},
+		{
+			name: "control skipped",
+			path: "o/r",
+			skip: []string{"container"},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: []policy.Control{}}},
+		},
+		{
+			name:   "control turned off in the configuration",
+			path:   "o/r",
+			config: func(c *configgithub.Github) { c.Container.Enabled = false },
+			only:   []string{"container"},
+			want:   want{error: errorContains("controls turned off in the configuration: container")},
+		},
+		{name: "owner alone", path: "o", want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o")`)}},
+		{name: "path too long", path: "o/r/x", want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o/r/x")`)}},
+		{
+			name: "browser URL of a branch",
+			path: "o/r/tree/main",
+			want: want{error: errorContains(`a GitHub target is <host>/owner/repo (got "github.com/o/r/tree/main")`)},
+		},
 		{name: "empty repo", path: "o/", want: want{error: errorContains("a GitHub target is")}},
 		{
-			name:     "unknown control",
-			path:     "o/r",
-			controls: []string{"bogus", "container"},
-			want:     want{error: errorContains("unknown control names: bogus (valid: container)")},
+			name: "unknown control",
+			path: "o/r",
+			only: []string{"bogus", "container"},
+			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
+		},
+		{
+			name: "unknown skipped control",
+			path: "o/r",
+			skip: []string{"bogus"},
+			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
 		},
 	}
 	for _, tt := range tests {
@@ -56,7 +83,7 @@ func TestNewAnalyzer(t *testing.T) {
 			if tt.config != nil {
 				tt.config(cfg)
 			}
-			got, err := NewAnalyzer(zerolog.Nop(), cfg, tt.path, "main", tt.controls)
+			got, err := NewAnalyzer(zerolog.Nop(), cfg, cmp.Or(tt.host, "github.com"), tt.path, "main", tt.only, tt.skip)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.analyzer, got)
 		})
@@ -90,7 +117,7 @@ func workflowsAnswer(t *testing.T, files map[string]string) string {
 
 func TestAnalyzerRun(t *testing.T) {
 	t.Parallel()
-	const head = "HEAD HEAD:.github/workflows"
+	const head = "abc abc:.github/workflows"
 	type want struct {
 		error    assert.ErrorAssertionFunc
 		findings []string
@@ -98,19 +125,19 @@ func TestAnalyzerRun(t *testing.T) {
 		logs     string
 	}
 	tests := []struct {
-		name   string
-		repo   map[string]string
-		branch string
-		want   want
+		name string
+		repo map[string]string
+		ref  string
+		want want
 	}{
 		{
-			name:   "findings, problems logged",
-			repo:   map[string]string{".github/workflows/ci.yml": "jobs:\n  build:\n    container: node:22\n  bad: 1\n"},
-			branch: "issue-103",
+			name: "findings, problems logged",
+			repo: map[string]string{".github/workflows/ci.yml": "jobs:\n  build:\n    container: node:22\n  bad: 1\n"},
+			ref:  "issue-103",
 			want: want{
 				error:    assert.NoError,
 				findings: []string{"ISSUE-103:3:container"},
-				refs:     "refs/heads/issue-103 refs/heads/issue-103:.github/workflows",
+				refs:     head,
 				logs:     "job bad is a mapping",
 			},
 		},
@@ -121,7 +148,7 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "fetch fails",
-			want: want{error: errorContains("repository o/r not found"), refs: head},
+			want: want{error: errorContains("repository o/r not found"), refs: " "},
 		},
 		{
 			name: "invalid workflow logged, the others analyzed",
@@ -141,10 +168,14 @@ func TestAnalyzerRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			srv, got := server(t, workflowsAnswer(t, tt.repo), nil)
+			var routes map[string]route
+			if tt.repo != nil {
+				routes = resolveRoutes(tt.ref, "abc")
+			}
+			srv, got := server(t, workflowsAnswer(t, tt.repo), routes)
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
-				client:   testClient(srv, "o", "r", tt.branch),
+				client:   testClient(srv, got, "", "o", "r", tt.ref),
 				controls: controls(configgithub.Default()),
 			}
 			findings, err := a.Run(t.Context())

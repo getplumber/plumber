@@ -36,6 +36,7 @@ func execute(t *testing.T, newCmd func() *cobra.Command, envPath string, args ..
 func TestValidate(t *testing.T) {
 	valid := writeFile(t, "version: \"3.0\"\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
+	depthGate := writeFile(t, "version: \"3.0\"\nanalyze:\n  min_score:\n    depth: C\n")
 	type want struct {
 		stdout string
 		error  string
@@ -51,6 +52,11 @@ func TestValidate(t *testing.T) {
 		{name: "PLUMBER_CONFIG names the file", envPath: valid, want: want{stdout: "Configuration " + valid + " is valid.\n"}},
 		{name: "-c wins over PLUMBER_CONFIG", envPath: invalid, args: []string{"-c", valid}, want: want{stdout: "Configuration " + valid + " is valid.\n"}},
 		{name: "invalid file", args: []string{"-c", invalid}, want: want{error: "plumber config migrate"}},
+		{
+			name: "depth gate at depth 0",
+			args: []string{"-c", depthGate},
+			want: want{error: "read " + depthGate + ": min_score: a depth gate needs resolve_depth above 0"},
+		},
 		{name: "missing file", args: []string{"-c", filepath.Join(t.TempDir(), "missing.yaml")}, want: want{error: "missing.yaml"}},
 		{name: "argument", args: []string{"-c", valid, "x"}, want: want{error: `unknown command "x"`}},
 	}

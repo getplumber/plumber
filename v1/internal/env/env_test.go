@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -14,23 +15,26 @@ import (
 
 func TestNew(t *testing.T) {
 	type want struct {
-		value string
+		keys []string
 	}
 	tests := []struct {
-		name  string
-		env   string
-		value string
-		key   string
-		want  want
+		name string
+		env  map[string]string
+		want want
 	}{
-		{name: "key reads PLUMBER_<KEY>", env: "PLUMBER_LOG_LEVEL", value: "debug", key: "log_level", want: want{value: "debug"}},
-		{name: "no prefix, not read", env: "LOG_LEVEL", value: "debug", key: "log_level", want: want{value: ""}},
-		{name: "PLUMBER_CONFIG names the file", env: "PLUMBER_CONFIG", value: "custom.yaml", key: configKey, want: want{value: "custom.yaml"}},
+		{name: "no variable", want: want{keys: []string{}}},
+		{
+			name: "PLUMBER_ variables, not read",
+			env:  map[string]string{"PLUMBER_LOG_LEVEL": "debug", "PLUMBER_CONFIG": "custom.yaml", "PLUMBER_VERSION": "2.0"},
+			want: want{keys: []string{}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv(tt.env, tt.value)
-			assert.Equal(t, tt.want.value, New().v.GetString(tt.key))
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			assert.Equal(t, tt.want.keys, New().v.AllKeys())
 		})
 	}
 }
@@ -52,6 +56,8 @@ func TestLoad(t *testing.T) {
 	empty := write("empty.yaml", "")
 	broken := write("broken.yaml", "version: \"3.0\"\ngithub: [controls\n")
 	list := write("list.yaml", "- a\n")
+	static := write("static.yaml", "version: \"3.0\"\nanalyze:\n  min_score:\n    static: A\n")
+	letter := write("letter.yaml", "version: \"3.0\"\nanalyze:\n  min_score: B\n")
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o700))
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "other"), 0o700))
 	for _, name := range []string{".plumber.yml", ".plumber.json", ".plumber.env"} {
@@ -68,6 +74,7 @@ func TestLoad(t *testing.T) {
 		opts        LoaderOptions
 		envPath     string
 		env         map[string]string
+		args        []string
 		first       *LoaderOptions
 		cwd         string
 		defaultFile string
@@ -109,6 +116,56 @@ func TestLoad(t *testing.T) {
 		{name: "directory", opts: LoaderOptions{Config: "sub"}, want: want{error: "read the configuration: "}},
 		{name: "unknown key", opts: LoaderOptions{Config: unknown}, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
 		{name: "value of the wrong type", opts: LoaderOptions{Config: wrongType}, want: want{error: "read type.yaml: decode the configuration: "}},
+		{name: "nothing set", want: want{change: func(*config.Config) {}}},
+		{name: "file only", opts: LoaderOptions{Config: static}, want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Static: "A"} }, file: static}},
+		{
+			name: "variable over file",
+			opts: LoaderOptions{Config: letter},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "C"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "C"} }, file: letter},
+		},
+		{
+			name: "variable over a stage map",
+			opts: LoaderOptions{Config: static},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "C"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "C"} }, file: static},
+		},
+		{
+			name: "flag over all",
+			opts: LoaderOptions{Config: static},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "C"},
+			args: []string{"--min-score", "D"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "D"} }, file: static},
+		},
+		{
+			name: "empty variable",
+			opts: LoaderOptions{Config: letter},
+			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": ""},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
+		},
+		{
+			name: "empty flag",
+			opts: LoaderOptions{Config: letter},
+			args: []string{"--min-score", ""},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
+		},
+		{
+			name: "depth from variable",
+			env:  map[string]string{"PLUMBER_ANALYZE_RESOLVE_DEPTH": "max"},
+			want: want{change: func(c *config.Config) { c.Analyze.ResolveDepth = config.ResolveDepth{Max: true} }},
+		},
+		{
+			name: "flag with no config",
+			opts: LoaderOptions{NoConfig: true},
+			args: []string{"--resolve-depth", "2"},
+			want: want{change: func(c *config.Config) { c.Analyze.ResolveDepth = config.ResolveDepth{Levels: 2} }},
+		},
+		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `min_score: "Z" is not a letter from A to E`}},
+		{
+			name: "unlisted variable",
+			env:  map[string]string{"PLUMBER_GITHUB_CONTAINER_ENABLED": "false", "PLUMBER_GITHUB.CONTAINER.ENABLED": "false"},
+			want: want{change: func(*config.Config) {}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -121,7 +178,8 @@ func TestLoad(t *testing.T) {
 			for k, v := range tt.env {
 				t.Setenv(k, v)
 			}
-			e := New()
+			e, flags := newBound(t)
+			require.NoError(t, flags.Parse(tt.args))
 			if tt.first != nil {
 				_, _, err := e.Load(*tt.first)
 				require.NoError(t, err)
@@ -139,6 +197,58 @@ func TestLoad(t *testing.T) {
 			tt.want.change(want)
 			assert.Equal(t, want, got)
 			assert.Equal(t, tt.want.file, path)
+		})
+	}
+}
+
+func newBound(t *testing.T) (*Env, *pflag.FlagSet) {
+	t.Helper()
+	e := New()
+	flags := pflag.NewFlagSet("analyze", pflag.ContinueOnError)
+	flags.String("min-score", "", "")
+	flags.String("resolve-depth", "", "")
+	e.BindFlag("analyze.min_score", flags.Lookup("min-score"))
+	e.BindFlag("analyze.resolve_depth", flags.Lookup("resolve-depth"))
+	e.BindEnv("analyze.min_score", "PLUMBER_ANALYZE_MIN_SCORE")
+	e.BindEnv("analyze.resolve_depth", "PLUMBER_ANALYZE_RESOLVE_DEPTH")
+	return e, flags
+}
+
+func TestInFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	require.NoError(t, os.WriteFile("github.yaml", []byte("version: \"3.0\"\nGitHub:\n  container:\n    enabled: false\n"), 0o600))
+	type want struct {
+		github bool
+		gitlab bool
+	}
+	tests := []struct {
+		name  string
+		opts  LoaderOptions
+		first *LoaderOptions
+		want  want
+	}{
+		{name: "file with only github", opts: LoaderOptions{Config: "github.yaml"}, want: want{github: true}},
+		{name: "no config", opts: LoaderOptions{NoConfig: true}},
+		{name: "a second load forgets the first file", first: &LoaderOptions{Config: "github.yaml"}, opts: LoaderOptions{NoConfig: true}},
+		{name: "not loaded"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("PLUMBER_CONFIG", "")
+			t.Setenv("PLUMBER_ANALYZE_MIN_SCORE", "A")
+			e, _ := newBound(t)
+			if tt.first != nil {
+				_, _, err := e.Load(*tt.first)
+				require.NoError(t, err)
+			}
+			if tt.opts != (LoaderOptions{}) {
+				_, _, err := e.Load(tt.opts)
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tt.want.github, e.InFile("github"))
+			assert.Equal(t, tt.want.gitlab, e.InFile("gitlab"))
+			assert.False(t, e.InFile("analyze"))
 		})
 	}
 }

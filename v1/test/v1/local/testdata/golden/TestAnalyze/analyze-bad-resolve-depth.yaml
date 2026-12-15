@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b --resolve-depth deep
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: --resolve-depth: resolve_depth: \"deep\" is neither a number nor \"max\"\n"

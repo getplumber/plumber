@@ -128,8 +128,8 @@ func TestDiff(t *testing.T) {
 		},
 		{
 			name:   "pointer set on one side",
-			change: func(c *plumberconfig.Config) { c.Analyze.MinPoints = new(5.0) },
-			want:   []change{{key: "analyze.min_points", from: "0", to: "5"}},
+			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = &plumberconfig.MinScore{Overall: "B"} },
+			want:   []change{{key: "analyze.min_score", from: "{}", to: `"B"`}},
 		},
 	}
 	for _, tt := range tests {

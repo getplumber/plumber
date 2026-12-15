@@ -14,10 +14,13 @@ Built:
 
 | Change | v0 |
 |---|---|
-| `analyze github.com/owner/repo` or `analyze gitlab.com/group/project`: the host names the provider | `--provider`, `--project` and `--gitlab-url` |
+| `analyze github.com/owner/repo` or `analyze gitlab.com/group/project`: the host names the provider, through a lookup that also knows `*.ghe.com`, GitHub Enterprise Server and self-managed GitLab hosts. `--provider` settles a host the lookup can't | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
+| The target can be a git remote (`git@host:path.git`), and without one `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, with no `git` binary | A local run reads the files on disk |
+| The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
+| A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` or `--resolve-depth` exits 2 before any request | The run goes on |
 | Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic | 27 controls on each |
 | An unknown name in `--controls` is an error that lists the provider's controls, before any request | Accepted when the other provider has the control |
-| The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN`, and `GITLAB_TOKEN` | Falls back to `gh auth token` |
+| The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | A run reads only the repository's own files | Fetches every import, and the settings a control needs |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
@@ -31,10 +34,10 @@ Planned:
 |---|---|
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | 7 |
 | The `mise` section and each of its checks must say `enabled`; a v0 file without `extends` reads a missing one as on | 7 |
-| `--resolve-depth` and `--sanity` read imports and settings; a check whose stage is off says "not run" | 9, 11, 12 |
-| A missing token or right fails at the start, with exit 2; v0 goes on and reports the settings as unknown | 9 |
-| The ref can be a branch, a tag or a commit, and a local run needs no `git` binary | 9 |
-| Three scores, Static, Depth and Sanity, each with its gate | 9, 13 |
+| `--resolve-depth` reads imports, and a run reads the settings when an enabled check needs them; a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 9, 11, 12 |
+| A local run needs no `git` binary | 9 |
+| `plumber doctor` checks the setup and the rights of the token, check by check | after 11, 12 |
+| Three scores, Static, Depth and Settings, each with its gate | 9, 13 |
 | The checks of zizmor and poutine | 18 |
 
 ## Commands
@@ -61,21 +64,39 @@ Kept as they are: `analyze`, `completion`, `help`, and `config` with `generate`,
 
 ## `analyze` flags
 
-Every flag also reads `PLUMBER_ANALYZE_<FLAG>`, which the component relies on. The flags with a key below are also
-read from the `analyze:` section ([Configuration](project-structure.md#configuration)). Flags that aren't listed are
-kept as they are.
+Where an option lives is decided per option: a flag, a variable, a key of the `analyze:` section
+([Configuration](project-structure.md#configuration)), or only some of them. Where an option has several, a flag wins
+over its variable, which wins over the file. An empty flag or variable counts as unset. A removed flag gives cobra's
+plain "unknown flag" error, and a variable that no longer exists is ignored. Flags that aren't listed are kept as they
+are.
+
+| Input | Flag | Variable | Key | Users | Decision |
+|---|---|---|---|---|---|
+| Target | `analyze [target]` | | | | `<host>/<path>`, an `http(s)://` URL or a git remote, or the `origin` of the clone when there is none. A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a path after the project is refused. The API is called over https, even for an `http://` target. |
+| Provider | `--provider github\|gitlab` | `PLUMBER_ANALYZE_PROVIDER` | | | Case-insensitive. Settles a host the lookup can't, and a value that contradicts github.com or gitlab.com is a usage error. |
+| Ref | `--ref` | `PLUMBER_ANALYZE_REF` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch`. |
+| Controls | `--controls`, `--skip-controls` | | | Action, component | Kept as flags, and an error when both are given. No key and no variable: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
+| Score gate | `--min-score` | `PLUMBER_ANALYZE_MIN_SCORE` | `min_score` | Action, component | A letter, or one per stage: `--min-score static=A,depth=C,settings=B`. |
+| Resolve depth | `--resolve-depth N\|max` | `PLUMBER_ANALYZE_RESOLVE_DEPTH` | `resolve_depth` | Action, component (default `max`) | Default 0. Fetches imported actions, reusable workflows, includes and components. On GitLab it is 0 or `max`. |
+
+Removed, with no flag, variable or key:
+
+| Flag | Users | Why |
+|---|---|---|
+| `--sanity` | none: neither `action.yml` nor `templates/plumber.yml` has a `sanity` input today | A run reads the settings when an enabled check needs them, as v0 does, and a check it can't read for is "not run". |
+| `--min-points`, `--threshold` | Action (`--min-points`, and `--threshold` when not 100), component (`PLUMBER_ANALYZE_MIN_POINTS`, `PLUMBER_ANALYZE_THRESHOLD`) | `--min-score` gates on the score, and `--threshold` was deprecated since the gate moved there. Both integrations must stop passing these at the switch. |
+| `--no-controls` | | It makes a run evaluate nothing, which nobody needs. |
+| `--fail-warnings` | Action, component | The configuration has no warnings in v1. |
+| `--score-profile` | | v1 scores with v4 only. |
+| `--github-url`, `--gitlab-url`, `--project` | component, Action (`github-url`) | The host and path of the target replace them. The Action's `github-url` input becomes part of the target at the switch (#805). |
+| `--branch` | component | `--ref` replaces it, and takes a tag or a commit too. |
+| `--score` | component (documented as a no-op) | It does nothing. |
+
+Kept as they are:
 
 | Flag | Users | Decision |
 |---|---|---|
-| `--resolve-depth N\|max` (new) | Action, component (default `max`) | Default 0, key `resolve_depth`. Fetches imported actions, reusable workflows, includes and components. On GitLab it is 0 or `max`. |
-| `--sanity` (new) | Action, component (default on) | Default off, key `sanity`. Reads protections, rulesets, project settings and, on GitHub, environments, workflow states and default token permissions. |
-| `--min-points`, `--min-score` | Action, component | Keep, keys `min_points` and `min_score`. Add a gate per stage: `--min-score static=A,depth=C,sanity=A`. |
-| `--controls`, `--skip-controls` | Action, component | Keep, keys `controls` and `skip_controls`. |
-| `--fail-warnings` | Action, component | Keep, key `fail_warnings`. |
-| `--score-profile` | | Keep, key `score_profile`. Drop `v3` once Radar no longer compares the two. |
 | `--glsast`, `--mr-comment`, `--badge`, `--ci-config-path` | component | Keep, and warn on GitHub, where they do nothing useful. |
-| `--threshold` | Action and component pass it when not 100 | Remove: deprecated since the gate moved to the score. The Action and the component stop passing it first. |
-| `--score` | component (documented as a no-op) | Remove: it does nothing. |
 
 The help loses its hand-written "Optional flags" list, which has drifted from the real flags, and keeps the examples
 and exit codes.
@@ -95,7 +116,7 @@ The JSON report changes:
 
 | Key | Decision | Why |
 |---|---|---|
-| `analyze` (new) | add | See the flags above. |
+| `analyze` (new) | add | `resolve_depth` and `min_score`, the options above that have a key. |
 | `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
 | `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
 | `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources. |
@@ -114,7 +135,7 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
 | `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none. The section gets `enabled: true` in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others get `enabled: false` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
-| none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
+| none (`analyze` is new) | `analyze`: `resolve_depth` and `min_score` |
 
 Every check keeps the `enabled` field of its v0 control, and every control has one of its own, on by
 default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`,
@@ -184,7 +205,13 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 
 | Item | Replacement |
 |---|---|
-| `analyze --threshold` | `--min-score` or `--min-points` |
+| `analyze --threshold`, `--min-points` | `--min-score` |
+| `analyze --sanity` | none: a run reads the settings when an enabled check needs them |
+| `analyze --no-controls` | `--controls` and `--skip-controls` |
+| `analyze --fail-warnings` | none: loading has only errors |
+| `analyze --score-profile` | none: v1 scores with v4 only |
+| `analyze --github-url`, `--gitlab-url`, `--project` | the target: `analyze <host>/<path>` |
+| `analyze --branch` | `--ref`, which also takes a tag or a commit |
 | `analyze --score` | none: the banner is on by default |
 | `score-compare` | an internal tool for Radar |
 | `capabilities`, `capabilities defaults` | none: the built-in list is in `pkg/config/capabilities.yaml` |
@@ -205,8 +232,14 @@ The rows of `test/v0` keep the old behavior until the switch, which deletes them
 | `-v`, `--verbose` | `PLUMBER_LOG_LEVEL=debug` |
 
 The release notes also say that a CLI run no longer reads imports or settings unless asked. The Action and the
-component get inputs for `--resolve-depth` and `--sanity` at the switch, on by default, so their users keep today's
-coverage.
+component get an input for `--resolve-depth` at the switch, on by default, so their users keep today's coverage. A
+run reads the settings whenever an enabled check needs them, and the token needs the rights for it.
+
+The component sets `PLUMBER_ANALYZE_CONTROLS`, `_SKIP_CONTROLS`, `_PROJECT`, `_GITLAB_URL`, `_BRANCH`, `_FAIL_WARNINGS`,
+`_MIN_POINTS`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`, and v1 ignores all of them. At the switch it must stop
+setting them and pass flags, or the target, instead, or its controls filter, project, branch and gate would be dropped
+without an error. `_CONFIG` comes from the `config_file` input, and v1 reads `PLUMBER_CONFIG`: the component passes `-c`
+or sets `PLUMBER_CONFIG`, or a custom file is silently replaced by `.plumber.yaml` or the default.
 
 ## Bugs found, to fix on `main`
 

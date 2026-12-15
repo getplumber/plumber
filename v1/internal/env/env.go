@@ -1,18 +1,21 @@
 package env
 
 import (
+	"bytes"
 	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-const configKey = "config"
+const configEnv = "PLUMBER_CONFIG"
 
 type LoaderOptions struct {
 	Config   string
@@ -20,49 +23,89 @@ type LoaderOptions struct {
 }
 
 type Env struct {
-	v *viper.Viper
+	v     *viper.Viper
+	file  *viper.Viper
+	flags map[string]*pflag.Flag
 }
 
 func New() *Env {
 	v := viper.New()
-	v.SetEnvPrefix("plumber")
-	v.AutomaticEnv()
-	return &Env{v: v}
+	v.SetConfigType("yaml")
+	return &Env{v: v, flags: map[string]*pflag.Flag{}}
+}
+
+func (e *Env) BindFlag(key string, f *pflag.Flag) {
+	e.flags[key] = f
+}
+
+func (e *Env) BindEnv(key, name string) {
+	_ = e.v.BindEnv(key, name) //nolint:errcheck // viper fails only when no key is given
+}
+
+func (e *Env) InFile(key string) bool {
+	return e.file != nil && e.file.InConfig(key)
 }
 
 func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
-	if opts.NoConfig {
-		return config.Default(), "", nil
+	var path string
+	if !opts.NoConfig {
+		found, err := e.Find(opts.Config)
+		if err != nil {
+			return nil, "", err
+		}
+		path = found
 	}
-	path, err := e.Find(opts.Config)
-	if err != nil {
+	if err := e.read(path); err != nil {
 		return nil, "", err
 	}
-	if path == "" {
-		return config.Default(), "", nil
-	}
-	v := viper.New()
-	v.SetConfigFile(path)
-	v.SetConfigType("yaml")
-	err = v.ReadInConfig()
-	if err, ok := errors.AsType[viper.ConfigParseError](err); ok {
-		return nil, "", fmt.Errorf("read %s: parse the configuration: %w", path, err.Unwrap())
-	}
-	if err != nil {
-		return nil, "", fmt.Errorf("read the configuration: %w", err)
-	}
-	if err := config.Check(v.AllSettings(), v.InConfig); err != nil {
-		return nil, "", fmt.Errorf("read %s: %w", path, err)
+	for key, f := range e.flags {
+		if !f.Changed || f.Value.String() == "" {
+			continue
+		}
+		if err := e.v.BindPFlag(key, f); err != nil {
+			return nil, "", fmt.Errorf("bind --%s: %w", f.Name, err)
+		}
 	}
 	cfg := config.Default()
-	if err := v.Unmarshal(cfg, config.DecoderConfig); err != nil {
+	if err := e.v.Unmarshal(cfg, config.DecoderConfig); err != nil {
+		if path == "" {
+			return nil, "", fmt.Errorf("decode the configuration: %w", err)
+		}
 		return nil, "", fmt.Errorf("read %s: decode the configuration: %w", path, err)
 	}
 	return cfg, path, nil
 }
 
-func (e *Env) Find(flag string) (string, error) {
-	if path := cmp.Or(flag, e.v.GetString(configKey)); path != "" {
+func (e *Env) read(path string) error {
+	e.file = nil
+	if path == "" {
+		return e.v.ReadConfig(strings.NewReader(""))
+	}
+	data, err := os.ReadFile(path) //nolint:gosec // the user names the configuration file to read
+	if err != nil {
+		return fmt.Errorf("read the configuration: %w", err)
+	}
+	file := viper.New()
+	file.SetConfigType("yaml")
+	err = file.ReadConfig(bytes.NewReader(data))
+	if err, ok := errors.AsType[viper.ConfigParseError](err); ok {
+		return fmt.Errorf("read %s: parse the configuration: %w", path, err.Unwrap())
+	}
+	if err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	if err := config.Check(file.AllSettings(), file.InConfig); err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	if err := e.v.ReadConfig(bytes.NewReader(data)); err != nil {
+		return fmt.Errorf("read %s: %w", path, err)
+	}
+	e.file = file
+	return nil
+}
+
+func (*Env) Find(flag string) (string, error) {
+	if path := cmp.Or(flag, os.Getenv(configEnv)); path != "" {
 		return path, nil
 	}
 	dir, err := os.Getwd()
