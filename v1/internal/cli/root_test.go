@@ -130,6 +130,7 @@ func TestRootCommandExecute(t *testing.T) {
 	type want struct {
 		error  assert.ErrorAssertionFunc
 		stdout string
+		stderr string
 	}
 	tests := []struct {
 		name string
@@ -140,6 +141,11 @@ func TestRootCommandExecute(t *testing.T) {
 		{
 			name: "version",
 			args: []string{"version"},
+			want: want{error: assert.NoError, stdout: "plumber has version 1.2.3 built with go1.0 from abc on today\n"},
+		},
+		{
+			name: "--no-color on any command",
+			args: []string{"version", "--no-color"},
 			want: want{error: assert.NoError, stdout: "plumber has version 1.2.3 built with go1.0 from abc on today\n"},
 		},
 		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version")}},
@@ -177,7 +183,7 @@ func TestRootCommandExecute(t *testing.T) {
 			} else {
 				assert.True(t, strings.HasPrefix(stdout.String(), tt.want.stdout), "stdout %q has no prefix %q", stdout, tt.want.stdout)
 			}
-			assert.Empty(t, stderr.String(), "the root prints nothing")
+			assert.Equal(t, tt.want.stderr, stderr.String())
 		})
 	}
 }

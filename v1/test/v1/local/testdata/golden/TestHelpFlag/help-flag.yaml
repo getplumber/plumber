@@ -18,7 +18,8 @@ stdout: |
     version     Display the plumber version
 
   Flags:
-    -h, --help[=true|false]   help for plumber
+    -h, --help[=true|false]       help for plumber
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 
   Use "plumber [command] --help" for more information about a command.
 stderr: ""

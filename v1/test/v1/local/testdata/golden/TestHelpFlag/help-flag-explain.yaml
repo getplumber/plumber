@@ -17,4 +17,7 @@ stdout: |
   Flags:
         --list[=true|false]   List all available controls
     -h, --help[=true|false]   help for explain
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

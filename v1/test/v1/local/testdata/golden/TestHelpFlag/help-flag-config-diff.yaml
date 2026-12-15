@@ -5,8 +5,7 @@ stdout: |
   key whose value differs from the default, with the default value and the value
   of the file. A key the file leaves out keeps its default, so it isn't listed.
 
-  Values are colored when the output is a terminal: the default in red, the
-  value of the file in green.
+  On a terminal, the default value is red and the value of the file green.
 
   Examples:
     plumber config diff
@@ -17,7 +16,9 @@ stdout: |
     plumber config diff [flags]
 
   Flags:
-    -c, --config string           Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
-    -h, --help[=true|false]       help for diff
-        --no-color[=true|false]   Print the diff without colors
+    -c, --config string       Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+    -h, --help[=true|false]   help for diff
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

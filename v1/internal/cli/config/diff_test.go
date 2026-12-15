@@ -3,8 +3,6 @@ package config
 import (
 	"bytes"
 	"errors"
-	"io"
-	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -47,7 +45,6 @@ func TestNewDiffCmd(t *testing.T) {
 		{name: "changed key", args: []string{"-c", overlay}, want: want{stdout: overlay + " changes 1 key from the default:\n  github.container.enabled: true → false\n"}},
 		{name: "no change", args: []string{"--config", same}, want: want{stdout: same + " changes nothing from the default.\n"}},
 		{name: "PLUMBER_CONFIG names the file", envPath: same, want: want{stdout: same + " changes nothing from the default.\n"}},
-		{name: "no color", args: []string{"-c", overlay, "--no-color"}, want: want{stdout: overlay + " changes 1 key from the default:\n  github.container.enabled: true → false\n"}},
 		{name: "invalid file", args: []string{"-c", invalid}, want: want{error: "plumber config migrate"}},
 		{name: "missing file", args: []string{"-c", filepath.Join(t.TempDir(), "missing.yaml")}, want: want{error: "missing.yaml"}},
 		{name: "argument", args: []string{"-c", same, "x"}, want: want{error: `unknown command "x"`}},
@@ -61,27 +58,6 @@ func TestNewDiffCmd(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.stdout, stdout)
-		})
-	}
-}
-
-func TestIsTerminal(t *testing.T) {
-	t.Parallel()
-	file, err := os.CreateTemp(t.TempDir(), "out")
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, file.Close()) })
-	tests := []struct {
-		name string
-		w    io.Writer
-		want bool
-	}{
-		{name: "buffer", w: &bytes.Buffer{}, want: false},
-		{name: "regular file", w: file, want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, isTerminal(tt.w))
 		})
 	}
 }

@@ -20,4 +20,7 @@ stdout: |
         --controls strings         Run only the listed controls (comma-separated)
     -o, --output string            Write the JSON report to this file instead of stdout
     -h, --help[=true|false]        help for analyze
+
+  Global Flags:
+        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

@@ -6,12 +6,10 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"io"
-	"os"
 	"reflect"
 	"strings"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/env"
@@ -27,10 +25,9 @@ const (
 var marshalerType = reflect.TypeFor[json.Marshaler]()
 
 type diffCommand struct {
-	cmd     *cobra.Command
-	opts    env.LoaderOptions
-	noColor bool
-	env     *env.Env
+	cmd  *cobra.Command
+	opts env.LoaderOptions
+	env  *env.Env
 }
 
 type change struct {
@@ -49,8 +46,7 @@ func newDiffCmd() *cobra.Command {
 key whose value differs from the default, with the default value and the value
 of the file. A key the file leaves out keeps its default, so it isn't listed.
 
-Values are colored when the output is a terminal: the default in red, the
-value of the file in green.
+On a terminal, the default value is red and the value of the file green.
 
 Examples:
   plumber config diff
@@ -61,7 +57,6 @@ Examples:
 	}
 
 	flag.AddConfig(diffCmd.Flags(), &c.opts.Config)
-	diffCmd.Flags().BoolVar(&c.noColor, "no-color", false, "Print the diff without colors")
 
 	c.cmd = diffCmd
 
@@ -78,12 +73,7 @@ func (c *diffCommand) run(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	out := cmd.OutOrStdout()
-	return printDiff(out, path, changes, !c.noColor && isTerminal(out))
-}
-
-func isTerminal(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	return printDiff(out, path, changes, flag.UseColor(cmd, out))
 }
 
 func printDiff(w io.Writer, path string, changes []change, color bool) error {

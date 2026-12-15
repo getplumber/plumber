@@ -37,7 +37,7 @@ type analyzeCommand struct {
 	cmd  *cobra.Command
 	opts analyzeOptions
 
-	log      zerolog.Logger
+	log      *zerolog.Logger
 	env      *env.Env
 	host     string
 	path     string
@@ -46,7 +46,7 @@ type analyzeCommand struct {
 	exitCode int
 }
 
-func NewCmd(log zerolog.Logger) *cobra.Command {
+func NewCmd(log *zerolog.Logger) *cobra.Command {
 	c := &analyzeCommand{log: log, env: env.New()}
 
 	analyzeCmd := &cobra.Command{
@@ -132,7 +132,7 @@ func (c *analyzeCommand) newAnalyzer(cfg *config.Config, host, path string) (Ana
 }
 
 func newGitHub(c *analyzeCommand, cfg *config.Config, _, path string) (Analyzer, error) {
-	a, err := github.NewAnalyzer(c.log, cfg.Github, path, c.opts.Branch, c.opts.Controls)
+	a, err := github.NewAnalyzer(*c.log, cfg.Github, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func newGitHub(c *analyzeCommand, cfg *config.Config, _, path string) (Analyzer,
 }
 
 func newGitLab(c *analyzeCommand, cfg *config.Config, host, path string) (Analyzer, error) {
-	a, err := gitlab.NewAnalyzer(c.log, cfg.Gitlab, host, path, c.opts.Branch, c.opts.Controls)
+	a, err := gitlab.NewAnalyzer(*c.log, cfg.Gitlab, host, path, c.opts.Branch, c.opts.Controls)
 	if err != nil {
 		return nil, err
 	}

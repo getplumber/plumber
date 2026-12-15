@@ -23,6 +23,7 @@ Built:
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
 | `PLUMBER_LOG_LEVEL` sets the log level: `debug`, `info` (default), `warn` or `error` | `--verbose` |
+| Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 
 Planned:
 
