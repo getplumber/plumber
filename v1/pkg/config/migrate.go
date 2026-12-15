@@ -3,13 +3,12 @@ package config
 import (
 	"bytes"
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
-	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -74,10 +73,7 @@ func Migrate(data []byte) (Migration, error) {
 		slices.Sort(m.unknown)
 		return Migration{}, &UnknownKeysError{Keys: m.unknown}
 	}
-	err = keepV0Meaning(out, v0)
-	if err != nil {
-		return Migration{}, err
-	}
+	keepV0Meaning(out, v0)
 	encoded, err := encode(out)
 	if err != nil {
 		return Migration{}, err
@@ -288,65 +284,46 @@ func stringKeys(value any, path string) error {
 	return nil
 }
 
-func keepV0Meaning(out, v0 map[string]any) error {
+func keepV0Meaning(out, v0 map[string]any) {
 	_, overlay := v0["extends"]
 	enableMise(out, !overlay)
-	if overlay {
-		return nil
+	if !overlay {
+		excludePlumberDefaults(out, configSchema(), reflect.ValueOf(Default()))
 	}
-	defaults, err := defaultSettings()
-	if err != nil {
-		return err
-	}
-	excludePlumberDefaults(out, configSchema(), defaults)
-	return nil
 }
 
-var defaultSettings = sync.OnceValues(func() (map[string]any, error) {
-	data, err := json.Marshal(Default())
-	if err != nil {
-		return nil, fmt.Errorf("encode the default: %w", err)
-	}
-	var settings map[string]any
-	if err := json.Unmarshal(data, &settings); err != nil {
-		return nil, fmt.Errorf("decode the default: %w", err)
-	}
-	return settings, nil
-})
-
-func excludePlumberDefaults(out map[string]any, s *schema, defaults map[string]any) {
+func excludePlumberDefaults(out map[string]any, s *schema, def reflect.Value) {
 	if s == nil {
 		return
 	}
+	def = reflect.Indirect(def)
+	fields := map[string]reflect.Value{}
+	if def.Kind() == reflect.Struct {
+		for key, f := range jsonkey.Fields(def.Type()) {
+			fields[key] = def.FieldByIndex(f.Index)
+		}
+	}
 	if _, ok := s.keys[includeDefaults]; ok {
 		out[includeDefaults] = false
-		emptyMissing(out, s, defaults)
+		emptyMissing(out, fields)
 	}
 	for key, value := range out {
 		if section, ok := value.(map[string]any); ok {
-			var child map[string]any
-			if d, ok := defaults[key].(map[string]any); ok {
-				child = d
-			}
-			excludePlumberDefaults(section, s.keys[key], child)
+			excludePlumberDefaults(section, s.keys[key], fields[key])
 		}
 	}
 }
 
-func emptyMissing(out map[string]any, s *schema, defaults map[string]any) {
-	for _, key := range s.order {
+func emptyMissing(out map[string]any, defaults map[string]reflect.Value) {
+	for key, d := range defaults {
 		if _, ok := out[key]; ok || key == enabledKey {
 			continue
 		}
-		switch d := defaults[key].(type) {
-		case []any:
-			if len(d) > 0 {
-				out[key] = []any{}
-			}
-		case bool:
-			if d {
-				out[key] = false
-			}
+		switch {
+		case d.Kind() == reflect.Slice && d.Len() > 0:
+			out[key] = []any{}
+		case d.Kind() == reflect.Bool && d.Bool():
+			out[key] = false
 		}
 	}
 }
@@ -356,27 +333,28 @@ func enableMise(out map[string]any, legacy bool) {
 	if !ok {
 		return
 	}
-	if _, ok := mise[enabledKey]; !ok {
-		mise[enabledKey] = legacy
-	}
+	setDefault(mise, enabledKey, legacy)
 	s := configSchema().keys["mise"]
 	for _, key := range s.order {
-		child := s.keys[key]
-		if child == nil {
+		if child := s.keys[key]; child == nil || !present(child.keys, enabledKey) {
 			continue
 		}
-		if _, ok := child.keys[enabledKey]; !ok {
-			continue
-		}
-		check, ok := mise[key].(map[string]any)
-		switch {
-		case ok:
-			if _, ok := check[enabledKey]; !ok {
-				check[enabledKey] = true
-			}
-		case legacy && mise[key] == nil:
+		if check, ok := mise[key].(map[string]any); ok {
+			setDefault(check, enabledKey, true)
+		} else if legacy && mise[key] == nil {
 			mise[key] = map[string]any{enabledKey: false}
 		}
+	}
+}
+
+func present[V any](m map[string]V, key string) bool {
+	_, ok := m[key]
+	return ok
+}
+
+func setDefault(m map[string]any, key string, value any) {
+	if !present(m, key) {
+		m[key] = value
 	}
 }
 
