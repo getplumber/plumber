@@ -10,8 +10,8 @@ import (
 func TestCapabilitiesYAML(t *testing.T) {
 	t.Parallel()
 	got := CapabilitiesYAML()
-	c := Default()
-	require.NoError(t, Decode(readSettings(t, string(got)), c), "the output is a valid .plumber.yaml")
+	c, err := decode(t, string(got))
+	require.NoError(t, err, "the output is a valid .plumber.yaml")
 	assert.NotEmpty(t, c.Capabilities)
 	got[0] = 0
 	assert.NotEqual(t, got, CapabilitiesYAML())

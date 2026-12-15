@@ -14,9 +14,10 @@ stdout: |
     plumber analyze <target> [flags]
 
   Flags:
-        --branch string       Branch to analyze (defaults to the repository's default branch)
-    -c, --config string       Path to the configuration file (default .plumber.yaml, or PLUMBER_CONFIG)
-        --controls strings    Run only the listed controls (comma-separated)
-    -o, --output string       Write the JSON report to this file instead of stdout
-    -h, --help[=true|false]   help for analyze
+        --branch string            Branch to analyze (defaults to the repository's default branch)
+    -c, --config string            Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
+        --no-config[=true|false]   Read no configuration file, only the built-in default
+        --controls strings         Run only the listed controls (comma-separated)
+    -o, --output string            Write the JSON report to this file instead of stdout
+    -h, --help[=true|false]        help for analyze
 stderr: ""

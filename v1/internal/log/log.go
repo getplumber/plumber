@@ -5,19 +5,18 @@ import (
 	"strings"
 
 	"github.com/rs/zerolog"
-	"github.com/spf13/viper"
 )
 
-func New(w io.Writer, v *viper.Viper) zerolog.Logger {
+func New(w io.Writer, levelName string) zerolog.Logger {
 	out := zerolog.ConsoleWriter{
 		Out:          w,
 		PartsExclude: []string{zerolog.TimestampFieldName},
 	}
-	return zerolog.New(out).Level(level(v))
+	return zerolog.New(out).Level(level(levelName))
 }
 
-func level(v *viper.Viper) zerolog.Level {
-	switch strings.ToLower(v.GetString("log_level")) {
+func level(name string) zerolog.Level {
+	switch strings.ToLower(name) {
 	case "debug":
 		return zerolog.DebugLevel
 	case "warn":

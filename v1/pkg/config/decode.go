@@ -1,48 +1,47 @@
 package config
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
+
+	"github.com/go-viper/mapstructure/v2"
 )
 
-func Decode(settings map[string]any, c *Config) error {
-	settings = withoutEmpty(settings)
-	data, err := json.Marshal(settings)
-	if err != nil {
-		return fmt.Errorf("decode the configuration: %w", err)
+func DecoderConfig(c *mapstructure.DecoderConfig) {
+	c.TagName = "json"
+	c.Squash = true
+	c.ErrorUnused = true
+	hooks := []mapstructure.DecodeHookFunc{replaceList, decodeJSON}
+	if c.DecodeHook != nil {
+		hooks = slices.Insert(hooks, 0, c.DecodeHook)
 	}
-	if _, ok := settings["capabilities"]; ok {
-		c.Capabilities = nil
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(c); err != nil {
-		return fmt.Errorf("decode the configuration: %w", err)
-	}
-	if err := checkMiseEnabled(settings); err != nil {
-		return fmt.Errorf("decode the configuration: %w", err)
-	}
-	return nil
+	c.DecodeHook = mapstructure.ComposeDecodeHookFunc(hooks...)
 }
 
-func withoutEmpty(settings map[string]any) map[string]any {
-	out := make(map[string]any, len(settings))
-	for key, value := range settings {
-		if section, ok := value.(map[string]any); ok {
-			if section = withoutEmpty(section); len(section) > 0 {
-				out[key] = section
-			}
-			continue
-		}
-		if value != nil {
-			out[key] = value
-		}
+func replaceList(from, to reflect.Value) (any, error) {
+	if to.Kind() == reflect.Slice && to.CanSet() {
+		to.SetZero()
 	}
-	return out
+	return from.Interface(), nil
+}
+
+func decodeJSON(from, to reflect.Value) (any, error) {
+	if to.Kind() == reflect.Pointer || !reflect.PointerTo(to.Type()).Implements(unmarshalerType) {
+		return from.Interface(), nil
+	}
+	data, err := json.Marshal(from.Interface())
+	if err != nil {
+		return nil, err
+	}
+	out := reflect.New(to.Type())
+	if err := json.Unmarshal(data, out.Interface()); err != nil {
+		return nil, err
+	}
+	return out.Elem().Interface(), nil
 }
 
 func checkMiseEnabled(settings map[string]any) error {

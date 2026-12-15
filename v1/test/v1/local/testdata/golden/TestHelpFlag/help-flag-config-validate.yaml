@@ -13,6 +13,6 @@ stdout: |
     plumber config validate [flags]
 
   Flags:
-    -c, --config string       Path to the configuration file (default .plumber.yaml, or PLUMBER_CONFIG)
+    -c, --config string       Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
     -h, --help[=true|false]   help for validate
 stderr: ""

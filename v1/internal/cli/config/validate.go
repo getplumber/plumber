@@ -1,12 +1,11 @@
 package config
 
 import (
-	"cmp"
 	"fmt"
 
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 
+	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/env"
 	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
@@ -18,11 +17,11 @@ type validateOptions struct {
 type validateCommand struct {
 	cmd  *cobra.Command
 	opts validateOptions
-	v    *viper.Viper
+	env  *env.Env
 }
 
-func newValidateCmd(v *viper.Viper) *cobra.Command {
-	c := &validateCommand{v: v}
+func newValidateCmd(e *env.Env) *cobra.Command {
+	c := &validateCommand{env: e}
 
 	validateCmd := &cobra.Command{
 		Use:   "validate",
@@ -38,7 +37,7 @@ Examples:
 		RunE: c.run,
 	}
 
-	AddConfigFlag(validateCmd.Flags(), &c.opts.Config)
+	flag.AddConfig(validateCmd.Flags(), &c.opts.Config)
 
 	c.cmd = validateCmd
 
@@ -46,10 +45,13 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	path := cmp.Or(c.opts.Config, c.v.GetString(env.ConfigKey), plumberconfig.DefaultFile)
-	if _, err := env.Load(c.v, path); err != nil {
+	_, path, err := c.env.Load(env.LoaderOptions{Config: c.opts.Config})
+	if err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(cmd.OutOrStdout(), "Configuration %s is valid.\n", path)
+	if path == "" {
+		return fmt.Errorf("no %s in the working directory or its parents: name a file with -c", plumberconfig.DefaultFile)
+	}
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Configuration %s is valid.\n", path)
 	return err
 }

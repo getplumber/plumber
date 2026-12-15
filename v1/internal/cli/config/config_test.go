@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/getplumber/plumber/v1/internal/env"
 )
 
 func TestNewCmd(t *testing.T) {
@@ -22,14 +20,12 @@ func TestNewCmd(t *testing.T) {
 		want want
 	}{
 		{name: "no subcommand prints the help", args: nil, want: want{stdout: "validate"}},
-		{name: "validate reads the file of the instance", args: []string{"validate"}, want: want{error: "missing.yaml"}},
+		{name: "validate reads the named file", args: []string{"validate", "-c", "missing.yaml"}, want: want{error: "missing.yaml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			v := env.New()
-			v.Set(env.ConfigKey, "missing.yaml")
-			cmd := NewCmd(v)
+			cmd := NewCmd()
 			cmd.SilenceUsage = true
 			cmd.SilenceErrors = true
 			var out bytes.Buffer

@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/rs/zerolog"
-	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -15,12 +14,6 @@ const (
 	colorWarn  = "\x1b[33mWRN\x1b[0m \x1b[1mwarn\x1b[0m\n"
 	colorError = "\x1b[31mERR\x1b[0m \x1b[1merror\x1b[0m\n"
 )
-
-func withLevel(value string) *viper.Viper {
-	v := viper.New()
-	v.Set("log_level", value)
-	return v
-}
 
 func TestNew(t *testing.T) {
 	t.Parallel()
@@ -40,7 +33,7 @@ func TestNew(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var out bytes.Buffer
-			logger := New(&out, withLevel(tt.level))
+			logger := New(&out, tt.level)
 			logger.Debug().Msg("debug")
 			logger.Info().Msg("info")
 			logger.Warn().Msg("warn")
@@ -73,7 +66,7 @@ func TestLevel(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.level, level(withLevel(tt.value)))
+			assert.Equal(t, tt.want.level, level(tt.value))
 		})
 	}
 }

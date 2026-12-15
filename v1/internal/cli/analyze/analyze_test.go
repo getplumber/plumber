@@ -55,10 +55,13 @@ func writeConfig(t *testing.T, body string) string {
 	return path
 }
 
-//nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestNewCmd(t *testing.T) {
 	v0 := writeConfig(t, "version: \"2.0\"\n")
 	off := writeConfig(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
+	work := t.TempDir()
+	t.Chdir(work)
+	require.NoError(t, os.Mkdir(filepath.Join(work, "found"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(work, "found", config.DefaultFile), []byte("version: \"2.0\"\n"), 0o600))
 	type want struct {
 		error assert.ErrorAssertionFunc
 		logs  string
@@ -66,6 +69,7 @@ func TestNewCmd(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
+		cwd  string
 		args []string
 		want want
 	}{
@@ -106,14 +110,32 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"github.com/o/r"},
 			want: want{error: errorContains(`run "plumber config migrate"`)},
 		},
+		{
+			name: "--no-config skips PLUMBER_CONFIG",
+			env:  map[string]string{"PLUMBER_CONFIG": v0},
+			args: []string{"github.com/o/r", "--no-config"},
+			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
+		},
+		{
+			name: "-c with --no-config",
+			args: []string{"github.com/o/r", "-c", off, "--no-config"},
+			want: want{error: errorContains("[config no-config] were all set")},
+		},
+		{
+			name: "configuration found in the working directory",
+			cwd:  "found",
+			args: []string{"github.com/o/r"},
+			want: want{error: errorContains(`run "plumber config migrate"`)},
+		},
 		{name: "github no token", args: []string{"github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
 		{name: "gitlab no token", args: []string{"gitlab.com/g/p"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setEnv(t, tt.env)
+			t.Chdir(filepath.Join(work, tt.cwd))
 			var out, logs bytes.Buffer
-			cmd := NewCmd(zerolog.New(&logs), env.New())
+			cmd := NewCmd(zerolog.New(&logs))
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
@@ -203,8 +225,12 @@ func TestAnalyzeCommandReadArgs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{log: zerolog.Nop(), v: env.New()}
-			tt.want.error(t, c.readArgs(nil, tt.args))
+			c := &analyzeCommand{log: zerolog.Nop(), env: env.New(), opts: analyzeOptions{LoaderOptions: env.LoaderOptions{NoConfig: true}}}
+			err := c.readArgs(nil, tt.args)
+			if err == nil {
+				err = c.preRunE(nil, nil)
+			}
+			tt.want.error(t, err)
 			var want Analyzer
 			if tt.want.analyzer != nil {
 				want = tt.want.analyzer(t)

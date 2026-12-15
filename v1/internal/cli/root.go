@@ -12,7 +12,6 @@ import (
 	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
 	"github.com/getplumber/plumber/v1/internal/cli/explain"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
-	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
 
@@ -43,11 +42,10 @@ includes, and the repository settings. It reports the findings and a score.`,
 		},
 	}
 
-	v := env.New()
-	logger := log.New(os.Stderr, v)
+	logger := log.New(os.Stderr, os.Getenv("PLUMBER_LOG_LEVEL"))
 	rootCmd.AddCommand(
-		analyze.NewCmd(logger, v),
-		clicfg.NewCmd(v),
+		analyze.NewCmd(logger),
+		clicfg.NewCmd(),
 		explain.NewCmd(),
 		version.NewCmd(info),
 	)

@@ -2,10 +2,11 @@ package config
 
 import (
 	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
+
+	"github.com/getplumber/plumber/v1/internal/env"
 )
 
-func NewCmd(v *viper.Viper) *cobra.Command {
+func NewCmd() *cobra.Command {
 	configCmd := &cobra.Command{
 		Use:   "config",
 		Short: "Manage the .plumber.yaml configuration",
@@ -16,6 +17,6 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 			return cmd.Help()
 		},
 	}
-	configCmd.AddCommand(newValidateCmd(v))
+	configCmd.AddCommand(newValidateCmd(env.New()))
 	return configCmd
 }

@@ -1,4 +1,4 @@
-package config
+package flag
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAddConfigFlag(t *testing.T) {
+func TestAddConfig(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		path string
@@ -27,7 +27,7 @@ func TestAddConfigFlag(t *testing.T) {
 			t.Parallel()
 			var path string
 			fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
-			AddConfigFlag(fs, &path)
+			AddConfig(fs, &path)
 			require.NoError(t, fs.Parse(tt.args))
 			assert.Equal(t, tt.want.path, path)
 		})

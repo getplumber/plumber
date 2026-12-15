@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 const (
@@ -12,41 +13,19 @@ const (
 
 var errV0 = errors.New(`this is a v0 configuration: run "plumber config migrate" to rewrite it`)
 
-func New(settings map[string]any) (*Config, error) {
-	if isV0(settings) {
-		return nil, errV0
+var v0Keys = []string{"controls", "engine", "github.controls", "gitlab.controls"}
+
+func Check(settings map[string]any, inFile func(key string) bool) error {
+	if isV0Version(settings["version"]) || slices.ContainsFunc(v0Keys, inFile) {
+		return errV0
 	}
 	if err := checkKeys(settings); err != nil {
-		return nil, err
+		return err
 	}
 	if err := checkVersion(settings); err != nil {
-		return nil, err
+		return err
 	}
-	cfg := Default()
-	if err := Decode(settings, cfg); err != nil {
-		return nil, err
-	}
-	return cfg, nil
-}
-
-func isV0(settings map[string]any) bool {
-	for key, value := range settings {
-		switch key {
-		case "version":
-			if isV0Version(value) {
-				return true
-			}
-		case "controls", "engine":
-			return true
-		case "github", "gitlab":
-			if section, ok := value.(map[string]any); ok {
-				if _, found := section["controls"]; found {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return checkMiseEnabled(settings)
 }
 
 func isV0Version(value any) bool {
