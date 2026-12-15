@@ -1,0 +1,5 @@
+command: plumber version --short --log-level debug
+exit: 0
+stdout: |
+  dev
+stderr: ""

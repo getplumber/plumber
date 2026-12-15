@@ -119,15 +119,9 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: errorContains("missing.yaml")},
 		},
 		{
-			name: "configuration named with PLUMBER_CONFIG",
+			name: "PLUMBER_CONFIG is ignored",
 			env:  map[string]string{"PLUMBER_CONFIG": v0},
 			args: []string{"github", "o/r"},
-			want: want{error: errorContains(`run "plumber config migrate"`)},
-		},
-		{
-			name: "--no-config skips PLUMBER_CONFIG",
-			env:  map[string]string{"PLUMBER_CONFIG": v0},
-			args: []string{"github", "o/r", "--no-config"},
 			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
 		{
@@ -147,21 +141,15 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: equalError(`--min-score: min_score: "Z" is not a letter from A to E`)},
 		},
 		{
-			name: "bad PLUMBER_ANALYZE_MIN_SCORE names the variable",
+			name: "PLUMBER_ANALYZE_MIN_SCORE is ignored",
 			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
 			args: []string{"github", "o/r"},
-			want: want{error: equalError(`PLUMBER_ANALYZE_MIN_SCORE: min_score: "Z" is not a letter from A to E`)},
+			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
 		{
 			name: "bad min_score in the file names the file",
 			args: []string{"github", "o/r", "-c", badScore},
 			want: want{error: errorContains("read " + badScore + ": decode the configuration:")},
-		},
-		{
-			name: "--min-score wins over a bad variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
-			args: []string{"github", "o/r", "--min-score", "B"},
-			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
 		{
 			name: "depth gate",
@@ -271,25 +259,23 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "", nil, nil)},
 		},
 		{
-			name: "ref from PLUMBER_ANALYZE_REF",
+			name: "PLUMBER_ANALYZE_REF is ignored",
 			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
 			args: []string{"o/r"},
-			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
+			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "", nil, nil)},
 		},
 		{
-			name: "--ref wins over PLUMBER_ANALYZE_REF",
+			name: "--ref",
 			spec: githubSpec,
-			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
 			args: []string{"o/r", "--ref", "main"},
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "main", nil, nil)},
 		},
 		{
 			name: "an empty --ref is unset",
 			spec: githubSpec,
-			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
 			args: []string{"o/r", "--ref="},
-			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
+			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "", nil, nil)},
 		},
 		{
 			name: "--controls",
@@ -348,12 +334,12 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v2", nil, nil)},
 		},
 		{
-			name: "no target: PLUMBER_ANALYZE_REF over HEAD",
+			name: "no target: PLUMBER_ANALYZE_REF is ignored",
 			spec: githubSpec,
 			env:  map[string]string{"PLUMBER_ANALYZE_REF": "v1.0"},
 			dir:  clone,
 			args: []string{},
-			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", "v1.0", nil, nil)},
+			want: want{error: assert.NoError, analyzer: wantGitHub(def, "github.com", "o/r", head, nil, nil)},
 		},
 		{
 			name: "no target: origin on the other provider",
@@ -398,15 +384,14 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it sets the PLUMBER_ANALYZE_ variables, which the whole package shares
 func TestBindScore(t *testing.T) {
+	t.Parallel()
 	type want struct {
 		error    assert.ErrorAssertionFunc
 		minScore *config.MinScore
 	}
 	tests := []struct {
 		name string
-		env  map[string]string
 		args []string
 		want want
 	}{
@@ -417,21 +402,14 @@ func TestBindScore(t *testing.T) {
 			want: want{error: assert.NoError, minScore: &config.MinScore{Static: "A", Depth: "C"}},
 		},
 		{
-			name: "variables",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "b"},
+			name: "lower-case letter",
+			args: []string{"--min-score", "b"},
 			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "B"}},
 		},
 		{
-			name: "a flag wins over a bad variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
-			args: []string{"--min-score", "C"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "C"}},
-		},
-		{
-			name: "an empty flag leaves the variable",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
+			name: "an empty flag is unset",
 			args: []string{"--min-score="},
-			want: want{error: equalError(`PLUMBER_ANALYZE_MIN_SCORE: min_score: "Z" is not a letter from A to E`)},
+			want: want{error: assert.NoError},
 		},
 		{
 			name: "bad --min-score",
@@ -441,11 +419,11 @@ func TestBindScore(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			setEnv(t, tt.env)
+			t.Parallel()
 			c := newAnalyzeCommand(new(zerolog.Nop()), githubSpec)
 			require.NoError(t, c.cmd.ParseFlags(tt.args))
 			fs := c.cmd.Flags()
-			err := bindScore(c.env, fs, "analyze.min_score", "min-score", "PLUMBER_ANALYZE_MIN_SCORE", config.ParseMinScore)
+			err := bindScore(c.env, fs, "analyze.min_score", "min-score", config.ParseMinScore)
 			tt.want.error(t, err)
 			if err != nil {
 				return

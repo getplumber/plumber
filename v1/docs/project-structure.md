@@ -31,7 +31,7 @@ v1/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
-    env/                     finds and loads .plumber.yaml with Viper, and binds flags and variables
+    env/                     finds and loads .plumber.yaml with Viper, and binds flags
     gitrepo/                 reads a local clone's files without the git binary
     jsonkey/                 JSON key names of the Go types
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
@@ -170,7 +170,7 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
 `explain` and the `config` commands. `score-compare` isn't rewritten, and its rows go at the switch.
 
 8. `analyze` inputs: the `github` and `gitlab` subcommands, `--ref` (branch, tag or commit), `--min-score` with its
-   variable and `analyze:` key, the target, preflight, and the usage errors raised before any
+   `analyze:` key, the target, preflight, and the usage errors raised before any
    request. There is no `--sanity`. The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.

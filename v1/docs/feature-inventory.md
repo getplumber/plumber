@@ -24,7 +24,7 @@ Built:
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
-| `PLUMBER_LOG_LEVEL` sets the log level: `debug`, `info` (default), `warn` or `error` | `--verbose` |
+| `--log-level` on every command sets the log level: `debug`, `info` (default), `warn` or `error`. Another value is an error | `--verbose` |
 | Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | Unknown keys are ignored |
 | The `mise` section and each of its checks must say `enabled` | A check that doesn't say is on |
@@ -59,22 +59,22 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 | `analyze` | split into `analyze github` and `analyze gitlab` | The subcommand names the provider, so `--provider` and the lookup from the host go. `analyze` alone prints its help. |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
-| `-v`, `--verbose` (global) | replace with `PLUMBER_LOG_LEVEL` | `-v` stays unused. |
+| `-v`, `--verbose` (global) | replace with `--log-level` | `-v` stays unused. |
 
 ## `analyze` flags
 
-Where an option lives is decided per option: a flag, a variable, a key of the `analyze:` section
-([Configuration](project-structure.md#configuration)), or only some of them. Where an option has several, a flag wins
-over its variable, which wins over the file. An empty flag or variable counts as unset. A removed flag gives cobra's
-plain "unknown flag" error, and a variable that no longer exists is ignored. Flags that aren't listed are kept as they
-are.
+An option is a flag, and some also have a key of the `analyze:` section
+([Configuration](project-structure.md#configuration)). The flag wins over the file, and an empty flag counts as unset.
+No option has a variable ([ADR 0003](adr/0003-tokens-come-from-the-environment.md)): every `PLUMBER_ANALYZE_*`
+variable is ignored. A removed flag gives cobra's plain "unknown flag" error. Flags that aren't listed are kept as
+they are.
 
-| Input | Flag | Variable | Key | Users | Decision |
-|---|---|---|---|---|---|
-| Target | `analyze github\|gitlab [target]` | | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
-| Ref | `--ref` | `PLUMBER_ANALYZE_REF` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch`. |
-| Controls | `--controls`, `--skip-controls` | | | Action, component | Kept as flags, and an error when both are given. No key and no variable: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
-| Score gate | `--min-score` | `PLUMBER_ANALYZE_MIN_SCORE` | `min_score` | Action, component | A letter, or one per stage: `--min-score static=A,depth=C,settings=B`. |
+| Input | Flag | Key | Users | Decision |
+|---|---|---|---|---|
+| Target | `analyze github\|gitlab [target]` | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
+| Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
+| Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
+| Score gate | `--min-score` | `min_score` | Action, component | A letter, or one per stage: `--min-score static=A,depth=C,settings=B`. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
 Removed, with no flag, variable or key:
 
@@ -103,10 +103,10 @@ and exit codes.
 ### The GitLab component at the switch
 
 The component sets `PLUMBER_ANALYZE_CONTROLS`, `_SKIP_CONTROLS`, `_PROJECT`, `_GITLAB_URL`, `_BRANCH`, `_FAIL_WARNINGS`,
-`_MIN_POINTS`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`, and v1 ignores all of them. At the switch it must stop
-setting them and run `analyze gitlab` with flags and the target instead, or its controls filter, project, branch and gate would be dropped
-without an error. `_CONFIG` comes from the `config_file` input, and v1 reads `PLUMBER_CONFIG`: the component passes `-c`
-or sets `PLUMBER_CONFIG`, or a custom file is silently replaced by `.plumber.yaml` or the default.
+`_MIN_POINTS`, `_MIN_SCORE`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`. v1 reads no `PLUMBER_*` variable, so
+it ignores all of them. At the switch the component must stop setting them and run `analyze gitlab` with the target and
+flags, `-c` for the `config_file` input included. Otherwise its configuration file, controls filter, project, branch
+and gate are dropped without an error.
 
 ## Output formats
 

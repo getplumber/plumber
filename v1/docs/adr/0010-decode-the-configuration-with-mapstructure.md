@@ -15,6 +15,6 @@ This has consequences for anyone who changes it:
   empty value is never checked, even an unknown one.
 - The decode is strictly typed, as `encoding/json` was: `"true"`, `""` and `0` are not booleans, and `a,b` is
   not a list. Viper's default decoder is weakly typed, so `enabled: ""` would turn a control off without an
-  error. A variable is a string, so step 8 converts each one to its key's type.
+  error. A flag is a string, so step 8 converts each one to its key's type.
 - An unknown key is an error. `config.Check` reports it first, with the right spelling or the closest key, and
   mapstructure reports any key the check misses.

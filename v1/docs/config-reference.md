@@ -11,9 +11,9 @@ ignored. A value of another type is an error: `"true"` and `0` are not booleans
 ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
-`analyze` and `config validate` read the file that `-c` names, or else the one `PLUMBER_CONFIG` names. Otherwise
-they look for `.plumber.yaml` in the working directory, then in each parent directory. `analyze` runs on the
-built-in default when there is none, or with `--no-config`; `config validate` reports an error.
+`analyze` and `config validate` read the file that `-c` names. Otherwise they look for `.plumber.yaml` in the
+working directory, then in each parent directory. `analyze` runs on the built-in default when there is none, or with
+`--no-config`; `config validate` reports an error.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
@@ -35,15 +35,15 @@ The top level of the file.
 
 ## Analyze
 
-The analyze option that has a key: how strict the score gate is. A flag wins over its PLUMBER_ANALYZE_* variable, which wins over the file, and an empty flag or variable counts as unset. A flag or variable replaces the whole key. Every other option of `analyze` is a flag only.
+The analyze option that has a key: how strict the score gate is. A flag wins over the file, and an empty flag counts as unset. A flag replaces the whole key. Every other option of `analyze` is a flag only.
 
 | Key | Type | Description |
 |---|---|---|
-| `min_score` | MinScore | The lowest score letter that passes, overall or per stage. The flag is --min-score and the variable PLUMBER_ANALYZE_MIN_SCORE. With none, a run needs 100 points. |
+| `min_score` | MinScore | The lowest score letter that passes, overall or per stage. The flag is --min-score. With none, a run needs 100 points. |
 
 ## MinScore
 
-MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and settings keys. The flag and the variable take a letter (B) or stages (static=A,depth=C,settings=B).
+MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and settings keys. The flag takes a letter (B) or stages (static=A,depth=C,settings=B).
 
 | Key | Type | Description |
 |---|---|---|

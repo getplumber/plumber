@@ -18,5 +18,6 @@ stdout: |
         --no-descriptions[=true|false]   disable completion descriptions
 
   Global Flags:
+        --log-level string        Log level: debug, info, warn or error (default "info")
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 stderr: ""

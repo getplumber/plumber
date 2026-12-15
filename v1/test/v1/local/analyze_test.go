@@ -16,7 +16,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-bad-min-score", args: []string{"analyze", "github", "a/b", "--min-score", "Z"}},
 		{name: "analyze-min-score-bad-stage", args: []string{"analyze", "github", "a/b", "--min-score", "sanity=A"}},
 		{
-			name: "analyze-min-score-from-env",
+			name: "analyze-min-score-env-ignored",
 			args: []string{"analyze", "github", "a/b"},
 			env:  []string{"PLUMBER_ANALYZE_MIN_SCORE=Z"},
 		},

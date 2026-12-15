@@ -6,6 +6,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -23,14 +24,14 @@ func TestNew(t *testing.T) {
 	}
 	tests := []struct {
 		name  string
-		level string
+		level zerolog.Level
 		color bool
 		want  want
 	}{
-		{name: "unset", color: true, want: want{log: colorInfo + colorWarn + colorError}},
-		{name: "no color", want: want{log: plain}},
-		{name: "debug", level: "debug", color: true, want: want{log: colorDebug + colorInfo + colorWarn + colorError}},
-		{name: "error", level: "error", color: true, want: want{log: colorError}},
+		{name: "info", level: zerolog.InfoLevel, color: true, want: want{log: colorInfo + colorWarn + colorError}},
+		{name: "no color", level: zerolog.InfoLevel, want: want{log: plain}},
+		{name: "debug", level: zerolog.DebugLevel, color: true, want: want{log: colorDebug + colorInfo + colorWarn + colorError}},
+		{name: "error", level: zerolog.ErrorLevel, color: true, want: want{log: colorError}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -46,10 +47,11 @@ func TestNew(t *testing.T) {
 	}
 }
 
-func TestLevel(t *testing.T) {
+func TestParseLevel(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		level zerolog.Level
+		error string
 	}
 	tests := []struct {
 		name  string
@@ -62,14 +64,20 @@ func TestLevel(t *testing.T) {
 		{name: "error", value: "error", want: want{level: zerolog.ErrorLevel}},
 		{name: "upper case", value: "DEBUG", want: want{level: zerolog.DebugLevel}},
 		{name: "mixed case", value: "Warn", want: want{level: zerolog.WarnLevel}},
-		{name: "unset is info", value: "", want: want{level: zerolog.InfoLevel}},
-		{name: "trace is not a level of the CLI", value: "trace", want: want{level: zerolog.InfoLevel}},
-		{name: "unknown is info", value: "nope", want: want{level: zerolog.InfoLevel}},
+		{name: "empty is info", value: "", want: want{level: zerolog.InfoLevel}},
+		{name: "trace is not a level of the CLI", value: "trace", want: want{error: `"trace" is not a log level (want debug, info, warn or error)`}},
+		{name: "unknown", value: "nope", want: want{error: `"nope" is not a log level (want debug, info, warn or error)`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.level, level(tt.value))
+			got, err := ParseLevel(tt.value)
+			if tt.want.error != "" {
+				assert.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.level, got)
 		})
 	}
 }

@@ -24,8 +24,6 @@ type Analyzer interface {
 	Run(ctx context.Context) ([]finding.Finding, error)
 }
 
-const refEnv = "PLUMBER_ANALYZE_REF"
-
 type analyzeOptions struct {
 	env.LoaderOptions
 
@@ -107,7 +105,7 @@ func newAnalyzeCommand(log *zerolog.Logger, p providerSpec) *analyzeCommand {
 
 func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	fs := cmd.Flags()
-	if err := bindScore(c.env, fs, "analyze.min_score", "min-score", "PLUMBER_ANALYZE_MIN_SCORE", config.ParseMinScore); err != nil {
+	if err := bindScore(c.env, fs, "analyze.min_score", "min-score", config.ParseMinScore); err != nil {
 		return err
 	}
 	cfg, _, err := c.env.Load(c.opts.LoaderOptions)
@@ -117,7 +115,7 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	if len(c.opts.Controls) > 0 && len(c.opts.SkipControls) > 0 {
 		return errors.New("--controls and --skip-controls can't be used together")
 	}
-	c.target, c.ref, err = resolveTarget(args, cmp.Or(c.opts.Ref, os.Getenv(refEnv)), c.spec.host)
+	c.target, c.ref, err = resolveTarget(args, c.opts.Ref, c.spec.host)
 	if err != nil {
 		return err
 	}
@@ -129,19 +127,14 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	return err
 }
 
-func bindScore[T any](e *env.Env, fs *pflag.FlagSet, key, name, variable string, parse func(string) (T, error)) error {
+func bindScore[T any](e *env.Env, fs *pflag.FlagSet, key, name string, parse func(string) (T, error)) error {
 	f := fs.Lookup(name)
 	if v := f.Value.String(); f.Changed && v != "" {
 		if _, err := parse(v); err != nil {
 			return fmt.Errorf("--%s: %w", name, err)
 		}
-	} else if v := os.Getenv(variable); v != "" {
-		if _, err := parse(v); err != nil {
-			return fmt.Errorf("%s: %w", variable, err)
-		}
 	}
 	e.BindFlag(key, f)
-	e.BindEnv(key, variable)
 	return nil
 }
 

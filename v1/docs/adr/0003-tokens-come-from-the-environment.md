@@ -6,6 +6,9 @@ gh's own configuration when it gets none, so the GitHub client always passes one
 first request when the environment has none. It also sets `LogIgnoreEnv`, so that `GH_DEBUG` can't print the
 requests.
 
-No global Viper reads the environment. A variable counts only when a command reads it with `os.Getenv` or binds it
-([ADR 0016](0016-viper-loads-the-configuration.md)). `PLUMBER_ANALYZE_MIN_SCORE` is read with `os.Getenv` first, so
-that an error names the variable, and is then bound. Tests that write to the environment don't run in parallel.
+The tokens are the only variables Plumber reads. Every other input is a flag or a key of `.plumber.yaml`, so that
+the command line shows what a CI job sets: a `PLUMBER_*` variable exported in a job would change a run with nothing to
+show for it. `PLUMBER_LOG_LEVEL`, `PLUMBER_CONFIG`, `PLUMBER_ANALYZE_REF` and `PLUMBER_ANALYZE_MIN_SCORE` became
+`--log-level`, `-c`, `--ref` and `--min-score`, and a leftover one is ignored. A token stays a variable: as a flag it
+would show up in `ps`, in shell history and in CI logs that print the command, and it can't change a run without
+anyone noticing, since a run without one fails. Tests that write to the environment don't run in parallel.

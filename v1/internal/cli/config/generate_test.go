@@ -43,7 +43,7 @@ func TestNewGenerateCmd(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stdout, err := execute(t, newGenerateCmd, "", tt.args...)
+			stdout, err := execute(t, newGenerateCmd, tt.args...)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return

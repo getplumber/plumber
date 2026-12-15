@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,62 @@ func TestAddNoColor(t *testing.T) {
 			got, err := fs.GetBool("no-color")
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.noColor, got)
+		})
+	}
+}
+
+func TestAddLogLevel(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		value string
+	}
+	tests := []struct {
+		name string
+		args []string
+		want want
+	}{
+		{name: "not given", args: nil, want: want{value: "info"}},
+		{name: "given", args: []string{"--log-level", "debug"}, want: want{value: "debug"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
+			AddLogLevel(fs)
+			require.NoError(t, fs.Parse(tt.args))
+			assert.Equal(t, tt.want.value, fs.Lookup("log-level").Value.String())
+		})
+	}
+}
+
+func TestLogLevel(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		level zerolog.Level
+		error string
+	}
+	tests := []struct {
+		name string
+		args []string
+		want want
+	}{
+		{name: "not given", want: want{level: zerolog.InfoLevel}},
+		{name: "warn", args: []string{"--log-level", "warn"}, want: want{level: zerolog.WarnLevel}},
+		{name: "unknown", args: []string{"--log-level", "bogus"}, want: want{error: `--log-level: "bogus" is not a log level (want debug, info, warn or error)`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cmd := &cobra.Command{Use: "test"}
+			AddLogLevel(cmd.Flags())
+			require.NoError(t, cmd.ParseFlags(tt.args))
+			got, err := LogLevel(cmd)
+			if tt.want.error != "" {
+				assert.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.level, got)
 		})
 	}
 }

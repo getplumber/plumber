@@ -30,7 +30,7 @@ sequenceDiagram
 
     U->>M: plumber analyze github|gitlab [target] [flags]
     M->>A: run root command
-    A->>C: Load(.plumber.yaml), with the flags and PLUMBER_ANALYZE_* variables bound
+    A->>C: Load(.plumber.yaml), with the flags bound
     C-->>A: config or validation error
     A->>PF: Check(target, options, config)
     PF-->>A: ok or what is missing
@@ -204,7 +204,6 @@ Each analyze step checks these against the old code:
 
 - The order of the exit gate: degraded 3, blocking platform verdict 1, score gate 1, platform token error 2,
   otherwise 0. Other errors exit 2 (`cmd/root.go:60`, `finalizeRun` in `cmd/analyze_shared.go`).
-- A flag wins over its `PLUMBER_ANALYZE_*` variable (`envKeys` in `cmd/analyze_gitlab.go:631`).
 - Platform mode pushes before it writes the outputs; a standalone run writes first (`continueRun`
   in `cmd/analyze_shared.go`).
 - A degraded run still writes every output, stamped as degraded.

@@ -2,7 +2,6 @@ package env
 
 import (
 	"bytes"
-	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -14,8 +13,6 @@ import (
 
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
-
-const configEnv = "PLUMBER_CONFIG"
 
 type LoaderOptions struct {
 	Config   string
@@ -35,10 +32,6 @@ func New() *Env {
 
 func (e *Env) BindFlag(key string, f *pflag.Flag) {
 	e.flags[key] = f
-}
-
-func (e *Env) BindEnv(key, name string) {
-	_ = e.v.BindEnv(key, name) //nolint:errcheck // viper fails only when no key is given
 }
 
 func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
@@ -98,8 +91,8 @@ func (e *Env) read(path string) error {
 }
 
 func (*Env) Find(flag string) (string, error) {
-	if path := cmp.Or(flag, os.Getenv(configEnv)); path != "" {
-		return path, nil
+	if flag != "" {
+		return flag, nil
 	}
 	dir, err := os.Getwd()
 	if err != nil {

@@ -55,7 +55,6 @@ func TestNewCmd(t *testing.T) {
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	t.Setenv("PLUMBER_CONFIG", "")
 	valid := writeFile(t, "version: \"3.0\"\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
 	type want struct {

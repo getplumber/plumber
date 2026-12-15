@@ -42,10 +42,6 @@ default branch, or to HEAD when there is no target.
 
 The token comes from GITHUB_TOKEN or GH_TOKEN.
 
-Environment variables, below their flag and above .plumber.yaml:
-  PLUMBER_ANALYZE_REF        --ref
-  PLUMBER_ANALYZE_MIN_SCORE  --min-score
-
 Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
 input is wrong or the analysis fails.
 
@@ -77,10 +73,6 @@ The ref is a branch, a tag or a commit SHA. It defaults to the project's
 default branch, or to HEAD when there is no target.
 
 The token comes from GITLAB_TOKEN.
-
-Environment variables, below their flag and above .plumber.yaml:
-  PLUMBER_ANALYZE_REF        --ref
-  PLUMBER_ANALYZE_MIN_SCORE  --min-score
 
 Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
 input is wrong or the analysis fails.

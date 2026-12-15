@@ -46,6 +46,13 @@ func TestExecute(t *testing.T) {
 	}{
 		{name: "version --short", args: []string{"plumber", "version", "--short"}, want: want{error: assert.NoError}},
 		{name: "unknown command", args: []string{"plumber", "bogus"}, want: want{error: assert.Error}},
+		{name: "--log-level before the command", args: []string{"plumber", "--log-level", "debug", "version", "--short"}, want: want{error: assert.NoError}},
+		{name: "--log-level after the command", args: []string{"plumber", "version", "--short", "--log-level", "warn"}, want: want{error: assert.NoError}},
+		{
+			name: "unknown --log-level",
+			args: []string{"plumber", "version", "--short", "--log-level", "bogus"},
+			want: want{error: equalError(`--log-level: "bogus" is not a log level (want debug, info, warn or error)`)},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
