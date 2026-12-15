@@ -3,11 +3,13 @@ package config
 import (
 	"bytes"
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -32,6 +34,7 @@ const (
 	v0Controls      = "controls"
 	versionKey      = "version"
 	includeDefaults = "include_plumber_defaults"
+	enabledKey      = "enabled"
 )
 
 var (
@@ -47,29 +50,15 @@ type migration struct {
 }
 
 func Migrate(data []byte) (Migration, error) {
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return Migration{}, fmt.Errorf("parse the configuration: %w", err)
-	}
-	var decoded any
-	if doc.Kind != 0 {
-		if err := doc.Decode(&decoded); err != nil {
-			return Migration{}, fmt.Errorf("parse the configuration: %w", err)
-		}
-	}
-	if err := stringKeys(decoded, ""); err != nil {
+	v0, comments, err := parseV0(data)
+	if err != nil {
 		return Migration{}, err
 	}
-	v0, ok := decoded.(map[string]any)
-	if !ok && decoded != nil {
-		return Migration{}, errNotMapping
-	}
-	comments := hasComments(&doc)
 	current, err := migrateVersion(v0[versionKey])
 	if err != nil {
 		return Migration{}, err
 	}
-	if current {
+	if current && !hasV0Keys(v0) {
 		return Migration{Current: true, Comments: comments}, nil
 	}
 	if gitlab, ok := v0["gitlab"].(map[string]any); ok && v0[v0Controls] != nil && gitlab[v0Controls] != nil {
@@ -85,12 +74,39 @@ func Migrate(data []byte) (Migration, error) {
 		slices.Sort(m.unknown)
 		return Migration{}, &UnknownKeysError{Keys: m.unknown}
 	}
-	keepV0Meaning(out, v0)
+	err = keepV0Meaning(out, v0)
+	if err != nil {
+		return Migration{}, err
+	}
 	encoded, err := encode(out)
 	if err != nil {
 		return Migration{}, err
 	}
 	return Migration{Data: encoded, Comments: comments}, nil
+}
+
+func parseV0(data []byte) (v0 map[string]any, comments bool, err error) {
+	var doc yaml.Node
+	err = yaml.Unmarshal(data, &doc)
+	if err != nil {
+		return nil, false, fmt.Errorf("parse the configuration: %w", err)
+	}
+	var decoded any
+	if doc.Kind != 0 {
+		err = doc.Decode(&decoded)
+		if err != nil {
+			return nil, false, fmt.Errorf("parse the configuration: %w", err)
+		}
+	}
+	err = stringKeys(decoded, "")
+	if err != nil {
+		return nil, false, err
+	}
+	v0, ok := decoded.(map[string]any)
+	if !ok && decoded != nil {
+		return nil, false, errNotMapping
+	}
+	return v0, hasComments(&doc), nil
 }
 
 func migrateVersion(version any) (bool, error) {
@@ -99,6 +115,22 @@ func migrateVersion(version any) (bool, error) {
 	}
 	err := versionError(version)
 	return err == nil, err
+}
+
+func hasV0Keys(v0 map[string]any) bool {
+	return slices.ContainsFunc(v0Keys, func(key string) bool {
+		section, name, nested := strings.Cut(key, ".")
+		if !nested {
+			_, ok := v0[section]
+			return ok
+		}
+		m, ok := v0[section].(map[string]any)
+		if !ok {
+			return false
+		}
+		_, ok = m[name]
+		return ok
+	})
 }
 
 func hasComments(n *yaml.Node) bool {
@@ -256,50 +288,95 @@ func stringKeys(value any, path string) error {
 	return nil
 }
 
-func keepV0Meaning(out, v0 map[string]any) {
+func keepV0Meaning(out, v0 map[string]any) error {
 	_, overlay := v0["extends"]
 	enableMise(out, !overlay)
-	if !overlay {
-		excludePlumberDefaults(out, configSchema())
+	if overlay {
+		return nil
 	}
+	defaults, err := defaultSettings()
+	if err != nil {
+		return err
+	}
+	excludePlumberDefaults(out, configSchema(), defaults)
+	return nil
 }
 
-func excludePlumberDefaults(out map[string]any, s *schema) {
+var defaultSettings = sync.OnceValues(func() (map[string]any, error) {
+	data, err := json.Marshal(Default())
+	if err != nil {
+		return nil, fmt.Errorf("encode the default: %w", err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(data, &settings); err != nil {
+		return nil, fmt.Errorf("decode the default: %w", err)
+	}
+	return settings, nil
+})
+
+func excludePlumberDefaults(out map[string]any, s *schema, defaults map[string]any) {
 	if s == nil {
 		return
 	}
 	if _, ok := s.keys[includeDefaults]; ok {
 		out[includeDefaults] = false
+		emptyMissing(out, s, defaults)
 	}
 	for key, value := range out {
 		if section, ok := value.(map[string]any); ok {
-			excludePlumberDefaults(section, s.keys[key])
+			var child map[string]any
+			if d, ok := defaults[key].(map[string]any); ok {
+				child = d
+			}
+			excludePlumberDefaults(section, s.keys[key], child)
 		}
 	}
 }
 
-func enableMise(out map[string]any, section bool) {
-	mise, ok := out["mise"].(map[string]any)
-	if !ok {
-		return
-	}
-	s := configSchema().keys["mise"]
-	if section {
-		setEnabled(mise)
-	}
-	for key, value := range mise {
-		check, ok := value.(map[string]any)
-		if child := s.keys[key]; ok && child != nil {
-			if _, ok := child.keys["enabled"]; ok {
-				setEnabled(check)
+func emptyMissing(out map[string]any, s *schema, defaults map[string]any) {
+	for _, key := range s.order {
+		if _, ok := out[key]; ok || key == enabledKey {
+			continue
+		}
+		switch d := defaults[key].(type) {
+		case []any:
+			if len(d) > 0 {
+				out[key] = []any{}
+			}
+		case bool:
+			if d {
+				out[key] = false
 			}
 		}
 	}
 }
 
-func setEnabled(section map[string]any) {
-	if _, ok := section["enabled"]; !ok {
-		section["enabled"] = true
+func enableMise(out map[string]any, legacy bool) {
+	mise, ok := out["mise"].(map[string]any)
+	if !ok {
+		return
+	}
+	if _, ok := mise[enabledKey]; !ok {
+		mise[enabledKey] = legacy
+	}
+	s := configSchema().keys["mise"]
+	for _, key := range s.order {
+		child := s.keys[key]
+		if child == nil {
+			continue
+		}
+		if _, ok := child.keys[enabledKey]; !ok {
+			continue
+		}
+		check, ok := mise[key].(map[string]any)
+		switch {
+		case ok:
+			if _, ok := check[enabledKey]; !ok {
+				check[enabledKey] = true
+			}
+		case legacy && mise[key] == nil:
+			mise[key] = map[string]any{enabledKey: false}
+		}
 	}
 }
 

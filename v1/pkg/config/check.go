@@ -32,7 +32,7 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 func isV0Version(value any) bool {
 	switch v := value.(type) {
 	case string:
-		return v == "1.0" || v == "2.0"
+		return v == "" || v == "1.0" || v == "2.0"
 	case int:
 		return v == 1 || v == 2
 	case float64:

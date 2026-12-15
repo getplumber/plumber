@@ -112,7 +112,7 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 |---|---|
 | `version`, `extends` | `version: "3.0"`, no `extends` |
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
-| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none, and in the section only for a file without `extends`: v0 turned the section on only there |
+| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none. The section gets `enabled: true` in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others get `enabled: false` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `resolve_depth`, `sanity`, `min_score`, `min_points`, `fail_warnings`, `controls`, `skip_controls`, `score_profile` |
 
@@ -120,7 +120,10 @@ Every check keeps the `enabled` field of its v0 control, and every control has o
 default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`,
 `includePlumberDefaults` → `include_plumber_defaults`), with one rename the tracer made:
 `containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`. A file without `extends` gets
-`include_plumber_defaults: false` on its allowlists, because v0 used that file's list alone.
+`include_plumber_defaults: false` on its allowlists, because v0 used that file's list alone. The lists and
+the `trust_*` switches it leaves out are written empty and off, which is how v0 read them there.
+
+A file at `version: "3.0"` that still has v0 keys, or with an empty `version`, is migrated like any v0 file.
 
 Controls (G: GitLab, H: GitHub):
 

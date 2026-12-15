@@ -86,6 +86,10 @@ mise:
     require_checksums: true
   versions:
     enabled: false
+  sources:
+    enabled: false
+  tasks:
+    enabled: false
   exempt_packages:
     - node
 `},
@@ -100,6 +104,7 @@ mise:
 `,
 			want: want{yaml: `version: "3.0"
 mise:
+  enabled: false
   lockfile:
     enabled: true
     require_checksums: false
@@ -121,6 +126,8 @@ gitlab:
 github:
   actions:
     authorized_sources:
+      trust_github_official_actions: false
+      trust_same_org_actions: false
       trusted_github_actions:
         - actions/*
       include_plumber_defaults: false
@@ -129,7 +136,56 @@ gitlab:
     authorized_sources:
       trusted_urls:
         - docker.io/*
+      trust_docker_hub_official_images: false
       include_plumber_defaults: false
+`},
+		},
+		{
+			name: "allowlist left out without extends",
+			input: `gitlab:
+  controls:
+    containerImageMustComeFromAuthorizedSources:
+      enabled: true
+`,
+			want: want{yaml: `version: "3.0"
+gitlab:
+  container:
+    authorized_sources:
+      enabled: true
+      trusted_urls: []
+      trust_docker_hub_official_images: false
+      include_plumber_defaults: false
+`},
+		},
+		{
+			name: "version 3.0 with v0 keys",
+			input: `version: "3.0"
+gitlab:
+  controls:
+    branchMustBeProtected:
+      enabled: false
+`,
+			want: want{yaml: `version: "3.0"
+gitlab:
+  protection:
+    branches:
+      enabled: false
+`},
+		},
+		{
+			name: "empty version",
+			input: `version: ""
+extends: plumber:default
+gitlab:
+  controls:
+    branchMustBeProtected:
+      enabled: false
+`,
+			want: want{yaml: `version: "3.0"
+gitlab:
+  protection:
+    branches:
+      enabled: false
 `},
 		},
 		{
@@ -288,6 +344,9 @@ capabilities:
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, want{yaml: string(got.Data), current: got.Current, comments: got.Comments})
+			if !got.Current {
+				assert.NoError(t, Check(parseYAML(t, string(got.Data)), func(string) bool { return false }))
+			}
 		})
 	}
 }
@@ -306,6 +365,7 @@ func TestMigrateVersion(t *testing.T) {
 		{name: "missing", version: nil},
 		{name: "v0 string", version: "2.0"},
 		{name: "v0 int", version: 1},
+		{name: "empty", version: ""},
 		{name: "v1", version: "3.0", want: want{current: true}},
 		{name: "unsupported", version: "4.0", want: want{errText: `unsupported version "4.0" (want "3.0")`}},
 		{name: "float", version: 3.0, want: want{errText: `version must be a string: write version: "3.0", in quotes`}},

@@ -18,6 +18,7 @@ stdout: |
           - latest
           - dev
   mise:
+    enabled: false
     lockfile:
       enabled: true
       require_checksums: false
