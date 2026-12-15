@@ -25,7 +25,7 @@ func TestNew(t *testing.T) {
 	}{
 		{name: "key reads PLUMBER_<KEY>", env: "PLUMBER_LOG_LEVEL", value: "debug", key: "log_level", want: want{value: "debug"}},
 		{name: "no prefix, not read", env: "LOG_LEVEL", value: "debug", key: "log_level", want: want{value: ""}},
-		{name: "PLUMBER_CONFIG names the file", env: "PLUMBER_CONFIG", value: "custom.yaml", key: ConfigKey, want: want{value: "custom.yaml"}},
+		{name: "PLUMBER_CONFIG names the file", env: "PLUMBER_CONFIG", value: "custom.yaml", key: configKey, want: want{value: "custom.yaml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

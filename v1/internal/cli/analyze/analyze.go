@@ -47,11 +47,7 @@ type analyzeCommand struct {
 }
 
 func NewCmd(log zerolog.Logger) *cobra.Command {
-	return newCmd(log, env.New())
-}
-
-func newCmd(log zerolog.Logger, e *env.Env) *cobra.Command {
-	c := &analyzeCommand{log: log, env: e}
+	c := &analyzeCommand{log: log, env: env.New()}
 
 	analyzeCmd := &cobra.Command{
 		Use:   "analyze <target>",

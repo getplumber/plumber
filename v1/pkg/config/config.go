@@ -40,7 +40,7 @@ type ResolveDepth struct {
 
 const resolveDepthMax = "max"
 
-func (d ResolveDepth) MarshalJSON() ([]byte, error) {
+func (d *ResolveDepth) MarshalJSON() ([]byte, error) {
 	if d.Max {
 		return json.Marshal(resolveDepthMax)
 	}
@@ -70,6 +70,10 @@ func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+func (d *ResolveDepth) UnmarshalMapstructure(value any) error {
+	return unmarshalMapstructure(value, d)
+}
+
 type MinScore struct {
 	Overall string `json:"-"`
 	Static  string `json:"static,omitempty"`
@@ -79,7 +83,7 @@ type MinScore struct {
 
 type minScoreStages MinScore
 
-func (s MinScore) MarshalJSON() ([]byte, error) {
+func (s *MinScore) MarshalJSON() ([]byte, error) {
 	if s.Overall != "" {
 		return json.Marshal(s.Overall)
 	}
@@ -125,6 +129,10 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 	}
 	*s = out
 	return nil
+}
+
+func (s *MinScore) UnmarshalMapstructure(value any) error {
+	return unmarshalMapstructure(value, s)
 }
 
 func scoreLetter(s string) (string, bool) {

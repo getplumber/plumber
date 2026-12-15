@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -118,25 +117,6 @@ func TestDecoderConfig(t *testing.T) {
 	}
 }
 
-func TestDecoderConfigKeepsHook(t *testing.T) {
-	t.Parallel()
-	var called bool
-	c := &mapstructure.DecoderConfig{DecodeHook: func(from, _ reflect.Value) (any, error) {
-		called = true
-		return from.Interface(), nil
-	}}
-	DecoderConfig(c)
-	var out struct {
-		A string `json:"a"`
-	}
-	c.Result = &out
-	dec, err := mapstructure.NewDecoder(c)
-	require.NoError(t, err)
-	require.NoError(t, dec.Decode(map[string]any{"a": "x"}))
-	assert.True(t, called)
-	assert.Equal(t, "x", out.A)
-}
-
 func TestReplaceList(t *testing.T) {
 	t.Parallel()
 	list := []string{"a", "b"}
@@ -146,65 +126,28 @@ func TestReplaceList(t *testing.T) {
 	assert.Nil(t, list)
 }
 
-func TestDecodeJSON(t *testing.T) {
+func TestUnmarshalMapstructure(t *testing.T) {
 	t.Parallel()
-	type want struct {
-		value any
-		error string
-	}
-	var depth ResolveDepth
-	var score *MinScore
 	tests := []struct {
-		name string
-		from any
-		to   reflect.Value
-		want want
+		name  string
+		value any
+		want  string
 	}{
-		{name: "union type", from: "max", to: reflect.ValueOf(&depth).Elem(), want: want{value: ResolveDepth{Max: true}}},
-		{name: "pointer left to its element", from: "A", to: reflect.ValueOf(&score).Elem(), want: want{value: "A"}},
-		{name: "other type", from: 1, to: reflect.ValueOf(new(int)).Elem(), want: want{value: 1}},
-		{name: "not JSON", from: math.Inf(1), to: reflect.ValueOf(&depth).Elem(), want: want{error: "json: unsupported value: +Inf"}},
-		{name: "rejected", from: "min", to: reflect.ValueOf(&depth).Elem(), want: want{error: `resolve_depth: "min" is neither a number nor "max"`}},
+		{name: "passed as JSON", value: "max"},
+		{name: "not JSON", value: math.Inf(1), want: "json: unsupported value: +Inf"},
+		{name: "rejected", value: "min", want: `resolve_depth: "min" is neither a number nor "max"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := decodeJSON(reflect.ValueOf(tt.from), tt.to)
-			if tt.want.error != "" {
-				assert.EqualError(t, err, tt.want.error)
+			var got ResolveDepth
+			err := unmarshalMapstructure(tt.value, &got)
+			if tt.want != "" {
+				assert.EqualError(t, err, tt.want)
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want.value, got)
-		})
-	}
-}
-
-func TestCheckMiseEnabled(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		settings map[string]any
-		want     string
-	}{
-		{name: "no mise", settings: map[string]any{}},
-		{name: "mise check with enabled", settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"enabled": true}, "x": 1}}},
-		{name: "mise without enabled", settings: map[string]any{"mise": map[string]any{"required": true}}, want: "mise: enabled is missing (want true or false)"},
-		{
-			name:     "mise check without enabled",
-			settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"required": []any{"lint"}}}},
-			want:     "mise.tasks: enabled is missing (want true or false)",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			err := checkMiseEnabled(tt.settings)
-			if tt.want == "" {
-				assert.NoError(t, err)
-				return
-			}
-			assert.EqualError(t, err, tt.want)
+			assert.Equal(t, ResolveDepth{Max: true}, got)
 		})
 	}
 }

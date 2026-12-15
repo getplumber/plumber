@@ -1,10 +1,6 @@
 package config
 
-import (
-	"github.com/spf13/cobra"
-
-	"github.com/getplumber/plumber/v1/internal/env"
-)
+import "github.com/spf13/cobra"
 
 func NewCmd() *cobra.Command {
 	configCmd := &cobra.Command{
@@ -17,6 +13,6 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 			return cmd.Help()
 		},
 	}
-	configCmd.AddCommand(newValidateCmd(env.New()))
+	configCmd.AddCommand(newValidateCmd())
 	return configCmd
 }

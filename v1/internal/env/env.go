@@ -13,7 +13,7 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-const ConfigKey = "config"
+const configKey = "config"
 
 type LoaderOptions struct {
 	Config   string
@@ -35,7 +35,7 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 	if opts.NoConfig {
 		return config.Default(), "", nil
 	}
-	if err := e.find(cmp.Or(opts.Config, e.v.GetString(ConfigKey))); err != nil {
+	if err := e.find(cmp.Or(opts.Config, e.v.GetString(configKey))); err != nil {
 		return nil, "", err
 	}
 	err := e.v.ReadInConfig()

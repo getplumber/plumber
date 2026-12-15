@@ -51,3 +51,32 @@ func TestCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckMiseEnabled(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		settings map[string]any
+		want     string
+	}{
+		{name: "no mise", settings: map[string]any{}},
+		{name: "mise check with enabled", settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"enabled": true}, "x": 1}}},
+		{name: "mise without enabled", settings: map[string]any{"mise": map[string]any{"required": true}}, want: "mise: enabled is missing (want true or false)"},
+		{
+			name:     "mise check without enabled",
+			settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"required": []any{"lint"}}}},
+			want:     "mise.tasks: enabled is missing (want true or false)",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkMiseEnabled(tt.settings)
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+}

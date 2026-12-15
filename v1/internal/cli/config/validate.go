@@ -10,18 +10,14 @@ import (
 	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
-type validateOptions struct {
-	Config string
-}
-
 type validateCommand struct {
 	cmd  *cobra.Command
-	opts validateOptions
+	opts env.LoaderOptions
 	env  *env.Env
 }
 
-func newValidateCmd(e *env.Env) *cobra.Command {
-	c := &validateCommand{env: e}
+func newValidateCmd() *cobra.Command {
+	c := &validateCommand{env: env.New()}
 
 	validateCmd := &cobra.Command{
 		Use:   "validate",
@@ -45,7 +41,7 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	_, path, err := c.env.Load(env.LoaderOptions{Config: c.opts.Config})
+	_, path, err := c.env.Load(c.opts)
 	if err != nil {
 		return err
 	}

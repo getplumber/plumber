@@ -2,10 +2,10 @@
 
 `viper.Unmarshal` decodes the settings into the Go types with mapstructure, and `config.DecoderConfig` sets it
 up so that each key and each type has one definition. mapstructure reads the `json` tags and inlines embedded
-structs. The union types (`max` or a number, a letter or one per stage) keep their `UnmarshalJSON` methods: a
-hook turns the value into JSON and passes it to the method.
+structs. The union types (`max` or a number, a letter or one per stage) keep their `UnmarshalJSON` methods:
+their `UnmarshalMapstructure` turns the value into JSON and passes it on.
 
-mapstructure decodes a list into the elements already there and keeps their other fields. A second hook empties
+mapstructure decodes a list into the elements already there and keeps their other fields. A hook empties
 the list first, so a list in the file replaces the default one.
 
 This has consequences for anyone who changes it:

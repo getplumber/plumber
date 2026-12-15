@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/getplumber/plumber/v1/internal/env"
 )
 
 func writeFile(t *testing.T, body string) string {
@@ -22,7 +20,7 @@ func writeFile(t *testing.T, body string) string {
 func executeValidate(t *testing.T, envPath string, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("PLUMBER_CONFIG", envPath)
-	cmd := newValidateCmd(env.New())
+	cmd := newValidateCmd()
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true
 	var out bytes.Buffer

@@ -111,6 +111,11 @@ linters:
   settings:
     cyclop:
       max-complexity: 15
+    recvcheck:
+      # Like UnmarshalJSON, which recvcheck exempts, it pairs a pointer
+      # receiver with the value receiver of MarshalJSON.
+      exclusions:
+        - "*.UnmarshalMapstructure"
     depguard:
       rules:
         # v1 is a rewrite: it imports nothing from the packages at the
