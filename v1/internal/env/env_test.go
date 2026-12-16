@@ -85,7 +85,6 @@ func TestLoad(t *testing.T) {
 			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
 			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
-		{name: "no config", opts: LoaderOptions{NoConfig: true}, defaultFile: "version: \"2.0\"\n", want: want{change: func(*config.Config) {}}},
 		{name: "named file", opts: LoaderOptions{Config: off}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off}},
 		{name: "file without extension", opts: LoaderOptions{Config: noExt}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: noExt}},
 		{name: "keys in another case", opts: LoaderOptions{Config: upper}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: upper}},
@@ -139,8 +138,7 @@ func TestLoad(t *testing.T) {
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
 		},
 		{
-			name: "flag with no config",
-			opts: LoaderOptions{NoConfig: true},
+			name: "flag with no file",
 			args: []string{"--min-score", "static=A"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Static: "A"} }},
 		},

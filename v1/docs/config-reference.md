@@ -12,8 +12,8 @@ ignored. A value of another type is an error: `"true"` and `0` are not booleans
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
 `analyze` and `config validate` read the file that `-c` names. Otherwise they look for `.plumber.yaml` in the
-working directory, then in each parent directory. `analyze` runs on the built-in default when there is none, or with
-`--no-config`; `config validate` reports an error.
+working directory, then in each parent directory. `analyze` runs on the built-in default when there is none;
+`config validate` reports an error.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on

@@ -1,5 +1,0 @@
-command: plumber analyze github a/b --no-config
-exit: 2
-stdout: ""
-stderr: |
-  ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN

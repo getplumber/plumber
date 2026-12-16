@@ -113,7 +113,7 @@ func TestNewAnalyzeCommand(t *testing.T) {
 			name: "use and flags",
 			want: want{
 				use:   "gitlab [target]",
-				flags: []string{"ref", "config", "no-config", "controls", "skip-controls", "min-score", "output"},
+				flags: []string{"ref", "config", "controls", "skip-controls", "min-score", "output"},
 			},
 		},
 	}
@@ -278,6 +278,7 @@ func TestNewAnalyzer(t *testing.T) {
 
 func TestBindScore(t *testing.T) {
 	t.Parallel()
+	minimal := writeConfig(t, "version: \"3.0\"\n")
 	type want struct {
 		error    assert.ErrorAssertionFunc
 		minScore *config.MinScore
@@ -320,7 +321,7 @@ func TestBindScore(t *testing.T) {
 			if err != nil {
 				return
 			}
-			cfg, _, err := c.env.Load(env.LoaderOptions{NoConfig: true})
+			cfg, _, err := c.env.Load(env.LoaderOptions{Config: minimal})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.minScore, cfg.Analyze.MinScore)
 		})

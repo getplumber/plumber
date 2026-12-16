@@ -69,7 +69,6 @@ func TestLoad(t *testing.T) {
 		{name: "named file", opts: env.LoaderOptions{Config: valid}, want: want{path: valid}},
 		{name: "invalid file", opts: env.LoaderOptions{Config: invalid}, want: want{error: "plumber config migrate"}},
 		{name: "no file", want: want{error: "no .plumber.yaml in the working directory or its parents: name a file with -c"}},
-		{name: "no config", opts: env.LoaderOptions{NoConfig: true}, want: want{error: "no .plumber.yaml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

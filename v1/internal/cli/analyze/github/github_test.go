@@ -55,6 +55,13 @@ func plumberError(code int) assert.ErrorAssertionFunc {
 	}
 }
 
+func writeConfig(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "plumber.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	return path
+}
+
 func requireGit(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -106,7 +113,7 @@ func TestNewAnalyzeCommand(t *testing.T) {
 			name: "use and flags",
 			want: want{
 				use:   "github [target]",
-				flags: []string{"ref", "config", "no-config", "controls", "skip-controls", "min-score", "output"},
+				flags: []string{"ref", "config", "controls", "skip-controls", "min-score", "output"},
 			},
 		},
 	}
@@ -304,6 +311,7 @@ func TestNewAnalyzer(t *testing.T) {
 
 func TestBindScore(t *testing.T) {
 	t.Parallel()
+	minimal := writeConfig(t, "version: \"3.0\"\n")
 	type want struct {
 		error    assert.ErrorAssertionFunc
 		minScore *config.MinScore
@@ -346,7 +354,7 @@ func TestBindScore(t *testing.T) {
 			if err != nil {
 				return
 			}
-			cfg, _, err := c.env.Load(env.LoaderOptions{NoConfig: true})
+			cfg, _, err := c.env.Load(env.LoaderOptions{Config: minimal})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.minScore, cfg.Analyze.MinScore)
 		})

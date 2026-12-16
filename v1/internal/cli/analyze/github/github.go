@@ -96,13 +96,10 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 
 	fs.StringVar(&c.opts.Ref, "ref", "", "Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)")
 	flag.AddConfig(fs, &c.opts.Config)
-	fs.BoolVar(&c.opts.NoConfig, "no-config", false, "Read no configuration file, only the built-in default")
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
 	fs.String("min-score", "", "Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B")
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
-
-	analyzeCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 
 	c.cmd = analyzeCmd
 

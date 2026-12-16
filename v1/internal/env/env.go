@@ -15,8 +15,7 @@ import (
 )
 
 type LoaderOptions struct {
-	Config   string
-	NoConfig bool
+	Config string
 }
 
 type Env struct {
@@ -35,13 +34,9 @@ func (e *Env) BindFlag(key string, f *pflag.Flag) {
 }
 
 func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
-	var path string
-	if !opts.NoConfig {
-		found, err := e.Find(opts.Config)
-		if err != nil {
-			return nil, "", err
-		}
-		path = found
+	path, err := e.Find(opts.Config)
+	if err != nil {
+		return nil, "", err
 	}
 	if err := e.read(path); err != nil {
 		return nil, "", err

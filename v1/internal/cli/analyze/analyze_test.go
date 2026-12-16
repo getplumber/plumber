@@ -114,11 +114,7 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"github", "o/r"},
 			want: want{error: plumberFailure, logs: "GitHub needs a token"},
 		},
-		{
-			name: "-c with --no-config",
-			args: []string{"github", "o/r", "-c", off, "--no-config"},
-			want: want{error: errorContains("[config no-config] were all set")},
-		},
+		{name: "--no-config is gone", args: []string{"github", "o/r", "--no-config"}, want: want{error: errorContains("unknown flag: --no-config")}},
 		{
 			name: "configuration found in the working directory",
 			cwd:  "found",

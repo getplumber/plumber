@@ -30,14 +30,13 @@ stdout: |
     plumber analyze github [target] [flags]
 
   Flags:
-        --ref string               Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
-    -c, --config string            Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
-        --no-config[=true|false]   Read no configuration file, only the built-in default
-        --controls strings         Run only the listed controls (comma-separated)
-        --skip-controls strings    Run every control but the listed ones (comma-separated)
-        --min-score string         Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B
-    -o, --output string            Write the JSON report to this file instead of stdout
-    -h, --help[=true|false]        help for github
+        --ref string              Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
+    -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
+        --controls strings        Run only the listed controls (comma-separated)
+        --skip-controls strings   Run every control but the listed ones (comma-separated)
+        --min-score string        Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B
+    -o, --output string           Write the JSON report to this file instead of stdout
+    -h, --help[=true|false]       help for github
 
   Global Flags:
         --log-level string        Log level: debug, info, warn or error (default "info")
