@@ -16,7 +16,11 @@ import (
 	"testing"
 )
 
-const closedPort = "http://127.0.0.1:9"
+const (
+	closedPort = "http://127.0.0.1:9"
+	noOrigin   = "none"
+	cloneHead  = "0123456789abcdef0123456789abcdef01234567"
+)
 
 type sandbox struct {
 	root  string
@@ -41,7 +45,32 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 	for _, in := range tt.inputs {
 		copyInput(t, filepath.Join("testdata", "inputs", in), filepath.Join(sb.work, in))
 	}
+	if tt.clone != "" {
+		writeClone(t, sb.work, tt.clone)
+	}
 	return sb
+}
+
+func writeClone(t *testing.T, dir, origin string) {
+	t.Helper()
+	config := "[core]\n\trepositoryformatversion = 0\n"
+	if origin != noOrigin {
+		config += "[remote \"origin\"]\n\turl = " + origin + "\n"
+	}
+	files := map[string]string{
+		"HEAD":            "ref: refs/heads/main\n",
+		"config":          config,
+		"refs/heads/main": cloneHead + "\n",
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, ".git", filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func (sb *sandbox) env() []string {

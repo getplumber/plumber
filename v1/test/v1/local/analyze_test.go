@@ -36,6 +36,12 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-host-without-subcommand", args: []string{"analyze", "github.com/a/b"}},
 		{name: "analyze-host-contradicts-provider", args: []string{"analyze", "gitlab", "https://github.com/a/b"}},
 		{name: "analyze-self-hosted-gitlab-no-token", args: []string{"analyze", "gitlab", "https://gitlab.example.com/a/b"}},
+		{name: "analyze-static", args: []string{"analyze", "github", "--static"}, inputs: []string{".github"}, clone: "git@github.com:a/b.git"},
+		{name: "analyze-static-with-target", args: []string{"analyze", "github", "--static", "a/b"}, clone: "git@github.com:a/b.git"},
+		{name: "analyze-static-with-ref", args: []string{"analyze", "github", "--static", "--ref", "main"}, clone: "git@github.com:a/b.git"},
+		{name: "analyze-static-no-origin", args: []string{"analyze", "github", "--static"}, clone: noOrigin},
+		{name: "analyze-static-gitlab-origin", args: []string{"analyze", "github", "--static"}, clone: "https://gitlab.com/g/p.git"},
+		{name: "analyze-gitlab-static", args: []string{"analyze", "gitlab", "--static"}, clone: "https://gitlab.com/g/p.git"},
 		{
 			name:   "analyze-config-off",
 			args:   []string{"analyze", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "container"},

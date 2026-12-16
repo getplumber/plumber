@@ -1,0 +1,31 @@
+command: plumber analyze github --static
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "control": "container",
+        "severity": "medium",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "control": "container",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `node:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  WRN found 2 findings

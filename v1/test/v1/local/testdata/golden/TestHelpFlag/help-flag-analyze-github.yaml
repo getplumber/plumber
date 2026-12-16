@@ -16,6 +16,11 @@ stdout: |
   The ref is a branch, a tag or a commit SHA. It defaults to the repository's
   default branch, or to HEAD when there is no target.
 
+  With --static, analyze reads the workflow files of the git clone in the
+  working directory instead, uncommitted edits included. It needs no token and
+  sends no request, so imported actions, reusable workflows and repository
+  settings aren't read. --static takes no target and no --ref.
+
   The token comes from GITHUB_TOKEN or GH_TOKEN.
 
   Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
@@ -25,12 +30,14 @@ stdout: |
     plumber analyze github owner/repo
     plumber analyze github https://github.example.com/owner/repo --ref v1.2.0
     plumber analyze github --skip-controls container
+    plumber analyze github --static
 
   Usage:
     plumber analyze github [target] [flags]
 
   Flags:
         --ref string              Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
+        --static[=true|false]     Read the workflows of the clone in the working directory, offline: no token, no imports or settings
     -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
         --controls strings        Run only the listed controls (comma-separated)
         --skip-controls strings   Run every control but the listed ones (comma-separated)

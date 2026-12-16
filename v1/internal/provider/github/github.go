@@ -33,10 +33,15 @@ func (g *Github) Problems() []string {
 	return append(out, g.invalid...)
 }
 
+func isWorkflowFile(name string) bool {
+	ext := path.Ext(name)
+	return ext == ".yml" || ext == ".yaml"
+}
+
 func Load(files Files) (*Github, error) {
 	g := &Github{Workflows: []*model.Workflow{}}
 	for _, p := range files.ReadDir(WorkflowsDir) {
-		if ext := path.Ext(p); ext != ".yml" && ext != ".yaml" {
+		if !isWorkflowFile(p) {
 			continue
 		}
 		data, err := files.ReadFile(p)
