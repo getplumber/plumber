@@ -25,6 +25,7 @@ type Client struct {
 	host        string
 	owner, repo string
 	ref         string
+	commit      string
 
 	Token     string
 	Transport http.RoundTripper

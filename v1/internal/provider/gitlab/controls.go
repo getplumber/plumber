@@ -5,7 +5,7 @@ import (
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
-func controls(s *configgitlab.Gitlab) []policy.Control {
+func Controls(s *configgitlab.Gitlab) []policy.Control {
 	c := s.Container
 	return []policy.Control{
 		policy.NewControl("container", c,

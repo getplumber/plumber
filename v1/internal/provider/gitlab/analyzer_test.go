@@ -34,7 +34,7 @@ func TestNewAnalyzer(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: &Analyzer{
 				log:      zerolog.Nop(),
 				client:   &Client{log: zerolog.Nop(), URL: "https://gitlab.com", host: "gitlab.com", path: "g/p", ref: "main"},
-				controls: controls(configgitlab.Default()),
+				controls: Controls(configgitlab.Default()),
 			}},
 		},
 		{
@@ -43,7 +43,7 @@ func TestNewAnalyzer(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: &Analyzer{
 				log:      zerolog.Nop(),
 				client:   &Client{log: zerolog.Nop(), URL: "https://gitlab.com", host: "gitlab.com", path: "g/s/p", ref: "main"},
-				controls: controls(configgitlab.Default()),
+				controls: Controls(configgitlab.Default()),
 			}},
 		},
 		{
@@ -53,7 +53,7 @@ func TestNewAnalyzer(t *testing.T) {
 			want: want{error: assert.NoError, analyzer: &Analyzer{
 				log:      zerolog.Nop(),
 				client:   &Client{log: zerolog.Nop(), URL: "https://gitlab.example.com", host: "gitlab.example.com", path: "g/p", ref: "main"},
-				controls: controls(configgitlab.Default()),
+				controls: Controls(configgitlab.Default()),
 			}},
 		},
 		{
@@ -159,7 +159,7 @@ func TestAnalyzerRun(t *testing.T) {
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
 				client:   &Client{URL: srv.URL, Token: "t", HTTP: srv.Client(), host: "gitlab.com", path: "g/p", ref: tt.ref},
-				controls: controls(configgitlab.Default()),
+				controls: Controls(configgitlab.Default()),
 			}
 			findings, err := a.Run(t.Context())
 			tt.want.error(t, err)

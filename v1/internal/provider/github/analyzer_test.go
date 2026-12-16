@@ -34,13 +34,13 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name: "owner/repo, with the flags",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: Controls(configgithub.Default())}},
 		},
 		{
 			name: "GHES host",
 			host: "ghes.corp.io",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "ghes.corp.io", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "ghes.corp.io", owner: "o", repo: "r", ref: "main"}, controls: Controls(configgithub.Default())}},
 		},
 		{
 			name: "control skipped",
@@ -108,7 +108,7 @@ func TestNewStaticAnalyzer(t *testing.T) {
 	}{
 		{
 			name: "every control",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: Controls(configgithub.Default())}},
 		},
 		{
 			name: "control skipped",
@@ -217,7 +217,7 @@ func TestAnalyzerRun(t *testing.T) {
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
 				source:   testClient(srv, got, "", "o", "r", tt.ref),
-				controls: controls(configgithub.Default()),
+				controls: Controls(configgithub.Default()),
 			}
 			findings, err := a.Run(t.Context())
 			tt.want.error(t, err)

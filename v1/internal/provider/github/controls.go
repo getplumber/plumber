@@ -5,7 +5,7 @@ import (
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func controls(s *configgithub.Github) []policy.Control {
+func Controls(s *configgithub.Github) []policy.Control {
 	c := s.Container
 	return []policy.Control{
 		policy.NewControl("container", c,

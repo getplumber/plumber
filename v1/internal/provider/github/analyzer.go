@@ -39,7 +39,7 @@ func NewStaticAnalyzer(log zerolog.Logger, cfg *configgithub.Github, root string
 }
 
 func newAnalyzer(log zerolog.Logger, cfg *configgithub.Github, src source, only, skip []string) (*Analyzer, error) {
-	selected, err := policy.Select(controls(cfg), only, skip)
+	selected, err := policy.Select(Controls(cfg), only, skip)
 	if err != nil {
 		return nil, err
 	}

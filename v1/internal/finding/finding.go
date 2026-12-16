@@ -6,6 +6,7 @@ import (
 )
 
 type Finding struct {
+	Analyzer string `json:"analyzer"`
 	Code     string `json:"code"`
 	Control  string `json:"control"`
 	Severity string `json:"severity"`

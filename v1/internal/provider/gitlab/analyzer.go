@@ -23,7 +23,7 @@ func NewAnalyzer(log zerolog.Logger, cfg *configgitlab.Gitlab, host, path, ref s
 	if !strings.Contains(path, "/") || slices.Contains(strings.Split(path, "/"), "-") {
 		return nil, fmt.Errorf("a GitLab target is group/project, with any subgroups (got %q on %s)", path, host)
 	}
-	selected, err := policy.Select(controls(cfg), only, skip)
+	selected, err := policy.Select(Controls(cfg), only, skip)
 	if err != nil {
 		return nil, err
 	}
