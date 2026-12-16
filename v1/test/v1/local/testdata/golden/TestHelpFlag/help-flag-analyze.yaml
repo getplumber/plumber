@@ -1,26 +1,24 @@
 command: plumber analyze --help
 exit: 0
 stdout: |
-  Analyze reads TARGET at a branch through the provider's API and checks its
-  CI/CD configuration: the GitHub Actions workflows of a GitHub repository,
-  the .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as
-  github.com/owner/repo or gitlab.com/group/project. It writes the findings as
-  JSON, and exits 1 when there are any and 2 when the analysis fails.
-
-  The token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from
-  GITLAB_TOKEN for gitlab.com.
+  Analyze checks the CI/CD configuration of a repository. Name its provider:
+  plumber analyze github for a GitHub repository, plumber analyze gitlab for a
+  GitLab project.
 
   Usage:
-    plumber analyze <target> [flags]
+    plumber analyze [flags]
+    plumber analyze [command]
+
+  Available Commands:
+    github      Analyze the GitHub Actions workflows of a GitHub repository
+    gitlab      Analyze the .gitlab-ci.yml of a GitLab project
 
   Flags:
-        --branch string            Branch to analyze (defaults to the repository's default branch)
-    -c, --config string            Path to the configuration file (default: PLUMBER_CONFIG, else .plumber.yaml in the working directory or a parent)
-        --no-config[=true|false]   Read no configuration file, only the built-in default
-        --controls strings         Run only the listed controls (comma-separated)
-    -o, --output string            Write the JSON report to this file instead of stdout
-    -h, --help[=true|false]        help for analyze
+    -h, --help[=true|false]   help for analyze
 
   Global Flags:
+        --log-level string        Log level: debug, info, warn or error (default "info")
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber analyze [command] --help" for more information about a command.
 stderr: ""

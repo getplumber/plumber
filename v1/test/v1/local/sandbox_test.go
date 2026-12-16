@@ -19,9 +19,10 @@ import (
 const closedPort = "http://127.0.0.1:9"
 
 type sandbox struct {
-	root string
-	work string
-	home string
+	root  string
+	work  string
+	home  string
+	extra []string
 }
 
 func newSandbox(t *testing.T, tt cliCase) *sandbox {
@@ -30,7 +31,7 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
 	}
-	sb := &sandbox{root: root, work: filepath.Join(root, "work"), home: filepath.Join(root, "home")}
+	sb := &sandbox{root: root, work: filepath.Join(root, "work"), home: filepath.Join(root, "home"), extra: tt.env}
 	if err := os.Mkdir(sb.home, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 }
 
 func (sb *sandbox) env() []string {
-	return []string{
+	return append([]string{
 		"PATH=" + os.Getenv("PATH"),
 		"HOME=" + sb.home,
 		"XDG_CACHE_HOME=" + filepath.Join(sb.home, ".cache"),
@@ -56,7 +57,7 @@ func (sb *sandbox) env() []string {
 		"HTTP_PROXY=" + closedPort,
 		"ALL_PROXY=" + closedPort,
 		"NO_PROXY=",
-	}
+	}, sb.extra...)
 }
 
 func (sb *sandbox) readFiles(paths []string) (map[string]string, error) {

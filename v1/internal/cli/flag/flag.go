@@ -1,24 +1,46 @@
 package flag
 
 import (
+	"fmt"
 	"io"
 	"os"
 
+	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"golang.org/x/term"
 
+	"github.com/getplumber/plumber/v1/internal/log"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-const noColorName = "no-color"
+const (
+	noColorName  = "no-color"
+	logLevelName = "log-level"
+)
 
 func AddConfig(fs *pflag.FlagSet, path *string) {
-	fs.StringVarP(path, "config", "c", "", "Path to the configuration file (default: PLUMBER_CONFIG, else "+config.DefaultFile+" in the working directory or a parent)")
+	fs.StringVarP(path, "config", "c", "", "Path to the configuration file (default: "+config.DefaultFile+" in the working directory or a parent)")
 }
 
 func AddNoColor(fs *pflag.FlagSet) {
 	fs.Bool(noColorName, false, "Print without colors (default: colors only on a terminal)")
+}
+
+func AddLogLevel(fs *pflag.FlagSet) {
+	fs.String(logLevelName, "info", "Log level: debug, info, warn or error")
+}
+
+func LogLevel(cmd *cobra.Command) (zerolog.Level, error) {
+	name, err := cmd.Flags().GetString(logLevelName)
+	if err != nil {
+		return zerolog.NoLevel, err
+	}
+	level, err := log.ParseLevel(name)
+	if err != nil {
+		return zerolog.NoLevel, fmt.Errorf("--%s: %w", logLevelName, err)
+	}
+	return level, nil
 }
 
 func UseColor(cmd *cobra.Command, w io.Writer) bool {

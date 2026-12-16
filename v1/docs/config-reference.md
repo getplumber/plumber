@@ -8,12 +8,12 @@ error that gives the right spelling, suggests the closest key or lists the valid
 the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
 default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
 ignored. A value of another type is an error: `"true"` and `0` are not booleans
-([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). `version` is required and must be the string
+([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
-`analyze` and `config validate` read the file that `-c` names, or else the one `PLUMBER_CONFIG` names. Otherwise
-they look for `.plumber.yaml` in the working directory, then in each parent directory. `analyze` runs on the
-built-in default when there is none, or with `--no-config`; `config validate` reports an error.
+`analyze` and `config validate` read the file that `-c` names. Otherwise they look for `.plumber.yaml` in the
+working directory, then in each parent directory. `analyze` runs on the built-in default when there is none;
+`config validate` reports an error.
 
 A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
@@ -35,32 +35,11 @@ The top level of the file.
 
 ## Analyze
 
-The analyze options that say what to check or how strict to be. A flag wins over its PLUMBER_ANALYZE_* variable, which wins over the file.
+The analyze option that has a key: how strict the score gate is. A flag wins over the file, and an empty flag counts as unset. A flag replaces the whole key. Every other option of `analyze` is a flag only.
 
 | Key | Type | Description |
 |---|---|---|
-| `resolve_depth` | ResolveDepth | How many levels of remote includes, components, actions and reusable workflows a run fetches. |
-| `sanity` | bool | Runs the checks of the project's settings. |
-| `min_score` | MinScore | The lowest score letter that passes, overall or per stage. |
-| `min_points` | float64 | The lowest score, from 0 to 100, that passes. When neither min_points nor min_score is set, a run needs 100. |
-| `fail_warnings` | bool | Turns configuration warnings into errors. |
-| `controls` | list of strings | When set, the only controls that run. |
-| `skip_controls` | list of strings | Controls that don't run. |
-| `score_profile` | string | The scoring formula: v4 or v3. |
-
-## ResolveDepth
-
-ResolveDepth is a number of levels, or every level. In the file it is a non-negative integer or "max".
-
-## MinScore
-
-MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and sanity keys.
-
-| Key | Type | Description |
-|---|---|---|
-| `static` | string | The letter of the static stage. |
-| `depth` | string | The letter of the depth stage. |
-| `sanity` | string | The letter of the sanity stage. |
+| `min_score` | integer | The lowest Plumber Score that passes, a whole number from 0 to 100. A grade such as `B` is an error that gives its points. The flag is --min-score. With none, a run needs 100 points. |
 
 ## Capability
 

@@ -7,11 +7,12 @@ Read what the task needs:
 
 | Document | What it says |
 |---|---|
-| [project-structure.md](docs/project-structure.md) | Layout, code rules, configuration, policies, rewrite order |
-| [feature-inventory.md](docs/feature-inventory.md) | What v1 keeps, changes and removes, and the v0 to v1 names |
-| [analyze-flow.md](docs/analyze-flow.md) | Design of `analyze`, for steps 8 to 12 |
-| [config-reference.md](docs/config-reference.md) | Every key of `.plumber.yaml`, for users |
-| [docs/adr/](docs/adr/) | The reasons that aren't visible in the code |
+| [glossary.md](docs/glossary.md) | The words of the domain, one meaning each |
+| [project-structure.md](docs/project-structure.md) | Layout, code rules, public API, policies, rewrite order |
+| [feature-inventory.md](docs/feature-inventory.md) | What v1 changes, adds and removes, and the v0 to v1 names |
+| [analyze-flow.md](docs/analyze-flow.md) | `analyze`: target, ref, hosts, repository access, stages, score, exit |
+| [config-reference.md](docs/config-reference.md) | How `.plumber.yaml` is found and loaded, and every key |
+| [docs/adr/](docs/adr/) | Why the code is the way it is. Read an ADR only when you change its area |
 | [test/README.md](test/README.md) | How to add a row, e2e fixtures, codes not tested, known quirks |
 
 ## Code style
@@ -22,10 +23,9 @@ Read what the task needs:
 - For the rest, follow the [Google Go Style Guide](https://google.github.io/styleguide/go/guide), its
   [Decisions](https://google.github.io/styleguide/go/decisions) and
   [Best Practices](https://google.github.io/styleguide/go/best-practices). The skill wins where they disagree.
-- No comments in Go or Rego, doc comments included ([ADR 0001](docs/adr/0001-no-comments-in-code.md)). Reasons go in
-  an ADR, unfinished work in an issue, and the meaning of a key in `docs/config-reference.md`. Directives stay
-  (`//go:`, `//nolint:<linter> // <reason>`, `# METADATA`, `# regal ignore:`). After a merge that brings comments in,
-  run the delete-comment skill.
+- No comments in Go or Rego, doc comments included. [ADR 0001](docs/adr/0001-no-comments-in-code.md) says where each
+  kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
+  delete-comment skill.
 - Each Go file has its `_test.go` next to it, and each package at least 80% unit-test coverage
   (`go test -cover ./...` from `v1/`). Rego is tested with `opa test`, at 100%, never from Go.
 - Run the humanizer skill on documentation, commit messages and PR descriptions.
@@ -101,9 +101,9 @@ provider's `controls.go`.
 
 ## Generated documents
 
-`docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and `docs/default-config-diff.md` compare v1 with the old CLI, with
-a note on each difference. A maintainer regenerates them with a tool that isn't in this repository. Don't edit them by
-hand: the notes come from what your PR says about each golden.
+`docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and `docs/default-config-diff.md` compare v1 with the old CLI.
+A maintainer regenerates them with a tool that isn't in this repository, from what each PR says about its goldens.
+Don't edit them, and read them only for a task about a golden or the default configuration.
 
 ## CI
 

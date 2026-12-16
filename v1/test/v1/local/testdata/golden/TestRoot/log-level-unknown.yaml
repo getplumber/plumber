@@ -1,0 +1,4 @@
+command: plumber version --short --log-level bogus
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: --log-level: \"bogus\" is not a log level (want debug, info, warn or error)\n"

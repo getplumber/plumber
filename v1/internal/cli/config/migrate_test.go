@@ -12,7 +12,6 @@ import (
 //nolint:paralleltest // it changes the working directory
 func TestNewMigrateCmd(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("PLUMBER_CONFIG", "")
 	const v0 = "version: \"2.0\"\ngitlab:\n  controls:\n    branchMustBeProtected:\n      enabled: false\n"
 	const v0Comment = "# keep me\n" + v0
 	require.NoError(t, os.WriteFile("v0.yaml", []byte(v0), 0o600))

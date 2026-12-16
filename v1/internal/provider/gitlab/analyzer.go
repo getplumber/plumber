@@ -3,6 +3,7 @@ package gitlab
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/rs/zerolog"
@@ -18,15 +19,15 @@ type Analyzer struct {
 	controls []policy.Control
 }
 
-func NewAnalyzer(log zerolog.Logger, cfg *configgitlab.Gitlab, host, path, branch string, names []string) (*Analyzer, error) {
-	if !strings.Contains(path, "/") {
-		return nil, fmt.Errorf("a GitLab target is <host>/<namespace>/<project> (got %q)", host+"/"+path)
+func NewAnalyzer(log zerolog.Logger, cfg *configgitlab.Gitlab, host, path, ref string, only, skip []string) (*Analyzer, error) {
+	if !strings.Contains(path, "/") || slices.Contains(strings.Split(path, "/"), "-") {
+		return nil, fmt.Errorf("a GitLab target is group/project, with any subgroups (got %q on %s)", path, host)
 	}
-	selected, err := policy.Select(controls(cfg), names)
+	selected, err := policy.Select(controls(cfg), only, skip)
 	if err != nil {
 		return nil, err
 	}
-	return &Analyzer{log: log, client: NewClient(log, host, path, branch), controls: selected}, nil
+	return &Analyzer{log: log, client: NewClient(log, host, path, ref), controls: selected}, nil
 }
 
 func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {

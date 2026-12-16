@@ -3,8 +3,8 @@
 The built-in configuration has the values of the old CLI's `defaultConfig/.plumber.yaml`, with
 two deliberate gaps.
 
-It sets no score gate. A run with no gate needs 100 points, but `analyze` applies that. A `min_points`
-in the default would also gate a run that sets only `min_score`.
+It sets no score gate. A run with no gate needs 100 points, but `analyze` applies that. A `min_score`
+in the default would be a gate that nobody wrote.
 
 The mise checks are off, and a file that has a `mise` section must say `enabled` there and in each of
 its checks. The old CLI turned on a check that didn't say. With a default that is off, staying silent

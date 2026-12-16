@@ -9,11 +9,8 @@ import (
 func Default() *Config {
 	return &Config{
 		Version: "3.0",
-		Analyze: Analyze{
-			ScoreProfile: "v4",
-		},
-		Github: github.Default(),
-		Gitlab: gitlab.Default(),
-		Mise:   mise.Default(),
+		Github:  github.Default(),
+		Gitlab:  gitlab.Default(),
+		Mise:    mise.Default(),
 	}
 }

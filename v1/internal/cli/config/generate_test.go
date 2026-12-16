@@ -1,6 +1,8 @@
 package config
 
 import (
+	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -43,7 +45,7 @@ func TestNewGenerateCmd(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stdout, err := execute(t, newGenerateCmd, "", tt.args...)
+			stdout, err := execute(t, newGenerateCmd, tt.args...)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -139,8 +141,8 @@ func TestYamlNode(t *testing.T) {
 		Skip float64 `json:"-"`
 	}
 	type want struct {
-		yaml  string
-		error string
+		yaml         string
+		marshalError bool
 	}
 	tests := []struct {
 		name  string
@@ -149,15 +151,16 @@ func TestYamlNode(t *testing.T) {
 	}{
 		{name: "struct in field order", value: pair{Name: "a"}, want: want{yaml: "name: a\nsize: null\ntags: []\n"}},
 		{name: "pointer to struct", value: &pair{Name: "b", Size: new(2), Tags: []int{1}}, want: want{yaml: "name: b\nsize: 2\ntags:\n    - 1\n"}},
-		{name: "marshaler", value: plumberconfig.MinScore{Overall: "B"}, want: want{yaml: "B\n"}},
-		{name: "unsupported value", value: make(chan int), want: want{error: "cannot marshal"}},
+		{name: "marshaler", value: plumberconfig.MinScore(71), want: want{yaml: "71\n"}},
+		{name: "unsupported value", value: make(chan int), want: want{marshalError: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			node, err := yamlNode(reflect.ValueOf(tt.value))
-			if tt.want.error != "" {
-				assert.ErrorContains(t, err, tt.want.error)
+			if tt.want.marshalError {
+				_, ok := errors.AsType[*json.SemanticError](err)
+				assert.True(t, ok, "want a *json.SemanticError, got %v", err)
 				return
 			}
 			require.NoError(t, err)
@@ -171,8 +174,8 @@ func TestYamlNode(t *testing.T) {
 func TestLeafNode(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		yaml  string
-		error string
+		yaml         string
+		marshalError bool
 	}
 	tests := []struct {
 		name  string
@@ -182,14 +185,15 @@ func TestLeafNode(t *testing.T) {
 		{name: "string", value: "3.0", want: want{yaml: "\"3.0\"\n"}},
 		{name: "nil pointer", value: (*int)(nil), want: want{yaml: "null\n"}},
 		{name: "nil slice", value: []string(nil), want: want{yaml: "[]\n"}},
-		{name: "unsupported value", value: func() {}, want: want{error: "cannot marshal"}},
+		{name: "unsupported value", value: func() {}, want: want{marshalError: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			node, err := leafNode(reflect.ValueOf(tt.value))
-			if tt.want.error != "" {
-				assert.ErrorContains(t, err, tt.want.error)
+			if tt.want.marshalError {
+				_, ok := errors.AsType[*json.SemanticError](err)
+				assert.True(t, ok, "want a *json.SemanticError, got %v", err)
 				return
 			}
 			require.NoError(t, err)

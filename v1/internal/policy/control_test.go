@@ -52,40 +52,59 @@ func TestSelect(t *testing.T) {
 		error    assert.ErrorAssertionFunc
 	}
 	tests := []struct {
-		name  string
-		names []string
-		want  want
+		name string
+		only []string
+		skip []string
+		want want
 	}{
 		{name: "no name, every control turned on", want: want{controls: []Control{a, b, c}, error: assert.NoError}},
-		{name: "one control", names: []string{"a"}, want: want{controls: []Control{a}, error: assert.NoError}},
-		{name: "duplicates", names: []string{"a", "a"}, want: want{controls: []Control{a}, error: assert.NoError}},
-		{name: "order of all kept", names: []string{"c", "a"}, want: want{controls: []Control{a, c}, error: assert.NoError}},
+		{name: "one control", only: []string{"a"}, want: want{controls: []Control{a}, error: assert.NoError}},
+		{name: "duplicates", only: []string{"a", "a"}, want: want{controls: []Control{a}, error: assert.NoError}},
+		{name: "order of all kept", only: []string{"c", "a"}, want: want{controls: []Control{a, c}, error: assert.NoError}},
 		{
-			name:  "unknown and duplicate",
-			names: []string{"nope", "a", "nope"},
+			name: "unknown and duplicate",
+			only: []string{"nope", "a", "nope"},
 			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
 				return assert.EqualError(t, err, "unknown control names: nope (valid: a, b, c, off)")
 			}},
 		},
 		{
-			name:  "a check is not a control",
-			names: []string{"a.x"},
+			name: "a check is not a control",
+			only: []string{"a.x"},
 			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
 				return assert.EqualError(t, err, "unknown control names: a.x (valid: a, b, c, off)")
 			}},
 		},
 		{
-			name:  "turned off",
-			names: []string{"a", "off"},
+			name: "turned off",
+			only: []string{"a", "off"},
 			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
 				return assert.EqualError(t, err, "controls turned off in the configuration: off")
+			}},
+		},
+		{name: "skip one", skip: []string{"b"}, want: want{controls: []Control{a, c}, error: assert.NoError}},
+		{name: "only and skip", only: []string{"a", "b"}, skip: []string{"b"}, want: want{controls: []Control{a}, error: assert.NoError}},
+		{name: "skip a control turned off", skip: []string{"off"}, want: want{controls: []Control{a, b, c}, error: assert.NoError}},
+		{
+			name: "skip an unknown name",
+			skip: []string{"bogus", "a"},
+			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
+				return assert.EqualError(t, err, "unknown control names: bogus (valid: a, b, c, off)")
+			}},
+		},
+		{
+			name: "unknown in only and skip, each once",
+			only: []string{"x"},
+			skip: []string{"y", "x"},
+			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
+				return assert.EqualError(t, err, "unknown control names: x, y (valid: a, b, c, off)")
 			}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Select(all, tt.names)
+			got, err := Select(all, tt.only, tt.skip)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.controls, got)
 		})

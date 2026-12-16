@@ -1,0 +1,4 @@
+command: plumber analyze github a/b --controls container --skip-controls container
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: --controls and --skip-controls can't be used together\n"

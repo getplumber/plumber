@@ -1,0 +1,4 @@
+command: plumber analyze github.com/a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: unknown command \"github.com/a/b\": run plumber analyze github <target> or plumber analyze gitlab <target>\n"

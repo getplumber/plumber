@@ -4,8 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/github"
@@ -23,121 +22,51 @@ type Config struct {
 }
 
 type Analyze struct {
-	ResolveDepth ResolveDepth `json:"resolve_depth,omitzero"`
-	Sanity       bool         `json:"sanity,omitzero"`
-	MinScore     *MinScore    `json:"min_score,omitzero"`
-	MinPoints    *float64     `json:"min_points,omitzero"`
-	FailWarnings bool         `json:"fail_warnings,omitzero"`
-	Controls     []string     `json:"controls,omitempty"`
-	SkipControls []string     `json:"skip_controls,omitempty"`
-	ScoreProfile string       `json:"score_profile,omitempty"`
+	MinScore *MinScore `json:"min_score,omitzero"`
 }
 
-type ResolveDepth struct {
-	Levels int
-	Max    bool
-}
+type MinScore int
 
-const resolveDepthMax = "max"
+var gradeFloors = map[string]int{"A": 90, "B": 71, "C": 51, "D": 31, "E": 0}
 
-func (d ResolveDepth) MarshalJSON() ([]byte, error) {
-	if d.Max {
-		return json.Marshal(resolveDepthMax)
+func parseMinScore(s string) (MinScore, error) {
+	s = strings.TrimSpace(s)
+	points, err := strconv.Atoi(s)
+	if err == nil && points >= 0 && points <= 100 {
+		return MinScore(points), nil
 	}
-	return json.Marshal(d.Levels)
-}
-
-func (d *ResolveDepth) UnmarshalJSON(data []byte) error {
-	if string(data) == "null" {
-		return nil
+	if floor, ok := gradeFloors[strings.ToUpper(s)]; ok {
+		return 0, fmt.Errorf("%q is a grade: give points, %s starts at %d", s, strings.ToUpper(s), floor)
 	}
-	var s string
-	if err := json.Unmarshal(data, &s); err == nil {
-		if s != resolveDepthMax {
-			return fmt.Errorf("resolve_depth: %q is neither a number nor %q", s, resolveDepthMax)
-		}
-		*d = ResolveDepth{Max: true}
-		return nil
-	}
-	var n int
-	if err := json.Unmarshal(data, &n); err != nil {
-		return fmt.Errorf("resolve_depth: %w", err)
-	}
-	if n < 0 {
-		return fmt.Errorf("resolve_depth: %d is negative", n)
-	}
-	*d = ResolveDepth{Levels: n}
-	return nil
+	return 0, fmt.Errorf("%q is not a number from 0 to 100", s)
 }
-
-func (d *ResolveDepth) UnmarshalMapstructure(value any) error {
-	return unmarshalMapstructure(value, d)
-}
-
-type MinScore struct {
-	Overall string `json:"-"`
-	Static  string `json:"static,omitempty"`
-	Depth   string `json:"depth,omitempty"`
-	Sanity  string `json:"sanity,omitempty"`
-}
-
-type minScoreStages MinScore
 
 func (s MinScore) MarshalJSON() ([]byte, error) {
-	if s.Overall != "" {
-		return json.Marshal(s.Overall)
-	}
-	return json.Marshal(minScoreStages(s))
+	return json.Marshal(int(s))
 }
 
 func (s *MinScore) UnmarshalJSON(data []byte) error {
 	if string(data) == "null" {
 		return nil
 	}
-	var letter string
-	if err := json.Unmarshal(data, &letter); err == nil {
-		overall, ok := scoreLetter(letter)
-		if !ok {
-			return fmt.Errorf("min_score: %q is not a letter from A to E", letter)
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		var number float64
+		if json.Unmarshal(data, &number) != nil {
+			return errors.New("want a number from 0 to 100")
 		}
-		*s = MinScore{Overall: overall}
-		return nil
+		text = string(data)
 	}
-	var stages map[string]string
-	if err := json.Unmarshal(data, &stages); err != nil {
-		return fmt.Errorf("min_score: neither a letter nor an object of stage letters: %w", err)
+	parsed, err := parseMinScore(text)
+	if err != nil {
+		return err
 	}
-	if len(stages) == 0 {
-		return errors.New("min_score: no stage given (want static, depth or sanity)")
-	}
-	var out MinScore
-	for _, stage := range slices.Sorted(maps.Keys(stages)) {
-		letter, ok := scoreLetter(stages[stage])
-		switch stage {
-		case "static":
-			out.Static = letter
-		case "depth":
-			out.Depth = letter
-		case "sanity":
-			out.Sanity = letter
-		default:
-			return fmt.Errorf("min_score: unknown stage %q (want static, depth or sanity)", stage)
-		}
-		if !ok {
-			return fmt.Errorf("min_score: %s: %q is not a letter from A to E", stage, stages[stage])
-		}
-	}
-	*s = out
+	*s = parsed
 	return nil
 }
 
 func (s *MinScore) UnmarshalMapstructure(value any) error {
 	return unmarshalMapstructure(value, s)
-}
-
-func scoreLetter(s string) (string, bool) {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	return s, len(s) == 1 && s[0] >= 'A' && s[0] <= 'E'
 }
 
 type Capability struct {

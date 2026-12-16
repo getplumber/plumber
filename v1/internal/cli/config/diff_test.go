@@ -13,8 +13,8 @@ import (
 	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
-//nolint:paralleltest // it sets PLUMBER_CONFIG, which the whole package shares
 func TestNewDiffCmd(t *testing.T) {
+	t.Parallel()
 	overlay := writeFile(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
 	same := writeFile(t, "version: \"3.0\"\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
@@ -23,21 +23,20 @@ func TestNewDiffCmd(t *testing.T) {
 		error  string
 	}
 	tests := []struct {
-		name    string
-		envPath string
-		args    []string
-		want    want
+		name string
+		args []string
+		want want
 	}{
 		{name: "changed key", args: []string{"-c", overlay}, want: want{stdout: overlay + " changes 1 key from the default:\n  github.container.enabled: true → false\n"}},
 		{name: "no change", args: []string{"--config", same}, want: want{stdout: same + " changes nothing from the default.\n"}},
-		{name: "PLUMBER_CONFIG names the file", envPath: same, want: want{stdout: same + " changes nothing from the default.\n"}},
 		{name: "invalid file", args: []string{"-c", invalid}, want: want{error: "plumber config migrate"}},
 		{name: "missing file", args: []string{"-c", filepath.Join(t.TempDir(), "missing.yaml")}, want: want{error: "missing.yaml"}},
 		{name: "argument", args: []string{"-c", same, "x"}, want: want{error: `unknown command "x"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			stdout, err := execute(t, newDiffCmd, tt.envPath, tt.args...)
+			t.Parallel()
+			stdout, err := execute(t, newDiffCmd, tt.args...)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -122,14 +121,14 @@ func TestDiff(t *testing.T) {
 			}},
 		},
 		{
-			name:   "value with its own encoding",
-			change: func(c *plumberconfig.Config) { c.Analyze.ResolveDepth = plumberconfig.ResolveDepth{Max: true} },
-			want:   []change{{key: "analyze.resolve_depth", from: "0", to: `"max"`}},
+			name:   "pointer set on one side",
+			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = new(plumberconfig.MinScore(71)) },
+			want:   []change{{key: "analyze.min_score", from: "null", to: `71`}},
 		},
 		{
-			name:   "pointer set on one side",
-			change: func(c *plumberconfig.Config) { c.Analyze.MinPoints = new(5.0) },
-			want:   []change{{key: "analyze.min_points", from: "0", to: "5"}},
+			name:   "gate of zero",
+			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = new(plumberconfig.MinScore(0)) },
+			want:   []change{{key: "analyze.min_score", from: "null", to: `0`}},
 		},
 	}
 	for _, tt := range tests {
@@ -155,6 +154,7 @@ type walkSample struct {
 	Untagged string     `json:",omitempty"`
 	Skipped  string     `json:"-"`
 	Pointer  *walkInner `json:"pointer"`
+	Number   *int       `json:"number"`
 	hidden   string
 }
 
@@ -185,6 +185,8 @@ func TestWalk(t *testing.T) {
 			}},
 		},
 		{name: "pointer set on one side", base: walkSample{}, cfg: walkSample{Pointer: &walkInner{Shared: "p"}}, want: want{changes: []change{{key: "pointer.shared", from: `""`, to: `"p"`}}}},
+		{name: "number set to zero on one side", base: walkSample{}, cfg: walkSample{Number: new(0)}, want: want{changes: []change{{key: "number", from: `null`, to: `0`}}}},
+		{name: "number unset on both sides", base: walkSample{}, cfg: walkSample{}},
 		{name: "value that can't be encoded", base: walkBad{}, cfg: walkBad{Bad: make(chan int)}, want: want{error: "encode bad: "}},
 	}
 	for _, tt := range tests {

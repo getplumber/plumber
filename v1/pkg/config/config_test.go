@@ -8,63 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestResolveDepthMarshalJSON(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		json string
-	}
-	tests := []struct {
-		name  string
-		depth ResolveDepth
-		want  want
-	}{
-		{name: "zero", want: want{json: `0`}},
-		{name: "levels", depth: ResolveDepth{Levels: 2}, want: want{json: `2`}},
-		{name: "max", depth: ResolveDepth{Max: true}, want: want{json: `"max"`}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := json.Marshal(tt.depth)
-			require.NoError(t, err)
-			assert.JSONEq(t, tt.want.json, string(got))
-		})
-	}
-}
-
-func TestResolveDepthUnmarshalJSON(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		depth ResolveDepth
-		error string
-	}
-	tests := []struct {
-		name string
-		json string
-		want want
-	}{
-		{name: "levels", json: `3`, want: want{depth: ResolveDepth{Levels: 3}}},
-		{name: "max", json: `"max"`, want: want{depth: ResolveDepth{Max: true}}},
-		{name: "null", json: `null`},
-		{name: "other string", json: `"all"`, want: want{error: `resolve_depth: "all" is neither a number nor "max"`}},
-		{name: "negative", json: `-1`, want: want{error: "resolve_depth: -1 is negative"}},
-		{name: "not a number", json: `true`, want: want{error: "resolve_depth: json: cannot unmarshal bool into Go value of type int"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			var got ResolveDepth
-			err := json.Unmarshal([]byte(tt.json), &got)
-			if tt.want.error != "" {
-				assert.EqualError(t, err, tt.want.error)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.depth, got)
-		})
-	}
-}
-
 func TestMinScoreMarshalJSON(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -75,8 +18,8 @@ func TestMinScoreMarshalJSON(t *testing.T) {
 		score MinScore
 		want  want
 	}{
-		{name: "one letter", score: MinScore{Overall: "B"}, want: want{json: `"B"`}},
-		{name: "stages", score: MinScore{Static: "A", Sanity: "C"}, want: want{json: `{"static": "A", "sanity": "C"}`}},
+		{name: "points", score: 80, want: want{json: `80`}},
+		{name: "zero", score: 0, want: want{json: `0`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -99,17 +42,17 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 		json string
 		want want
 	}{
-		{name: "one letter", json: `"B"`, want: want{score: MinScore{Overall: "B"}}},
-		{name: "stages", json: `{"static": "A", "depth": "C", "sanity": "B"}`, want: want{score: MinScore{Static: "A", Depth: "C", Sanity: "B"}}},
+		{name: "number", json: `80`, want: want{score: 80}},
+		{name: "zero", json: `0`, want: want{score: 0}},
+		{name: "hundred", json: `100`, want: want{score: 100}},
+		{name: "string", json: `" 80 "`, want: want{score: 80}},
 		{name: "null", json: `null`},
-		{name: "neither", json: `3`, want: want{error: "min_score: neither a letter nor an object of stage letters: json: cannot unmarshal number into Go value of type map[string]string"}},
-		{name: "letter past E", json: `"F"`, want: want{error: `min_score: "F" is not a letter from A to E`}},
-		{name: "lowercase letter with spaces", json: `" b "`, want: want{score: MinScore{Overall: "B"}}},
-		{name: "lowercase stage letter", json: `{"depth": "c"}`, want: want{score: MinScore{Depth: "C"}}},
-		{name: "empty letter", json: `""`, want: want{error: `min_score: "" is not a letter from A to E`}},
-		{name: "unknown stage", json: `{"statc": "A"}`, want: want{error: `min_score: unknown stage "statc" (want static, depth or sanity)`}},
-		{name: "stage with an unknown letter", json: `{"depth": "A", "static": "Z"}`, want: want{error: `min_score: static: "Z" is not a letter from A to E`}},
-		{name: "no stage", json: `{}`, want: want{error: "min_score: no stage given (want static, depth or sanity)"}},
+		{name: "past 100", json: `101`, want: want{error: `"101" is not a number from 0 to 100`}},
+		{name: "negative", json: `-1`, want: want{error: `"-1" is not a number from 0 to 100`}},
+		{name: "decimal", json: `80.5`, want: want{error: `"80.5" is not a number from 0 to 100`}},
+		{name: "grade", json: `"b"`, want: want{error: `"b" is a grade: give points, B starts at 71`}},
+		{name: "stages", json: `{"static": 90}`, want: want{error: "want a number from 0 to 100"}},
+		{name: "boolean", json: `true`, want: want{error: "want a number from 0 to 100"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -126,16 +69,70 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 	}
 }
 
-func TestResolveDepthUnmarshalMapstructure(t *testing.T) {
-	t.Parallel()
-	var got ResolveDepth
-	require.NoError(t, got.UnmarshalMapstructure(2))
-	assert.Equal(t, ResolveDepth{Levels: 2}, got)
-}
-
 func TestMinScoreUnmarshalMapstructure(t *testing.T) {
 	t.Parallel()
-	var got MinScore
-	require.NoError(t, got.UnmarshalMapstructure(map[string]any{"static": "a"}))
-	assert.Equal(t, MinScore{Static: "A"}, got)
+	type want struct {
+		score MinScore
+		error string
+	}
+	tests := []struct {
+		name  string
+		value any
+		want  want
+	}{
+		{name: "number from the file", value: 90, want: want{score: 90}},
+		{name: "string from the flag", value: "70", want: want{score: 70}},
+		{name: "map", value: map[string]any{"static": 90}, want: want{error: "want a number from 0 to 100"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got MinScore
+			err := got.UnmarshalMapstructure(tt.value)
+			if tt.want.error != "" {
+				assert.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.score, got)
+		})
+	}
+}
+
+func TestParseMinScore(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		score MinScore
+		error string
+	}
+	tests := []struct {
+		name string
+		in   string
+		want want
+	}{
+		{name: "points", in: "80", want: want{score: 80}},
+		{name: "spaces", in: " 71 ", want: want{score: 71}},
+		{name: "zero", in: "0", want: want{score: 0}},
+		{name: "hundred", in: "100", want: want{score: 100}},
+		{name: "past 100", in: "101", want: want{error: `"101" is not a number from 0 to 100`}},
+		{name: "negative", in: "-1", want: want{error: `"-1" is not a number from 0 to 100`}},
+		{name: "decimal", in: "80.5", want: want{error: `"80.5" is not a number from 0 to 100`}},
+		{name: "not a number", in: "Z", want: want{error: `"Z" is not a number from 0 to 100`}},
+		{name: "grade", in: "B", want: want{error: `"B" is a grade: give points, B starts at 71`}},
+		{name: "lowercase grade", in: " e ", want: want{error: `"e" is a grade: give points, E starts at 0`}},
+		{name: "stages", in: "static=90", want: want{error: `"static=90" is not a number from 0 to 100`}},
+		{name: "empty", in: "", want: want{error: `"" is not a number from 0 to 100`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := parseMinScore(tt.in)
+			if tt.want.error != "" {
+				assert.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.score, got)
+		})
+	}
 }

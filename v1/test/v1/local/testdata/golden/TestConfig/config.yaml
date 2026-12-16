@@ -18,6 +18,7 @@ stdout: |
     -h, --help[=true|false]   help for config
 
   Global Flags:
+        --log-level string        Log level: debug, info, warn or error (default "info")
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 
   Use "plumber config [command] --help" for more information about a command.

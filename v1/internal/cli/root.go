@@ -40,8 +40,13 @@ includes, and the repository settings. It reports the findings and a score.`,
 		Args:          cobra.NoArgs,
 		SilenceErrors: true,
 		SilenceUsage:  true,
-		PersistentPreRun: func(cmd *cobra.Command, _ []string) {
-			c.log = log.New(cmd.ErrOrStderr(), os.Getenv("PLUMBER_LOG_LEVEL"), flag.UseColor(cmd, cmd.ErrOrStderr()))
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			level, err := flag.LogLevel(cmd)
+			if err != nil {
+				return err
+			}
+			c.log = log.New(cmd.ErrOrStderr(), level, flag.UseColor(cmd, cmd.ErrOrStderr()))
+			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
@@ -49,6 +54,8 @@ includes, and the repository settings. It reports the findings and a score.`,
 	}
 
 	flag.AddNoColor(rootCmd.PersistentFlags())
+	flag.AddLogLevel(rootCmd.PersistentFlags())
+	_ = rootCmd.RegisterFlagCompletionFunc("log-level", cobra.FixedCompletions([]string{"debug", "info", "warn", "error"}, cobra.ShellCompDirectiveNoFileComp)) //nolint:errcheck // it fails only when the flag is missing or already has a completion
 
 	rootCmd.AddCommand(
 		analyze.NewCmd(&c.log),

@@ -4,17 +4,13 @@ The design of the rewritten `plumber analyze`, for steps 8 to 12 of the
 [rewrite order](project-structure.md#rewrite-order). Built so far: reading the CI files of a remote repository,
 parsing them and running the controls.
 
-A run has five stages before the evaluation:
+A run has five phases before the evaluation:
 
-1. Preflight: the token is set and has the rights the options need.
+1. Preflight: the token is set, it can read the repository, and the ref exists.
 2. Source: the files of a local clone, or of a remote repository through the provider's API.
 3. Static analysis of the workflows or of `.gitlab-ci.yml`.
-4. Resolve, with `--resolve-depth=N` or `max`: the imported actions, reusable workflows, includes and components.
-5. Sanity, with `--sanity`: the project settings, such as branch protection.
-
-The CLI is static by default. The Action and the component will turn on stages 4 and 5, so a run in CI reads what
-today's CLI reads. The options can also be set in the `analyze:` section of `.plumber.yaml`
-([Configuration](project-structure.md#configuration)).
+4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
+5. Settings: the project settings, such as branch protection, read when an enabled check needs them.
 
 ## Overview
 
@@ -32,21 +28,18 @@ sequenceDiagram
     participant O as output
     participant PB as publish
 
-    U->>M: plumber analyze [target] [flags]
+    U->>M: plumber analyze github|gitlab [target] [flags]
     M->>A: run root command
-    A->>A: read flags, then PLUMBER_ANALYZE_* env
-    A->>C: Load(.plumber.yaml)
+    A->>C: Load(.plumber.yaml), with the flags bound
     C-->>A: config or validation error
     A->>PF: Check(target, options, config)
     PF-->>A: ok or what is missing
-    A->>P: Source(target, ref)
+    A->>P: Source(target, resolved commit)
     P-->>A: repository tree
     A->>P: Parse()
     P-->>A: provider document
-    opt resolve-depth above 0
-        A->>P: Resolve(document, depth)
-    end
-    opt sanity
+    A->>P: Resolve(document)
+    opt an enabled check needs settings
         A->>P: Settings(project)
     end
     A->>K: Evaluate(document, controls)
@@ -67,85 +60,150 @@ sequenceDiagram
 
 ## Inputs, configuration and preflight
 
-A score gate on a stage that is off, such as `--min-score sanity=A` without `--sanity`, is a usage error, like any
-invalid or conflicting input. It exits 2 before any request. With no target, the run takes the remote and `HEAD` of
-the working directory's clone.
+The options, where each lives and which one wins are in [feature-inventory.md](feature-inventory.md#analyze-flags).
+The target, the ref and the checks below run on the merged values, and every error is a usage error that exits 2
+before any request.
 
-Preflight checks only what the chosen options need, with cheap API calls, and exits 2 naming the token or right that
-is missing:
+The subcommand names the provider: `analyze github` or `analyze gitlab`. `analyze` alone prints its help, and
+`analyze <target>` is an error that names both subcommands.
 
-- a remote target: the token can read the repository
-- `--sanity`: Administration read on the repository on GitHub; on GitLab, the `read_api` scope and the Maintainer
-  role. `personal_access_tokens/self` gives the scopes of a GitLab token.
-- platform mode: an OIDC id-token is present
+A target is read in this order:
 
-A local static run needs no token and no network.
+1. An `https://`, `http://` or `ssh://` URL names its host.
+2. A git remote, `user@host:path` or `host:path` where the host has a dot, names its host.
+3. Anything else is a path on github.com or gitlab.com: `owner/repo`, or `group/subgroup/project`. A GitLab group with
+   a dot in its name stays a path. A path whose first segment is github.com, gitlab.com, a `*.ghe.com` host, a `www.`
+   host, or has a port or a user, is an error that gives the URL to write.
+
+A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a
+path after the project is refused.
+
+Without a target, `internal/git` finds the clone from the working directory or one of its parents, linked worktrees
+included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
+host is the one of `origin`. Nothing runs the `git` binary.
+
+A host that is github.com, ends in `.ghe.com` or is gitlab.com, and belongs to the other subcommand, is an error that
+names the right one: `analyze gitlab https://github.com/o/r` exits 2. Any other host is trusted. The API base follows
+the host:
+
+| Host | Provider | API |
+|---|---|---|
+| `github.com` | GitHub | `https://api.github.com` |
+| `*.ghe.com` | GitHub Enterprise Cloud with data residency | `https://api.<host>` |
+| another GitHub host | GitHub Enterprise Server | `https://<host>/api/v3` |
+| any GitLab host | GitLab | `https://<host>/api/v4` |
+
+The API is always called over https: an `http://` target only names the host, and a port in it is kept. A default port
+(443, or 80 for `http://`) and an ssh port are dropped.
+
+The token is `GITHUB_TOKEN`, then `GH_TOKEN`, on every GitHub host, and `GITLAB_TOKEN` on every GitLab host. v0's
+`GH_ENTERPRISE_TOKEN` and the `gh auth login` credential aren't read.
+
+`--ref` takes a branch, a tag or a commit SHA. Empty means the repository's default branch, or `HEAD` without a target.
+The preflight resolves it to a commit once (`GET /repos/{o}/{r}/commits/{ref}` on GitHub,
+`GET /projects/:id/repository/commits/:ref` on GitLab), so an annotated tag gives the commit it points to. The providers
+read that commit.
+
+Usage errors, besides a malformed target and a host of the other provider:
+
+- an unknown name in `--controls` or `--skip-controls`, a check given as a control, or both flags together;
+- a `min_score` that isn't a whole number from 0 to 100.
+
+Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
+
+- a token is set for the host;
+- the token can read the repository;
+- the ref exists;
+- platform mode: an OIDC id-token is present.
+
+The rights that the settings need aren't a preflight check: see [Settings](#settings). A local static run needs no
+token and no network.
 
 ## Source and static analysis
 
-[Repository access](project-structure.md#repository-access) describes how a remote repository is read. On GitLab, the
-files of `include:local` are fetched too, level by level. Each provider expands its own document (GitLab's `extends`,
-`default`, `!reference` and anchors, GitHub's matrix images), keeps the file and line of every node, and records the
-imports for the resolve stage. A node whose shape is wrong gives a warning and is left out
-([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
+A remote repository is read through the provider's API, at one commit, and never cloned
+([ADR 0004](adr/0004-read-a-branch-at-one-commit.md)):
+
+- GitHub: one GraphQL query returns the commit and the workflow files. REST only reads a blob that GraphQL truncates,
+  and what GraphQL has no field for.
+- GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`. The files of
+  `include:local` are fetched too, level by level.
+- A project referenced many times at the same ref is read once per run.
+
+Each provider expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
+images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
+wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 
 ## Resolve
 
-The default depth is 0. An import that isn't fetched is recorded as unresolved, so a policy can tell "not fetched"
-from "absent".
+A run resolves every level. An import that the token can't read, or that no longer exists, is recorded as unresolved,
+so a policy can tell "not fetched" from "absent", and the run lists it as "not run".
 
-On GitHub, actions and reusable workflows are fetched level by level, down to N, or until nothing is left with `max`.
+On GitHub, actions and reusable workflows are fetched level by level, until nothing is left.
 Each level is one GraphQL query with an aliased field per repository and ref. Each repository and ref is fetched once
 per run, and a cycle stops. Past 100 of them, as today, the rest stays unresolved and the run is degraded. Each fetched
 file keeps its origin and level.
 
 On GitLab, the server merges the includes: the `ciConfig` GraphQL query takes the CI file and returns the merged
 configuration. One more call per top-level include tells which jobs it brought, so a finding in an include is told
-apart from one in the project's own files. GitLab can't merge partway, so any other number runs as `max`, with a
-warning.
+apart from one in the project's own files.
 
-## Sanity
+## Settings
 
-`--sanity` adds the settings that git doesn't carry to the document:
+There is no `--sanity` switch. A run reads the settings that git doesn't carry whenever an enabled check needs them:
 
 - GitHub: branch and tag protection, rulesets, repository and workflow permission settings, environments and their
-  protection rules, and which workflows are disabled. Without `--sanity`, every workflow file is analyzed, and the run
-  says that their state is unknown.
+  protection rules, and which workflows are disabled.
 - GitLab: protected branches and tags, merge request approval rules and settings, project settings and members, CI/CD
   variables, and the security policy project.
 
-When a call fails, its setting is marked unknown and the run is degraded.
+The "not run" list and `plumber doctor` come with the steps that read settings. When the token lacks the right for a
+read, or the call fails, each check that needed it is "not run". The run goes on
+and ends with exit 3 (degraded). A "not run" check doesn't change the score. At the end, `analyze` prints a list on
+stderr:
+
+```
+WRN degraded: 3 checks not run
+  branch_protection.default_branch   missing right
+  branch_protection.rulesets         missing right
+  environments.protection_rules      call failed (502)
+Run "plumber doctor github owner/repo" for the missing rights.
+```
+
+`plumber doctor` takes the same subcommand, target and `.plumber.yaml` as `analyze` and checks the whole setup, one line per item:
+
+1. the configuration loads and is valid;
+2. a token is set for the host;
+3. the token can read the repository;
+4. for each enabled check that reads settings, the token can make those reads. If not, the line names the missing right
+   and the `enabled: false` key that turns the check off.
+
+It exits 0 when all is ok, 2 when `analyze` would fail, and 3 when only some checks couldn't run.
 
 ## Evaluation, score, outputs and exit code
 
-The `--controls`, `--skip-controls` and `--no-controls` flags filter the list of controls, and one evaluation runs them
-all ([Policies](project-structure.md#policies)). A check that needs imports or settings says "not run" when its stage
-was off, never "passed". Links, fingerprints and dismissals are added to the findings after the evaluation.
+The `--controls` and `--skip-controls` flags filter the list of controls, and one evaluation runs them all
+([Policies](project-structure.md#policies)). A check that needs imports or settings says "not run" when it couldn't
+read them, never "passed". Links, fingerprints and dismissals are added to the findings after the evaluation.
 
 Next to the overall score, a run has three more:
 
 - Static: findings in the repository's own files.
 - Depth: findings in imported material.
-- Sanity: findings about the settings.
+- Settings: findings about the settings.
 
 A finding counts in the score of the file it is in, whatever its control: a forbidden image tag counts in Static in
-`.gitlab-ci.yml`, and in Depth in an included template. The score of a stage that was off isn't computed. Score push, the
-badge, the platform and `plumberScore` keep reading the overall score. `--min-score` and the `min_score` key gate on the
-overall score (`A`) or on each stage (`static=A,depth=C,sanity=A`). With neither `min_points` nor `min_score`, a run needs
-100 points, as today.
-
-The attack paths may be simpler to find on a graph of the repository than in the provider's document. A draft of such a
-graph was dropped. Think of it again if a policy has to rebuild a graph in Rego, as today's
-`policies/situation/situation.rego` does.
+`.gitlab-ci.yml`, and in Depth in an included template. The score of a stage that wasn't read isn't computed. Score
+push, the badge, the platform and `plumberScore` keep reading the overall score. `--min-score` and the `min_score` key
+gate on the overall score, in points from 0 to 100 (`80`). The stage scores have no gate. With no `min_score`, a run
+needs 100 points, as today.
 
 ## Behaviors kept from today's CLI
 
 Each analyze step checks these against the old code:
 
-- The order of the exit gate: degraded 3, blocking platform verdict 1, `--fail-warnings` 3, score
-  gate 1, platform token error 2, otherwise 0. Other errors exit 2 (`cmd/root.go:60`,
-  `finalizeRun` in `cmd/analyze_shared.go`).
-- A flag wins over its `PLUMBER_ANALYZE_*` variable (`envKeys` in `cmd/analyze_gitlab.go:631`).
+- The order of the exit gate: degraded 3, blocking platform verdict 1, score gate 1, platform token error 2,
+  otherwise 0. Other errors exit 2 (`cmd/root.go:60`, `finalizeRun` in `cmd/analyze_shared.go`).
 - Platform mode pushes before it writes the outputs; a standalone run writes first (`continueRun`
   in `cmd/analyze_shared.go`).
 - A degraded run still writes every output, stamped as degraded.

@@ -55,7 +55,6 @@ func TestNewCmd(t *testing.T) {
 func TestLoad(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	t.Setenv("PLUMBER_CONFIG", "")
 	valid := writeFile(t, "version: \"3.0\"\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
 	type want struct {
@@ -70,7 +69,6 @@ func TestLoad(t *testing.T) {
 		{name: "named file", opts: env.LoaderOptions{Config: valid}, want: want{path: valid}},
 		{name: "invalid file", opts: env.LoaderOptions{Config: invalid}, want: want{error: "plumber config migrate"}},
 		{name: "no file", want: want{error: "no .plumber.yaml in the working directory or its parents: name a file with -c"}},
-		{name: "no config", opts: env.LoaderOptions{NoConfig: true}, want: want{error: "no .plumber.yaml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

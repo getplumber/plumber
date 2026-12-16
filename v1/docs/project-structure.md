@@ -1,20 +1,17 @@
 # Project structure
 
-The layout of the rewritten CLI, how it reads its configuration and repositories, where its documentation
-lives, and the order of the rewrite.
+The layout of v1, the rules for its code, and the order of the rewrite.
 
-The new CLI is written from scratch under `v1/` and imports nothing from the packages at the repository root.
-The old code is a reference, deleted at the switch (step 13). It was not worth moving: one `cmd/` package of
-51,000 lines, flags in package variables, one pipeline model that fits neither provider, policies tested from
-Go, and public packages that were never designed as an API. The suite in `v1/test` runs the built binary, so
-it judges both CLIs.
+v1 is written from scratch under `v1/` and imports nothing from the packages at the repository root, which go at the
+switch. The old code wasn't worth moving: one `cmd/` package of 51,000 lines, flags in package variables, one pipeline
+model that fits neither provider, and policies tested from Go.
 
 The layout takes from well-known Go CLIs:
 
 - a thin `main` and an options struct per command, with the work outside the command package (helm)
-- one package per command group, and a reference generated from the cobra tree (kubectl)
+- one package per command group (kubectl)
 - command wiring, logging and exit codes (golangci-lint)
-- a small public `pkg/` for one consumer, the platform backend, and `internal/` for the rest
+- a small public `pkg/` for one consumer, the platform, and `internal/` for the rest
 
 ## Target layout
 
@@ -34,7 +31,9 @@ v1/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
-    gitrepo/                 go-git: the remote, branch and HEAD of a local clone (8)
+    env/                     finds and loads .plumber.yaml with Viper, and binds flags
+    git/                     reads a local clone's files without the git binary
+    jsonkey/                 JSON key names of the Go types
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
@@ -55,9 +54,10 @@ Rules for the code:
   an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: each command that reads the
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
-- Only `internal/env` reads `.plumber.yaml`: `pkg/config` touches no file. `env.Env` finds the file and reads
-  `PLUMBER_CONFIG`, and a new Viper instance reads the file. Only `internal/gitrepo` imports go-git. Nothing runs
-  the `git` binary.
+- Only `internal/env` reads `.plumber.yaml`, and `pkg/config` touches no file
+  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `internal/git` reads the clone's files with the
+  standard library, and nothing runs the `git` binary.
+- Every command and flag has a description, and a test fails when one hasn't.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
@@ -90,62 +90,20 @@ Rules for the code:
 
 ## Configuration
 
-The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no JSON Schema, so editors get
-none, and Go checks the allowed values. [config-reference.md](config-reference.md) describes every key.
+The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no JSON Schema, so editors get none,
+and Go checks the allowed values. [config-reference.md](config-reference.md) says how the file is found and read,
+and describes every key.
 
-- Keys are snake_case and `version` is `3.0`. A check sits at `<provider>.<control>.<check>`
-  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file, with the names of
-  [feature-inventory.md](feature-inventory.md#key-names-in-v1).
-- The built-in default is Go code, `config.Default()`, and there is no default YAML file. `config generate` will
-  build its file from it. [ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md) says what it leaves out.
+- A check sits at `<provider>.<control>.<check>` ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate`
+  rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
+- The built-in default is Go code, `config.Default()`, and there is no default YAML file
+  ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
-
-`analyze` and `config validate` each build an `env.Env` with `env.New()`
-([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `Env.Load` takes the file that
-`-c/--config` names, then the one in `PLUMBER_CONFIG`, which must then exist. Otherwise it looks for
-`.plumber.yaml` from the working directory up to the root, and none means the built-in default:
-
-1. Viper reads the file. A YAML error names the file.
-2. `config.Check` checks the settings. A file of the old CLI is an error that points to `plumber config migrate`.
-   Each key must be one the Go types have: the error gives the path of a key it doesn't know, and the right
-   spelling, the closest key or the valid ones. `version` must be `"3.0"`.
-3. `viper.Unmarshal` decodes them on top of `config.Default()`, with `config.DecoderConfig`. A value of the wrong
-   type is an error ([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)).
-
-Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). Step 8 binds
-a flag and a `PLUMBER_ANALYZE_*` variable to each `analyze:` key, and Viper lets them win over the file. Checks
-that span several values, such as the syntax of a `required` expression, come with the code that needs them.
-
-The `analyze:` section holds the options that decide what a run checks:
-
-```yaml
-analyze:
-  resolve_depth: max
-  sanity: true
-  min_score:
-    static: A
-    depth: C
-    sanity: A
-  fail_warnings: true
-```
-
-Its other keys are `min_points`, `controls`, `skip_controls` and `score_profile`. An option that describes one
-run stays a flag only: the target, project, branch, provider, URLs, outputs, `--print`, publishing and tokens. A
-flag wins over its `PLUMBER_ANALYZE_*` variable, which wins over the file. Platform mode forces none of them.
-
-## Repository access
-
-Remote repositories are read through the provider's API, at one commit, and never cloned
-([ADR 0004](adr/0004-read-a-branch-at-one-commit.md)).
-
-- GitHub: one GraphQL query returns the commit and the workflow files. REST only reads a blob that GraphQL
-  truncates, and what GraphQL has no field for.
-- GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`.
-- By default a run reads the target's own files and nothing else. Imported material needs `--resolve-depth`, and
-  the settings APIs need `--sanity` ([analyze-flow.md](analyze-flow.md)).
-- A project referenced many times at the same ref will be read once per run.
-- A local run will open the clone with go-git to read its remote, branch and `HEAD`.
+- Checks that span several values, such as the syntax of a `required` expression, come with the code that needs
+  them.
+- An option that describes one run has no key: the target, ref, controls, outputs, `--print`, publishing and tokens.
+  Platform mode forces none of the options.
 
 ## Policies
 
@@ -170,11 +128,6 @@ tests only check the wiring.
 CI installs opa at the version of the OPA library in go.mod, so the tests run on the evaluator the CLI embeds.
 Brew may install a newer one: CI is the reference.
 
-## Documentation
-
-The user documentation gets its own PR at the end of the refactoring (step 18). Until then, the refactoring
-writes no guide, command reference or site data. A test fails when a command or a flag has no description.
-
 ## Reference repositories
 
 The e2e rows use small fixtures. These ten projects check that the rewrite of `analyze` changes nothing by
@@ -194,14 +147,14 @@ accident on real CI configurations. Each is pinned by tag and commit, so a tag t
 | GitLab | [fdroid/fdroidclient](https://gitlab.com/fdroid/fdroidclient) | 2.0.3 | `522dd82fa60ac52b31cccf9a457707477a3ce238` | Android |
 
 The harness will be `v1/test/corpus`, a package of `_test.go` files with the `corpus` build tag and its own copy of
-the shared code. Each row analyzes a project with both binaries, the new one with
-`--resolve-depth=max --sanity`, and compares the normalized reports. A difference fails the row unless
+the shared code. Each row analyzes a project with both binaries
+and compares the normalized reports. A difference fails the row unless
 `testdata/expected/<provider>/<row>.yaml` lists it with its reason. At the switch, the last agreed reports become
 goldens.
 
 It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
 a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The step that
-writes it settles how the old binary is pinned: whether `--branch <tag>` works on both providers, and whether a
+writes it settles how the old binary is pinned: whether `--ref <tag>` works on both providers, and whether a
 run inside a shallow clone reads the files on disk or the default branch through the API.
 
 ## Rewrite order
@@ -213,28 +166,12 @@ Each step is one issue and one PR against `release/v1`, on the
 - applies the decisions of [feature-inventory.md](feature-inventory.md) and explains each golden change in its PR;
 - reads the old code as it is after the last sync from `main`.
 
-Done:
+Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the config model, `completion`,
+`explain` and the `config` commands. `score-compare` isn't rewritten, and its rows go at the switch.
 
-1. Skeleton: root command, `version`, exit codes.
-2. Tracer: `container.forbidden_tags`, end to end on both providers.
-3. Config model: the types and defaults of `pkg/config`.
-4. `completion`, the catalog and the built-in capability list in `pkg/config`. The `catalog` and `capabilities`
-   commands are not rewritten.
-5. `explain`: reads the catalog. `-a` and its flags come with step 12, which writes the report and the run cache
-   they read.
-
-To do:
-
-6. `config`, in four issues:
-   - monorepo#798: loading and `config validate`. From this step, `enabled: false` in the file turns a control
-     or a check off. Every config in `test/v1/local/testdata/inputs` fails the way its golden expects.
-   - monorepo#969: `diff`. `view` and `resolve` are not rewritten.
-   - monorepo#970: `generate`. `--overlay` and `slim` are not rewritten.
-   - monorepo#971: `migrate`. It keeps every key and refuses a key with no v1 name.
-7. `score-compare`: not rewritten. Its rows go at the switch.
-8. `analyze` inputs: flags and their `analyze:` keys, the target, the ref (branch, tag or commit),
-   `--resolve-depth`, `--sanity`, the score gates, preflight, and the usage errors raised before any request. The
-   design is [analyze-flow.md](analyze-flow.md).
+8. `analyze` inputs: the `github` and `gitlab` subcommands, `--ref` (branch, tag or commit), `--min-score` with its
+   `analyze:` key, the target, preflight, and the usage errors raised before any
+   request. There is no `--sanity`. The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.
 10. GitLab provider, on top of step 2:
@@ -242,20 +179,20 @@ To do:
       the project settings, then the policies, one control per PR. The model already expands what one file
       settles ([ADR 0007](adr/0007-resolve-what-one-gitlab-file-settles.md)).
     - resolve: the `ciConfig` merge, and which include brought which job.
-    - sanity: the settings and their policies.
+    - settings: the settings and their policies.
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
     findings the platform reads.
 11. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
-    environments, workflow states and default token permissions in sanity.
+    environments, workflow states and default token permissions in settings.
 12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
       `default-config-diff.md`.
-    - The Action and the component default to `--resolve-depth=max` and `--sanity`, so their users keep what
-      today's CLI checks.
+    - `action.yml` runs `analyze github` and `templates/plumber.yml` runs `analyze gitlab`. `analyze` alone prints
+      its help and checks nothing.
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From
       then on, `main` takes `release/v1`.
@@ -271,8 +208,8 @@ To do:
 17. `config init` (monorepo#972): its questions on the v1 controls and checks, and its answers written on top of
     `config.Default()`. The switch deletes the old `cmd/init.go` and its `test/v0` rows, so this step reads them
     from the last commit before the switch, and released binaries have no `config init` between the two.
-18. Documentation, in one PR: the user guides, the command and configuration references, and what the site
-    needs to render them. It settles how they are written and published.
+18. Documentation, in one PR, and none before it: the user guides, the command and configuration references, and
+    what the site needs to render them. It settles how they are written and published.
 
 Steps 10 and 11 can run in either order, and 12 can start when one of them is done. Every PR of steps 10 to 12 runs
 the corpus of its provider and lists each new expected difference. Step 14 can run at any time, step 15 needs both

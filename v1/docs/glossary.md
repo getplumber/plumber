@@ -1,0 +1,151 @@
+# Glossary
+
+The words of Plumber's domain, one meaning each. The other documents, issues and PRs use these words.
+
+## The result
+
+**Plumber Score**:
+The health of a repository's CI/CD, from 0 to 100 points, and its grade.
+_Avoid_: score points, rating
+
+**Grade**:
+The letter of a Plumber Score: A from 90, B from 71, C from 51, D from 31, E below.
+_Avoid_: level
+
+**Stage score**:
+A Plumber Score counted on the findings of one stage only: Static, Depth or Settings.
+
+**Gate**:
+The lowest Plumber Score, in points, that a run accepts, set by `min_score`. A run below it fails.
+_Avoid_: threshold
+
+**Finding**:
+One problem a check found, with its ISSUE code, file and line.
+_Avoid_: violation, result, alert
+
+**Attack path**:
+A chain of findings an attacker can follow, with its own severity, scored as a whole. A finding on no attack path
+counts as an individual finding.
+
+## What is checked
+
+**Control**:
+A topic of the CI/CD configuration, such as `container`, that groups checks. `--controls` takes control names.
+_Avoid_: rule, policy (for this meaning), CTRL id
+
+**Check**:
+One verification inside a control, such as `container.forbidden_tags`, with its own `enabled` and settings.
+_Avoid_: sub-control, rule
+
+**ISSUE code**:
+The stable identifier of one kind of finding, such as `ISSUE-102`. It never changes meaning.
+_Avoid_: error code, rule id
+
+**Policy**:
+The Rego code of a check.
+_Avoid_: rule (for the code)
+
+**mise**:
+mise-en-place, the tool that sets up a project's tools and tasks. Its checks run on both providers.
+_Avoid_: mise-en-place (in keys and code)
+
+## Where it runs
+
+**Provider**:
+The kind of forge a repository lives on: GitHub or GitLab. `analyze github` and `analyze gitlab` name it.
+_Avoid_: platform (for this meaning), forge
+
+**GitHub**:
+github.com, including GitHub Enterprise Cloud organizations on it.
+_Avoid_: GitHub Cloud, public GitHub
+
+**GitHub Enterprise Cloud with data residency**:
+GitHub on a `*.ghe.com` host.
+_Avoid_: GHE.com, GitHub Cloud
+
+**GitHub Enterprise Server**:
+GitHub on any other host, run by its owner.
+_Avoid_: GitHub Server, GHES (in user text)
+
+**GitLab**:
+gitlab.com or a self-managed GitLab instance. Both have the same API.
+_Avoid_: GitLab CE/EE
+
+**Platform**:
+Plumber's own service, which stores policies and receives reports in platform mode.
+_Avoid_: provider (for this meaning), backend
+
+**Platform mode**:
+A run that pushes its report to the platform and reads the platform's verdict.
+
+**Integration**:
+The GitHub Action or the GitLab component, the two ways CI runs Plumber.
+
+## A run
+
+**Target**:
+The repository a run analyzes: `owner/repo`, `group/subgroup/project`, a URL or a git remote.
+_Avoid_: project (for the argument), repo URL
+
+**Ref**:
+The branch, tag or commit a run reads, given with `--ref`.
+_Avoid_: branch (for this meaning), revision
+
+**Origin**:
+The `origin` remote of the clone a run starts in. It names the repository when there is no target.
+
+**Stage**:
+One of the three parts of a run that get their own score: Static (the repository's own files), Depth (imports)
+and Settings.
+_Avoid_: level, sanity
+
+**Phase**:
+One of the things a run does in order before the evaluation: preflight, source, static analysis, resolve, settings.
+_Avoid_: stage (for this meaning)
+
+**Import**:
+Code a CI file pulls from elsewhere: an action, a reusable workflow, a GitLab include or component.
+_Avoid_: dependency, remote code
+
+**Resolve**:
+To read the imports, as deep as they go: level by level on GitHub, merged by the server on GitLab.
+
+**Settings**:
+What git doesn't carry and the provider's API returns: protections, rulesets, approvals, environments, variables.
+_Avoid_: sanity, project config
+
+**Not run**:
+A check or an import the run couldn't read. It doesn't change the score.
+_Avoid_: skipped, passed
+
+**Degraded**:
+A run with at least one check or import not run. It exits 3.
+_Avoid_: partial, warning
+
+**Preflight**:
+The checks before any read: a token, the right to read the repository, a ref that exists, and in platform mode
+an OIDC id-token.
+
+## The rewrite
+
+**v0**:
+The CLI released today, at the repository root.
+_Avoid_: old CLI (in titles), legacy
+
+**v1**:
+The rewritten CLI, in `v1/`, released at the switch.
+_Avoid_: new CLI (in titles), refactoring
+
+**Step**:
+One item of the rewrite order in `project-structure.md`, with its issue and PR.
+
+**Switch**:
+Step 13, where the releases start building v1 and v0 is deleted.
+
+**Row**:
+One case of a black-box suite: a command, its inputs and its golden file.
+_Avoid_: test case, scenario
+
+**Golden**:
+The file that holds a row's expected command, exit code, stdout and stderr.
+_Avoid_: snapshot, fixture (a fixture is a repository an e2e row reads)
