@@ -58,6 +58,7 @@ func TestLoad(t *testing.T) {
 	list := write("list.yaml", "- a\n")
 	static := write("static.yaml", "version: \"3.0\"\nanalyze:\n  min_score: 90\n")
 	letter := write("letter.yaml", "version: \"3.0\"\nanalyze:\n  min_score: 71\n")
+	badScore := write("bad.yaml", "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o700))
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "other"), 0o700))
 	for _, name := range []string{".plumber.yml", ".plumber.json", ".plumber.env"} {
@@ -142,7 +143,17 @@ func TestLoad(t *testing.T) {
 			args: []string{"--min-score", "90"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }},
 		},
-		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `min_score: "Z" is not a number from 0 to 100`}},
+		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
+		{name: "grade flag", args: []string{"--min-score", "B"}, want: want{error: `--min-score: "B" is a grade: give points, B starts at 71`}},
+		{name: "bad file value", opts: LoaderOptions{Config: badScore}, want: want{error: `read bad.yaml: decode the configuration: `}},
+		{
+			name: "flag over a bad file value",
+			opts: LoaderOptions{Config: badScore},
+			args: []string{"--min-score", "80"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(80)) }, file: badScore},
+		},
+		{name: "bad flag and bad file value", opts: LoaderOptions{Config: badScore}, args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
+		{name: "flag and a bad file key", opts: LoaderOptions{Config: wrongType}, args: []string{"--min-score", "80"}, want: want{error: "read type.yaml: decode the configuration: "}},
 		{
 			name: "unlisted variable",
 			env:  map[string]string{"PLUMBER_GITHUB_CONTAINER_ENABLED": "false", "PLUMBER_GITHUB.CONTAINER.ENABLED": "false"},

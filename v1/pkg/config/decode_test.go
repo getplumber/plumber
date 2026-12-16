@@ -100,9 +100,9 @@ func TestDecoderConfig(t *testing.T) {
 		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
 		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
 		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
-		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "min_score: want a number from 0 to 100"}},
-		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "min_score: want a number from 0 to 100"}},
-		{name: "grade", yaml: "analyze:\n  min_score: B\n", want: want{error: `min_score: "B" is a grade: give points, B starts at 71`}},
+		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "want a number from 0 to 100"}},
+		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "want a number from 0 to 100"}},
+		{name: "grade", yaml: "analyze:\n  min_score: B\n", want: want{error: `"B" is a grade: give points, B starts at 71`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -138,7 +138,7 @@ func TestUnmarshalMapstructure(t *testing.T) {
 	}{
 		{name: "passed as JSON", value: "90"},
 		{name: "not JSON", value: math.Inf(1), want: "json: unsupported value: +Inf"},
-		{name: "rejected", value: "Z", want: `min_score: "Z" is not a number from 0 to 100`},
+		{name: "rejected", value: "Z", want: `"Z" is not a number from 0 to 100`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

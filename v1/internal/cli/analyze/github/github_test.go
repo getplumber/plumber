@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze/target"
-	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	githubprovider "github.com/getplumber/plumber/v1/internal/provider/github"
@@ -53,13 +52,6 @@ func plumberError(code int) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 		return assert.Equal(t, &output.PlumberError{Code: code}, err, msgAndArgs...)
 	}
-}
-
-func writeConfig(t *testing.T, body string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "plumber.yaml")
-	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
-	return path
 }
 
 func requireGit(t *testing.T) {
@@ -200,7 +192,7 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 		{
 			name: "bad --min-score",
 			args: []string{"o/r", "--min-score", "Z"},
-			want: want{error: equalError(`--min-score: min_score: "Z" is not a number from 0 to 100`)},
+			want: want{error: equalError(`--min-score: "Z" is not a number from 0 to 100`)},
 		},
 		{
 			name: "a check given as a control",
@@ -305,58 +297,6 @@ func TestNewAnalyzer(t *testing.T) {
 				return
 			}
 			assert.Equal(t, tt.want.analyzer(t), got)
-		})
-	}
-}
-
-func TestBindScore(t *testing.T) {
-	t.Parallel()
-	minimal := writeConfig(t, "version: \"3.0\"\n")
-	type want struct {
-		error    assert.ErrorAssertionFunc
-		minScore *config.MinScore
-	}
-	tests := []struct {
-		name string
-		args []string
-		want want
-	}{
-		{name: "nothing given", want: want{error: assert.NoError}},
-		{
-			name: "points",
-			args: []string{"--min-score", "80"},
-			want: want{error: assert.NoError, minScore: new(config.MinScore(80))},
-		},
-		{
-			name: "zero",
-			args: []string{"--min-score", "0"},
-			want: want{error: assert.NoError, minScore: new(config.MinScore(0))},
-		},
-		{
-			name: "an empty flag is unset",
-			args: []string{"--min-score="},
-			want: want{error: assert.NoError},
-		},
-		{
-			name: "bad --min-score",
-			args: []string{"--min-score", "B"},
-			want: want{error: equalError(`--min-score: min_score: "B" is a grade: give points, B starts at 71`)},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c := newAnalyzeCommand(new(zerolog.Nop()))
-			require.NoError(t, c.cmd.ParseFlags(tt.args))
-			fs := c.cmd.Flags()
-			err := bindScore(c.env, fs, "analyze.min_score", "min-score", config.ParseMinScore)
-			tt.want.error(t, err)
-			if err != nil {
-				return
-			}
-			cfg, _, err := c.env.Load(env.LoaderOptions{Config: minimal})
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.minScore, cfg.Analyze.MinScore)
 		})
 	}
 }

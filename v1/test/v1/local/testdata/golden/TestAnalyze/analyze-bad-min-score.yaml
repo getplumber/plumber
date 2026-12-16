@@ -1,4 +1,4 @@
 command: plumber analyze github a/b --min-score Z
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: --min-score: min_score: \"Z\" is not a number from 0 to 100\n"
+stderr: "The command is terminated due to an error: --min-score: \"Z\" is not a number from 0 to 100\n"

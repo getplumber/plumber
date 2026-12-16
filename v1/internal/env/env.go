@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
@@ -41,6 +42,7 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 	if err := e.read(path); err != nil {
 		return nil, "", err
 	}
+	bound := map[string]*pflag.Flag{}
 	for key, f := range e.flags {
 		if !f.Changed || f.Value.String() == "" {
 			continue
@@ -48,9 +50,15 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 		if err := e.v.BindPFlag(key, f); err != nil {
 			return nil, "", fmt.Errorf("bind --%s: %w", f.Name, err)
 		}
+		bound[key] = f
 	}
 	cfg := config.Default()
 	if err := e.v.Unmarshal(cfg, config.DecoderConfig); err != nil {
+		if de, ok := errors.AsType[*mapstructure.DecodeError](err); ok {
+			if f, ok := bound[de.Name()]; ok {
+				return nil, "", fmt.Errorf("--%s: %w", f.Name, de.Unwrap())
+			}
+		}
 		if path == "" {
 			return nil, "", fmt.Errorf("decode the configuration: %w", err)
 		}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze/target"
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
@@ -98,7 +97,8 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
-	fs.String("min-score", "", "Lowest score that passes, from 0 to 100 (default: 100, any finding fails)")
+	fs.String("min-score", "", "Lowest `score` that passes, from 0 to 100 (default: 100, any finding fails)")
+	c.env.BindFlag("analyze.min_score", fs.Lookup("min-score"))
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
 
 	c.cmd = analyzeCmd
@@ -106,11 +106,7 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	return c
 }
 
-func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
-	fs := cmd.Flags()
-	if err := bindScore(c.env, fs, "analyze.min_score", "min-score", config.ParseMinScore); err != nil {
-		return err
-	}
+func (c *analyzeCommand) preRunE(_ *cobra.Command, args []string) error {
 	cfg, _, err := c.env.Load(c.opts.LoaderOptions)
 	if err != nil {
 		return err
@@ -128,17 +124,6 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	}
 	c.analyzer, err = newAnalyzer(*c.log, cfg, c.target, c.ref, c.opts.Controls, c.opts.SkipControls)
 	return err
-}
-
-func bindScore[T any](e *env.Env, fs *pflag.FlagSet, key, name string, parse func(string) (T, error)) error {
-	f := fs.Lookup(name)
-	if v := f.Value.String(); f.Changed && v != "" {
-		if _, err := parse(v); err != nil {
-			return fmt.Errorf("--%s: %w", name, err)
-		}
-	}
-	e.BindFlag(key, f)
-	return nil
 }
 
 func (c *analyzeCommand) persistentPostRunE(*cobra.Command, []string) error {

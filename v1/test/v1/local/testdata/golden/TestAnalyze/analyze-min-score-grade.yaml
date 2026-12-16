@@ -1,4 +1,4 @@
 command: plumber analyze github a/b --min-score B
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: --min-score: min_score: \"B\" is a grade: give points, B starts at 71\n"
+stderr: "The command is terminated due to an error: --min-score: \"B\" is a grade: give points, B starts at 71\n"

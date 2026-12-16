@@ -29,16 +29,16 @@ type MinScore int
 
 var gradeFloors = map[string]int{"A": 90, "B": 71, "C": 51, "D": 31, "E": 0}
 
-func ParseMinScore(s string) (MinScore, error) {
+func parseMinScore(s string) (MinScore, error) {
 	s = strings.TrimSpace(s)
 	points, err := strconv.Atoi(s)
 	if err == nil && points >= 0 && points <= 100 {
 		return MinScore(points), nil
 	}
 	if floor, ok := gradeFloors[strings.ToUpper(s)]; ok {
-		return 0, fmt.Errorf("min_score: %q is a grade: give points, %s starts at %d", s, strings.ToUpper(s), floor)
+		return 0, fmt.Errorf("%q is a grade: give points, %s starts at %d", s, strings.ToUpper(s), floor)
 	}
-	return 0, fmt.Errorf("min_score: %q is not a number from 0 to 100", s)
+	return 0, fmt.Errorf("%q is not a number from 0 to 100", s)
 }
 
 func (s MinScore) MarshalJSON() ([]byte, error) {
@@ -53,11 +53,11 @@ func (s *MinScore) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &text); err != nil {
 		var number float64
 		if json.Unmarshal(data, &number) != nil {
-			return errors.New("min_score: want a number from 0 to 100")
+			return errors.New("want a number from 0 to 100")
 		}
 		text = string(data)
 	}
-	parsed, err := ParseMinScore(text)
+	parsed, err := parseMinScore(text)
 	if err != nil {
 		return err
 	}
