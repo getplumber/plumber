@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
@@ -27,6 +28,7 @@ type analyzeOptions struct {
 	env.LoaderOptions
 
 	Ref          string
+	Static       bool
 	Controls     []string
 	SkipControls []string
 	Output       string
@@ -62,6 +64,11 @@ working directory, at its HEAD commit.
 The ref is a branch, a tag or a commit SHA. It defaults to the repository's
 default branch, or to HEAD when there is no target.
 
+With --static, analyze reads the workflow files of the git clone in the
+working directory instead, uncommitted edits included. It needs no token and
+sends no request, so imported actions, reusable workflows and repository
+settings aren't read. --static takes no target and no --ref.
+
 The token comes from GITHUB_TOKEN or GH_TOKEN.
 
 Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
@@ -70,7 +77,8 @@ input is wrong or the analysis fails.
 Examples:
   plumber analyze github owner/repo
   plumber analyze github https://github.example.com/owner/repo --ref v1.2.0
-  plumber analyze github --skip-controls container`
+  plumber analyze github --skip-controls container
+  plumber analyze github --static`
 )
 
 func NewCmd(log *zerolog.Logger) *cobra.Command {
@@ -94,6 +102,7 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	fs.SortFlags = false
 
 	fs.StringVar(&c.opts.Ref, "ref", "", "Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)")
+	fs.BoolVar(&c.opts.Static, "static", false, "Read the workflows of the clone in the working directory, offline: no token, no imports or settings")
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
@@ -114,6 +123,10 @@ func (c *analyzeCommand) preRunE(_ *cobra.Command, args []string) error {
 	if len(c.opts.Controls) > 0 && len(c.opts.SkipControls) > 0 {
 		return errors.New("--controls and --skip-controls can't be used together")
 	}
+	if c.opts.Static {
+		c.analyzer, err = c.staticAnalyzer(cfg, args)
+		return err
+	}
 	c.target, c.ref, err = target.Resolve(args, c.opts.Ref, "github.com")
 	if err != nil {
 		return err
@@ -124,6 +137,32 @@ func (c *analyzeCommand) preRunE(_ *cobra.Command, args []string) error {
 	}
 	c.analyzer, err = newAnalyzer(*c.log, cfg, c.target, c.ref, c.opts.Controls, c.opts.SkipControls)
 	return err
+}
+
+func (c *analyzeCommand) staticAnalyzer(cfg *config.Config, args []string) (Analyzer, error) {
+	if len(args) > 0 {
+		return nil, errors.New("--static reads the clone in the working directory: drop the target")
+	}
+	if c.opts.Ref != "" {
+		return nil, errors.New("--static reads the files on disk: drop --ref")
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("--static can't read the working directory: %w", err)
+	}
+	t, root, err := target.Local(dir)
+	if err != nil {
+		return nil, err
+	}
+	err = target.CheckHost("github", t.Host)
+	if err != nil {
+		return nil, err
+	}
+	a, err := githubprovider.NewStaticAnalyzer(*c.log, cfg.Github, root, c.opts.Controls, c.opts.SkipControls)
+	if err != nil {
+		return nil, err
+	}
+	return a, nil
 }
 
 func (c *analyzeCommand) persistentPostRunE(*cobra.Command, []string) error {

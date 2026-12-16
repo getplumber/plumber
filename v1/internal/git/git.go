@@ -18,7 +18,7 @@ var (
 const maxSymrefDepth = 5
 
 type Repo struct {
-	gitDir, commonDir string
+	root, gitDir, commonDir string
 }
 
 func Open(dir string) (*Repo, error) {
@@ -36,7 +36,7 @@ func Open(dir string) (*Repo, error) {
 			if err != nil {
 				return nil, fmt.Errorf("open the clone at %s: %w", dir, err)
 			}
-			return &Repo{gitDir: gitDir, commonDir: commonDir}, nil
+			return &Repo{root: d, gitDir: gitDir, commonDir: commonDir}, nil
 		}
 		if filepath.Dir(d) == d {
 			return nil, ErrNotClone
@@ -91,6 +91,10 @@ func commonDirOf(gitDir string) (string, error) {
 		path = filepath.Join(gitDir, path)
 	}
 	return path, nil
+}
+
+func (r *Repo) Root() string {
+	return r.root
 }
 
 func (r *Repo) Origin() (string, error) {

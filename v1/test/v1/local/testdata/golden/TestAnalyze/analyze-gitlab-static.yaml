@@ -1,0 +1,5 @@
+command: plumber analyze gitlab --static
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: unknown flag: --static

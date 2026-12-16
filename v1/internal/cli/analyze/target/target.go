@@ -87,24 +87,31 @@ func startsWithPort(s string) bool {
 	return port != "" && strings.Trim(port, "0123456789") == ""
 }
 
-func Origin(dir string) (Target, string, error) {
+func openOrigin(dir string) (Target, *git.Repo, error) {
 	repo, err := git.Open(dir)
-	if errors.Is(err, git.ErrNotClone) {
-		return Target{}, "", fmt.Errorf("no target given, and %s isn't a git clone: give a target, such as owner/repo", dir)
-	}
 	if err != nil {
-		return Target{}, "", err
+		return Target{}, nil, err
 	}
 	url, err := repo.Origin()
-	if errors.Is(err, git.ErrNoOrigin) {
-		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no origin remote: give a target", dir)
-	}
 	if err != nil {
-		return Target{}, "", err
+		return Target{}, nil, err
 	}
 	t, err := Parse(url, "")
 	if err != nil {
-		return Target{}, "", fmt.Errorf("the origin remote of %s isn't a target: %w", dir, err)
+		return Target{}, nil, fmt.Errorf("the origin remote of %s isn't a target: %w", dir, err)
+	}
+	return t, repo, nil
+}
+
+func Origin(dir string) (Target, string, error) {
+	t, repo, err := openOrigin(dir)
+	switch {
+	case errors.Is(err, git.ErrNotClone):
+		return Target{}, "", fmt.Errorf("no target given, and %s isn't a git clone: give a target, such as owner/repo", dir)
+	case errors.Is(err, git.ErrNoOrigin):
+		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no origin remote: give a target", dir)
+	case err != nil:
+		return Target{}, "", err
 	}
 	sha, err := repo.Head()
 	if errors.Is(err, git.ErrNoCommit) {
@@ -114,6 +121,19 @@ func Origin(dir string) (Target, string, error) {
 		return Target{}, "", err
 	}
 	return t, sha, nil
+}
+
+func Local(dir string) (Target, string, error) {
+	t, repo, err := openOrigin(dir)
+	switch {
+	case errors.Is(err, git.ErrNotClone):
+		return Target{}, "", fmt.Errorf("--static reads the git clone in the working directory, and %s isn't one: run it inside a clone", dir)
+	case errors.Is(err, git.ErrNoOrigin):
+		return Target{}, "", fmt.Errorf("--static reads the origin remote to check its host, and the clone at %s has none: add it with git remote add origin <url>", dir)
+	case err != nil:
+		return Target{}, "", err
+	}
+	return t, repo.Root(), nil
 }
 
 func Resolve(args []string, ref, defaultHost string) (Target, string, error) {

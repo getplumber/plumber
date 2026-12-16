@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"strings"
 	"time"
 
@@ -114,8 +113,7 @@ type treeEntry struct {
 }
 
 func (e treeEntry) isWorkflow() bool {
-	ext := path.Ext(e.Name)
-	return e.Type == "blob" && !e.Object.IsBinary && e.Object.Text != nil && (ext == ".yml" || ext == ".yaml")
+	return e.Type == "blob" && !e.Object.IsBinary && e.Object.Text != nil && isWorkflowFile(e.Name)
 }
 
 func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {

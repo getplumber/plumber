@@ -212,6 +212,73 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // requireGit sets the git variables, which forbids t.Parallel
+func TestLocal(t *testing.T) {
+	requireGit(t)
+
+	type want struct {
+		target Target
+		err    func(dir string) string
+	}
+	tests := []struct {
+		name   string
+		steps  [][]string
+		subdir string
+		want   want
+	}{
+		{
+			name:  "clone with no commit",
+			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:o/r.git"}},
+			want:  want{target: Target{"github.com", "o/r"}},
+		},
+		{
+			name:   "subdirectory of a clone",
+			steps:  [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://ghes.corp.io/o/r"}},
+			subdir: "a/b",
+			want:   want{target: Target{"ghes.corp.io", "o/r"}},
+		},
+		{
+			name: "not a clone",
+			want: want{err: func(dir string) string {
+				return "--static reads the git clone in the working directory, and " + dir + " isn't one: run it inside a clone"
+			}},
+		},
+		{
+			name:  "no origin",
+			steps: [][]string{{"init", "-q"}},
+			want: want{err: func(dir string) string {
+				return "--static reads the origin remote to check its host, and the clone at " + dir +
+					" has none: add it with git remote add origin <url>"
+			}},
+		},
+		{
+			name:  "origin that isn't a target",
+			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "/srv/git/repo"}},
+			want: want{err: func(dir string) string {
+				return "the origin remote of " + dir + ` isn't a target: a target is owner/repo, a URL or a git remote (got "/srv/git/repo")`
+			}},
+		},
+	}
+	for _, tt := range tests { //nolint:paralleltest // t.Setenv forbids t.Parallel
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			for _, step := range tt.steps {
+				runGit(t, root, step...)
+			}
+			dir := filepath.Join(root, filepath.FromSlash(tt.subdir))
+			require.NoError(t, os.MkdirAll(dir, 0o750))
+			got, gotRoot, err := Local(dir)
+			if tt.want.err != nil {
+				require.EqualError(t, err, tt.want.err(dir))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.target, got)
+			assert.Equal(t, root, gotRoot)
+		})
+	}
+}
+
 func newClone(t *testing.T, origin string) (dir, head string) {
 	t.Helper()
 	requireGit(t)

@@ -40,9 +40,9 @@ func clone(files map[string]string) map[string]string {
 func TestOpen(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		gitDir, commonDir string
-		error             error
-		broken            string
+		root, gitDir, commonDir string
+		error                   error
+		broken                  string
 	}
 	tests := []struct {
 		name  string
@@ -50,13 +50,13 @@ func TestOpen(t *testing.T) {
 		dir   string
 		want  want
 	}{
-		{name: "clone", files: clone(nil), want: want{gitDir: ".git", commonDir: ".git"}},
-		{name: "subdirectory of a clone", files: clone(map[string]string{"a/b/": ""}), dir: "a/b", want: want{gitDir: ".git", commonDir: ".git"}},
+		{name: "clone", files: clone(nil), want: want{root: ".", gitDir: ".git", commonDir: ".git"}},
+		{name: "subdirectory of a clone", files: clone(map[string]string{"a/b/": ""}), dir: "a/b", want: want{root: ".", gitDir: ".git", commonDir: ".git"}},
 		{
 			name:  "worktree with a relative gitdir",
 			files: map[string]string{"main/.git/worktrees/wt/commondir": "../..\n", "wt/.git": "gitdir: ../main/.git/worktrees/wt\n"},
 			dir:   "wt",
-			want:  want{gitDir: "main/.git/worktrees/wt", commonDir: "main/.git"},
+			want:  want{root: "wt", gitDir: "main/.git/worktrees/wt", commonDir: "main/.git"},
 		},
 		{name: "not a clone", files: map[string]string{"a/": ""}, dir: "a", want: want{error: ErrNotClone}},
 		{name: "broken .git file", files: map[string]string{".git": "nonsense\n"}, want: want{broken: `doesn't start with "gitdir:"`}},
@@ -78,11 +78,21 @@ func TestOpen(t *testing.T) {
 				require.ErrorIs(t, err, tt.want.error)
 			default:
 				require.NoError(t, err)
+				assert.Equal(t, filepath.Join(root, tt.want.root), got.root)
 				assert.Equal(t, filepath.Join(root, tt.want.gitDir), got.gitDir)
 				assert.Equal(t, filepath.Join(root, tt.want.commonDir), got.commonDir)
 			}
 		})
 	}
+}
+
+func TestRepoRoot(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	writeFiles(t, root, clone(map[string]string{"a/": ""}))
+	repo, err := Open(filepath.Join(root, "a"))
+	require.NoError(t, err)
+	assert.Equal(t, root, repo.Root())
 }
 
 func TestRepoOrigin(t *testing.T) {

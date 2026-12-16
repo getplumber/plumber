@@ -82,6 +82,15 @@ func newClone(t *testing.T, origin string) (dir, head string) {
 	return dir, git(t, dir, "rev-parse", "HEAD")
 }
 
+func wantStaticAnalyzer(cfg *config.Config, root string, only, skip []string) func(*testing.T) Analyzer {
+	return func(t *testing.T) Analyzer {
+		t.Helper()
+		a, err := githubprovider.NewStaticAnalyzer(zerolog.Nop(), cfg.Github, root, only, skip)
+		require.NoError(t, err)
+		return a
+	}
+}
+
 func wantAnalyzer(cfg *config.Config, host, path, ref string, only, skip []string) func(*testing.T) Analyzer {
 	return func(t *testing.T) Analyzer {
 		t.Helper()
@@ -105,7 +114,7 @@ func TestNewAnalyzeCommand(t *testing.T) {
 			name: "use and flags",
 			want: want{
 				use:   "github [target]",
-				flags: []string{"ref", "config", "controls", "skip-controls", "min-score", "output"},
+				flags: []string{"ref", "static", "config", "controls", "skip-controls", "min-score", "output"},
 			},
 		},
 	}
@@ -124,6 +133,7 @@ func TestNewAnalyzeCommand(t *testing.T) {
 func TestAnalyzeCommandPreRunE(t *testing.T) {
 	work := t.TempDir()
 	clone, head := newClone(t, "git@github.com:o/r.git")
+	gitlabClone, _ := newClone(t, "https://gitlab.com/g/p")
 	def := config.Default()
 	type want struct {
 		error    assert.ErrorAssertionFunc
@@ -198,6 +208,42 @@ func TestAnalyzeCommandPreRunE(t *testing.T) {
 			name: "a check given as a control",
 			args: []string{"o/r", "--controls", "forbidden_tags"},
 			want: want{error: equalError("unknown control names: forbidden_tags (valid: container)")},
+		},
+		{name: "--static in a clone", dir: clone, args: []string{"--static"}, want: want{error: assert.NoError, analyzer: wantStaticAnalyzer(def, clone, nil, nil)}},
+		{
+			name: "--static with --skip-controls",
+			dir:  clone,
+			args: []string{"--static", "--skip-controls", "container"},
+			want: want{error: assert.NoError, analyzer: wantStaticAnalyzer(def, clone, nil, []string{"container"})},
+		},
+		{
+			name: "--static with a target",
+			dir:  clone,
+			args: []string{"--static", "o/r"},
+			want: want{error: equalError("--static reads the clone in the working directory: drop the target")},
+		},
+		{
+			name: "--static with --ref",
+			dir:  clone,
+			args: []string{"--static", "--ref", "main"},
+			want: want{error: equalError("--static reads the files on disk: drop --ref")},
+		},
+		{
+			name: "--static outside a clone",
+			args: []string{"--static"},
+			want: want{error: errorContains("isn't one: run it inside a clone")},
+		},
+		{
+			name: "--static in a GitLab clone",
+			dir:  gitlabClone,
+			args: []string{"--static"},
+			want: want{error: equalError("gitlab.com is a GitLab host: run plumber analyze gitlab")},
+		},
+		{
+			name: "--static with an unknown control",
+			dir:  clone,
+			args: []string{"--static", "--controls", "bogus"},
+			want: want{error: equalError("unknown control names: bogus (valid: container)")},
 		},
 		{name: "bad path for GitHub", args: []string{"o/r/x"}, want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)}},
 	}

@@ -34,19 +34,19 @@ func TestNewAnalyzer(t *testing.T) {
 		{
 			name: "owner/repo, with the flags",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
 		},
 		{
 			name: "GHES host",
 			host: "ghes.corp.io",
 			path: "o/r",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "ghes.corp.io", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "ghes.corp.io", owner: "o", repo: "r", ref: "main"}, controls: controls(configgithub.Default())}},
 		},
 		{
 			name: "control skipped",
 			path: "o/r",
 			skip: []string{"container"},
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), client: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: []policy.Control{}}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Client{log: zerolog.Nop(), host: "github.com", owner: "o", repo: "r", ref: "main"}, controls: []policy.Control{}}},
 		},
 		{
 			name:   "control turned off in the configuration",
@@ -89,6 +89,42 @@ func TestNewAnalyzer(t *testing.T) {
 				tt.config(cfg)
 			}
 			got, err := NewAnalyzer(zerolog.Nop(), cfg, cmp.Or(tt.host, "github.com"), tt.path, "main", tt.only, tt.skip)
+			tt.want.error(t, err)
+			assert.Equal(t, tt.want.analyzer, got)
+		})
+	}
+}
+
+func TestNewStaticAnalyzer(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error    assert.ErrorAssertionFunc
+		analyzer *Analyzer
+	}
+	tests := []struct {
+		name string
+		skip []string
+		want want
+	}{
+		{
+			name: "every control",
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: controls(configgithub.Default())}},
+		},
+		{
+			name: "control skipped",
+			skip: []string{"container"},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: []policy.Control{}}},
+		},
+		{
+			name: "unknown skipped control",
+			skip: []string{"bogus"},
+			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := NewStaticAnalyzer(zerolog.Nop(), configgithub.Default(), "/clone", nil, tt.skip)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.analyzer, got)
 		})
@@ -180,7 +216,7 @@ func TestAnalyzerRun(t *testing.T) {
 			srv, got := server(t, workflowsAnswer(t, tt.repo), routes)
 			a := &Analyzer{
 				log:      zerolog.New(&logs),
-				client:   testClient(srv, got, "", "o", "r", tt.ref),
+				source:   testClient(srv, got, "", "o", "r", tt.ref),
 				controls: controls(configgithub.Default()),
 			}
 			findings, err := a.Run(t.Context())

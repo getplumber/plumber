@@ -6,7 +6,7 @@ parsing them and running the controls.
 
 A run has five phases before the evaluation:
 
-1. Preflight: the token is set, it can read the repository, and the ref exists.
+1. Preflight: the token is set, it can read the repository, and the ref exists. `analyze github --static` skips it.
 2. Source: the files of a local clone, or of a remote repository through the provider's API.
 3. Static analysis of the workflows or of `.gitlab-ci.yml`.
 4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
@@ -81,6 +81,14 @@ path after the project is refused.
 Without a target, `internal/git` finds the clone from the working directory or one of its parents, linked worktrees
 included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
 host is the one of `origin`. Nothing runs the `git` binary.
+
+`analyze github --static` reads the same clone from disk: the `.yml` and `.yaml` files directly in
+`.github/workflows` of the clone's root, uncommitted edits included. Symlinks are left out. It needs no token, sends
+no request and skips the preflight, so imports and settings aren't read. It reads `origin` only to refuse a host of
+the other provider, and a clone with no `origin` is an error. A target or `--ref` with `--static` is a usage error. The
+run exits 0 or 1 like any other: the static run was asked for, so it isn't degraded. `analyze gitlab` has no
+`--static`, because the server builds the pipeline by merging `include:`, `extends` and templates, and a
+`.gitlab-ci.yml` can hold nothing but includes: read raw, it would look clean.
 
 A host that is github.com, ends in `.ghe.com` or is gitlab.com, and belongs to the other subcommand, is an error that
 names the right one: `analyze gitlab https://github.com/o/r` exits 2. Any other host is trusted. The API base follows

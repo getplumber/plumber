@@ -16,6 +16,7 @@ Built:
 |---|---|
 | `analyze github owner/repo` or `analyze gitlab group/project`: the subcommand names the provider, and a path is on github.com or gitlab.com. Another host, GitHub Enterprise or self-managed GitLab, takes a URL or a git remote | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
 | The target can be a git remote (`git@host:path.git`), and without one `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, with no `git` binary | A local run reads the files on disk |
+| `analyze github --static` reads the workflows of the clone in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. `analyze gitlab` has no `--static`, because the server merges `.gitlab-ci.yml` | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
 | Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
@@ -73,6 +74,7 @@ they are.
 |---|---|---|---|---|
 | Target | `analyze github\|gitlab [target]` | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
 | Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
+| Static run | `--static`, on `analyze github` only | | | Reads the workflows on disk, offline. It takes no target and no `--ref`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
 | Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
