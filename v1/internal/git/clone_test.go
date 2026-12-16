@@ -18,14 +18,22 @@ func TestAuthEnv(t *testing.T) {
 		auth Auth
 		want []string
 	}{
-		{name: "no token"},
+		{
+			name: "no token",
+			want: []string{
+				"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=2",
+				"GIT_CONFIG_KEY_0=http.lowSpeedLimit", "GIT_CONFIG_VALUE_0=1000",
+				"GIT_CONFIG_KEY_1=http.lowSpeedTime", "GIT_CONFIG_VALUE_1=60",
+			},
+		},
 		{
 			name: "token",
 			auth: Auth{User: "x-access-token", Token: "t0k"},
 			want: []string{
-				"GIT_CONFIG_COUNT=1",
-				"GIT_CONFIG_KEY_0=http.extraHeader",
-				"GIT_CONFIG_VALUE_0=Authorization: Basic eC1hY2Nlc3MtdG9rZW46dDBr",
+				"GIT_CONFIG_GLOBAL=" + os.DevNull, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_COUNT=3",
+				"GIT_CONFIG_KEY_0=http.lowSpeedLimit", "GIT_CONFIG_VALUE_0=1000",
+				"GIT_CONFIG_KEY_1=http.lowSpeedTime", "GIT_CONFIG_VALUE_1=60",
+				"GIT_CONFIG_KEY_2=http.extraHeader", "GIT_CONFIG_VALUE_2=Authorization: Basic eC1hY2Nlc3MtdG9rZW46dDBr",
 			},
 		},
 	}
@@ -47,7 +55,7 @@ func TestConfigVariable(t *testing.T) {
 		{name: "GIT_CONFIG_KEY_0", want: true},
 		{name: "GIT_CONFIG_VALUE_3", want: true},
 		{name: "GIT_CONFIG_PARAMETERS", want: true},
-		{name: "GIT_CONFIG_GLOBAL"},
+		{name: "GIT_CONFIG_GLOBAL", want: true},
 		{name: "HOME"},
 	}
 	for _, tt := range tests {
@@ -114,8 +122,11 @@ func TestSparseClone(t *testing.T) {
 		},
 		{name: "nothing matches", paths: []string{"/missing"}},
 	}
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	require.NoError(t, os.WriteFile(global, []byte("[url \"file:///nowhere/\"]\n\tinsteadOf = "+url+"\n"), 0o600))
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GIT_CONFIG_GLOBAL", global)
 			t.Setenv("GIT_CONFIG_COUNT", "1")
 			t.Setenv("GIT_CONFIG_KEY_0", "core.sparseCheckout")
 			t.Setenv("GIT_CONFIG_VALUE_0", "false")

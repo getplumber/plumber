@@ -9,11 +9,6 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-var configFiles = []string{
-	"mise.toml", ".mise.toml", "mise.lock", ".mise.lock",
-	".config/mise.toml", ".config/mise/config.toml", "mise/config.toml", ".mise/config.toml",
-}
-
 type Analyzer struct{}
 
 func (Analyzer) Name() string {
@@ -36,9 +31,9 @@ func (Analyzer) Controls(cfg *config.Config) []policy.Control {
 	return []policy.Control{policy.NewControl("mise", cfg.Mise)}
 }
 
-func (Analyzer) Applies(in analyzer.Input) bool {
+func (a Analyzer) Applies(in analyzer.Input) bool {
 	if in.Offline() {
-		return analyzer.Exists(in.Files, configFiles...)
+		return analyzer.Found(in.Files, a.Paths()...)
 	}
 	return true
 }

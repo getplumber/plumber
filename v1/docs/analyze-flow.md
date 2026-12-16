@@ -136,7 +136,8 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 | `mise` | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
 
 A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
-`github.container`. A run with no control left to run exits 2. Each finding carries the analyzer that raised it, and
+`github.container`. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
+configuration turns every control off, the run warns, reads no file and exits 0 with an empty report. Each finding carries the analyzer that raised it, and
 the findings of all the analyzers are merged into one report and one score.
 
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.

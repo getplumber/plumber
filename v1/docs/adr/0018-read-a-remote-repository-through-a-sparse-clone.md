@@ -27,7 +27,9 @@ and 579 MB, and it would have bumped `golang.org/x/net`.
 The token goes to git as an `http.extraHeader` through `GIT_CONFIG_COUNT`, so it is in neither the URL nor the
 arguments, and an error redacts any credential in git's messages. Each git command runs with
 `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C`, `safe.directory` set for the directory it reads, and without the `GIT_DIR`
-variables of the shell, so a run inside a hook or another clone reads the right repository.
+variables of the shell, so a run inside a hook or another clone reads the right repository. The clone also ignores
+the global and system git configuration, where a `url.<base>.insteadOf` would send the https URL to SSH without the
+token, and a credential helper or a second `http.extraHeader` would add credentials of its own.
 
 This has costs:
 

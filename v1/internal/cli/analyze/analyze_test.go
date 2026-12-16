@@ -65,6 +65,7 @@ func TestNewCmd(t *testing.T) {
 	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
 	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  container:\n    enabled: true\n")
 	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
+	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n")
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", work)
@@ -197,6 +198,12 @@ func TestNewCmd(t *testing.T) {
 			cwd:  "both",
 			args: []string{"--offline", "--controls", "gitlab.container"},
 			want: want{error: assert.NoError, logs: "gitlab-ci: offline", out: "\"findings\": []"},
+		},
+		{
+			name: "offline, every control turned off in the configuration",
+			cwd:  "both",
+			args: []string{"--offline", "-c", allOff},
+			want: want{error: assert.NoError, logs: "every control is turned off in the configuration", out: "\"findings\": []"},
 		},
 		{
 			name: "offline, every control skipped",

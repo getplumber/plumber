@@ -69,6 +69,28 @@ func TestInput(t *testing.T) {
 	assert.False(t, in.On("gitlab"))
 }
 
+func TestFound(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{"mise.local.toml": {}, ".config/mise/conf.d/a.toml": {}}
+	tests := []struct {
+		name     string
+		patterns []string
+		want     bool
+	}{
+		{name: "glob", patterns: []string{"/x.toml", "mise.*.toml"}, want: true},
+		{name: "directory", patterns: []string{"/.config/mise/"}, want: true},
+		{name: "missing directory", patterns: []string{"/mise-tasks/"}},
+		{name: "bad pattern", patterns: []string{"["}},
+		{name: "no pattern"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Found(fsys, tt.patterns...))
+		})
+	}
+}
+
 func TestExists(t *testing.T) {
 	t.Parallel()
 	fsys := fstest.MapFS{"a/b.yml": {}}

@@ -44,6 +44,9 @@ func TestAnalyzerApplies(t *testing.T) {
 	}{
 		{name: "offline, mise.toml", in: analyzer.Input{Files: fstest.MapFS{"mise.toml": {}}}, want: true},
 		{name: "offline, .config/mise/config.toml", in: analyzer.Input{Files: fstest.MapFS{".config/mise/config.toml": {}}}, want: true},
+		{name: "offline, .tool-versions", in: analyzer.Input{Files: fstest.MapFS{".tool-versions": {}}}, want: true},
+		{name: "offline, mise.local.toml", in: analyzer.Input{Files: fstest.MapFS{"mise.local.toml": {}}}, want: true},
+		{name: "offline, mise-tasks", in: analyzer.Input{Files: fstest.MapFS{"mise-tasks/build": {}}}, want: true},
 		{name: "offline, no mise file", in: analyzer.Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}},
 		{name: "GitHub", in: analyzer.Input{Provider: forge("github")}, want: true},
 		{name: "GitLab", in: analyzer.Input{Provider: forge("gitlab")}, want: true},

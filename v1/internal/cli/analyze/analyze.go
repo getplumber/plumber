@@ -146,7 +146,7 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	if err == nil {
 		c.plan, err = analyzer.NewPlan(Analyzers(), c.input, cfg, c.opts.Controls, c.opts.SkipControls)
 	}
-	if err == nil && c.plan.Empty() {
+	if err == nil && c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
 		err = errors.New("no control to run")
 	}
 	if err != nil {
@@ -217,7 +217,9 @@ func (c *analyzeCommand) close() error {
 }
 
 func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
-	if !c.input.Offline() {
+	if c.plan.Empty() {
+		c.log.Warn().Msg("every control is turned off in the configuration: nothing to check")
+	} else if !c.input.Offline() {
 		files, err := c.input.Provider.Files(cmd.Context(), c.plan.Paths())
 		if err != nil {
 			return err

@@ -52,6 +52,17 @@ func Evaluate(ctx context.Context, in Input, name string, doc Document, offline 
 	return policy.Eval(ctx, policy.Input{Analyzer: name, Document: doc, Controls: controls})
 }
 
+func Found(fsys fs.FS, patterns ...string) bool {
+	return slices.ContainsFunc(patterns, func(pattern string) bool {
+		pattern = strings.TrimPrefix(pattern, "/")
+		if dir, ok := strings.CutSuffix(pattern, "/"); ok {
+			return Exists(fsys, dir)
+		}
+		matches, err := fs.Glob(fsys, pattern)
+		return err == nil && len(matches) > 0
+	})
+}
+
 func Exists(fsys fs.FS, names ...string) bool {
 	return slices.ContainsFunc(names, func(name string) bool {
 		_, err := fs.Stat(fsys, name)
