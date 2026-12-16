@@ -1,0 +1,49 @@
+//go:build cli && corpus
+
+package corpus
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"testing"
+	"time"
+)
+
+var throttled = regexp.MustCompile(`429 Too Many Requests|Rate limit exceeded after \d+ retry attempts|secondary rate limit`)
+
+var hourlyLimit = regexp.MustCompile(`API rate limit exceeded`)
+
+const retryWait = time.Minute
+
+func runRetrying(t *testing.T, sb *sandbox, provider, bin string, args []string) (stdout, stderr string, code int) {
+	t.Helper()
+	report := filepath.Join(sb.work, reportFile)
+	for attempt := 0; ; attempt++ {
+		if err := os.Remove(report); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		stdout, stderr, code = sb.exec(t.Context(), bin, args)
+		if _, err := os.Stat(report); err == nil && (code == 0 || code == 1) {
+			return stdout, stderr, code
+		}
+		out := stdout + stderr
+		if provider == providerGitHub && hourlyLimit.MatchString(out) {
+			t.Fatal("GitHub's hourly API rate limit is spent: rerun after it resets, nothing was compared")
+		}
+		if !throttled.MatchString(out) {
+			return stdout, stderr, code
+		}
+		if attempt == 3 {
+			t.Fatalf("%s kept throttling the run (rate limit): rerun later, nothing was compared\n%s",
+				provider, throttled.FindString(out))
+		}
+		if deadline, ok := t.Deadline(); ok && time.Until(deadline) < 2*retryWait {
+			t.Fatalf("%s throttled the run and the go test -timeout is too close to wait: rerun later, nothing was compared", provider)
+		}
+		t.Logf("%s throttled the run, retrying in a minute (%d/3)", provider, attempt+1)
+		time.Sleep(retryWait)
+	}
+}
