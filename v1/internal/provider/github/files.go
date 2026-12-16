@@ -25,9 +25,6 @@ func (c *Client) Files(ctx context.Context, patterns []string) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	if os.Getenv("PLUMBER_PROTO_READER") == "gogit" {
-		return c.filesGoGit(ctx, sha, tok, patterns)
-	}
 	u := "https://" + c.host + "/" + c.owner + "/" + c.repo + ".git"
 	c.clone, err = clone.Sparse(ctx, c.log, u, sha, clone.Basic("x-access-token", tok), patterns)
 	if err != nil {
