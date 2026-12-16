@@ -5,14 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
-	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
+	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
 const timeout = 60 * time.Second
@@ -23,13 +27,19 @@ type Client struct {
 	path string
 	ref  string
 
-	URL   string
-	Token string
-	HTTP  *http.Client
+	URL      string
+	Token    string
+	HTTP     *http.Client
+	CloneURL string
+
+	clone *git.Clone
 }
 
-func NewClient(log zerolog.Logger, host, path, ref string) *Client {
-	return &Client{log: log, URL: "https://" + host, host: host, path: path, ref: ref}
+func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
+	if !strings.Contains(path, "/") || slices.Contains(strings.Split(path, "/"), "-") {
+		return nil, fmt.Errorf("a GitLab target is group/project, with any subgroups (got %q on %s)", path, host)
+	}
+	return &Client{log: log, URL: "https://" + host, host: host, path: path, ref: ref}, nil
 }
 
 func (c *Client) String() string { return c.host + "/" + c.path }
@@ -40,7 +50,7 @@ func (c *Client) resolve(ctx context.Context, gl *gitlab.Client) (string, error)
 	case errors.Is(err, gitlab.ErrNotFound):
 		return "", fmt.Errorf("project %s not found, or the token can't read it", c.path)
 	case err != nil:
-		return "", fmt.Errorf("read the CI configuration of %s: %w", c.path, err)
+		return "", fmt.Errorf("read %s: %w", c.path, err)
 	case c.ref == "" && p.DefaultBranch == "":
 		return "", fmt.Errorf("project %s has no commit on its default branch", c.path)
 	}
@@ -51,13 +61,25 @@ func (c *Client) resolve(ctx context.Context, gl *gitlab.Client) (string, error)
 	case errors.Is(err, gitlab.ErrNotFound):
 		return "", fmt.Errorf("project %s has no commit on its default branch", c.path)
 	case err != nil:
-		return "", fmt.Errorf("read the CI configuration of %s: %w", c.path, err)
+		return "", fmt.Errorf("read %s: %w", c.path, err)
 	}
 	return commit.ID, nil
 }
 
-func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
-	gl, err := c.gitlabClient()
+func (*Client) Name() string {
+	return provider.GitLab
+}
+
+func (c *Client) cloneURL() string {
+	return cmp.Or(c.CloneURL, "https://"+c.host+"/"+c.path+".git")
+}
+
+func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
+	tok, err := c.token()
+	if err != nil {
+		return nil, err
+	}
+	gl, err := c.gitlabClient(tok)
 	if err != nil {
 		return nil, err
 	}
@@ -65,17 +87,20 @@ func (c *Client) Fetch(ctx context.Context) (*snapshot.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &snapshot.Snapshot{Commit: sha, Files: map[string][]byte{}}
-	c.log.Debug().Str("target", c.String()).Str("commit", s.Commit).Msg("fetched")
-	raw, _, err := gl.RepositoryFiles.GetRawFile(c.path, CIConfigPath, &gitlab.GetRawFileOptions{Ref: new(s.Commit)}, gitlab.WithContext(ctx))
-	switch {
-	case errors.Is(err, gitlab.ErrNotFound):
-		return s, nil
-	case err != nil:
-		return nil, fmt.Errorf("read the CI configuration of %s: %w", c.path, err)
+	start := time.Now()
+	c.clone, err = git.SparseClone(ctx, c.cloneURL(), sha, git.Auth{User: "oauth2", Token: tok}, paths)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", c.path, err)
 	}
-	s.Files[CIConfigPath] = raw
-	return s, nil
+	c.log.Debug().Str("target", c.String()).Str("commit", sha).Dur("took", time.Since(start)).Msg("cloned")
+	return c.clone.FS(), nil
+}
+
+func (c *Client) Close() error {
+	if c.clone == nil {
+		return nil
+	}
+	return c.clone.Close()
 }
 
 func (c *Client) token() (string, error) {
@@ -85,10 +110,6 @@ func (c *Client) token() (string, error) {
 	return "", errors.New("GitLab needs a token: export GITLAB_TOKEN")
 }
 
-func (c *Client) gitlabClient() (*gitlab.Client, error) {
-	tok, err := c.token()
-	if err != nil {
-		return nil, err
-	}
+func (c *Client) gitlabClient(tok string) (*gitlab.Client, error) {
 	return gitlab.NewClient(tok, gitlab.WithBaseURL(c.URL), gitlab.WithHTTPClient(cmp.Or(c.HTTP, &http.Client{Timeout: timeout})))
 }

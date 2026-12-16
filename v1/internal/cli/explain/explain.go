@@ -4,12 +4,14 @@ import (
 	"cmp"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/getplumber/plumber/v1/internal/cli/analyze"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
@@ -41,10 +43,13 @@ func NewCmd() *cobra.Command {
 raise, with its severity, the setting of .plumber.yaml that turns it on, its
 description, its remediation and its documentation link.
 
-Use --list to see all available controls.
+A control alone covers every analyzer that has it. After the block of
+.plumber.yaml it is in, such as github.container, it covers that block's
+analyzer only. Use --list to see all available controls, by analyzer.
 
 Examples:
   plumber explain container
+  plumber explain gitlab.container
   plumber explain --list`,
 		Args:              c.readArgs,
 		ValidArgsFunction: c.completeControl,
@@ -54,7 +59,7 @@ Examples:
 	fs := explainCmd.Flags()
 	fs.SortFlags = false
 
-	fs.BoolVar(&c.opts.List, "list", false, "List all available controls")
+	fs.BoolVar(&c.opts.List, "list", false, "List all available controls, by analyzer")
 
 	c.cmd = explainCmd
 
@@ -117,13 +122,34 @@ func codeNumber(code string) int {
 	return n
 }
 
+func blocks() map[string]string {
+	out := map[string]string{}
+	for _, a := range analyze.Analyzers() {
+		out[a.Name()] = a.Block()
+	}
+	return out
+}
+
 func lookup(controls []control.Control, name string) (control.Control, bool) {
-	name = strings.TrimSpace(name)
-	i := slices.IndexFunc(controls, func(c control.Control) bool { return strings.EqualFold(c.Name, name) })
+	name = strings.ToLower(strings.TrimSpace(name))
+	block, ctl, qualified := strings.Cut(name, ".")
+	if !qualified {
+		ctl = block
+	}
+	i := slices.IndexFunc(controls, func(c control.Control) bool { return c.Name == ctl })
 	if i < 0 {
 		return control.Control{}, false
 	}
-	return controls[i], true
+	c := controls[i]
+	if !qualified {
+		return c, true
+	}
+	c.Name = name
+	b := blocks()
+	c.Issues = slices.DeleteFunc(slices.Clone(c.Issues), func(issue control.Issue) bool {
+		return !slices.ContainsFunc(issue.Analyzers, func(a string) bool { return b[a] == block })
+	})
+	return c, len(c.Issues) > 0
 }
 
 func controlOf(controls []control.Control, arg string) (name, code string, ok bool) {
@@ -137,44 +163,62 @@ func controlOf(controls []control.Control, arg string) (name, code string, ok bo
 }
 
 func controlNames(controls []control.Control) []string {
-	names := make([]string, 0, len(controls))
+	b := blocks()
+	var names []string
 	for _, c := range controls {
 		names = append(names, c.Name)
+		for _, a := range analyzers(c) {
+			names = append(names, b[a]+"."+c.Name)
+		}
 	}
-	return names
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
-func providers(c control.Control) []string {
+func analyzers(c control.Control) []string {
 	all := []string{}
 	for _, issue := range c.Issues {
-		all = append(all, issue.Providers...)
+		all = append(all, issue.Analyzers...)
 	}
 	slices.Sort(all)
 	return slices.Compact(all)
 }
 
 func writeList(w io.Writer, controls []control.Control) error {
+	b := blocks()
+	type row struct{ name, description string }
+	byAnalyzer := map[string][]row{}
 	width := 0
 	for _, c := range controls {
-		width = max(width, len(c.Name))
+		for _, a := range analyzers(c) {
+			name := b[a] + "." + c.Name
+			byAnalyzer[a] = append(byAnalyzer[a], row{name: name, description: c.Description})
+			width = max(width, len(name))
+		}
 	}
-	var b strings.Builder
-	for _, c := range controls {
-		fmt.Fprintf(&b, "%-*s  %s\n", width, c.Name, c.Description)
+	var out strings.Builder
+	for i, a := range slices.Sorted(maps.Keys(byAnalyzer)) {
+		if i > 0 {
+			out.WriteString("\n")
+		}
+		fmt.Fprintf(&out, "%s:\n", a)
+		for _, r := range byAnalyzer[a] {
+			fmt.Fprintf(&out, "  %-*s  %s\n", width, r.name, r.description)
+		}
 	}
-	_, err := io.WriteString(w, b.String())
+	_, err := io.WriteString(w, out.String())
 	return err
 }
 
 func writeControl(w io.Writer, c control.Control) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %s\nProviders: %s\n\n", c.Name, c.Description, strings.Join(providers(c), ", "))
+	fmt.Fprintf(&b, "%s: %s\nAnalyzers: %s\n\n", c.Name, c.Description, strings.Join(analyzers(c), ", "))
 	for i, issue := range c.Issues {
 		if i > 0 {
 			b.WriteString(rule + "\n")
 		}
 		fmt.Fprintf(&b, "%s  %s  %s\n", issue.Code, issue.Severity, issue.Title)
-		fmt.Fprintf(&b, "  Setting:      %s (%s)\n", issue.Setting, strings.Join(issue.Providers, ", "))
+		fmt.Fprintf(&b, "  Setting:      %s (%s)\n", issue.Setting, strings.Join(issue.Analyzers, ", "))
 		fmt.Fprintf(&b, "  Description:  %s\n", wrap(issue.Description))
 		fmt.Fprintf(&b, "  Remediation:  %s\n", wrap(issue.Remediation))
 		fmt.Fprintf(&b, "  Docs:         %s\n", issue.DocURL)

@@ -2,14 +2,21 @@ package analyze
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/fstest"
 
 	"github.com/rs/zerolog"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
@@ -26,9 +33,15 @@ func equalError(s string) assert.ErrorAssertionFunc {
 	}
 }
 
+func plumberError(code int) assert.ErrorAssertionFunc {
+	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
+		return assert.Equal(t, &output.PlumberError{Code: code}, err, msgAndArgs...)
+	}
+}
+
 var envVars = []string{
 	"GITHUB_TOKEN", "GH_TOKEN", "GITLAB_TOKEN", "PLUMBER_CONFIG",
-	"PLUMBER_ANALYZE_MIN_SCORE", "PLUMBER_ANALYZE_REF",
+	"PLUMBER_ANALYZE_MIN_SCORE", "PLUMBER_ANALYZE_REF", "PLUMBER_ANALYZE_PROVIDER",
 }
 
 func setEnv(t *testing.T, vars map[string]string) {
@@ -38,25 +51,29 @@ func setEnv(t *testing.T, vars map[string]string) {
 	}
 }
 
-func plumberFailure(t assert.TestingT, err error, msgAndArgs ...any) bool {
-	return assert.Equal(t, &output.PlumberError{Code: output.Failure}, err, msgAndArgs...)
-}
-
-func writeConfig(t *testing.T, body string) string {
+func writeFile(t *testing.T, path, body string) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "plumber.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 	return path
 }
 
 func TestNewCmd(t *testing.T) {
-	v0 := writeConfig(t, "version: \"2.0\"\n")
-	off := writeConfig(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
-	badScore := writeConfig(t, "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
-	work := t.TempDir()
-	t.Chdir(work)
-	require.NoError(t, os.Mkdir(filepath.Join(work, "found"), 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(work, "found", config.DefaultFile), []byte("version: \"2.0\"\n"), 0o600))
+	sandbox(t)
+	conf := t.TempDir()
+	v0 := writeFile(t, filepath.Join(conf, "v0.yaml"), "version: \"2.0\"\n")
+	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
+	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  container:\n    enabled: true\n")
+	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
+	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n")
+	work, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	t.Setenv("GIT_CEILING_DIRECTORIES", work)
+	writeFile(t, filepath.Join(work, "found", config.DefaultFile), "version: \"2.0\"\n")
+	writeFile(t, filepath.Join(work, "both", ".github", "workflows", "ci.yml"), "jobs:\n  build:\n    container: node:22\n")
+	writeFile(t, filepath.Join(work, "both", ".gitlab-ci.yml"), "build:\n  image: alpine@sha256:0\n")
+	writeFile(t, filepath.Join(work, "clean", ".gitlab-ci.yml"), "build:\n  image: alpine@sha256:0\n")
+	require.NoError(t, os.Mkdir(filepath.Join(work, "empty"), 0o750))
 	type want struct {
 		error assert.ErrorAssertionFunc
 		logs  string
@@ -69,109 +86,137 @@ func TestNewCmd(t *testing.T) {
 		args []string
 		want want
 	}{
-		{name: "no target outside a clone", args: []string{"github"}, want: want{error: errorContains("no target given, and " + work + " isn't a git clone")}},
-		{name: "two targets", args: []string{"github", "o/r", "g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
-		{name: "unknown flag", args: []string{"github", "o/r", "--bogus"}, want: want{error: errorContains("unknown flag: --bogus")}},
-		{name: "--branch is gone", args: []string{"github", "o/r", "--branch", "main"}, want: want{error: errorContains("unknown flag: --branch")}},
+		{name: "no target outside a clone", cwd: "empty", args: []string{}, want: want{error: errorContains("isn't a git clone")}},
+		{name: "two targets", args: []string{"o/r", "g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
+		{name: "unknown flag", args: []string{"o/r", "--bogus"}, want: want{error: errorContains("unknown flag: --bogus")}},
+		{name: "--branch is gone", args: []string{"o/r", "--branch", "main"}, want: want{error: errorContains("unknown flag: --branch")}},
+		{name: "--static is gone", args: []string{"--static"}, want: want{error: errorContains("unknown flag: --static")}},
 		{
 			name: "bad target",
-			args: []string{"github", "notaurl::x"},
+			args: []string{"notaurl::x"},
 			want: want{error: errorContains(`a target is owner/repo, a URL or a git remote (got "notaurl::x")`)},
 		},
+		{name: "path with no provider", args: []string{"o/r"}, want: want{error: equalError("o/r names no host: give --provider github or --provider gitlab")}},
 		{
 			name: "unknown control",
-			args: []string{"github", "o/r", "--controls", "bogus"},
-			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
+			args: []string{"o/r", "--provider", "github", "--controls", "bogus"},
+			want: want{error: errorContains("unknown control names: bogus (valid: ")},
 		},
 		{
-			name: "unknown control to skip",
-			args: []string{"gitlab", "g/p", "--skip-controls", "bogus"},
-			want: want{error: errorContains("unknown control names: bogus (valid: container)")},
+			name: "control of the other provider",
+			args: []string{"o/r", "--provider", "github", "--controls", "gitlab.container"},
+			want: want{error: equalError("controls that no analyzer of this run has: gitlab.container")},
 		},
 		{
 			name: "--controls with --skip-controls",
-			args: []string{"github", "o/r", "--controls", "container", "--skip-controls", "container"},
+			args: []string{"o/r", "--provider", "github", "--controls", "container", "--skip-controls", "container"},
 			want: want{error: equalError("--controls and --skip-controls can't be used together")},
 		},
-		{
-			name: "v0 configuration",
-			args: []string{"github", "o/r", "-c", v0},
-			want: want{error: errorContains(`run "plumber config migrate"`)},
-		},
+		{name: "v0 configuration", args: []string{"o/r", "-c", v0}, want: want{error: errorContains(`run "plumber config migrate"`)}},
 		{
 			name: "control turned off in the configuration",
-			args: []string{"github", "o/r", "--config", off, "--controls", "container"},
-			want: want{error: errorContains("controls turned off in the configuration: container")},
+			args: []string{"https://github.com/o/r", "--config", off, "--controls", "github.container"},
+			want: want{error: equalError("controls turned off in the configuration: github.container")},
 		},
-		{
-			name: "missing configuration named with -c",
-			args: []string{"github", "o/r", "-c", "missing.yaml"},
-			want: want{error: errorContains("missing.yaml")},
-		},
+		{name: "missing configuration named with -c", args: []string{"o/r", "-c", "missing.yaml"}, want: want{error: errorContains("missing.yaml")}},
 		{
 			name: "PLUMBER_CONFIG is ignored",
 			env:  map[string]string{"PLUMBER_CONFIG": v0},
-			args: []string{"github", "o/r"},
-			want: want{error: plumberFailure, logs: "GitHub needs a token"},
+			args: []string{"o/r", "--provider", "github"},
+			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
-		{name: "--no-config is gone", args: []string{"github", "o/r", "--no-config"}, want: want{error: errorContains("unknown flag: --no-config")}},
 		{
-			name: "configuration found in the working directory",
-			cwd:  "found",
-			args: []string{"github", "o/r"},
-			want: want{error: errorContains(`run "plumber config migrate"`)},
+			name: "PLUMBER_ANALYZE_PROVIDER is ignored",
+			env:  map[string]string{"PLUMBER_ANALYZE_PROVIDER": "github"},
+			args: []string{"o/r"},
+			want: want{error: equalError("o/r names no host: give --provider github or --provider gitlab")},
 		},
+		{name: "configuration found in the working directory", cwd: "found", args: []string{"o/r"}, want: want{error: errorContains(`run "plumber config migrate"`)}},
 		{
 			name: "bad --min-score names the flag",
-			args: []string{"github", "o/r", "--min-score", "Z"},
+			args: []string{"o/r", "--min-score", "Z"},
 			want: want{error: equalError(`--min-score: "Z" is not a number from 0 to 100`)},
 		},
 		{
-			name: "PLUMBER_ANALYZE_MIN_SCORE is ignored",
-			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "Z"},
-			args: []string{"github", "o/r"},
-			want: want{error: plumberFailure, logs: "GitHub needs a token"},
-		},
-		{
 			name: "bad min_score in the file names the file",
-			args: []string{"github", "o/r", "-c", badScore},
+			args: []string{"o/r", "-c", badScore},
 			want: want{error: errorContains("read " + badScore + ": decode the configuration:")},
 		},
 		{
 			name: "--min-score replaces min_score from the file",
-			args: []string{"github", "o/r", "-c", badScore, "--min-score", "80"},
-			want: want{error: plumberFailure, logs: "GitHub needs a token"},
+			args: []string{"o/r", "--provider", "github", "-c", badScore, "--min-score", "80"},
+			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
 		},
+		{name: "--resolve-depth is gone", args: []string{"o/r", "--resolve-depth", "1"}, want: want{error: errorContains("unknown flag: --resolve-depth")}},
 		{
-			name: "points gate",
-			args: []string{"github", "o/r", "--min-score", "80"},
-			want: want{error: plumberFailure, logs: "GitHub needs a token"},
-		},
-		{name: "--provider is gone", args: []string{"github", "o/r", "--provider", "github"}, want: want{error: errorContains("unknown flag: --provider")}},
-		{name: "--resolve-depth is gone", args: []string{"github", "o/r", "--resolve-depth", "1"}, want: want{error: errorContains("unknown flag: --resolve-depth")}},
-		{
-			name: "host that names the other provider",
-			args: []string{"gitlab", "https://github.com/o/r"},
-			want: want{error: equalError("github.com is a GitHub host: run plumber analyze github")},
+			name: "--provider against the host",
+			args: []string{"https://github.com/o/r", "--provider", "gitlab"},
+			want: want{error: equalError("github.com is a GitHub host: drop --provider gitlab")},
 		},
 		{
 			name: "host without a scheme",
-			args: []string{"github", "github.com/o/r"},
+			args: []string{"github.com/o/r", "--provider", "github"},
 			want: want{error: equalError(`a target names its host with a URL: write "https://github.com/o/r"`)},
 		},
 		{
 			name: "self-managed GitLab",
-			args: []string{"gitlab", "https://gitlab.corp.io/g/p"},
-			want: want{error: plumberFailure, logs: "GitLab needs a token"},
+			args: []string{"https://gitlab.corp.io/g/p"},
+			want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"},
 		},
-		{name: "no subcommand", args: []string{}, want: want{error: assert.NoError, out: "Available Commands:"}},
 		{
-			name: "target without a subcommand",
-			args: []string{"github.com/o/r"},
-			want: want{error: equalError(`unknown command "github.com/o/r": run plumber analyze github <target> or plumber analyze gitlab <target>`)},
+			name: "provider from the configuration file",
+			args: []string{"https://code.corp.io/g/p", "-c", onlyGitLab},
+			want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"},
 		},
-		{name: "github no token", args: []string{"github", "o/r"}, want: want{error: plumberFailure, logs: "GitHub needs a token"}},
-		{name: "gitlab no token", args: []string{"gitlab", "g/p"}, want: want{error: plumberFailure, logs: "GitLab needs a token"}},
+		{
+			name: "bad GitHub path",
+			args: []string{"https://github.com/o/r/x"},
+			want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)},
+		},
+		{name: "github no token", args: []string{"https://github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
+		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
+		{
+			name: "offline with a target",
+			cwd:  "both",
+			args: []string{"--offline", "o/r", "--ref", "main"},
+			want: want{error: equalError("--offline reads the files of the working directory, with no provider: drop a target and --ref")},
+		},
+		{
+			name: "offline, nothing to analyze",
+			cwd:  "empty",
+			args: []string{"--offline"},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no .github/workflows, .gitlab-ci.yml or mise config")},
+		},
+		{
+			name: "offline, findings of every analyzer merged",
+			cwd:  "both",
+			args: []string{"--offline"},
+			want: want{error: plumberError(output.IssuesFound), logs: "found 1 finding", out: `"analyzer": "github-actions"`},
+		},
+		{
+			name: "offline, one analyzer",
+			cwd:  "both",
+			args: []string{"--offline", "--controls", "gitlab.container"},
+			want: want{error: assert.NoError, logs: "gitlab-ci: offline", out: "\"findings\": []"},
+		},
+		{
+			name: "offline, every control turned off in the configuration",
+			cwd:  "both",
+			args: []string{"--offline", "-c", allOff},
+			want: want{error: assert.NoError, logs: "every control is turned off in the configuration", out: "\"findings\": []"},
+		},
+		{
+			name: "offline, every control skipped",
+			cwd:  "both",
+			args: []string{"--offline", "--skip-controls", "container,mise"},
+			want: want{error: equalError("no control to run")},
+		},
+		{
+			name: "offline, a control of an analyzer with no files",
+			cwd:  "clean",
+			args: []string{"--offline", "--controls", "github.container"},
+			want: want{error: equalError("controls that no analyzer of this run has: github.container")},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -192,4 +237,254 @@ func TestNewCmd(t *testing.T) {
 			}
 		})
 	}
+}
+
+type fakeProvider struct {
+	files    fs.FS
+	err      error
+	closeErr error
+	paths    []string
+}
+
+func (*fakeProvider) Name() string { return "github" }
+
+func (f *fakeProvider) Files(_ context.Context, paths []string) (fs.FS, error) {
+	f.paths = paths
+	return f.files, f.err
+}
+
+func (f *fakeProvider) Close() error { return f.closeErr }
+
+const emptyReport = "{\n  \"findings\": []\n}\n"
+
+var twoFindings = []finding.Finding{{Code: "ISSUE-103", Line: 3}, {Code: "ISSUE-103", Line: 7}}
+
+func newTestCommand(t *testing.T, p *fakeProvider, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
+	t.Helper()
+	stdout, logs = &bytes.Buffer{}, &bytes.Buffer{}
+	logger := zerolog.New(logs).Level(zerolog.InfoLevel)
+	c = &analyzeCommand{log: &logger, opts: analyzeOptions{Output: outFile}}
+	if p == nil {
+		p = &fakeProvider{}
+	}
+	c.input = analyzer.Input{Log: logger, Provider: p}
+	plan, err := analyzer.NewPlan(Analyzers(), c.input, config.Default(), []string{"github.container"}, nil)
+	require.NoError(t, err)
+	c.plan = plan
+	cmd = &cobra.Command{}
+	cmd.SetContext(t.Context())
+	cmd.SetOut(stdout)
+	return c, cmd, stdout, logs
+}
+
+func TestAnalyzeCommandPersistentPostRunE(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		exitCode int
+		want     assert.ErrorAssertionFunc
+	}{
+		{name: "success", exitCode: output.Success, want: assert.NoError},
+		{name: "findings", exitCode: output.IssuesFound, want: plumberError(output.IssuesFound)},
+		{name: "any other code", exitCode: 4, want: plumberError(4)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := &analyzeCommand{exitCode: tt.exitCode}
+			tt.want(t, c.persistentPostRunE(nil, nil))
+		})
+	}
+}
+
+func workflows(body string) fstest.MapFS {
+	return fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(body)}}
+}
+
+func TestAnalyzeCommandExecute(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		exitCode int
+		logs     string
+	}
+	tests := []struct {
+		name     string
+		exitCode int
+		provider *fakeProvider
+		want     want
+	}{
+		{name: "the analysis works", provider: &fakeProvider{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success}},
+		{
+			name:     "an error is logged and exits 2",
+			provider: &fakeProvider{err: errors.New("failed")},
+			want:     want{exitCode: output.Failure, logs: `{"level":"error","message":"failed"}` + "\n"},
+		},
+		{
+			name:     "an error keeps a code already set",
+			exitCode: 4,
+			provider: &fakeProvider{err: errors.New("failed")},
+			want:     want{exitCode: 4, logs: `{"level":"error","message":"failed"}` + "\n"},
+		},
+		{
+			name:     "the provider can't be closed",
+			provider: &fakeProvider{files: workflows("jobs: {}\n"), closeErr: errors.New("busy")},
+			want:     want{exitCode: output.Failure, logs: `{"level":"error","message":"busy"}` + "\n"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, cmd, _, logs := newTestCommand(t, tt.provider, "")
+			c.exitCode = tt.exitCode
+			c.execute(cmd, nil)
+			assert.Equal(t, tt.want.exitCode, c.exitCode)
+			assert.Equal(t, tt.want.logs, logs.String())
+			assert.Equal(t, []string{"/.github/workflows/*"}, tt.provider.paths)
+		})
+	}
+}
+
+func TestAnalyzeCommandRunAndPrint(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error    assert.ErrorAssertionFunc
+		stdout   []string
+		logs     string
+		exitCode int
+	}
+	tests := []struct {
+		name     string
+		provider *fakeProvider
+		output   string
+		want     want
+	}{
+		{
+			name:     "findings on stdout, logged, exit 1",
+			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
+			want: want{
+				error:    assert.NoError,
+				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github-actions"`, `"line": 3`},
+				logs:     "found 1 finding",
+				exitCode: output.IssuesFound,
+			},
+		},
+		{name: "no finding", provider: &fakeProvider{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{emptyReport}}},
+		{name: "the files can't be read", provider: &fakeProvider{err: errors.New("failed")}, want: want{error: equalError("failed")}},
+		{
+			name:     "the analysis fails",
+			provider: &fakeProvider{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
+			want:     want{error: errorContains("github-actions: read .github/workflows")},
+		},
+		{
+			name:     "the report can't be written",
+			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
+			output:   "/nonexistent/dir/report.json",
+			want:     want{error: errorContains("write the report")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, cmd, stdout, logs := newTestCommand(t, tt.provider, tt.output)
+			tt.want.error(t, c.runAndPrint(cmd))
+			if len(tt.want.stdout) == 0 {
+				assert.Empty(t, stdout.String())
+			}
+			for _, part := range tt.want.stdout {
+				assert.Contains(t, stdout.String(), part)
+			}
+			assert.Contains(t, logs.String(), tt.want.logs)
+			assert.Equal(t, tt.want.exitCode, c.exitCode)
+		})
+	}
+}
+
+func TestAnalyzeCommandPrint(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error  assert.ErrorAssertionFunc
+		stdout string
+		file   string
+	}
+	tests := []struct {
+		name   string
+		output string
+		want   want
+	}{
+		{name: "stdout", want: want{error: assert.NoError, stdout: emptyReport}},
+		{name: "file, nothing on stdout", output: "file", want: want{error: assert.NoError, file: emptyReport}},
+		{name: "unwritable file", output: "/nonexistent/dir/report.json", want: want{error: errorContains("write the report")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			outFile := tt.output
+			if outFile == "file" {
+				outFile = filepath.Join(t.TempDir(), "report.json")
+			}
+			c, _, stdout, _ := newTestCommand(t, nil, outFile)
+			tt.want.error(t, c.print(stdout, nil))
+			assert.Equal(t, tt.want.stdout, stdout.String())
+			if tt.output == "file" {
+				data, err := os.ReadFile(outFile)
+				require.NoError(t, err)
+				assert.Equal(t, tt.want.file, string(data))
+			}
+		})
+	}
+}
+
+func TestAnalyzeCommandPrintStats(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		findings []finding.Finding
+		want     string
+	}{
+		{name: "no finding, no log"},
+		{name: "findings as a warning", findings: twoFindings, want: `{"level":"warn","message":"found 2 findings"}` + "\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _, _, logs := newTestCommand(t, nil, "")
+			c.printStats(tt.findings)
+			assert.Equal(t, tt.want, logs.String())
+		})
+	}
+}
+
+func TestAnalyzeCommandSetExitCodeIfIssuesFound(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		findings []finding.Finding
+		want     int
+	}{
+		{name: "no finding", want: output.Success},
+		{name: "findings", findings: twoFindings, want: output.IssuesFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := &analyzeCommand{}
+			c.setExitCodeIfIssuesFound(tt.findings)
+			assert.Equal(t, tt.want, c.exitCode)
+		})
+	}
+}
+
+func TestFindingsMessage(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "found 1 finding", findingsMessage(1))
+	assert.Equal(t, "found 2 findings", findingsMessage(2))
+}
+
+func TestAnalyzers(t *testing.T) {
+	t.Parallel()
+	var names []string
+	for _, a := range Analyzers() {
+		names = append(names, a.Name())
+	}
+	assert.Equal(t, []string{"github-actions", "gitlab-ci", "mise"}, names)
 }

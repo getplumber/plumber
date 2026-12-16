@@ -30,7 +30,8 @@ counts as an individual finding.
 ## What is checked
 
 **Control**:
-A topic of the CI/CD configuration, such as `container`, that groups checks. `--controls` takes control names.
+A topic of the CI/CD configuration, such as `container`, that groups checks. `--controls` takes a control name alone,
+for every analyzer that has it, or after its block of `.plumber.yaml`, such as `github.container`.
 _Avoid_: rule, policy (for this meaning), CTRL id
 
 **Check**:
@@ -46,14 +47,21 @@ The Rego code of a check.
 _Avoid_: rule (for the code)
 
 **mise**:
-mise-en-place, the tool that sets up a project's tools and tasks. Its checks run on both providers.
+mise-en-place, the tool that sets up a project's tools and tasks. Its analyzer runs on both providers.
 _Avoid_: mise-en-place (in keys and code)
 
 ## Where it runs
 
 **Provider**:
-The kind of forge a repository lives on: GitHub or GitLab. `analyze github` and `analyze gitlab` name it.
-_Avoid_: platform (for this meaning), forge
+The kind of forge a repository lives on: GitHub or GitLab. An analyzer goes through it to send requests to the
+repository's API. An offline run has none.
+_Avoid_: platform (for this meaning), forge, analyzer
+
+**Analyzer**:
+One kind of configuration a run checks, with its own controls: GitHub Actions, GitHub settings, GitLab CI, GitLab
+settings, mise. A run executes a list of analyzers and merges their findings into one report and one Plumber Score.
+An analyzer that needs a request sends it through the provider. A settings analyzer reads nothing but the API.
+_Avoid_: provider (for this meaning), scanner
 
 **GitHub**:
 github.com, including GitHub Enterprise Cloud organizations on it.
@@ -90,6 +98,14 @@ _Avoid_: project (for the argument), repo URL
 **Ref**:
 The branch, tag or commit a run reads, given with `--ref`.
 _Avoid_: branch (for this meaning), revision
+
+**Remote run**:
+A run that reads the repository through its provider at a ref: the Static, Depth and Settings stages.
+
+**Offline run**:
+A run with `--offline`, on the files of the working directory, with no provider, no token and no request. Each analyzer
+whose files are there runs, and only the Static stage is read.
+_Avoid_: local run
 
 **Origin**:
 The `origin` remote of the clone a run starts in. It names the repository when there is no target.

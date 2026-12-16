@@ -1,0 +1,4 @@
+command: plumber analyze --provider github a/b --controls gitlab.container
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: controls that no analyzer of this run has: gitlab.container\n"

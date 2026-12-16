@@ -56,18 +56,9 @@ func compile(fsys fs.FS) (*ast.Compiler, error) {
 	return c, nil
 }
 
-type Document interface {
-	Provider() string
-}
-
 type Input struct {
-	Document Document
-	Controls []Control
-}
-
-type regoInput struct {
-	Provider string    `json:"provider"`
-	Document Document  `json:"document"`
+	Analyzer string    `json:"analyzer"`
+	Document any       `json:"document"`
 	Controls []Control `json:"controls"`
 }
 
@@ -82,8 +73,7 @@ func Eval(ctx context.Context, in Input) ([]finding.Finding, error) {
 	if err != nil {
 		return nil, err
 	}
-	input := regoInput{Provider: in.Document.Provider(), Document: in.Document, Controls: in.Controls}
-	rs, err := rego.New(rego.Compiler(c), rego.Query(query), rego.Input(input)).Eval(ctx)
+	rs, err := rego.New(rego.Compiler(c), rego.Query(query), rego.Input(in)).Eval(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("evaluate %s: %w", query, err)
 	}

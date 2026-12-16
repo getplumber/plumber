@@ -1,257 +1,138 @@
 package git
 
 import (
+	"bytes"
+	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 )
 
 var (
+	ErrNoGit    = errors.New("git isn't installed")
 	ErrNotClone = errors.New("not a git clone")
 	ErrNoOrigin = errors.New("no origin remote")
 	ErrNoCommit = errors.New("no commit")
 )
 
-const maxSymrefDepth = 5
+var credentials = regexp.MustCompile(`://[^/@\s]+@`)
 
-type Repo struct {
-	root, gitDir, commonDir string
+var scrubbed = []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}
+
+func redact(s string) string {
+	return credentials.ReplaceAllString(s, "://***@")
 }
 
-func Open(dir string) (*Repo, error) {
+type exitError struct {
+	code   int
+	stderr string
+}
+
+func (e *exitError) Error() string {
+	return fmt.Sprintf("exit status %d: %s", e.code, e.stderr)
+}
+
+func environ(drop func(name string) bool, extra ...string) []string {
+	var env []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(scrubbed, name) && (drop == nil || !drop(name)) {
+			env = append(env, kv)
+		}
+	}
+	return append(env, append([]string{"GIT_TERMINAL_PROMPT=0", "LC_ALL=C"}, extra...)...)
+}
+
+func run(ctx context.Context, dir string, env, safe []string, args ...string) (string, error) {
+	full := []string{"-C", dir}
+	for _, d := range safe {
+		full = append(full, "-c", "safe.directory="+d)
+	}
+	cmd := exec.CommandContext(ctx, "git", append(full, args...)...) //nolint:gosec // git is fixed, and its arguments are paths and refs plumber passes as arguments, never through a shell
+	cmd.Env = env
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", ErrNoGit
+	}
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return "", &exitError{code: exit.ExitCode(), stderr: redact(strings.TrimSpace(stderr.String()))}
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}
+
+func code(err error) int {
+	if e, ok := errors.AsType[*exitError](err); ok {
+		return e.code
+	}
+	return 0
+}
+
+type Repo struct {
+	root string
+}
+
+func Open(ctx context.Context, dir string) (*Repo, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open the clone at %s: %w", dir, err)
 	}
+	var safe []string
 	for d := abs; ; d = filepath.Dir(d) {
-		gitDir, err := gitDirAt(d)
-		if err != nil {
-			return nil, fmt.Errorf("open the clone at %s: %w", dir, err)
-		}
-		if gitDir != "" {
-			commonDir, err := commonDirOf(gitDir)
-			if err != nil {
-				return nil, fmt.Errorf("open the clone at %s: %w", dir, err)
-			}
-			return &Repo{root: d, gitDir: gitDir, commonDir: commonDir}, nil
-		}
+		safe = append(safe, d)
 		if filepath.Dir(d) == d {
-			return nil, ErrNotClone
+			break
 		}
 	}
-}
-
-func gitDirAt(dir string) (string, error) {
-	dotGit := filepath.Join(dir, ".git")
-	info, err := os.Stat(dotGit)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+	root, err := run(ctx, abs, environ(nil), safe, "rev-parse", "--show-toplevel")
+	switch {
+	case errors.Is(err, ErrNoGit):
+		return nil, err
+	case code(err) != 0:
+		return nil, fmt.Errorf("%w: %w", ErrNotClone, err)
+	case err != nil:
+		return nil, fmt.Errorf("open the clone at %s: %w", dir, err)
+	case root == "":
+		return nil, fmt.Errorf("%w: %s has no working tree", ErrNotClone, dir)
 	}
-	if err != nil {
-		return "", err
-	}
-	if info.IsDir() {
-		return dotGit, nil
-	}
-	data, err := os.ReadFile(dotGit) //nolint:gosec // the .git file of the clone being opened
-	if err != nil {
-		return "", err
-	}
-	path, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir:")
-	path = strings.TrimSpace(path)
-	if !ok || path == "" {
-		return "", fmt.Errorf("%s doesn't start with %q", dotGit, "gitdir:")
-	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(dir, path)
-	}
-	info, err = os.Stat(path) //nolint:gosec // the .git file names the clone's git dir, wherever it is
-	if err != nil {
-		return "", fmt.Errorf("the git dir named in %s: %w", dotGit, err)
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("the git dir named in %s isn't a directory", dotGit)
-	}
-	return path, nil
-}
-
-func commonDirOf(gitDir string) (string, error) {
-	data, err := os.ReadFile(filepath.Join(gitDir, "commondir")) //nolint:gosec // a file of the clone's git dir
-	if errors.Is(err, fs.ErrNotExist) {
-		return gitDir, nil
-	}
-	if err != nil {
-		return "", err
-	}
-	path := strings.TrimSpace(string(data))
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(gitDir, path)
-	}
-	return path, nil
+	return &Repo{root: root}, nil
 }
 
 func (r *Repo) Root() string {
 	return r.root
 }
 
-func (r *Repo) Origin() (string, error) {
-	data, err := os.ReadFile(filepath.Join(r.commonDir, "config"))
-	if errors.Is(err, fs.ErrNotExist) {
+func (r *Repo) git(ctx context.Context, args ...string) (string, error) {
+	return run(ctx, r.root, environ(nil), []string{r.root}, args...)
+}
+
+func (r *Repo) Origin(ctx context.Context) (string, error) {
+	url, err := r.git(ctx, "remote", "get-url", "origin")
+	if code(err) == 2 || err == nil && url == "" {
 		return "", ErrNoOrigin
 	}
 	if err != nil {
 		return "", fmt.Errorf("read the origin remote: %w", err)
 	}
-	url, ok := configValue(data, "remote", "origin", "url")
-	if !ok || url == "" {
-		return "", ErrNoOrigin
-	}
 	return url, nil
 }
 
-func configValue(data []byte, section, subsection, key string) (string, bool) {
-	inSection := false
-	for line := range strings.Lines(string(data)) {
-		line = strings.TrimSpace(line)
-		if header, ok := strings.CutPrefix(line, "["); ok {
-			name, rest, found := strings.Cut(header, "]")
-			if !found {
-				inSection = false
-				continue
-			}
-			sec, sub := sectionName(name)
-			inSection = strings.EqualFold(sec, section) && sub == subsection
-			line = strings.TrimSpace(rest)
-		}
-		if !inSection || line == "" || line[0] == '#' || line[0] == ';' {
-			continue
-		}
-		name, value, _ := strings.Cut(line, "=")
-		if strings.EqualFold(strings.TrimSpace(name), key) {
-			return configString(value), true
-		}
-	}
-	return "", false
-}
-
-func sectionName(header string) (name, subsection string) {
-	header = strings.TrimSpace(header)
-	if before, after, ok := strings.Cut(header, " "); ok {
-		after = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(after), `"`), `"`)
-		return before, strings.NewReplacer(`\"`, `"`, `\\`, `\`).Replace(after)
-	}
-	if before, after, ok := strings.Cut(header, "."); ok {
-		return before, strings.ToLower(after)
-	}
-	return header, ""
-}
-
-func configString(raw string) string {
-	var b strings.Builder
-	quoted := false
-	keep := 0
-	for i := 0; i < len(raw); i++ {
-		c := raw[i]
-		switch {
-		case c == '\\' && i+1 < len(raw):
-			i++
-			b.WriteByte(unescape(raw[i]))
-			keep = b.Len()
-		case c == '"':
-			quoted = !quoted
-			keep = b.Len()
-		case !quoted && (c == '#' || c == ';'):
-			return b.String()[:keep]
-		case !quoted && (c == ' ' || c == '\t'):
-			if b.Len() > 0 {
-				b.WriteByte(c)
-			}
-		default:
-			b.WriteByte(c)
-			keep = b.Len()
-		}
-	}
-	return b.String()[:keep]
-}
-
-func unescape(c byte) byte {
-	switch c {
-	case 'n':
-		return '\n'
-	case 't':
-		return '\t'
-	case 'b':
-		return '\b'
-	}
-	return c
-}
-
-func (r *Repo) Head() (string, error) {
-	name := "HEAD"
-	for range maxSymrefDepth {
-		value, err := r.readRef(name)
-		if err != nil {
-			return "", err
-		}
-		target, ok := strings.CutPrefix(value, "ref:")
-		if !ok {
-			if !isHash(value) {
-				return "", fmt.Errorf("read HEAD: %s holds %q, not a commit", name, value)
-			}
-			return value, nil
-		}
-		name = strings.TrimSpace(target)
-		if name == "refs/heads/.invalid" {
-			return "", errors.New("read HEAD: the clone keeps its refs in a reftable, which plumber doesn't read")
-		}
-	}
-	return "", fmt.Errorf("read HEAD: more than %d symbolic refs", maxSymrefDepth)
-}
-
-func (r *Repo) readRef(name string) (string, error) {
-	for _, dir := range []string{r.gitDir, r.commonDir} {
-		data, err := readInRoot(dir, name)
-		if err == nil {
-			return strings.TrimSpace(string(data)), nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", fmt.Errorf("read HEAD: %w", err)
-		}
-	}
-	data, err := os.ReadFile(filepath.Join(r.commonDir, "packed-refs"))
-	if errors.Is(err, fs.ErrNotExist) {
+func (r *Repo) Head(ctx context.Context) (string, error) {
+	sha, err := r.git(ctx, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if code(err) == 1 {
 		return "", ErrNoCommit
 	}
 	if err != nil {
 		return "", fmt.Errorf("read HEAD: %w", err)
 	}
-	for line := range strings.Lines(string(data)) {
-		if line == "" || line[0] == '#' || line[0] == '^' {
-			continue
-		}
-		hash, ref, ok := strings.Cut(strings.TrimSpace(line), " ")
-		if ok && ref == name {
-			return hash, nil
-		}
-	}
-	return "", ErrNoCommit
-}
-
-func isHash(s string) bool {
-	if len(s) != 40 && len(s) != 64 {
-		return false
-	}
-	return strings.Trim(s, "0123456789abcdef") == ""
-}
-
-func readInRoot(dir, name string) ([]byte, error) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, err
-	}
-	data, err := root.ReadFile(filepath.FromSlash(name))
-	return data, errors.Join(err, root.Close())
+	return sha, nil
 }

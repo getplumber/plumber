@@ -52,15 +52,16 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 
 func writeClone(t *testing.T, dir, origin string) {
 	t.Helper()
-	config := "[core]\n\trepositoryformatversion = 0\n"
+	steps := [][]string{{"init", "-q"}}
 	if origin != noOrigin {
-		config += "[remote \"origin\"]\n\turl = " + origin + "\n"
+		steps = append(steps, []string{"remote", "add", "origin", origin})
 	}
-	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte(config), 0o644); err != nil {
-		t.Fatal(err)
+	for _, step := range steps {
+		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, step...)...)
+		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", step[0], err, out)
+		}
 	}
 }
 

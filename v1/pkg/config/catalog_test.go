@@ -60,7 +60,7 @@ func TestNewCatalog(t *testing.T) {
 	issue := got.Controls[0].Issues[0]
 	assert.Equal(t, "ISSUE-102", issue.Code)
 	assert.Equal(t, "forbidden_tags", issue.Setting)
-	assert.Equal(t, []string{"github", "gitlab"}, issue.Providers)
+	assert.Equal(t, []string{"github-actions", "gitlab-ci"}, issue.Analyzers)
 	assert.Equal(t, "https://getplumber.io/docs/cli/issues/ISSUE-102", issue.DocURL)
 	assert.Equal(t, "entry", issue.Role)
 	assert.Equal(t, "mutable_dependency", issue.EntryKind)
@@ -69,10 +69,10 @@ func TestNewCatalog(t *testing.T) {
 func TestNewCatalogReturnsNewValues(t *testing.T) {
 	t.Parallel()
 	got := NewCatalog("")
-	got.Controls[0].Issues[0].Providers[0] = "changed"
+	got.Controls[0].Issues[0].Analyzers[0] = "changed"
 	got.Controls[0].Issues[0].Severity = "changed"
 	want := NewCatalog("").Controls[0].Issues[0]
-	assert.Equal(t, "github", want.Providers[0])
+	assert.Equal(t, "github-actions", want.Analyzers[0])
 	assert.Equal(t, "medium", want.Severity)
 }
 
@@ -83,27 +83,27 @@ func TestIssuesMatchSettings(t *testing.T) {
 		want["mise."+block] = []string{"mise"}
 	}
 	sections := []struct {
-		provider string
+		analyzer string
 		typ      reflect.Type
 	}{
-		{provider: "github", typ: reflect.TypeFor[github.Github]()},
-		{provider: "gitlab", typ: reflect.TypeFor[gitlab.Gitlab]()},
+		{analyzer: "github-actions", typ: reflect.TypeFor[github.Github]()},
+		{analyzer: "gitlab-ci", typ: reflect.TypeFor[gitlab.Gitlab]()},
 	}
 	for _, section := range sections {
 		for topic := range section.typ.Fields() {
 			for _, block := range settingBlocks(topic.Type) {
 				name := jsonName(topic) + "." + block
-				want[name] = append(want[name], section.provider)
+				want[name] = append(want[name], section.analyzer)
 			}
 		}
 	}
 	got := map[string][]string{}
 	for name, issue := range catalogIssues() {
 		setting := name + "." + issue.Setting
-		if providers, ok := got[setting]; ok {
-			assert.Equal(t, providers, issue.Providers, "%s has other providers than the rest of %s", issue.Code, setting)
+		if analyzers, ok := got[setting]; ok {
+			assert.Equal(t, analyzers, issue.Analyzers, "%s has other analyzers than the rest of %s", issue.Code, setting)
 		}
-		got[setting] = issue.Providers
+		got[setting] = issue.Analyzers
 	}
 	assert.Equal(t, want, got)
 }
@@ -305,7 +305,7 @@ func TestLookupIssueReturnsNewValues(t *testing.T) {
 	t.Parallel()
 	got, ok := LookupIssue("ISSUE-102")
 	assert.True(t, ok)
-	got.Providers[0] = "changed"
+	got.Analyzers[0] = "changed"
 	want, _ := LookupIssue("ISSUE-102")
-	assert.Equal(t, "github", want.Providers[0])
+	assert.Equal(t, "github-actions", want.Analyzers[0])
 }

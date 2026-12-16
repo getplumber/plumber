@@ -32,9 +32,14 @@ v1/
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
     env/                     finds and loads .plumber.yaml with Viper, and binds flags
-    git/                     reads a local clone's files without the git binary
+    git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
     jsonkey/                 JSON key names of the Go types
-    provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
+    yamldoc/                 decodes YAML with the line of every node
+    provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests
+    analyzer/                the analyzers' contract, and the plan that runs them and merges their findings
+      github/actions/        the github-actions analyzer: loads the workflows; model/ holds the typed document
+      gitlab/ci/             the gitlab-ci analyzer: loads .gitlab-ci.yml; model/ holds the typed document
+      mise/                  the mise analyzer
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
@@ -55,15 +60,16 @@ Rules for the code:
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
 - Only `internal/env` reads `.plumber.yaml`, and `pkg/config` touches no file
-  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `internal/git` reads the clone's files with the
-  standard library, and nothing runs the `git` binary.
+  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). Only `internal/git` runs the `git` binary
+  ([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)).
 - Every command and flag has a description, and a test fails when one hasn't.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
-- There is no provider-neutral pipeline model. Each provider parses its own document, with the file and line of
-  every node, and its policies read that document. Logic two providers share goes in `policies/lib`.
-- A CI file that doesn't match its provider's schema gives a warning, never an error
+- There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
+  every node, and its policies read that document. Logic two analyzers share goes in `policies/lib`
+  ([ADR 0017](adr/0017-analyze-runs-analyzers.md)).
+- A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 
 ## Public API
@@ -94,7 +100,8 @@ The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no 
 and Go checks the allowed values. [config-reference.md](config-reference.md) says how the file is found and read,
 and describes every key.
 
-- A check sits at `<provider>.<control>.<check>` ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate`
+- A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`
+  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate`
   rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
@@ -111,17 +118,17 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
 [Regal](https://github.com/open-policy-agent/regal) enforces it with every rule on, next to `opa fmt` and
 `opa check --strict`. A rule turned off names one rule and says why.
 
-- A check's package is its path in the configuration: `github.container.forbidden_tags` is in
-  `github/container/forbidden_tags/`. Shared functions are in `lib/<topic>/`, and the entrypoint is `plumber`.
-- An analyzer makes one evaluation, of `data.plumber.deny`, on `{provider, document, controls}`. `plumber.rego`
+- A check's package is its analyzer, then its control and check: `github.actions.container.forbidden_tags` is in
+  `github/actions/container/forbidden_tags/`. Shared functions are in `lib/<topic>/`, and the entrypoint is `plumber`.
+- An analyzer makes one evaluation, of `data.plumber.deny`, on `{analyzer, document, controls}`. `plumber.rego`
   runs the policy of each check, with the check's settings as `input.config`, and adds the control's name to the
-  findings. Each provider's `controls.go` builds the list of controls
+  findings. Each analyzer's `controls.go` builds the list of controls
   ([ADR 0009](adr/0009-the-policy-engine-has-its-own-model.md)).
 - A policy returns the code, file, line and message of a finding. Go adds the severity and sorts.
 - Every rule that raises a finding has a title, a description and `entrypoint: true` as metadata.
 - There is no input schema: it would be one more copy of the model to keep in sync.
 
-Policies are tested in Rego, at 100% coverage. Each has a `_test.rego` next to it, which reads small provider
+Policies are tested in Rego, at 100% coverage. Each has a `_test.rego` next to it, which reads small analyzer
 documents from `testdata/inputs.yaml`, with at least one case that raises the finding and one that doesn't. Go
 tests only check the wiring.
 
@@ -169,30 +176,31 @@ Each step is one issue and one PR against `release/v1`, on the
 Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the config model, `completion`,
 `explain` and the `config` commands. `score-compare` isn't rewritten, and its rows go at the switch.
 
-8. `analyze` inputs: the `github` and `gitlab` subcommands, `--ref` (branch, tag or commit), `--min-score` with its
-   `analyze:` key, the target, preflight, and the usage errors raised before any
-   request. There is no `--sanity`. The design is [analyze-flow.md](analyze-flow.md).
+8. `analyze` inputs: `--ref` (branch, tag or commit), `--min-score` with its `analyze:` key, the target, preflight,
+   and the usage errors raised before any request. There is no `--sanity`. Then the analyzers (monorepo#999): one
+   command runs the `github-actions`, `gitlab-ci` and `mise` analyzers, finds the provider from the host,
+   `--provider` or the configuration file, reads a remote repository through a sparse clone, and has `--offline`.
+   The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.
-10. GitLab provider, on top of step 2:
+10. GitLab, on top of step 2:
     - static: `pkg/gitlab`, the typed model with `include:local`, CI/CD variables and the custom CI file path of
       the project settings, then the policies, one control per PR. The model already expands what one file
       settles ([ADR 0007](adr/0007-resolve-what-one-gitlab-file-settles.md)).
     - resolve: the `ciConfig` merge, and which include brought which job.
-    - settings: the settings and their policies.
+    - settings: the `gitlab-settings` analyzer and its policies.
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
     findings the platform reads.
-11. GitHub provider: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
-    environments, workflow states and default token permissions in settings.
+11. GitHub: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
+    environments, workflow states and default token permissions in the `github-settings` analyzer.
 12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
       `default-config-diff.md`.
-    - `action.yml` runs `analyze github` and `templates/plumber.yml` runs `analyze gitlab`. `analyze` alone prints
-      its help and checks nothing.
+    - `action.yml` runs `analyze --provider github` and `templates/plumber.yml` runs `analyze --provider gitlab`.
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From
       then on, `main` takes `release/v1`.

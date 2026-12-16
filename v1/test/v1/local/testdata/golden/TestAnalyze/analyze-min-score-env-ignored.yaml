@@ -1,4 +1,4 @@
-command: plumber analyze github a/b
+command: plumber analyze --provider github a/b
 exit: 2
 stdout: ""
 stderr: |

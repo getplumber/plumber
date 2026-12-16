@@ -67,6 +67,10 @@ func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
 	return cfg, path, nil
 }
 
+func (e *Env) InFile(key string) bool {
+	return e.v.InConfig(key)
+}
+
 func (e *Env) read(path string) error {
 	if path == "" {
 		return e.v.ReadConfig(strings.NewReader(""))

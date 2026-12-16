@@ -1,0 +1,59 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "github-actions",
+        "control": "container",
+        "severity": "medium",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "github-actions",
+        "control": "container",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `node:latest` without a digest."
+      },
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab-ci",
+        "control": "container",
+        "severity": "medium",
+        "file": ".gitlab-ci.yml",
+        "line": 2,
+        "job": "build",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab-ci",
+        "control": "container",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 2,
+        "job": "build",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `alpine:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  INF github-actions: offline, imported actions and reusable workflows aren't read
+  INF gitlab-ci: offline, the includes and components of .gitlab-ci.yml aren't read
+  WRN found 4 findings

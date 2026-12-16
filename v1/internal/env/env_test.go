@@ -234,3 +234,16 @@ func TestFind(t *testing.T) {
 		})
 	}
 }
+
+func TestInFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	path := filepath.Join(dir, "p.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("version: \"3.0\"\nGitLab:\n  container:\n    enabled: false\n"), 0o600))
+	e := New()
+	_, _, err := e.Load(LoaderOptions{Config: path})
+	require.NoError(t, err)
+	assert.True(t, e.InFile("gitlab"))
+	assert.False(t, e.InFile("github"))
+	assert.False(t, New().InFile("gitlab"))
+}

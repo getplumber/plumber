@@ -3,17 +3,21 @@ package gitlab
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func errorContains(part string) assert.ErrorAssertionFunc {
+	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
+		return assert.ErrorContains(t, err, part, msgAndArgs...)
+	}
+}
 
 func write(t *testing.T, w http.ResponseWriter, body string) {
 	t.Helper()
@@ -60,27 +64,15 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 	return srv, got
 }
 
-const (
-	projectPath = "/api/v4/projects/g%2Fp"
-	ciPath      = projectPath + "/repository/files/%2Egitlab-ci%2Eyml/raw?ref=abc"
-)
+const projectPath = "/api/v4/projects/g%2Fp"
 
 func commitPath(ref string) string { return projectPath + "/repository/commits/" + ref }
 
-func projectRoutes(ref string, ci *string) map[string]route {
-	routes := map[string]route{
+func projectRoutes(ref, sha string) map[string]route {
+	return map[string]route{
 		projectPath:                     {body: `{"id": 1, "default_branch": "main"}`},
-		commitPath(cmp.Or(ref, "main")): {body: `{"id": "abc"}`},
+		commitPath(cmp.Or(ref, "main")): {body: `{"id": "` + sha + `"}`},
 	}
-	if ci != nil {
-		routes[ciPath] = route{body: *ci}
-	}
-	return routes
-}
-
-func with(routes map[string]route, key string, r route) map[string]route {
-	routes[key] = r
-	return routes
 }
 
 func testClient(srv *httptest.Server, logs *bytes.Buffer, ref string) *Client {
@@ -90,34 +82,45 @@ func testClient(srv *httptest.Server, logs *bytes.Buffer, ref string) *Client {
 	}
 }
 
-func TestNewClient(t *testing.T) {
+func TestNew(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		client *Client
+		error  string
 	}
 	tests := []struct {
 		name string
 		host string
+		path string
 		ref  string
 		want want
 	}{
 		{
-			name: "gitlab.com, ref", host: "gitlab.com", ref: "main",
+			name: "gitlab.com, ref", host: "gitlab.com", path: "g/p", ref: "main",
 			want: want{client: &Client{log: zerolog.Nop(), URL: "https://gitlab.com", host: "gitlab.com", path: "g/p", ref: "main"}},
 		},
 		{
-			name: "self-managed, default branch", host: "gitlab.example.com",
-			want: want{client: &Client{log: zerolog.Nop(), URL: "https://gitlab.example.com", host: "gitlab.example.com", path: "g/p"}},
+			name: "self-managed, default branch", host: "gitlab.example.com", path: "g/s/p",
+			want: want{client: &Client{log: zerolog.Nop(), URL: "https://gitlab.example.com", host: "gitlab.example.com", path: "g/s/p"}},
 		},
 		{
-			name: "self-managed with a port", host: "gitlab.example.com:8443",
+			name: "self-managed with a port", host: "gitlab.example.com:8443", path: "g/p",
 			want: want{client: &Client{log: zerolog.Nop(), URL: "https://gitlab.example.com:8443", host: "gitlab.example.com:8443", path: "g/p"}},
 		},
+		{name: "group alone", host: "gitlab.com", path: "g", want: want{error: `a GitLab target is group/project, with any subgroups (got "g" on gitlab.com)`}},
+		{name: "browser URL", host: "gitlab.com", path: "g/p/-/tree/main", want: want{error: `a GitLab target is group/project, with any subgroups (got "g/p/-/tree/main" on gitlab.com)`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.client, NewClient(zerolog.Nop(), tt.host, "g/p", tt.ref))
+			got, err := New(zerolog.Nop(), tt.host, tt.path, tt.ref)
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.client, got)
+			assert.Equal(t, "gitlab", got.Name())
 		})
 	}
 }
@@ -132,7 +135,7 @@ func TestClientString(t *testing.T) {
 		client *Client
 		want   want
 	}{
-		{name: "host and path", client: NewClient(zerolog.Nop(), "gitlab.com", "g/s/p", "main"), want: want{text: "gitlab.com/g/s/p"}},
+		{name: "host and path", client: &Client{host: "gitlab.com", path: "g/s/p", ref: "main"}, want: want{text: "gitlab.com/g/s/p"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -160,9 +163,9 @@ func TestClientGitlabClient(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := NewClient(zerolog.Nop(), tt.host, "g/p", "")
-			c.Token = "t"
-			gl, err := c.gitlabClient()
+			c, err := New(zerolog.Nop(), tt.host, "g/p", "")
+			require.NoError(t, err)
+			gl, err := c.gitlabClient("t")
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.baseURL, gl.BaseURL().String())
 		})
@@ -172,7 +175,7 @@ func TestClientGitlabClient(t *testing.T) {
 func TestClientResolve(t *testing.T) {
 	t.Parallel()
 	forbidden := route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
-	project := projectRoutes("", nil)[projectPath]
+	project := projectRoutes("", "abc")[projectPath]
 	type want struct {
 		sha      string
 		requests []string
@@ -186,13 +189,13 @@ func TestClientResolve(t *testing.T) {
 	}{
 		{
 			name:   "annotated tag, peeled to its commit",
-			routes: projectRoutes("v1%2E0", nil),
+			routes: projectRoutes("v1%2E0", "abc"),
 			ref:    "v1.0",
 			want:   want{sha: "abc", requests: []string{projectPath, commitPath("v1%2E0")}, error: assert.NoError},
 		},
 		{
 			name:   "empty ref is the default branch",
-			routes: projectRoutes("", nil),
+			routes: projectRoutes("", "abc"),
 			want:   want{sha: "abc", requests: []string{projectPath, commitPath("main")}, error: assert.NoError},
 		},
 		{
@@ -219,12 +222,12 @@ func TestClientResolve(t *testing.T) {
 		{
 			name:   "project refused",
 			routes: map[string]route{projectPath: forbidden},
-			want:   want{requests: []string{projectPath}, error: errorContains("read the CI configuration of g/p: ")},
+			want:   want{requests: []string{projectPath}, error: errorContains("read g/p: ")},
 		},
 		{
 			name:   "commit refused",
 			routes: map[string]route{projectPath: project, commitPath("main"): forbidden},
-			want:   want{requests: []string{projectPath, commitPath("main")}, error: errorContains("read the CI configuration of g/p: ")},
+			want:   want{requests: []string{projectPath, commitPath("main")}, error: errorContains("read g/p: ")},
 		},
 	}
 	for _, tt := range tests {
@@ -233,95 +236,12 @@ func TestClientResolve(t *testing.T) {
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			client := testClient(srv, &logs, tt.ref)
-			gl, err := client.gitlabClient()
+			gl, err := client.gitlabClient("t")
 			require.NoError(t, err)
 			sha, err := client.resolve(t.Context(), gl)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.sha, sha)
 			assert.Equal(t, tt.want.requests, got.get(), "requests")
-		})
-	}
-}
-
-func TestClientFetch(t *testing.T) {
-	t.Parallel()
-	ci := "build: {}\n"
-	forbidden := route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
-	type want struct {
-		requests []string
-		commit   string
-		files    map[string]string
-		error    assert.ErrorAssertionFunc
-	}
-	tests := []struct {
-		name   string
-		url    string
-		routes map[string]route
-		ref    string
-		want   want
-	}{
-		{
-			name:   "CI file of a ref",
-			routes: projectRoutes("issue-102", &ci),
-			ref:    "issue-102",
-			want: want{
-				requests: []string{projectPath, commitPath("issue-102"), ciPath},
-				commit:   "abc",
-				files:    map[string]string{CIConfigPath: ci},
-				error:    assert.NoError,
-			},
-		},
-		{
-			name:   "default branch, no CI file",
-			routes: projectRoutes("", nil),
-			want: want{
-				requests: []string{projectPath, commitPath("main"), ciPath},
-				commit:   "abc",
-				files:    map[string]string{},
-				error:    assert.NoError,
-			},
-		},
-		{
-			name: "ref not resolved, CI file not read",
-			ref:  "b",
-			want: want{requests: []string{projectPath}, error: errorContains("project g/p not found, or the token can't read it")},
-		},
-		{
-			name:   "CI file refused",
-			routes: with(projectRoutes("", nil), ciPath, forbidden),
-			want:   want{requests: []string{projectPath, commitPath("main"), ciPath}, error: errorContains("read the CI configuration of g/p: ")},
-		},
-		{
-			name: "closed port",
-			url:  "http://127.0.0.1:1",
-			want: want{error: errorContains("read the CI configuration of g/p: ")},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			srv, got := server(t, tt.routes)
-			var logs bytes.Buffer
-			client := testClient(srv, &logs, tt.ref)
-			ctx := t.Context()
-			if tt.url != "" {
-				client.URL = tt.url
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, 300*time.Millisecond)
-				defer cancel()
-			}
-			s, err := client.Fetch(ctx)
-			assert.Equal(t, tt.want.requests, got.get(), "requests")
-			if !tt.want.error(t, err) || err != nil {
-				return
-			}
-			files := map[string]string{}
-			for p, data := range s.Files {
-				files[p] = string(data)
-			}
-			assert.Equal(t, tt.want.commit, s.Commit)
-			assert.JSONEq(t, `{"level":"debug","target":"gitlab.com/g/p","commit":"abc","message":"fetched"}`, logs.String())
-			assert.Equal(t, tt.want.files, files)
 		})
 	}
 }

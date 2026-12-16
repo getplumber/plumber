@@ -1,9 +1,10 @@
-command: plumber analyze gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json
 exit: 1
 report: |
   {
     "findings": [
       {
+        "analyzer": "gitlab-ci",
         "code": "ISSUE-102",
         "control": "container",
         "file": ".gitlab-ci.yml",
@@ -15,6 +16,7 @@ report: |
         "tag": "latest"
       },
       {
+        "analyzer": "gitlab-ci",
         "code": "ISSUE-103",
         "control": "container",
         "file": ".gitlab-ci.yml",

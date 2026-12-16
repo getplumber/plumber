@@ -1,14 +1,14 @@
 # The `analyze` flow
 
 The design of the rewritten `plumber analyze`, for steps 8 to 12 of the
-[rewrite order](project-structure.md#rewrite-order). Built so far: reading the CI files of a remote repository,
-parsing them and running the controls.
+[rewrite order](project-structure.md#rewrite-order). Built so far: reading the files of a remote repository or of
+the working directory, running each analyzer whose files are there, and merging their findings.
 
 A run has five phases before the evaluation:
 
-1. Preflight: the token is set, it can read the repository, and the ref exists. `analyze github --static` skips it.
-2. Source: the files of a local clone, or of a remote repository through the provider's API.
-3. Static analysis of the workflows or of `.gitlab-ci.yml`.
+1. Preflight: the token is set, it can read the repository, and the ref exists. `analyze --offline` skips it.
+2. Source: the files of the working directory, or of a remote repository at one commit.
+3. Static analysis: each analyzer checks its own files, such as the workflows, `.gitlab-ci.yml` or the mise files.
 4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
 5. Settings: the project settings, such as branch protection, read when an enabled check needs them.
 
@@ -23,27 +23,28 @@ sequenceDiagram
     participant C as pkg/config
     participant PF as preflight
     participant P as provider/github or gitlab
+    participant Z as analyzers
     participant K as policy
     participant S as score
     participant O as output
     participant PB as publish
 
-    U->>M: plumber analyze github|gitlab [target] [flags]
+    U->>M: plumber analyze [target] [flags]
     M->>A: run root command
     A->>C: Load(.plumber.yaml), with the flags bound
     C-->>A: config or validation error
     A->>PF: Check(target, options, config)
     PF-->>A: ok or what is missing
-    A->>P: Source(target, resolved commit)
-    P-->>A: repository tree
-    A->>P: Parse()
-    P-->>A: provider document
-    A->>P: Resolve(document)
+    A->>P: Files(the paths of the analyzers)
+    P-->>A: the files at the resolved commit
+    A->>Z: Run(files, provider, controls)
+    Z->>P: Resolve(imports)
     opt an enabled check needs settings
-        A->>P: Settings(project)
+        Z->>P: Settings(project)
     end
-    A->>K: Evaluate(document, controls)
-    K-->>A: findings
+    Z->>K: Evaluate(document, controls)
+    K-->>Z: findings
+    Z-->>A: the findings of every analyzer, merged
     A->>S: Score(findings, profile)
     S-->>A: score and attack paths
     alt standalone
@@ -64,35 +65,31 @@ The options, where each lives and which one wins are in [feature-inventory.md](f
 The target, the ref and the checks below run on the merged values, and every error is a usage error that exits 2
 before any request.
 
-The subcommand names the provider: `analyze github` or `analyze gitlab`. `analyze` alone prints its help, and
-`analyze <target>` is an error that names both subcommands.
-
-A target is read in this order:
+One command analyzes a repository: `analyze [target]`. A target is read in this order:
 
 1. An `https://`, `http://` or `ssh://` URL names its host.
 2. A git remote, `user@host:path` or `host:path` where the host has a dot, names its host.
-3. Anything else is a path on github.com or gitlab.com: `owner/repo`, or `group/subgroup/project`. A GitLab group with
-   a dot in its name stays a path. A path whose first segment is github.com, gitlab.com, a `*.ghe.com` host, a `www.`
+3. Anything else is a path on github.com or gitlab.com, after the provider: `owner/repo`, or `group/subgroup/project`.
+   A GitLab group with a dot in its name stays a path. A path whose first segment is github.com, gitlab.com, a `*.ghe.com` host, a `www.`
    host, or has a port or a user, is an error that gives the URL to write.
 
 A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a
 path after the project is refused.
 
-Without a target, `internal/git` finds the clone from the working directory or one of its parents, linked worktrees
-included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
-host is the one of `origin`. Nothing runs the `git` binary.
+Without a target, the `git` binary finds the clone from the working directory or one of its parents, linked worktrees
+included. The target is the `origin` remote, and the ref is `HEAD`. Without git installed, a target is required.
 
-`analyze github --static` reads the same clone from disk: the `.yml` and `.yaml` files directly in
-`.github/workflows` of the clone's root, uncommitted edits included. Symlinks are left out. It needs no token, sends
-no request and skips the preflight, so imports and settings aren't read. It reads `origin` only to refuse a host of
-the other provider, and a clone with no `origin` is an error. A target or `--ref` with `--static` is a usage error. The
-run exits 0 or 1 like any other: the static run was asked for, so it isn't degraded. `analyze gitlab` has no
-`--static`, because the server builds the pipeline by merging `include:`, `extends` and templates, and a
-`.gitlab-ci.yml` can hold nothing but includes: read raw, it would look clean.
+The provider is found in this order, and the run exits 2 when none of them settles it:
 
-A host that is github.com, ends in `.ghe.com` or is gitlab.com, and belongs to the other subcommand, is an error that
-names the right one: `analyze gitlab https://github.com/o/r` exits 2. Any other host is trusted. The API base follows
-the host:
+1. A host that is github.com, ends in `.ghe.com` or is gitlab.com names its provider. A `--provider` that contradicts
+   it is an error: `analyze --provider gitlab https://github.com/o/r` exits 2.
+2. `--provider github` or `--provider gitlab`. There is no environment variable for it
+   ([ADR 0003](adr/0003-tokens-come-from-the-environment.md)).
+3. Another host with `github` or `gitlab` in its name, but not both, such as `gitlab.example.com`.
+4. A `.plumber.yaml` with a `github` block or a `gitlab` block, but not both.
+
+A path target such as `owner/repo` has no host, so it needs `--provider` or the configuration file. Any host is
+trusted. The API base follows the host:
 
 | Host | Provider | API |
 |---|---|---|
@@ -112,9 +109,10 @@ The preflight resolves it to a commit once (`GET /repos/{o}/{r}/commits/{ref}` o
 `GET /projects/:id/repository/commits/:ref` on GitLab), so an annotated tag gives the commit it points to. The providers
 read that commit.
 
-Usage errors, besides a malformed target and a host of the other provider:
+Usage errors, besides a malformed target and a provider that can't be settled:
 
 - an unknown name in `--controls` or `--skip-controls`, a check given as a control, or both flags together;
+- a name in `--controls` that no analyzer of the run has, such as `gitlab.container` on a GitHub repository;
 - a `min_score` that isn't a whole number from 0 to 100.
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
@@ -124,21 +122,41 @@ Preflight checks only what the options need, with cheap API calls, and exits 2 n
 - the ref exists;
 - platform mode: an OIDC id-token is present.
 
-The rights that the settings need aren't a preflight check: see [Settings](#settings). A local static run needs no
+The rights that the settings need aren't a preflight check: see [Settings](#settings). An offline run needs no
 token and no network.
+
+## Analyzers
+
+A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.md)):
+
+| Analyzer | Block of `.plumber.yaml` | Files | Runs |
+|---|---|---|---|
+| `github-actions` | `github` | `.github/workflows/*.yml` and `*.yaml` | on GitHub, or offline when `.github/workflows` exists |
+| `gitlab-ci` | `gitlab` | `.gitlab-ci.yml` | on GitLab, or offline when `.gitlab-ci.yml` exists |
+| `mise` | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
+
+A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
+`github.container`. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
+configuration turns every control off, the run warns, reads no file and exits 0 with an empty report. Each finding carries the analyzer that raised it, and
+the findings of all the analyzers are merged into one report and one score.
+
+`analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
+Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
+provider, and a directory with none of them is an error that exits 2. It needs no token, sends no request and skips the
+preflight, so imports and settings aren't read, and each analyzer that would have read them logs it. A target, `--ref`
+or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
+so it isn't degraded. On GitLab, the server builds the pipeline by merging `include:`, `extends` and templates, so an
+offline run checks only what `.gitlab-ci.yml` holds itself.
 
 ## Source and static analysis
 
-A remote repository is read through the provider's API, at one commit, and never cloned
-([ADR 0004](adr/0004-read-a-branch-at-one-commit.md)):
+A remote repository is read at one commit through a sparse partial clone with the `git` binary
+([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
+and checks out only the paths of the run's analyzers. The token goes to git in an HTTP header, never in the URL.
+The provider's API only resolves the ref and, in later steps, reads imports and settings. A project referenced many
+times at the same ref is read once per run.
 
-- GitHub: one GraphQL query returns the commit and the workflow files. REST only reads a blob that GraphQL truncates,
-  and what GraphQL has no field for.
-- GitLab: three REST calls through client-go, for the default branch, the commit and `.gitlab-ci.yml`. The files of
-  `include:local` are fetched too, level by level.
-- A project referenced many times at the same ref is read once per run.
-
-Each provider expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
+Each analyzer expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
 images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
 wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 
@@ -175,10 +193,10 @@ WRN degraded: 3 checks not run
   branch_protection.default_branch   missing right
   branch_protection.rulesets         missing right
   environments.protection_rules      call failed (502)
-Run "plumber doctor github owner/repo" for the missing rights.
+Run "plumber doctor owner/repo" for the missing rights.
 ```
 
-`plumber doctor` takes the same subcommand, target and `.plumber.yaml` as `analyze` and checks the whole setup, one line per item:
+`plumber doctor` takes the same target, `--provider` and `.plumber.yaml` as `analyze` and checks the whole setup, one line per item:
 
 1. the configuration loads and is valid;
 2. a token is set for the host;

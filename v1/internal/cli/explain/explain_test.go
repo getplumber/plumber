@@ -30,11 +30,11 @@ func testControl() control.Control {
 		Description: "control a",
 		Issues: []control.Issue{
 			{
-				Code: "ISSUE-1", Setting: "s1", Providers: []string{"gitlab"}, Severity: "high", Title: "one",
+				Code: "ISSUE-1", Setting: "s1", Analyzers: []string{"gitlab-ci"}, Severity: "high", Title: "one",
 				Description: "d1", Remediation: "r1", DocURL: "u1",
 			},
 			{
-				Code: "ISSUE-2", Setting: "s2", Providers: []string{"github", "gitlab"}, Severity: "low", Title: "two",
+				Code: "ISSUE-2", Setting: "s2", Analyzers: []string{"github-actions", "gitlab-ci"}, Severity: "low", Title: "two",
 				Description: "d2", Remediation: "r2", DocURL: "u2",
 			},
 		},
@@ -185,8 +185,9 @@ func TestAllControls(t *testing.T) {
 func TestLookup(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		name string
-		ok   bool
+		name  string
+		ok    bool
+		codes []string
 	}
 	tests := []struct {
 		name string
@@ -195,6 +196,11 @@ func TestLookup(t *testing.T) {
 	}{
 		{name: "exact", arg: "a", want: want{name: "a", ok: true}},
 		{name: "case and spaces", arg: " B ", want: want{name: "b", ok: true}},
+		{name: "after its block", arg: "GitHub.a", want: want{name: "github.a", ok: true, codes: []string{"ISSUE-2"}}},
+		{name: "after another block", arg: "gitlab.a", want: want{name: "gitlab.a", ok: true, codes: []string{"ISSUE-1", "ISSUE-2"}}},
+		{name: "after a block that hasn't it", arg: "mise.a", want: want{}},
+		{name: "after an unknown block", arg: "x.a", want: want{}},
+		{name: "unknown after a block", arg: "github.z", want: want{}},
 		{name: "issue code", arg: "ISSUE-1", want: want{}},
 		{name: "empty", arg: "", want: want{}},
 	}
@@ -203,7 +209,17 @@ func TestLookup(t *testing.T) {
 			t.Parallel()
 			got, ok := lookup(testControls(), tt.arg)
 			assert.Equal(t, tt.want.ok, ok)
+			if !ok {
+				return
+			}
 			assert.Equal(t, tt.want.name, got.Name)
+			if tt.want.codes != nil {
+				var codes []string
+				for _, issue := range got.Issues {
+					codes = append(codes, issue.Code)
+				}
+				assert.Equal(t, tt.want.codes, codes)
+			}
 		})
 	}
 }
@@ -215,8 +231,8 @@ func TestControlNames(t *testing.T) {
 		controls []control.Control
 		want     []string
 	}{
-		{name: "two controls", controls: testControls(), want: []string{"a", "b"}},
-		{name: "none", controls: nil, want: []string{}},
+		{name: "two controls", controls: testControls(), want: []string{"a", "b", "github.a", "gitlab.a"}},
+		{name: "none", controls: nil, want: nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -226,20 +242,20 @@ func TestControlNames(t *testing.T) {
 	}
 }
 
-func TestProviders(t *testing.T) {
+func TestAnalyzers(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
 		control control.Control
 		want    []string
 	}{
-		{name: "union of the issues", control: testControl(), want: []string{"github", "gitlab"}},
+		{name: "union of the issues", control: testControl(), want: []string{"github-actions", "gitlab-ci"}},
 		{name: "no issue", control: control.Control{Name: "b"}, want: []string{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, providers(tt.control))
+			assert.Equal(t, tt.want, analyzers(tt.control))
 		})
 	}
 }
@@ -247,16 +263,16 @@ func TestProviders(t *testing.T) {
 func TestWriteControl(t *testing.T) {
 	t.Parallel()
 	const two = `a: control a
-Providers: github, gitlab
+Analyzers: github-actions, gitlab-ci
 
 ISSUE-1  high  one
-  Setting:      s1 (gitlab)
+  Setting:      s1 (gitlab-ci)
   Description:  d1
   Remediation:  r1
   Docs:         u1
 ────────────────────────────────────────────────────────────
 ISSUE-2  low  two
-  Setting:      s2 (github, gitlab)
+  Setting:      s2 (github-actions, gitlab-ci)
   Description:  d2
   Remediation:  r2
   Docs:         u2
@@ -277,8 +293,8 @@ ISSUE-2  low  two
 		{
 			name:    "one issue, no rule",
 			control: single,
-			want: want{error: assert.NoError, output: "a: control a\nProviders: gitlab\n\nISSUE-1  high  one\n" +
-				"  Setting:      s1 (gitlab)\n  Description:  d1\n  Remediation:  r1\n  Docs:         u1\n"},
+			want: want{error: assert.NoError, output: "a: control a\nAnalyzers: gitlab-ci\n\nISSUE-1  high  one\n" +
+				"  Setting:      s1 (gitlab-ci)\n  Description:  d1\n  Remediation:  r1\n  Docs:         u1\n"},
 		},
 		{name: "write error", control: testControl(), failing: true, want: want{error: assert.Error}},
 	}
@@ -298,7 +314,11 @@ ISSUE-2  low  two
 
 func TestWriteList(t *testing.T) {
 	t.Parallel()
-	controls := []control.Control{{Name: "a", Description: "control a"}, {Name: "bcd", Description: "control bcd"}}
+	controls := []control.Control{
+		{Name: "a", Description: "control a", Issues: []control.Issue{{Analyzers: []string{"gitlab-ci", "mise"}}}},
+		{Name: "bcd", Description: "control bcd", Issues: []control.Issue{{Analyzers: []string{"gitlab-ci"}}}},
+		{Name: "none", Description: "no issue"},
+	}
 	type want struct {
 		error  assert.ErrorAssertionFunc
 		output string
@@ -309,7 +329,7 @@ func TestWriteList(t *testing.T) {
 		failing  bool
 		want     want
 	}{
-		{name: "names aligned", controls: controls, want: want{error: assert.NoError, output: "a    control a\nbcd  control bcd\n"}},
+		{name: "names aligned", controls: controls, want: want{error: assert.NoError, output: "gitlab-ci:\n  gitlab.a    control a\n  gitlab.bcd  control bcd\n\nmise:\n  mise.a      control a\n"}},
 		{name: "none", controls: nil, want: want{error: assert.NoError}},
 		{name: "write error", controls: controls, failing: true, want: want{error: assert.Error}},
 	}

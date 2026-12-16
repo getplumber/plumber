@@ -5,17 +5,20 @@ stdout: |
   raise, with its severity, the setting of .plumber.yaml that turns it on, its
   description, its remediation and its documentation link.
 
-  Use --list to see all available controls.
+  A control alone covers every analyzer that has it. After the block of
+  .plumber.yaml it is in, such as github.container, it covers that block's
+  analyzer only. Use --list to see all available controls, by analyzer.
 
   Examples:
     plumber explain container
+    plumber explain gitlab.container
     plumber explain --list
 
   Usage:
     plumber explain <control> [flags]
 
   Flags:
-        --list[=true|false]   List all available controls
+        --list[=true|false]   List all available controls, by analyzer
     -h, --help[=true|false]   help for explain
 
   Global Flags:

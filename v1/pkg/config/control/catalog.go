@@ -29,7 +29,7 @@ type Control struct {
 type Issue struct {
 	Code              string   `json:"code"`
 	Setting           string   `json:"setting"`
-	Providers         []string `json:"providers"`
+	Analyzers         []string `json:"analyzers"`
 	RequiresTier      string   `json:"requiresTier,omitempty"`
 	Severity          string   `json:"severity"`
 	Title             string   `json:"title"`

@@ -1,4 +1,4 @@
-command: plumber analyze github a/b --controls container.forbidden_tags
+command: plumber analyze --provider github a/b --controls container.forbidden_tags
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: container)\n"
+stderr: "The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: container, github.container, gitlab.container, mise, mise.mise)\n"

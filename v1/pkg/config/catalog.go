@@ -14,9 +14,9 @@ const (
 	catalogVersion = 2
 	docsURL        = "https://getplumber.io/docs/cli/issues/"
 
-	providerGitHub = "github"
-	providerGitLab = "gitlab"
-	providerMise   = "mise"
+	AnalyzerGitHubActions = "github-actions"
+	AnalyzerGitLabCI      = "gitlab-ci"
+	AnalyzerMise          = "mise"
 )
 
 type Catalog struct {
@@ -27,13 +27,13 @@ type Catalog struct {
 
 func NewCatalog(cliVersion string) Catalog {
 	c := Catalog{Version: catalogVersion, CLIVersion: cliVersion}
-	c.add(providerGitHub, github.Controls()...)
-	c.add(providerGitLab, gitlab.Controls()...)
-	c.add(providerMise, mise.Control())
+	c.add(AnalyzerGitHubActions, github.Controls()...)
+	c.add(AnalyzerGitLabCI, gitlab.Controls()...)
+	c.add(AnalyzerMise, mise.Control())
 	return c
 }
 
-func (c *Catalog) add(provider string, topics ...control.Control) {
+func (c *Catalog) add(analyzer string, topics ...control.Control) {
 	for _, topic := range topics {
 		t := slices.IndexFunc(c.Controls, func(known control.Control) bool { return known.Name == topic.Name })
 		if t < 0 {
@@ -48,7 +48,7 @@ func (c *Catalog) add(provider string, topics ...control.Control) {
 				issue.DocURL = docsURL + issue.Code
 				merged.Issues = append(merged.Issues, issue)
 			}
-			merged.Issues[i].Providers = append(merged.Issues[i].Providers, provider)
+			merged.Issues[i].Analyzers = append(merged.Issues[i].Analyzers, analyzer)
 		}
 	}
 }
@@ -65,6 +65,6 @@ var issuesByCode = sync.OnceValue(func() map[string]control.Issue {
 
 func LookupIssue(code string) (control.Issue, bool) {
 	issue, ok := issuesByCode()[code]
-	issue.Providers = slices.Clone(issue.Providers)
+	issue.Analyzers = slices.Clone(issue.Analyzers)
 	return issue, ok
 }

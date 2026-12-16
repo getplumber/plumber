@@ -1,0 +1,34 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "github-actions",
+        "control": "container",
+        "severity": "medium",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "github-actions",
+        "control": "container",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 6,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `node:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  INF github-actions: offline, imported actions and reusable workflows aren't read
+  WRN found 2 findings

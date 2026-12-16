@@ -14,13 +14,14 @@ Built:
 
 | Change | v0 |
 |---|---|
-| `analyze github owner/repo` or `analyze gitlab group/project`: the subcommand names the provider, and a path is on github.com or gitlab.com. Another host, GitHub Enterprise or self-managed GitLab, takes a URL or a git remote | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
-| The target can be a git remote (`git@host:path.git`), and without one `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, with no `git` binary | A local run reads the files on disk |
-| `analyze github --static` reads the workflows of the clone in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. `analyze gitlab` has no `--static`, because the server merges `.gitlab-ci.yml` | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
+| `analyze [target]` runs every analyzer of the repository's provider and merges their findings into one report: `github-actions` and `mise` on GitHub, `gitlab-ci` and `mise` on GitLab. Each finding names its analyzer | One provider per run, which checks mise as one of its controls |
+| The target is a path, a URL or a git remote, and its host gives the provider: github.com, `*.ghe.com`, gitlab.com, or a host with `github` or `gitlab` in its name. Otherwise `--provider` or a `.plumber.yaml` with one provider's block says it | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
+| Without a target, `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, and reads that commit from the provider. A remote run reads its files through a sparse clone, so it needs the `git` binary | A local run reads the files on disk |
+| `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml` without its includes | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
-| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
-| An unknown name in `--controls` is an error that lists the provider's controls, before any request | Accepted when the other provider has the control |
+| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. `--controls container` runs it in every analyzer that has it, and `--controls github.container` in one. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
+| An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
@@ -57,7 +58,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 | `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o <file> -f` replaces `--in-place`, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
-| `analyze` | split into `analyze github` and `analyze gitlab` | The subcommand names the provider, so `--provider` and the lookup from the host go. `analyze` alone prints its help. |
+| `analyze` | keep, run analyzers | One command runs the analyzers of the provider, or of the working directory with `--offline`, and merges their findings ([ADR 0017](adr/0017-analyze-runs-analyzers.md)). |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
 | `-v`, `--verbose` (global) | replace with `--log-level` | `-v` stays unused. |
@@ -72,9 +73,10 @@ they are.
 
 | Input | Flag | Key | Users | Decision |
 |---|---|---|---|---|
-| Target | `analyze github\|gitlab [target]` | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
+| Target | `analyze [target]` | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
+| Provider | `--provider` | | | `github` or `gitlab`, when the host doesn't say it. A github.com, `*.ghe.com` or gitlab.com host wins, and a `--provider` that contradicts it is an error. `PLUMBER_ANALYZE_PROVIDER` is ignored. |
 | Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
-| Static run | `--static`, on `analyze github` only | | | Reads the workflows on disk, offline. It takes no target and no `--ref`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
+| Offline run | `--offline` | | | Reads the working directory, with no provider. It takes no target, no `--ref` and no `--provider`. The rules are in [analyze-flow.md](analyze-flow.md#analyzers). |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
 | Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
@@ -87,7 +89,6 @@ Removed, with no flag, variable or key:
 | `--no-controls` | | It makes a run evaluate nothing, which nobody needs. |
 | `--fail-warnings` | Action, component | The configuration has no warnings in v1. |
 | `--score-profile` | | v1 scores with v4 only. |
-| `--provider` (`PLUMBER_ANALYZE_PROVIDER`) | | The subcommand names the provider. |
 | `--resolve-depth` (`PLUMBER_ANALYZE_RESOLVE_DEPTH`, `resolve_depth`) | Action, component (`max` was planned for both) | A run reads every import the token can read. One it can't read is "not run". |
 | `--github-url`, `--gitlab-url`, `--project` | component, Action (`github-url`) | The host and path of the target replace them. The Action's `github-url` input becomes part of the target at the switch (#805). |
 | `--branch` | component | `--ref` replaces it, and takes a tag or a commit too. |
@@ -106,7 +107,7 @@ and exit codes.
 
 The component sets `PLUMBER_ANALYZE_CONTROLS`, `_SKIP_CONTROLS`, `_PROJECT`, `_GITLAB_URL`, `_BRANCH`, `_FAIL_WARNINGS`,
 `_MIN_POINTS`, `_MIN_SCORE`, `_CONFIG`, `_VERBOSE`, `_SCORE_POINT` and `_JUNIT`. v1 reads no `PLUMBER_*` variable, so
-it ignores all of them. At the switch the component must stop setting them and run `analyze gitlab` with the target and
+it ignores all of them. At the switch the component must stop setting them and run `analyze --provider gitlab` with the target and
 flags, `-c` for the `config_file` input included. Otherwise its configuration file, controls filter, project, branch
 and gate are dropped without an error.
 

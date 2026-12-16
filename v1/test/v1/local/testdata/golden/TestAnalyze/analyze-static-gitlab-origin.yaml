@@ -1,5 +1,0 @@
-command: plumber analyze github --static
-exit: 2
-stdout: ""
-stderr: |
-  The command is terminated due to an error: gitlab.com is a GitLab host: run plumber analyze gitlab

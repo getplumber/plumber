@@ -1,7 +1,6 @@
 package target
 
 import (
-	"cmp"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -197,7 +196,7 @@ func TestOrigin(t *testing.T) {
 				runGit(t, dir, "add", "f")
 				runGit(t, dir, "commit", "-q", "-m", "c")
 			}
-			got, sha, err := Origin(dir)
+			got, sha, err := Origin(t.Context(), dir)
 			if tt.want.err != nil {
 				require.EqualError(t, err, tt.want.err(dir))
 				assert.NotContains(t, err.Error(), secret)
@@ -212,138 +211,9 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // requireGit sets the git variables, which forbids t.Parallel
-func TestLocal(t *testing.T) {
-	requireGit(t)
-
-	type want struct {
-		target Target
-		err    func(dir string) string
-	}
-	tests := []struct {
-		name   string
-		steps  [][]string
-		subdir string
-		want   want
-	}{
-		{
-			name:  "clone with no commit",
-			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "git@github.com:o/r.git"}},
-			want:  want{target: Target{"github.com", "o/r"}},
-		},
-		{
-			name:   "subdirectory of a clone",
-			steps:  [][]string{{"init", "-q"}, {"remote", "add", "origin", "https://ghes.corp.io/o/r"}},
-			subdir: "a/b",
-			want:   want{target: Target{"ghes.corp.io", "o/r"}},
-		},
-		{
-			name: "not a clone",
-			want: want{err: func(dir string) string {
-				return "--static reads the git clone in the working directory, and " + dir + " isn't one: run it inside a clone"
-			}},
-		},
-		{
-			name:  "no origin",
-			steps: [][]string{{"init", "-q"}},
-			want: want{err: func(dir string) string {
-				return "--static reads the origin remote to check its host, and the clone at " + dir +
-					" has none: add it with git remote add origin <url>"
-			}},
-		},
-		{
-			name:  "origin that isn't a target",
-			steps: [][]string{{"init", "-q"}, {"remote", "add", "origin", "/srv/git/repo"}},
-			want: want{err: func(dir string) string {
-				return "the origin remote of " + dir + ` isn't a target: a target is owner/repo, a URL or a git remote (got "/srv/git/repo")`
-			}},
-		},
-	}
-	for _, tt := range tests { //nolint:paralleltest // t.Setenv forbids t.Parallel
-		t.Run(tt.name, func(t *testing.T) {
-			root := t.TempDir()
-			for _, step := range tt.steps {
-				runGit(t, root, step...)
-			}
-			dir := filepath.Join(root, filepath.FromSlash(tt.subdir))
-			require.NoError(t, os.MkdirAll(dir, 0o750))
-			got, gotRoot, err := Local(dir)
-			if tt.want.err != nil {
-				require.EqualError(t, err, tt.want.err(dir))
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.target, got)
-			assert.Equal(t, root, gotRoot)
-		})
-	}
-}
-
-func newClone(t *testing.T, origin string) (dir, head string) {
-	t.Helper()
-	requireGit(t)
-	dir = t.TempDir()
-	runGit(t, dir, "init", "-q")
-	runGit(t, dir, "remote", "add", "origin", origin)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o600))
-	runGit(t, dir, "add", "f")
-	runGit(t, dir, "commit", "-q", "-m", "c")
-	return dir, runGit(t, dir, "rev-parse", "HEAD")
-}
-
-func equalError(s string) assert.ErrorAssertionFunc {
-	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
-		return assert.EqualError(t, err, s, msgAndArgs...)
-	}
-}
-
-func TestResolve(t *testing.T) {
-	work := t.TempDir()
-	clone, head := newClone(t, "https://gitlab.example.com/g/s/p.git")
-	type want struct {
-		error  assert.ErrorAssertionFunc
-		target Target
-		ref    string
-	}
-	tests := []struct {
-		name string
-		dir  string
-		args []string
-		ref  string
-		want want
-	}{
-		{
-			name: "target and ref",
-			args: []string{"o/r"},
-			ref:  "main",
-			want: want{error: assert.NoError, target: Target{Host: "github.com", Path: "o/r"}, ref: "main"},
-		},
-		{
-			name: "target, no ref",
-			args: []string{"https://gitlab.com/g/p"},
-			want: want{error: assert.NoError, target: Target{Host: "gitlab.com", Path: "g/p"}},
-		},
-		{name: "bad target", args: []string{"x"}, want: want{error: equalError(`a target is owner/repo, a URL or a git remote (got "x")`)}},
-		{name: "no target outside a clone", want: want{error: equalError("no target given, and " + work + " isn't a git clone: give a target, such as owner/repo")}},
-		{
-			name: "no target in a clone",
-			dir:  clone,
-			want: want{error: assert.NoError, target: Target{Host: "gitlab.example.com", Path: "g/s/p"}, ref: head},
-		},
-		{
-			name: "no target in a clone, with a ref",
-			dir:  clone,
-			ref:  "v1.0",
-			want: want{error: assert.NoError, target: Target{Host: "gitlab.example.com", Path: "g/s/p"}, ref: "v1.0"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Chdir(cmp.Or(tt.dir, work))
-			got, ref, err := Resolve(tt.args, tt.ref, "github.com")
-			tt.want.error(t, err)
-			assert.Equal(t, tt.want.target, got)
-			assert.Equal(t, tt.want.ref, ref)
-		})
-	}
+func TestOriginWithoutGit(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", "")
+	_, _, err := Origin(t.Context(), dir)
+	require.EqualError(t, err, "no target given, and git isn't installed to read the clone at "+dir+": give a target, such as owner/repo")
 }

@@ -1,0 +1,4 @@
+command: plumber analyze --offline a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: --offline reads the files of the working directory, with no provider: drop a target\n"
