@@ -4,7 +4,7 @@
 #   The image of each job, its own or the one `extends` gives it, or the
 #   default image when it has none and inherits it, must not use a forbidden
 #   tag, and must be pinned by digest when the configuration asks for it.
-package gitlab.container.forbidden_tags
+package gitlab.ci.container.forbidden_tags
 
 import data.lib.images
 

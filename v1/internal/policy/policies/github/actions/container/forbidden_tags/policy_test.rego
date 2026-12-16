@@ -1,6 +1,6 @@
-package github.container.forbidden_tags_test
+package github.actions.container.forbidden_tags_test
 
-import data.github.container.forbidden_tags as policy
+import data.github.actions.container.forbidden_tags as policy
 
 # The inputs of testdata/inputs.yaml, which opa test loads as data next to
 # the policy.

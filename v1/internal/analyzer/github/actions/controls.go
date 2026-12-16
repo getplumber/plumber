@@ -1,4 +1,4 @@
-package github
+package actions
 
 import (
 	"github.com/getplumber/plumber/v1/internal/policy"

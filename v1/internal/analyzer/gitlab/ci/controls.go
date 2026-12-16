@@ -1,4 +1,4 @@
-package gitlab
+package ci
 
 import (
 	"github.com/getplumber/plumber/v1/internal/policy"

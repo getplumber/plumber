@@ -8,7 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/getplumber/plumber/v1/internal/provider/yamldoc"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type Workflow struct {
