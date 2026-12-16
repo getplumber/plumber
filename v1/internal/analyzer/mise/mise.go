@@ -17,6 +17,10 @@ type Analyzer struct{}
 func (Analyzer) Name() string  { return "mise" }
 func (Analyzer) Block() string { return "mise" }
 
+func (Analyzer) Paths() []string {
+	return []string{"**/mise.toml", "**/.mise.toml", "**/mise.*.toml", "**/.mise.*.toml", "**/mise.lock", "**/mise.*.lock", "**/.mise.lock"}
+}
+
 func (Analyzer) Controls(cfg *config.Config) []policy.Control {
 	m := cfg.Mise
 	return []policy.Control{

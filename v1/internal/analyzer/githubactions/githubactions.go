@@ -12,8 +12,9 @@ import (
 
 type Analyzer struct{}
 
-func (Analyzer) Name() string  { return "github-actions" }
-func (Analyzer) Block() string { return "github" }
+func (Analyzer) Name() string    { return "github-actions" }
+func (Analyzer) Block() string   { return "github" }
+func (Analyzer) Paths() []string { return []string{"/" + githubprovider.WorkflowsDir + "/*"} }
 
 func (Analyzer) Controls(cfg *config.Config) []policy.Control {
 	return githubprovider.Controls(cfg.Github)

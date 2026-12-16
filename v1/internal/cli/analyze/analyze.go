@@ -71,7 +71,8 @@ func run(cmd *cobra.Command, log zerolog.Logger, e *env.Env, opts options, args 
 	} else {
 		in.Provider, err = remoteProvider(log, opts, args)
 		if err == nil {
-			in.Files, err = in.Provider.Files(cmd.Context())
+			defer in.Provider.Close()
+			in.Files, err = in.Provider.Files(cmd.Context(), analyze.Paths())
 		}
 	}
 	if err != nil {
@@ -86,9 +87,6 @@ func run(cmd *cobra.Command, log zerolog.Logger, e *env.Env, opts options, args 
 		src = in.Provider.Name() + " " + in.Provider.String()
 	}
 	log.Info().Str("source", src).Strs("ran", res.Ran).Strs("not_applicable", res.Skipped).Msg("analyzers")
-	if t, ok := in.Files.(interface{ Fetched() []string }); ok {
-		log.Info().Strs("files", t.Fetched()).Msg("fetched through the API")
-	}
 	if opts.Output != "" {
 		err = jsonreport.WriteFile(opts.Output, res.Findings)
 	} else {

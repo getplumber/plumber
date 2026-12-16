@@ -24,6 +24,14 @@ func All() []analyzer.Analyzer {
 	}
 }
 
+func Paths() []string {
+	var out []string
+	for _, a := range All() {
+		out = append(out, a.Paths()...)
+	}
+	return out
+}
+
 type Result struct {
 	Ran      []string
 	Skipped  []string

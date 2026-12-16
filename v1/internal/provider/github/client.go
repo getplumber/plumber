@@ -15,6 +15,7 @@ import (
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
 	"github.com/rs/zerolog"
 
+	"github.com/getplumber/plumber/v1/internal/provider/clone"
 	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
 )
 
@@ -25,7 +26,7 @@ type Client struct {
 	host        string
 	owner, repo string
 	ref         string
-	commit      string
+	clone       *clone.Repo
 
 	Token     string
 	Transport http.RoundTripper

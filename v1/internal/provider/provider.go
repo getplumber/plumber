@@ -8,5 +8,6 @@ import (
 type Provider interface {
 	Name() string
 	String() string
-	Files(ctx context.Context) (fs.FS, error)
+	Files(ctx context.Context, patterns []string) (fs.FS, error)
+	Close() error
 }

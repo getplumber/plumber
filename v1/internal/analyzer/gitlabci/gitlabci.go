@@ -12,8 +12,9 @@ import (
 
 type Analyzer struct{}
 
-func (Analyzer) Name() string  { return "gitlab-ci" }
-func (Analyzer) Block() string { return "gitlab" }
+func (Analyzer) Name() string    { return "gitlab-ci" }
+func (Analyzer) Block() string   { return "gitlab" }
+func (Analyzer) Paths() []string { return []string{"/" + gitlabprovider.CIConfigPath} }
 
 func (Analyzer) Controls(cfg *config.Config) []policy.Control {
 	return gitlabprovider.Controls(cfg.Gitlab)
@@ -27,7 +28,16 @@ func (Analyzer) Applies(in analyzer.Input) bool {
 }
 
 func (Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
-	doc, err := gitlabprovider.Load(analyzer.Files{FS: in.Files})
+	var files gitlabprovider.Files = analyzer.Files{FS: in.Files}
+	if client, ok := in.Provider.(*gitlabprovider.Client); ok {
+		merged, err := client.MergedCI(ctx)
+		if err != nil {
+			return nil, err
+		}
+		in.Log.Info().Int("includes", len(merged.Includes)).Strs("from", merged.Includes).Msg("gitlab-ci: merged by the GitLab API")
+		files = mergedFile(merged.YAML)
+	}
+	doc, err := gitlabprovider.Load(files)
 	if err != nil {
 		return nil, err
 	}
@@ -39,3 +49,7 @@ func (Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Co
 	}
 	return policy.Eval(ctx, policy.Input{Document: doc, Controls: controls})
 }
+
+type mergedFile []byte
+
+func (m mergedFile) ReadFile(string) ([]byte, error) { return m, nil }

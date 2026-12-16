@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
+	"github.com/getplumber/plumber/v1/internal/provider/clone"
 	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
 )
 
@@ -22,6 +23,9 @@ type Client struct {
 	host string
 	path string
 	ref  string
+
+	commit string
+	clone  *clone.Repo
 
 	URL   string
 	Token string

@@ -13,8 +13,9 @@ import (
 
 type Analyzer struct{}
 
-func (Analyzer) Name() string  { return "github-settings" }
-func (Analyzer) Block() string { return "github" }
+func (Analyzer) Name() string    { return "github-settings" }
+func (Analyzer) Block() string   { return "github" }
+func (Analyzer) Paths() []string { return nil }
 
 func (Analyzer) Controls(cfg *config.Config) []policy.Control {
 	p := cfg.Github.Protection

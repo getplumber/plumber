@@ -4,15 +4,16 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"os"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
-	"github.com/getplumber/plumber/v1/internal/provider/tree"
+	"github.com/getplumber/plumber/v1/internal/provider/clone"
 )
 
 func (*Client) Name() string { return "gitlab" }
 
-func (c *Client) Files(ctx context.Context) (fs.FS, error) {
+func (c *Client) Files(ctx context.Context, patterns []string) (fs.FS, error) {
 	gl, err := c.gitlabClient()
 	if err != nil {
 		return nil, err
@@ -21,27 +22,40 @@ func (c *Client) Files(ctx context.Context) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	var paths []string
-	opt := &gitlab.ListTreeOptions{Ref: new(sha), Recursive: new(true), ListOptions: gitlab.ListOptions{PerPage: 100, Page: 1}}
-	for {
-		nodes, resp, err := gl.Repositories.ListTree(c.path, opt, gitlab.WithContext(ctx))
-		if err != nil {
-			return nil, fmt.Errorf("list the files of %s: %w", c, err)
-		}
-		for _, n := range nodes {
-			if n.Type == "blob" {
-				paths = append(paths, n.Path)
-			}
-		}
-		if resp.NextPage == 0 {
-			break
-		}
-		opt.Page = resp.NextPage
+	c.commit = sha
+	tok, err := c.token()
+	if err != nil {
+		return nil, err
 	}
-	c.log.Debug().Str("commit", sha).Int("files", len(paths)).Msg("listed the tree")
-	return tree.New(paths, func(name string) ([]byte, error) {
-		c.log.Debug().Str("file", name).Msg("fetch")
-		raw, _, err := gl.RepositoryFiles.GetRawFile(c.path, name, &gitlab.GetRawFileOptions{Ref: new(sha)}, gitlab.WithContext(ctx))
-		return raw, err
-	}), nil
+	c.clone, err = clone.Sparse(ctx, c.log, c.URL+"/"+c.path+".git", sha, clone.Basic("oauth2", tok), patterns)
+	if err != nil {
+		return nil, err
+	}
+	return os.DirFS(c.clone.Dir), nil
+}
+
+func (c *Client) Close() error { return c.clone.Close() }
+
+type MergedCI struct {
+	YAML     []byte
+	Includes []string
+}
+
+func (c *Client) MergedCI(ctx context.Context) (*MergedCI, error) {
+	gl, err := c.gitlabClient()
+	if err != nil {
+		return nil, err
+	}
+	res, _, err := gl.Validate.ProjectLint(c.path, &gitlab.ProjectLintOptions{ContentRef: new(c.commit)}, gitlab.WithContext(ctx))
+	if err != nil {
+		return nil, fmt.Errorf("merge the CI configuration of %s: %w", c, err)
+	}
+	if !res.Valid {
+		return nil, fmt.Errorf("the CI configuration of %s is invalid: %v", c, res.Errors)
+	}
+	m := &MergedCI{YAML: []byte(res.MergedYaml)}
+	for _, inc := range res.Includes {
+		m.Includes = append(m.Includes, inc.Type+" "+inc.Location)
+	}
+	return m, nil
 }

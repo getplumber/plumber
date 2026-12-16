@@ -2,18 +2,18 @@ package github
 
 import (
 	"context"
-	"fmt"
 	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
 
-	"github.com/getplumber/plumber/v1/internal/provider/tree"
+	"github.com/getplumber/plumber/v1/internal/provider/clone"
 )
 
 func (*Client) Name() string { return "github" }
 
-func (c *Client) Files(ctx context.Context) (fs.FS, error) {
-	rest, raw, _, err := c.apiClients()
+func (c *Client) Files(ctx context.Context, patterns []string) (fs.FS, error) {
+	rest, _, _, err := c.apiClients()
 	if err != nil {
 		return nil, err
 	}
@@ -21,32 +21,19 @@ func (c *Client) Files(ctx context.Context) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.commit = sha
-	var t struct {
-		Tree []struct {
-			Path string `json:"path"`
-			Type string `json:"type"`
-		} `json:"tree"`
-		Truncated bool `json:"truncated"`
+	tok, err := c.token()
+	if err != nil {
+		return nil, err
 	}
-	if err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/git/trees/"+sha+"?recursive=1", nil, &t); err != nil {
-		return nil, fmt.Errorf("list the files of %s: %w", c, err)
+	u := "https://" + c.host + "/" + c.owner + "/" + c.repo + ".git"
+	c.clone, err = clone.Sparse(ctx, c.log, u, sha, clone.Basic("x-access-token", tok), patterns)
+	if err != nil {
+		return nil, err
 	}
-	if t.Truncated {
-		c.log.Warn().Msg("the file tree is truncated: some files aren't listed")
-	}
-	var paths []string
-	for _, e := range t.Tree {
-		if e.Type == "blob" {
-			paths = append(paths, e.Path)
-		}
-	}
-	c.log.Debug().Str("commit", sha).Int("files", len(paths)).Msg("listed the tree")
-	return tree.New(paths, func(name string) ([]byte, error) {
-		c.log.Debug().Str("file", name).Msg("fetch")
-		return c.raw(ctx, raw, name, sha)
-	}), nil
+	return os.DirFS(c.clone.Dir), nil
 }
+
+func (c *Client) Close() error { return c.clone.Close() }
 
 func (c *Client) DefaultBranchProtected(ctx context.Context) (string, bool, error) {
 	rest, _, _, err := c.apiClients()

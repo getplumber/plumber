@@ -26,6 +26,7 @@ func (in Input) Offline() bool { return in.Provider == nil }
 type Analyzer interface {
 	Name() string
 	Block() string
+	Paths() []string
 	Controls(cfg *config.Config) []policy.Control
 	Applies(in Input) bool
 	Run(ctx context.Context, in Input, controls []policy.Control) ([]finding.Finding, error)
