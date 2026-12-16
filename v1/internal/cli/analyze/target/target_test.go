@@ -105,7 +105,7 @@ func requireGit(t *testing.T) {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 }
 
-func git(t *testing.T, dir string, args ...string) string {
+func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	out, err := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...).CombinedOutput()
 	require.NoError(t, err, string(out))
@@ -190,12 +190,12 @@ func TestOrigin(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			for _, step := range tt.steps {
-				git(t, dir, step...)
+				runGit(t, dir, step...)
 			}
 			if tt.commit {
 				require.NoError(t, os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o600))
-				git(t, dir, "add", "f")
-				git(t, dir, "commit", "-q", "-m", "c")
+				runGit(t, dir, "add", "f")
+				runGit(t, dir, "commit", "-q", "-m", "c")
 			}
 			got, sha, err := Origin(dir)
 			if tt.want.err != nil {
@@ -206,7 +206,7 @@ func TestOrigin(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.target, got)
 			if tt.want.commit {
-				assert.Equal(t, git(t, dir, "rev-parse", "HEAD"), sha)
+				assert.Equal(t, runGit(t, dir, "rev-parse", "HEAD"), sha)
 			}
 		})
 	}
@@ -216,12 +216,12 @@ func newClone(t *testing.T, origin string) (dir, head string) {
 	t.Helper()
 	requireGit(t)
 	dir = t.TempDir()
-	git(t, dir, "init", "-q")
-	git(t, dir, "remote", "add", "origin", origin)
+	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "remote", "add", "origin", origin)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o600))
-	git(t, dir, "add", "f")
-	git(t, dir, "commit", "-q", "-m", "c")
-	return dir, git(t, dir, "rev-parse", "HEAD")
+	runGit(t, dir, "add", "f")
+	runGit(t, dir, "commit", "-q", "-m", "c")
+	return dir, runGit(t, dir, "rev-parse", "HEAD")
 }
 
 func equalError(s string) assert.ErrorAssertionFunc {

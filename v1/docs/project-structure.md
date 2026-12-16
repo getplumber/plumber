@@ -32,7 +32,7 @@ v1/
     log/                     the zerolog logger
     preflight/               checks the token and rights the chosen options need (8)
     env/                     finds and loads .plumber.yaml with Viper, and binds flags
-    gitrepo/                 reads a local clone's files without the git binary
+    git/                     reads a local clone's files without the git binary
     jsonkey/                 JSON key names of the Go types
     provider/github/ gitlab/ fetch, parse, resolve and read settings; model/ holds the typed document
     policy/                  runs a list of controls in one OPA evaluation
@@ -55,7 +55,7 @@ Rules for the code:
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
 - Only `internal/env` reads `.plumber.yaml`, and `pkg/config` touches no file
-  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `internal/gitrepo` reads the clone's files with the
+  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). `internal/git` reads the clone's files with the
   standard library, and nothing runs the `git` binary.
 - Every command and flag has a description, and a test fails when one hasn't.
 - No package-level state: no flag variables, and no `init` that registers anything.

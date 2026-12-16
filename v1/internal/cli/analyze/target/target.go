@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/getplumber/plumber/v1/internal/gitrepo"
+	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 type Target struct {
@@ -88,15 +88,15 @@ func startsWithPort(s string) bool {
 }
 
 func Origin(dir string) (Target, string, error) {
-	repo, err := gitrepo.Open(dir)
-	if errors.Is(err, gitrepo.ErrNotClone) {
+	repo, err := git.Open(dir)
+	if errors.Is(err, git.ErrNotClone) {
 		return Target{}, "", fmt.Errorf("no target given, and %s isn't a git clone: give a target, such as owner/repo", dir)
 	}
 	if err != nil {
 		return Target{}, "", err
 	}
 	url, err := repo.Origin()
-	if errors.Is(err, gitrepo.ErrNoOrigin) {
+	if errors.Is(err, git.ErrNoOrigin) {
 		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no origin remote: give a target", dir)
 	}
 	if err != nil {
@@ -107,7 +107,7 @@ func Origin(dir string) (Target, string, error) {
 		return Target{}, "", fmt.Errorf("the origin remote of %s isn't a target: %w", dir, err)
 	}
 	sha, err := repo.Head()
-	if errors.Is(err, gitrepo.ErrNoCommit) {
+	if errors.Is(err, git.ErrNoCommit) {
 		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no commit: give a target", dir)
 	}
 	if err != nil {

@@ -78,7 +78,7 @@ A target is read in this order:
 A query, a fragment, the user and the password are dropped, so an error never shows a token. A browser URL with a
 path after the project is refused.
 
-Without a target, `internal/gitrepo` finds the clone from the working directory or one of its parents, linked worktrees
+Without a target, `internal/git` finds the clone from the working directory or one of its parents, linked worktrees
 included, and reads its files with the standard library. It ignores `extensions`, so partial and sparse clones open. The
 host is the one of `origin`. Nothing runs the `git` binary.
 
