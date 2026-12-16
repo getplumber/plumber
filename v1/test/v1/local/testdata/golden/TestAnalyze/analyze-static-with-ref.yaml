@@ -1,5 +1,0 @@
-command: plumber analyze github --static --ref main
-exit: 2
-stdout: ""
-stderr: |
-  The command is terminated due to an error: --static reads the files on disk: drop --ref

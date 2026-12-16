@@ -1,4 +1,4 @@
-command: plumber analyze github a/b -c legacy.plumber.yaml
+command: plumber analyze --provider github a/b -c legacy.plumber.yaml
 exit: 2
 stdout: ""
 stderr: "The command is terminated due to an error: read legacy.plumber.yaml: this is a v0 configuration: run \"plumber config migrate\" to rewrite it\n"

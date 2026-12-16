@@ -1,0 +1,147 @@
+package git
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAuthEnv(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		auth Auth
+		want []string
+	}{
+		{name: "no token"},
+		{
+			name: "token",
+			auth: Auth{User: "x-access-token", Token: "t0k"},
+			want: []string{
+				"GIT_CONFIG_COUNT=1",
+				"GIT_CONFIG_KEY_0=http.extraHeader",
+				"GIT_CONFIG_VALUE_0=Authorization: Basic eC1hY2Nlc3MtdG9rZW46dDBr",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.auth.env())
+		})
+	}
+}
+
+func TestConfigVariable(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{name: "GIT_CONFIG_COUNT", want: true},
+		{name: "GIT_CONFIG_KEY_0", want: true},
+		{name: "GIT_CONFIG_VALUE_3", want: true},
+		{name: "GIT_CONFIG_PARAMETERS", want: true},
+		{name: "GIT_CONFIG_GLOBAL"},
+		{name: "HOME"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, configVariable(tt.name))
+		})
+	}
+}
+
+func remote(t *testing.T) (url, sha string) {
+	t.Helper()
+	dir := realDir(t)
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
+	gitIn(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+	sha = commit(t, dir, map[string]string{
+		".github/workflows/ci.yml": "on: push\n",
+		".gitlab-ci.yml":           "job: {}\n",
+		"src/main.go":              "package main\n",
+		"mise.toml":                "[tools]\n",
+	})
+	commit(t, dir, map[string]string{"later.txt": "x"})
+	return "file://" + dir, sha
+}
+
+func files(t *testing.T, dir string) []string {
+	t.Helper()
+	var got []string
+	err := fs.WalkDir(os.DirFS(dir), ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && path == ".git" {
+			return fs.SkipDir
+		}
+		if !d.IsDir() {
+			got = append(got, path)
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	slices.Sort(got)
+	return got
+}
+
+func TestSparseClone(t *testing.T) {
+	sandbox(t)
+	url, sha := remote(t)
+	tests := []struct {
+		name  string
+		paths []string
+		want  []string
+	}{
+		{
+			name:  "workflows and mise",
+			paths: []string{"/.github/workflows/*.yml", "/mise.toml"},
+			want:  []string{".github/workflows/ci.yml", "mise.toml"},
+		},
+		{
+			name:  "GitLab CI",
+			paths: []string{"/.gitlab-ci.yml"},
+			want:  []string{".gitlab-ci.yml"},
+		},
+		{name: "nothing matches", paths: []string{"/missing"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("GIT_CONFIG_COUNT", "1")
+			t.Setenv("GIT_CONFIG_KEY_0", "core.sparseCheckout")
+			t.Setenv("GIT_CONFIG_VALUE_0", "false")
+			c, err := SparseClone(t.Context(), url, sha, Auth{User: "u", Token: "t"}, tt.paths)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, c.Close()) })
+			assert.Equal(t, tt.want, files(t, c.Dir()))
+			assert.Equal(t, sha, gitIn(t, c.Dir(), "rev-parse", "HEAD"))
+		})
+	}
+}
+
+func TestSparseCloneFails(t *testing.T) {
+	sandbox(t)
+	url, _ := remote(t)
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	_, err := SparseClone(t.Context(), url, "0123456789abcdef0123456789abcdef01234567", Auth{}, []string{"/x"})
+	require.ErrorContains(t, err, "at 0123456789abcdef0123456789abcdef01234567: git fetch: exit status 128")
+	left, err := os.ReadDir(tmp)
+	require.NoError(t, err)
+	assert.Empty(t, left)
+}
+
+func TestSparseCloneWithoutTempDir(t *testing.T) {
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	_, err := SparseClone(t.Context(), "file:///nowhere", "abc", Auth{}, nil)
+	require.ErrorContains(t, err, "clone file:///nowhere:")
+}

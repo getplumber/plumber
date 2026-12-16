@@ -1,24 +1,62 @@
 command: plumber analyze --help
 exit: 0
 stdout: |
-  Analyze checks the CI/CD configuration of a repository. Name its provider:
-  plumber analyze github for a GitHub repository, plumber analyze gitlab for a
-  GitLab project.
+  Analyze runs the analyzers that apply to a repository and writes their
+  findings as one JSON report. The analyzers are github-actions (the workflows),
+  gitlab-ci (.gitlab-ci.yml) and mise (its config files).
+
+  A remote run reads a GitHub repository or a GitLab project at a ref, through
+  the provider's API and a partial clone of the files the analyzers read. The
+  target is owner/repo or group/subgroup/project, a URL or a git remote:
+    owner/repo
+    https://github.example.com/owner/repo
+    git@gitlab.example.com:group/project.git
+  Without a target, analyze reads the origin remote of the git clone in the
+  working directory, at its HEAD commit. The ref is a branch, a tag or a commit
+  SHA. It defaults to the default branch, or to HEAD when there is no target.
+
+  The provider is GitHub or GitLab. It comes from --provider, or else from the
+  host: github.com, *.ghe.com and gitlab.com, then a host with github or gitlab
+  in its name. Else it comes from the configuration file when it has only a
+  github or only a gitlab block. A path such as owner/repo is on github.com or
+  gitlab.com.
+
+  With --offline, analyze reads the files of the working directory, or of the
+  root of the git clone it is in, uncommitted edits included. Each analyzer whose
+  files are there runs. It needs no token and sends no request, so imports and
+  settings aren't read. --offline takes no target, no --ref and no --provider.
+
+  --controls and --skip-controls take a control alone, such as container, for
+  every analyzer that has it, or after the block of .plumber.yaml it is in, such
+  as github.container.
+
+  The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
+  on GitLab.
+
+  Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
+  input is wrong or the analysis fails.
+
+  Examples:
+    plumber analyze owner/repo --provider github
+    plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
+    plumber analyze --skip-controls github.container
+    plumber analyze --offline
 
   Usage:
-    plumber analyze [flags]
-    plumber analyze [command]
-
-  Available Commands:
-    github      Analyze the GitHub Actions workflows of a GitHub repository
-    gitlab      Analyze the .gitlab-ci.yml of a GitLab project
+    plumber analyze [target] [flags]
 
   Flags:
-    -h, --help[=true|false]   help for analyze
+        --provider string         Provider of the target: github or gitlab (default: from the host)
+        --ref string              Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
+        --offline[=true|false]    Read the files of the working directory: no provider, no token, no imports or settings
+    -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
+        --controls strings        Run only the listed controls (comma-separated): container, or github.container
+        --skip-controls strings   Run every control but the listed ones (comma-separated)
+        --min-score score         Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
+    -o, --output string           Write the JSON report to this file instead of stdout
+    -h, --help[=true|false]       help for analyze
 
   Global Flags:
         --log-level string        Log level: debug, info, warn or error (default "info")
         --no-color[=true|false]   Print without colors (default: colors only on a terminal)
-
-  Use "plumber analyze [command] --help" for more information about a command.
 stderr: ""

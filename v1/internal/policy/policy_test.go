@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"encoding/json"
 	"io/fs"
 	"maps"
 	"path"
@@ -35,15 +34,6 @@ func errorHasPrefix(prefix string) assert.ErrorAssertionFunc {
 	}
 }
 
-type doc struct {
-	provider string
-	fields   any
-}
-
-func (d doc) Provider() string { return d.provider }
-
-func (d doc) MarshalJSON() ([]byte, error) { return json.Marshal(d.fields) }
-
 type fields map[string]any
 
 func (fields) IsEnabled() bool { return true }
@@ -66,12 +56,12 @@ func TestEval(t *testing.T) {
 		{
 			name: "github forbidden tag",
 			input: Input{
-				Document: doc{provider: "github", fields: map[string]any{
+				Analyzer: "github-actions", Document: map[string]any{
 					"workflows": []any{map[string]any{
 						"path": ".github/workflows/ci.yml",
 						"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
 					}},
-				}},
+				},
 				Controls: controls,
 			},
 			want: want{
@@ -93,7 +83,7 @@ func TestEval(t *testing.T) {
 		{
 			name: "gitlab",
 			input: Input{
-				Document: doc{provider: "gitlab", fields: map[string]any{
+				Analyzer: "gitlab-ci", Document: map[string]any{
 					"ci": map[string]any{
 						"path": ".gitlab-ci.yml",
 						"jobs": []any{map[string]any{
@@ -101,7 +91,7 @@ func TestEval(t *testing.T) {
 							"image": map[string]any{"ref": "node:22", "line": 3},
 						}},
 					},
-				}},
+				},
 				Controls: controls,
 			},
 			want: want{
@@ -116,18 +106,18 @@ func TestEval(t *testing.T) {
 		{
 			name: "empty document",
 			input: Input{
-				Document: doc{provider: "github", fields: map[string]any{"workflows": []any{}}},
+				Analyzer: "github-actions", Document: map[string]any{"workflows": []any{}},
 				Controls: controls,
 			},
 			want: want{findings: []finding.Finding{}, error: assert.NoError},
 		},
 		{
-			name: "github document, gitlab provider",
+			name: "github document, gitlab-ci analyzer",
 			input: Input{
-				Document: doc{provider: "gitlab", fields: map[string]any{"workflows": []any{map[string]any{
+				Analyzer: "gitlab-ci", Document: map[string]any{"workflows": []any{map[string]any{
 					"path": ".github/workflows/ci.yml",
 					"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
-				}}}},
+				}}},
 				Controls: controls,
 			},
 			want: want{findings: []finding.Finding{}, error: assert.NoError},
@@ -139,17 +129,17 @@ func TestEval(t *testing.T) {
 		},
 		{
 			name:  "nil controls",
-			input: Input{Document: doc{provider: "github", fields: map[string]any{}}},
+			input: Input{Analyzer: "github-actions", Document: map[string]any{}},
 			want:  want{error: errorContains("no control to run")},
 		},
 		{
 			name:  "empty controls",
-			input: Input{Document: doc{provider: "github", fields: map[string]any{}}, Controls: []Control{}},
+			input: Input{Analyzer: "github-actions", Document: map[string]any{}, Controls: []Control{}},
 			want:  want{error: errorContains("no control to run")},
 		},
 		{
 			name:  "document not encodable",
-			input: Input{Document: doc{provider: "github", fields: func() {}}, Controls: controls},
+			input: Input{Analyzer: "github-actions", Document: func() {}, Controls: controls},
 			want:  want{error: errorContains("evaluate data.plumber.deny")},
 		},
 	}
@@ -299,8 +289,9 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 	codes := map[string][]string{}
 	for _, topic := range config.NewCatalog("").Controls {
 		for _, issue := range topic.Issues {
-			for _, provider := range issue.Providers {
-				name := path.Join("policies", provider, topic.Name, issue.Setting, "policy.rego")
+			for _, analyzer := range issue.Analyzers {
+				dir := strings.ReplaceAll(analyzer, "-", "/")
+				name := path.Join("policies", dir, topic.Name, issue.Setting, "policy.rego")
 				codes[name] = append(codes[name], issue.Code)
 			}
 		}

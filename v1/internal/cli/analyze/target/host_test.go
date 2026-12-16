@@ -6,48 +6,38 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestCheckHost(t *testing.T) {
+func TestProviderOf(t *testing.T) {
 	t.Parallel()
-
-	type want struct {
-		error assert.ErrorAssertionFunc
-	}
 	tests := []struct {
-		name     string
-		provider string
-		host     string
-		want     want
+		name  string
+		host  string
+		want  string
+		exact bool
 	}{
-		{name: "github.com on GitHub", provider: "github", host: "github.com", want: want{error: assert.NoError}},
-		{name: "ghe.com on GitHub", provider: "github", host: "acme.ghe.com", want: want{error: assert.NoError}},
-		{name: "another host on GitHub", provider: "github", host: "code.corp.io", want: want{error: assert.NoError}},
-		{name: "gitlab.com on GitLab", provider: "gitlab", host: "gitlab.com", want: want{error: assert.NoError}},
-		{name: "another host on GitLab", provider: "gitlab", host: "gitlab.corp.io", want: want{error: assert.NoError}},
-		{
-			name:     "github.com on GitLab",
-			provider: "gitlab",
-			host:     "github.com",
-			want:     want{error: equalError("github.com is a GitHub host: run plumber analyze github")},
-		},
-		{
-			name:     "ghe.com on GitLab",
-			provider: "gitlab",
-			host:     "acme.ghe.com",
-			want:     want{error: equalError("acme.ghe.com is a GitHub host: run plumber analyze github")},
-		},
-		{
-			name:     "gitlab.com on GitHub",
-			provider: "github",
-			host:     "gitlab.com",
-			want:     want{error: equalError("gitlab.com is a GitLab host: run plumber analyze gitlab")},
-		},
+		{name: "github.com", host: "github.com", want: "github", exact: true},
+		{name: "ghe.com", host: "acme.ghe.com", want: "github", exact: true},
+		{name: "gitlab.com", host: "gitlab.com", want: "gitlab", exact: true},
+		{name: "case", host: "GitLab.com", want: "gitlab", exact: true},
+		{name: "word github", host: "github.corp.io", want: "github"},
+		{name: "word gitlab", host: "gitlab.corp.io", want: "gitlab"},
+		{name: "both words", host: "github-to-gitlab.corp.io"},
+		{name: "no word", host: "code.corp.io"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			tt.want.error(t, CheckHost(tt.provider, tt.host))
+			got, exact := ProviderOf(tt.host)
+			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.exact, exact)
 		})
 	}
+}
+
+func TestTitle(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "GitHub", Title("github"))
+	assert.Equal(t, "GitLab", Title("gitlab"))
+	assert.Equal(t, "other", Title("other"))
 }
 
 func TestKnownProviderOwnsHost(t *testing.T) {

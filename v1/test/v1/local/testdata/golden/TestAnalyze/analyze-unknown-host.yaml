@@ -1,0 +1,4 @@
+command: plumber analyze https://code.example.com/a/b
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: can't tell whether code.example.com is GitHub or GitLab: give --provider github or --provider gitlab\n"

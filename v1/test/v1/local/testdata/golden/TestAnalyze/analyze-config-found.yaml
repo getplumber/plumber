@@ -1,4 +1,4 @@
-command: plumber analyze github a/b
+command: plumber analyze --provider github a/b
 exit: 2
 stdout: ""
 stderr: "The command is terminated due to an error: read <WORK>/.plumber.yaml: this is a v0 configuration: run \"plumber config migrate\" to rewrite it\n"

@@ -1,5 +1,4 @@
-command: plumber analyze gitlab https://github.com/a/b
+command: plumber analyze --provider gitlab https://github.com/a/b
 exit: 2
 stdout: ""
-stderr: |
-  The command is terminated due to an error: github.com is a GitHub host: run plumber analyze github
+stderr: "The command is terminated due to an error: github.com is a GitHub host: drop --provider gitlab\n"

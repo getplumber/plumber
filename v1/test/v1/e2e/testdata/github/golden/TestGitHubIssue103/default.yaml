@@ -1,9 +1,10 @@
-command: plumber analyze github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json
 exit: 1
 report: |
   {
     "findings": [
       {
+        "analyzer": "github-actions",
         "code": "ISSUE-103",
         "control": "container",
         "file": ".github/workflows/ci.yml",
