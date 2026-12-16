@@ -1,21 +1,23 @@
-package analyze
+package target
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/gitrepo"
 )
 
-type target struct {
-	host, path string
+type Target struct {
+	Host, Path string
 }
 
 var defaultPorts = map[string]string{"https": "443", "http": "80"}
 
-func parseTarget(s, defaultHost string) (target, error) {
+func Parse(s, defaultHost string) (Target, error) {
 	s, _, _ = strings.Cut(s, "#")
 	s, _, _ = strings.Cut(s, "?")
 	if scheme, rest, ok := strings.Cut(s, "://"); ok {
@@ -23,7 +25,7 @@ func parseTarget(s, defaultHost string) (target, error) {
 		shown := scheme + "://" + rest
 		scheme = strings.ToLower(scheme)
 		if scheme != "https" && scheme != "http" && scheme != "ssh" {
-			return target{}, fmt.Errorf("a target's scheme is https://, http:// or ssh:// (got %q)", shown)
+			return Target{}, fmt.Errorf("a target's scheme is https://, http:// or ssh:// (got %q)", shown)
 		}
 		authority, path, _ := strings.Cut(rest, "/")
 		if host, port, ok := strings.Cut(authority, ":"); ok && (scheme == "ssh" || port == defaultPorts[scheme]) {
@@ -36,21 +38,21 @@ func parseTarget(s, defaultHost string) (target, error) {
 		return splitTarget(host+"/"+path, s, true)
 	}
 	if defaultHost == "" {
-		return target{}, errShape(s)
+		return Target{}, errShape(s)
 	}
 	return pathTarget(s, defaultHost, user)
 }
 
-func pathTarget(s, host string, user bool) (target, error) {
+func pathTarget(s, host string, user bool) (Target, error) {
 	path := strings.TrimSuffix(strings.TrimSuffix(s, "/"), ".git")
 	first, _, _ := strings.Cut(path, "/")
 	if user || namesHost(first) {
-		return target{}, fmt.Errorf("a target names its host with a URL: write %q", "https://"+s)
+		return Target{}, fmt.Errorf("a target names its host with a URL: write %q", "https://"+s)
 	}
 	if segments := strings.Split(path, "/"); len(segments) < 2 || slices.Contains(segments, "") {
-		return target{}, errShape(s)
+		return Target{}, errShape(s)
 	}
-	return target{host: host, path: path}, nil
+	return Target{Host: host, Path: path}, nil
 }
 
 func namesHost(segment string) bool {
@@ -59,13 +61,13 @@ func namesHost(segment string) bool {
 		strings.HasSuffix(segment, ".ghe.com") || strings.Contains(segment, ":")
 }
 
-func splitTarget(rest, shown string, needDot bool) (target, error) {
+func splitTarget(rest, shown string, needDot bool) (Target, error) {
 	rest = strings.TrimSuffix(strings.TrimSuffix(rest, "/"), ".git")
 	host, path, ok := strings.Cut(rest, "/")
 	if !ok || host == "" || needDot && !strings.Contains(host, ".") || slices.Contains(strings.Split(path, "/"), "") {
-		return target{}, errShape(shown)
+		return Target{}, errShape(shown)
 	}
-	return target{host: strings.TrimPrefix(strings.ToLower(host), "www."), path: path}, nil
+	return Target{Host: strings.TrimPrefix(strings.ToLower(host), "www."), Path: path}, nil
 }
 
 func errShape(s string) error {
@@ -85,31 +87,47 @@ func startsWithPort(s string) bool {
 	return port != "" && strings.Trim(port, "0123456789") == ""
 }
 
-func originTarget(dir string) (target, string, error) {
+func Origin(dir string) (Target, string, error) {
 	repo, err := gitrepo.Open(dir)
 	if errors.Is(err, gitrepo.ErrNotClone) {
-		return target{}, "", fmt.Errorf("no target given, and %s isn't a git clone: give a target, such as owner/repo", dir)
+		return Target{}, "", fmt.Errorf("no target given, and %s isn't a git clone: give a target, such as owner/repo", dir)
 	}
 	if err != nil {
-		return target{}, "", err
+		return Target{}, "", err
 	}
 	url, err := repo.Origin()
 	if errors.Is(err, gitrepo.ErrNoOrigin) {
-		return target{}, "", fmt.Errorf("no target given, and the clone at %s has no origin remote: give a target", dir)
+		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no origin remote: give a target", dir)
 	}
 	if err != nil {
-		return target{}, "", err
+		return Target{}, "", err
 	}
-	t, err := parseTarget(url, "")
+	t, err := Parse(url, "")
 	if err != nil {
-		return target{}, "", fmt.Errorf("the origin remote of %s isn't a target: %w", dir, err)
+		return Target{}, "", fmt.Errorf("the origin remote of %s isn't a target: %w", dir, err)
 	}
 	sha, err := repo.Head()
 	if errors.Is(err, gitrepo.ErrNoCommit) {
-		return target{}, "", fmt.Errorf("no target given, and the clone at %s has no commit: give a target", dir)
+		return Target{}, "", fmt.Errorf("no target given, and the clone at %s has no commit: give a target", dir)
 	}
 	if err != nil {
-		return target{}, "", err
+		return Target{}, "", err
 	}
 	return t, sha, nil
+}
+
+func Resolve(args []string, ref, defaultHost string) (Target, string, error) {
+	if len(args) == 1 {
+		t, err := Parse(args[0], defaultHost)
+		return t, ref, err
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return Target{}, "", fmt.Errorf("no target given, and the working directory can't be read: %w", err)
+	}
+	t, head, err := Origin(dir)
+	if err != nil {
+		return Target{}, "", err
+	}
+	return t, cmp.Or(ref, head), nil
 }
