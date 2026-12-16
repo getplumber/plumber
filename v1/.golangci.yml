@@ -10,11 +10,12 @@ version: "2"
 run:
   # The production code (cmd/, internal/) has no build tag. The black-box
   # suites have the `cli` tag, so `go test ./...` from the repository root
-  # skips them, and the e2e suites also have the `e2e` tag. Without both tags
-  # the suites aren't linted.
+  # skips them, the e2e suites also have the `e2e` tag and the reference
+  # harness the `corpus` tag. Without these tags the suites aren't linted.
   build-tags:
     - cli
     - e2e
+    - corpus
   tests: true
 
 # Report every issue. The default caps (3 identical issues, 50 per linter,
@@ -243,9 +244,9 @@ linters:
         linters:
           - gosec
         text: G(122|204|301|304|306|703)
-      # The e2e tests run one at a time on purpose: gitlab.com throttles (429)
-      # as soon as two analyses run at once.
-      - path: test/v[01]/e2e/
+      # The e2e and corpus tests run one at a time on purpose: gitlab.com
+      # throttles (429) as soon as two analyses run at once.
+      - path: test/(v[01]/e2e|corpus)/
         linters:
           - paralleltest
       # Rows spell out their CLI arguments; constants would hide what they run.

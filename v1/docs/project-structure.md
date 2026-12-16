@@ -138,31 +138,39 @@ Brew may install a newer one: CI is the reference.
 ## Reference repositories
 
 The e2e rows use small fixtures. These ten projects check that the rewrite of `analyze` changes nothing by
-accident on real CI configurations. Each is pinned by tag and commit, so a tag that moves fails its row.
+accident on real CI configurations. Each is pinned by tag and commit, so a tag that moves fails its row. The last
+column is the sparse clone of a remote run, its `.git` size and time, measured once on 2026-12-16.
 
-| Provider | Project | Tag | Commit | Why |
-|---|---|---|---|---|
-| GitHub | [nodejs/node](https://github.com/nodejs/node) | v26.13.1 | `e9c277643b0249c50f6e6de5413be8a88ea11b6a` | 46 workflows, the most of the set |
-| GitHub | [vercel/next.js](https://github.com/vercel/next.js) | v16.4.6 | `54b876b6b161b0ecda19562eb264bec637e60d6d` | 28 workflows, a JavaScript monorepo |
-| GitHub | [microsoft/vscode](https://github.com/microsoft/vscode) | 1.147.0 | `8a14f0cc1b08d531eb83255ea3764ae22aa932b5` | 19 workflows, TypeScript |
-| GitHub | [hashicorp/terraform](https://github.com/hashicorp/terraform) | v1.17.2 | `ae094fc0ee6d4f3d2a990b40ac48a6d2dbaeb53e` | 11 workflows, Go |
-| GitHub | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) | v1.37.2 | `c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32` | No workflow: a repository with nothing to analyze |
-| GitLab | [gitlab-org/gitlab](https://gitlab.com/gitlab-org/gitlab) | v19.6.0-ee | `4bcb6b6625b9d874eba1efd7bc36cdf075cdc27f` | A very large CI with local includes and rules |
-| GitLab | [gitlab-org/gitlab-runner](https://gitlab.com/gitlab-org/gitlab-runner) | v19.5.3 | `33227fd48c5b411d0b49a74e129d187728abcc3b` | Go |
-| GitLab | [inkscape/inkscape](https://gitlab.com/inkscape/inkscape) | INKSCAPE_1_4_4 | `dcaf3e7d9e6724cd18d6bd2b4f3d4f12ab691871` | C++, built for several platforms |
-| GitLab | [wireshark/wireshark](https://gitlab.com/wireshark/wireshark) | v4.6.10 | `eac916f07299d095108380200a1f3a5abb31d943` | C, the latest 4.6 |
-| GitLab | [fdroid/fdroidclient](https://gitlab.com/fdroid/fdroidclient) | 2.0.3 | `522dd82fa60ac52b31cccf9a457707477a3ce238` | Android |
+| Provider | Project | Tag | Commit | Why | Sparse clone |
+|---|---|---|---|---|---|
+| GitHub | [nodejs/node](https://github.com/nodejs/node) | v26.13.1 | `e9c277643b0249c50f6e6de5413be8a88ea11b6a` | 46 workflows, the most of the set | 9.0 MB, 1.8 s |
+| GitHub | [vercel/next.js](https://github.com/vercel/next.js) | v16.4.6 | `54b876b6b161b0ecda19562eb264bec637e60d6d` | 28 workflows, a JavaScript monorepo | 7.6 MB, 2.2 s |
+| GitHub | [microsoft/vscode](https://github.com/microsoft/vscode) | 1.147.0 | `8a14f0cc1b08d531eb83255ea3764ae22aa932b5` | 19 workflows, TypeScript | 4.4 MB, 1.9 s |
+| GitHub | [hashicorp/terraform](https://github.com/hashicorp/terraform) | v1.17.2 | `ae094fc0ee6d4f3d2a990b40ac48a6d2dbaeb53e` | 11 workflows, Go | 1.3 MB, 1.1 s |
+| GitHub | [kubernetes/kubernetes](https://github.com/kubernetes/kubernetes) | v1.37.2 | `c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32` | No workflow: a repository with nothing to analyze | 5.6 MB, 0.9 s |
+| GitLab | [gitlab-org/gitlab](https://gitlab.com/gitlab-org/gitlab) | v19.6.0-ee | `4bcb6b6625b9d874eba1efd7bc36cdf075cdc27f` | A very large CI with local includes and rules | 23 MB, 5.6 s |
+| GitLab | [gitlab-org/gitlab-runner](https://gitlab.com/gitlab-org/gitlab-runner) | v19.5.3 | `33227fd48c5b411d0b49a74e129d187728abcc3b` | Go | 0.4 MB, 2.1 s |
+| GitLab | [inkscape/inkscape](https://gitlab.com/inkscape/inkscape) | INKSCAPE_1_4_4 | `dcaf3e7d9e6724cd18d6bd2b4f3d4f12ab691871` | C++, built for several platforms | 1.1 MB, 1.5 s |
+| GitLab | [wireshark/wireshark](https://gitlab.com/wireshark/wireshark) | v4.6.10 | `eac916f07299d095108380200a1f3a5abb31d943` | C, the latest 4.6 | 1.1 MB, 2.0 s |
+| GitLab | [fdroid/fdroidclient](https://gitlab.com/fdroid/fdroidclient) | 2.0.3 | `522dd82fa60ac52b31cccf9a457707477a3ce238` | Android | 0.6 MB, 1.9 s |
 
-The harness will be `v1/test/corpus`, a package of `_test.go` files with the `corpus` build tag and its own copy of
-the shared code. Each row analyzes a project with both binaries
-and compares the normalized reports. A difference fails the row unless
-`testdata/expected/<provider>/<row>.yaml` lists it with its reason. At the switch, the last agreed reports become
-goldens.
+The GitLab rows analyze forks of these projects in
+[getplumber/examples/corpus](https://gitlab.com/getplumber/examples/corpus), which keep their tags and commits. The
+old CLI reads a project's merged CI through the `ciConfig` GraphQL query, and GitLab refuses it without the Developer
+role, so on someone else's project the old CLI exits 3 with every result empty. Refresh a fork from its project before
+moving its row to a newer tag.
+
+`v1/test/corpus` is the harness: a package of `_test.go` files with the `corpus` build tag and its own copy of the
+shared code. Each row checks its tag with `git ls-remote`, analyzes the project with both binaries, flattens each
+normalized report into JSON pointers and compares them. A difference fails the row unless
+`testdata/expected/<provider>/<row>.yaml` lists its pointer with a reason, and a listed pointer that no longer differs
+fails it too. Both sides are the old binary for now, which proves its reports are the same from one run to the next.
+The old CLI takes the tag with `--branch <tag>` and reads the tag's files through the API on both providers. The
+rewrite takes `--ref <tag>`. At the switch, the last agreed reports become goldens.
 
 It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
-a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The step that
-writes it settles how the old binary is pinned: whether `--ref <tag>` works on both providers, and whether a
-run inside a shallow clone reads the files on disk or the default branch through the API.
+a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. With the old
+binary on both sides, the GitHub rows take about 4 minutes and the GitLab rows 21, 18 of them on gitlab-org/gitlab.
 
 ## Rewrite order
 

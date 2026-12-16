@@ -1,4 +1,4 @@
-.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-rego lint lint-go lint-rego
+.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-corpus test-corpus-github test-corpus-gitlab test-rego lint lint-go lint-rego
 
 # Run from the repository root with `make -C v1 <target>`.
 
@@ -44,6 +44,22 @@ test-e2e-v1-github:
 
 test-e2e-v1-gitlab:
 	$(E2E) -timeout 30m -run '^TestGitLab' ./test/v1/e2e
+
+# Reference harness (docs/project-structure.md, "Reference repositories"):
+# test/corpus analyzes each reference project with two binaries and diffs the
+# normalized reports. It needs both tokens, the GitLab one with the Developer
+# role on getplumber/examples/corpus, and runs by hand only, never on a PR.
+# A row runs both binaries one after the other, so a provider gets 60 minutes.
+CORPUS := go test -tags cli,corpus -count=1 -p 1 -v
+
+test-corpus:
+	$(CORPUS) -timeout 120m ./test/corpus
+
+test-corpus-github:
+	$(CORPUS) -timeout 60m -run '^TestGitHubCorpus' ./test/corpus
+
+test-corpus-gitlab:
+	$(CORPUS) -timeout 60m -run '^TestGitLabCorpus' ./test/corpus
 
 # The Rego policies of internal/policy/policies (docs/project-structure.md,
 # "Policies"). test-rego and lint-rego run the opa and regal on PATH: install
