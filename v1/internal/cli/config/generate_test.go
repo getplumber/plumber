@@ -149,7 +149,7 @@ func TestYamlNode(t *testing.T) {
 	}{
 		{name: "struct in field order", value: pair{Name: "a"}, want: want{yaml: "name: a\nsize: null\ntags: []\n"}},
 		{name: "pointer to struct", value: &pair{Name: "b", Size: new(2), Tags: []int{1}}, want: want{yaml: "name: b\nsize: 2\ntags:\n    - 1\n"}},
-		{name: "marshaler", value: plumberconfig.MinScore{Overall: "B"}, want: want{yaml: "B\n"}},
+		{name: "marshaler", value: plumberconfig.MinScore(71), want: want{yaml: "71\n"}},
 		{name: "unsupported value", value: make(chan int), want: want{error: "cannot marshal"}},
 	}
 	for _, tt := range tests {

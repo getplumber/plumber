@@ -18,8 +18,8 @@ func TestMinScoreMarshalJSON(t *testing.T) {
 		score MinScore
 		want  want
 	}{
-		{name: "one letter", score: MinScore{Overall: "B"}, want: want{json: `"B"`}},
-		{name: "stages", score: MinScore{Static: "A", Settings: "C"}, want: want{json: `{"static": "A", "settings": "C"}`}},
+		{name: "points", score: 80, want: want{json: `80`}},
+		{name: "zero", score: 0, want: want{json: `0`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -42,18 +42,17 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 		json string
 		want want
 	}{
-		{name: "one letter", json: `"B"`, want: want{score: MinScore{Overall: "B"}}},
-		{name: "stages", json: `{"static": "A", "depth": "C", "settings": "B"}`, want: want{score: MinScore{Static: "A", Depth: "C", Settings: "B"}}},
-		{name: "string with stages", json: `"static=A"`, want: want{score: MinScore{Static: "A"}}},
+		{name: "number", json: `80`, want: want{score: 80}},
+		{name: "zero", json: `0`, want: want{score: 0}},
+		{name: "hundred", json: `100`, want: want{score: 100}},
+		{name: "string", json: `" 80 "`, want: want{score: 80}},
 		{name: "null", json: `null`},
-		{name: "neither", json: `3`, want: want{error: "min_score: neither a letter nor an object of stage letters: json: cannot unmarshal number into Go value of type map[string]string"}},
-		{name: "letter past E", json: `"F"`, want: want{error: `min_score: "F" is not a letter from A to E`}},
-		{name: "lowercase letter with spaces", json: `" b "`, want: want{score: MinScore{Overall: "B"}}},
-		{name: "lowercase stage letter", json: `{"depth": "c"}`, want: want{score: MinScore{Depth: "C"}}},
-		{name: "empty letter", json: `""`, want: want{error: `min_score: "" is not a letter from A to E`}},
-		{name: "unknown stage", json: `{"statc": "A"}`, want: want{error: `min_score: unknown stage "statc" (want static, depth or settings)`}},
-		{name: "stage with an unknown letter", json: `{"depth": "A", "static": "Z"}`, want: want{error: `min_score: static: "Z" is not a letter from A to E`}},
-		{name: "no stage", json: `{}`, want: want{error: "min_score: no stage given (want static, depth or settings)"}},
+		{name: "past 100", json: `101`, want: want{error: `min_score: "101" is not a number from 0 to 100`}},
+		{name: "negative", json: `-1`, want: want{error: `min_score: "-1" is not a number from 0 to 100`}},
+		{name: "decimal", json: `80.5`, want: want{error: `min_score: "80.5" is not a number from 0 to 100`}},
+		{name: "grade", json: `"b"`, want: want{error: `min_score: "b" is a grade: give points, B starts at 71`}},
+		{name: "stages", json: `{"static": 90}`, want: want{error: "min_score: want a number from 0 to 100"}},
+		{name: "boolean", json: `true`, want: want{error: "min_score: want a number from 0 to 100"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -72,9 +71,32 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 
 func TestMinScoreUnmarshalMapstructure(t *testing.T) {
 	t.Parallel()
-	var got MinScore
-	require.NoError(t, got.UnmarshalMapstructure(map[string]any{"static": "a"}))
-	assert.Equal(t, MinScore{Static: "A"}, got)
+	type want struct {
+		score MinScore
+		error string
+	}
+	tests := []struct {
+		name  string
+		value any
+		want  want
+	}{
+		{name: "number from the file", value: 90, want: want{score: 90}},
+		{name: "string from the flag", value: "70", want: want{score: 70}},
+		{name: "map", value: map[string]any{"static": 90}, want: want{error: "min_score: want a number from 0 to 100"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got MinScore
+			err := got.UnmarshalMapstructure(tt.value)
+			if tt.want.error != "" {
+				assert.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.score, got)
+		})
+	}
 }
 
 func TestParseMinScore(t *testing.T) {
@@ -88,24 +110,25 @@ func TestParseMinScore(t *testing.T) {
 		in   string
 		want want
 	}{
-		{name: "one letter", in: "B", want: want{score: MinScore{Overall: "B"}}},
-		{name: "lowercase with spaces", in: " b ", want: want{score: MinScore{Overall: "B"}}},
-		{name: "stages", in: "static=A,depth=C,settings=B", want: want{score: MinScore{Static: "A", Depth: "C", Settings: "B"}}},
-		{name: "stages with spaces", in: " static = a , depth=c ", want: want{score: MinScore{Static: "A", Depth: "C"}}},
-		{name: "letter past E", in: "Z", want: want{error: `min_score: "Z" is not a letter from A to E`}},
-		{name: "old stage name", in: "sanity=A", want: want{error: `min_score: unknown stage "sanity" (want static, depth or settings)`}},
-		{name: "stage without a letter", in: "static", want: want{error: "min_score"}},
-		{name: "pair without equal sign", in: "static=A,depth", want: want{error: `min_score: "depth" is not a stage=letter pair`}},
-		{name: "stage twice", in: "static=A,static=B", want: want{error: `stage "static"`}},
-		{name: "stage with a bad letter", in: "depth=Z", want: want{error: `min_score: depth: "Z" is not a letter from A to E`}},
-		{name: "empty", in: "", want: want{error: "min_score"}},
+		{name: "points", in: "80", want: want{score: 80}},
+		{name: "spaces", in: " 71 ", want: want{score: 71}},
+		{name: "zero", in: "0", want: want{score: 0}},
+		{name: "hundred", in: "100", want: want{score: 100}},
+		{name: "past 100", in: "101", want: want{error: `min_score: "101" is not a number from 0 to 100`}},
+		{name: "negative", in: "-1", want: want{error: `min_score: "-1" is not a number from 0 to 100`}},
+		{name: "decimal", in: "80.5", want: want{error: `min_score: "80.5" is not a number from 0 to 100`}},
+		{name: "not a number", in: "Z", want: want{error: `min_score: "Z" is not a number from 0 to 100`}},
+		{name: "grade", in: "B", want: want{error: `min_score: "B" is a grade: give points, B starts at 71`}},
+		{name: "lowercase grade", in: " e ", want: want{error: `min_score: "e" is a grade: give points, E starts at 0`}},
+		{name: "stages", in: "static=90", want: want{error: `min_score: "static=90" is not a number from 0 to 100`}},
+		{name: "empty", in: "", want: want{error: `min_score: "" is not a number from 0 to 100`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := ParseMinScore(tt.in)
 			if tt.want.error != "" {
-				assert.ErrorContains(t, err, tt.want.error)
+				assert.EqualError(t, err, tt.want.error)
 				return
 			}
 			require.NoError(t, err)

@@ -108,6 +108,9 @@ func diff(base, cfg *plumberconfig.Config) ([]change, error) {
 
 func walk(key string, base, cfg reflect.Value, changes *[]change) error {
 	if base.Kind() == reflect.Pointer {
+		if base.Type().Elem().Kind() != reflect.Struct {
+			return compare(key, base, cfg, changes)
+		}
 		return walk(key, deref(base), deref(cfg), changes)
 	}
 	if base.Kind() != reflect.Struct || base.Type().Implements(marshalerType) {

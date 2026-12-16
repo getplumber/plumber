@@ -122,8 +122,13 @@ func TestDiff(t *testing.T) {
 		},
 		{
 			name:   "pointer set on one side",
-			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = &plumberconfig.MinScore{Overall: "B"} },
-			want:   []change{{key: "analyze.min_score", from: "{}", to: `"B"`}},
+			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = new(plumberconfig.MinScore(71)) },
+			want:   []change{{key: "analyze.min_score", from: "null", to: `71`}},
+		},
+		{
+			name:   "gate of zero",
+			change: func(c *plumberconfig.Config) { c.Analyze.MinScore = new(plumberconfig.MinScore(0)) },
+			want:   []change{{key: "analyze.min_score", from: "null", to: `0`}},
 		},
 	}
 	for _, tt := range tests {
@@ -149,6 +154,7 @@ type walkSample struct {
 	Untagged string     `json:",omitempty"`
 	Skipped  string     `json:"-"`
 	Pointer  *walkInner `json:"pointer"`
+	Number   *int       `json:"number"`
 	hidden   string
 }
 
@@ -179,6 +185,8 @@ func TestWalk(t *testing.T) {
 			}},
 		},
 		{name: "pointer set on one side", base: walkSample{}, cfg: walkSample{Pointer: &walkInner{Shared: "p"}}, want: want{changes: []change{{key: "pointer.shared", from: `""`, to: `"p"`}}}},
+		{name: "number set to zero on one side", base: walkSample{}, cfg: walkSample{Number: new(0)}, want: want{changes: []change{{key: "number", from: `null`, to: `0`}}}},
+		{name: "number unset on both sides", base: walkSample{}, cfg: walkSample{}},
 		{name: "value that can't be encoded", base: walkBad{}, cfg: walkBad{Bad: make(chan int)}, want: want{error: "encode bad: "}},
 	}
 	for _, tt := range tests {

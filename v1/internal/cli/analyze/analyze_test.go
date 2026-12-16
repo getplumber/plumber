@@ -124,7 +124,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "bad --min-score names the flag",
 			args: []string{"github", "o/r", "--min-score", "Z"},
-			want: want{error: equalError(`--min-score: min_score: "Z" is not a letter from A to E`)},
+			want: want{error: equalError(`--min-score: min_score: "Z" is not a number from 0 to 100`)},
 		},
 		{
 			name: "PLUMBER_ANALYZE_MIN_SCORE is ignored",
@@ -138,8 +138,8 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: errorContains("read " + badScore + ": decode the configuration:")},
 		},
 		{
-			name: "depth gate",
-			args: []string{"github", "o/r", "--min-score", "depth=C"},
+			name: "points gate",
+			args: []string{"github", "o/r", "--min-score", "80"},
 			want: want{error: plumberFailure, logs: "GitHub needs a token"},
 		},
 		{name: "--provider is gone", args: []string{"github", "o/r", "--provider", "github"}, want: want{error: errorContains("unknown flag: --provider")}},

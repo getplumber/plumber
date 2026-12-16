@@ -14,7 +14,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-unknown-control", args: []string{"analyze", "github", "a/b", "--controls", "bogusControl"}},
 		{name: "analyze-check-as-control", args: []string{"analyze", "github", "a/b", "--controls", "container.forbidden_tags"}},
 		{name: "analyze-bad-min-score", args: []string{"analyze", "github", "a/b", "--min-score", "Z"}},
-		{name: "analyze-min-score-bad-stage", args: []string{"analyze", "github", "a/b", "--min-score", "sanity=A"}},
+		{name: "analyze-min-score-grade", args: []string{"analyze", "github", "a/b", "--min-score", "B"}},
 		{
 			name: "analyze-min-score-env-ignored",
 			args: []string{"analyze", "github", "a/b"},

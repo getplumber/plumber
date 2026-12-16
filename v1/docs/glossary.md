@@ -16,8 +16,8 @@ _Avoid_: level
 A Plumber Score counted on the findings of one stage only: Static, Depth or Settings.
 
 **Gate**:
-The lowest grade a run accepts, overall or per stage, set by `min_score`. A run below it fails.
-_Avoid_: threshold, min points
+The lowest Plumber Score, in points, that a run accepts, set by `min_score`. A run below it fails.
+_Avoid_: threshold
 
 **Finding**:
 One problem a check found, with its ISSUE code, file and line.

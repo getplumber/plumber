@@ -35,7 +35,7 @@ Planned:
 |---|---|
 | A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 10, 11 |
 | `plumber doctor` checks the setup and the rights of the token, check by check | after 10, 11 |
-| Three scores, Static, Depth and Settings, each with its gate | 10 to 12 |
+| Three scores, Static, Depth and Settings, with no gate of their own | 10 to 12 |
 | The checks of zizmor and poutine | 15 |
 
 ## Commands
@@ -74,14 +74,14 @@ they are.
 | Target | `analyze github\|gitlab [target]` | | | `owner/repo` or `group/subgroup/project` on github.com or gitlab.com, or a URL or git remote on any host. Replaces `--provider`, `--project`, `--github-url` and `--gitlab-url`. The rules are in [analyze-flow.md](analyze-flow.md#inputs-configuration-and-preflight). |
 | Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
-| Score gate | `--min-score` | `min_score` | Action, component | A letter, or one per stage: `--min-score static=A,depth=C,settings=B`. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
+| Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
 Removed, with no flag, variable or key:
 
 | Flag | Users | Why |
 |---|---|---|
 | `--sanity` | none: neither `action.yml` nor `templates/plumber.yml` has a `sanity` input today | A run reads the settings when an enabled check needs them, as v0 does, and a check it can't read for is "not run". |
-| `--min-points`, `--threshold` | Action (`--min-points`, and `--threshold` when not 100), component (`PLUMBER_ANALYZE_MIN_POINTS`, `PLUMBER_ANALYZE_THRESHOLD`) | `--min-score` gates on the score, and `--threshold` was deprecated since the gate moved there. Both integrations must stop passing these at the switch. |
+| `--min-points`, `--threshold` | Action (`--min-points`, and `--threshold` when not 100), component (`PLUMBER_ANALYZE_MIN_POINTS`, `PLUMBER_ANALYZE_THRESHOLD`) | `--min-score` takes the points that `--min-points` took, and `--threshold` was deprecated since the gate moved there. A v0 `--min-score` letter becomes its grade's floor: A 90, B 71, C 51, D 31. Both integrations must stop passing these at the switch. |
 | `--no-controls` | | It makes a run evaluate nothing, which nobody needs. |
 | `--fail-warnings` | Action, component | The configuration has no warnings in v1. |
 | `--score-profile` | | v1 scores with v4 only. |

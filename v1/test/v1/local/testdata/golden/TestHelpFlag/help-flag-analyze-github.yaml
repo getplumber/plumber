@@ -34,7 +34,7 @@ stdout: |
     -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
         --controls strings        Run only the listed controls (comma-separated)
         --skip-controls strings   Run every control but the listed ones (comma-separated)
-        --min-score string        Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B
+        --min-score string        Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
     -o, --output string           Write the JSON report to this file instead of stdout
     -h, --help[=true|false]       help for github
 

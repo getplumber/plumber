@@ -1,4 +1,0 @@
-command: plumber analyze github a/b --min-score sanity=A
-exit: 2
-stdout: ""
-stderr: "The command is terminated due to an error: --min-score: min_score: unknown stage \"sanity\" (want static, depth or settings)\n"

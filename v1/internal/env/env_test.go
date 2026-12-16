@@ -56,8 +56,8 @@ func TestLoad(t *testing.T) {
 	empty := write("empty.yaml", "")
 	broken := write("broken.yaml", "version: \"3.0\"\ngithub: [controls\n")
 	list := write("list.yaml", "- a\n")
-	static := write("static.yaml", "version: \"3.0\"\nanalyze:\n  min_score:\n    static: A\n")
-	letter := write("letter.yaml", "version: \"3.0\"\nanalyze:\n  min_score: B\n")
+	static := write("static.yaml", "version: \"3.0\"\nanalyze:\n  min_score: 90\n")
+	letter := write("letter.yaml", "version: \"3.0\"\nanalyze:\n  min_score: 71\n")
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "sub"), 0o700))
 	require.NoError(t, os.Mkdir(filepath.Join(dir, "other"), 0o700))
 	for _, name := range []string{".plumber.yml", ".plumber.json", ".plumber.env"} {
@@ -118,31 +118,31 @@ func TestLoad(t *testing.T) {
 		{name: "unknown key", opts: LoaderOptions{Config: unknown}, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
 		{name: "value of the wrong type", opts: LoaderOptions{Config: wrongType}, want: want{error: "read type.yaml: decode the configuration: "}},
 		{name: "nothing set", want: want{change: func(*config.Config) {}}},
-		{name: "file only", opts: LoaderOptions{Config: static}, want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Static: "A"} }, file: static}},
+		{name: "file only", opts: LoaderOptions{Config: static}, want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }, file: static}},
 		{
 			name: "variable ignored",
 			opts: LoaderOptions{Config: letter},
 			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "C"},
-			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(71)) }, file: letter},
 		},
 		{
 			name: "flag over the file",
 			opts: LoaderOptions{Config: static},
-			args: []string{"--min-score", "D"},
-			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "D"} }, file: static},
+			args: []string{"--min-score", "40"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(40)) }, file: static},
 		},
 		{
 			name: "empty flag",
 			opts: LoaderOptions{Config: letter},
 			args: []string{"--min-score", ""},
-			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Overall: "B"} }, file: letter},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(71)) }, file: letter},
 		},
 		{
 			name: "flag with no file",
-			args: []string{"--min-score", "static=A"},
-			want: want{change: func(c *config.Config) { c.Analyze.MinScore = &config.MinScore{Static: "A"} }},
+			args: []string{"--min-score", "90"},
+			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }},
 		},
-		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `min_score: "Z" is not a letter from A to E`}},
+		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `min_score: "Z" is not a number from 0 to 100`}},
 		{
 			name: "unlisted variable",
 			env:  map[string]string{"PLUMBER_GITHUB_CONTAINER_ENABLED": "false", "PLUMBER_GITHUB.CONTAINER.ENABLED": "false"},

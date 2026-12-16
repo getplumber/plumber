@@ -107,7 +107,7 @@ read that commit.
 Usage errors, besides a malformed target and a host of the other provider:
 
 - an unknown name in `--controls` or `--skip-controls`, a check given as a control, or both flags together;
-- a `min_score` letter outside A to E, or a stage other than `static`, `depth` and `settings`.
+- a `min_score` that isn't a whole number from 0 to 100.
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
 
@@ -195,8 +195,8 @@ Next to the overall score, a run has three more:
 A finding counts in the score of the file it is in, whatever its control: a forbidden image tag counts in Static in
 `.gitlab-ci.yml`, and in Depth in an included template. The score of a stage that wasn't read isn't computed. Score
 push, the badge, the platform and `plumberScore` keep reading the overall score. `--min-score` and the `min_score` key
-gate on the overall score (`A`) or on each stage (`static=A,depth=C,settings=A`). With no `min_score`, a run needs 100
-points, as today.
+gate on the overall score, in points from 0 to 100 (`80`). The stage scores have no gate. With no `min_score`, a run
+needs 100 points, as today.
 
 ## Behaviors kept from today's CLI
 

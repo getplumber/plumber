@@ -34,7 +34,7 @@ func execute(t *testing.T, newCmd func() *cobra.Command, args ...string) (string
 func TestValidate(t *testing.T) {
 	t.Parallel()
 	valid := writeFile(t, "version: \"3.0\"\n")
-	depthGate := writeFile(t, "version: \"3.0\"\nanalyze:\n  min_score:\n    depth: C\n")
+	gate := writeFile(t, "version: \"3.0\"\nanalyze:\n  min_score: 80\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
 	type want struct {
 		stdout string
@@ -48,7 +48,7 @@ func TestValidate(t *testing.T) {
 		{name: "valid file", args: []string{"-c", valid}, want: want{stdout: "Configuration " + valid + " is valid.\n"}},
 		{name: "long flag", args: []string{"--config", valid}, want: want{stdout: "Configuration " + valid + " is valid.\n"}},
 		{name: "invalid file", args: []string{"-c", invalid}, want: want{error: "plumber config migrate"}},
-		{name: "depth gate", args: []string{"-c", depthGate}, want: want{stdout: "Configuration " + depthGate + " is valid.\n"}},
+		{name: "score gate", args: []string{"-c", gate}, want: want{stdout: "Configuration " + gate + " is valid.\n"}},
 		{name: "missing file", args: []string{"-c", filepath.Join(t.TempDir(), "missing.yaml")}, want: want{error: "missing.yaml"}},
 		{name: "argument", args: []string{"-c", valid, "x"}, want: want{error: `unknown command "x"`}},
 	}

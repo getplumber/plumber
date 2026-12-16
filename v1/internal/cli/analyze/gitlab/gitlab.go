@@ -98,7 +98,7 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated)")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
-	fs.String("min-score", "", "Lowest score that passes: a letter from A to E, or stages such as static=A,depth=C,settings=B")
+	fs.String("min-score", "", "Lowest score that passes, from 0 to 100 (default: 100, any finding fails)")
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
 
 	c.cmd = analyzeCmd

@@ -14,7 +14,7 @@ from the file alone, without the defaults or flags.
 
 A flag wins over the file. A flag bound with `Env.BindFlag` counts only when it is set and not empty. Otherwise Viper
 would hand the default of an unset flag, `""`, to the decoder when no other source has the key. A flag replaces the
-whole key: `--min-score D` drops the stages of a `min_score:` map in the file. An earlier version read the file with
+whole key: `--min-score 60` replaces the file's `min_score`. An earlier version read the file with
 yaml.v3 and used Viper for the variables only. It needed precedence written by hand in each command and a second
 decode for the flags.
 

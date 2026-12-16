@@ -290,14 +290,14 @@ func TestBindScore(t *testing.T) {
 	}{
 		{name: "nothing given", want: want{error: assert.NoError}},
 		{
-			name: "flags",
-			args: []string{"--min-score", "static=A,depth=C"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Static: "A", Depth: "C"}},
+			name: "points",
+			args: []string{"--min-score", "80"},
+			want: want{error: assert.NoError, minScore: new(config.MinScore(80))},
 		},
 		{
-			name: "lower-case letter",
-			args: []string{"--min-score", "b"},
-			want: want{error: assert.NoError, minScore: &config.MinScore{Overall: "B"}},
+			name: "zero",
+			args: []string{"--min-score", "0"},
+			want: want{error: assert.NoError, minScore: new(config.MinScore(0))},
 		},
 		{
 			name: "an empty flag is unset",
@@ -306,8 +306,8 @@ func TestBindScore(t *testing.T) {
 		},
 		{
 			name: "bad --min-score",
-			args: []string{"--min-score", "deep=A"},
-			want: want{error: errorContains("--min-score: min_score: ")},
+			args: []string{"--min-score", "B"},
+			want: want{error: equalError(`--min-score: min_score: "B" is a grade: give points, B starts at 71`)},
 		},
 	}
 	for _, tt := range tests {

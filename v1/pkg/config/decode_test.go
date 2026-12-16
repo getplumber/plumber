@@ -44,13 +44,13 @@ func TestDecoderConfig(t *testing.T) {
 		{name: "empty file", want: want{change: func(*Config) {}}},
 		{
 			name: "analyze options",
-			yaml: "version: \"3.0\"\nanalyze:\n  min_score: A\n",
-			want: want{change: func(c *Config) { c.Analyze.MinScore = &MinScore{Overall: "A"} }},
+			yaml: "version: \"3.0\"\nanalyze:\n  min_score: 90\n",
+			want: want{change: func(c *Config) { c.Analyze.MinScore = new(MinScore(90)) }},
 		},
 		{
-			name: "score letters per stage",
-			yaml: "analyze:\n  min_score:\n    static: A\n    depth: C\n",
-			want: want{change: func(c *Config) { c.Analyze.MinScore = &MinScore{Static: "A", Depth: "C"} }},
+			name: "min score of zero",
+			yaml: "analyze:\n  min_score: 0\n",
+			want: want{change: func(c *Config) { c.Analyze.MinScore = new(MinScore(0)) }},
 		},
 		{
 			name: "check turned off, its other keys kept",
@@ -95,13 +95,14 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{name: "null keeps the default", yaml: "github:\n  container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
 		{name: "resolve depth is unknown", yaml: "analyze:\n  resolve_depth: max\n", want: want{error: "resolve_depth"}},
-		{name: "list for a min score", yaml: "analyze:\n  min_score: [A]\n", want: want{error: "min_score"}},
+		{name: "list for a min score", yaml: "analyze:\n  min_score: [90]\n", want: want{error: "min_score"}},
 		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
 		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
 		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
 		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
-		{name: "wrong type", yaml: "analyze:\n  min_score: 3\n", want: want{error: "min_score"}},
-		{name: "unknown score stage", yaml: "analyze:\n  min_score:\n    statc: A\n", want: want{error: `min_score: unknown stage "statc" (want static, depth or settings)`}},
+		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "min_score: want a number from 0 to 100"}},
+		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "min_score: want a number from 0 to 100"}},
+		{name: "grade", yaml: "analyze:\n  min_score: B\n", want: want{error: `min_score: "B" is a grade: give points, B starts at 71`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -135,9 +136,9 @@ func TestUnmarshalMapstructure(t *testing.T) {
 		value any
 		want  string
 	}{
-		{name: "passed as JSON", value: "a"},
+		{name: "passed as JSON", value: "90"},
 		{name: "not JSON", value: math.Inf(1), want: "json: unsupported value: +Inf"},
-		{name: "rejected", value: "Z", want: `min_score: "Z" is not a letter from A to E`},
+		{name: "rejected", value: "Z", want: `min_score: "Z" is not a number from 0 to 100`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -149,7 +150,7 @@ func TestUnmarshalMapstructure(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, MinScore{Overall: "A"}, got)
+			assert.Equal(t, MinScore(90), got)
 		})
 	}
 }

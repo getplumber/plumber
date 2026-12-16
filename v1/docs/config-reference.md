@@ -39,17 +39,7 @@ The analyze option that has a key: how strict the score gate is. A flag wins ove
 
 | Key | Type | Description |
 |---|---|---|
-| `min_score` | MinScore | The lowest score letter that passes, overall or per stage. The flag is --min-score. With none, a run needs 100 points. |
-
-## MinScore
-
-MinScore is a score letter, A to E, for the whole score, or one letter per stage. In the file it is a letter or an object with static, depth and settings keys. The flag takes a letter (B) or stages (static=A,depth=C,settings=B).
-
-| Key | Type | Description |
-|---|---|---|
-| `static` | string | The letter of the static stage. |
-| `depth` | string | The letter of the depth stage. |
-| `settings` | string | The letter of the settings stage. |
+| `min_score` | integer | The lowest Plumber Score that passes, a whole number from 0 to 100. A grade such as `B` is an error that gives its points. The flag is --min-score. With none, a run needs 100 points. |
 
 ## Capability
 
