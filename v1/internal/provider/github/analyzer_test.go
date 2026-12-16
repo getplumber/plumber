@@ -108,12 +108,12 @@ func TestNewStaticAnalyzer(t *testing.T) {
 	}{
 		{
 			name: "every control",
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Disk{root: "/clone"}, controls: controls(configgithub.Default())}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: controls(configgithub.Default())}},
 		},
 		{
 			name: "control skipped",
 			skip: []string{"container"},
-			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &Disk{root: "/clone"}, controls: []policy.Control{}}},
+			want: want{error: assert.NoError, analyzer: &Analyzer{log: zerolog.Nop(), source: &disk{root: "/clone"}, controls: []policy.Control{}}},
 		},
 		{
 			name: "unknown skipped control",

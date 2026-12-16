@@ -10,11 +10,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/snapshot"
 )
 
-type Disk struct {
+type disk struct {
 	root string
 }
 
-func (d *Disk) Fetch(context.Context) (*snapshot.Snapshot, error) {
+func (d *disk) Fetch(context.Context) (*snapshot.Snapshot, error) {
 	root, err := os.OpenRoot(d.root)
 	if err != nil {
 		return nil, fmt.Errorf("open the clone at %s: %w", d.root, err)

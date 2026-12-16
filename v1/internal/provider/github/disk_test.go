@@ -68,7 +68,7 @@ func TestDiskFetch(t *testing.T) {
 			if tt.setup != nil {
 				tt.setup(t, root)
 			}
-			got, err := (&Disk{root: filepath.Join(root, tt.root)}).Fetch(t.Context())
+			got, err := (&disk{root: filepath.Join(root, tt.root)}).Fetch(t.Context())
 			tt.want.error(t, err)
 			if err != nil {
 				return

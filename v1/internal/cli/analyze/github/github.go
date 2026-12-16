@@ -158,7 +158,6 @@ func (c *analyzeCommand) staticAnalyzer(cfg *config.Config, args []string) (Anal
 	if err != nil {
 		return nil, err
 	}
-	c.target = t
 	a, err := githubprovider.NewStaticAnalyzer(*c.log, cfg.Github, root, c.opts.Controls, c.opts.SkipControls)
 	if err != nil {
 		return nil, err

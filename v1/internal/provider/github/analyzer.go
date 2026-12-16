@@ -31,19 +31,19 @@ func NewAnalyzer(log zerolog.Logger, cfg *configgithub.Github, host, path, ref s
 		}
 		return nil, fmt.Errorf("a GitHub target is owner/repo (got %q on %s)", path, host)
 	}
-	selected, err := policy.Select(controls(cfg), only, skip)
-	if err != nil {
-		return nil, err
-	}
-	return &Analyzer{log: log, source: NewClient(log, host, owner, repo, ref), controls: selected}, nil
+	return newAnalyzer(log, cfg, NewClient(log, host, owner, repo, ref), only, skip)
 }
 
 func NewStaticAnalyzer(log zerolog.Logger, cfg *configgithub.Github, root string, only, skip []string) (*Analyzer, error) {
+	return newAnalyzer(log, cfg, &disk{root: root}, only, skip)
+}
+
+func newAnalyzer(log zerolog.Logger, cfg *configgithub.Github, src source, only, skip []string) (*Analyzer, error) {
 	selected, err := policy.Select(controls(cfg), only, skip)
 	if err != nil {
 		return nil, err
 	}
-	return &Analyzer{log: log, source: &Disk{root: root}, controls: selected}, nil
+	return &Analyzer{log: log, source: src, controls: selected}, nil
 }
 
 func (a *Analyzer) Run(ctx context.Context) ([]finding.Finding, error) {
