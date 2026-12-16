@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 )
@@ -27,7 +28,8 @@ func configVariable(name string) bool {
 }
 
 type Clone struct {
-	dir string
+	dir  string
+	root *os.Root
 }
 
 func SparseClone(ctx context.Context, url, commit string, auth Auth, paths []string) (*Clone, error) {
@@ -38,24 +40,31 @@ func SparseClone(ctx context.Context, url, commit string, auth Auth, paths []str
 	env := environ(configVariable, auth.env()...)
 	steps := [][]string{
 		{"init", "-q"},
-		{"remote", "add", "origin", url},
-		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", "origin", commit},
+		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", url, commit},
 		append([]string{"sparse-checkout", "set", "--no-cone", "--"}, paths...),
 		{"checkout", "-q", "FETCH_HEAD"},
 	}
 	for _, step := range steps {
-		if _, err := run(ctx, dir, env, []string{dir}, step...); err != nil {
+		if _, err = run(ctx, dir, env, []string{dir}, step...); err != nil {
 			err = fmt.Errorf("clone %s at %s: git %s: %w", url, commit, step[0], err)
 			return nil, errors.Join(err, os.RemoveAll(dir))
 		}
 	}
-	return &Clone{dir: dir}, nil
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("clone %s: %w", url, err), os.RemoveAll(dir))
+	}
+	return &Clone{dir: dir, root: root}, nil
 }
 
 func (c *Clone) Dir() string {
 	return c.dir
 }
 
+func (c *Clone) FS() fs.FS {
+	return c.root.FS()
+}
+
 func (c *Clone) Close() error {
-	return os.RemoveAll(c.dir)
+	return errors.Join(c.root.Close(), os.RemoveAll(c.dir))
 }

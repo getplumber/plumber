@@ -55,9 +55,8 @@ func pathTarget(s, host string, user bool) (Target, error) {
 }
 
 func namesHost(segment string) bool {
-	segment = strings.ToLower(segment)
-	return segment == "github.com" || segment == "gitlab.com" || strings.HasPrefix(segment, "www.") ||
-		strings.HasSuffix(segment, ".ghe.com") || strings.Contains(segment, ":")
+	_, exact := ProviderOf(segment)
+	return exact || strings.HasPrefix(strings.ToLower(segment), "www.") || strings.Contains(segment, ":")
 }
 
 func splitTarget(rest, shown string, needDot bool) (Target, error) {

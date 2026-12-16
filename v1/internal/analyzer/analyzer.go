@@ -2,7 +2,6 @@ package analyzer
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"slices"
@@ -37,6 +36,20 @@ type Analyzer interface {
 	Controls(cfg *config.Config) []policy.Control
 	Applies(in Input) bool
 	Run(ctx context.Context, in Input, controls []policy.Control) ([]finding.Finding, error)
+}
+
+type Document interface {
+	Problems() []string
+}
+
+func Evaluate(ctx context.Context, in Input, name string, doc Document, offline string, controls []policy.Control) ([]finding.Finding, error) {
+	for _, msg := range doc.Problems() {
+		in.Log.Warn().Msg(msg)
+	}
+	if in.Offline() {
+		in.Log.Info().Msgf("%s: offline, %s", name, offline)
+	}
+	return policy.Eval(ctx, policy.Input{Analyzer: name, Document: doc, Controls: controls})
 }
 
 func Exists(fsys fs.FS, names ...string) bool {
@@ -154,9 +167,6 @@ func (p *Plan) Paths() []string {
 }
 
 func (p *Plan) Run(ctx context.Context, in Input) ([]finding.Finding, error) {
-	if p.Empty() {
-		return nil, errors.New("no control to run")
-	}
 	out := []finding.Finding{}
 	for _, s := range p.steps {
 		found, err := s.analyzer.Run(ctx, in, s.controls)

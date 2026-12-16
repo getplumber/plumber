@@ -33,7 +33,6 @@ type Client struct {
 	CloneURL string
 
 	clone *git.Clone
-	root  *os.Root
 }
 
 func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
@@ -94,22 +93,14 @@ func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
 		return nil, fmt.Errorf("read %s: %w", c.path, err)
 	}
 	c.log.Debug().Str("target", c.String()).Str("commit", sha).Dur("took", time.Since(start)).Msg("cloned")
-	c.root, err = os.OpenRoot(c.clone.Dir())
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", c.path, err)
-	}
-	return c.root.FS(), nil
+	return c.clone.FS(), nil
 }
 
 func (c *Client) Close() error {
-	var errs []error
-	if c.root != nil {
-		errs = append(errs, c.root.Close())
+	if c.clone == nil {
+		return nil
 	}
-	if c.clone != nil {
-		errs = append(errs, c.clone.Close())
-	}
-	return errors.Join(errs...)
+	return c.clone.Close()
 }
 
 func (c *Client) token() (string, error) {

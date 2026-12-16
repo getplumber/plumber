@@ -146,6 +146,9 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	if err == nil {
 		c.plan, err = analyzer.NewPlan(Analyzers(), c.input, cfg, c.opts.Controls, c.opts.SkipControls)
 	}
+	if err == nil && c.plan.Empty() {
+		err = errors.New("no control to run")
+	}
 	if err != nil {
 		return errors.Join(err, c.close())
 	}

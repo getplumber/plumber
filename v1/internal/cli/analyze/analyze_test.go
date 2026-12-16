@@ -199,6 +199,12 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: assert.NoError, logs: "gitlab-ci: offline", out: "\"findings\": []"},
 		},
 		{
+			name: "offline, every control skipped",
+			cwd:  "both",
+			args: []string{"--offline", "--skip-controls", "container,mise"},
+			want: want{error: equalError("no control to run")},
+		},
+		{
 			name: "offline, a control of an analyzer with no files",
 			cwd:  "clean",
 			args: []string{"--offline", "--controls", "github.container"},

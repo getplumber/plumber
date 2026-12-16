@@ -1,6 +1,7 @@
 package analyzer
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -75,6 +76,41 @@ func TestExists(t *testing.T) {
 	assert.True(t, Exists(fsys, "a/b.yml"))
 	assert.False(t, Exists(fsys, "x", "a/c"))
 	assert.False(t, Exists(fsys))
+}
+
+type problems []string
+
+func (p problems) Problems() []string { return p }
+
+func TestEvaluate(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		logs string
+	}
+	tests := []struct {
+		name string
+		in   Input
+		doc  problems
+		want want
+	}{
+		{
+			name: "offline, with problems",
+			doc:  problems{"a.yml: x"},
+			want: want{logs: `{"level":"warn","message":"a.yml: x"}` + "\n" +
+				`{"level":"info","message":"github-actions: offline, imports aren't read"}` + "\n"},
+		},
+		{name: "remote, clean", in: Input{Provider: forge("github")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			tt.in.Log = zerolog.New(&logs)
+			_, err := Evaluate(t.Context(), tt.in, "github-actions", tt.doc, "imports aren't read", nil)
+			require.EqualError(t, err, "no control to run")
+			assert.Equal(t, tt.want.logs, logs.String())
+		})
+	}
 }
 
 func analyzers(ran *[]string) []Analyzer {
@@ -193,6 +229,7 @@ func TestEmptyPlan(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, p.Empty())
 	assert.Empty(t, p.Analyzers())
-	_, err = p.Run(t.Context(), Input{})
-	require.EqualError(t, err, "no control to run")
+	got, err := p.Run(t.Context(), Input{})
+	require.NoError(t, err)
+	assert.Empty(t, got)
 }

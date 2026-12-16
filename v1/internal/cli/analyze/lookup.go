@@ -17,8 +17,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
-var defaultHosts = map[string]string{provider.GitHub: "github.com", provider.GitLab: "gitlab.com"}
-
 type remote struct {
 	provider string
 	target   target.Target
@@ -26,7 +24,7 @@ type remote struct {
 }
 
 func lookup(ctx context.Context, args []string, ref, flag string, inFile func(string) bool) (remote, error) {
-	if flag != "" && defaultHosts[flag] == "" {
+	if flag != "" && target.DefaultHost(flag) == "" {
 		return remote{}, fmt.Errorf("--provider is github or gitlab (got %q)", flag)
 	}
 	r := remote{provider: flag, ref: ref}
@@ -54,12 +52,12 @@ func lookup(ctx context.Context, args []string, ref, flag string, inFile func(st
 		r.provider = fromFile(inFile)
 	}
 	if r.provider == "" {
-		if _, pathErr := target.Parse(args[0], defaultHosts[provider.GitHub]); pathErr != nil {
+		if _, pathErr := target.Parse(args[0], target.DefaultHost(provider.GitHub)); pathErr != nil {
 			return remote{}, pathErr
 		}
 		return remote{}, fmt.Errorf("%s names no host: give --provider github or --provider gitlab", args[0])
 	}
-	r.target, err = target.Parse(args[0], defaultHosts[r.provider])
+	r.target, err = target.Parse(args[0], target.DefaultHost(r.provider))
 	return r, err
 }
 

@@ -33,6 +33,13 @@ func TestProviderOf(t *testing.T) {
 	}
 }
 
+func TestDefaultHost(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, "github.com", DefaultHost("github"))
+	assert.Equal(t, "gitlab.com", DefaultHost("gitlab"))
+	assert.Empty(t, DefaultHost("other"))
+}
+
 func TestTitle(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "GitHub", Title("github"))

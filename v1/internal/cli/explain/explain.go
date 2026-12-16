@@ -130,11 +130,6 @@ func blocks() map[string]string {
 	return out
 }
 
-func inBlock(issue control.Issue, block string) bool {
-	b := blocks()
-	return slices.ContainsFunc(issue.Analyzers, func(a string) bool { return b[a] == block })
-}
-
 func lookup(controls []control.Control, name string) (control.Control, bool) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	block, ctl, qualified := strings.Cut(name, ".")
@@ -150,7 +145,10 @@ func lookup(controls []control.Control, name string) (control.Control, bool) {
 		return c, true
 	}
 	c.Name = name
-	c.Issues = slices.DeleteFunc(slices.Clone(c.Issues), func(issue control.Issue) bool { return !inBlock(issue, block) })
+	b := blocks()
+	c.Issues = slices.DeleteFunc(slices.Clone(c.Issues), func(issue control.Issue) bool {
+		return !slices.ContainsFunc(issue.Analyzers, func(a string) bool { return b[a] == block })
+	})
 	return c, len(c.Issues) > 0
 }
 

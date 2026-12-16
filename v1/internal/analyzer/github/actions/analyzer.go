@@ -40,11 +40,5 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	if err != nil {
 		return nil, err
 	}
-	for _, msg := range doc.Problems() {
-		in.Log.Warn().Msg(msg)
-	}
-	if in.Offline() {
-		in.Log.Info().Msgf("%s: offline, imported actions and reusable workflows aren't read", a.Name())
-	}
-	return policy.Eval(ctx, policy.Input{Analyzer: a.Name(), Document: doc, Controls: controls})
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, "imported actions and reusable workflows aren't read", controls)
 }

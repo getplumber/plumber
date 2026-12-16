@@ -1,6 +1,10 @@
 package target
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/getplumber/plumber/v1/internal/provider"
+)
 
 type knownProvider struct {
 	name, title  string
@@ -8,8 +12,8 @@ type knownProvider struct {
 }
 
 var knownProviders = []knownProvider{
-	{name: "github", title: "GitHub", host: "github.com", suffix: ".ghe.com"},
-	{name: "gitlab", title: "GitLab", host: "gitlab.com"},
+	{name: provider.GitHub, title: "GitHub", host: "github.com", suffix: ".ghe.com"},
+	{name: provider.GitLab, title: "GitLab", host: "gitlab.com"},
 }
 
 func (p knownProvider) ownsHost(host string) bool {
@@ -33,6 +37,15 @@ func ProviderOf(host string) (name string, exact bool) {
 		return named[0], false
 	}
 	return "", false
+}
+
+func DefaultHost(name string) string {
+	for _, p := range knownProviders {
+		if p.name == name {
+			return p.host
+		}
+	}
+	return ""
 }
 
 func Title(name string) string {
