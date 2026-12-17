@@ -63,10 +63,12 @@ Read what the task needs:
    PR why each v1 golden that changes, or differs from its v0 namesake, does.
 8. Run `make -C v1 lint` before you open a PR: 0 issues, with the golangci-lint version `v1.yml` pins (v2.15.0). A
    `//nolint` names one linter and says why.
-9. One issue per change, and one PR per issue. Issues live in `getplumber/monorepo`, on the board, with the Topic
-   "CLI Refactoring". Open one with `/open-issue`, which first checks that it is needed.
-10. After a merge into `release/v1`, check the issue against what merged and close it by hand: `Closes` does nothing
-    here, since `release/v1` isn't the default branch. Anything missing becomes a new issue.
+9. One issue per change. An issue gets one PR, or a stack of PRs when the issue says so: each PR is based on the one
+   below it, they squash-merge into `release/v1` from the bottom up, and the next one is retargeted after each merge.
+   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Open one with `/open-issue`,
+   which first checks that it is needed.
+10. After the last merge of an issue into `release/v1`, check the issue against what merged and close it by hand:
+    `Closes` does nothing here, since `release/v1` isn't the default branch. Anything missing becomes a new issue.
 
 A spec or an implementation plan is a working file: don't commit it. What must last goes in an ADR, in the documents
 above or in the issue.

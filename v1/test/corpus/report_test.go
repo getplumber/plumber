@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,19 +13,15 @@ import (
 
 const absent = "<absent>"
 
-func readReport(path string) (map[string]string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read the report: %w", err)
-	}
+func parseReport(data []byte) (map[string]string, error) {
 	var report map[string]any
 	if err := json.Unmarshal(data, &report); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse the report: %w", err)
 	}
 	delete(report, "plumberConfig")
 	leaves := map[string]string{}
 	if err := flatten(leaves, "", report); err != nil {
-		return nil, fmt.Errorf("flatten %s: %w", path, err)
+		return nil, fmt.Errorf("flatten the report: %w", err)
 	}
 	return leaves, nil
 }
@@ -64,13 +59,13 @@ func flatten(leaves map[string]string, path string, v any) error {
 }
 
 type difference struct {
-	path      string
+	key       string
 	reference string
 	candidate string
 }
 
-func (d difference) String() string {
-	return fmt.Sprintf("%s:\n  %s: %s\n  %s: %s", d.path, reference.name, d.reference, candidate.name, d.candidate)
+func (d difference) format(p pair) string {
+	return fmt.Sprintf("%s:\n  %s: %s\n  %s: %s", d.key, p.reference.name, d.reference, p.candidate.name, d.candidate)
 }
 
 func diffLeaves(ref, cand map[string]string) []difference {
@@ -94,7 +89,7 @@ func diffLeaves(ref, cand map[string]string) []difference {
 		if !cok {
 			c = absent
 		}
-		diffs = append(diffs, difference{path: p, reference: r, candidate: c})
+		diffs = append(diffs, difference{key: p, reference: r, candidate: c})
 	}
 	return diffs
 }
