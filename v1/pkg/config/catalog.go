@@ -14,9 +14,9 @@ const (
 	catalogVersion = 2
 	docsURL        = "https://getplumber.io/docs/cli/issues/"
 
-	AnalyzerGitHubActions = "github-actions"
-	AnalyzerGitLabCI      = "gitlab-ci"
-	AnalyzerMise          = "mise"
+	AnalyzerGitHub = "github"
+	AnalyzerGitLab = "gitlab"
+	AnalyzerMise   = "mise"
 )
 
 type Catalog struct {
@@ -27,8 +27,8 @@ type Catalog struct {
 
 func NewCatalog(cliVersion string) Catalog {
 	c := Catalog{Version: catalogVersion, CLIVersion: cliVersion}
-	c.add(AnalyzerGitHubActions, github.Controls()...)
-	c.add(AnalyzerGitLabCI, gitlab.Controls()...)
+	c.add(AnalyzerGitHub, github.Controls()...)
+	c.add(AnalyzerGitLab, gitlab.Controls()...)
 	c.add(AnalyzerMise, mise.Control())
 	return c
 }

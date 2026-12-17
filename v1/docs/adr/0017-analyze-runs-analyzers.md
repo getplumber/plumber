@@ -1,27 +1,31 @@
 # Analyze runs analyzers
 
-`plumber analyze [target]` runs a list of analyzers and merges their findings into one report and one score. An
-analyzer checks one kind of configuration: `github-actions`, `gitlab-ci` and `mise` today, and the settings of each
-provider in steps 10 and 11. The provider is the kind of forge the repository lives on, GitHub or GitLab. It reads
-the files and sends the requests. Its kind picks the analyzers that run: `github-actions` on GitHub, `gitlab-ci` on
-GitLab, `mise` on both ([ADR 0020](0020-analyzers-declare-the-plan-chooses.md)).
+`plumber analyze [target]` runs a list of analyzers and merges their findings into one report and one score. There
+is one analyzer per block of `.plumber.yaml`, with the same name: `github`, `gitlab` and `mise`. The provider is the
+kind of forge the repository lives on, GitHub or GitLab. It reads the files and sends the requests. Its kind picks
+the analyzers that run: `github` on GitHub, `gitlab` on GitLab, `mise` on both
+([ADR 0020](0020-analyzers-declare-the-plan-chooses.md)).
 
 The first version had a subcommand per provider, `analyze github` and `analyze gitlab`, each with its own document
-and policies. A repository on GitHub can also hold mise files, and later checks such as the settings ones read the
-API without reading any file. With a subcommand per provider, each new kind of check would have needed its own
-command or a copy in each subcommand, and its findings a second report. With analyzers, a new kind of check is one
-more package under `internal/analyzer`, and its findings land in the same report.
+and policies. A repository on GitHub can also hold mise files, and the settings checks read the API without reading
+any file. With a subcommand per provider, each new kind of check would have needed its own command or a copy in each
+subcommand, and its findings a second report. With analyzers, a new forge or tool is one more package under
+`internal/analyzer`, and its findings land in the same report.
+
+The second version named an analyzer after a provider and a kind of file: `github-actions`, `gitlab-ci`, and later
+`gitlab-settings` and `github-settings`. Readers had one more word to learn between the block and the control, and
+`actions` was both an analyzer and a control of the `github` block. The only thing that set the settings apart was
+that they read the API alone, and that is now said by each control: it reads the repository's files or its settings.
+Offline, the settings controls don't run, and the plan logs which ones.
 
 The names follow from this:
 
-- Packages and policies are grouped by provider, then by analyzer: `internal/analyzer/github/actions` and
-  `internal/policy/policies/github/actions/`. `mise` has no provider.
-- The blocks of `.plumber.yaml` stay `github`, `gitlab` and `mise`, so the files written for #724 still load. Each
-  analyzer reads one block, and `--controls github.container` names a control by its block. A control named alone,
+- Packages and policies are grouped by analyzer, then by control: `internal/analyzer/github` and
+  `internal/policy/policies/github/container/`.
+- `--controls github.container` names a control by its analyzer, which is its block. A control named alone,
   `container`, runs in every analyzer that has it.
 - The Rego input names the `analyzer`, and each finding carries it in the report.
-- A code in the catalog lists the analyzers that raise it. The settings codes are listed under the analyzer of
-  their block until the settings analyzers exist.
+- A code in the catalog lists the analyzers that raise it.
 
 The provider comes from the host, then `--provider`, then the configuration file, as
 [analyze-flow.md](../analyze-flow.md#inputs-configuration-and-preflight) says. `--offline` has no provider: each

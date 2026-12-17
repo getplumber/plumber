@@ -1,4 +1,4 @@
-package ci
+package gitlab
 
 import (
 	"context"
@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -28,11 +28,7 @@ type pipelineReader interface {
 }
 
 func (Analyzer) Name() string {
-	return config.AnalyzerGitLabCI
-}
-
-func (Analyzer) Block() string {
-	return "gitlab"
+	return config.AnalyzerGitLab
 }
 
 func (Analyzer) Provider() string {

@@ -4,7 +4,7 @@ report: |
   {
     "findings": [
       {
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "code": "ISSUE-101",
         "control": "container",
         "file": ".gitlab-ci.yml",

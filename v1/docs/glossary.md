@@ -58,10 +58,10 @@ repository's API. An offline run has none.
 _Avoid_: platform (for this meaning), forge, analyzer
 
 **Analyzer**:
-One kind of configuration a run checks, with its own controls: GitHub Actions, GitHub settings, GitLab CI, GitLab
-settings, mise. A run executes a list of analyzers and merges their findings into one report and one Plumber Score.
-An analyzer that needs a request sends it through the provider. A settings analyzer reads nothing but the API.
-_Avoid_: provider (for this meaning), scanner
+The checks of one block of `.plumber.yaml`, under the same name: `github`, `gitlab`, `mise`. A run executes a list of
+analyzers and merges their findings into one report and one Plumber Score. The `github` and `gitlab` analyzers run
+only on their provider; `mise` runs on both. An analyzer that needs a request sends it through the provider.
+_Avoid_: provider (for this meaning), scanner, github-actions, gitlab-ci, gitlab-settings
 
 **GitHub**:
 github.com, including GitHub Enterprise Cloud organizations on it.
@@ -128,19 +128,33 @@ To read the imports, as deep as they go: level by level on GitHub, merged by the
 
 **Resolved pipeline**:
 A GitLab pipeline as GitLab builds it from the CI file, with includes, components, `extends` and references merged.
-The lint API returns it at a commit, and the `gitlab-ci` analyzer checks it.
+The lint API returns it at a commit, and the `gitlab` analyzer checks it.
 
 **Settings**:
 What git doesn't carry and the provider's API returns: protections, rulesets, approvals, environments, variables.
 _Avoid_: sanity, project config
 
 **Not run**:
-A check or an import the run couldn't read. It doesn't change the score.
+A check or an import the run couldn't read, with its reason: offline, for a check that reads settings; a missing
+right; or a failed call.
 _Avoid_: skipped, passed
 
+**Passed**:
+A run that checked everything, with a score at or above the minimum. It exits 0.
+_Avoid_: success, clean
+
+**Failed**:
+A run that checked everything, with a score below the minimum. It exits 1.
+_Avoid_: issues found
+
 **Degraded**:
-A run with at least one check or import not run. It exits 3.
+A run with at least one check or import not run for a reason other than offline. Its score is computed from what
+ran, and it exits 3 whatever the score.
 _Avoid_: partial, warning
+
+**Fatal**:
+A run that stopped before its end: a bug, a bad flag or configuration, a host it can't reach. It exits 2.
+_Avoid_: failure, crash
 
 **Preflight**:
 The checks before any read: a token, the right to read the repository, a ref that exists, and in platform mode

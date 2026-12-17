@@ -1,4 +1,4 @@
-package ci
+package github
 
 import (
 	"encoding/json"
@@ -16,18 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/policy"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 func TestControls(t *testing.T) {
 	t.Parallel()
-	def := configgitlab.Default()
+	def := configgithub.Default()
 	type want struct {
 		controls []policy.Control
 	}
 	tests := []struct {
 		name    string
-		section *configgitlab.Gitlab
+		section *configgithub.Github
 		want    want
 	}{
 		{
@@ -36,13 +36,12 @@ func TestControls(t *testing.T) {
 			want: want{controls: []policy.Control{
 				{Name: "container", Checks: []policy.Check{
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
-					{Name: "authorized_sources", Config: def.Container.AuthorizedSources.WithDefaults()},
 				}},
 			}},
 		},
 		{
 			name:    "every control left out",
-			section: &configgitlab.Gitlab{},
+			section: &configgithub.Github{},
 			want:    want{controls: []policy.Control{{Name: "container"}}},
 		},
 	}
@@ -54,12 +53,9 @@ func TestControls(t *testing.T) {
 	}
 }
 
-func everyCheckOn() *configgitlab.Gitlab {
-	section := configgitlab.Default()
+func everyCheckOn() *configgithub.Github {
+	section := configgithub.Default()
 	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
-		if topic.Kind() != reflect.Struct {
-			continue
-		}
 		for _, field := range topic.Fields() {
 			field.FieldByName("Enabled").SetBool(true)
 		}
@@ -118,7 +114,7 @@ func TestControlsFollowEnabled(t *testing.T) {
 
 func TestControlsMatchPolicies(t *testing.T) {
 	t.Parallel()
-	root := filepath.Join("..", "..", "..", "policy", "policies", "gitlab", "ci")
+	root := filepath.Join("..", "..", "policy", "policies", "github")
 	var policies []string
 	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
 		if err == nil && path.Base(p) == "policy.rego" {

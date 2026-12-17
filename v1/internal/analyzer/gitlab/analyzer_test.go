@@ -1,4 +1,4 @@
-package ci
+package gitlab
 
 import (
 	"bytes"
@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
@@ -45,8 +45,7 @@ func withFile(file string) Analyzer {
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
 	a := New(configgitlab.Default())
-	assert.Equal(t, "gitlab-ci", a.Name())
-	assert.Equal(t, "gitlab", a.Block())
+	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
 	assert.Empty(t, a.Paths())
 	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
@@ -128,7 +127,7 @@ func TestAnalyzerRun(t *testing.T) {
 					"ISSUE-103 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 gone .gitlab-ci.yml:0 g:1",
 				},
-				logs: []string{"gitlab-ci: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
+				logs: []string{"gitlab: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
 			},
 		},
 		{
@@ -156,7 +155,7 @@ func TestAnalyzerRun(t *testing.T) {
 			}},
 			want: want{
 				findings: []string{"ISSUE-102 lint ci/a.yml:2 l:latest", "ISSUE-103 lint ci/a.yml:2 l:latest"},
-				logs: []string{"gitlab-ci: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
+				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
 			},
 		},
@@ -213,7 +212,7 @@ func TestAnalyzerRun(t *testing.T) {
 			files: fstest.MapFS{"ci/main.yml": {Data: []byte("include:\n  - project: g/lib\n    file: [a.yml, b.yml]\n" +
 				"  - remote: https://x/r.yml\n  - component: gitlab.com/c/x@1\n  - local: gone.yml\n  - local: $DIR/x.yml\n" +
 				"  - https://x/s.yml\n  - local: none/*.yml\nbuild:\n  image: b@sha256:0\n")}},
-			want: want{logs: []string{"gitlab-ci: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"}},
+			want: want{logs: []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"}},
 		},
 		{
 			name:  "offline: CI file unreadable",

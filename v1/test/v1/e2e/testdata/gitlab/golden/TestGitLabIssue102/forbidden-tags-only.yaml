@@ -4,7 +4,7 @@ report: |
   {
     "findings": [
       {
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "code": "ISSUE-102",
         "control": "container",
         "file": ".gitlab-ci.yml",
@@ -16,7 +16,7 @@ report: |
         "tag": "latest"
       },
       {
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "code": "ISSUE-103",
         "control": "container",
         "file": ".gitlab-ci.yml",

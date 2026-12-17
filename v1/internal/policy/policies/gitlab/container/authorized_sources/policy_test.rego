@@ -1,6 +1,6 @@
-package gitlab.ci.container.authorized_sources_test
+package gitlab.container.authorized_sources_test
 
-import data.gitlab.ci.container.authorized_sources as policy
+import data.gitlab.container.authorized_sources as policy
 
 # regal ignore:unresolved-reference
 inputs := policy.testdata

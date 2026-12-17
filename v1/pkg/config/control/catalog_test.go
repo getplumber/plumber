@@ -21,12 +21,12 @@ func TestControlJSON(t *testing.T) {
 		{
 			name: "every field",
 			control: Control{Name: "container", Description: "Images.", Issues: []Issue{{
-				Code: "ISSUE-1", Setting: "tags", Analyzers: []string{"gitlab-ci"}, RequiresTier: TierPremium,
+				Code: "ISSUE-1", Setting: "tags", Analyzers: []string{"gitlab"}, RequiresTier: TierPremium,
 				Severity: SeverityLow, Title: "Title", Description: "Description", Remediation: "Fix",
 				NestedRemediation: "Nested fix", DocURL: "https://example.com", Role: RoleEntry, EntryKind: EntryPRTarget,
 			}}},
 			want: want{json: `{"name": "container", "description": "Images.", "issues": [{
-				"code": "ISSUE-1", "setting": "tags", "analyzers": ["gitlab-ci"], "requiresTier": "premium",
+				"code": "ISSUE-1", "setting": "tags", "analyzers": ["gitlab"], "requiresTier": "premium",
 				"severity": "low", "title": "Title", "description": "Description", "remediation": "Fix",
 				"nestedRemediation": "Nested fix", "docUrl": "https://example.com", "role": "entry", "entryKind": "pr_target"
 			}]}`},

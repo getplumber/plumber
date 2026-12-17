@@ -22,10 +22,6 @@ func (Analyzer) Name() string {
 	return config.AnalyzerMise
 }
 
-func (Analyzer) Block() string {
-	return "mise"
-}
-
 func (Analyzer) Provider() string {
 	return ""
 }

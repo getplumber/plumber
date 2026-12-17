@@ -5,7 +5,7 @@ stdout: |
     "findings": [
       {
         "code": "ISSUE-102",
-        "analyzer": "github-actions",
+        "analyzer": "github",
         "control": "container",
         "severity": "medium",
         "file": ".github/workflows/ci.yml",
@@ -17,7 +17,7 @@ stdout: |
       },
       {
         "code": "ISSUE-103",
-        "analyzer": "github-actions",
+        "analyzer": "github",
         "control": "container",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
@@ -29,7 +29,7 @@ stdout: |
       },
       {
         "code": "ISSUE-102",
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "control": "container",
         "severity": "medium",
         "file": ".gitlab-ci.yml",
@@ -41,7 +41,7 @@ stdout: |
       },
       {
         "code": "ISSUE-103",
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "control": "container",
         "severity": "high",
         "file": ".gitlab-ci.yml",
@@ -54,5 +54,5 @@ stdout: |
     ]
   }
 stderr: |
-  INF github-actions: offline, imported actions and reusable workflows aren't read
+  INF github: offline, imported actions and reusable workflows aren't read
   WRN found 4 findings

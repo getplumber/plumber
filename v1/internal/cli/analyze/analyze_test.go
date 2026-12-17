@@ -189,19 +189,19 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, nothing to analyze",
 			cwd:  "empty",
 			args: []string{"--offline"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github-actions (.github/workflows), gitlab-ci (.gitlab-ci.yml) or mise (mise.toml, ...)")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows), gitlab (.gitlab-ci.yml) or mise (mise.toml, ...)")},
 		},
 		{
 			name: "offline, findings of every analyzer merged",
 			cwd:  "both",
 			args: []string{"--offline"},
-			want: want{error: plumberError(output.IssuesFound), logs: "found 1 finding", out: `"analyzer": "github-actions"`},
+			want: want{error: plumberError(output.IssuesFound), logs: "found 1 finding", out: `"analyzer": "github"`},
 		},
 		{
 			name: "offline, one analyzer",
 			cwd:  "both",
 			args: []string{"--offline", "--controls", "gitlab.container"},
-			want: want{error: assert.NoError, logs: "analyzers: gitlab-ci", out: "\"findings\": []"},
+			want: want{error: assert.NoError, logs: "analyzers: gitlab", out: "\"findings\": []"},
 		},
 		{
 			name: "--ci-file with a target",
@@ -224,7 +224,7 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, the CI file named isn't there",
 			cwd:  "empty",
 			args: []string{"--offline", "--ci-file", "ci/main.yml"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github-actions (.github/workflows), gitlab-ci (ci/main.yml) or mise (mise.toml, ...)")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows), gitlab (ci/main.yml) or mise (mise.toml, ...)")},
 		},
 		{
 			name: "offline, every control turned off in the configuration",
@@ -390,7 +390,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			want: want{
 				error:    assert.NoError,
-				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github-actions"`, `"line": 3`},
+				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github"`, `"line": 3`},
 				logs:     "found 1 finding",
 				exitCode: output.IssuesFound,
 			},
@@ -400,7 +400,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 		{
 			name:     "the analysis fails",
 			provider: &fakeProvider{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
-			want:     want{error: errorContains("github-actions: read .github/workflows")},
+			want:     want{error: errorContains("github: read .github/workflows")},
 		},
 		{
 			name:     "the report can't be written",

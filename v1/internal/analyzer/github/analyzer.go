@@ -1,4 +1,4 @@
-package actions
+package github
 
 import (
 	"context"
@@ -20,11 +20,7 @@ func New(settings *configgithub.Github) Analyzer {
 }
 
 func (Analyzer) Name() string {
-	return config.AnalyzerGitHubActions
-}
-
-func (Analyzer) Block() string {
-	return "github"
+	return config.AnalyzerGitHub
 }
 
 func (Analyzer) Provider() string {

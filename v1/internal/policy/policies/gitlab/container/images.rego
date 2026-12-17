@@ -4,7 +4,7 @@
 #   The images the checks of the container control read: the image of each
 #   job, its own or the one `extends` gives it, or the default image when it
 #   has none and inherits it. A trigger job runs no image.
-package gitlab.ci.container
+package gitlab.container
 
 # METADATA
 # title: Job images

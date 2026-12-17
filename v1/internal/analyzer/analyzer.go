@@ -33,7 +33,6 @@ type Flag struct {
 
 type Analyzer interface {
 	Name() string
-	Block() string
 	Provider() string
 	Markers() []string
 	Paths() []string
@@ -135,27 +134,12 @@ func NewPlan(all []Analyzer, in Input, only, skip []string) (*Plan, error) {
 	var steps []step
 	var run, off []string
 	for _, candidate := range candidates {
-		a := candidate.analyzer
-		if !applies(a, in) {
+		if !applies(candidate.analyzer, in) {
 			continue
 		}
-		s := step{analyzer: a}
-		for _, c := range candidate.controls {
-			if !selected(only, skip, a.Block(), c.Name) {
-				continue
-			}
-			for _, n := range only {
-				if matches(n, a.Block(), c.Name) {
-					run = append(run, n)
-					if len(c.Checks) == 0 {
-						off = append(off, n)
-					}
-				}
-			}
-			if len(c.Checks) > 0 {
-				s.controls = append(s.controls, c)
-			}
-		}
+		s, named, turnedOff := choose(candidate, in, only, skip)
+		run = append(run, named...)
+		off = append(off, turnedOff...)
 		if len(s.controls) > 0 {
 			steps = append(steps, s)
 		}
@@ -169,9 +153,39 @@ func NewPlan(all []Analyzer, in Input, only, skip []string) (*Plan, error) {
 	return &Plan{steps: steps}, nil
 }
 
+func choose(candidate step, in Input, only, skip []string) (s step, run, off []string) {
+	a := candidate.analyzer
+	s = step{analyzer: a}
+	var unread []string
+	for _, c := range candidate.controls {
+		if !selected(only, skip, a.Name(), c.Name) {
+			continue
+		}
+		for _, n := range only {
+			if matches(n, a.Name(), c.Name) {
+				run = append(run, n)
+				if len(c.Checks) == 0 {
+					off = append(off, n)
+				}
+			}
+		}
+		switch {
+		case len(c.Checks) == 0:
+		case c.Settings && in.Offline():
+			unread = append(unread, c.Name)
+		default:
+			s.controls = append(s.controls, c)
+		}
+	}
+	if len(unread) > 0 {
+		in.Log.Info().Msgf("%s: offline, the settings aren't read, so these controls don't run: %s", a.Name(), strings.Join(unread, ", "))
+	}
+	return s, run, off
+}
+
 func onSomewhere(steps []step, name string) bool {
 	return slices.ContainsFunc(steps, func(s step) bool {
-		return slices.ContainsFunc(s.controls, func(c policy.Control) bool { return matches(name, s.analyzer.Block(), c.Name) })
+		return slices.ContainsFunc(s.controls, func(c policy.Control) bool { return matches(name, s.analyzer.Name(), c.Name) })
 	})
 }
 
@@ -194,7 +208,7 @@ func checkNames(candidates []step, names []string) error {
 	var valid []string
 	for _, s := range candidates {
 		for _, c := range s.controls {
-			valid = append(valid, c.Name, qualified(s.analyzer.Block(), c.Name))
+			valid = append(valid, c.Name, qualified(s.analyzer.Name(), c.Name))
 		}
 	}
 	var unknown []string
@@ -225,7 +239,9 @@ func (p *Plan) Analyzers() []string {
 func (p *Plan) Paths() []string {
 	var paths []string
 	for _, s := range p.steps {
-		paths = append(paths, s.analyzer.Paths()...)
+		if slices.ContainsFunc(s.controls, func(c policy.Control) bool { return !c.Settings }) {
+			paths = append(paths, s.analyzer.Paths()...)
+		}
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths)

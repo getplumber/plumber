@@ -11,7 +11,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
@@ -122,14 +121,6 @@ func codeNumber(code string) int {
 	return n
 }
 
-func blocks() map[string]string {
-	out := map[string]string{}
-	for _, a := range registry.Build(config.Default()) {
-		out[a.Name()] = a.Block()
-	}
-	return out
-}
-
 func lookup(controls []control.Control, name string) (control.Control, bool) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	block, ctl, qualified := strings.Cut(name, ".")
@@ -145,9 +136,8 @@ func lookup(controls []control.Control, name string) (control.Control, bool) {
 		return c, true
 	}
 	c.Name = name
-	b := blocks()
 	c.Issues = slices.DeleteFunc(slices.Clone(c.Issues), func(issue control.Issue) bool {
-		return !slices.ContainsFunc(issue.Analyzers, func(a string) bool { return b[a] == block })
+		return !slices.Contains(issue.Analyzers, block)
 	})
 	return c, len(c.Issues) > 0
 }
@@ -163,12 +153,11 @@ func controlOf(controls []control.Control, arg string) (name, code string, ok bo
 }
 
 func controlNames(controls []control.Control) []string {
-	b := blocks()
 	var names []string
 	for _, c := range controls {
 		names = append(names, c.Name)
 		for _, a := range analyzers(c) {
-			names = append(names, b[a]+"."+c.Name)
+			names = append(names, a+"."+c.Name)
 		}
 	}
 	slices.Sort(names)
@@ -185,13 +174,12 @@ func analyzers(c control.Control) []string {
 }
 
 func writeList(w io.Writer, controls []control.Control) error {
-	b := blocks()
 	type row struct{ name, description string }
 	byAnalyzer := map[string][]row{}
 	width := 0
 	for _, c := range controls {
 		for _, a := range analyzers(c) {
-			name := b[a] + "." + c.Name
+			name := a + "." + c.Name
 			byAnalyzer[a] = append(byAnalyzer[a], row{name: name, description: c.Description})
 			width = max(width, len(name))
 		}
