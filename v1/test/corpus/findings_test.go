@@ -5,7 +5,6 @@ package corpus
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -54,24 +53,25 @@ func readOldFindings(data []byte) ([]finding, error) {
 	return findings, nil
 }
 
-func blobLocation(u string) (file string, line int) {
-	_, rest, ok := strings.Cut(u, "/-/blob/")
+func blobLocation(raw string) (file string, line int) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", 0
+	}
+	_, rest, ok := strings.Cut(u.Path, "/-/blob/")
 	if !ok {
 		return "", 0
 	}
-	_, path, ok := strings.Cut(rest, "/")
+	_, file, ok = strings.Cut(rest, "/")
 	if !ok {
 		return "", 0
 	}
-	if p, l, ok := strings.CutLast(path, "#L"); ok {
+	if l, ok := strings.CutPrefix(u.Fragment, "L"); ok {
 		if n, err := strconv.Atoi(l); err == nil {
-			path, line = p, n
+			line = n
 		}
 	}
-	if p, err := url.PathUnescape(path); err == nil {
-		path = p
-	}
-	return path, line
+	return file, line
 }
 
 func readV1Findings(data []byte) ([]finding, error) {
@@ -94,20 +94,13 @@ func readV1Findings(data []byte) ([]finding, error) {
 }
 
 func ciJobs(data []byte) (map[string]bool, error) {
-	var doc yaml.Node
+	var doc map[string]yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("parse the CI file: %w", err)
 	}
-	jobs := map[string]bool{}
-	if len(doc.Content) == 0 {
-		return jobs, nil
-	}
-	root := doc.Content[0]
-	if root.Kind != yaml.MappingNode {
-		return nil, errors.New("the CI file isn't a mapping")
-	}
-	for i := 0; i+1 < len(root.Content); i += 2 {
-		jobs[root.Content[i].Value] = true
+	jobs := make(map[string]bool, len(doc))
+	for name := range doc {
+		jobs[name] = true
 	}
 	return jobs, nil
 }
