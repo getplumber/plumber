@@ -37,6 +37,7 @@ type Client struct {
 	HTTP     *http.Client
 	CloneURL string
 
+	clone    *git.Clone
 	requests atomic.Int64
 	mu       sync.Mutex
 	sess     *session
@@ -57,8 +58,6 @@ type session struct {
 	mu       sync.Mutex
 	reads    map[source]func() ([]byte, error)
 	pipeline func() *model.Pipeline
-	repo     func() (*git.Clone, error)
-	clone    *git.Clone
 }
 
 func (c *Client) session(ctx context.Context) (*session, error) {
@@ -84,19 +83,6 @@ func (c *Client) session(ctx context.Context) (*session, error) {
 		return nil, err
 	}
 	s.pipeline = sync.OnceValue(func() *model.Pipeline { return s.readPipeline(ctx) })
-	cloneURL := c.cloneURL()
-	s.repo = sync.OnceValues(func() (*git.Clone, error) {
-		start := time.Now()
-		cl, err := git.Fetch(ctx, cloneURL, s.sha, git.Auth{User: "oauth2", Token: s.token})
-		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", s.path, err)
-		}
-		s.log.Debug().Str("target", s.host+"/"+s.path).Str("commit", s.sha).Dur("took", time.Since(start)).Msg("cloned")
-		s.mu.Lock()
-		s.clone = cl
-		s.mu.Unlock()
-		return cl, nil
-	})
 	c.sess = s
 	return s, nil
 }
@@ -159,14 +145,13 @@ func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	if len(paths) == 0 {
 		return fstest.MapFS{}, nil
 	}
-	cl, err := s.repo()
+	start := time.Now()
+	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.sha, git.Auth{User: "oauth2", Token: s.token}, paths)
 	if err != nil {
-		return nil, err
-	}
-	if err := cl.Checkout(ctx, paths...); err != nil {
 		return nil, fmt.Errorf("read %s: %w", c.path, err)
 	}
-	return cl.FS(), nil
+	c.log.Debug().Str("target", c.String()).Str("commit", s.sha).Dur("took", time.Since(start)).Msg("cloned")
+	return c.clone.FS(), nil
 }
 
 func (c *Client) Pipeline(ctx context.Context) (*model.Pipeline, error) {
@@ -179,15 +164,10 @@ func (c *Client) Pipeline(ctx context.Context) (*model.Pipeline, error) {
 
 func (c *Client) Close() error {
 	c.log.Debug().Msgf("%s: %d API requests sent", c.String(), c.requests.Load())
-	if c.sess == nil {
+	if c.clone == nil {
 		return nil
 	}
-	c.sess.mu.Lock()
-	defer c.sess.mu.Unlock()
-	if c.sess.clone == nil {
-		return nil
-	}
-	return c.sess.clone.Close()
+	return c.clone.Close()
 }
 
 func (c *Client) token() (string, error) {

@@ -63,7 +63,7 @@ func TestClientFiles(t *testing.T) {
 	assert.Contains(t, logs.String(), `"message":"cloned"`)
 	_, err = fs.Stat(fsys, "src/main.go")
 	require.ErrorIs(t, err, fs.ErrNotExist)
-	dir := c.sess.clone.Dir()
+	dir := c.clone.Dir()
 	require.NoError(t, c.Close())
 	_, err = os.Stat(dir)
 	require.ErrorIs(t, err, fs.ErrNotExist)
