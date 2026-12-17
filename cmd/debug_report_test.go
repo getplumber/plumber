@@ -254,36 +254,82 @@ func TestAnalyzeCmd_bareDebugFlag(t *testing.T) {
 	}
 }
 
-// --debug reports GitHub requests only: a GitLab analyze says so and writes
-// no report.
-func TestRunAnalyze_debugOnGitLabWarns(t *testing.T) {
-	restoreAnalyzeFlags(t)
+// Without --debug, the GitLab report does nothing: no request log, no file.
+func TestStartGitLabDebugReport_off(t *testing.T) {
 	newDebugCmd(t)
 	t.Chdir(t.TempDir())
-	t.Setenv(envKeys["debug"], "debug.md")
-	t.Setenv("GITLAB_TOKEN", "")
-	t.Setenv("CI_JOB_TOKEN", "")
-	origPrint := printOutput
-	printOutput = false
-	t.Cleanup(func() { printOutput = origPrint })
-	hook := capturedLog(t)
+	saved := httpcount.Default
+	t.Cleanup(func() { httpcount.Default = saved })
+	httpcount.Default = &httpcount.Registry{}
 
-	var runErr error
-	_ = captureStderr(t, func() {
-		runErr = runAnalyze(analyzeCmd, []string{"https://gitlab.com/group/project"})
-	})
-	if runErr == nil || !strings.Contains(runErr.Error(), "GITLAB_TOKEN") {
-		t.Fatalf("want the run to stop at the GitLab token check, got %v", runErr)
-	}
-	warned := false
-	for _, e := range hook.AllEntries() {
-		warned = warned || strings.Contains(e.Message, "--debug reports GitHub requests only")
-	}
-	if !warned {
-		t.Errorf("no warning that --debug does nothing on a GitLab analyze; logged %d entries", len(hook.AllEntries()))
+	startGitLabDebugReport(&configuration.Configuration{ProjectPath: "g/p", GitlabURL: "https://gitlab.com"})()
+
+	if snap := httpcount.Default.Snapshot(); len(snap.Entries) != 0 {
+		t.Fatalf("logged %d requests without --debug", len(snap.Entries))
 	}
 	if files, err := os.ReadDir("."); err != nil || len(files) != 0 {
-		t.Errorf("files written by a GitLab analyze with --debug: %v (%v)", files, err)
+		t.Fatalf("files written without --debug: %v (%v)", files, err)
+	}
+}
+
+// With --debug, a GitLab analyze writes the same report as a GitHub one,
+// named for GitLab, with the requests the run sent and no rate-limit read:
+// GET /rate_limit is a GitHub endpoint.
+func TestStartGitLabDebugReport_logsTheRun(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		conf     configuration.Configuration
+		wantRows []string
+	}{
+		{
+			name: "gitlab.com with a token",
+			conf: configuration.Configuration{ProjectPath: "g/p", GitlabURL: "https://gitlab.com", GitlabToken: "glpat-x"},
+			wantRows: []string{"# Plumber GitLab request report", "| Target | g/p |", "| GitLab API host | gitlab.com |",
+				"| Credentials | GitLab: GITLAB_TOKEN |"},
+		},
+		{
+			name: "self-managed, a branch, no token",
+			conf: configuration.Configuration{ProjectPath: "g/p", Branch: "dev", GitlabURL: "http://gitlab.example.com:8080"},
+			wantRows: []string{"| Target | g/p, branch dev |", "| GitLab API host | gitlab.example.com:8080 |",
+				"| Credentials | GitLab: none |"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			newDebugCmd(t)
+			debugFile = filepath.Join(t.TempDir(), "debug.md")
+			savedRegistry, savedFetch := httpcount.Default, fetchRateLimit
+			t.Cleanup(func() { httpcount.Default, fetchRateLimit = savedRegistry, savedFetch })
+			httpcount.Default = &httpcount.Registry{}
+			fetchRateLimit = func(string, string) (map[string]httpcount.RateResource, error) {
+				t.Error("GET /rate_limit read for a GitLab analyze")
+				return nil, nil
+			}
+
+			conf := tc.conf
+			finish := startGitLabDebugReport(&conf)
+			srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+			defer srv.Close()
+			client := &http.Client{Transport: &httpcount.Transport{Registry: httpcount.Default}}
+			resp, err := client.Post(srv.URL+"/api/graphql", "application/json", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = resp.Body.Close()
+			stderr := captureStderr(t, finish)
+
+			data, err := os.ReadFile(debugFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, row := range append(tc.wantRows, "- **1 requests** sent.", "_Not read._", "`/api/graphql`") {
+				if !strings.Contains(string(data), row) {
+					t.Errorf("report lacks %q:\n%s", row, data)
+				}
+			}
+			if !strings.Contains(stderr, "Debug report written to: "+debugFile) {
+				t.Errorf("stderr does not name the report:\n%s", stderr)
+			}
+		})
 	}
 }
 

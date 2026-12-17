@@ -3,6 +3,7 @@ package cmd
 import (
 	"bytes"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -129,17 +130,53 @@ func startGitHubDebugReport(conf *configuration.Configuration, mode string) func
 		for i, c := range credentials {
 			report.RateLimits[i].After, report.RateLimits[i].AfterErr = fetchRateLimit(conf.GithubAPIHost, c.token)
 		}
-		report.Finished = time.Now()
-		report.Snapshot = httpcount.Default.Snapshot()
-		var buf bytes.Buffer
-		if err := report.WriteMarkdown(&buf); err != nil {
-			logrus.Warnf("debug report: %v", err)
-			return
-		}
-		if err := os.WriteFile(debugFile, buf.Bytes(), 0o644); err != nil {
-			logrus.Warnf("debug report: %v", err)
-			return
-		}
-		fmt.Fprintf(os.Stderr, "Debug report written to: %s\n", debugFile)
+		writeDebugReport(report)
 	}
+}
+
+// startGitLabDebugReport is startGitHubDebugReport for a GitLab analyze:
+// the same report, listing every request the run sent, GitLab's included.
+// It reads no rate limit, as GET /rate_limit is a GitHub endpoint and
+// GitLab answers its quota in RateLimit-* headers the counts do not read.
+func startGitLabDebugReport(conf *configuration.Configuration) func() {
+	if debugFile == "" {
+		return func() {}
+	}
+	httpcount.Default.EnableLog()
+	report := httpcount.Report{
+		Forge:       "GitLab",
+		Version:     Version,
+		Target:      conf.ProjectPath,
+		Host:        conf.GitlabURL,
+		Started:     time.Now(),
+		Credentials: []string{"GitLab: none"},
+	}
+	if u, err := url.Parse(conf.GitlabURL); err == nil && u.Host != "" {
+		report.Host = u.Host
+	}
+	if conf.Branch != "" {
+		report.Target += ", branch " + conf.Branch
+	}
+	if conf.GitlabToken != "" {
+		report.Credentials = []string{"GitLab: GITLAB_TOKEN"}
+		report.CredentialNames = map[string]string{httpcount.CredentialKey("Bearer " + conf.GitlabToken): "GITLAB_TOKEN"}
+	}
+	return func() { writeDebugReport(report) }
+}
+
+// writeDebugReport finishes report with the run's counts and writes it to
+// debugFile. A failure is a warning: the run goes on.
+func writeDebugReport(report httpcount.Report) {
+	report.Finished = time.Now()
+	report.Snapshot = httpcount.Default.Snapshot()
+	var buf bytes.Buffer
+	if err := report.WriteMarkdown(&buf); err != nil {
+		logrus.Warnf("debug report: %v", err)
+		return
+	}
+	if err := os.WriteFile(debugFile, buf.Bytes(), 0o644); err != nil {
+		logrus.Warnf("debug report: %v", err)
+		return
+	}
+	fmt.Fprintf(os.Stderr, "Debug report written to: %s\n", debugFile)
 }
