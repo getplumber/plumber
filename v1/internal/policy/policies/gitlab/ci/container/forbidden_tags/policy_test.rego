@@ -46,3 +46,13 @@ test_no_image if {
 	deny := policy.deny with input as inputs.no_image
 	summary(deny) == set()
 }
+
+test_file_of_the_image if {
+	deny := policy.deny with input as inputs.files
+	{[f.job, f.file] | some f in deny} == {
+		["own", "b.yml"],
+		["default", "base.yml"],
+		["job-file", "a.yml"],
+		["gone", ".gitlab-ci.yml"],
+	}
+}

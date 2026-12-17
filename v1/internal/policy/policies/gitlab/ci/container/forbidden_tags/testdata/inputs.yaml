@@ -50,3 +50,13 @@ no_image:
     path: .gitlab-ci.yml
     jobs:
       - {name: build, line: 2, inherit_default_image: true}
+files:
+  config: *config
+  ci:
+    path: .gitlab-ci.yml
+    default: {ref: "ruby:latest", file: base.yml, line: 2}
+    jobs:
+      - {name: own, file: a.yml, line: 1, inherit_default_image: true, image: {ref: "a:latest", file: b.yml, line: 4}}
+      - {name: default, file: a.yml, line: 5, inherit_default_image: true}
+      - {name: job-file, file: a.yml, line: 7, inherit_default_image: true, image: {ref: "j:latest", file: "", line: 0}}
+      - {name: gone, file: "", line: 0, inherit_default_image: true, image: {ref: "g:latest", file: "", line: 0}}

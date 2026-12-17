@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
-	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 type unreadable struct{ fstest.MapFS }
@@ -100,20 +99,20 @@ func TestResolve(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		pipeline *providergitlab.Pipeline
+		pipeline *model.Pipeline
 		want     want
 	}{
 		{
 			name: "included jobs in their file, read includes only, CI/CD variables expanded",
-			pipeline: &providergitlab.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: "ci.yml",
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
 				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
-				Includes: []providergitlab.Include{
+				Includes: []model.Include{
 					{File: "https://h/o/l/-/blob/s/x.yml", Data: []byte("x:\n  image: x:1\n")},
 					{File: "gone.yml", Err: fs.ErrNotExist},
 				},
-				Variables: map[string]providergitlab.Variable{"R": {Value: "r"}},
+				Variables: map[string]model.Variable{"R": {Value: "r"}},
 			},
 			want: want{jobs: []model.Job{
 				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true},
@@ -122,17 +121,17 @@ func TestResolve(t *testing.T) {
 		},
 		{
 			name:     "main file missing",
-			pipeline: &providergitlab.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
 			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}},
 		},
 		{
 			name:     "main file unreadable",
-			pipeline: &providergitlab.Pipeline{ConfigPath: "ci.yml", Files: unreadable{}},
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: unreadable{}},
 			want:     want{error: "read ci.yml: open ci.yml: permission denied"},
 		},
 		{
 			name:     "invalid main file",
-			pipeline: &providergitlab.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{"ci.yml": {Data: []byte("x: [\n")}}},
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{"ci.yml": {Data: []byte("x: [\n")}}},
 			want:     want{error: "parse ci.yml"},
 		},
 	}

@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
 )
 
 func projectWith(permissions string) route {
@@ -23,7 +25,7 @@ func TestSessionVariables(t *testing.T) {
 	t.Parallel()
 	forbidden := route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
 	type want struct {
-		variables map[string]Variable
+		variables map[string]model.Variable
 		requests  []string
 		log       string
 	}
@@ -35,12 +37,12 @@ func TestSessionVariables(t *testing.T) {
 		{
 			name:   "no membership: nothing read",
 			routes: map[string]route{projectPath: projectWith(`null`)},
-			want:   want{variables: map[string]Variable{}},
+			want:   want{variables: map[string]model.Variable{}},
 		},
 		{
 			name:   "developer: nothing read",
 			routes: map[string]route{projectPath: projectWith(`{"project_access": {"access_level": 30}}`)},
-			want:   want{variables: map[string]Variable{}},
+			want:   want{variables: map[string]model.Variable{}},
 		},
 		{
 			name: "project maintainer: the project's, the unusable ones left out",
@@ -58,7 +60,7 @@ func TestSessionVariables(t *testing.T) {
 				]`},
 			},
 			want: want{
-				variables: map[string]Variable{"REGISTRY": {Value: "r.example.com"}, "RAW": {Value: "$X", Raw: true}},
+				variables: map[string]model.Variable{"REGISTRY": {Value: "r.example.com"}, "RAW": {Value: "$X", Raw: true}},
 				requests:  []string{projectVars},
 			},
 		},
@@ -71,7 +73,7 @@ func TestSessionVariables(t *testing.T) {
 				projectVars: {body: `[{"key": "C", "value": "project", "environment_scope": "*"}]`},
 			},
 			want: want{
-				variables: map[string]Variable{"A": {Value: "top"}, "B": {Value: "sub"}, "C": {Value: "project"}},
+				variables: map[string]model.Variable{"A": {Value: "top"}, "B": {Value: "sub"}, "C": {Value: "project"}},
 				requests:  []string{topVars, subVars, projectVars},
 			},
 		},
@@ -84,7 +86,7 @@ func TestSessionVariables(t *testing.T) {
 				projectVars: forbidden,
 			},
 			want: want{
-				variables: map[string]Variable{"B": {Value: "sub"}},
+				variables: map[string]model.Variable{"B": {Value: "sub"}},
 				requests:  []string{topVars, subVars, projectVars},
 			},
 		},
@@ -96,7 +98,7 @@ func TestSessionVariables(t *testing.T) {
 				"/api/v4/projects/1/variables?page=2&per_page=100": {body: `[{"key": "B", "value": "2", "environment_scope": "*"}]`},
 			},
 			want: want{
-				variables: map[string]Variable{"A": {Value: "1"}, "B": {Value: "2"}},
+				variables: map[string]model.Variable{"A": {Value: "1"}, "B": {Value: "2"}},
 				requests:  []string{projectVars, "/api/v4/projects/1/variables?page=2&per_page=100"},
 			},
 		},
@@ -106,7 +108,7 @@ func TestSessionVariables(t *testing.T) {
 				projectPath: projectWith(`{"project_access": {"access_level": 40}}`),
 				projectVars: {status: http.StatusBadRequest, body: `{"message": "bad"}`},
 			},
-			want: want{variables: map[string]Variable{}, requests: []string{projectVars}, log: "project g/p: CI/CD variables not read"},
+			want: want{variables: map[string]model.Variable{}, requests: []string{projectVars}, log: "project g/p: CI/CD variables not read"},
 		},
 	}
 	for _, tt := range tests {
@@ -118,7 +120,7 @@ func TestSessionVariables(t *testing.T) {
 			c := testClient(srv, &logs, "")
 			s, err := c.session(t.Context())
 			require.NoError(t, err)
-			assert.Equal(t, tt.want.variables, s.variables(t.Context(), c))
+			assert.Equal(t, tt.want.variables, s.variables(t.Context()))
 			assert.ElementsMatch(t, append([]string{projectPath, commitPath("main")}, tt.want.requests...), got.get())
 			if tt.want.log != "" {
 				assert.Contains(t, logs.String(), tt.want.log)

@@ -1,7 +1,6 @@
 package ci
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"path"
@@ -12,7 +11,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
-	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
@@ -21,7 +19,7 @@ type Analyzer struct {
 }
 
 type pipelineReader interface {
-	Pipeline(ctx context.Context) (*providergitlab.Pipeline, error)
+	Pipeline(ctx context.Context) (*model.Pipeline, error)
 }
 
 func (Analyzer) Name() string {
@@ -59,29 +57,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	if err != nil {
 		return nil, err
 	}
-	found, err := analyzer.Evaluate(ctx, in, a.Name(), doc, "", controls)
-	if err != nil {
-		return nil, err
-	}
-	jobs := map[string]model.Job{}
-	for _, j := range doc.CI.Jobs {
-		jobs[j.Name] = j
-	}
-	for i, f := range found {
-		if j, ok := jobs[f.Job]; ok {
-			found[i].File = cmp.Or(fileOf(j, doc.CI.Default, f.Line), f.File)
-		}
-	}
-	return found, nil
-}
-
-func fileOf(j model.Job, dflt *model.Image, line int) string {
-	for _, img := range []*model.Image{j.Image, dflt} {
-		if img != nil && img.Line == line && img.File != "" {
-			return img.File
-		}
-	}
-	return j.File
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, "", controls)
 }
 
 func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error) {

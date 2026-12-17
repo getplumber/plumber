@@ -42,7 +42,7 @@ func TestRepoFSOpen(t *testing.T) {
 			s, err := c.session(t.Context())
 			require.NoError(t, err)
 			for range 2 {
-				f, err := s.repo.Open(tt.file)
+				f, err := (repoFS{ctx: t.Context(), s: s}).Open(tt.file)
 				if tt.want.error != "" {
 					require.ErrorContains(t, err, tt.want.error)
 					continue

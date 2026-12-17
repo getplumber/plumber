@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
 	"github.com/getplumber/plumber/v1/internal/provider"
-	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
@@ -28,11 +28,11 @@ func (forge) Close() error                                   { return nil }
 type gitlabForge struct {
 	forge
 
-	pipeline *providergitlab.Pipeline
+	pipeline *model.Pipeline
 	err      error
 }
 
-func (g gitlabForge) Pipeline(context.Context) (*providergitlab.Pipeline, error) {
+func (g gitlabForge) Pipeline(context.Context) (*model.Pipeline, error) {
 	return g.pipeline, g.err
 }
 
@@ -68,13 +68,13 @@ func TestAnalyzerApplies(t *testing.T) {
 	}
 }
 
-func resolved(merged string, includes ...providergitlab.Include) *providergitlab.Pipeline {
-	return &providergitlab.Pipeline{
+func resolved(merged string, includes ...model.Include) *model.Pipeline {
+	return &model.Pipeline{
 		ConfigPath: ".gitlab-ci.yml",
 		Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: ci/a.yml\nown:\n  image: $REG/own:1\n")}},
 		Merged:     []byte(merged),
 		Includes:   includes,
-		Variables:  map[string]providergitlab.Variable{"REG": {Value: "r.example.com"}},
+		Variables:  map[string]model.Variable{"REG": {Value: "r.example.com"}},
 	}
 }
 
@@ -97,8 +97,8 @@ func TestAnalyzerRun(t *testing.T) {
 			name: "resolved pipeline: an included job points at its file, variables expanded",
 			provider: gitlabForge{forge: "gitlab", pipeline: resolved(
 				"own:\n  image: r.example.com/own:1\nlint:\n  image: l:latest\ngone:\n  image: g:1\n",
-				providergitlab.Include{Type: "local", Location: "ci/a.yml", File: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")},
-				providergitlab.Include{Type: "remote", Location: "https://x/g.yml", Err: errors.New("read https://x/g.yml: 404 Not Found")},
+				model.Include{Type: "local", Location: "ci/a.yml", File: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")},
+				model.Include{Type: "remote", Location: "https://x/g.yml", Err: errors.New("read https://x/g.yml: 404 Not Found")},
 			)},
 			want: want{
 				findings: []string{
@@ -112,11 +112,11 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "a finding points at the file of the line that fails: the image's, or the default's",
-			provider: gitlabForge{forge: "gitlab", pipeline: &providergitlab.Pipeline{
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: base.yml\nown:\n  extends: .base\nbare:\n  script: [x]\n")}},
 				Merged:     []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\nown:\n  extends: .base\n  image: b:latest\nbare:\n  script: [x]\n"),
-				Includes:   []providergitlab.Include{{Type: "local", File: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}},
+				Includes:   []model.Include{{Type: "local", File: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}},
 			}},
 			want: want{findings: []string{
 				"ISSUE-102 own base.yml:4 b:latest", "ISSUE-103 own base.yml:4 b:latest",
@@ -125,7 +125,7 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "lint fails: the files of the repository, and a warning",
-			provider: gitlabForge{forge: "gitlab", pipeline: &providergitlab.Pipeline{
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
 				ConfigPath: "ci/main.yml",
 				Files: fstest.MapFS{
 					"ci/main.yml": {Data: []byte("include:\n  - local: ci/a.yml\n  - template: Jobs/SAST.gitlab-ci.yml\n")},
@@ -141,7 +141,7 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "lint fails, every include in the repository",
-			provider: gitlabForge{forge: "gitlab", pipeline: &providergitlab.Pipeline{
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b@sha256:0\n")}},
 				LintError:  errors.New("x"),
@@ -156,14 +156,14 @@ func TestAnalyzerRun(t *testing.T) {
 		{name: "a provider with no resolved pipeline", provider: forge("gitlab"), want: want{error: "gitlab gives no resolved pipeline"}},
 		{
 			name: "invalid resolved pipeline",
-			provider: gitlabForge{forge: "gitlab", pipeline: &providergitlab.Pipeline{
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: [\n"),
 			}},
 			want: want{error: "the resolved pipeline: parse .gitlab-ci.yml"},
 		},
 		{
 			name: "main file unreadable",
-			provider: gitlabForge{forge: "gitlab", pipeline: &providergitlab.Pipeline{
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml", Files: unreadable{}, Merged: []byte("a: {}\n"),
 			}},
 			want: want{error: "read .gitlab-ci.yml: open .gitlab-ci.yml: permission denied"},

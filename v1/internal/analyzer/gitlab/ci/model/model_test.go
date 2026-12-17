@@ -21,9 +21,13 @@ func node(t *testing.T, src string) *yaml.Node {
 	return yamldoc.Resolve(doc.Content[0])
 }
 
+func parse(path string, data []byte) (*Config, error) {
+	return Build(Decode(path, data), nil)
+}
+
 func config(t *testing.T, src string) *Config {
 	t.Helper()
-	c, err := Parse(".gitlab-ci.yml", []byte(src))
+	c, err := parse(".gitlab-ci.yml", []byte(src))
 	require.NoError(t, err)
 	c.Problems = nil
 	return c
@@ -250,7 +254,7 @@ all:
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := Parse(".gitlab-ci.yml", []byte(tt.yaml))
+			c, err := parse(".gitlab-ci.yml", []byte(tt.yaml))
 			if !tt.want.error(t, err) || err != nil {
 				return
 			}
@@ -395,10 +399,10 @@ func TestConfigChain(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			nodes, complete := config(t, tt.yaml).chain(tt.job, nil)
+			refs, complete := config(t, tt.yaml).chain(tt.job, nil)
 			var got []string
-			for _, n := range nodes {
-				got = append(got, yamldoc.Value(n, "id").Value)
+			for _, r := range refs {
+				got = append(got, yamldoc.Value(r.node, "id").Value)
 			}
 			assert.Equal(t, tt.want.ids, got)
 			assert.Equal(t, tt.want.complete, complete)
@@ -507,7 +511,7 @@ func TestConfigImage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			got, resolved := c.image(yamldoc.Value(yamldoc.Value(c.root, ".j"), "image"))
+			got, resolved := c.image(c.value(c.top(".j"), "image"))
 			assert.Equal(t, tt.want.image, got)
 			assert.Equal(t, tt.want.resolved, resolved)
 			assert.Equal(t, tt.want.problems, c.Problems)
@@ -543,10 +547,10 @@ func TestConfigResolve(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			node, resolved := c.resolve(yamldoc.Value(c.root, ".in"))
+			r, resolved := c.resolve(c.top(".in"))
 			got := ""
-			if node != nil {
-				got = node.Value
+			if r.node != nil {
+				got = r.node.Value
 			}
 			assert.Equal(t, tt.want.value, got)
 			assert.Equal(t, tt.want.resolved, resolved)
@@ -581,7 +585,7 @@ func TestConfigProblem(t *testing.T) {
 			t.Parallel()
 			c := &Config{}
 			for _, line := range tt.lines {
-				c.problem(&yaml.Node{Line: line}, "m")
+				c.problem(ref{node: &yaml.Node{Line: line}}, "m")
 			}
 			assert.Equal(t, tt.want.problems, c.Problems)
 		})
@@ -605,7 +609,7 @@ func TestBuild(t *testing.T) {
 		{
 			name:     "each job in the file that defines it",
 			main:     "include: ci/a.yml\nbuild:\n  image: b:1\n",
-			includes: []Source{{File: "ci/a.yml", Data: []byte("lint:\n  image: l:1\n")}},
+			includes: []Source{Decode("ci/a.yml", []byte("lint:\n  image: l:1\n"))},
 			want: want{jobs: []Job{
 				{Name: "lint", File: "ci/a.yml", Line: 1, Image: &Image{Ref: "l:1", File: "ci/a.yml", Line: 2}, InheritDefaultImage: true},
 				{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
@@ -615,8 +619,8 @@ func TestBuild(t *testing.T) {
 			name: "the main file merges over an include, and extends reaches into it",
 			main: "test:\n  stage: t\nown:\n  extends: .base\n",
 			includes: []Source{
-				{File: "a.yml", Data: []byte("test:\n  image: a:1\n")},
-				{File: "b.yml", Data: []byte("default:\n  image: d:1\n.base:\n  image: base:1\n")},
+				Decode("a.yml", []byte("test:\n  image: a:1\n")),
+				Decode("b.yml", []byte("default:\n  image: d:1\n.base:\n  image: base:1\n")),
 			},
 			want: want{
 				dflt: &Image{Ref: "d:1", File: "b.yml", Line: 2},
@@ -630,8 +634,8 @@ func TestBuild(t *testing.T) {
 			name: "a later include wins",
 			main: "",
 			includes: []Source{
-				{File: "a.yml", Data: []byte("x:\n  image: a:1\n")},
-				{File: "b.yml", Data: []byte("\nx:\n  image: b:1\n")},
+				Decode("a.yml", []byte("x:\n  image: a:1\n")),
+				Decode("b.yml", []byte("\nx:\n  image: b:1\n")),
 			},
 			want: want{jobs: []Job{{Name: "x", File: "b.yml", Line: 2, Image: &Image{Ref: "b:1", File: "b.yml", Line: 3}, InheritDefaultImage: true}}},
 		},
@@ -639,10 +643,10 @@ func TestBuild(t *testing.T) {
 			name: "an include that isn't valid is a problem, not an error",
 			main: "build: {}\n",
 			includes: []Source{
-				{File: "bad.yml", Data: []byte("x: [\n")},
-				{File: "list.yml", Data: []byte("- a\n")},
-				{File: "empty.yml"},
-				{File: "job.yml", Data: []byte("j: 1\n")},
+				Decode("bad.yml", []byte("x: [\n")),
+				Decode("list.yml", []byte("- a\n")),
+				Decode("empty.yml", nil),
+				Decode("job.yml", []byte("j: 1\n")),
 			},
 			want: want{
 				jobs: []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true}},
@@ -658,7 +662,7 @@ func TestBuild(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := Build(Source{File: ".gitlab-ci.yml", Data: []byte(tt.main)}, tt.includes)
+			c, err := Build(Decode(".gitlab-ci.yml", []byte(tt.main)), tt.includes)
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)
 				return

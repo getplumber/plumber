@@ -13,26 +13,11 @@ import (
 )
 
 type repoFS struct {
-	ctx     context.Context
-	gl      *gitlab.Client
-	project string
-	sha     string
-
-	mu    sync.Mutex
-	files map[string]*fileRead
+	ctx context.Context
+	s   *session
 }
 
-type fileRead struct {
-	once sync.Once
-	data []byte
-	err  error
-}
-
-func newRepoFS(ctx context.Context, gl *gitlab.Client, project, sha string) *repoFS {
-	return &repoFS{ctx: ctx, gl: gl, project: project, sha: sha, files: map[string]*fileRead{}}
-}
-
-func (r *repoFS) Open(name string) (fs.File, error) {
+func (r repoFS) Open(name string) (fs.File, error) {
 	data, err := r.ReadFile(name)
 	if err != nil {
 		return nil, err
@@ -40,28 +25,51 @@ func (r *repoFS) Open(name string) (fs.File, error) {
 	return fstest.MapFS{name: {Data: data}}.Open(name)
 }
 
-func (r *repoFS) ReadFile(name string) ([]byte, error) {
+func (r repoFS) ReadFile(name string) ([]byte, error) {
 	if !fs.ValidPath(name) || name == "." {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
 	}
-	f := r.read(name)
-	return f.data, f.err
+	return r.s.fetch(r.ctx, source{project: r.s.path, ref: r.s.sha, path: name})
 }
 
-func (r *repoFS) read(name string) *fileRead {
-	r.mu.Lock()
-	f, ok := r.files[name]
+type source struct {
+	project, ref, path string
+	url                string
+	component          bool
+}
+
+func (s *session) fetch(ctx context.Context, src source) ([]byte, error) {
+	s.mu.Lock()
+	read, ok := s.reads[src]
 	if !ok {
-		f = &fileRead{}
-		r.files[name] = f
+		read = sync.OnceValues(func() ([]byte, error) { return s.read(ctx, src) })
+		s.reads[src] = read
 	}
-	r.mu.Unlock()
-	f.once.Do(func() { f.data, f.err = readFile(r.ctx, r.gl, r.project, r.sha, name) })
-	return f
+	s.mu.Unlock()
+	return read()
 }
 
-func readFile(ctx context.Context, gl *gitlab.Client, project, sha, name string) ([]byte, error) {
-	data, _, err := gl.RepositoryFiles.GetRawFile(project, name, &gitlab.GetRawFileOptions{Ref: new(sha)}, gitlab.WithContext(ctx))
+func (s *session) read(ctx context.Context, src source) ([]byte, error) {
+	switch {
+	case src.url != "":
+		return s.get(ctx, src.url)
+	case src.component:
+		var tpl []byte
+		var tplErr error
+		var wg sync.WaitGroup
+		wg.Go(func() { tpl, tplErr = s.readFile(ctx, src.project, src.ref, src.path+"/template.yml") })
+		data, err := s.readFile(ctx, src.project, src.ref, src.path+".yml")
+		wg.Wait()
+		if errors.Is(err, fs.ErrNotExist) {
+			return tpl, tplErr
+		}
+		return data, err
+	}
+	return s.readFile(ctx, src.project, src.ref, src.path)
+}
+
+func (s *session) readFile(ctx context.Context, project, sha, name string) ([]byte, error) {
+	data, _, err := s.gl.RepositoryFiles.GetRawFile(project, name, &gitlab.GetRawFileOptions{Ref: new(sha)}, gitlab.WithContext(ctx))
 	switch {
 	case errors.Is(err, gitlab.ErrNotFound):
 		return nil, &fs.PathError{Op: "open", Path: path.Join(project, name), Err: fs.ErrNotExist}

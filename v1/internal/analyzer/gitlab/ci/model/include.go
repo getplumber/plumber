@@ -8,48 +8,43 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
-type Include struct {
-	Local string
-}
-
-func Includes(data []byte) []Include {
-	doc, ok, err := root(data)
-	if err != nil || !ok || doc.Kind != yaml.MappingNode {
+func (s Source) Includes() []string {
+	if s.root == nil || s.root.Kind != yaml.MappingNode {
 		return nil
 	}
-	node := yamldoc.Value(doc, "include")
+	node := yamldoc.Value(s.root, "include")
 	if node == nil {
 		return nil
 	}
 	if node.Kind != yaml.SequenceNode {
 		return entry(node)
 	}
-	var out []Include
+	var out []string
 	for _, n := range node.Content {
 		out = append(out, entry(yamldoc.Resolve(n))...)
 	}
 	return out
 }
 
-func entry(n *yaml.Node) []Include {
+func entry(n *yaml.Node) []string {
 	switch {
 	case n.Kind == yaml.ScalarNode && !strings.HasPrefix(n.Value, "https://") && !strings.HasPrefix(n.Value, "http://"):
-		return []Include{local(n.Value)}
+		return []string{local(n.Value)}
 	case n.Kind != yaml.MappingNode:
-		return []Include{{}}
+		return []string{""}
 	}
 	if l := yamldoc.Value(n, "local"); l != nil && l.Kind == yaml.ScalarNode {
-		return []Include{local(l.Value)}
+		return []string{local(l.Value)}
 	}
 	if f := yamldoc.Value(n, "file"); f != nil && f.Kind == yaml.SequenceNode && len(f.Content) > 0 {
-		return make([]Include, len(f.Content))
+		return make([]string, len(f.Content))
 	}
-	return []Include{{}}
+	return []string{""}
 }
 
-func local(path string) Include {
+func local(path string) string {
 	if strings.Contains(path, "$") {
-		return Include{}
+		return ""
 	}
-	return Include{Local: strings.TrimPrefix(path, "/")}
+	return strings.TrimPrefix(path, "/")
 }

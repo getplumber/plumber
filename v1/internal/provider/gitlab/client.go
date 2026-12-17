@@ -17,7 +17,9 @@ import (
 
 	"github.com/rs/zerolog"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
+	"golang.org/x/time/rate"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 )
@@ -42,11 +44,20 @@ type Client struct {
 }
 
 type session struct {
+	log   zerolog.Logger
+	host  string
+	path  string
+	url   string
+	token string
+
 	gl      *gitlab.Client
 	http    *http.Client
 	project *gitlab.Project
 	sha     string
-	repo    *repoFS
+
+	mu       sync.Mutex
+	reads    map[source]func() ([]byte, error)
+	pipeline func() *model.Pipeline
 }
 
 func (c *Client) session(ctx context.Context) (*session, error) {
@@ -60,16 +71,20 @@ func (c *Client) session(ctx context.Context) (*session, error) {
 		return nil, err
 	}
 	hc := c.httpClient()
-	gl, err := gitlab.NewClient(tok, gitlab.WithBaseURL(c.URL), gitlab.WithHTTPClient(hc), gitlab.WithCustomLimiter(unlimited{}))
+	gl, err := gitlab.NewClient(tok, gitlab.WithBaseURL(c.URL), gitlab.WithHTTPClient(hc), gitlab.WithCustomLimiter(rate.NewLimiter(rate.Inf, 0)))
 	if err != nil {
 		return nil, err
 	}
-	p, sha, err := c.resolve(ctx, gl)
-	if err != nil {
+	s := &session{
+		log: c.log, host: c.host, path: c.path, url: c.URL, token: tok,
+		gl: gl, http: hc, reads: map[source]func() ([]byte, error){},
+	}
+	if s.project, s.sha, err = s.resolve(ctx, c.ref); err != nil {
 		return nil, err
 	}
-	c.sess = &session{gl: gl, http: hc, project: p, sha: sha, repo: newRepoFS(ctx, gl, c.path, sha)}
-	return c.sess, nil
+	s.pipeline = sync.OnceValue(func() *model.Pipeline { return s.readPipeline(ctx) })
+	c.sess = s
+	return s, nil
 }
 
 func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
@@ -81,24 +96,35 @@ func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
 
 func (c *Client) String() string { return c.host + "/" + c.path }
 
-func (c *Client) resolve(ctx context.Context, gl *gitlab.Client) (*gitlab.Project, string, error) {
-	p, _, err := gl.Projects.GetProject(c.path, nil, gitlab.WithContext(ctx))
-	switch {
-	case errors.Is(err, gitlab.ErrNotFound):
-		return nil, "", fmt.Errorf("project %s not found, or the token can't read it", c.path)
-	case err != nil:
-		return nil, "", fmt.Errorf("read %s: %w", c.path, err)
-	case c.ref == "" && p.DefaultBranch == "":
-		return nil, "", fmt.Errorf("project %s has no commit on its default branch", c.path)
+func (s *session) resolve(ctx context.Context, ref string) (*gitlab.Project, string, error) {
+	var commit *gitlab.Commit
+	var commitErr error
+	readCommit := func(ref string) {
+		commit, _, commitErr = s.gl.Commits.GetCommit(s.path, ref, nil, gitlab.WithContext(ctx))
 	}
-	commit, _, err := gl.Commits.GetCommit(c.path, cmp.Or(c.ref, p.DefaultBranch), nil, gitlab.WithContext(ctx))
+	var wg sync.WaitGroup
+	if ref != "" {
+		wg.Go(func() { readCommit(ref) })
+	}
+	p, _, err := s.gl.Projects.GetProject(s.path, nil, gitlab.WithContext(ctx))
+	wg.Wait()
 	switch {
-	case errors.Is(err, gitlab.ErrNotFound) && c.ref != "":
-		return nil, "", fmt.Errorf("project %s has no ref %s", c.path, c.ref)
 	case errors.Is(err, gitlab.ErrNotFound):
-		return nil, "", fmt.Errorf("project %s has no commit on its default branch", c.path)
+		return nil, "", fmt.Errorf("project %s not found, or the token can't read it", s.path)
 	case err != nil:
-		return nil, "", fmt.Errorf("read %s: %w", c.path, err)
+		return nil, "", fmt.Errorf("read %s: %w", s.path, err)
+	case ref == "" && p.DefaultBranch == "":
+		return nil, "", fmt.Errorf("project %s has no commit on its default branch", s.path)
+	case ref == "":
+		readCommit(p.DefaultBranch)
+	}
+	switch {
+	case errors.Is(commitErr, gitlab.ErrNotFound) && ref != "":
+		return nil, "", fmt.Errorf("project %s has no ref %s", s.path, ref)
+	case errors.Is(commitErr, gitlab.ErrNotFound):
+		return nil, "", fmt.Errorf("project %s has no commit on its default branch", s.path)
+	case commitErr != nil:
+		return nil, "", fmt.Errorf("read %s: %w", s.path, commitErr)
 	}
 	return p, commit.ID, nil
 }
@@ -119,17 +145,21 @@ func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	if len(paths) == 0 {
 		return fstest.MapFS{}, nil
 	}
-	tok, err := c.token()
-	if err != nil {
-		return nil, err
-	}
 	start := time.Now()
-	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.sha, git.Auth{User: "oauth2", Token: tok}, paths)
+	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.sha, git.Auth{User: "oauth2", Token: s.token}, paths)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", c.path, err)
 	}
 	c.log.Debug().Str("target", c.String()).Str("commit", s.sha).Dur("took", time.Since(start)).Msg("cloned")
 	return c.clone.FS(), nil
+}
+
+func (c *Client) Pipeline(ctx context.Context) (*model.Pipeline, error) {
+	s, err := c.session(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.pipeline(), nil
 }
 
 func (c *Client) Close() error {

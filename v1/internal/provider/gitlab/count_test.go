@@ -39,22 +39,3 @@ func TestCounterRoundTrip(t *testing.T) {
 		})
 	}
 }
-
-func TestUnlimitedWait(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		error error
-	}
-	tests := []struct {
-		name string
-		want want
-	}{
-		{name: "never waits", want: want{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.error, unlimited{}.Wait(t.Context()))
-		})
-	}
-}

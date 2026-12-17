@@ -116,6 +116,7 @@ func TestClientPipeline(t *testing.T) {
 						rawPath("o/lib", "t.yml", "def"), rawPath("o/lib", "n x.yml", "def"),
 						"/remote.yml", "/tpl/SAST.gitlab-ci.yml", "/missing.yml",
 						rawPath("c/sast", "templates/sast.yml", "1.0"),
+						rawPath("c/sast", "templates/sast/template.yml", "1.0"),
 						rawPath("c/dep", "templates/main.yml", "2.0"),
 						rawPath("c/dep", "templates/main/template.yml", "2.0"),
 					},
@@ -191,6 +192,9 @@ func TestClientPipeline(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			again, err := c.Pipeline(t.Context())
+			require.NoError(t, err)
+			assert.Same(t, p, again, "the pipeline is read once")
 			assert.Equal(t, want.path, p.ConfigPath)
 			assert.Equal(t, want.merged, string(p.Merged))
 			if want.lintError == "" {

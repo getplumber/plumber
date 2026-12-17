@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"strings"
+	"sync"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
-	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 const ConfigPath = ".gitlab-ci.yml"
@@ -29,9 +29,10 @@ func Load(fsys fs.FS, path string) (doc *Document, unread int, err error) {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, 0, fmt.Errorf("read %s: %w", path, err)
 	}
-	r := &localReader{fsys: fsys, seen: map[string]bool{path: true}}
-	r.follow(data)
-	c, err := model.Build(model.Source{File: path, Data: data}, r.includes)
+	r := &localReader{fsys: fsys, files: map[string]*localFile{}}
+	main := r.parse(model.Decode(path, data))
+	r.readAll(main)
+	c, err := model.Build(main.src, r.follow(main, map[string]bool{path: true}))
 	if err != nil {
 		return nil, 0, err
 	}
@@ -40,49 +41,95 @@ func Load(fsys fs.FS, path string) (doc *Document, unread int, err error) {
 }
 
 type localReader struct {
-	fsys     fs.FS
-	seen     map[string]bool
-	includes []model.Source
-	unread   int
+	fsys   fs.FS
+	files  map[string]*localFile
+	unread int
 }
 
-func (r *localReader) follow(data []byte) {
-	for _, inc := range model.Includes(data) {
-		files := r.files(inc)
-		if len(files) == 0 {
-			r.unread++
+type localFile struct {
+	src      model.Source
+	includes [][]string
+}
+
+func (r *localReader) parse(src model.Source) *localFile {
+	f := &localFile{src: src}
+	for _, inc := range src.Includes() {
+		f.includes = append(f.includes, r.paths(inc))
+	}
+	return f
+}
+
+func (r *localReader) readAll(main *localFile) {
+	r.files[main.src.File] = main
+	for level := []*localFile{main}; len(level) > 0; {
+		var names []string
+		for _, f := range level {
+			for _, paths := range f.includes {
+				for _, name := range paths {
+					if _, ok := r.files[name]; !ok {
+						r.files[name] = nil
+						names = append(names, name)
+					}
+				}
+			}
 		}
-		for _, name := range files {
-			if r.seen[name] {
-				continue
+		next := make([]*localFile, len(names))
+		var wg sync.WaitGroup
+		for i, name := range names {
+			wg.Go(func() {
+				if data, err := fs.ReadFile(r.fsys, name); err == nil {
+					next[i] = r.parse(model.Decode(name, data))
+				}
+			})
+		}
+		wg.Wait()
+		level = level[:0]
+		for i, name := range names {
+			if r.files[name] = next[i]; next[i] != nil {
+				level = append(level, next[i])
 			}
-			r.seen[name] = true
-			data, err := fs.ReadFile(r.fsys, name)
-			if err != nil {
-				r.unread++
-				continue
-			}
-			r.follow(data)
-			r.includes = append(r.includes, model.Source{File: name, Data: data})
 		}
 	}
 }
 
-func (r *localReader) files(inc model.Include) []string {
+func (r *localReader) follow(f *localFile, seen map[string]bool) []model.Source {
+	var out []model.Source
+	for _, paths := range f.includes {
+		if len(paths) == 0 {
+			r.unread++
+		}
+		for _, name := range paths {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			inc := r.files[name]
+			if inc == nil {
+				r.unread++
+				continue
+			}
+			out = append(out, r.follow(inc, seen)...)
+			out = append(out, inc.src)
+		}
+	}
+	return out
+}
+
+func (r *localReader) paths(local string) []string {
 	switch {
-	case inc.Local == "":
+	case local == "":
 		return nil
-	case strings.ContainsAny(inc.Local, "*?["):
-		matches, err := fs.Glob(r.fsys, inc.Local)
+	case strings.ContainsAny(local, "*?["):
+		matches, err := fs.Glob(r.fsys, local)
 		if err != nil {
 			return nil
 		}
 		return matches
 	}
-	return []string{inc.Local}
+	return []string{local}
 }
 
-func Resolve(p *providergitlab.Pipeline) (*Document, error) {
+func Resolve(p *model.Pipeline) (*Document, error) {
 	main, err := fs.ReadFile(p.Files, p.ConfigPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
@@ -90,17 +137,13 @@ func Resolve(p *providergitlab.Pipeline) (*Document, error) {
 	var includes []model.Source
 	for _, inc := range p.Includes {
 		if inc.Err == nil {
-			includes = append(includes, model.Source{File: inc.File, Data: inc.Data})
+			includes = append(includes, model.Decode(inc.File, inc.Data))
 		}
 	}
-	c, err := model.Resolve(model.Source{File: p.ConfigPath, Data: main}, includes, p.Merged)
+	c, err := model.Resolve(model.Decode(p.ConfigPath, main), includes, p.Merged)
 	if err != nil {
 		return nil, err
 	}
-	vars := make(map[string]model.Variable, len(p.Variables))
-	for k, v := range p.Variables {
-		vars[k] = model.Variable(v)
-	}
-	c.Expand(vars)
+	c.Expand(p.Variables)
 	return &Document{CI: c}, nil
 }

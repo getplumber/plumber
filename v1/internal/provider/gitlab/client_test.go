@@ -183,7 +183,7 @@ func TestClientSession(t *testing.T) {
 		{
 			name: "no project",
 			ref:  "b",
-			want: want{requests: []string{projectPath}, error: errorContains("project g/p not found, or the token can't read it")},
+			want: want{requests: []string{projectPath, commitPath("b")}, error: errorContains("project g/p not found, or the token can't read it")},
 		},
 		{
 			name:   "no ref",
@@ -226,7 +226,11 @@ func TestClientSession(t *testing.T) {
 				require.NoError(t, err)
 				assert.Same(t, s, again)
 			}
-			assert.Equal(t, tt.want.requests, got.get(), "requests")
+			if tt.ref == "" {
+				assert.Equal(t, tt.want.requests, got.get(), "requests, the commit after the project")
+			} else {
+				assert.ElementsMatch(t, tt.want.requests, got.get(), "requests, the project and the commit at once")
+			}
 			assert.Equal(t, int64(len(tt.want.requests)), client.requests.Load(), "counted requests")
 		})
 	}

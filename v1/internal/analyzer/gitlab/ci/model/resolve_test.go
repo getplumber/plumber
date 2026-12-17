@@ -25,7 +25,7 @@ func TestResolve(t *testing.T) {
 		{
 			name:     "values from the resolved pipeline, lines from the files",
 			main:     "include: c.yml\nown:\n  image: own:1\n",
-			includes: []Source{{File: "https://h/o/c/-/blob/s/c.yml", Data: []byte("spec:\n  inputs:\n    tag:\n---\nscan:\n  image: s:$[[ inputs.tag ]]\n")}},
+			includes: []Source{Decode("https://h/o/c/-/blob/s/c.yml", []byte("spec:\n  inputs:\n    tag:\n---\nscan:\n  image: s:$[[ inputs.tag ]]\n"))},
 			merged:   "image: top:1\nscan:\n  image: s:2\nown:\n  image: own:1\ngone:\n  image: g:1\nbare: {}\n",
 			want: want{
 				dflt: &Image{Ref: "top:1"},
@@ -46,7 +46,7 @@ func TestResolve(t *testing.T) {
 		{
 			name:     "problems of the files, not of the resolved pipeline",
 			main:     "a: 1\n",
-			includes: []Source{{File: "b.yml", Data: []byte("- x\n")}},
+			includes: []Source{Decode("b.yml", []byte("- x\n"))},
 			merged:   "c: 1\n",
 			want:     want{jobs: []Job{}, problems: []string{"b.yml: line 1: a CI configuration is a mapping", ".gitlab-ci.yml: line 1: job a is a mapping"}},
 		},
@@ -56,7 +56,7 @@ func TestResolve(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := Resolve(Source{File: ".gitlab-ci.yml", Data: []byte(tt.main)}, tt.includes, []byte(tt.merged))
+			c, err := Resolve(Decode(".gitlab-ci.yml", []byte(tt.main)), tt.includes, []byte(tt.merged))
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)
 				return

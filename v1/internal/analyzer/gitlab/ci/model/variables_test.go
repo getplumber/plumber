@@ -64,7 +64,7 @@ func TestConfigExpand(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := Parse(".gitlab-ci.yml", []byte(tt.yaml))
+			c, err := parse(".gitlab-ci.yml", []byte(tt.yaml))
 			require.NoError(t, err)
 			c.Expand(tt.cicd)
 			var images []string

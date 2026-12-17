@@ -1,14 +1,9 @@
 package gitlab
 
 import (
-	"context"
 	"net/http"
 	"sync/atomic"
 )
-
-type unlimited struct{}
-
-func (unlimited) Wait(context.Context) error { return nil }
 
 type counter struct {
 	rt http.RoundTripper

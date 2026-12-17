@@ -3,6 +3,7 @@ package model
 import (
 	"regexp"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -39,11 +40,11 @@ func variables(node *yaml.Node) map[string]Variable {
 
 func (c *Config) Expand(cicd map[string]Variable) {
 	for i := range c.Jobs {
-		if img := c.Jobs[i].Image; img != nil {
+		if img := c.Jobs[i].Image; img != nil && strings.Contains(img.Ref, "$") {
 			img.Ref = expand(img.Ref, c.lookup(cicd, c.Jobs[i].variables), 0)
 		}
 	}
-	if c.Default != nil {
+	if c.Default != nil && strings.Contains(c.Default.Ref, "$") {
 		c.Default.Ref = expand(c.Default.Ref, c.lookup(cicd, nil), 0)
 	}
 }

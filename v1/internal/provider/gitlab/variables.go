@@ -3,45 +3,66 @@ package gitlab
 import (
 	"context"
 	"errors"
-	"slices"
+	"net/http"
 	"strings"
 	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
 )
 
-type Variable struct {
-	Value string
-	Raw   bool
-}
+const perPage = 100
 
-type variable = gitlab.ProjectVariable
-
-func (s *session) variables(ctx context.Context, c *Client) map[string]Variable {
+func (s *session) variables(ctx context.Context) map[string]model.Variable {
 	groups := s.groups()
-	lists := make([][]variable, len(groups)+1)
+	lists := make([][]*gitlab.ProjectVariable, len(groups)+1)
 	var wg sync.WaitGroup
 	for i, g := range groups {
-		wg.Go(func() { lists[i] = c.readVariables(ctx, "group "+g, groupVariables(ctx, s.gl, g)) })
+		wg.Go(func() {
+			for _, v := range s.collect("group "+g, func(p gitlab.PaginationOptionFunc) ([]*gitlab.GroupVariable, *gitlab.Response, error) {
+				opt := &gitlab.ListGroupVariablesOptions{Page: 1, PerPage: perPage}
+				return s.gl.GroupVariables.ListVariables(g, opt, gitlab.WithContext(ctx), p)
+			}) {
+				lists[i] = append(lists[i], (*gitlab.ProjectVariable)(v))
+			}
+		})
 	}
 	if s.access() >= gitlab.MaintainerPermissions {
 		wg.Go(func() {
-			lists[len(groups)] = c.readVariables(ctx, "project "+c.path, projectVariables(ctx, s.gl, s.project.ID))
+			lists[len(groups)] = s.collect("project "+s.path, func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {
+				opt := &gitlab.ListProjectVariablesOptions{Page: 1, PerPage: perPage}
+				return s.gl.ProjectVariables.ListVariables(s.project.ID, opt, gitlab.WithContext(ctx), p)
+			})
 		})
 	}
 	wg.Wait()
-	out := map[string]Variable{}
+	out := map[string]model.Variable{}
 	for _, list := range lists {
 		for _, v := range list {
 			if usable(v) {
-				out[v.Key] = Variable{Value: v.Value, Raw: v.Raw}
+				out[v.Key] = model.Variable{Value: v.Value, Raw: v.Raw}
 			}
 		}
 	}
 	return out
 }
 
-func usable(v variable) bool {
+func (s *session) collect[T any](owner string, list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Response, error)) []T {
+	var out []T
+	for v, err := range gitlab.Scan2(list) {
+		if err != nil {
+			if !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
+				s.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
+			}
+			break
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func usable(v *gitlab.ProjectVariable) bool {
 	return v.Value != "" && v.VariableType != gitlab.FileVariableType && v.EnvironmentScope == "*" && !v.Protected && !v.Masked && !v.Hidden
 }
 
@@ -74,55 +95,6 @@ func (s *session) groups() []string {
 	return out
 }
 
-type pager func(page int64) ([]variable, int64, error)
-
-func (c *Client) readVariables(ctx context.Context, owner string, next pager) []variable {
-	var out []variable
-	for page := int64(1); page != 0 && ctx.Err() == nil; {
-		list, more, err := next(page)
-		if err != nil {
-			if !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
-				c.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
-			}
-			return out
-		}
-		out = append(out, list...)
-		page = more
-	}
-	return out
-}
-
 func isForbidden(err error) bool {
-	resp, ok := errors.AsType[*gitlab.ErrorResponse](err)
-	return ok && resp.Response != nil && slices.Contains([]int{401, 403}, resp.Response.StatusCode)
-}
-
-func projectVariables(ctx context.Context, gl *gitlab.Client, id int64) pager {
-	return func(page int64) ([]variable, int64, error) {
-		opt := &gitlab.ListProjectVariablesOptions{Page: page, PerPage: 100}
-		list, resp, err := gl.ProjectVariables.ListVariables(id, opt, gitlab.WithContext(ctx))
-		if err != nil {
-			return nil, 0, err
-		}
-		out := make([]variable, 0, len(list))
-		for _, v := range list {
-			out = append(out, *v)
-		}
-		return out, resp.NextPage, nil
-	}
-}
-
-func groupVariables(ctx context.Context, gl *gitlab.Client, group string) pager {
-	return func(page int64) ([]variable, int64, error) {
-		opt := &gitlab.ListGroupVariablesOptions{Page: page, PerPage: 100}
-		list, resp, err := gl.GroupVariables.ListVariables(group, opt, gitlab.WithContext(ctx))
-		if err != nil {
-			return nil, 0, err
-		}
-		out := make([]variable, 0, len(list))
-		for _, v := range list {
-			out = append(out, variable(*v))
-		}
-		return out, resp.NextPage, nil
-	}
+	return gitlab.HasStatusCode(err, http.StatusUnauthorized) || gitlab.HasStatusCode(err, http.StatusForbidden)
 }
