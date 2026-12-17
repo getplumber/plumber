@@ -37,11 +37,12 @@ v1/
     yamldoc/                 decodes YAML with the line of every node
     provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests; on GitLab, the
                              resolved pipeline, the included files and the CI/CD variables, with a request counter
-    analyzer/                the analyzers' contract, and the plan that runs them and merges their findings
+    analyzer/                the analyzers' contract, and the plan that picks them, runs them and merges their findings
       github/actions/        the github-actions analyzer: loads the workflows; model/ holds the typed document
       gitlab/ci/             the gitlab-ci analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/ holds the typed document
       mise/                  the mise analyzer
+      registry/              builds every analyzer from the configuration, and lists their flags
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths

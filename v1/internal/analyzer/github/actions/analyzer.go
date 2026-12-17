@@ -8,9 +8,16 @@ import (
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-type Analyzer struct{}
+type Analyzer struct {
+	settings *configgithub.Github
+}
+
+func New(settings *configgithub.Github) Analyzer {
+	return Analyzer{settings: settings}
+}
 
 func (Analyzer) Name() string {
 	return config.AnalyzerGitHubActions
@@ -20,19 +27,24 @@ func (Analyzer) Block() string {
 	return "github"
 }
 
+func (Analyzer) Provider() string {
+	return provider.GitHub
+}
+
+func (Analyzer) Markers() []string {
+	return []string{"/" + WorkflowsDir + "/"}
+}
+
 func (Analyzer) Paths() []string {
 	return []string{"/" + WorkflowsDir + "/*"}
 }
 
-func (Analyzer) Controls(cfg *config.Config) []policy.Control {
-	return controls(cfg.Github)
+func (Analyzer) Flags() []analyzer.Flag {
+	return nil
 }
 
-func (Analyzer) Applies(in analyzer.Input) bool {
-	if in.Offline() {
-		return analyzer.Exists(in.Files, WorkflowsDir)
-	}
-	return in.On(provider.GitHub)
+func (a Analyzer) Controls() []policy.Control {
+	return controls(a.settings)
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
@@ -40,5 +52,9 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	if err != nil {
 		return nil, err
 	}
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, "imported actions and reusable workflows aren't read", controls)
+	found, err := analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	if in.Offline() {
+		in.Log.Info().Msgf("%s: offline, imported actions and reusable workflows aren't read", a.Name())
+	}
+	return found, err
 }

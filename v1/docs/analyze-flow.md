@@ -135,6 +135,10 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 | `gitlab-ci` | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
 | `mise` | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
 
+Each analyzer is built from its block of the configuration and declares its forge, the files that mark it offline
+and its own flags, such as `--ci-file` for `gitlab-ci`. The plan picks the analyzers of the run from those
+declarations ([ADR 0020](adr/0020-analyzers-declare-the-plan-chooses.md)).
+
 A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
 `github.container`. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
 configuration turns every control off, the run warns, reads no file and exits 0 with an empty report. Each finding carries the analyzer that raised it, and
@@ -142,7 +146,7 @@ the findings of all the analyzers are merged into one report and one score.
 
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
-provider, and a directory with none of them is an error that exits 2. It needs no token, sends no request and skips the
+provider, and a directory with none of them is an error that exits 2 and names each analyzer with its first file. It needs no token, sends no request and skips the
 preflight, so imports and settings aren't read, and each analyzer that would have read them logs it. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`

@@ -11,7 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/internal/cli/analyze"
+	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
@@ -124,7 +124,7 @@ func codeNumber(code string) int {
 
 func blocks() map[string]string {
 	out := map[string]string{}
-	for _, a := range analyze.Analyzers() {
+	for _, a := range registry.Build(config.Default()) {
 		out[a.Name()] = a.Block()
 	}
 	return out

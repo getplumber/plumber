@@ -24,29 +24,30 @@ func (forge) Close() error                                   { return nil }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
-	a := Analyzer{}
+	a := New(config.Default().Github)
 	assert.Equal(t, "github-actions", a.Name())
 	assert.Equal(t, "github", a.Block())
+	assert.Equal(t, "github", a.Provider())
+	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
 	assert.Equal(t, []string{"/.github/workflows/*"}, a.Paths())
-	assert.Equal(t, controls(config.Default().Github), a.Controls(config.Default()))
+	assert.Empty(t, a.Flags())
+	assert.Equal(t, controls(config.Default().Github), a.Controls())
 }
 
-func TestAnalyzerApplies(t *testing.T) {
+func TestAnalyzerMarkers(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		in   analyzer.Input
-		want bool
+		name  string
+		files fstest.MapFS
+		want  bool
 	}{
-		{name: "offline, workflows", in: analyzer.Input{Files: fstest.MapFS{".github/workflows/ci.yml": {}}}, want: true},
-		{name: "offline, no workflows", in: analyzer.Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}},
-		{name: "GitHub", in: analyzer.Input{Provider: forge("github")}, want: true},
-		{name: "GitLab", in: analyzer.Input{Provider: forge("gitlab")}},
+		{name: "workflows", files: fstest.MapFS{".github/workflows/ci.yml": {}}, want: true},
+		{name: "no workflows", files: fstest.MapFS{".gitlab-ci.yml": {}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Analyzer{}.Applies(tt.in))
+			assert.Equal(t, tt.want, analyzer.Found(tt.files, Analyzer{}.Markers()...))
 		})
 	}
 }
@@ -104,7 +105,7 @@ func TestAnalyzerRun(t *testing.T) {
 			if tt.provider != "" {
 				in.Provider = tt.provider
 			}
-			findings, err := Analyzer{}.Run(t.Context(), in, controls(config.Default().Github))
+			findings, err := New(config.Default().Github).Run(t.Context(), in, controls(config.Default().Github))
 			tt.want.error(t, err)
 			var found []string
 			for _, f := range findings {

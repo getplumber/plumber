@@ -16,7 +16,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
 	"github.com/getplumber/plumber/v1/internal/provider"
-	"github.com/getplumber/plumber/v1/pkg/config"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type forge string
@@ -36,34 +36,55 @@ func (g gitlabForge) Pipeline(context.Context) (*model.Pipeline, error) {
 	return g.pipeline, g.err
 }
 
-func TestAnalyzerNames(t *testing.T) {
-	t.Parallel()
-	a := Analyzer{}
-	assert.Equal(t, "gitlab-ci", a.Name())
-	assert.Equal(t, "gitlab", a.Block())
-	assert.Empty(t, a.Paths())
-	assert.Equal(t, controls(config.Default().Gitlab), a.Controls(config.Default()))
+func withFile(file string) Analyzer {
+	s := configgitlab.Default()
+	s.CIFile = file
+	return New(s)
 }
 
-func TestAnalyzerApplies(t *testing.T) {
+func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
+	a := New(configgitlab.Default())
+	assert.Equal(t, "gitlab-ci", a.Name())
+	assert.Equal(t, "gitlab", a.Block())
+	assert.Equal(t, "gitlab", a.Provider())
+	assert.Empty(t, a.Paths())
+	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
+}
+
+func TestAnalyzerFlags(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, []analyzer.Flag{{
+		Name:        "ci-file",
+		Key:         "gitlab.ci_file",
+		Usage:       "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)",
+		OfflineOnly: "a remote run reads the CI file the GitLab project names",
+	}}, Analyzer{}.Flags())
+}
+
+func TestAnalyzerMarkers(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		markers []string
+		found   bool
+	}
 	tests := []struct {
-		name string
-		file string
-		in   analyzer.Input
-		want bool
+		name  string
+		file  string
+		files fstest.MapFS
+		want  want
 	}{
-		{name: "offline, CI file", in: analyzer.Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}, want: true},
-		{name: "offline, no CI file", in: analyzer.Input{Files: fstest.MapFS{".github/workflows/ci.yml": {}}}},
-		{name: "offline, the CI file named", file: "./ci/main.yml", in: analyzer.Input{Files: fstest.MapFS{"ci/main.yml": {}}}, want: true},
-		{name: "offline, the CI file named isn't there", file: "ci/main.yml", in: analyzer.Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}},
-		{name: "GitLab", in: analyzer.Input{Provider: forge("gitlab")}, want: true},
-		{name: "GitHub", in: analyzer.Input{Provider: forge("github")}},
+		{name: "CI file", files: fstest.MapFS{".gitlab-ci.yml": {}}, want: want{markers: []string{"/.gitlab-ci.yml"}, found: true}},
+		{name: "no CI file", files: fstest.MapFS{".github/workflows/ci.yml": {}}, want: want{markers: []string{"/.gitlab-ci.yml"}}},
+		{name: "the CI file named", file: "./ci/main.yml", files: fstest.MapFS{"ci/main.yml": {}}, want: want{markers: []string{"/ci/main.yml"}, found: true}},
+		{name: "the CI file named isn't there", file: "ci/main.yml", files: fstest.MapFS{".gitlab-ci.yml": {}}, want: want{markers: []string{"/ci/main.yml"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Analyzer{File: tt.file}.Applies(tt.in))
+			markers := withFile(tt.file).Markers()
+			assert.Equal(t, tt.want.markers, markers)
+			assert.Equal(t, tt.want.found, analyzer.Found(tt.files, markers...))
 		})
 	}
 }
@@ -210,7 +231,7 @@ func TestAnalyzerRun(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files, Provider: tt.provider}
-			findings, err := Analyzer{File: tt.file}.Run(t.Context(), in, controls(config.Default().Gitlab))
+			findings, err := withFile(tt.file).Run(t.Context(), in, controls(configgitlab.Default()))
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 			} else {

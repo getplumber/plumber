@@ -1,4 +1,4 @@
 command: plumber analyze --offline
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: nothing to analyze in <WORK>: no .github/workflows, .gitlab-ci.yml or mise config\n"
+stderr: "The command is terminated due to an error: nothing to analyze in <WORK>: no file of github-actions (.github/workflows), gitlab-ci (.gitlab-ci.yml) or mise (mise.toml, ...)\n"

@@ -12,7 +12,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Input struct {
@@ -25,16 +24,21 @@ func (in Input) Offline() bool {
 	return in.Provider == nil
 }
 
-func (in Input) On(name string) bool {
-	return in.Provider != nil && in.Provider.Name() == name
+type Flag struct {
+	Name        string
+	Key         string
+	Usage       string
+	OfflineOnly string
 }
 
 type Analyzer interface {
 	Name() string
 	Block() string
+	Provider() string
+	Markers() []string
 	Paths() []string
-	Controls(cfg *config.Config) []policy.Control
-	Applies(in Input) bool
+	Flags() []Flag
+	Controls() []policy.Control
 	Run(ctx context.Context, in Input, controls []policy.Control) ([]finding.Finding, error)
 }
 
@@ -42,12 +46,9 @@ type Document interface {
 	Problems() []string
 }
 
-func Evaluate(ctx context.Context, in Input, name string, doc Document, offline string, controls []policy.Control) ([]finding.Finding, error) {
+func Evaluate(ctx context.Context, in Input, name string, doc Document, controls []policy.Control) ([]finding.Finding, error) {
 	for _, msg := range doc.Problems() {
 		in.Log.Warn().Msg(msg)
-	}
-	if in.Offline() && offline != "" {
-		in.Log.Info().Msgf("%s: offline, %s", name, offline)
 	}
 	return policy.Eval(ctx, policy.Input{Analyzer: name, Document: doc, Controls: controls})
 }
@@ -57,6 +58,9 @@ func Found(fsys fs.FS, patterns ...string) bool {
 		pattern = strings.TrimPrefix(pattern, "/")
 		if dir, ok := strings.CutSuffix(pattern, "/"); ok {
 			return Exists(fsys, dir)
+		}
+		if Exists(fsys, pattern) {
+			return true
 		}
 		matches, err := fs.Glob(fsys, pattern)
 		return err == nil && len(matches) > 0
@@ -70,6 +74,47 @@ func Exists(fsys fs.FS, names ...string) bool {
 	})
 }
 
+func Applicable(all []Analyzer, in Input) []Analyzer {
+	return slices.DeleteFunc(slices.Clone(all), func(a Analyzer) bool { return !applies(a, in) })
+}
+
+func applies(a Analyzer, in Input) bool {
+	if in.Offline() {
+		return Found(in.Files, a.Markers()...)
+	}
+	return a.Provider() == "" || a.Provider() == in.Provider.Name()
+}
+
+func Describe(all []Analyzer) string {
+	var parts []string
+	for _, a := range all {
+		markers := a.Markers()
+		if len(markers) == 0 {
+			continue
+		}
+		part := a.Name() + " (" + strings.Trim(markers[0], "/")
+		if len(markers) > 1 {
+			part += ", ..."
+		}
+		parts = append(parts, part+")")
+	}
+	if len(parts) < 2 {
+		return strings.Join(parts, "")
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " or " + parts[len(parts)-1]
+}
+
+func CheckRemoteFlags(all []Analyzer, changed func(name string) bool) error {
+	for _, a := range all {
+		for _, f := range a.Flags() {
+			if f.OfflineOnly != "" && changed(f.Name) {
+				return fmt.Errorf("--%s works with --offline only: %s", f.Name, f.OfflineOnly)
+			}
+		}
+	}
+	return nil
+}
+
 type step struct {
 	analyzer Analyzer
 	controls []policy.Control
@@ -79,18 +124,23 @@ type Plan struct {
 	steps []step
 }
 
-func NewPlan(all []Analyzer, in Input, cfg *config.Config, only, skip []string) (*Plan, error) {
-	if err := checkNames(all, cfg, slices.Concat(only, skip)); err != nil {
+func NewPlan(all []Analyzer, in Input, only, skip []string) (*Plan, error) {
+	candidates := make([]step, 0, len(all))
+	for _, a := range all {
+		candidates = append(candidates, step{analyzer: a, controls: a.Controls()})
+	}
+	if err := checkNames(candidates, slices.Concat(only, skip)); err != nil {
 		return nil, err
 	}
 	var steps []step
 	var run, off []string
-	for _, a := range all {
-		if !a.Applies(in) {
+	for _, candidate := range candidates {
+		a := candidate.analyzer
+		if !applies(a, in) {
 			continue
 		}
 		s := step{analyzer: a}
-		for _, c := range a.Controls(cfg) {
+		for _, c := range candidate.controls {
 			if !selected(only, skip, a.Block(), c.Name) {
 				continue
 			}
@@ -136,11 +186,11 @@ func selected(only, skip []string, block, control string) bool {
 	return (len(only) == 0 || in(only)) && !in(skip)
 }
 
-func checkNames(all []Analyzer, cfg *config.Config, names []string) error {
+func checkNames(candidates []step, names []string) error {
 	var valid []string
-	for _, a := range all {
-		for _, c := range a.Controls(cfg) {
-			valid = append(valid, c.Name, a.Block()+"."+c.Name)
+	for _, s := range candidates {
+		for _, c := range s.controls {
+			valid = append(valid, c.Name, s.analyzer.Block()+"."+c.Name)
 		}
 	}
 	var unknown []string

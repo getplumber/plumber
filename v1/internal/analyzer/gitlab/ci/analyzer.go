@@ -12,10 +12,15 @@ import (
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type Analyzer struct {
-	File string
+	settings *configgitlab.Gitlab
+}
+
+func New(settings *configgitlab.Gitlab) Analyzer {
+	return Analyzer{settings: settings}
 }
 
 type pipelineReader interface {
@@ -30,26 +35,36 @@ func (Analyzer) Block() string {
 	return "gitlab"
 }
 
+func (Analyzer) Provider() string {
+	return provider.GitLab
+}
+
+func (a Analyzer) Markers() []string {
+	return []string{"/" + a.file()}
+}
+
 func (Analyzer) Paths() []string {
 	return nil
 }
 
-func (Analyzer) Controls(cfg *config.Config) []policy.Control {
-	return controls(cfg.Gitlab)
+func (Analyzer) Flags() []analyzer.Flag {
+	return []analyzer.Flag{{
+		Name:        "ci-file",
+		Key:         "gitlab.ci_file",
+		Usage:       "With --offline, the GitLab CI `file` to read (default: " + ConfigPath + ")",
+		OfflineOnly: "a remote run reads the CI file the GitLab project names",
+	}}
 }
 
-func (a Analyzer) Applies(in analyzer.Input) bool {
-	if in.Offline() {
-		return analyzer.Exists(in.Files, a.file())
-	}
-	return in.On(provider.GitLab)
+func (a Analyzer) Controls() []policy.Control {
+	return controls(a.settings)
 }
 
 func (a Analyzer) file() string {
-	if a.File == "" {
+	if a.settings.CIFile == "" {
 		return ConfigPath
 	}
-	return strings.TrimPrefix(path.Clean("/"+a.File), "/")
+	return strings.TrimPrefix(path.Clean("/"+a.settings.CIFile), "/")
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
@@ -57,7 +72,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	if err != nil {
 		return nil, err
 	}
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, "", controls)
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
 }
 
 func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error) {

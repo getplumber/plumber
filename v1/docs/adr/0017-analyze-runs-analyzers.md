@@ -3,8 +3,8 @@
 `plumber analyze [target]` runs a list of analyzers and merges their findings into one report and one score. An
 analyzer checks one kind of configuration: `github-actions`, `gitlab-ci` and `mise` today, and the settings of each
 provider in steps 10 and 11. The provider is the kind of forge the repository lives on, GitHub or GitLab. It reads
-the files and sends the requests, and it decides which analyzers run: `github-actions` on GitHub, `gitlab-ci` on
-GitLab, `mise` on both.
+the files and sends the requests. Its kind picks the analyzers that run: `github-actions` on GitHub, `gitlab-ci` on
+GitLab, `mise` on both ([ADR 0020](0020-analyzers-declare-the-plan-chooses.md)).
 
 The first version had a subcommand per provider, `analyze github` and `analyze gitlab`, each with its own document
 and policies. A repository on GitHub can also hold mise files, and later checks such as the settings ones read the

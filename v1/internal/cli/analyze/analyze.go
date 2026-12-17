@@ -1,35 +1,23 @@
 package analyze
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/actions"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise"
+	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 )
-
-func Analyzers() []analyzer.Analyzer {
-	return analyzers("")
-}
-
-func analyzers(ciFile string) []analyzer.Analyzer {
-	return []analyzer.Analyzer{actions.Analyzer{}, ci.Analyzer{File: ciFile}, mise.Analyzer{}}
-}
 
 type analyzeOptions struct {
 	env.LoaderOptions
@@ -50,7 +38,6 @@ type analyzeCommand struct {
 	env       *env.Env
 	input     analyzer.Input
 	analyzers []analyzer.Analyzer
-	ciFile    string
 	plan      *analyzer.Plan
 	root      *os.Root
 
@@ -131,8 +118,10 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	fs.StringVar(&c.opts.Provider, "provider", "", "Provider of the target: github or gitlab (default: from the host)")
 	fs.StringVar(&c.opts.Ref, "ref", "", "Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)")
 	fs.BoolVar(&c.opts.Offline, "offline", false, "Read the files of the working directory: no provider, no token, no imports or settings")
-	fs.String("ci-file", "", "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)")
-	c.env.BindFlag("gitlab.ci_file", fs.Lookup("ci-file"))
+	for _, f := range registry.Flags() {
+		fs.String(f.Name, "", f.Usage)
+		c.env.BindFlag(f.Key, fs.Lookup(f.Name))
+	}
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): container, or github.container")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
@@ -154,16 +143,14 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 		return errors.New("--controls and --skip-controls can't be used together")
 	}
 	c.input = analyzer.Input{Log: *c.log}
+	c.analyzers = registry.Build(cfg)
 	if c.opts.Offline {
-		c.ciFile = cfg.Gitlab.CIFile
-		c.analyzers = analyzers(c.ciFile)
 		err = c.offline(cmd, args)
 	} else {
-		c.analyzers = Analyzers()
 		err = c.remote(cmd, args)
 	}
 	if err == nil {
-		c.plan, err = analyzer.NewPlan(c.analyzers, c.input, cfg, c.opts.Controls, c.opts.SkipControls)
+		c.plan, err = analyzer.NewPlan(c.analyzers, c.input, c.opts.Controls, c.opts.SkipControls)
 	}
 	if err == nil && c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
 		err = errors.New("no control to run")
@@ -187,15 +174,15 @@ func (c *analyzeCommand) offline(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("--offline can't read %s: %w", dir, err)
 	}
 	c.input.Files = c.root.FS()
-	if !slices.ContainsFunc(c.analyzers, func(a analyzer.Analyzer) bool { return a.Applies(c.input) }) {
-		return fmt.Errorf("nothing to analyze in %s: no .github/workflows, %s or mise config", dir, cmp.Or(c.ciFile, ci.ConfigPath))
+	if len(analyzer.Applicable(c.analyzers, c.input)) == 0 {
+		return fmt.Errorf("nothing to analyze in %s: no file of %s", dir, analyzer.Describe(c.analyzers))
 	}
 	return nil
 }
 
 func (c *analyzeCommand) remote(cmd *cobra.Command, args []string) error {
-	if cmd.Flags().Changed("ci-file") {
-		return errors.New("--ci-file works with --offline only: a remote run reads the CI file the GitLab project names")
+	if err := analyzer.CheckRemoteFlags(c.analyzers, cmd.Flags().Changed); err != nil {
+		return err
 	}
 	r, err := lookup(cmd.Context(), args, c.opts.Ref, c.opts.Provider, c.env.InFile)
 	if err != nil {
