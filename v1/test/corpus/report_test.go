@@ -6,7 +6,6 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,19 +13,15 @@ import (
 
 const absent = "<absent>"
 
-func readReport(path string) (map[string]string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("read the report: %w", err)
-	}
+func parseReport(data []byte) (map[string]string, error) {
 	var report map[string]any
 	if err := json.Unmarshal(data, &report); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse the report: %w", err)
 	}
 	delete(report, "plumberConfig")
 	leaves := map[string]string{}
 	if err := flatten(leaves, "", report); err != nil {
-		return nil, fmt.Errorf("flatten %s: %w", path, err)
+		return nil, fmt.Errorf("flatten the report: %w", err)
 	}
 	return leaves, nil
 }
