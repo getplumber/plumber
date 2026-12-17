@@ -52,16 +52,19 @@ test-e2e-v1-gitlab:
 # Developer role on getplumber/examples/corpus, and runs by hand only, never on
 # a PR.
 # A row runs both binaries one after the other, so a provider gets 60 minutes.
+# The gitlab-org/gitlab row takes the old CLI about 8 minutes, so it is skipped
+# until the end of the refactoring. `CORPUS_SKIP=` runs it.
 CORPUS := go test -tags cli,corpus -count=1 -p 1 -v
+CORPUS_SKIP ?= -skip '^TestGitLabCorpus$$/^gitlab$$'
 
 test-corpus:
-	$(CORPUS) -timeout 120m ./test/corpus
+	$(CORPUS) -timeout 120m $(CORPUS_SKIP) ./test/corpus
 
 test-corpus-github:
 	$(CORPUS) -timeout 60m -run '^TestGitHubCorpus' ./test/corpus
 
 test-corpus-gitlab:
-	$(CORPUS) -timeout 60m -run '^TestGitLabCorpus' ./test/corpus
+	$(CORPUS) -timeout 60m -run '^TestGitLabCorpus' $(CORPUS_SKIP) ./test/corpus
 
 # The Rego policies of internal/policy/policies (docs/project-structure.md,
 # "Policies"). test-rego and lint-rego run the opa and regal on PATH: install

@@ -179,7 +179,8 @@ At the switch, the last agreed reports become goldens.
 It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
 a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The GitHub rows
 take about 4 minutes. The GitLab rows take about 9, nearly all of it the old CLI on gitlab-org/gitlab: v1 takes 3 to
-8 seconds a row.
+8 seconds a row. Until the end of the refactoring, the targets skip the gitlab-org/gitlab row, and the four others take
+2 to 3 minutes. `make -C v1 test-corpus-gitlab CORPUS_SKIP=` runs it.
 
 ## Rewrite order
 
