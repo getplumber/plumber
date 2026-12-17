@@ -2,7 +2,13 @@
 
 package corpus
 
-import "testing"
+import (
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
 
 func TestGitLabCorpus(t *testing.T) {
 	tests := []corpusCase{
@@ -17,4 +23,40 @@ func TestGitLabCorpus(t *testing.T) {
 			runCorpus(t, providerGitLab, tt)
 		})
 	}
+}
+
+const gitlabCIFile = ".gitlab-ci.yml"
+
+func gitlabCIJobs(t *testing.T, tt corpusCase) map[string]bool {
+	t.Helper()
+	project, ok := strings.CutPrefix(tt.repo, "https://gitlab.com/")
+	if !ok {
+		t.Fatalf("%s isn't a gitlab.com project", tt.repo)
+	}
+	u := "https://gitlab.com/api/v4/projects/" + url.PathEscape(project) + "/repository/files/" +
+		url.PathEscape(gitlabCIFile) + "/raw?ref=" + url.QueryEscape(tt.commit)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, u, http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Private-Token", tokens[providerGitLab].read())
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("read %s of %s: %v", gitlabCIFile, tt.repo, err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if cerr := resp.Body.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		t.Fatalf("read %s of %s: %v", gitlabCIFile, tt.repo, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("read %s of %s: %s\n%s", gitlabCIFile, tt.repo, resp.Status, body)
+	}
+	jobs, err := ciJobs(body)
+	if err != nil {
+		t.Fatalf("%s of %s: %v", gitlabCIFile, tt.repo, err)
+	}
+	return jobs
 }

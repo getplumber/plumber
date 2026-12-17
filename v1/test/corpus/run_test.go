@@ -4,6 +4,7 @@ package corpus
 
 import (
 	"cmp"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -28,31 +29,58 @@ func runCorpus(t *testing.T, provider string, tt corpusCase) {
 		t.Fatal(err)
 	}
 	checkPin(t, tt)
-	ref := analyze(t, provider, reference, tt)
-	cand := analyze(t, provider, candidate, tt)
-	if msg := want.check(diffLeaves(ref, cand)); msg != "" {
-		t.Errorf("the %s and %s reports of %s don't match %s:\n%s", reference.name, candidate.name, tt.repo, path, msg)
+	p := pairs[provider]
+	var own map[string]bool
+	if provider == providerGitLab {
+		own = gitlabCIJobs(t, tt)
+	}
+	ref, refTime := analyze(t, provider, p.reference, tt, own)
+	cand, candTime := analyze(t, provider, p.candidate, tt, own)
+	t.Logf("wall time: %s %s, %s %s", p.reference.name, refTime, p.candidate.name, candTime)
+	if msg := want.check(diffLeaves(ref, cand), p); msg != "" {
+		t.Errorf("the %s and %s reports of %s don't match %s:\n%s", p.reference.name, p.candidate.name, tt.repo, path, msg)
 	}
 }
 
-func analyze(t *testing.T, provider string, c cli, tt corpusCase) map[string]string {
+func analyze(t *testing.T, provider string, c cli, tt corpusCase, own map[string]bool) (map[string]string, time.Duration) {
 	t.Helper()
 	sb := newSandbox(t, token(t, provider))
 	start := time.Now()
 	stdout, stderr, code := runRetrying(t, sb, provider, c.bin, c.args(tt))
-	t.Logf("%s: %s exited %d in %s", c.name, c.call(tt), code, time.Since(start).Round(time.Second))
+	elapsed := time.Since(start).Round(time.Second)
+	t.Logf("%s: %s exited %d in %s", c.name, c.call(tt), code, elapsed)
 	if code != 0 && code != 1 {
 		t.Fatalf("%s: %s exited %d\nstdout:\n%s\nstderr:\n%s", c.name, c.call(tt), code, stdout, stderr)
 	}
-	leaves, err := readReport(filepath.Join(sb.work, reportFile))
+	keys, err := readKeys(sb, c, own)
 	if err != nil {
 		t.Fatalf("%s: %v", c.name, err)
 	}
-	for k, v := range leaves {
-		leaves[k] = sb.normalize(v)
+	keys["exit"] = strconv.Itoa(code)
+	return keys, elapsed
+}
+
+func readKeys(sb *sandbox, c cli, own map[string]bool) (map[string]string, error) {
+	report := filepath.Join(sb.work, reportFile)
+	if c.findings == nil {
+		leaves, err := readReport(report)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range leaves {
+			leaves[k] = sb.normalize(v)
+		}
+		return leaves, nil
 	}
-	leaves["exit"] = strconv.Itoa(code)
-	return leaves
+	data, err := os.ReadFile(report)
+	if err != nil {
+		return nil, fmt.Errorf("read the report: %w", err)
+	}
+	findings, err := c.findings(data)
+	if err != nil {
+		return nil, err
+	}
+	return countFindings(findings, own), nil
 }
 
 type providerToken struct {

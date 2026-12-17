@@ -46,9 +46,11 @@ test-e2e-v1-gitlab:
 	$(E2E) -timeout 30m -run '^TestGitLab' ./test/v1/e2e
 
 # Reference harness (docs/project-structure.md, "Reference repositories"):
-# test/corpus analyzes each reference project with two binaries and diffs the
-# normalized reports. It needs both tokens, the GitLab one with the Developer
-# role on getplumber/examples/corpus, and runs by hand only, never on a PR.
+# test/corpus analyzes each reference project with two binaries and compares
+# their findings on GitLab (the old CLI and v1) and their normalized reports on
+# GitHub (the old CLI twice). It needs both tokens, the GitLab one with the
+# Developer role on getplumber/examples/corpus, and runs by hand only, never on
+# a PR.
 # A row runs both binaries one after the other, so a provider gets 60 minutes.
 CORPUS := go test -tags cli,corpus -count=1 -p 1 -v
 

@@ -161,21 +161,30 @@ role, so on someone else's project the old CLI exits 3 with every result empty. 
 moving its row to a newer tag.
 
 `v1/test/corpus` is the harness: a package of `_test.go` files with the `corpus` build tag and its own copy of the
-shared code. Each row checks its tag with `git ls-remote`, analyzes the project with both binaries, flattens each
-normalized report into JSON pointers and compares them. A difference fails the row unless
-`testdata/expected/<provider>/<row>.yaml` lists its pointer with a reason, and a listed pointer that no longer differs
-fails it too. Both sides are the old binary for now, which proves its reports are the same from one run to the next.
-The old CLI takes the tag with `--branch <tag>` and reads the tag's files through the API on both providers. The
-rewrite takes `--ref <tag>`. At the switch, the last agreed reports become goldens.
+shared code. Each row checks its tag with `git ls-remote` and analyzes the project with two binaries. The old CLI is
+the reference, and takes the tag with `--branch <tag>`. The rewrite takes `--ref <tag>`.
+
+- GitLab rows run v1 as the candidate and compare findings, until step 12 settles the report. A finding on a job that
+  the project's `.gitlab-ci.yml` defines is keyed by ISSUE code, job, file and line. One on a job from an include is
+  keyed by code and job, since the old CLI points at the `include:` line. One with no job is keyed by its code. The
+  harness reads the job names from `.gitlab-ci.yml` at the pinned commit, and compares how many findings each side has
+  per key.
+- GitHub rows run the old CLI on both sides, which proves its reports are the same from one run to the next. Each
+  normalized report is flattened into JSON pointers, and the pointers are compared. Step 11 moves them to findings.
+
+The exit code is compared too. A difference fails the row unless `testdata/expected/<provider>/<row>.yaml` lists its
+key with a reason, and a listed key that no longer differs fails it too. Each row logs the wall time of both sides.
+At the switch, the last agreed reports become goldens.
 
 It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
-a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. With the old
-binary on both sides, the GitHub rows take about 4 minutes and the GitLab rows 21, 18 of them on gitlab-org/gitlab.
+a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The GitHub rows
+take about 4 minutes. The GitLab rows take about 9, nearly all of it the old CLI on gitlab-org/gitlab: v1 takes 3 to
+8 seconds a row.
 
 ## Rewrite order
 
-Each step is one issue and one PR against `release/v1`, on the
-[board](https://github.com/orgs/getplumber/projects/1/views/18). Every step:
+Each step is one issue, with one PR or a stack of PRs (rule 9 of [AGENTS.md](../AGENTS.md)) against `release/v1`,
+on the [board](https://github.com/orgs/getplumber/projects/1/views/18). Every step:
 
 - keeps `make -C v1 test-integration` green, and the e2e target of each provider it touches;
 - applies the decisions of [feature-inventory.md](feature-inventory.md) and explains each golden change in its PR;

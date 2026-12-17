@@ -64,13 +64,13 @@ func flatten(leaves map[string]string, path string, v any) error {
 }
 
 type difference struct {
-	path      string
+	key       string
 	reference string
 	candidate string
 }
 
-func (d difference) String() string {
-	return fmt.Sprintf("%s:\n  %s: %s\n  %s: %s", d.path, reference.name, d.reference, candidate.name, d.candidate)
+func (d difference) format(p pair) string {
+	return fmt.Sprintf("%s:\n  %s: %s\n  %s: %s", d.key, p.reference.name, d.reference, p.candidate.name, d.candidate)
 }
 
 func diffLeaves(ref, cand map[string]string) []difference {
@@ -94,7 +94,7 @@ func diffLeaves(ref, cand map[string]string) []difference {
 		if !cok {
 			c = absent
 		}
-		diffs = append(diffs, difference{path: p, reference: r, candidate: c})
+		diffs = append(diffs, difference{key: p, reference: r, candidate: c})
 	}
 	return diffs
 }

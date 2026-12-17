@@ -16,7 +16,7 @@ const (
 	providerGitLab = "gitlab"
 )
 
-var reference, candidate cli
+var pairs map[string]pair
 
 func TestMain(m *testing.M) {
 	dir, err := os.MkdirTemp("", "plumber-corpus-")
@@ -25,15 +25,22 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	oldBin := filepath.Join(dir, "plumber-old")
-	build := exec.CommandContext(context.Background(), "go", "build", "-buildvcs=false", "-o", oldBin,
-		"github.com/getplumber/plumber")
-	build.Stdout, build.Stderr = os.Stderr, os.Stderr
-	if err = build.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "build the old plumber:", err)
-		os.Exit(1)
+	v1Bin := filepath.Join(dir, "plumber-v1")
+	for _, b := range []struct{ name, out, pkg string }{
+		{"the old plumber", oldBin, "github.com/getplumber/plumber"},
+		{"plumber v1", v1Bin, "github.com/getplumber/plumber/v1/cmd/plumber"},
+	} {
+		build := exec.CommandContext(context.Background(), "go", "build", "-buildvcs=false", "-o", b.out, b.pkg)
+		build.Stdout, build.Stderr = os.Stderr, os.Stderr
+		if err = build.Run(); err != nil {
+			fmt.Fprintf(os.Stderr, "build %s: %v\n", b.name, err)
+			os.Exit(1)
+		}
 	}
-	reference = oldCLI(oldBin)
-	candidate = oldCLI(oldBin)
+	pairs = map[string]pair{
+		providerGitHub: {reference: oldCLI(oldBin), candidate: oldCLI(oldBin)},
+		providerGitLab: {reference: oldCLI(oldBin).withFindings(readOldFindings), candidate: v1CLI(v1Bin)},
+	}
 	code := m.Run()
 	if err = os.RemoveAll(dir); err != nil {
 		fmt.Fprintln(os.Stderr, "remove the build dir:", err)
