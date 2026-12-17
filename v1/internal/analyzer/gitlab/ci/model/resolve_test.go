@@ -1,0 +1,74 @@
+package model
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestResolve(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		dflt     *Image
+		jobs     []Job
+		problems []string
+		error    string
+	}
+	tests := []struct {
+		name     string
+		main     string
+		includes []Source
+		merged   string
+		want     want
+	}{
+		{
+			name:     "values from the resolved pipeline, lines from the files",
+			main:     "include: c.yml\nown:\n  image: own:1\n",
+			includes: []Source{{File: "https://h/o/c/-/blob/s/c.yml", Data: []byte("spec:\n  inputs:\n    tag:\n---\nscan:\n  image: s:$[[ inputs.tag ]]\n")}},
+			merged:   "image: top:1\nscan:\n  image: s:2\nown:\n  image: own:1\ngone:\n  image: g:1\nbare: {}\n",
+			want: want{
+				dflt: &Image{Ref: "top:1"},
+				jobs: []Job{
+					{Name: "scan", File: "https://h/o/c/-/blob/s/c.yml", Line: 5, Image: &Image{Ref: "s:2", File: "https://h/o/c/-/blob/s/c.yml", Line: 6}, InheritDefaultImage: true},
+					{Name: "own", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+					{Name: "gone", Image: &Image{Ref: "g:1"}, InheritDefaultImage: true},
+					{Name: "bare", InheritDefaultImage: true},
+				},
+			},
+		},
+		{
+			name:   "default image line from the file",
+			main:   "default:\n  image: d:1\n",
+			merged: "default:\n  image: d:1\n",
+			want:   want{dflt: &Image{Ref: "d:1", File: ".gitlab-ci.yml", Line: 2}, jobs: []Job{}},
+		},
+		{
+			name:     "problems of the files, not of the resolved pipeline",
+			main:     "a: 1\n",
+			includes: []Source{{File: "b.yml", Data: []byte("- x\n")}},
+			merged:   "c: 1\n",
+			want:     want{jobs: []Job{}, problems: []string{"b.yml: line 1: a CI configuration is a mapping", ".gitlab-ci.yml: line 1: job a is a mapping"}},
+		},
+		{name: "invalid main file", main: "x: [\n", want: want{error: "parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
+		{name: "invalid resolved pipeline", merged: "x: [\n", want: want{error: "the resolved pipeline: parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := Resolve(Source{File: ".gitlab-ci.yml", Data: []byte(tt.main)}, tt.includes, []byte(tt.merged))
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.dflt, c.Default)
+			assert.Equal(t, tt.want.jobs, c.Jobs)
+			var problems []string
+			for _, p := range c.Problems {
+				problems = append(problems, p.String())
+			}
+			assert.Equal(t, tt.want.problems, problems)
+		})
+	}
+}

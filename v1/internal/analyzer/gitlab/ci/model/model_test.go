@@ -40,7 +40,7 @@ func deepExtends() string {
 }
 
 func job(name string, line int, img *Image) Job {
-	return Job{Name: name, Line: line, Image: img, InheritDefaultImage: true}
+	return Job{Name: name, File: ".gitlab-ci.yml", Line: line, Image: img, InheritDefaultImage: true}
 }
 
 func TestParse(t *testing.T) {
@@ -48,7 +48,7 @@ func TestParse(t *testing.T) {
 	type want struct {
 		dflt     *Image
 		jobs     []Job
-		problems []yamldoc.Problem
+		problems []Problem
 		error    assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -63,7 +63,7 @@ func TestParse(t *testing.T) {
 			name: "reference in a loop",
 			yaml: ".a:\n  image: !reference [.a, image]\nbuild:\n  extends: .a\n",
 			want: want{
-				jobs:  []Job{{Name: "build", Line: 3, InheritDefaultImage: true, Unresolved: true}},
+				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true}},
 				error: assert.NoError,
 			},
 		},
@@ -71,7 +71,7 @@ func TestParse(t *testing.T) {
 			name: "extends deeper than GitLab follows",
 			yaml: deepExtends(),
 			want: want{
-				jobs:  []Job{{Name: "build", Line: 40, InheritDefaultImage: true, Unresolved: true}},
+				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true}},
 				error: assert.NoError,
 			},
 		},
@@ -79,7 +79,7 @@ func TestParse(t *testing.T) {
 			name: "job image string",
 			yaml: "---\nbuild:\n  image: node:latest\n  script:\n  - node --version\n",
 			want: want{
-				jobs:  []Job{job("build", 2, &Image{Ref: "node:latest", Line: 3})},
+				jobs:  []Job{job("build", 2, &Image{Ref: "node:latest", File: ".gitlab-ci.yml", Line: 3})},
 				error: assert.NoError,
 			},
 		},
@@ -87,7 +87,7 @@ func TestParse(t *testing.T) {
 			name: "image object, hidden job and keywords",
 			yaml: "stages: [build]\nvariables: {A: b}\n.tmpl:\n  image: x\nbuild:\n  image:\n    name: node:22\n    entrypoint: ['']\ntest:\n  script: [echo]\n",
 			want: want{
-				jobs:  []Job{job("build", 5, &Image{Ref: "node:22", Line: 7}), job("test", 9, nil)},
+				jobs:  []Job{job("build", 5, &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 7}), job("test", 9, nil)},
 				error: assert.NoError,
 			},
 		},
@@ -95,7 +95,7 @@ func TestParse(t *testing.T) {
 			name: "default image",
 			yaml: "default:\n  image: ruby:3\nimage: old:1\nbuild:\n  script: [x]\n",
 			want: want{
-				dflt:  &Image{Ref: "ruby:3", Line: 2},
+				dflt:  &Image{Ref: "ruby:3", File: ".gitlab-ci.yml", Line: 2},
 				jobs:  []Job{job("build", 4, nil)},
 				error: assert.NoError,
 			},
@@ -104,7 +104,7 @@ func TestParse(t *testing.T) {
 			name: "top-level image",
 			yaml: "image: old:1\nbuild:\n  script: [x]\n",
 			want: want{
-				dflt:  &Image{Ref: "old:1", Line: 1},
+				dflt:  &Image{Ref: "old:1", File: ".gitlab-ci.yml", Line: 1},
 				jobs:  []Job{job("build", 2, nil)},
 				error: assert.NoError,
 			},
@@ -113,7 +113,7 @@ func TestParse(t *testing.T) {
 			name: "spec header",
 			yaml: "spec:\n  inputs: {}\n---\nbuild:\n  image: node:20\n",
 			want: want{
-				jobs:  []Job{job("build", 4, &Image{Ref: "node:20", Line: 5})},
+				jobs:  []Job{job("build", 4, &Image{Ref: "node:20", File: ".gitlab-ci.yml", Line: 5})},
 				error: assert.NoError,
 			},
 		},
@@ -137,7 +137,7 @@ func TestParse(t *testing.T) {
 			name: "jobs a top-level merge key brings",
 			yaml: ".t: &t\n  k:\n    image: b:latest\n    script: x\n<<: *t\nown:\n  image: c:1\n",
 			want: want{
-				jobs:  []Job{job("own", 6, &Image{Ref: "c:1", Line: 7}), job("k", 2, &Image{Ref: "b:latest", Line: 3})},
+				jobs:  []Job{job("own", 6, &Image{Ref: "c:1", File: ".gitlab-ci.yml", Line: 7}), job("k", 2, &Image{Ref: "b:latest", File: ".gitlab-ci.yml", Line: 3})},
 				error: assert.NoError,
 			},
 		},
@@ -145,7 +145,7 @@ func TestParse(t *testing.T) {
 			name: "merge key",
 			yaml: ".base: &base\n  image: node:latest\nbuild:\n  <<: *base\n  script: [x]\n",
 			want: want{
-				jobs:  []Job{job("build", 3, &Image{Ref: "node:latest", Line: 2})},
+				jobs:  []Job{job("build", 3, &Image{Ref: "node:latest", File: ".gitlab-ci.yml", Line: 2})},
 				error: assert.NoError,
 			},
 		},
@@ -154,10 +154,10 @@ func TestParse(t *testing.T) {
 			yaml: ".a:\n  image: a:1\n.b:\n  extends: .a\n  image: b:1\nfrom-a:\n  extends: .a\nfrom-b:\n  extends: [.b]\nlast-wins:\n  extends: [.b, .a]\nown-wins:\n  extends: .b\n  image: own:1\n",
 			want: want{
 				jobs: []Job{
-					job("from-a", 6, &Image{Ref: "a:1", Line: 2}),
-					job("from-b", 8, &Image{Ref: "b:1", Line: 5}),
-					job("last-wins", 10, &Image{Ref: "a:1", Line: 2}),
-					job("own-wins", 12, &Image{Ref: "own:1", Line: 14}),
+					job("from-a", 6, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
+					job("from-b", 8, &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 5}),
+					job("last-wins", 10, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
+					job("own-wins", 12, &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 14}),
 				},
 				error: assert.NoError,
 			},
@@ -166,7 +166,7 @@ func TestParse(t *testing.T) {
 			name: "extends merges the image mapping",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image:\n    entrypoint: ['']\n",
 			want: want{
-				jobs:  []Job{job("build", 3, &Image{Ref: "a:1", Line: 2})},
+				jobs:  []Job{job("build", 3, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2})},
 				error: assert.NoError,
 			},
 		},
@@ -175,9 +175,9 @@ func TestParse(t *testing.T) {
 			yaml: "build:\n  extends: .included\nloop:\n  extends: loop\nlist:\n  extends: [.a, 1, [x]]\n.a:\n  image: a:1\n",
 			want: want{
 				jobs: []Job{
-					{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true},
-					{Name: "loop", Line: 3, InheritDefaultImage: true, Unresolved: true},
-					{Name: "list", Line: 5, Image: &Image{Ref: "a:1", Line: 8}, InheritDefaultImage: true, Unresolved: true},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true},
+					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true},
+					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true},
 				},
 				error: assert.NoError,
 			},
@@ -206,9 +206,9 @@ all:
 `,
 			want: want{
 				jobs: []Job{
-					{Name: "deploy", Line: 3, InheritDefaultImage: true, Trigger: true},
-					{Name: "no-default", Line: 5},
-					{Name: "some-defaults", Line: 8},
+					{Name: "deploy", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true},
+					{Name: "no-default", File: ".gitlab-ci.yml", Line: 5},
+					{Name: "some-defaults", File: ".gitlab-ci.yml", Line: 8},
 					job("with-image", 11, nil),
 					job("variables-only", 14, nil),
 					job("all", 17, nil),
@@ -221,9 +221,9 @@ all:
 			yaml: ".a:\n  image: a:1\n.b:\n  image: !reference [.a, image]\nbuild:\n  image: !reference [.b, image]\nname:\n  image:\n    name: !reference [.a, image]\nmissing:\n  image: !reference [.included, image]\n",
 			want: want{
 				jobs: []Job{
-					job("build", 5, &Image{Ref: "a:1", Line: 2}),
-					job("name", 7, &Image{Ref: "a:1", Line: 2}),
-					{Name: "missing", Line: 10, InheritDefaultImage: true, Unresolved: true},
+					job("build", 5, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
+					job("name", 7, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
+					{Name: "missing", File: ".gitlab-ci.yml", Line: 10, InheritDefaultImage: true, Unresolved: true},
 				},
 				error: assert.NoError,
 			},
@@ -233,7 +233,7 @@ all:
 			yaml: "build: [x]\n.t:\n  image: [y]\ntest:\n  extends: .t\nlint:\n  extends: .t\n",
 			want: want{
 				jobs:     []Job{job("test", 4, nil), job("lint", 6, nil)},
-				problems: []yamldoc.Problem{{Line: 1, Message: "job build is a mapping"}, {Line: 3, Message: "an image is a string"}},
+				problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: "job build is a mapping"}, {File: ".gitlab-ci.yml", Line: 3, Message: "an image is a string"}},
 				error:    assert.NoError,
 			},
 		},
@@ -242,7 +242,7 @@ all:
 			yaml: "- a\n",
 			want: want{
 				jobs:     []Job{},
-				problems: []yamldoc.Problem{{Line: 1, Message: "a CI configuration is a mapping"}},
+				problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: "a CI configuration is a mapping"}},
 				error:    assert.NoError,
 			},
 		},
@@ -307,23 +307,23 @@ func TestConfigJob(t *testing.T) {
 		want want
 	}{
 		{name: "no image", yaml: "build:\n  script: [x]\n", want: want{job: job("build", 1, nil)}},
-		{name: "own image", yaml: "build:\n  image: node:22\n", want: want{job: job("build", 1, &Image{Ref: "node:22", Line: 2})}},
+		{name: "own image", yaml: "build:\n  image: node:22\n", want: want{job: job("build", 1, &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 2})}},
 		{
 			name: "image of the job it extends",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n",
-			want: want{job: job("build", 3, &Image{Ref: "a:1", Line: 2})},
+			want: want{job: job("build", 3, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2})},
 		},
 		{
 			name: "own image wins",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image: own:1\n",
-			want: want{job: job("build", 3, &Image{Ref: "own:1", Line: 5})},
+			want: want{job: job("build", 3, &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 5})},
 		},
 		{
 			name: "trigger of the job it extends",
 			yaml: ".t:\n  trigger: other/project\nbuild:\n  extends: .t\n",
-			want: want{job: Job{Name: "build", Line: 3, InheritDefaultImage: true, Trigger: true}},
+			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true}},
 		},
-		{name: "inherits no default", yaml: "build:\n  inherit:\n    default: false\n", want: want{job: Job{Name: "build", Line: 1}}},
+		{name: "inherits no default", yaml: "build:\n  inherit:\n    default: false\n", want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1}}},
 		{
 			name: "own inherit wins over the one it extends",
 			yaml: ".a:\n  inherit:\n    default: false\nbuild:\n  extends: .a\n  inherit:\n    default: true\n",
@@ -332,12 +332,12 @@ func TestConfigJob(t *testing.T) {
 		{
 			name: "extends a job the file doesn't have",
 			yaml: "build:\n  extends: .included\n",
-			want: want{job: Job{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}},
 		},
 		{
 			name: "image that references a job the file doesn't have",
 			yaml: "build:\n  image: !reference [.included, image]\n",
-			want: want{job: Job{Name: "build", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}},
 		},
 	}
 	for _, tt := range tests {
@@ -470,7 +470,7 @@ func TestConfigImage(t *testing.T) {
 	type want struct {
 		image    *Image
 		resolved bool
-		problems []yamldoc.Problem
+		problems []Problem
 	}
 	tests := []struct {
 		name string
@@ -478,27 +478,27 @@ func TestConfigImage(t *testing.T) {
 		want want
 	}{
 		{name: "no image", yaml: ".j:\n  script: [x]\n", want: want{resolved: true}},
-		{name: "string", yaml: ".j:\n  image: node:22\n", want: want{image: &Image{Ref: "node:22", Line: 2}, resolved: true}},
+		{name: "string", yaml: ".j:\n  image: node:22\n", want: want{image: &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 2}, resolved: true}},
 		{
 			name: "mapping with a name",
 			yaml: ".j:\n  image:\n    name: node:22\n    entrypoint: ['']\n",
-			want: want{image: &Image{Ref: "node:22", Line: 3}, resolved: true},
+			want: want{image: &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, resolved: true},
 		},
 		{name: "mapping without a name", yaml: ".j:\n  image:\n    entrypoint: ['']\n", want: want{resolved: true}},
 		{
 			name: "sequence",
 			yaml: ".j:\n  image: [y]\n",
-			want: want{resolved: true, problems: []yamldoc.Problem{{Line: 2, Message: "an image is a string"}}},
+			want: want{resolved: true, problems: []Problem{{File: ".gitlab-ci.yml", Line: 2, Message: "an image is a string"}}},
 		},
 		{
 			name: "reference",
 			yaml: ".a:\n  image: a:1\n.j:\n  image: !reference [.a, image]\n",
-			want: want{image: &Image{Ref: "a:1", Line: 2}, resolved: true},
+			want: want{image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}, resolved: true},
 		},
 		{
 			name: "name that is a reference",
 			yaml: ".a:\n  image: a:1\n.j:\n  image:\n    name: !reference [.a, image]\n",
-			want: want{image: &Image{Ref: "a:1", Line: 2}, resolved: true},
+			want: want{image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}, resolved: true},
 		},
 		{name: "reference to a job the file doesn't have", yaml: ".j:\n  image: !reference [.included, image]\n"},
 		{name: "name that references a job the file doesn't have", yaml: ".j:\n  image:\n    name: !reference [.included, image]\n"},
@@ -557,23 +557,23 @@ func TestConfigResolve(t *testing.T) {
 func TestConfigProblem(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		problems []yamldoc.Problem
+		problems []Problem
 	}
 	tests := []struct {
 		name  string
 		lines []int
 		want  want
 	}{
-		{name: "the line of the node and the message", lines: []int{3}, want: want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}}}},
+		{name: "the line of the node and the message", lines: []int{3}, want: want{problems: []Problem{{Line: 3, Message: "m"}}}},
 		{
 			name:  "in the order of the calls",
 			lines: []int{7, 3},
-			want:  want{problems: []yamldoc.Problem{{Line: 7, Message: "m"}, {Line: 3, Message: "m"}}},
+			want:  want{problems: []Problem{{Line: 7, Message: "m"}, {Line: 3, Message: "m"}}},
 		},
 		{
 			name:  "the same problem once",
 			lines: []int{3, 3, 7, 3},
-			want:  want{problems: []yamldoc.Problem{{Line: 3, Message: "m"}, {Line: 7, Message: "m"}}},
+			want:  want{problems: []Problem{{Line: 3, Message: "m"}, {Line: 7, Message: "m"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -584,6 +584,96 @@ func TestConfigProblem(t *testing.T) {
 				c.problem(&yaml.Node{Line: line}, "m")
 			}
 			assert.Equal(t, tt.want.problems, c.Problems)
+		})
+	}
+}
+
+func TestBuild(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		dflt     *Image
+		jobs     []Job
+		problems []string
+		error    string
+	}
+	tests := []struct {
+		name     string
+		main     string
+		includes []Source
+		want     want
+	}{
+		{
+			name:     "each job in the file that defines it",
+			main:     "include: ci/a.yml\nbuild:\n  image: b:1\n",
+			includes: []Source{{File: "ci/a.yml", Data: []byte("lint:\n  image: l:1\n")}},
+			want: want{jobs: []Job{
+				{Name: "lint", File: "ci/a.yml", Line: 1, Image: &Image{Ref: "l:1", File: "ci/a.yml", Line: 2}, InheritDefaultImage: true},
+				{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+			}},
+		},
+		{
+			name: "the main file merges over an include, and extends reaches into it",
+			main: "test:\n  stage: t\nown:\n  extends: .base\n",
+			includes: []Source{
+				{File: "a.yml", Data: []byte("test:\n  image: a:1\n")},
+				{File: "b.yml", Data: []byte("default:\n  image: d:1\n.base:\n  image: base:1\n")},
+			},
+			want: want{
+				dflt: &Image{Ref: "d:1", File: "b.yml", Line: 2},
+				jobs: []Job{
+					{Name: "test", File: ".gitlab-ci.yml", Line: 1, Image: &Image{Ref: "a:1", File: "a.yml", Line: 2}, InheritDefaultImage: true},
+					{Name: "own", File: ".gitlab-ci.yml", Line: 3, Image: &Image{Ref: "base:1", File: "b.yml", Line: 4}, InheritDefaultImage: true},
+				},
+			},
+		},
+		{
+			name: "a later include wins",
+			main: "",
+			includes: []Source{
+				{File: "a.yml", Data: []byte("x:\n  image: a:1\n")},
+				{File: "b.yml", Data: []byte("\nx:\n  image: b:1\n")},
+			},
+			want: want{jobs: []Job{{Name: "x", File: "b.yml", Line: 2, Image: &Image{Ref: "b:1", File: "b.yml", Line: 3}, InheritDefaultImage: true}}},
+		},
+		{
+			name: "an include that isn't valid is a problem, not an error",
+			main: "build: {}\n",
+			includes: []Source{
+				{File: "bad.yml", Data: []byte("x: [\n")},
+				{File: "list.yml", Data: []byte("- a\n")},
+				{File: "empty.yml"},
+				{File: "job.yml", Data: []byte("j: 1\n")},
+			},
+			want: want{
+				jobs: []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true}},
+				problems: []string{
+					"bad.yml: yaml: line 1: did not find expected node content",
+					"list.yml: line 1: a CI configuration is a mapping",
+					"job.yml: line 1: job j is a mapping",
+				},
+			},
+		},
+		{name: "invalid main file", main: "x: [\n", want: want{error: "parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := Build(Source{File: ".gitlab-ci.yml", Data: []byte(tt.main)}, tt.includes)
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			for i := range c.Jobs {
+				c.Jobs[i].variables = nil
+			}
+			assert.Equal(t, tt.want.dflt, c.Default)
+			assert.Equal(t, tt.want.jobs, c.Jobs)
+			var problems []string
+			for _, p := range c.Problems {
+				problems = append(problems, p.String())
+			}
+			assert.Equal(t, tt.want.problems, problems)
 		})
 	}
 }

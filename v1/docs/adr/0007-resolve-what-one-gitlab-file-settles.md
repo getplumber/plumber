@@ -1,7 +1,9 @@
 # Resolve what one GitLab file settles
 
 The GitLab model expands anchors, merge keys, `extends` and `!reference`, because they can be
-resolved from `.gitlab-ci.yml` alone. It doesn't expand includes or CI/CD variables.
+resolved from `.gitlab-ci.yml` alone. It doesn't expand includes or CI/CD variables. Since step 10, a run reads the
+pipeline GitLab resolves, includes and variables included, and offline it follows `include:local`
+([ADR 0019](0019-gitlab-reads-the-resolved-pipeline.md)). What follows still applies to each file it reads.
 
 A job that extends or references a job the file doesn't have is marked unresolved, since it probably
 comes from an include. The image the file gives it is still checked, but it doesn't get the default

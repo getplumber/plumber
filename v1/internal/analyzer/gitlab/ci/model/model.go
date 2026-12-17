@@ -14,25 +14,49 @@ import (
 )
 
 type Config struct {
-	Path     string            `json:"path"`
-	Default  *Image            `json:"default,omitempty"`
-	Jobs     []Job             `json:"jobs"`
-	Problems []yamldoc.Problem `json:"-"`
+	Path     string    `json:"path"`
+	Default  *Image    `json:"default,omitempty"`
+	Jobs     []Job     `json:"jobs"`
+	Problems []Problem `json:"-"`
 
-	root *yaml.Node
+	root      *yaml.Node
+	files     map[*yaml.Node]string
+	variables map[string]Variable
 }
 
 type Job struct {
 	Name                string `json:"name"`
+	File                string `json:"file"`
 	Line                int    `json:"line"`
 	Image               *Image `json:"image,omitempty"`
 	InheritDefaultImage bool   `json:"inherit_default_image"`
 	Trigger             bool   `json:"trigger,omitempty"`
 	Unresolved          bool   `json:"unresolved,omitempty"`
+
+	variables map[string]Variable
+}
+
+type Source struct {
+	File string
+	Data []byte
+}
+
+type Problem struct {
+	yamldoc.Problem
+
+	File string
+}
+
+func (p Problem) String() string {
+	if p.Line == 0 {
+		return p.File + ": " + p.Message
+	}
+	return p.File + ": " + p.Problem.String()
 }
 
 type Image struct {
 	Ref  string `json:"ref"`
+	File string `json:"file"`
 	Line int    `json:"line"`
 }
 
@@ -42,26 +66,41 @@ var globalKeywords = []string{
 }
 
 func Parse(path string, data []byte) (*Config, error) {
-	c := &Config{Path: path, Jobs: []Job{}}
-	doc, ok, err := root(data)
+	return Build(Source{File: path, Data: data}, nil)
+}
+
+func Build(main Source, includes []Source) (*Config, error) {
+	c := &Config{Path: main.File, Jobs: []Job{}, files: map[*yaml.Node]string{}}
+	var merged *yaml.Node
+	for _, src := range includes {
+		doc, ok, err := root(src.Data)
+		if err != nil {
+			c.Problems = append(c.Problems, Problem{File: src.File, Message: err.Error()})
+			continue
+		}
+		if ok {
+			merged = c.add(merged, doc, src.File)
+		}
+	}
+	doc, ok, err := root(main.Data)
 	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", main.File, err)
 	}
-	if !ok {
+	if ok {
+		merged = c.add(merged, doc, main.File)
+	}
+	if merged == nil {
 		return c, nil
 	}
-	if doc.Kind != yaml.MappingNode {
-		c.problem(doc, "a CI configuration is a mapping")
-		return c, nil
-	}
-	c.root = doc
-	if d := yamldoc.Value(doc, "default"); d != nil {
+	c.root = merged
+	if d := yamldoc.Value(merged, "default"); d != nil {
 		c.Default, _ = c.image(yamldoc.Value(d, "image"))
 	}
 	if c.Default == nil {
-		c.Default, _ = c.image(yamldoc.Value(doc, "image"))
+		c.Default, _ = c.image(yamldoc.Value(merged, "image"))
 	}
-	yamldoc.Pairs(doc, func(key, node *yaml.Node) {
+	c.variables = variables(yamldoc.Value(merged, "variables"))
+	yamldoc.Pairs(merged, func(key, node *yaml.Node) {
 		if slices.Contains(globalKeywords, key.Value) || strings.HasPrefix(key.Value, ".") {
 			return
 		}
@@ -72,6 +111,46 @@ func Parse(path string, data []byte) (*Config, error) {
 		c.Jobs = append(c.Jobs, c.job(key))
 	})
 	return c, nil
+}
+
+func (c *Config) add(merged, doc *yaml.Node, file string) *yaml.Node {
+	c.index(doc, file)
+	if doc.Kind != yaml.MappingNode {
+		c.problem(doc, "a CI configuration is a mapping")
+		return merged
+	}
+	return deepMerge(merged, doc)
+}
+
+func (c *Config) index(n *yaml.Node, file string) {
+	if _, ok := c.files[n]; ok {
+		return
+	}
+	c.files[n] = file
+	for _, child := range n.Content {
+		c.index(child, file)
+	}
+}
+
+func deepMerge(base, over *yaml.Node) *yaml.Node {
+	if base == nil || base.Kind != yaml.MappingNode || over.Kind != yaml.MappingNode {
+		return over
+	}
+	out := &yaml.Node{Kind: yaml.MappingNode, Tag: over.Tag, Line: over.Line, Column: over.Column}
+	at := map[string]int{}
+	yamldoc.Pairs(base, func(k, v *yaml.Node) {
+		at[k.Value] = len(out.Content)
+		out.Content = append(out.Content, k, v)
+	})
+	yamldoc.Pairs(over, func(k, v *yaml.Node) {
+		i, ok := at[k.Value]
+		if !ok {
+			out.Content = append(out.Content, k, v)
+			return
+		}
+		out.Content[i], out.Content[i+1] = k, deepMerge(out.Content[i+1], v)
+	})
+	return out
 }
 
 func root(data []byte) (node *yaml.Node, ok bool, err error) {
@@ -99,8 +178,18 @@ func root(data []byte) (node *yaml.Node, ok bool, err error) {
 }
 
 func (c *Config) job(key *yaml.Node) Job {
-	j := Job{Name: key.Value, Line: key.Line, InheritDefaultImage: true}
+	j := Job{Name: key.Value, File: c.file(key), Line: key.Line, InheritDefaultImage: true}
 	chain, complete := c.chain(key.Value, nil)
+	for _, node := range chain {
+		for k, v := range variables(yamldoc.Value(node, "variables")) {
+			if _, ok := j.variables[k]; !ok {
+				if j.variables == nil {
+					j.variables = map[string]Variable{}
+				}
+				j.variables[k] = v
+			}
+		}
+	}
 	j.Unresolved = !complete
 	for _, node := range chain {
 		img, resolved := c.image(yamldoc.Value(node, "image"))
@@ -185,7 +274,7 @@ func (c *Config) image(node *yaml.Node) (img *Image, resolved bool) {
 		c.problem(node, "an image is a string")
 		return nil, true
 	}
-	return &Image{Ref: node.Value, Line: node.Line}, true
+	return &Image{Ref: node.Value, File: c.file(node), Line: node.Line}, true
 }
 
 const maxReferences = 10
@@ -206,8 +295,15 @@ func (c *Config) resolve(node *yaml.Node) (target *yaml.Node, resolved bool) {
 	return nil, false
 }
 
+func (c *Config) file(n *yaml.Node) string {
+	if f, ok := c.files[n]; ok {
+		return f
+	}
+	return c.Path
+}
+
 func (c *Config) problem(node *yaml.Node, msg string) {
-	if p := (yamldoc.Problem{Line: node.Line, Message: msg}); !slices.Contains(c.Problems, p) {
+	if p := (Problem{File: c.file(node), Line: node.Line, Message: msg}); !slices.Contains(c.Problems, p) {
 		c.Problems = append(c.Problems, p)
 	}
 }

@@ -1,6 +1,7 @@
 package analyze
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -23,7 +24,11 @@ import (
 )
 
 func Analyzers() []analyzer.Analyzer {
-	return []analyzer.Analyzer{actions.Analyzer{}, ci.Analyzer{}, mise.Analyzer{}}
+	return analyzers("")
+}
+
+func analyzers(ciFile string) []analyzer.Analyzer {
+	return []analyzer.Analyzer{actions.Analyzer{}, ci.Analyzer{File: ciFile}, mise.Analyzer{}}
 }
 
 type analyzeOptions struct {
@@ -41,11 +46,13 @@ type analyzeCommand struct {
 	cmd  *cobra.Command
 	opts analyzeOptions
 
-	log   *zerolog.Logger
-	env   *env.Env
-	input analyzer.Input
-	plan  *analyzer.Plan
-	root  *os.Root
+	log       *zerolog.Logger
+	env       *env.Env
+	input     analyzer.Input
+	analyzers []analyzer.Analyzer
+	ciFile    string
+	plan      *analyzer.Plan
+	root      *os.Root
 
 	exitCode int
 }
@@ -72,10 +79,17 @@ in its name. Else it comes from the configuration file when it has only a
 github or only a gitlab block. A path such as owner/repo is on github.com or
 gitlab.com.
 
+On GitLab, a remote run asks GitLab for the resolved pipeline: the CI file the
+project names, with its includes, extends and references merged. Each finding
+points at the file that defines its job, an included file too. Images are
+expanded with the YAML variables and the CI/CD variables the token can read.
+
 With --offline, analyze reads the files of the working directory, or of the
 root of the git clone it is in, uncommitted edits included. Each analyzer whose
 files are there runs. It needs no token and sends no request, so imports and
-settings aren't read. --offline takes no target, no --ref and no --provider.
+settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
+or gitlab.ci_file names, and its include:local files, and it warns when other
+includes aren't read. --offline takes no target, no --ref and no --provider.
 
 --controls and --skip-controls take a control alone, such as container, for
 every analyzer that has it, or after the block of .plumber.yaml it is in, such
@@ -117,6 +131,8 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	fs.StringVar(&c.opts.Provider, "provider", "", "Provider of the target: github or gitlab (default: from the host)")
 	fs.StringVar(&c.opts.Ref, "ref", "", "Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)")
 	fs.BoolVar(&c.opts.Offline, "offline", false, "Read the files of the working directory: no provider, no token, no imports or settings")
+	fs.String("ci-file", "", "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)")
+	c.env.BindFlag("gitlab.ci_file", fs.Lookup("ci-file"))
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): container, or github.container")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
@@ -139,12 +155,15 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	}
 	c.input = analyzer.Input{Log: *c.log}
 	if c.opts.Offline {
+		c.ciFile = cfg.Gitlab.CIFile
+		c.analyzers = analyzers(c.ciFile)
 		err = c.offline(cmd, args)
 	} else {
+		c.analyzers = Analyzers()
 		err = c.remote(cmd, args)
 	}
 	if err == nil {
-		c.plan, err = analyzer.NewPlan(Analyzers(), c.input, cfg, c.opts.Controls, c.opts.SkipControls)
+		c.plan, err = analyzer.NewPlan(c.analyzers, c.input, cfg, c.opts.Controls, c.opts.SkipControls)
 	}
 	if err == nil && c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
 		err = errors.New("no control to run")
@@ -168,13 +187,16 @@ func (c *analyzeCommand) offline(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("--offline can't read %s: %w", dir, err)
 	}
 	c.input.Files = c.root.FS()
-	if !slices.ContainsFunc(Analyzers(), func(a analyzer.Analyzer) bool { return a.Applies(c.input) }) {
-		return fmt.Errorf("nothing to analyze in %s: no .github/workflows, .gitlab-ci.yml or mise config", dir)
+	if !slices.ContainsFunc(c.analyzers, func(a analyzer.Analyzer) bool { return a.Applies(c.input) }) {
+		return fmt.Errorf("nothing to analyze in %s: no .github/workflows, %s or mise config", dir, cmp.Or(c.ciFile, ci.ConfigPath))
 	}
 	return nil
 }
 
 func (c *analyzeCommand) remote(cmd *cobra.Command, args []string) error {
+	if cmd.Flags().Changed("ci-file") {
+		return errors.New("--ci-file works with --offline only: a remote run reads the CI file the GitLab project names")
+	}
 	r, err := lookup(cmd.Context(), args, c.opts.Ref, c.opts.Provider, c.env.InFile)
 	if err != nil {
 		return err

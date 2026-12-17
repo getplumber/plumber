@@ -126,6 +126,10 @@ _Avoid_: dependency, remote code
 **Resolve**:
 To read the imports, as deep as they go: level by level on GitHub, merged by the server on GitLab.
 
+**Resolved pipeline**:
+A GitLab pipeline as GitLab builds it from the CI file, with includes, components, `extends` and references merged.
+The lint API returns it at a commit, and the `gitlab-ci` analyzer checks it.
+
 **Settings**:
 What git doesn't carry and the provider's API returns: protections, rulesets, approvals, environments, variables.
 _Avoid_: sanity, project config

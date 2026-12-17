@@ -3,6 +3,7 @@ package gitlab
 import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Gitlab struct {
+	CIFile       string       `json:"ci_file,omitempty"`
 	Container    Container    `json:"container"`
 	Protection   Protection   `json:"protection"`
 	MergeRequest MergeRequest `json:"merge_request"`

@@ -132,7 +132,7 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 | Analyzer | Block of `.plumber.yaml` | Files | Runs |
 |---|---|---|---|
 | `github-actions` | `github` | `.github/workflows/*.yml` and `*.yaml` | on GitHub, or offline when `.github/workflows` exists |
-| `gitlab-ci` | `gitlab` | `.gitlab-ci.yml` | on GitLab, or offline when `.gitlab-ci.yml` exists |
+| `gitlab-ci` | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
 | `mise` | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
 
 A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
@@ -145,8 +145,10 @@ Without git, or outside a clone, it reads the working directory. Each analyzer w
 provider, and a directory with none of them is an error that exits 2. It needs no token, sends no request and skips the
 preflight, so imports and settings aren't read, and each analyzer that would have read them logs it. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
-so it isn't degraded. On GitLab, the server builds the pipeline by merging `include:`, `extends` and templates, so an
-offline run checks only what `.gitlab-ci.yml` holds itself.
+so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
+key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a
+template, a component or a URL), one warning counts them. `--ci-file` without `--offline` is a usage error, and the key
+is ignored, since a remote run reads the CI file the project names.
 
 ## Source and static analysis
 
@@ -154,11 +156,13 @@ A remote repository is read at one commit through a sparse partial clone with th
 ([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
 and checks out only the paths of the run's analyzers. The token goes to git in an HTTP header, never in the URL.
 The provider's API only resolves the ref and, in later steps, reads imports and settings. A project referenced many
-times at the same ref is read once per run.
+times at the same ref is read once per run. On GitLab, the `gitlab-ci` analyzer reads its files through the API, so
+a run that has no other analyzer makes no clone.
 
 Each analyzer expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
 images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
-wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
+wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)). On GitLab there
+is no separate static step: see the next section.
 
 ## Resolve
 
@@ -170,9 +174,15 @@ Each level is one GraphQL query with an aliased field per repository and ref. Ea
 per run, and a cycle stops. Past 100 of them, as today, the rest stays unresolved and the run is degraded. Each fetched
 file keeps its origin and level.
 
-On GitLab, the server merges the includes: the `ciConfig` GraphQL query takes the CI file and returns the merged
-configuration. One more call per top-level include tells which jobs it brought, so a finding in an include is told
-apart from one in the project's own files.
+On GitLab, the server merges the includes ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)).
+`GET /projects/:id/ci/lint` at the analyzed commit returns the resolved pipeline and its list of includes, with read
+access only. The run then reads each included file once, in parallel, to know which file defines each job: a finding
+on a job from an include points at that file, a relative path for the project's own files and a URL for the others.
+Images are expanded with the YAML variables and the CI/CD variables the token can read, from the project and its
+ancestor groups. When the lint call fails, the run reads the CI file and its `include:local` files through the API,
+with the offline warning. The "not run" list and exit 3 for that case come with the settings.
+
+At `--log-level debug`, a GitLab run logs how many API requests it sent.
 
 ## Settings
 

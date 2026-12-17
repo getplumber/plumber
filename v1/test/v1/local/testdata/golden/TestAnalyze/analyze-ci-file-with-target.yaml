@@ -1,0 +1,5 @@
+command: plumber analyze --provider gitlab a/b --ci-file gitlab/local.yml
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: --ci-file works with --offline only: a remote run reads the CI file the GitLab project names

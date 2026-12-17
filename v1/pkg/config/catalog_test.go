@@ -32,6 +32,9 @@ func settingBlocks(section reflect.Type) []string {
 	if section.Kind() == reflect.Pointer {
 		section = section.Elem()
 	}
+	if section.Kind() != reflect.Struct {
+		return nil
+	}
 	var names []string
 	for field := range section.Fields() {
 		if field.Anonymous || field.Type.Kind() != reflect.Struct {

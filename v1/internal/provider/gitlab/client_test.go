@@ -26,8 +26,10 @@ func write(t *testing.T, w http.ResponseWriter, body string) {
 }
 
 type route struct {
-	status int
-	body   string
+	status    int
+	body      string
+	header    map[string]string
+	anonymous bool
 }
 
 type requests struct {
@@ -52,10 +54,17 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 		got.mu.Lock()
 		got.list = append(got.list, key)
 		got.mu.Unlock()
-		assert.Equal(t, "t", r.Header.Get("Private-Token"))
 		rt, ok := routes[key]
+		if rt.anonymous {
+			assert.Empty(t, r.Header.Get("Private-Token"))
+		} else {
+			assert.Equal(t, "t", r.Header.Get("Private-Token"))
+		}
 		if !ok {
 			rt = route{status: http.StatusNotFound, body: `{"message": "404 Not Found"}`}
+		}
+		for k, v := range rt.header {
+			w.Header().Set(k, v)
 		}
 		w.WriteHeader(cmp.Or(rt.status, http.StatusOK))
 		write(t, w, rt.body)
@@ -145,34 +154,7 @@ func TestClientString(t *testing.T) {
 	}
 }
 
-func TestClientGitlabClient(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		baseURL string
-		error   assert.ErrorAssertionFunc
-	}
-	tests := []struct {
-		name string
-		host string
-		want want
-	}{
-		{name: "gitlab.com", host: "gitlab.com", want: want{baseURL: "https://gitlab.com/api/v4/", error: assert.NoError}},
-		{name: "self-managed", host: "gitlab.example.com", want: want{baseURL: "https://gitlab.example.com/api/v4/", error: assert.NoError}},
-		{name: "self-managed with a port", host: "gitlab.example.com:8443", want: want{baseURL: "https://gitlab.example.com:8443/api/v4/", error: assert.NoError}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c, err := New(zerolog.Nop(), tt.host, "g/p", "")
-			require.NoError(t, err)
-			gl, err := c.gitlabClient("t")
-			tt.want.error(t, err)
-			assert.Equal(t, tt.want.baseURL, gl.BaseURL().String())
-		})
-	}
-}
-
-func TestClientResolve(t *testing.T) {
+func TestClientSession(t *testing.T) {
 	t.Parallel()
 	forbidden := route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
 	project := projectRoutes("", "abc")[projectPath]
@@ -236,12 +218,16 @@ func TestClientResolve(t *testing.T) {
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			client := testClient(srv, &logs, tt.ref)
-			gl, err := client.gitlabClient("t")
-			require.NoError(t, err)
-			sha, err := client.resolve(t.Context(), gl)
+			s, err := client.session(t.Context())
 			tt.want.error(t, err)
-			assert.Equal(t, tt.want.sha, sha)
+			if err == nil {
+				assert.Equal(t, tt.want.sha, s.sha)
+				again, err := client.session(t.Context())
+				require.NoError(t, err)
+				assert.Same(t, s, again)
+			}
 			assert.Equal(t, tt.want.requests, got.get(), "requests")
+			assert.Equal(t, int64(len(tt.want.requests)), client.requests.Load(), "counted requests")
 		})
 	}
 }
@@ -279,6 +265,35 @@ func TestClientToken(t *testing.T) {
 			got, err := (&Client{Token: tt.own}).token()
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.token, got)
+		})
+	}
+}
+
+func TestClientClose(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		log string
+	}
+	tests := []struct {
+		name    string
+		session bool
+		want    want
+	}{
+		{name: "after a session", session: true, want: want{log: "gitlab.com/g/p: 2 API requests sent"}},
+		{name: "no request", want: want{log: "gitlab.com/g/p: 0 API requests sent"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := server(t, projectRoutes("", "abc"))
+			var logs bytes.Buffer
+			c := testClient(srv, &logs, "")
+			if tt.session {
+				_, err := c.session(t.Context())
+				require.NoError(t, err)
+			}
+			require.NoError(t, c.Close())
+			assert.Contains(t, logs.String(), `"level":"debug","message":"`+tt.want.log+`"`)
 		})
 	}
 }
