@@ -131,46 +131,35 @@ func NewPlan(all []Analyzer, in Input, only, skip []string) (*Plan, error) {
 	if err := checkNames(candidates, slices.Concat(only, skip)); err != nil {
 		return nil, err
 	}
-	var steps []step
-	var run, off []string
+	var applicable, steps []step
 	for _, candidate := range candidates {
 		if !applies(candidate.analyzer, in) {
 			continue
 		}
-		s, named, turnedOff := choose(candidate, in, only, skip)
-		run = append(run, named...)
-		off = append(off, turnedOff...)
-		if len(s.controls) > 0 {
+		applicable = append(applicable, candidate)
+		if s := choose(candidate, in, only, skip); len(s.controls) > 0 {
 			steps = append(steps, s)
 		}
 	}
-	if missing := slices.DeleteFunc(slices.Clone(only), func(n string) bool { return slices.Contains(run, n) }); len(missing) > 0 {
+	if missing := slices.DeleteFunc(slices.Clone(only), func(n string) bool { return named(applicable, skip, n, anyControl) }); len(missing) > 0 {
 		return nil, fmt.Errorf("controls that no analyzer of this run has: %s", strings.Join(missing, ", "))
 	}
-	if off = slices.DeleteFunc(off, func(n string) bool { return onSomewhere(steps, n) }); len(off) > 0 {
+	off := slices.DeleteFunc(slices.Clone(only), func(n string) bool {
+		return !named(applicable, skip, n, turnedOff) || named(steps, nil, n, anyControl)
+	})
+	if len(off) > 0 {
 		return nil, fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
 	}
 	return &Plan{steps: steps}, nil
 }
 
-func choose(candidate step, in Input, only, skip []string) (s step, run, off []string) {
+func choose(candidate step, in Input, only, skip []string) step {
 	a := candidate.analyzer
-	s = step{analyzer: a}
+	s := step{analyzer: a}
 	var unread []string
 	for _, c := range candidate.controls {
-		if !selected(only, skip, a.Name(), c.Name) {
-			continue
-		}
-		for _, n := range only {
-			if matches(n, a.Name(), c.Name) {
-				run = append(run, n)
-				if len(c.Checks) == 0 {
-					off = append(off, n)
-				}
-			}
-		}
 		switch {
-		case len(c.Checks) == 0:
+		case turnedOff(c) || !selected(only, skip, a.Name(), c.Name):
 		case c.Settings && in.Offline():
 			unread = append(unread, c.Name)
 		default:
@@ -180,26 +169,32 @@ func choose(candidate step, in Input, only, skip []string) (s step, run, off []s
 	if len(unread) > 0 {
 		in.Log.Info().Msgf("%s: offline, the settings aren't read, so these controls don't run: %s", a.Name(), strings.Join(unread, ", "))
 	}
-	return s, run, off
+	return s
 }
 
-func onSomewhere(steps []step, name string) bool {
+func anyControl(policy.Control) bool { return true }
+
+func turnedOff(c policy.Control) bool { return len(c.Checks) == 0 }
+
+func named(steps []step, skip []string, name string, keep func(policy.Control) bool) bool {
 	return slices.ContainsFunc(steps, func(s step) bool {
-		return slices.ContainsFunc(s.controls, func(c policy.Control) bool { return matches(name, s.analyzer.Name(), c.Name) })
+		return slices.ContainsFunc(s.controls, func(c policy.Control) bool {
+			return matches(name, s.analyzer.Name(), c.Name) && selected(nil, skip, s.analyzer.Name(), c.Name) && keep(c)
+		})
 	})
 }
 
-func matches(name, block, control string) bool {
-	return name == control || name == qualified(block, control)
+func matches(name, analyzer, control string) bool {
+	return name == control || name == qualified(analyzer, control)
 }
 
-func qualified(block, control string) string {
-	return block + "." + control
+func qualified(analyzer, control string) string {
+	return analyzer + "." + control
 }
 
-func selected(only, skip []string, block, control string) bool {
+func selected(only, skip []string, analyzer, control string) bool {
 	in := func(names []string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return matches(n, block, control) })
+		return slices.ContainsFunc(names, func(n string) bool { return matches(n, analyzer, control) })
 	}
 	return (len(only) == 0 || in(only)) && !in(skip)
 }
