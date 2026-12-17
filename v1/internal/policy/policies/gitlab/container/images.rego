@@ -9,16 +9,14 @@ package gitlab.container
 # METADATA
 # title: Job images
 # description: |
-#   Each image with ref, line, job, file, unresolved (the reference still
-#   holds a variable) and default_tag. An image with neither tag nor digest
-#   counts as latest, the tag GitLab pulls.
+#   Each image with ref, line, job, file and unresolved (the reference still
+#   holds a variable).
 images contains {
 	"ref": image.ref,
 	"line": image.line,
 	"job": job.name,
 	"file": _file(job, image),
 	"unresolved": contains(image.ref, "$"),
-	"default_tag": "latest",
 } if {
 	some job in input.ci.jobs
 

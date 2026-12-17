@@ -1,8 +1,7 @@
-config: &config
-  trusted_urls: [docker.io/library/*, "${CI_REGISTRY}/*", "registry.example.com/team/*"]
-  trust_docker_hub_official_images: true
 images:
-  config: *config
+  config:
+    trusted_urls: [docker.io/library/*, "${CI_REGISTRY}/*", "registry.example.com/team/*"]
+    trust_docker_hub_official_images: true
   ci:
     path: .gitlab-ci.yml
     default: {ref: "acme/base:1", line: 2}

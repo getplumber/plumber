@@ -20,7 +20,6 @@ _images contains {
 	"job": job.id,
 	"file": workflow.path,
 	"unresolved": contains(image.ref, "${{"),
-	"default_tag": "latest",
 } if {
 	some workflow in input.workflows
 	some job in workflow.jobs
