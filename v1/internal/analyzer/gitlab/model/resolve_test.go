@@ -38,6 +38,20 @@ func TestResolve(t *testing.T) {
 			},
 		},
 		{
+			name:     "function lines from the files, when the files have the same steps",
+			main:     "include: c.yml\nown:\n  run:\n    - func: r/g/a:1\nmoved:\n  run:\n    - func: r/g/old:1\n",
+			includes: []Source{Decode("c.yml", []byte("scan:\n  run:\n    - func: r/g/s:1\n"))},
+			merged:   "scan:\n  run:\n    - func: r/g/s:1\nown:\n  run:\n    - func: r/g/a:1\nmoved:\n  run:\n    - func: r/g/new:1\n    - func: r/g/more:1\n",
+			want: want{jobs: []Job{
+				{Name: "scan", File: "c.yml", Line: 1, InheritDefaultImage: true, Functions: []Function{{Ref: "r/g/s:1", Kind: "remote", File: "c.yml", Line: 3}}},
+				{Name: "own", File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Functions: []Function{{Ref: "r/g/a:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 4}}},
+				{Name: "moved", File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Functions: []Function{
+					{Ref: "r/g/new:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 5},
+					{Ref: "r/g/more:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 5},
+				}},
+			}},
+		},
+		{
 			name:   "default image line from the file",
 			main:   "default:\n  image: d:1\n",
 			merged: "default:\n  image: d:1\n",

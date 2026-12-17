@@ -87,9 +87,18 @@ func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error
 	if err != nil {
 		return nil, err
 	}
+	doc, err := read(in, a.Name(), p)
+	if err != nil {
+		return nil, err
+	}
+	doc.Project = &p.Project
+	return doc, nil
+}
+
+func read(in analyzer.Input, name string, p *model.Pipeline) (*Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
-		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", a.Name(), p.LintError, p.ConfigPath)
+		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)
 		if unread > 0 {
 			msg += ", and " + unreadIncludes(unread, p.ConfigPath)
 		}
@@ -98,7 +107,7 @@ func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error
 	}
 	for _, inc := range p.Includes {
 		if inc.Err != nil {
-			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", a.Name(), inc.Type, inc.Location, p.ConfigPath, inc.Err)
+			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", name, inc.Type, inc.Location, p.ConfigPath, inc.Err)
 		}
 	}
 	return Resolve(p)

@@ -38,12 +38,15 @@ func TestControls(t *testing.T) {
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
 					{Name: "authorized_sources", Config: def.Container.AuthorizedSources},
 				}},
+				{Name: "functions", Checks: []policy.Check{
+					{Name: "authorized_sources", Config: def.Functions.AuthorizedSources},
+				}},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Name: "container"}}},
+			want:    want{controls: []policy.Control{{Name: "container"}, {Name: "functions"}}},
 		},
 	}
 	for _, tt := range tests {

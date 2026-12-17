@@ -46,3 +46,17 @@ func TestGitLabIssue103(t *testing.T) {
 		})
 	}
 }
+
+func TestGitLabIssue415(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-415", "--controls", "functions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}

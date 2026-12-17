@@ -24,7 +24,7 @@ const (
 
 func (s *session) readPipeline(ctx context.Context) *model.Pipeline {
 	files := repoFS{ctx: ctx, s: s}
-	p := &model.Pipeline{ConfigPath: ciConfigPath(s.project), Files: files}
+	p := &model.Pipeline{Project: s.describe(), ConfigPath: ciConfigPath(s.project), Files: files}
 	var lint *gitlab.ProjectLintResult
 	var wg sync.WaitGroup
 	wg.Go(func() { lint, p.LintError = s.lint(ctx) })
@@ -37,6 +37,15 @@ func (s *session) readPipeline(ctx context.Context) *model.Pipeline {
 	p.Merged = []byte(lint.MergedYaml)
 	p.Includes = s.includes(ctx, lint.Includes)
 	return p
+}
+
+func (s *session) describe() model.Project {
+	host := strings.ToLower(s.host)
+	registry := "registry." + host
+	if prefix := strings.TrimSpace(s.project.ContainerRegistryImagePrefix); prefix != "" {
+		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
+	}
+	return model.Project{Path: s.project.PathWithNamespace, Host: host, RegistryHost: registry}
 }
 
 func ciConfigPath(p *gitlab.Project) string {

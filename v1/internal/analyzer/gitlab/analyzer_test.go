@@ -98,6 +98,9 @@ func resolved(merged string, includes ...model.Include) *model.Pipeline {
 	}
 }
 
+const functionsCI = "build:\n  image: b@sha256:0\n  run:\n    - func: registry.gitlab.com/acme/tools/greet:1\n" +
+	"    - func: ./local\n    - func: registry.gitlab.com/other/greet:1\n"
+
 func TestAnalyzerRun(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -158,6 +161,21 @@ func TestAnalyzerRun(t *testing.T) {
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
 			},
+		},
+		{
+			name: "functions: the project's own group is trusted, online, even when lint fails",
+			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+				Project:    model.Project{Path: "acme/app", Host: "gitlab.com", RegistryHost: "registry.gitlab.com"},
+				ConfigPath: ".gitlab-ci.yml",
+				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte(functionsCI)}},
+				LintError:  errors.New("x"),
+			}},
+			want: want{findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "}},
+		},
+		{
+			name:  "functions offline: no project, so no group to trust",
+			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte(functionsCI)}},
+			want:  want{findings: []string{"ISSUE-415 build .gitlab-ci.yml:4 ", "ISSUE-415 build .gitlab-ci.yml:6 "}},
 		},
 		{
 			name: "lint fails, every include in the repository",
