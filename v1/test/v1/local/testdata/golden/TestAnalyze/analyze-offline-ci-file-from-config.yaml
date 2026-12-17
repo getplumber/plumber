@@ -5,7 +5,7 @@ stdout: |
     "findings": [
       {
         "code": "ISSUE-102",
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "control": "container",
         "severity": "medium",
         "file": "gitlab/jobs.yml",
@@ -17,7 +17,7 @@ stdout: |
       },
       {
         "code": "ISSUE-103",
-        "analyzer": "gitlab-ci",
+        "analyzer": "gitlab",
         "control": "container",
         "severity": "high",
         "file": "gitlab/jobs.yml",

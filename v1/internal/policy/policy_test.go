@@ -56,7 +56,7 @@ func TestEval(t *testing.T) {
 		{
 			name: "github forbidden tag",
 			input: Input{
-				Analyzer: "github-actions", Document: map[string]any{
+				Analyzer: "github", Document: map[string]any{
 					"workflows": []any{map[string]any{
 						"path": ".github/workflows/ci.yml",
 						"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
@@ -83,7 +83,7 @@ func TestEval(t *testing.T) {
 		{
 			name: "gitlab",
 			input: Input{
-				Analyzer: "gitlab-ci", Document: map[string]any{
+				Analyzer: "gitlab", Document: map[string]any{
 					"ci": map[string]any{
 						"path": ".gitlab-ci.yml",
 						"jobs": []any{map[string]any{
@@ -106,15 +106,15 @@ func TestEval(t *testing.T) {
 		{
 			name: "empty document",
 			input: Input{
-				Analyzer: "github-actions", Document: map[string]any{"workflows": []any{}},
+				Analyzer: "github", Document: map[string]any{"workflows": []any{}},
 				Controls: controls,
 			},
 			want: want{findings: []finding.Finding{}, error: assert.NoError},
 		},
 		{
-			name: "github document, gitlab-ci analyzer",
+			name: "github document, gitlab analyzer",
 			input: Input{
-				Analyzer: "gitlab-ci", Document: map[string]any{"workflows": []any{map[string]any{
+				Analyzer: "gitlab", Document: map[string]any{"workflows": []any{map[string]any{
 					"path": ".github/workflows/ci.yml",
 					"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
 				}}},
@@ -129,17 +129,17 @@ func TestEval(t *testing.T) {
 		},
 		{
 			name:  "nil controls",
-			input: Input{Analyzer: "github-actions", Document: map[string]any{}},
+			input: Input{Analyzer: "github", Document: map[string]any{}},
 			want:  want{error: errorContains("no control to run")},
 		},
 		{
 			name:  "empty controls",
-			input: Input{Analyzer: "github-actions", Document: map[string]any{}, Controls: []Control{}},
+			input: Input{Analyzer: "github", Document: map[string]any{}, Controls: []Control{}},
 			want:  want{error: errorContains("no control to run")},
 		},
 		{
 			name:  "document not encodable",
-			input: Input{Analyzer: "github-actions", Document: func() {}, Controls: controls},
+			input: Input{Analyzer: "github", Document: func() {}, Controls: controls},
 			want:  want{error: errorContains("evaluate data.plumber.deny")},
 		},
 	}

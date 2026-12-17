@@ -11,7 +11,7 @@ ci: &ci
   jobs:
     - {name: build, line: 2, inherit_default_image: true, image: {ref: "node:latest", line: 3}}
 one_control:
-  analyzer: github-actions
+  analyzer: github
   document: {workflows: *workflows}
   controls:
     - name: container
@@ -19,7 +19,7 @@ one_control:
         - name: forbidden_tags
           config: {tags: [latest], must_be_pinned_by_digest: false}
 config_reaches_policy:
-  analyzer: github-actions
+  analyzer: github
   document: {workflows: *workflows}
   controls:
     - name: container
@@ -27,7 +27,7 @@ config_reaches_policy:
         - name: forbidden_tags
           config: {tags: [], must_be_pinned_by_digest: true}
 two_checks:
-  analyzer: github-actions
+  analyzer: github
   document: {workflows: *workflows}
   controls:
     - name: container
@@ -37,11 +37,11 @@ two_checks:
         - name: other_check
           config: {}
 no_controls:
-  analyzer: github-actions
+  analyzer: github
   document: {workflows: *workflows}
   controls: []
 gitlab:
-  analyzer: gitlab-ci
+  analyzer: gitlab
   document: {ci: *ci}
   controls:
     - name: container
@@ -49,7 +49,7 @@ gitlab:
         - name: forbidden_tags
           config: {tags: [latest], must_be_pinned_by_digest: false}
 other_analyzer_controls:
-  analyzer: gitlab-ci
+  analyzer: gitlab
   document: {workflows: *workflows}
   controls:
     - name: container

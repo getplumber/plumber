@@ -129,11 +129,16 @@ token and no network.
 
 A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.md)):
 
-| Analyzer | Block of `.plumber.yaml` | Files | Runs |
-|---|---|---|---|
-| `github-actions` | `github` | `.github/workflows/*.yml` and `*.yaml` | on GitHub, or offline when `.github/workflows` exists |
-| `gitlab-ci` | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
-| `mise` | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
+| Analyzer | Files | Runs |
+|---|---|---|
+| `github` | `.github/workflows/*.yml` and `*.yaml` | on GitHub, or offline when `.github/workflows` exists |
+| `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
+| `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
+
+Each analyzer is built from its block of the configuration, which has its name, and declares its forge, the files
+that mark it offline, its own flags, such as `--ci-file` for `gitlab`, and its controls. A control reads the
+repository's files or its settings. The plan picks the analyzers of the run from those
+declarations ([ADR 0020](adr/0020-analyzers-declare-the-plan-chooses.md)).
 
 A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
 `github.container`. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
@@ -142,8 +147,9 @@ the findings of all the analyzers are merged into one report and one score.
 
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
-provider, and a directory with none of them is an error that exits 2. It needs no token, sends no request and skips the
-preflight, so imports and settings aren't read, and each analyzer that would have read them logs it. A target, `--ref`
+provider, and a directory with none of them is an error that exits 2 and names each analyzer with its first file. It needs no token, sends no request and skips the
+preflight, so imports and settings aren't read: the settings controls don't run, and each analyzer logs what it
+didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
 key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a
@@ -156,7 +162,7 @@ A remote repository is read at one commit through a sparse partial clone with th
 ([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
 and checks out only the paths of the run's analyzers. The token goes to git in an HTTP header, never in the URL.
 The provider's API only resolves the ref and, in later steps, reads imports and settings. A project referenced many
-times at the same ref is read once per run. On GitLab, the `gitlab-ci` analyzer reads its files through the API, so
+times at the same ref is read once per run. On GitLab, the `gitlab` analyzer reads its files through the API, so
 a run that has no other analyzer makes no clone.
 
 Each analyzer expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix

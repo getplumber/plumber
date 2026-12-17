@@ -10,8 +10,9 @@ type Check struct {
 }
 
 type Control struct {
-	Name   string  `json:"name"`
-	Checks []Check `json:"checks"`
+	Name     string  `json:"name"`
+	Checks   []Check `json:"checks"`
+	Settings bool    `json:"-"`
 }
 
 func NewControl(name string, config Config, checks ...Check) Control {

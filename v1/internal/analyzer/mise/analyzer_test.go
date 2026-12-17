@@ -1,8 +1,6 @@
 package mise
 
 import (
-	"context"
-	"io/fs"
 	"testing"
 	"testing/fstest"
 
@@ -14,47 +12,41 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-type forge string
-
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
-
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
-	a := Analyzer{}
+	a := New(config.Default().Mise)
 	assert.Equal(t, "mise", a.Name())
-	assert.Equal(t, "mise", a.Block())
+	assert.Empty(t, a.Provider())
 	assert.Contains(t, a.Paths(), "mise.toml")
+	assert.Equal(t, a.Paths(), a.Markers())
+	assert.Empty(t, a.Flags())
 }
 
 func TestAnalyzerControls(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.Mise.Enabled = true
-	assert.Equal(t, []policy.Control{{Name: "mise"}}, Analyzer{}.Controls(cfg))
+	assert.Equal(t, []policy.Control{{Name: "mise"}}, New(cfg.Mise).Controls())
 }
 
-func TestAnalyzerApplies(t *testing.T) {
+func TestAnalyzerMarkers(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		in   analyzer.Input
-		want bool
+		name  string
+		files fstest.MapFS
+		want  bool
 	}{
-		{name: "offline, mise.toml", in: analyzer.Input{Files: fstest.MapFS{"mise.toml": {}}}, want: true},
-		{name: "offline, .config/mise/config.toml", in: analyzer.Input{Files: fstest.MapFS{".config/mise/config.toml": {}}}, want: true},
-		{name: "offline, .tool-versions", in: analyzer.Input{Files: fstest.MapFS{".tool-versions": {}}}, want: true},
-		{name: "offline, mise.local.toml", in: analyzer.Input{Files: fstest.MapFS{"mise.local.toml": {}}}, want: true},
-		{name: "offline, mise-tasks", in: analyzer.Input{Files: fstest.MapFS{"mise-tasks/build": {}}}, want: true},
-		{name: "offline, no mise file", in: analyzer.Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}},
-		{name: "GitHub", in: analyzer.Input{Provider: forge("github")}, want: true},
-		{name: "GitLab", in: analyzer.Input{Provider: forge("gitlab")}, want: true},
+		{name: "mise.toml", files: fstest.MapFS{"mise.toml": {}}, want: true},
+		{name: ".config/mise/config.toml", files: fstest.MapFS{".config/mise/config.toml": {}}, want: true},
+		{name: ".tool-versions", files: fstest.MapFS{".tool-versions": {}}, want: true},
+		{name: "mise.local.toml", files: fstest.MapFS{"mise.local.toml": {}}, want: true},
+		{name: "mise-tasks", files: fstest.MapFS{"mise-tasks/build": {}}, want: true},
+		{name: "no mise file", files: fstest.MapFS{".gitlab-ci.yml": {}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Analyzer{}.Applies(tt.in))
+			assert.Equal(t, tt.want, analyzer.Found(tt.files, Analyzer{}.Markers()...))
 		})
 	}
 }

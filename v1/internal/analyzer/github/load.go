@@ -1,4 +1,4 @@
-package actions
+package github
 
 import (
 	"errors"
@@ -6,7 +6,7 @@ import (
 	"io/fs"
 	"path"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/actions/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
 const WorkflowsDir = ".github/workflows"

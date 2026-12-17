@@ -14,7 +14,7 @@ Built:
 
 | Change | v0 |
 |---|---|
-| `analyze [target]` runs every analyzer of the repository's provider and merges their findings into one report: `github-actions` and `mise` on GitHub, `gitlab-ci` and `mise` on GitLab. Each finding names its analyzer | One provider per run, which checks mise as one of its controls |
+| `analyze [target]` runs every analyzer of the repository's provider and merges their findings into one report: `github` and `mise` on GitHub, `gitlab` and `mise` on GitLab. Each finding names its analyzer | One provider per run, which checks mise as one of its controls |
 | The target is a path, a URL or a git remote, and its host gives the provider: github.com, `*.ghe.com`, gitlab.com, or a host with `github` or `gitlab` in its name. Otherwise `--provider` or a `.plumber.yaml` with one provider's block says it | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
 | Without a target, `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, and reads that commit from the provider. A remote run reads its files through a sparse clone, so it needs the `git` binary | A local run reads the files on disk |
 | `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml`, or the file `--ci-file` names, and its `include:local` files, and warns once when other includes aren't read | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
