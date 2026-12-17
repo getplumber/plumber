@@ -18,7 +18,7 @@ _images contains {
 	"ref": image.ref,
 	"line": image.line,
 	"job": job.name,
-	"file": input.ci.path,
+	"file": _file(job, image),
 	"unresolved": contains(image.ref, "$"),
 	"default_tag": "",
 } if {
@@ -37,3 +37,9 @@ _default_image(job) := input.ci.default if {
 	job.inherit_default_image
 	not object.get(job, "unresolved", false)
 } else := {}
+
+_file(job, image) := image.file if {
+	object.get(image, "file", "") != ""
+} else := job.file if {
+	object.get(job, "file", "") != ""
+} else := input.ci.path

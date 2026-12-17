@@ -51,6 +51,9 @@ func TestDefault(t *testing.T) {
 	var gotOff []string
 	topics := reflect.ValueOf(got).Elem()
 	for topicField, topic := range topics.Fields() {
+		if topic.Kind() != reflect.Struct {
+			continue
+		}
 		assert.True(t, topic.FieldByName("Enabled").Bool(), "%s is off by default", topicField.Name)
 		for checkField, check := range topic.Fields() {
 			if !checkField.Anonymous && !check.FieldByName("Enabled").Bool() {

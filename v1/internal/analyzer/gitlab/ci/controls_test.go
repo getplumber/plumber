@@ -56,6 +56,9 @@ func TestControls(t *testing.T) {
 func everyCheckOn() *configgitlab.Gitlab {
 	section := configgitlab.Default()
 	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
+		if topic.Kind() != reflect.Struct {
+			continue
+		}
 		for _, field := range topic.Fields() {
 			field.FieldByName("Enabled").SetBool(true)
 		}

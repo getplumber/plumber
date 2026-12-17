@@ -6,21 +6,15 @@ import (
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
-	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type unreadable struct{ fstest.MapFS }
 
 func (unreadable) ReadFile(name string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
-}
-
-func errorContains(part string) assert.ErrorAssertionFunc {
-	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
-		return assert.ErrorContains(t, err, part, msgAndArgs...)
-	}
 }
 
 func TestInputProblems(t *testing.T) {
@@ -35,12 +29,12 @@ func TestInputProblems(t *testing.T) {
 	}{
 		{name: "no problem", ci: &model.Config{Path: ".gitlab-ci.yml"}},
 		{
-			name: "each problem with the path of the file",
+			name: "each problem with the path of its file",
 			ci: &model.Config{
 				Path:     ".gitlab-ci.yml",
-				Problems: []yamldoc.Problem{{Line: 3, Message: "x"}, {Line: 1, Message: "y"}},
+				Problems: []model.Problem{{File: ".gitlab-ci.yml", Line: 3, Message: "x"}, {File: "ci/a.yml", Line: 1, Message: "y"}},
 			},
-			want: want{problems: []string{".gitlab-ci.yml: line 3: x", ".gitlab-ci.yml: line 1: y"}},
+			want: want{problems: []string{".gitlab-ci.yml: line 3: x", "ci/a.yml: line 1: y"}},
 		},
 	}
 	for _, tt := range tests {
@@ -55,45 +49,102 @@ func TestInputProblems(t *testing.T) {
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		jobs  []model.Job
-		error assert.ErrorAssertionFunc
+		jobs   []model.Job
+		unread int
+		error  string
 	}
 	tests := []struct {
 		name  string
+		path  string
 		files fs.FS
 		want  want
 	}{
 		{
-			name:  "jobs of .gitlab-ci.yml",
-			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: node:22\ntest: [x]\n")}, "other.yml": {Data: []byte("lint: {}\n")}},
+			name:  "jobs of the CI file and its include:local files",
+			path:  ".gitlab-ci.yml",
+			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [a.yml, b.yml]\nbuild:\n  image: node:22\n")}, "a.yml": {Data: []byte("lint: {}\n")}},
 			want: want{
-				jobs: []model.Job{{
-					Name: "build", Line: 1, Image: &model.Image{Ref: "node:22", Line: 2}, InheritDefaultImage: true,
-				}},
-				error: assert.NoError,
+				jobs: []model.Job{
+					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+				},
+				unread: 1,
 			},
 		},
-		{
-			name:  "no CI file is a configuration without a job",
-			files: fstest.MapFS{},
-			want:  want{jobs: []model.Job{}, error: assert.NoError},
-		},
-		{
-			name:  "invalid YAML",
-			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build: [\n")}},
-			want:  want{error: errorContains("parse .gitlab-ci.yml")},
-		},
-		{name: "unreadable", files: unreadable{}, want: want{error: errorContains("read .gitlab-ci.yml: open .gitlab-ci.yml: permission denied")}},
+		{name: "no CI file is a configuration without a job", path: "ci.yml", files: fstest.MapFS{}, want: want{jobs: []model.Job{}}},
+		{name: "invalid YAML", path: ".gitlab-ci.yml", files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build: [\n")}}, want: want{error: "parse .gitlab-ci.yml"}},
+		{name: "unreadable", path: ".gitlab-ci.yml", files: unreadable{}, want: want{error: "read .gitlab-ci.yml: open .gitlab-ci.yml: permission denied"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in, err := Load(tt.files)
-			if !tt.want.error(t, err) || err != nil {
+			in, unread, err := Load(tt.files, tt.path)
+			if tt.want.error != "" {
+				require.ErrorContains(t, err, tt.want.error)
 				return
 			}
-			assert.Equal(t, ConfigPath, in.CI.Path)
+			require.NoError(t, err)
+			assert.Equal(t, tt.path, in.CI.Path)
 			assert.Equal(t, tt.want.jobs, in.CI.Jobs)
+			assert.Equal(t, tt.want.unread, unread)
+		})
+	}
+}
+
+func TestResolve(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		jobs  []model.Job
+		error string
+	}
+	tests := []struct {
+		name     string
+		pipeline *model.Pipeline
+		want     want
+	}{
+		{
+			name: "included jobs in their file, read includes only, CI/CD variables expanded",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
+				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
+				Includes: []model.Include{
+					{File: "https://h/o/l/-/blob/s/x.yml", Data: []byte("x:\n  image: x:1\n")},
+					{File: "gone.yml", Err: fs.ErrNotExist},
+				},
+				Variables: map[string]model.Variable{"R": {Value: "r"}},
+			},
+			want: want{jobs: []model.Job{
+				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true},
+				{Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2}, InheritDefaultImage: true},
+			}},
+		},
+		{
+			name:     "main file missing",
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
+			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}},
+		},
+		{
+			name:     "main file unreadable",
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: unreadable{}},
+			want:     want{error: "read ci.yml: open ci.yml: permission denied"},
+		},
+		{
+			name:     "invalid main file",
+			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{"ci.yml": {Data: []byte("x: [\n")}}},
+			want:     want{error: "parse ci.yml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc, err := Resolve(tt.pipeline)
+			if tt.want.error != "" {
+				require.ErrorContains(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.jobs, doc.CI.Jobs)
 		})
 	}
 }

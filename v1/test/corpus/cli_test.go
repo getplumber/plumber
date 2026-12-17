@@ -32,7 +32,7 @@ func v1CLI(bin string) cli {
 		name: "v1",
 		bin:  bin,
 		args: func(tt corpusCase) []string {
-			return []string{"analyze", tt.repo, "--ref", tt.tag, "-o", reportFile}
+			return []string{"analyze", tt.repo, "--ref", tt.tag, "-o", reportFile, "--log-level", "debug"}
 		},
 		findings: readV1Findings,
 	}

@@ -46,7 +46,7 @@ func Evaluate(ctx context.Context, in Input, name string, doc Document, offline 
 	for _, msg := range doc.Problems() {
 		in.Log.Warn().Msg(msg)
 	}
-	if in.Offline() {
+	if in.Offline() && offline != "" {
 		in.Log.Info().Msgf("%s: offline, %s", name, offline)
 	}
 	return policy.Eval(ctx, policy.Input{Analyzer: name, Document: doc, Controls: controls})

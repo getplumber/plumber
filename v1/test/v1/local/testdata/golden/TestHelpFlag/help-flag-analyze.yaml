@@ -21,10 +21,17 @@ stdout: |
   github or only a gitlab block. A path such as owner/repo is on github.com or
   gitlab.com.
 
+  On GitLab, a remote run asks GitLab for the resolved pipeline: the CI file the
+  project names, with its includes, extends and references merged. Each finding
+  points at the file that defines its job, an included file too. Images are
+  expanded with the YAML variables and the CI/CD variables the token can read.
+
   With --offline, analyze reads the files of the working directory, or of the
   root of the git clone it is in, uncommitted edits included. Each analyzer whose
   files are there runs. It needs no token and sends no request, so imports and
-  settings aren't read. --offline takes no target, no --ref and no --provider.
+  settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
+  or gitlab.ci_file names, and its include:local files, and it warns when other
+  includes aren't read. --offline takes no target, no --ref and no --provider.
 
   --controls and --skip-controls take a control alone, such as container, for
   every analyzer that has it, or after the block of .plumber.yaml it is in, such
@@ -49,6 +56,7 @@ stdout: |
         --provider string         Provider of the target: github or gitlab (default: from the host)
         --ref string              Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
         --offline[=true|false]    Read the files of the working directory: no provider, no token, no imports or settings
+        --ci-file file            With --offline, the GitLab CI file to read (default: .gitlab-ci.yml)
     -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
         --controls strings        Run only the listed controls (comma-separated): container, or github.container
         --skip-controls strings   Run every control but the listed ones (comma-separated)

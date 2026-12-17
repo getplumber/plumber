@@ -26,7 +26,7 @@ v1/
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place checks, on both providers, one file per check
     identity/                finding identity (10)
-    gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (10)
+    gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (16)
   internal/
     cli/                     the root command, and one package per command group
     log/                     the zerolog logger
@@ -35,10 +35,12 @@ v1/
     git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
     jsonkey/                 JSON key names of the Go types
     yamldoc/                 decodes YAML with the line of every node
-    provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests
+    provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests; on GitLab, the
+                             resolved pipeline, the included files and the CI/CD variables, with a request counter
     analyzer/                the analyzers' contract, and the plan that runs them and merges their findings
       github/actions/        the github-actions analyzer: loads the workflows; model/ holds the typed document
-      gitlab/ci/             the gitlab-ci analyzer: loads .gitlab-ci.yml; model/ holds the typed document
+      gitlab/ci/             the gitlab-ci analyzer: reads the resolved pipeline, or the CI file and its include:local
+                             files offline; model/ holds the typed document
       mise/                  the mise analyzer
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
@@ -202,10 +204,11 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
    change between two runs. The OCSF one did in monorepo#688.
 10. GitLab, on top of step 2:
-    - static: `pkg/gitlab`, the typed model with `include:local`, CI/CD variables and the custom CI file path of
-      the project settings, then the policies, one control per PR. The model already expands what one file
-      settles ([ADR 0007](adr/0007-resolve-what-one-gitlab-file-settles.md)).
-    - resolve: the `ciConfig` merge, and which include brought which job.
+    - the resolved pipeline: the lint API at the analyzed commit, the file of each job, CI/CD variables, offline
+      `include:local` and `--ci-file` ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
+      separate static and resolve step. The client stays in `internal/provider/gitlab`, and `pkg/gitlab` waits for
+      the platform move at step 16.
+    - the policies, one control per PR.
     - settings: the `gitlab-settings` analyzer and its policies.
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
@@ -236,7 +239,9 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
     from the last commit before the switch, and released binaries have no `config init` between the two.
 18. Documentation, in one PR, and none before it: the user guides, the command and configuration references, and
     what the site needs to render them. It settles how they are written and published.
+19. Optimization (monorepo#1003): fewer requests and faster runs, each change measured on the corpus. It changes no
+    finding.
 
 Steps 10 and 11 can run in either order, and 12 can start when one of them is done. Every PR of steps 10 to 12 runs
 the corpus of its provider and lists each new expected difference. Step 14 can run at any time, step 15 needs both
-providers and the switch, steps 16 and 17 come after the switch, and step 18 comes last.
+providers and the switch, steps 16 and 17 come after the switch, step 18 comes after them, and step 19 comes last.

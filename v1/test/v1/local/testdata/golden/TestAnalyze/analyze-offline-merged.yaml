@@ -55,5 +55,4 @@ stdout: |
   }
 stderr: |
   INF github-actions: offline, imported actions and reusable workflows aren't read
-  INF gitlab-ci: offline, the includes and components of .gitlab-ci.yml aren't read
   WRN found 4 findings

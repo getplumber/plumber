@@ -29,7 +29,7 @@ The top level of the file.
 | `version` | string | The version of the file's format. |
 | `analyze` | Analyze | The options that decide what a run checks. |
 | `github` | github.Github | The GitHub controls. |
-| `gitlab` | gitlab.Gitlab | The GitLab controls. |
+| `gitlab` | gitlab.Gitlab | The GitLab controls, and the CI file of an offline run. |
 | `mise` | mise.Mise | The mise-en-place checks, on both providers. |
 | `capabilities` | list of Capability | Declares the capabilities a run recognizes in the pipeline, on top of the built-in ones. |
 
@@ -370,6 +370,10 @@ Verifies that every workflow file under .github/workflows can be parsed as YAML;
 ## `gitlab`
 
 The GitLab controls. Each one covers a topic and holds the checks listed under it.
+
+| Key | Type | Description |
+|---|---|---|
+| `ci_file` | string | The CI file an `--offline` run reads, such as `ci/main.yml`. With none, it reads `.gitlab-ci.yml`. The flag is --ci-file, and it wins over the key. A remote run ignores the key and reads the CI file the project names. |
 
 ### `gitlab.container`
 
