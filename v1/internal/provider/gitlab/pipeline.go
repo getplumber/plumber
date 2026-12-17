@@ -28,9 +28,18 @@ func (s *session) readPipeline(ctx context.Context) *model.Pipeline {
 	var lint *gitlab.ProjectLintResult
 	var wg sync.WaitGroup
 	wg.Go(func() { lint, p.LintError = s.lint(ctx) })
-	wg.Go(func() { _, _ = files.ReadFile(p.ConfigPath) }) //nolint:errcheck // a read ahead: Resolve reads the file again from the cache and reports its error
+	wg.Go(func() { _, _ = s.repo() }) //nolint:errcheck // a fetch ahead: each read of the repository asks for it again and falls back to the API when it failed
 	wg.Go(func() { p.Variables = s.variables(ctx) })
 	wg.Wait()
+	own := []string{p.ConfigPath}
+	if lint != nil {
+		for _, inc := range lint.Includes {
+			if src, _, err := s.source(inc); err == nil && s.own(src) {
+				own = append(own, src.path)
+			}
+		}
+	}
+	s.checkout(ctx, own...)
 	if lint == nil {
 		return p
 	}

@@ -240,7 +240,9 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
     from the last commit before the switch, and released binaries have no `config init` between the two.
 18. Documentation, in one PR, and none before it: the user guides, the command and configuration references, and
     what the site needs to render them. It settles how they are written and published.
+19. Optimization (monorepo#1003): fewer requests and faster runs, each change measured on the corpus. It changes no
+    finding.
 
 Steps 10 and 11 can run in either order, and 12 can start when one of them is done. Every PR of steps 10 to 12 runs
 the corpus of its provider and lists each new expected difference. Step 14 can run at any time, step 15 needs both
-providers and the switch, steps 16 and 17 come after the switch, and step 18 comes last.
+providers and the switch, steps 16 and 17 come after the switch, step 18 comes after them, and step 19 comes last.

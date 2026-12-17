@@ -12,8 +12,11 @@ include. GitLab is read through REST only: the project call that resolves the ta
 path and the token's access level, and GraphQL would add a second API for nothing.
 
 The merged YAML has no lines, and the lint response lists the includes but not which jobs each one brought. So the
-run also reads every included file once, in parallel, through the API: the files API for files of a project (local,
-`project:` and component includes), a plain GET for remote includes and templates. A token doesn't work on `/-/raw/`
+run also reads every included file once. The CI file and the includes of the analyzed project at that commit come
+from a sparse clone ([ADR 0018](0018-read-a-remote-repository-through-a-sparse-clone.md)): its fetch starts with the
+lint call, and one checkout brings their contents once the lint call has named them. The others are read in parallel
+through the API: the files API for files of other projects (`project:` and component includes), a plain GET for
+remote includes and templates. When the clone fails, the project's own files are read through the files API too. A token doesn't work on `/-/raw/`
 URLs, so those aren't used. The files are merged the way GitLab merges them, includes first and the CI file on top,
 keeping the file and line of every node. Each job of the resolved pipeline takes its values from the merged YAML,
 where GitLab has already filled the component inputs, and its file and lines from the files. A job defined in an
@@ -38,7 +41,7 @@ the lint call fails online, the run falls back to the same reading of the projec
 same count in its warning. Until the "not run" list and exit 3 exist (step 10, PR 8), that run exits 0 or 1.
 
 Each run sends as few requests as it can and sends independent ones in parallel: the project and the commit, then the
-lint call, the CI file and the variables at once, then the included files. client-go's own rate limiter is off, since
+lint call, the variables and the clone's fetch at once, then the included files. client-go's own rate limiter is off, since
 it spaces requests a second apart on gitlab.com. GitLab's 429 and `Retry-After` still slow the run down when needed.
-At `--log-level debug`, the run logs how many requests it sent. The git traffic of a sparse clone isn't counted, and
-the `gitlab-ci` analyzer no longer needs one.
+At `--log-level debug`, the run logs how many API requests it sent. The git traffic of the sparse clone isn't
+counted: on gitlab-runner, it replaces 17 API requests.
