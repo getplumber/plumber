@@ -34,7 +34,10 @@ test_unresolved_with_image if {
 
 test_untagged if {
 	deny := policy.deny with input as inputs.untagged
-	summary(deny) == {["ISSUE-103", "build", 3, "node", ""]}
+	summary(deny) == {
+		["ISSUE-102", "build", 3, "node", "latest"],
+		["ISSUE-103", "build", 3, "node", "latest"],
+	}
 }
 
 test_variable if {

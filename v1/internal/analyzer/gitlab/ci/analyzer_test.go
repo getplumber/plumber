@@ -123,7 +123,7 @@ func TestAnalyzerRun(t *testing.T) {
 			)},
 			want: want{
 				findings: []string{
-					"ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
+					"ISSUE-101 own .gitlab-ci.yml:3 r.example.com/own:1", "ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
 					"ISSUE-102 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 gone .gitlab-ci.yml:0 g:1",

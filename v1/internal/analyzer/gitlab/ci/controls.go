@@ -10,6 +10,7 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 	return []policy.Control{
 		policy.NewControl("container", c,
 			policy.Check{Name: "forbidden_tags", Config: c.ForbiddenTags},
+			policy.Check{Name: "authorized_sources", Config: c.AuthorizedSources.WithDefaults()},
 		),
 	}
 }

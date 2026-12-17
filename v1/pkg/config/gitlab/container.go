@@ -1,6 +1,10 @@
 package gitlab
 
-import "github.com/getplumber/plumber/v1/pkg/config/control"
+import (
+	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+)
 
 type Container struct {
 	control.Toggle
@@ -27,6 +31,15 @@ type ContainerAuthorizedSources struct {
 	TrustDockerHubOfficialImages bool `json:"trust_docker_hub_official_images"`
 
 	IncludePlumberDefaults bool `json:"include_plumber_defaults"`
+}
+
+func (s ContainerAuthorizedSources) WithDefaults() ContainerAuthorizedSources {
+	if s.IncludePlumberDefaults {
+		s.TrustedURLs = slices.Concat(defaultContainer().AuthorizedSources.TrustedURLs, s.TrustedURLs)
+		slices.Sort(s.TrustedURLs)
+		s.TrustedURLs = slices.Compact(s.TrustedURLs)
+	}
+	return s
 }
 
 func defaultContainer() Container {

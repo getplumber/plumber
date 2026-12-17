@@ -1,0 +1,18 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls container --config authorized-sources-only.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab-ci",
+        "code": "ISSUE-101",
+        "control": "container",
+        "file": ".gitlab-ci.yml",
+        "image": "registry.example.com/team/tool:1.0",
+        "job": "build",
+        "line": 3,
+        "message": "Job `build` uses image `registry.example.com/team/tool:1.0` from an unauthorized source.",
+        "severity": "high"
+      }
+    ]
+  }

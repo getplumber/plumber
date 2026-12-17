@@ -134,3 +134,70 @@ _canonical_pattern(pattern) := normalized if {
 } else := canonical_repo(pattern)
 
 _normalize_var(s) := regex.replace(s, `\$\{([a-zA-Z_][a-zA-Z0-9_]*)\}`, `$$$1`)
+
+# METADATA
+# title: Untrusted sources
+# description: |
+#   Returns ISSUE-101 for each image whose source the configuration doesn't
+#   trust. config is the check's block of .plumber.yaml: trusted_urls and
+#   trust_docker_hub_official_images. The patterns match the reference as
+#   registry/name:tag, with docker.io for an image with no registry and
+#   default_tag for an untagged one.
+untrusted(images, config) := {f |
+	some img in images
+	not img.unresolved
+	ref := full_ref(img.ref, img.default_tag)
+	not _trusted(ref, config)
+	f := {
+		"code": "ISSUE-101",
+		"file": img.file,
+		"line": img.line,
+		"job": img.job,
+		"image": img.ref,
+		"message": sprintf("Job `%s` uses image `%s` from an unauthorized source.", [img.job, ref.full]),
+	}
+}
+
+_trusted(ref, config) if {
+	some pattern in object.get(config, "trusted_urls", [])
+	glob.match(_normalize_var(pattern), null, ref.full)
+}
+
+_trusted(ref, config) if {
+	config.trust_docker_hub_official_images == true
+	ref.registry == "docker.io"
+	not contains(ref.name, "/")
+}
+
+# METADATA
+# title: Full reference
+# description: |
+#   Splits ref into registry, name and tag, and joins them back as full,
+#   registry/name:tag. The first segment is the registry when it has a dot
+#   or a port; else the registry is docker.io. The tag is the text after the
+#   first colon of the rest, up to the next one, and default_tag when the
+#   rest has no colon.
+full_ref(ref, default_tag) := {"registry": registry, "name": name, "tag": tag, "full": _join(registry, name, tag)} if {
+	[registry, rest] := _registry_and_rest(ref)
+	parts := split(rest, ":")
+	name := parts[0]
+	tag := _tag(parts, default_tag)
+}
+
+_registry_and_rest(ref) := [_fold_hub_host(parts[0]), substring(ref, count(parts[0]) + 1, -1)] if {
+	parts := split(ref, "/")
+	count(parts) > 1
+	regex.match(`[.:]`, parts[0])
+} else := ["docker.io", ref]
+
+_fold_hub_host(host) := "docker.io" if host in _hub_aliases
+
+else := host
+
+_tag(parts, default_tag) := parts[1] if {
+	count(parts) > 1
+} else := default_tag
+
+_join(registry, name, "") := $"{registry}/{name}"
+
+_join(registry, name, tag) := $"{registry}/{name}:{tag}" if tag != ""

@@ -91,3 +91,40 @@ test_finding_fields if {
 }
 
 test_no_config if images.findings([image("node:latest")], {}) == set()
+
+sources := {"trusted_urls": ["docker.io/library/*"], "trust_docker_hub_official_images": true}
+
+untrusted(ref) := {f.message | some f in images.untrusted([image(ref)], sources)}
+
+test_full_ref_docker_hub if {
+	ref := images.full_ref("node", "latest")
+	ref == {"registry": "docker.io", "name": "node", "tag": "latest", "full": "docker.io/node:latest"}
+}
+
+test_full_ref_registry if {
+	images.full_ref("localhost:5000/team/app:1", "latest").full == "localhost:5000/team/app:1"
+	images.full_ref("index.docker.io/acme/app:1", "latest").full == "docker.io/acme/app:1"
+	images.full_ref("acme/app:1", "latest").full == "docker.io/acme/app:1"
+}
+
+test_full_ref_empty_tag if images.full_ref("node:", "latest").full == "docker.io/node"
+
+test_full_ref_digest if images.full_ref("node@sha256:ab", "latest").full == "docker.io/node@sha256:ab"
+
+test_untrusted if {
+	untrusted("ghcr.io/acme/app:1") == {"Job `build` uses image `ghcr.io/acme/app:1` from an unauthorized source."}
+}
+
+test_trusted_pattern if untrusted("docker.io/library/node:22") == set()
+
+test_variable_in_pattern if {
+	count(images.untrusted([image("registry.example.com/app:1")], {"trusted_urls": ["${REGISTRY}/*"]})) == 1
+}
+
+test_untrusted_unresolved_skipped if {
+	images.untrusted([object.union(image("$REGISTRY/app:1"), {"unresolved": true})], sources) == set()
+}
+
+test_trusted_official if untrusted("node:22") == set()
+
+test_official_not_trusted if count(images.untrusted([image("node:22")], {"trusted_urls": []})) == 1
