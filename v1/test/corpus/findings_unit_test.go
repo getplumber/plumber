@@ -85,7 +85,7 @@ func TestReadV1Findings(t *testing.T) {
 		{
 			name: "every finding",
 			report: `{"findings": [
-				{"code": "ISSUE-103", "analyzer": "gitlab-ci", "file": ".gitlab-ci.yml", "line": 3, "job": "build"},
+				{"code": "ISSUE-103", "analyzer": "gitlab", "file": ".gitlab-ci.yml", "line": 3, "job": "build"},
 				{"code": "ISSUE-102", "file": ".gitlab-ci.yml", "line": 9, "job": "test"}]}`,
 			want: want{findings: []finding{
 				{code: "ISSUE-103", job: "build", file: ".gitlab-ci.yml", line: 3},

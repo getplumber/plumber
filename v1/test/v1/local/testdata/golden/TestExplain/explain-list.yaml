@@ -1,7 +1,7 @@
 command: plumber explain --list
 exit: 0
 stdout: |
-  github-actions:
+  github:
     github.actions        The third-party actions the workflows use.
     github.container      Where the jobs' container images come from and how they are referenced.
     github.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
@@ -9,7 +9,7 @@ stdout: |
     github.secrets        How the workflows handle secrets and credentials.
     github.workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
 
-  gitlab-ci:
+  gitlab:
     gitlab.components     Where the CI/CD components come from.
     gitlab.container      Where the jobs' container images come from and how they are referenced.
     gitlab.functions      Where the CI/CD functions come from.

@@ -24,7 +24,7 @@ func TestBuild(t *testing.T) {
 		{
 			name: "the default configuration",
 			cfg:  config.Default,
-			want: want{names: []string{"github-actions", "gitlab-ci", "mise"}, providers: []string{"github", "gitlab", ""}, ciMarkers: []string{"/.gitlab-ci.yml"}},
+			want: want{names: []string{"github", "gitlab", "mise"}, providers: []string{"github", "gitlab", ""}, ciMarkers: []string{"/.gitlab-ci.yml"}},
 		},
 		{
 			name: "each analyzer reads its own block",
@@ -33,7 +33,7 @@ func TestBuild(t *testing.T) {
 				cfg.Gitlab.CIFile = "ci/main.yml"
 				return cfg
 			},
-			want: want{names: []string{"github-actions", "gitlab-ci", "mise"}, providers: []string{"github", "gitlab", ""}, ciMarkers: []string{"/ci/main.yml"}},
+			want: want{names: []string{"github", "gitlab", "mise"}, providers: []string{"github", "gitlab", ""}, ciMarkers: []string{"/ci/main.yml"}},
 		},
 	}
 	for _, tt := range tests {

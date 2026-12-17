@@ -25,17 +25,16 @@ func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.Map
 func (forge) Close() error                                   { return nil }
 
 type fake struct {
-	name, block, provider string
-	markers, paths        []string
-	flags                 []Flag
-	controls              []policy.Control
-	findings              []finding.Finding
-	err                   error
-	ran                   *[]string
+	name, provider string
+	markers, paths []string
+	flags          []Flag
+	controls       []policy.Control
+	findings       []finding.Finding
+	err            error
+	ran            *[]string
 }
 
 func (f fake) Name() string               { return f.name }
-func (f fake) Block() string              { return f.block }
 func (f fake) Provider() string           { return f.provider }
 func (f fake) Markers() []string          { return f.markers }
 func (f fake) Paths() []string            { return f.paths }
@@ -45,13 +44,19 @@ func (f fake) Controls() []policy.Control { return f.controls }
 func (f fake) Run(_ context.Context, _ Input, controls []policy.Control) ([]finding.Finding, error) {
 	if f.ran != nil {
 		for _, c := range controls {
-			*f.ran = append(*f.ran, f.block+"."+c.Name)
+			*f.ran = append(*f.ran, f.name+"."+c.Name)
 		}
 	}
 	return f.findings, f.err
 }
 
 var on = control.Toggle{Enabled: true}
+
+func settingsCtl(name string) policy.Control {
+	c := ctl(name, 1)
+	c.Settings = true
+	return c
+}
 
 func ctl(name string, checks int) policy.Control {
 	c := policy.Control{Name: name}
@@ -126,7 +131,7 @@ func TestEvaluate(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
 			tt.in.Log = zerolog.New(&logs)
-			_, err := Evaluate(t.Context(), tt.in, "github-actions", tt.doc, nil)
+			_, err := Evaluate(t.Context(), tt.in, "github", tt.doc, nil)
 			require.EqualError(t, err, "no control to run")
 			assert.Equal(t, tt.want.logs, logs.String())
 		})
@@ -135,12 +140,12 @@ func TestEvaluate(t *testing.T) {
 
 func analyzers(ran *[]string) []Analyzer {
 	return []Analyzer{
-		fake{name: "github-actions", block: "github", provider: "github", paths: []string{"/w/*"}, ran: ran,
-			controls: []policy.Control{ctl("container", 1), ctl("workflow", 0)},
+		fake{name: "github", provider: "github", markers: []string{"/w/"}, paths: []string{"/w/*"}, ran: ran,
+			controls: []policy.Control{ctl("container", 1), ctl("workflow", 0), settingsCtl("protection")},
 			findings: []finding.Finding{{Code: "ISSUE-102", File: "b"}}},
-		fake{name: "gitlab-ci", block: "gitlab", provider: "gitlab", paths: []string{"/ci"}, ran: ran,
+		fake{name: "gitlab", provider: "gitlab", paths: []string{"/ci"}, ran: ran,
 			controls: []policy.Control{ctl("container", 1)}},
-		fake{name: "mise", block: "mise", paths: []string{"/w/*", "mise.toml"}, ran: ran,
+		fake{name: "mise", paths: []string{"/w/*", "mise.toml"}, ran: ran,
 			controls: []policy.Control{ctl("mise", 1)},
 			findings: []finding.Finding{{Code: "ISSUE-1001", File: "a"}}},
 	}
@@ -151,8 +156,8 @@ var onGitHub = Input{Provider: forge("github")}
 func TestApplicable(t *testing.T) {
 	t.Parallel()
 	all := []Analyzer{
-		fake{name: "github-actions", provider: "github", markers: []string{"/.github/workflows/"}},
-		fake{name: "gitlab-ci", provider: "gitlab", markers: []string{"/ci/main.yml"}},
+		fake{name: "github", provider: "github", markers: []string{"/.github/workflows/"}},
+		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci/main.yml"}},
 		fake{name: "mise", markers: []string{"mise.toml", "/.config/mise/"}},
 	}
 	tests := []struct {
@@ -160,9 +165,9 @@ func TestApplicable(t *testing.T) {
 		in   Input
 		want []string
 	}{
-		{name: "GitHub: its analyzers and those of any forge", in: onGitHub, want: []string{"github-actions", "mise"}},
-		{name: "GitLab", in: Input{Provider: forge("gitlab")}, want: []string{"gitlab-ci", "mise"}},
-		{name: "offline: the analyzers whose markers are there", in: Input{Files: fstest.MapFS{"ci/main.yml": {}, ".config/mise/config.toml": {}}}, want: []string{"gitlab-ci", "mise"}},
+		{name: "GitHub: its analyzers and those of any forge", in: onGitHub, want: []string{"github", "mise"}},
+		{name: "GitLab", in: Input{Provider: forge("gitlab")}, want: []string{"gitlab", "mise"}},
+		{name: "offline: the analyzers whose markers are there", in: Input{Files: fstest.MapFS{"ci/main.yml": {}, ".config/mise/config.toml": {}}}, want: []string{"gitlab", "mise"}},
 		{name: "offline: no marker", in: Input{Files: fstest.MapFS{".gitlab-ci.yml": {}}}},
 	}
 	for _, tt := range tests {
@@ -179,8 +184,8 @@ func TestApplicable(t *testing.T) {
 
 func TestDescribe(t *testing.T) {
 	t.Parallel()
-	actions := fake{name: "github-actions", markers: []string{"/.github/workflows/"}}
-	ci := fake{name: "gitlab-ci", markers: []string{"/ci/main.yml"}}
+	gh := fake{name: "github", markers: []string{"/.github/workflows/"}}
+	gl := fake{name: "gitlab", markers: []string{"/ci/main.yml"}}
 	mise := fake{name: "mise", markers: []string{"mise.toml", "/.mise/"}}
 	settings := fake{name: "settings"}
 	tests := []struct {
@@ -189,9 +194,9 @@ func TestDescribe(t *testing.T) {
 		want string
 	}{
 		{name: "none"},
-		{name: "one", all: []Analyzer{ci, settings}, want: "gitlab-ci (ci/main.yml)"},
-		{name: "two", all: []Analyzer{actions, mise}, want: "github-actions (.github/workflows) or mise (mise.toml, ...)"},
-		{name: "three", all: []Analyzer{actions, ci, mise}, want: "github-actions (.github/workflows), gitlab-ci (ci/main.yml) or mise (mise.toml, ...)"},
+		{name: "one", all: []Analyzer{gl, settings}, want: "gitlab (ci/main.yml)"},
+		{name: "two", all: []Analyzer{gh, mise}, want: "github (.github/workflows) or mise (mise.toml, ...)"},
+		{name: "three", all: []Analyzer{gh, gl, mise}, want: "github (.github/workflows), gitlab (ci/main.yml) or mise (mise.toml, ...)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -236,24 +241,49 @@ func TestNewPlan(t *testing.T) {
 		analyzers []string
 		paths     []string
 		ran       []string
+		logs      string
 	}
 	tests := []struct {
 		name       string
+		offline    bool
 		only, skip []string
 		want       want
 	}{
 		{
 			name: "every applicable analyzer with a control on",
 			want: want{
-				analyzers: []string{"github-actions", "mise"},
+				analyzers: []string{"github", "mise"},
 				paths:     []string{"/w/*", "mise.toml"},
-				ran:       []string{"github.container", "mise.mise"},
+				ran:       []string{"github.container", "github.protection", "mise.mise"},
+			},
+		},
+		{
+			name: "settings controls alone read no file",
+			only: []string{"protection"},
+			want: want{analyzers: []string{"github"}, ran: []string{"github.protection"}},
+		},
+		{
+			name:    "offline, the settings controls don't run",
+			offline: true,
+			want: want{
+				analyzers: []string{"github"},
+				paths:     []string{"/w/*"},
+				ran:       []string{"github.container"},
+				logs:      `{"level":"info","message":"github: offline, the settings aren't read, so these controls don't run: protection"}` + "\n",
+			},
+		},
+		{
+			name:    "offline, a run of settings controls alone",
+			offline: true,
+			only:    []string{"github.protection"},
+			want: want{
+				logs: `{"level":"info","message":"github: offline, the settings aren't read, so these controls don't run: protection"}` + "\n",
 			},
 		},
 		{
 			name: "a control alone",
 			only: []string{"container"},
-			want: want{analyzers: []string{"github-actions"}, paths: []string{"/w/*"}, ran: []string{"github.container"}},
+			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container"}},
 		},
 		{
 			name: "a control after its block",
@@ -263,17 +293,17 @@ func TestNewPlan(t *testing.T) {
 		{
 			name: "a skipped control",
 			skip: []string{"github.container"},
-			want: want{analyzers: []string{"mise"}, paths: []string{"/w/*", "mise.toml"}, ran: []string{"mise.mise"}},
+			want: want{analyzers: []string{"github", "mise"}, paths: []string{"/w/*", "mise.toml"}, ran: []string{"github.protection", "mise.mise"}},
 		},
 		{
 			name: "a skipped control of an analyzer that doesn't run",
 			skip: []string{"gitlab.container", "mise"},
-			want: want{analyzers: []string{"github-actions"}, paths: []string{"/w/*"}, ran: []string{"github.container"}},
+			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container", "github.protection"}},
 		},
 		{
 			name: "unknown names",
 			only: []string{"bogus", "github.bogus", "bogus"},
-			want: want{error: "unknown control names: bogus, github.bogus (valid: container, github.container, github.workflow, gitlab.container, mise, mise.mise, workflow)"},
+			want: want{error: "unknown control names: bogus, github.bogus (valid: container, github.container, github.protection, github.workflow, gitlab.container, mise, mise.mise, protection, workflow)"},
 		},
 		{
 			name: "a control of an analyzer that doesn't run",
@@ -290,7 +320,13 @@ func TestNewPlan(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var ran []string
-			p, err := NewPlan(analyzers(&ran), onGitHub, tt.only, tt.skip)
+			var logs bytes.Buffer
+			in := onGitHub
+			if tt.offline {
+				in = Input{Files: fstest.MapFS{"w/ci.yml": {}}}
+			}
+			in.Log = zerolog.New(&logs)
+			p, err := NewPlan(analyzers(&ran), in, tt.only, tt.skip)
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)
 				return
@@ -301,6 +337,7 @@ func TestNewPlan(t *testing.T) {
 			_, err = p.Run(t.Context(), Input{Log: zerolog.Nop()})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.ran, ran)
+			assert.Equal(t, tt.want.logs, logs.String())
 		})
 	}
 }
@@ -313,22 +350,22 @@ func TestPlanRun(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []finding.Finding{
 		{Code: "ISSUE-1001", Analyzer: "mise", File: "a"},
-		{Code: "ISSUE-102", Analyzer: "github-actions", File: "b"},
+		{Code: "ISSUE-102", Analyzer: "github", File: "b"},
 	}, got)
 }
 
 func TestPlanRunFails(t *testing.T) {
 	t.Parallel()
-	broken := fake{name: "github-actions", block: "github", controls: []policy.Control{ctl("container", 1)}, err: errors.New("boom")}
+	broken := fake{name: "github", controls: []policy.Control{ctl("container", 1)}, err: errors.New("boom")}
 	p, err := NewPlan([]Analyzer{broken}, onGitHub, nil, nil)
 	require.NoError(t, err)
 	_, err = p.Run(t.Context(), Input{})
-	require.EqualError(t, err, "github-actions: boom")
+	require.EqualError(t, err, "github: boom")
 }
 
 func TestEmptyPlan(t *testing.T) {
 	t.Parallel()
-	p, err := NewPlan(analyzers(nil), onGitHub, nil, []string{"container", "mise"})
+	p, err := NewPlan(analyzers(nil), onGitHub, nil, []string{"container", "protection", "mise"})
 	require.NoError(t, err)
 	assert.True(t, p.Empty())
 	assert.Empty(t, p.Analyzers())

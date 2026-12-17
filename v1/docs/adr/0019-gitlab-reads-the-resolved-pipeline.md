@@ -41,4 +41,4 @@ Each run sends as few requests as it can and sends independent ones in parallel:
 lint call, the CI file and the variables at once, then the included files. client-go's own rate limiter is off, since
 it spaces requests a second apart on gitlab.com. GitLab's 429 and `Retry-After` still slow the run down when needed.
 At `--log-level debug`, the run logs how many requests it sent. The git traffic of a sparse clone isn't counted, and
-the `gitlab-ci` analyzer no longer needs one.
+the `gitlab` analyzer no longer needs one.

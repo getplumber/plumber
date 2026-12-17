@@ -9,7 +9,7 @@ import (
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 const perPage = 100

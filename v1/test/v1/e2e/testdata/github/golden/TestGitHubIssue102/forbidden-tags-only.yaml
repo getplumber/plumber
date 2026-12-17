@@ -4,7 +4,7 @@ report: |
   {
     "findings": [
       {
-        "analyzer": "github-actions",
+        "analyzer": "github",
         "code": "ISSUE-102",
         "control": "container",
         "file": ".github/workflows/ci.yml",
@@ -16,7 +16,7 @@ report: |
         "tag": "latest"
       },
       {
-        "analyzer": "github-actions",
+        "analyzer": "github",
         "code": "ISSUE-103",
         "control": "container",
         "file": ".github/workflows/ci.yml",

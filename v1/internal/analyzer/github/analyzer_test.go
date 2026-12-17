@@ -1,4 +1,4 @@
-package actions
+package github
 
 import (
 	"bytes"
@@ -25,8 +25,7 @@ func (forge) Close() error                                   { return nil }
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
 	a := New(config.Default().Github)
-	assert.Equal(t, "github-actions", a.Name())
-	assert.Equal(t, "github", a.Block())
+	assert.Equal(t, "github", a.Name())
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
 	assert.Equal(t, []string{"/.github/workflows/*"}, a.Paths())
@@ -87,7 +86,7 @@ func TestAnalyzerRun(t *testing.T) {
 			want: want{
 				error:    assert.NoError,
 				findings: []string{"ISSUE-103:3:container"},
-				logs:     []string{"github-actions: offline, imported actions and reusable workflows aren't read"},
+				logs:     []string{"github: offline, imported actions and reusable workflows aren't read"},
 			},
 		},
 		{

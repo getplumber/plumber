@@ -16,7 +16,6 @@ func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
 	a := New(config.Default().Mise)
 	assert.Equal(t, "mise", a.Name())
-	assert.Equal(t, "mise", a.Block())
 	assert.Empty(t, a.Provider())
 	assert.Contains(t, a.Paths(), "mise.toml")
 	assert.Equal(t, a.Paths(), a.Markers())

@@ -47,8 +47,9 @@ type analyzeCommand struct {
 const (
 	short = "Analyze the CI/CD configuration of a repository"
 	long  = `Analyze runs the analyzers that apply to a repository and writes their
-findings as one JSON report. The analyzers are github-actions (the workflows),
-gitlab-ci (.gitlab-ci.yml) and mise (its config files).
+findings as one JSON report. There is one analyzer per block of the
+configuration: github (the workflows), gitlab (.gitlab-ci.yml) and mise (its
+config files).
 
 A remote run reads a GitHub repository or a GitLab project at a ref, through
 the provider's API and a partial clone of the files the analyzers read. The
