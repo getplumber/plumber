@@ -176,7 +176,11 @@ func onSomewhere(steps []step, name string) bool {
 }
 
 func matches(name, block, control string) bool {
-	return name == control || name == block+"."+control
+	return name == control || name == qualified(block, control)
+}
+
+func qualified(block, control string) string {
+	return block + "." + control
 }
 
 func selected(only, skip []string, block, control string) bool {
@@ -190,7 +194,7 @@ func checkNames(candidates []step, names []string) error {
 	var valid []string
 	for _, s := range candidates {
 		for _, c := range s.controls {
-			valid = append(valid, c.Name, s.analyzer.Block()+"."+c.Name)
+			valid = append(valid, c.Name, qualified(s.analyzer.Block(), c.Name))
 		}
 	}
 	var unknown []string

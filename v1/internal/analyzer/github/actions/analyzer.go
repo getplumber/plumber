@@ -52,9 +52,8 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	if err != nil {
 		return nil, err
 	}
-	found, err := analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
 	if in.Offline() {
 		in.Log.Info().Msgf("%s: offline, imported actions and reusable workflows aren't read", a.Name())
 	}
-	return found, err
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
 }
