@@ -10,8 +10,6 @@ import (
 	"testing/fstest"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
-
-	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 type repoFS struct {
@@ -51,36 +49,7 @@ func (s *session) fetch(ctx context.Context, src source) ([]byte, error) {
 	return read()
 }
 
-func (s *session) own(src source) bool {
-	return src.url == "" && !src.component && src.project == s.path && src.ref == s.sha
-}
-
-func (s *session) checkout(ctx context.Context, names ...string) *git.Clone {
-	cl, err := s.repo()
-	if err != nil {
-		return nil
-	}
-	patterns := make([]string, len(names))
-	for i, name := range names {
-		patterns[i] = "/" + name
-	}
-	if err := cl.Checkout(ctx, patterns...); err != nil {
-		s.log.Debug().Err(err).Msg("the clone can't check the CI files out: they are read through the API")
-		return nil
-	}
-	return cl
-}
-
 func (s *session) read(ctx context.Context, src source) ([]byte, error) {
-	if s.own(src) {
-		if cl := s.checkout(ctx, src.path); cl != nil {
-			data, err := fs.ReadFile(cl.FS(), src.path)
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil, notExist(src.project, src.path)
-			}
-			return data, err
-		}
-	}
 	switch {
 	case src.url != "":
 		return s.get(ctx, src.url)
@@ -103,13 +72,9 @@ func (s *session) readFile(ctx context.Context, project, sha, name string) ([]by
 	data, _, err := s.gl.RepositoryFiles.GetRawFile(project, name, &gitlab.GetRawFileOptions{Ref: new(sha)}, gitlab.WithContext(ctx))
 	switch {
 	case errors.Is(err, gitlab.ErrNotFound):
-		return nil, notExist(project, name)
+		return nil, &fs.PathError{Op: "open", Path: path.Join(project, name), Err: fs.ErrNotExist}
 	case err != nil:
 		return nil, fmt.Errorf("read %s of %s: %w", name, project, err)
 	}
 	return data, nil
-}
-
-func notExist(project, name string) error {
-	return &fs.PathError{Op: "open", Path: path.Join(project, name), Err: fs.ErrNotExist}
 }
