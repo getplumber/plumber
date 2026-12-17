@@ -156,8 +156,8 @@ A remote repository is read at one commit through a sparse partial clone with th
 ([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
 and checks out only the paths of the run's analyzers. The token goes to git in an HTTP header, never in the URL.
 The provider's API only resolves the ref and, in later steps, reads imports and settings. A project referenced many
-times at the same ref is read once per run. On GitLab, the `gitlab-ci` analyzer reads its files through the API, so
-a run that has no other analyzer makes no clone.
+times at the same ref is read once per run. On GitLab, the `gitlab-ci` analyzer adds the CI file and the project's own
+includes to the clone, and every analyzer shares the one clone.
 
 Each analyzer expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
 images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
@@ -176,7 +176,8 @@ file keeps its origin and level.
 
 On GitLab, the server merges the includes ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)).
 `GET /projects/:id/ci/lint` at the analyzed commit returns the resolved pipeline and its list of includes, with read
-access only. The run then reads each included file once, in parallel, to know which file defines each job: a finding
+access only. The run then reads each included file once, the project's own from the clone and the others in parallel
+through the API, to know which file defines each job: a finding
 on a job from an include points at that file, a relative path for the project's own files and a URL for the others.
 Images are expanded with the YAML variables and the CI/CD variables the token can read, from the project and its
 ancestor groups. When the lint call fails, the run reads the CI file and its `include:local` files through the API,

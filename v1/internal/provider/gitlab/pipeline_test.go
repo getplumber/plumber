@@ -186,9 +186,9 @@ func TestClientPipeline(t *testing.T) {
 			want := tt.want(srv.URL)
 			c := testClient(srv, &bytes.Buffer{}, "")
 			p, err := c.Pipeline(t.Context())
-			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			if want.error != "" {
 				require.EqualError(t, err, want.error)
+				assert.ElementsMatch(t, want.requests, got.get(), "requests")
 				return
 			}
 			require.NoError(t, err)
@@ -210,7 +210,9 @@ func TestClientPipeline(t *testing.T) {
 			root, err := fs.ReadFile(p.Files, p.ConfigPath)
 			require.NoError(t, err)
 			assert.Equal(t, want.root, string(root))
-			assert.Len(t, got.get(), len(want.requests), "the root file is read once")
+			_, err = fs.ReadFile(p.Files, p.ConfigPath)
+			require.NoError(t, err)
+			assert.ElementsMatch(t, want.requests, got.get(), "requests, the root file read once")
 		})
 	}
 }
