@@ -408,6 +408,9 @@ var controlFieldDocs = map[string]FieldDoc{
 	"actionRefsMustExistUpstream.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},
+	"workflowLockfileMustListReferences.enabled": {
+		Description: "Turns the control on; when false or absent the control is skipped.",
+	},
 	"actionsMustNotCarryKnownCVEs.enabled": {
 		Description: "Turns the control on; when false or absent the control is skipped.",
 	},

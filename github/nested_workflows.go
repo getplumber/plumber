@@ -15,7 +15,7 @@ import (
 // splitWorkflowRef splits a call of a workflow of another repository,
 // owner/repo/.github/workflows/x.yml@ref.
 func splitWorkflowRef(uses string) (owner, repo, file, ref string, ok bool) {
-	if strings.HasPrefix(uses, "./") {
+	if _, local := cutSameRepository(uses); local {
 		return "", "", "", "", false
 	}
 	head, ref, found := strings.Cut(uses, "@")
@@ -34,19 +34,16 @@ func splitWorkflowRef(uses string) (owner, repo, file, ref string, ok bool) {
 
 // canonicalWorkflowRef is the workflow a job calls, absolute, owner and
 // repo lower-cased (the visited-set key, spec 4.3): a nested job's
-// `./.github/workflows/y.yml` names its own repository at its own ref
-// (spec 3.3). "" for no call, or a relative call of the scanned repository.
+// `./.github/workflows/y.yml` or `$/.github/workflows/y.yml` names its own
+// repository at its own ref (spec 3.3). "" for no call, or a relative call of the scanned repository.
 func canonicalWorkflowRef(job ir.Job) string {
 	uses := job.ReusableWorkflowUses
-	if rel, ok := strings.CutPrefix(uses, "./"); ok {
-		if !job.Nested {
+	if rel, ok := cutSameRepository(uses); ok {
+		o := jobOrigin(job)
+		if o == nil {
 			return ""
 		}
-		owner, repo, _, ref, ok := splitWorkflowRef(job.OriginFile)
-		if !ok {
-			return ""
-		}
-		uses = owner + "/" + repo + "/" + path.Clean(rel) + "@" + ref
+		uses = o.owner + "/" + o.repo + "/" + path.Clean(rel) + "@" + o.ref
 	}
 	owner, repo, file, ref, ok := splitWorkflowRef(uses)
 	if !ok {

@@ -115,15 +115,6 @@ func (r *RemoteFiles) List(ctx context.Context) ([]repofs.Entry, error) {
 	return entries, nil
 }
 
-// readFields read a file's text, its oid to check the text against, and
-// its size.
-const readFields = "... on Blob { oid text isTruncated isBinary byteSize }"
-
-type readAnswer struct {
-	blobAnswer
-	ByteSize int64 `json:"byteSize"`
-}
-
 // Read implements repofs.Source. A file GitHub does not give exactly
 // (truncated, or text that does not hash to its oid) is read over the
 // git blobs API; a binary file, or one over 2 MiB, comes back with its
@@ -134,7 +125,7 @@ func (r *RemoteFiles) Read(ctx context.Context, paths []string) (map[string]repo
 		chunk := paths[start:min(start+readAliases, len(paths))]
 		items := make([]treeQueryItem, len(chunk))
 		for i, p := range chunk {
-			items[i] = treeQueryItem{"f" + strconv.Itoa(i), r.rev + ":" + p, readFields}
+			items[i] = treeQueryItem{"f" + strconv.Itoa(i), r.rev + ":" + p, blobFields}
 		}
 		fields, failed, err := queryObjects(r.gql, "remote files: contents", r.owner, r.repo, items)
 		if err != nil {
@@ -146,7 +137,7 @@ func (r *RemoteFiles) Read(ctx context.Context, paths []string) (map[string]repo
 				out[p] = repofs.Blob{Err: ferr}
 				continue
 			}
-			var b readAnswer
+			var b blobAnswer
 			if isNull(fields[alias]) || json.Unmarshal(fields[alias], &b) != nil {
 				continue // nothing there: the caller reports it
 			}
@@ -156,7 +147,7 @@ func (r *RemoteFiles) Read(ctx context.Context, paths []string) (map[string]repo
 	return out, nil
 }
 
-func (r *RemoteFiles) blob(ctx context.Context, p string, b *readAnswer) repofs.Blob {
+func (r *RemoteFiles) blob(ctx context.Context, p string, b *blobAnswer) repofs.Blob {
 	switch {
 	case b.IsBinary:
 		return repofs.Blob{Size: b.ByteSize, Err: errors.New("binary file")}
@@ -166,7 +157,7 @@ func (r *RemoteFiles) blob(ctx context.Context, p string, b *readAnswer) repofs.
 	if text, ok := b.usable(); ok {
 		return repofs.Blob{Data: []byte(text), Size: b.ByteSize}
 	}
-	data, err := r.gitBlob(ctx, p, b.Oid)
+	data, err := fetchGitBlob(ctx, r.rest, r.owner, r.repo, p, b.Oid)
 	if err != nil {
 		return repofs.Blob{Err: err}
 	}
@@ -179,17 +170,18 @@ type gitBlobAnswer struct {
 	Encoding string `json:"encoding"`
 }
 
-// gitBlob reads the blob oid of file p over GET
+// fetchGitBlob reads the blob oid of file p over GET
 // /repos/:o/:r/git/blobs/:oid, which serves up to 100 MB in Base64. The
 // contents API is not used: it gives no content past 1 MiB, and the mise
-// scan reads files up to 2 MiB. The bytes must hash to oid.
-func (r *RemoteFiles) gitBlob(ctx context.Context, p, oid string) ([]byte, error) {
+// scan and the workflow lockfile read larger files. The bytes must hash
+// to oid.
+func fetchGitBlob(ctx context.Context, rest *api.RESTClient, owner, repo, p, oid string) ([]byte, error) {
 	if oid == "" {
 		return nil, fmt.Errorf("read %s: GitHub gave no blob oid", p)
 	}
-	endpoint := fmt.Sprintf("repos/%s/%s/git/blobs/%s", url.PathEscape(r.owner), url.PathEscape(r.repo), url.PathEscape(oid))
+	endpoint := fmt.Sprintf("repos/%s/%s/git/blobs/%s", url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(oid))
 	var a gitBlobAnswer
-	if err := r.rest.DoWithContext(ctx, http.MethodGet, endpoint, nil, &a); err != nil {
+	if err := rest.DoWithContext(ctx, http.MethodGet, endpoint, nil, &a); err != nil {
 		return nil, fmt.Errorf("read %s: %w", p, err)
 	}
 	if a.Encoding != "base64" {

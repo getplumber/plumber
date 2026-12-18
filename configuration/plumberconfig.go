@@ -160,6 +160,9 @@ var validControlSchema = map[string][]string{
 	"actionRefsMustExistUpstream": {
 		"enabled",
 	},
+	"workflowLockfileMustListReferences": {
+		"enabled",
+	},
 	"actionsMustNotCarryKnownCVEs": {
 		"enabled",
 	},
@@ -527,6 +530,14 @@ type ControlsConfig struct {
 	// Driven by per-action API metadata enriched at collect time.
 	// Config-free; toggle via `enabled`.
 	ActionRefsMustExistUpstream *EnabledOnlyControlConfig `yaml:"actionRefsMustExistUpstream,omitempty"`
+
+	// WorkflowLockfileMustListReferences control configuration (GitHub
+	// Actions only). Flags a remote action of a workflow the workflow
+	// lockfile lists, used in the workflow or in a `./` or `$/` composite
+	// action of the repository, that the workflow's lockfile entry does
+	// not list: the runner refuses the run or fails the step. Reads the
+	// files only. Config-free; toggle via `enabled`.
+	WorkflowLockfileMustListReferences *EnabledOnlyControlConfig `yaml:"workflowLockfileMustListReferences,omitempty"`
 
 	// ActionsMustNotCarryKnownCVEs control configuration (GitHub Actions
 	// only). Flags `uses: owner/repo@ref` references whose upstream

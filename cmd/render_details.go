@@ -74,7 +74,8 @@ type detailedFinding struct {
 	// can run, or when no situation was available to look it up.
 	Inert string
 	// GateNote says why the finding anchors no path although its code is
-	// an entry: no outsider can make its job run
+	// an entry: no outsider can make its job run, or the download it
+	// names never runs on the job's runner
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string

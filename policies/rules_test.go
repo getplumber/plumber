@@ -398,6 +398,65 @@ func TestIssue206_TemplateInjection(t *testing.T) {
 			fixture:      "violation_head_ref_on_pull_request_and_push.yml",
 			expectedHits: []string{"violation_head_ref_on_pull_request_and_push/generate"},
 		},
+		{
+			// A comparison or contains() over a free-text field expands
+			// to true or false, which carries no payload (#624).
+			fixture:      "clean_boolean_expression.yml",
+			expectedHits: nil,
+		},
+		{
+			// The boolean forms GitHub was seen to expand to true or
+			// false over every payload (#624).
+			fixture:      "clean_boolean_forms.yml",
+			expectedHits: nil,
+		},
+		{
+			// && and || expand to an operand: the field itself reaches
+			// the script (#624). Must fire on every job.
+			fixture: "violation_boolean_operand.yml",
+			expectedHits: []string{
+				"violation_boolean_operand/and_operand",
+				"violation_boolean_operand/call_argument",
+				"violation_boolean_operand/comparison_or_operand",
+				"violation_boolean_operand/contains_and_operand",
+				"violation_boolean_operand/deep_index",
+				"violation_boolean_operand/deep_nesting",
+				"violation_boolean_operand/group_operand",
+				"violation_boolean_operand/index_field",
+				"violation_boolean_operand/index_expression",
+				"violation_boolean_operand/index_last_field",
+				"violation_boolean_operand/index_number",
+				"violation_boolean_operand/paren_field",
+				"violation_boolean_operand/operand_or_false",
+				"violation_boolean_operand/or_operand",
+			},
+		},
+		{
+			// An index holding a literal reads the field it names.
+			fixture:      "violation_index_field.yml",
+			expectedHits: []string{"violation_index_field/bad"},
+		},
+		{
+			// The left operand of && only comes out when it is empty (#624).
+			fixture:      "clean_and_left_operand.yml",
+			expectedHits: nil,
+		},
+		{
+			// The last operand of an && chain still reaches the script.
+			fixture: "violation_and_operand.yml",
+			expectedHits: []string{
+				"violation_and_operand/and_after_or",
+				"violation_and_operand/argument_before_and",
+				"violation_and_operand/both_sides",
+				"violation_and_operand/group_in_or",
+				"violation_and_operand/index_with_and",
+				"violation_and_operand/last_of_chain",
+				"violation_and_operand/or_after_and",
+				"violation_and_operand/or_before_and",
+				"violation_and_operand/right_of_and",
+				"violation_and_operand/right_of_group",
+			},
+		},
 	}
 
 	engine := opaengine.New()
@@ -519,7 +578,7 @@ func TestIssue208_InsecureCommands(t *testing.T) {
 // severity depends on whether `.git` is packed into an artifact (B):
 //   - A ∧ B  → ISSUE-310 (high): the demonstrable ArtiPACKED leak.
 //   - A ∧ ¬B → ISSUE-307 (low): latent hygiene.
-//   - ¬A     → nothing (credentials disabled).
+//   - ¬A     → nothing (credentials disabled, or a v1 checkout, #699).
 //
 // expectedCodes lists the ISSUE codes each fixture must produce.
 func TestIssue307_Artipacked(t *testing.T) {
@@ -550,6 +609,18 @@ func TestIssue307_Artipacked(t *testing.T) {
 		{
 			fixture:       "clean_credentials_disabled_quoted.yml",
 			expectedCodes: nil,
+		},
+		{
+			fixture:       "clean_checkout_v1.yml",
+			expectedCodes: nil,
+		},
+		{
+			fixture:       "clean_checkout_v1_no_upload.yml",
+			expectedCodes: nil,
+		},
+		{
+			fixture:       "low_checkout_v1_sha.yml",
+			expectedCodes: []string{"ISSUE-307"},
 		},
 	}
 
@@ -5081,17 +5152,26 @@ func TestIssue209_GitHubEnvInjection(t *testing.T) {
 		// orders: base64 after the var, and base64 before it.
 		{"violation_base64_elsewhere.yml", []string{"violation_base64_elsewhere/bad"}},
 		{"violation_base64_before.yml", []string{"violation_base64_before/bad"}},
+		// || expands to an operand: the body itself lands in $GITHUB_ENV (#624).
+		{"violation_boolean_operand_to_env.yml", []string{"violation_boolean_operand_to_env/bad"}},
+		{"violation_boolean_operand_env_bound.yml", []string{"violation_boolean_operand_env_bound/heredoc", "violation_boolean_operand_env_bound/redirect"}},
+		// An index holding a literal reads the field it names.
+		{"violation_index_to_env.yml", []string{"violation_index_to_env/bad"}},
+		// A number as an index keeps the field after it.
+		{"violation_index_number_to_env.yml", []string{"violation_index_number_to_env/bad"}},
 		// Clean — each MUST stay silent (true-negative / false-positive guards).
-		{"clean_env_binding.yml", nil},          // env-bound title (single-line) to $GITHUB_ENV
-		{"clean_env_bound_ref_to_env.yml", nil}, // env-bound ref (single-line) to $GITHUB_ENV
-		{"clean_env_base64.yml", nil},           // env-bound body, but base64-encoded
-		{"clean_literal.yml", nil},              // static value
-		{"clean_pr_number.yml", nil},            // numeric field, not injectable
-		{"clean_head_sha.yml", nil},             // SHA, not injectable
-		{"clean_action_enum.yml", nil},          // enum, not injectable
-		{"clean_base_default_branch.yml", nil},  // base repo metadata (#230), not the fork's
-		{"clean_tojson.yml", nil},               // toJSON escapes the newline
-		{"clean_cross_line.yml", nil},           // sink and expression on different lines
+		{"clean_env_binding.yml", nil},             // env-bound title (single-line) to $GITHUB_ENV
+		{"clean_env_bound_ref_to_env.yml", nil},    // env-bound ref (single-line) to $GITHUB_ENV
+		{"clean_env_base64.yml", nil},              // env-bound body, but base64-encoded
+		{"clean_literal.yml", nil},                 // static value
+		{"clean_pr_number.yml", nil},               // numeric field, not injectable
+		{"clean_head_sha.yml", nil},                // SHA, not injectable
+		{"clean_action_enum.yml", nil},             // enum, not injectable
+		{"clean_base_default_branch.yml", nil},     // base repo metadata (#230), not the fork's
+		{"clean_tojson.yml", nil},                  // toJSON escapes the newline
+		{"clean_cross_line.yml", nil},              // sink and expression on different lines
+		{"clean_boolean_to_env.yml", nil},          // comparison / contains() is true or false (#624)
+		{"clean_and_left_operand_to_env.yml", nil}, // the left operand of && only comes out empty (#624)
 	}
 
 	engine := opaengine.New()
@@ -6101,21 +6181,39 @@ func TestIssue402_RefConfusion(t *testing.T) {
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load embedded policies: %v", err)
 	}
+	ambiguous := &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true, RefBranchDiffers: true}
 
 	cases := []struct {
-		name     string
-		action   ir.Action
-		wantHits int
+		name       string
+		action     ir.Action
+		wantHits   int
+		wantLocked bool
 	}{
 		{
 			name:     "ambiguous tag+branch flagged",
-			action:   ir.Action{Uses: "owner/repo@v1", Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true}},
+			action:   ir.Action{Uses: "owner/repo@v1", Metadata: ambiguous},
 			wantHits: 1,
 		},
 		{
 			name:     "unambiguous tag silent",
 			action:   ir.Action{Uses: "actions/checkout@v4", Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true}},
 			wantHits: 0,
+		},
+		{
+			name:       "locked by the workflow lockfile",
+			action:     ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Metadata: ambiguous},
+			wantHits:   1,
+			wantLocked: true,
+		},
+		{
+			name:     "locked, tag and branch on the same commit keeps its finding",
+			action:   ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true}},
+			wantHits: 1,
+		},
+		{
+			name:     "locked but pulled in by a composite action keeps its finding",
+			action:   ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Via: []string{"o/composite@v2"}, Metadata: ambiguous},
+			wantHits: 1,
 		},
 		{
 			name:     "missing metadata abstains",
@@ -6136,8 +6234,13 @@ func TestIssue402_RefConfusion(t *testing.T) {
 			}
 			hits := 0
 			for _, f := range findings {
-				if f.Code == "ISSUE-402" {
-					hits++
+				if f.Code != "ISSUE-402" {
+					continue
+				}
+				hits++
+				locked := f.Data["occurrenceSeverity"] == "low" && strings.Contains(f.Message, "the job does not start")
+				if locked != tc.wantLocked {
+					t.Errorf("locked = %v, want %v: %v, %q", locked, tc.wantLocked, f.Data, f.Message)
 				}
 			}
 			if hits != tc.wantHits {
@@ -7963,5 +8066,61 @@ func TestIssue507_ProjectMemberQuota(t *testing.T) {
 	}
 	if got := countCode(findings, "ISSUE-507"); got != 0 {
 		t.Fatalf("a GitLab-only rule fired on GitHub: %d findings", got)
+	}
+}
+
+// TestIssue718_WorkflowLockfileMissingReference flags each remote action
+// the collector marked lockfileUnlisted, with the consequence the runner
+// gives it (getplumber-examples/github-actions-miscellaneous-knowledge,
+// test/2026-12-18-lockfile-local-actions): a step of the workflow stops
+// the run (50313074114), a step of a `./` composite fails it, with the
+// migration as the fix (50313071566), and so does one of a `$/` composite
+// (50313443673).
+func TestIssue718_WorkflowLockfileMissingReference(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	cases := []struct {
+		name string
+		use  ir.Action
+		want string
+	}{
+		{"listed", ir.Action{Uses: "actions/checkout@v4", LockedByLockfile: true}, ""},
+		{"step of the workflow", ir.Action{Uses: "actions/setup-node@v4", Name: "Set up node", Line: 12, LockfileUnlisted: true},
+			`job "ci/build" uses "actions/setup-node@v4", which its workflow's lockfile entry does not list: the run does not start — run gh actions-lock`},
+		{"step of a ./ composite", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"./.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via ./.github/actions/inner — run gh actions-lock --migrate-local-actions`},
+		{"step of a $/ composite", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"$/.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via $/.github/actions/inner — run gh actions-lock`},
+		{"step of a ./ composite inside a $/ one", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"$/.github/actions/outer", "./.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via $/.github/actions/outer > ./.github/actions/inner — change uses: ./.github/actions/inner to $/.github/actions/inner in the composite that calls it, then run gh actions-lock`},
+		{"step of a ./ composite inside a ./ one", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"./.github/actions/outer", "./.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via ./.github/actions/outer > ./.github/actions/inner — change uses: ./.github/actions/inner to $/.github/actions/inner in the composite that calls it, then run gh actions-lock --migrate-local-actions`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{{Name: "ci/build", OriginFile: ".github/workflows/ci.yml", Uses: []ir.Action{tc.use}}}}
+			findings, err := evaluateStrict(engine, context.Background(), p, nil)
+			if err != nil {
+				t.Fatalf("evaluate: %v", err)
+			}
+			var got []string
+			for _, f := range findings {
+				if f.Code == "ISSUE-718" {
+					if f.Severity != "medium" {
+						t.Errorf("severity = %q, want medium", f.Severity)
+					}
+					got = append(got, f.Message)
+				}
+			}
+			var want []string
+			if tc.want != "" {
+				want = []string{tc.want}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("ISSUE-718 messages = %q, want %q", got, want)
+			}
+		})
 	}
 }

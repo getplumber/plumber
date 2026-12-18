@@ -178,7 +178,35 @@ func SituationFacts(sit *Situation, pipeline *ir.NormalizedPipeline) []Situation
 	} else if impacting > 1 {
 		jobs += fmt.Sprintf(", %d publish or deploy", impacting)
 	}
-	return []SituationFact{{"Repository", visibility}, {"Default branch", branch}, {label, jobs}}
+	facts := []SituationFact{{"Repository", visibility}, {"Default branch", branch}, {label, jobs}}
+	if pipeline.Provider == ir.ProviderGitHub {
+		facts = append(facts, SituationFact{"Default token", defaultTokenFact(pipeline)})
+	}
+	return facts
+}
+
+// defaultTokenFact says what the repository's default GITHUB_TOKEN can
+// do and how that was read, or that it is unknown and what the score
+// assumes then (situation.rego caller_token_write), so a reader knows
+// when the score rests on a guess (#701).
+func defaultTokenFact(pipeline *ir.NormalizedPipeline) string {
+	if !hasEligibleDefaultTokenJob(pipeline) {
+		return "not used, every job declares or inherits its permissions"
+	}
+	how := ""
+	switch pipeline.DefaultTokenSource {
+	case "log":
+		how = " (read from a run's log)"
+	case "effect":
+		how = " (a write by github-actions[bot] proved it)"
+	}
+	switch pipeline.DefaultTokenWrite {
+	case "true":
+		return "can write" + how
+	case "false":
+		return "read only" + how
+	}
+	return defaultTokenAssumed
 }
 
 // SituationText is the facts as one line of "Label: value." sentences,

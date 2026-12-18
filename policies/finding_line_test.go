@@ -184,6 +184,52 @@ func TestFindingLine_GitLabKeepsTheJobHeader(t *testing.T) {
 	t.Fatalf("no ISSUE-102 in %+v", findings)
 }
 
+// comparisonLineWorkflow's line numbers are what
+// TestFindingLine_SkipsBooleanExpressions expects.
+const comparisonLineWorkflow = `on: issue_comment
+jobs:
+  inline:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "${{ github.event.comment.body == '/approve' }}"
+          echo "${{ github.event.comment.body }}"
+  direct:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "A=${{ github.event.comment.body == '/approve' }}" >> "$GITHUB_ENV"
+          echo "B=${{ github.event.comment.body }}" >> "$GITHUB_ENV"
+`
+
+// TestFindingLine_SkipsBooleanExpressions pins that a finding points at the
+// line whose field reaches the script, not at an earlier line that only
+// compares it (#624).
+func TestFindingLine_SkipsBooleanExpressions(t *testing.T) {
+	findings, err := evaluateStrict(loadPolicies(t), context.Background(), scanWorkflow(t, comparisonLineWorkflow), nil)
+	if err != nil {
+		t.Fatalf("evaluate: %v", err)
+	}
+	type key struct{ code, job string }
+	got := map[key][]int{}
+	for _, f := range findings {
+		got[key{f.Code, f.Job}] = append(got[key{f.Code, f.Job}], f.Line)
+	}
+	want := []struct {
+		code, job string
+		line      int
+	}{
+		{"ISSUE-207", "repro/inline", 8},
+		{"ISSUE-209", "repro/direct", 14},
+	}
+	for _, w := range want {
+		lines := got[key{w.code, w.job}]
+		if len(lines) != 1 || lines[0] != w.line {
+			t.Errorf("%s on %s: lines %v, want [%d]", w.code, w.job, lines, w.line)
+		}
+	}
+}
+
 // branchLineWorkflow gives every line source of ISSUE-209's env-bound
 // rules and of ISSUE-309 a job of its own, so each source alone decides
 // its finding's line. Its line numbers are what

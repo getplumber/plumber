@@ -166,11 +166,14 @@ type NormalizedPipeline struct {
 
 	// WorkflowLockfilePath is ".github/workflows/actions.lock" when the
 	// analyzed branch commits a GitHub workflow dependency lockfile (a
-	// regular file, not a directory or symlink), empty otherwise. The
-	// runner then executes the commits the lockfile records, so
-	// ISSUE-701 (SHA pinning in the workflow file) is skipped (#542).
-	// Only presence is recorded: the file's entries are not read yet.
+	// regular file, not a directory or symlink), empty otherwise, whether
+	// or not Plumber could read it (#542).
 	WorkflowLockfilePath string `json:"workflowLockfilePath,omitempty"`
+
+	// WorkflowLockfile is the content of WorkflowLockfilePath, nil when the
+	// branch has none or Plumber could not read it (a parse error, an
+	// unknown version): then no step counts as locked (#658).
+	WorkflowLockfile *WorkflowLockfile `json:"workflowLockfile,omitempty"`
 
 	// SecurityPolicyPath is the path of the repository's SECURITY.md
 	// (root, .github/, or docs/). Empty when the file is absent.
@@ -912,6 +915,35 @@ type Action struct {
 	// DefinedIn locates the uses: line inside the container that holds it,
 	// "owner/repo@ref:path/action.yml:9" (a local composite: "./.github/actions/x/action.yml:4").
 	DefinedIn string `json:"definedIn,omitempty"`
+	// LockedByLockfile is true when the runner executes the commit the
+	// branch's workflow lockfile records for this step: the lockfile lists
+	// the job's workflow file, that entry lists the reference (a step of a
+	// remote composite action needs only its dependency entry), and the
+	// reference has a dependency entry. GitHub applies the lockfile per
+	// workflow file, the called one for a same-repo reusable workflow
+	// (getplumber-examples/github-actions-miscellaneous-knowledge,
+	// test/2026-12-18-lockfile-partial-onboarding, #658).
+	LockedByLockfile bool `json:"lockedByLockfile,omitempty"`
+	// LockfileUnlisted is true when the lockfile lists the job's workflow
+	// file but not this reference, which the runner refuses: a step of the
+	// workflow stops the whole run at startup, a step of a `./` or `$/`
+	// composite fails that composite's step when it runs. A `[]` entry
+	// gives the job no lockfile at runtime, so it marks only the workflow's
+	// own steps (test/2026-12-18-lockfile-local-actions, #707).
+	LockfileUnlisted bool `json:"lockfileUnlisted,omitempty"`
+}
+
+// WorkflowLockfile is the content of .github/workflows/actions.lock that
+// lockfile coverage reads. References are kept the way Plumber compares
+// them: owner and repository lowercased (gh actions-lock writes them so),
+// the ref as written, since GitHub resolves a ref case-sensitively.
+type WorkflowLockfile struct {
+	Version string `json:"version"`
+	// Workflows maps each onboarded workflow file, repository-relative, to
+	// the references it lists.
+	Workflows map[string][]string `json:"workflows"`
+	// Dependencies are the references the lockfile records a commit for.
+	Dependencies []string `json:"dependencies"`
 }
 
 // ActionMetadata mirrors the collector-side GitHubMetadata shape.
@@ -938,6 +970,10 @@ type ActionMetadata struct {
 	CommentVersion   string `json:"commentVersion,omitempty"`
 	CommentTagSha    string `json:"commentTagSha,omitempty"`
 	RefIsAmbiguous   bool   `json:"refIsAmbiguous,omitempty"`
+	// RefBranchDiffers is true when the branch an ambiguous ref also
+	// names points to another commit than the tag. The runner refuses a
+	// lockfile entry for such a ref and the job does not start (#700).
+	RefBranchDiffers bool `json:"refBranchDiffers,omitempty"`
 	// RefIsImmutableRelease is true when the ref is a tag whose GitHub
 	// release is immutable: the tag can never move again, so the
 	// pin-by-SHA control (ISSUE-701) treats it as pinned. False when the
@@ -990,8 +1026,14 @@ type MutableRemoteExec struct {
 	// preinstalled-tool guard (`if ! command -v X`, `command -v X ||`,
 	// `which X ||`, `[ -x <path> ] ||`, `test -x ... ||`, `type X
 	// >/dev/null ||`): the download never runs on a runner where X is
-	// already on PATH. Empty when no such guard wraps the fetch.
+	// already on PATH. A check on a file keeps its path (it holds a `/`):
+	// X on PATH says nothing about that file. Empty when no such guard
+	// wraps the fetch.
 	DownloadGuard string `json:"downloadGuard,omitempty"`
+	// OtherDownloadGuards are the other guards when the action has several
+	// guarded downloads: none runs only when all these tools and
+	// DownloadGuard are there.
+	OtherDownloadGuards []string `json:"otherDownloadGuards,omitempty"`
 	// DownloadVerified is true when a checksum or signature check
 	// (sha256sum -c/--check, shasum -a 256/512 -c, sha512sum -c, gpg
 	// --verify, cosign verify-blob, or a literal 64-hex digest compared

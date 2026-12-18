@@ -34,6 +34,7 @@ deny contains finding if {
 	job := input.pipeline.jobs[i]
 	action := job.uses[j]
 	actions.matches(action.uses, "actions/checkout")
+	not _checkout_v1(action)
 	not _credentials_disabled(action)
 	some upload in _git_packing_uploads(job, j)
 	finding := object.union({
@@ -57,6 +58,7 @@ deny contains finding if {
 	job := input.pipeline.jobs[i]
 	action := job.uses[j]
 	actions.matches(action.uses, "actions/checkout")
+	not _checkout_v1(action)
 	not _credentials_disabled(action)
 	count(_git_packing_uploads(job, j)) == 0
 	finding := object.union({
@@ -68,6 +70,16 @@ deny contains finding if {
 		"line":     object.get(action, "line", 0),
 	}, provenance.fields(action))
 }
+
+# _checkout_v1: version 1 of actions/checkout has no persist-credentials
+# input. Its runner plugin passes the token on the fetch's command line
+# and writes nothing to .git/config, so it persists no credential (#699,
+# getplumber-examples/github-actions-miscellaneous-knowledge,
+# test/2026-12-18-checkout-v1-credentials, run 50283183826: the uploaded
+# workspace held no header and a `git push` with no token failed).
+# Only the ref forms say so (`@v1`, `@v1.2`, `@v1.2.3`): a commit SHA of
+# the v1 line is not resolved to its version and stays flagged.
+_checkout_v1(action) if regex.match(`@v1(\.[0-9]+){0,2}$`, action.uses)
 
 # actions/checkout persists credentials only when the input, upper-cased,
 # is exactly TRUE: YAML gives the boolean for an unquoted value, and any

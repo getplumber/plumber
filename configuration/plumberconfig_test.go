@@ -503,6 +503,7 @@ func TestValidControlNames(t *testing.T) {
 		"securityJobsMustNotBeWeakened",
 		"tagMustBeProtected",
 		"untrustedTriggersMustNotWriteCache",
+		"workflowLockfileMustListReferences",
 		"workflowMustIncludeRequiredActions",
 		"workflowMustNotExportEntireSecretsContext",
 		"workflowMustNotGrantPermissionsWriteAll",
