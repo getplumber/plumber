@@ -429,6 +429,7 @@ func toActionMetadata(meta GitHubMetadata) *ir.ActionMetadata {
 		LatestTag:             meta.LatestTag,
 		LatestReleaseSha:      meta.LatestReleaseSha,
 		RefIsAmbiguous:        meta.RefIsAmbiguous,
+		RefBranchDiffers:      meta.RefBranchDiffers,
 		RefIsImmutableRelease: meta.RefIsImmutableRelease,
 		Advisories:            meta.Advisories,
 		AdvisorySeverities:    meta.AdvisorySeverities,

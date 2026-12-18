@@ -1112,6 +1112,20 @@ Alternative: ask the action maintainer to drop either the tag or
 the branch. Keeping both is a supply-chain landmine for every
 caller.
 
+When the workflow lockfile (`.github/workflows/actions.lock`) locks
+a step's own reference for the workflow that uses it, and the tag
+and the branch point to different commits, nothing can switch: the
+runner refuses the entry at job setup ("Lockfile ref `v1` for
+`some-org/widget` is ambiguous: a branch and a tag with that name
+point to different commits"), and no step of the job runs
+([test/2026-12-18-lockfile-ambiguous-ref](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-ambiguous-ref)).
+The finding is then `low` and says the job does not start. The job
+counts as one that cannot run, so no finding in it starts or
+extends an attack path. Pinning the commit SHA does not clear it there:
+`gh actions-lock` writes the tag back. Until the maintainer drops
+one of the two names, keep the workflow out of the lockfile and pin
+the reference on its commit SHA.
+
 ---
 
 ## ISSUE-703 — `known-vulnerable-action`

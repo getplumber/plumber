@@ -251,3 +251,33 @@ func TestMarkInertNegatedRepositoryLiteralNamesTheExclusion(t *testing.T) {
 		t.Fatalf("Inert = %q, want %q", p.Jobs[0].Inert, want)
 	}
 }
+
+// TestMarkInertAmbiguousLockfileEntry: the runner refuses a lockfile
+// entry whose ref names both a tag and a branch, so the job never starts
+// (#700). Only a step's own locked reference whose tag and branch name
+// different commits counts.
+func TestMarkInertAmbiguousLockfileEntry(t *testing.T) {
+	ambiguous := &ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true, RefBranchDiffers: true}
+	cases := []struct {
+		name string
+		use  Action
+		want string
+	}{
+		{"locked and ambiguous", Action{Uses: "o/r@v1", LockedByLockfile: true, Metadata: ambiguous}, "lockfile entry ambiguous (o/r@v1)"},
+		{"ambiguous but not locked", Action{Uses: "o/r@v1", Metadata: ambiguous}, ""},
+		{"locked, tag and branch on the same commit", Action{Uses: "o/r@v1", LockedByLockfile: true, Metadata: &ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true}}, ""},
+		{"locked but unambiguous", Action{Uses: "o/r@v1", LockedByLockfile: true, Metadata: &ActionMetadata{RefKind: "tag", RefExists: true}}, ""},
+		{"locked without metadata", Action{Uses: "o/r@v1", LockedByLockfile: true}, ""},
+		{"locked and ambiguous inside a composite", Action{Uses: "o/r@v1", LockedByLockfile: true, Via: []string{"o/c@v2"}, Metadata: ambiguous}, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := healthyGitHubPipeline()
+			p.Jobs[0].Uses = []Action{tc.use}
+			MarkInert(p)
+			if p.Jobs[0].Inert != tc.want {
+				t.Fatalf("Inert = %q, want %q", p.Jobs[0].Inert, tc.want)
+			}
+		})
+	}
+}

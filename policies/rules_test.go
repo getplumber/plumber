@@ -6177,21 +6177,39 @@ func TestIssue402_RefConfusion(t *testing.T) {
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load embedded policies: %v", err)
 	}
+	ambiguous := &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true, RefBranchDiffers: true}
 
 	cases := []struct {
-		name     string
-		action   ir.Action
-		wantHits int
+		name       string
+		action     ir.Action
+		wantHits   int
+		wantLocked bool
 	}{
 		{
 			name:     "ambiguous tag+branch flagged",
-			action:   ir.Action{Uses: "owner/repo@v1", Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true}},
+			action:   ir.Action{Uses: "owner/repo@v1", Metadata: ambiguous},
 			wantHits: 1,
 		},
 		{
 			name:     "unambiguous tag silent",
 			action:   ir.Action{Uses: "actions/checkout@v4", Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true}},
 			wantHits: 0,
+		},
+		{
+			name:       "locked by the workflow lockfile",
+			action:     ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Metadata: ambiguous},
+			wantHits:   1,
+			wantLocked: true,
+		},
+		{
+			name:     "locked, tag and branch on the same commit keeps its finding",
+			action:   ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Metadata: &ir.ActionMetadata{RefKind: "tag", RefExists: true, RefIsAmbiguous: true}},
+			wantHits: 1,
+		},
+		{
+			name:     "locked but pulled in by a composite action keeps its finding",
+			action:   ir.Action{Uses: "owner/repo@v1", LockedByLockfile: true, Via: []string{"o/composite@v2"}, Metadata: ambiguous},
+			wantHits: 1,
 		},
 		{
 			name:     "missing metadata abstains",
@@ -6212,8 +6230,13 @@ func TestIssue402_RefConfusion(t *testing.T) {
 			}
 			hits := 0
 			for _, f := range findings {
-				if f.Code == "ISSUE-402" {
-					hits++
+				if f.Code != "ISSUE-402" {
+					continue
+				}
+				hits++
+				locked := f.Data["occurrenceSeverity"] == "low" && strings.Contains(f.Message, "the job does not start")
+				if locked != tc.wantLocked {
+					t.Errorf("locked = %v, want %v: %v, %q", locked, tc.wantLocked, f.Data, f.Message)
 				}
 			}
 			if hits != tc.wantHits {

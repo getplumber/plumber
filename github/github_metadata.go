@@ -71,6 +71,7 @@ type GitHubMetadata struct {
 	LatestTag        string
 	LatestReleaseSha string
 	RefIsAmbiguous   bool
+	RefBranchDiffers bool
 	// RefIsImmutableRelease is true ONLY when the ref is a tag and the
 	// GitHub release for that exact tag reports immutable=true: the tag
 	// can then never be moved or deleted, so ISSUE-701 treats it as
@@ -364,8 +365,9 @@ func (c *GitHubMetadataClient) resolveUncached(owner, repo, ref string) GitHubMe
 		m.RefKind = "tag"
 		m.TagSha = sha
 		m.RefExists = true
-		if c.branchExists(owner, repo, ref) {
+		if f := c.ensureRef(owner, repo, ref); f.branch {
 			m.RefIsAmbiguous = true
+			m.RefBranchDiffers = f.branchSha != "" && f.branchSha != sha
 		}
 		m.RefIsImmutableRelease = c.releaseIsImmutable(owner, repo, ref)
 		return m

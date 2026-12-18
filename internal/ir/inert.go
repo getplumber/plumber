@@ -31,8 +31,9 @@ func WorkflowStateKey(originFile string) string {
 
 // MarkInert fills Job.Inert on every job of p that cannot run at all:
 // its workflow is disabled, its runner label is retired, it has no
-// trigger, it is a reusable workflow nobody calls, or it is pinned to
-// another repository. An inert job starts no attack path and is walked
+// trigger, it is a reusable workflow nobody calls, its lockfile entry
+// is ambiguous, or it is pinned to another repository. An inert job
+// starts no attack path and is walked
 // by none (see every_dead in policies/situation/situation.rego, which
 // also reads this field, and liveSituation in control/paths.go, which
 // reads it the same way it already reads Job.Dead).
@@ -59,8 +60,8 @@ func MarkInert(p *NormalizedPipeline) {
 // inertReason decides job's reason, in the one precedence order a job
 // can carry at most one of: actions disabled (repository-wide), the
 // job's own workflow disabled, no trigger, a workflow_call job nobody
-// calls, a retired runner label, then a condition that only ever runs
-// in another repository.
+// calls, a retired runner label, an ambiguous lockfile entry, then a
+// condition that only ever runs in another repository.
 //
 // The repository-wide flag only covers a job whose workflow the listing
 // actually reported: the listing names the default branch's registered
@@ -80,7 +81,24 @@ func inertReason(p *NormalizedPipeline, byName map[string]Job, job Job) string {
 	if reason := retiredRunnerReason(job); reason != "" {
 		return reason
 	}
+	if reason := ambiguousLockfileReason(job); reason != "" {
+		return reason
+	}
 	return repositoryLiteralReason(p, job)
+}
+
+// ambiguousLockfileReason names the first step of job whose own `uses:`
+// the workflow lockfile locks while its ref names both a tag and a
+// branch upstream on different commits: the runner refuses that entry
+// at job setup (#700). A reference a composite action pulls in is not
+// proven to stop the job.
+func ambiguousLockfileReason(job Job) string {
+	for _, use := range job.Uses {
+		if use.LockedByLockfile && len(use.Via) == 0 && use.Metadata != nil && use.Metadata.RefBranchDiffers {
+			return "lockfile entry ambiguous (" + use.Uses + ")"
+		}
+	}
+	return ""
 }
 
 // workflowStateReason is the repository-wide and the workflow-level

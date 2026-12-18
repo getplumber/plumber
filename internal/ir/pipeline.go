@@ -956,6 +956,10 @@ type ActionMetadata struct {
 	CommentVersion   string `json:"commentVersion,omitempty"`
 	CommentTagSha    string `json:"commentTagSha,omitempty"`
 	RefIsAmbiguous   bool   `json:"refIsAmbiguous,omitempty"`
+	// RefBranchDiffers is true when the branch an ambiguous ref also
+	// names points to another commit than the tag. The runner refuses a
+	// lockfile entry for such a ref and the job does not start (#700).
+	RefBranchDiffers bool `json:"refBranchDiffers,omitempty"`
 	// RefIsImmutableRelease is true when the ref is a tag whose GitHub
 	// release is immutable: the tag can never move again, so the
 	// pin-by-SHA control (ISSUE-701) treats it as pinned. False when the
