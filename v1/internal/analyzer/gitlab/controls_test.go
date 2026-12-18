@@ -51,6 +51,7 @@ func TestControls(t *testing.T) {
 					{Name: "unsafe_variable_expansion", Config: def.Pipeline.UnsafeVariableExpansion},
 					{Name: "overridden_variables", Config: def.Pipeline.OverriddenVariables},
 					{Name: "docker_in_docker", Config: def.Pipeline.DockerInDocker},
+					{Name: "unverified_scripts", Config: def.Pipeline.UnverifiedScripts},
 				}, Needs: needs},
 			}},
 		},
