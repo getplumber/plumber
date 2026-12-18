@@ -184,13 +184,15 @@ func TestReadPipeline(t *testing.T) {
 			srv, got := server(t, routes)
 			maps.Copy(routes, tt.routes(srv.URL))
 			want := tt.want(srv.URL)
-			p, err := readPipeline(t.Context(), testInput(t, srv, &bytes.Buffer{}))
-			assert.ElementsMatch(t, want.requests, got.get(), "requests")
+			r, err := newReader(t.Context(), testInput(t, srv, &bytes.Buffer{}))
 			if want.error != "" {
 				require.EqualError(t, err, want.error)
+				assert.ElementsMatch(t, want.requests, got.get(), "requests")
 				return
 			}
 			require.NoError(t, err)
+			p := r.readPipeline(t.Context())
+			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			assert.Equal(t, want.path, p.ConfigPath)
 			assert.Equal(t, want.merged, string(p.Merged))
 			if want.lintError == "" {
