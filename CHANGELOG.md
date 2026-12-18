@@ -1,3 +1,10 @@
+## [0.7.39](https://github.com/getplumber/plumber/compare/v0.7.38...v0.7.39) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **github:** the eight High fixes from the 17/12 outreach list ([#742](https://github.com/getplumber/plumber/issues/742)) ([48d7d58](https://github.com/getplumber/plumber/commit/48d7d58ccbbfbcf49badd7c30a2be96c9f9738a0)), closes [#390](https://github.com/getplumber/plumber/issues/390) [#624](https://github.com/getplumber/plumber/issues/624) [#640](https://github.com/getplumber/plumber/issues/640) [#658](https://github.com/getplumber/plumber/issues/658) [#699](https://github.com/getplumber/plumber/issues/699) [#700](https://github.com/getplumber/plumber/issues/700) [#701](https://github.com/getplumber/plumber/issues/701) [#707](https://github.com/getplumber/plumber/issues/707) [#390](https://github.com/getplumber/plumber/issues/390) [#624](https://github.com/getplumber/plumber/issues/624) [#640](https://github.com/getplumber/plumber/issues/640) [#658](https://github.com/getplumber/plumber/issues/658) [#699](https://github.com/getplumber/plumber/issues/699) [#700](https://github.com/getplumber/plumber/issues/700) [#701](https://github.com/getplumber/plumber/issues/701) [#707](https://github.com/getplumber/plumber/issues/707)
+
 ## [0.7.38](https://github.com/getplumber/plumber/compare/v0.7.37...v0.7.38) (2026-12-15)
 
 
