@@ -40,6 +40,7 @@ func TestControls(t *testing.T) {
 			want: want{controls: []policy.Control{
 				{Name: "container", Checks: []policy.Check{
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
+					{Name: "authorized_sources", Config: def.Container.AuthorizedSources},
 				}, Needs: needs},
 			}},
 		},

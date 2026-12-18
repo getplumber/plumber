@@ -9,5 +9,9 @@ already covers several hosts, so it is matched as written.
 `exempt_images` lifts both checks, the forbidden tag and the missing digest, and only for an image that
 is on a forbidden tag.
 
-The providers differ on an image with neither tag nor digest. On GitHub it counts as `latest`, which is
-what Docker pulls. On GitLab it has no tag and raises no ISSUE-102, as in the old CLI.
+An image with neither tag nor digest counts as `latest`, the tag Docker pulls, on both providers. On
+GitLab the old CLI did the same, so `image: node` raises ISSUE-102.
+
+`trusted_urls` patterns (ISSUE-101) are matched as the old CLI matched them, against registry/name:tag
+with no `library` added: `alpine` is `docker.io/alpine:latest` and `index.docker.io/acme/app` is
+`docker.io/acme/app:latest`. The default patterns, such as `docker.io/node:*`, are written for that form.

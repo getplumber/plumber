@@ -1,0 +1,15 @@
+images:
+  config:
+    trusted_urls: [docker.io/library/*, "${CI_REGISTRY}/*", "registry.example.com/team/*"]
+    trust_docker_hub_official_images: true
+  ci:
+    path: .gitlab-ci.yml
+    default: {ref: "acme/base:1", line: 2}
+    jobs:
+      - {name: official, line: 4, inherit_default_image: true, image: {ref: "alpine", line: 5}}
+      - {name: library, line: 6, inherit_default_image: true, image: {ref: "library/node:22", line: 7}}
+      - {name: trusted, line: 8, inherit_default_image: true, image: {ref: "registry.example.com/team/app:1", line: 9}}
+      - {name: untrusted, line: 10, inherit_default_image: true, image: {ref: "ghcr.io/acme/tool:2", line: 11}}
+      - {name: default, line: 12, inherit_default_image: true}
+      - {name: variable, line: 14, inherit_default_image: true, image: {ref: "$CI_REGISTRY/app:1", line: 15}}
+      - {name: deploy, line: 16, inherit_default_image: true, trigger: true}

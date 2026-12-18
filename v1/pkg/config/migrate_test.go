@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -130,14 +131,12 @@ github:
       trust_same_org_actions: false
       trusted_github_actions:
         - actions/*
-      include_plumber_defaults: false
 gitlab:
   container:
     authorized_sources:
       trusted_urls:
         - docker.io/*
       trust_docker_hub_official_images: false
-      include_plumber_defaults: false
 `},
 		},
 		{
@@ -154,7 +153,6 @@ gitlab:
       enabled: true
       trusted_urls: []
       trust_docker_hub_official_images: false
-      include_plumber_defaults: false
 `},
 		},
 		{
@@ -189,28 +187,39 @@ gitlab:
 `},
 		},
 		{
-			name: "allowlists in an overlay",
+			name: "allowlists in an overlay: the built-in list first, then the file's",
 			input: `extends: plumber:default
 github:
   controls:
     githubActionMustComeFromAuthorizedSources:
-      trustedGithubActions: [actions/*]
+      trustedGithubActions: [my-org/*, aws-actions/*]
 gitlab:
   controls:
     containerImageMustComeFromAuthorizedSources:
       includePlumberDefaults: false
+      trustedUrls: [registry.acme.com/*]
 `,
 			want: want{yaml: `version: "3.0"
 github:
   actions:
     authorized_sources:
       trusted_github_actions:
-        - actions/*
-gitlab:
+` + yamlItems(append(Default().Github.Actions.AuthorizedSources.TrustedGitHubActions, "my-org/*")) + `gitlab:
   container:
     authorized_sources:
-      include_plumber_defaults: false
+      trusted_urls:
+        - registry.acme.com/*
 `},
+		},
+		{
+			name: "allowlist key alone in an overlay",
+			input: `extends: plumber:default
+gitlab:
+  controls:
+    containerImageMustComeFromAuthorizedSources:
+      includePlumberDefaults: true
+`,
+			want: want{yaml: "version: \"3.0\"\n"},
 		},
 		{name: "non-string key", input: "mise:\n  lockfile:\n    1: true\n", want: want{errText: "mise.lockfile has a key that is not a string"}},
 		{name: "non-string key in a list item", input: "capabilities:\n  - {1: a}\n", want: want{errText: "capabilities[0] has a key that is not a string"}},
@@ -349,6 +358,14 @@ capabilities:
 			}
 		})
 	}
+}
+
+func yamlItems(items []string) string {
+	var b strings.Builder
+	for _, item := range items {
+		b.WriteString("        - " + item + "\n")
+	}
+	return b.String()
 }
 
 func TestMigrateVersion(t *testing.T) {

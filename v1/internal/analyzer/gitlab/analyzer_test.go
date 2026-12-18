@@ -114,7 +114,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			),
 			want: want{
 				findings: []string{
-					"ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
+					"ISSUE-101 own .gitlab-ci.yml:3 r.example.com/own:1", "ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
 					"ISSUE-102 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 gone .gitlab-ci.yml:0 g:1",
@@ -286,7 +286,11 @@ func TestAnalyzerRun(t *testing.T) {
 			routes:   routes(route{body: vars}),
 			controls: containerOn,
 			want: want{
-				findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 r.example.com/b:latest", "ISSUE-103 build .gitlab-ci.yml:2 r.example.com/b:latest"},
+				findings: []string{
+					"ISSUE-101 build .gitlab-ci.yml:2 r.example.com/b:latest",
+					"ISSUE-102 build .gitlab-ci.yml:2 r.example.com/b:latest",
+					"ISSUE-103 build .gitlab-ci.yml:2 r.example.com/b:latest",
+				},
 				requests: slices.Concat(session, pipelineReads, []string{projectVars}),
 			},
 		},

@@ -217,7 +217,6 @@ Verifies that third-party GitHub Actions referenced in workflows come from an au
 | `trust_same_org_actions` | bool | Trusts actions whose owner is the same org or user as the scanned repository. |
 | `minimum_stars` | int | When greater than 0, trusts any action whose upstream repository has at least this many GitHub stars; 0 disables the star check. |
 | `trusted_github_actions` | list of strings | Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively. |
-| `include_plumber_defaults` | bool | Unions Plumber's curated default trusted list with trusted_github_actions; set false to trust only the listed entries. |
 
 #### `github.actions.archived`
 
@@ -403,7 +402,6 @@ Verifies that container images referenced in the pipeline are pulled only from a
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. |
 | `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as nginx or alpine. |
-| `include_plumber_defaults` | bool | Unions Plumber's curated default trusted list with trusted_urls; set false to trust only the listed entries. |
 
 ### `gitlab.protection`
 

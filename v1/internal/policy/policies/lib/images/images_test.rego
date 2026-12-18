@@ -8,27 +8,27 @@ config := {
 	"exempt_images": ["debian", "ghcr.io/acme/*"],
 }
 
-image(ref) := {"ref": ref, "job": "build", "file": "ci.yml", "line": 3, "unresolved": false, "default_tag": "latest"}
+image(ref) := {"ref": ref, "job": "build", "file": "ci.yml", "line": 3, "unresolved": false}
 
 codes(found) := {[f.code, f.tag] | some f in found}
 
-test_parse_tag if images.parse("node:22", "") == {"name": "node", "tag": "22", "digest": ""}
+test_parse_tag if images.parse("node:22") == {"name": "node", "tag": "22", "digest": ""}
 
-test_parse_digest if images.parse("node@sha256:ab", "") == {"name": "node", "tag": "", "digest": "sha256:ab"}
+test_parse_digest if images.parse("node@sha256:ab") == {"name": "node", "tag": "", "digest": "sha256:ab"}
 
 test_parse_tag_and_digest if {
-	images.parse("node:22@sha256:ab", "") == {"name": "node:22", "tag": "", "digest": "sha256:ab"}
+	images.parse("node:22@sha256:ab") == {"name": "node:22", "tag": "", "digest": "sha256:ab"}
 }
 
 test_parse_registry_port if {
-	images.parse("localhost:5000/app", "latest") == {"name": "localhost:5000/app", "tag": "latest", "digest": ""}
+	images.parse("localhost:5000/app") == {"name": "localhost:5000/app", "tag": "latest", "digest": ""}
 }
 
 test_parse_registry_port_and_tag if {
-	images.parse("localhost:5000/app:1", "") == {"name": "localhost:5000/app", "tag": "1", "digest": ""}
+	images.parse("localhost:5000/app:1") == {"name": "localhost:5000/app", "tag": "1", "digest": ""}
 }
 
-test_parse_untagged if images.parse("node", "") == {"name": "node", "tag": "", "digest": ""}
+test_parse_untagged if images.parse("node") == {"name": "node", "tag": "latest", "digest": ""}
 
 test_canonical_repo if {
 	images.canonical_repo("debian") == "docker.io/library/debian"
@@ -91,3 +91,44 @@ test_finding_fields if {
 }
 
 test_no_config if images.findings([image("node:latest")], {}) == set()
+
+sources := {"trusted_urls": ["docker.io/library/*"], "trust_docker_hub_official_images": true}
+
+untrusted(ref) := {f.message | some f in images.untrusted([image(ref)], sources)}
+
+test_full_ref_docker_hub if {
+	ref := images.full_ref("node")
+	ref == {"registry": "docker.io", "name": "node", "full": "docker.io/node:latest"}
+}
+
+test_full_ref_registry if {
+	images.full_ref("localhost:5000/team/app:1").full == "localhost:5000/team/app:1"
+	images.full_ref("index.docker.io/acme/app:1").full == "docker.io/acme/app:1"
+	images.full_ref("acme/app:1").full == "docker.io/acme/app:1"
+	images.full_ref("localhost/app").full == "localhost/app:latest"
+}
+
+test_full_ref_empty_tag if images.full_ref("node:").full == "docker.io/node"
+
+test_full_ref_digest if {
+	images.full_ref("node@sha256:ab").full == "docker.io/node@sha256:ab"
+	images.full_ref("node:22@sha256:ab").full == "docker.io/node:22@sha256:ab"
+}
+
+test_untrusted if {
+	untrusted("ghcr.io/acme/app:1") == {"Job `build` uses image `ghcr.io/acme/app:1` from an unauthorized source."}
+}
+
+test_trusted_pattern if untrusted("docker.io/library/node:22") == set()
+
+test_variable_in_pattern if {
+	count(images.untrusted([image("registry.example.com/app:1")], {"trusted_urls": ["${REGISTRY}/*"]})) == 1
+}
+
+test_untrusted_unresolved_skipped if {
+	images.untrusted([object.union(image("$REGISTRY/app:1"), {"unresolved": true})], sources) == set()
+}
+
+test_trusted_official if untrusted("node:22") == set()
+
+test_official_not_trusted if count(images.untrusted([image("node:22")], {"trusted_urls": []})) == 1
