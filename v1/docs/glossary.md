@@ -32,7 +32,7 @@ counts as an individual finding.
 **Control**:
 A topic of the CI/CD configuration, such as `container`, that groups checks. `--controls` takes a control name alone,
 for every analyzer that has it, or after its block of `.plumber.yaml`, such as `github.container`.
-_Avoid_: rule, policy (for this meaning), CTRL id
+_Avoid_: rule, policy (for this meaning), CTRL id, controller
 
 **Check**:
 One verification inside a control, such as `container.forbidden_tags`, with its own `enabled` and settings.
@@ -62,6 +62,15 @@ The checks of one block of `.plumber.yaml`, under the same name: `github`, `gitl
 analyzers and merges their findings into one report and one Plumber Score. The `github` and `gitlab` analyzers run
 only on their provider; `mise` runs on both. An analyzer that needs a request sends it through the provider.
 _Avoid_: provider (for this meaning), scanner, github-actions, gitlab-ci, gitlab-settings
+
+**Need**:
+A piece of data a control reads, such as the resolved pipeline or the project's variables. Each analyzer has its own
+set. A run fetches each need of its controls once, whatever the number of controls that read it.
+_Avoid_: dependency, requirement, collector
+
+**Document**:
+What one analyzer builds from the needs of a run, and its policies read. One per analyzer and run.
+_Avoid_: judgment object, context, input (for this meaning)
 
 **GitHub**:
 github.com, including GitHub Enterprise Cloud organizations on it.

@@ -14,25 +14,25 @@ import (
 
 const perPage = 100
 
-func (s *session) variables(ctx context.Context) map[string]model.Variable {
-	groups := s.groups()
+func (r *reader) variables(ctx context.Context) map[string]model.Variable {
+	groups := r.groups()
 	lists := make([][]*gitlab.ProjectVariable, len(groups)+1)
 	var wg sync.WaitGroup
 	for i, g := range groups {
 		wg.Go(func() {
-			for _, v := range s.collect("group "+g, func(p gitlab.PaginationOptionFunc) ([]*gitlab.GroupVariable, *gitlab.Response, error) {
+			for _, v := range r.collect("group "+g, func(p gitlab.PaginationOptionFunc) ([]*gitlab.GroupVariable, *gitlab.Response, error) {
 				opt := &gitlab.ListGroupVariablesOptions{Page: 1, PerPage: perPage}
-				return s.gl.GroupVariables.ListVariables(g, opt, gitlab.WithContext(ctx), p)
+				return r.s.API.GroupVariables.ListVariables(g, opt, gitlab.WithContext(ctx), p)
 			}) {
 				lists[i] = append(lists[i], (*gitlab.ProjectVariable)(v))
 			}
 		})
 	}
-	if s.access() >= gitlab.MaintainerPermissions {
+	if r.access() >= gitlab.MaintainerPermissions {
 		wg.Go(func() {
-			lists[len(groups)] = s.collect("project "+s.path, func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {
+			lists[len(groups)] = r.collect("project "+r.s.Path, func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {
 				opt := &gitlab.ListProjectVariablesOptions{Page: 1, PerPage: perPage}
-				return s.gl.ProjectVariables.ListVariables(s.project.ID, opt, gitlab.WithContext(ctx), p)
+				return r.s.API.ProjectVariables.ListVariables(r.s.Project.ID, opt, gitlab.WithContext(ctx), p)
 			})
 		})
 	}
@@ -48,12 +48,12 @@ func (s *session) variables(ctx context.Context) map[string]model.Variable {
 	return out
 }
 
-func (s *session) collect[T any](owner string, list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Response, error)) []T {
+func (r *reader) collect[T any](owner string, list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Response, error)) []T {
 	var out []T
 	for v, err := range gitlab.Scan2(list) {
 		if err != nil {
 			if !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
-				s.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
+				r.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
 			}
 			break
 		}
@@ -66,8 +66,8 @@ func usable(v *gitlab.ProjectVariable) bool {
 	return v.Value != "" && v.VariableType != gitlab.FileVariableType && v.EnvironmentScope == "*" && !v.Protected && !v.Masked && !v.Hidden
 }
 
-func (s *session) access() gitlab.AccessLevelValue {
-	perms := s.project.Permissions
+func (r *reader) access() gitlab.AccessLevelValue {
+	perms := r.s.Project.Permissions
 	if perms == nil {
 		return gitlab.NoPermissions
 	}
@@ -81,9 +81,9 @@ func (s *session) access() gitlab.AccessLevelValue {
 	return level
 }
 
-func (s *session) groups() []string {
-	ns := s.project.Namespace
-	perms := s.project.Permissions
+func (r *reader) groups() []string {
+	ns := r.s.Project.Namespace
+	perms := r.s.Project.Permissions
 	if ns == nil || ns.Kind != "group" || perms == nil || perms.GroupAccess == nil || perms.GroupAccess.AccessLevel < gitlab.MaintainerPermissions {
 		return nil
 	}
