@@ -268,6 +268,7 @@ func TestAnalyzerRun(t *testing.T) {
 	containerOn := controls(configgitlab.Default())
 	pipelineOnly := []policy.Control{containerOn[0].Reads(pipeline)}
 	type want struct {
+		error    string
 		findings []string
 		requests []string
 		logs     string
@@ -302,18 +303,15 @@ func TestAnalyzerRun(t *testing.T) {
 			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
 		},
 		{
-			name:     "the project can't be read: the control doesn't run",
+			name:     "the project can't be read: the run fails",
 			controls: containerOn,
-			want: want{
-				requests: []string{projectPath},
-				logs:     "gitlab: pipeline isn't read (project g/p not found, or the token can't read it), so these controls don't run: container",
-			},
+			want:     want{error: "project g/p not found, or the token can't read it", requests: []string{projectPath}},
 		},
 		{
 			name:     "a provider that isn't GitLab",
 			provider: forge("github"),
 			controls: containerOn,
-			want:     want{logs: "gitlab: pipeline isn't read (github gives no GitLab session), so these controls don't run: container"},
+			want:     want{error: "github gives no GitLab session"},
 		},
 		{
 			name:     "offline: the working directory, and no request",
@@ -335,6 +333,11 @@ func TestAnalyzerRun(t *testing.T) {
 				in.Provider = tt.provider
 			}
 			findings, err := New(configgitlab.Default()).Run(t.Context(), in, tt.controls)
+			assert.ElementsMatch(t, tt.want.requests, got.get())
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
 			require.NoError(t, err)
 			var found []string
 			for _, f := range findings {
