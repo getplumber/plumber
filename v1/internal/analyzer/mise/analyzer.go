@@ -26,16 +26,14 @@ func (Analyzer) Provider() string {
 	return ""
 }
 
-func (a Analyzer) Markers() []string {
-	return a.Paths()
-}
+var files = policy.Need{Name: "files", Offline: true, Paths: []string{
+	"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
+	"mise.lock", ".mise.lock", "mise.*.lock", ".mise.*.lock", ".tool-versions",
+	"/.config/mise.toml", "/.config/mise/", "/mise/", "/.mise/", "/mise-tasks/", "/.mise-tasks/",
+}}
 
-func (Analyzer) Paths() []string {
-	return []string{
-		"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
-		"mise.lock", ".mise.lock", "mise.*.lock", ".mise.*.lock", ".tool-versions",
-		"/.config/mise.toml", "/.config/mise/", "/mise/", "/.mise/", "/mise-tasks/", "/.mise-tasks/",
-	}
+func (Analyzer) Markers() []string {
+	return files.Paths
 }
 
 func (Analyzer) Flags() []analyzer.Flag {
@@ -43,7 +41,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 }
 
 func (a Analyzer) Controls() []policy.Control {
-	return []policy.Control{policy.NewControl("mise", a.settings)}
+	return []policy.Control{policy.NewControl("mise", a.settings).Reads(files)}
 }
 
 func (Analyzer) Run(context.Context, analyzer.Input, []policy.Control) ([]finding.Finding, error) {

@@ -28,7 +28,6 @@ func TestAnalyzerNames(t *testing.T) {
 	assert.Equal(t, "github", a.Name())
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
-	assert.Equal(t, []string{"/.github/workflows/*"}, a.Paths())
 	assert.Empty(t, a.Flags())
 	assert.Equal(t, controls(config.Default().Github), a.Controls())
 }

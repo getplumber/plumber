@@ -39,3 +39,50 @@ func TestNewControl(t *testing.T) {
 		})
 	}
 }
+
+func TestOptional(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		need Need
+	}
+	tests := []struct {
+		name string
+		need Need
+		want want
+	}{
+		{name: "a required need", need: Need{Name: "a", Paths: []string{"/a"}, Offline: true}, want: want{need: Need{Name: "a", Paths: []string{"/a"}, Offline: true, Optional: true}}},
+		{name: "already optional", need: Need{Name: "b", Optional: true}, want: want{need: Need{Name: "b", Optional: true}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			before := tt.need
+			assert.Equal(t, tt.want.need, Optional(tt.need))
+			assert.Equal(t, before, tt.need)
+		})
+	}
+}
+
+func TestControlReads(t *testing.T) {
+	t.Parallel()
+	a, b := Need{Name: "a"}, Need{Name: "b", Optional: true}
+	type want struct {
+		control Control
+	}
+	tests := []struct {
+		name  string
+		needs []Need
+		want  want
+	}{
+		{name: "two needs", needs: []Need{a, b}, want: want{control: Control{Name: "x", Needs: []Need{a, b}}}},
+		{name: "no need", want: want{control: Control{Name: "x"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := Control{Name: "x"}
+			assert.Equal(t, tt.want.control, c.Reads(tt.needs...))
+			assert.Empty(t, c.Needs)
+		})
+	}
+}

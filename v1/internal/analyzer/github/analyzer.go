@@ -31,10 +31,6 @@ func (Analyzer) Markers() []string {
 	return []string{"/" + WorkflowsDir + "/"}
 }
 
-func (Analyzer) Paths() []string {
-	return []string{"/" + WorkflowsDir + "/*"}
-}
-
 func (Analyzer) Flags() []analyzer.Flag {
 	return nil
 }

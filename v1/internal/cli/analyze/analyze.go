@@ -229,12 +229,6 @@ func (c *analyzeCommand) close() error {
 func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
 	if c.plan.Empty() {
 		c.log.Warn().Msg("every control is turned off in the configuration: nothing to check")
-	} else if !c.input.Offline() {
-		files, err := c.input.Provider.Files(cmd.Context(), c.plan.Paths())
-		if err != nil {
-			return err
-		}
-		c.input.Files = files
 	}
 	c.log.Debug().Msgf("analyzers: %s", strings.Join(c.plan.Analyzers(), ", "))
 	findings, err := c.plan.Run(cmd.Context(), c.input)

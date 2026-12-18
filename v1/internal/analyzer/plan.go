@@ -56,16 +56,20 @@ func choose(candidate step, in Input, only, skip []string) step {
 	for _, c := range candidate.controls {
 		switch {
 		case turnedOff(c) || !selected(only, skip, a.Name(), c.Name):
-		case c.Settings && in.Offline():
+		case in.Offline() && slices.ContainsFunc(c.Needs, onlineOnly):
 			unread = append(unread, c.Name)
 		default:
 			s.controls = append(s.controls, c)
 		}
 	}
 	if len(unread) > 0 {
-		in.Log.Info().Msgf("%s: offline, the settings aren't read, so these controls don't run: %s", a.Name(), strings.Join(unread, ", "))
+		in.Log.Info().Msgf("%s: offline, the provider isn't read, so these controls don't run: %s", a.Name(), strings.Join(unread, ", "))
 	}
 	return s
+}
+
+func onlineOnly(n policy.Need) bool {
+	return !n.Optional && !n.Offline
 }
 
 func anyControl(policy.Control) bool { return true }
@@ -127,11 +131,13 @@ func (p *Plan) Analyzers() []string {
 	return names
 }
 
-func (p *Plan) Paths() []string {
+func (p *Plan) paths() []string {
 	var paths []string
 	for _, s := range p.steps {
-		if slices.ContainsFunc(s.controls, func(c policy.Control) bool { return !c.Settings }) {
-			paths = append(paths, s.analyzer.Paths()...)
+		for _, c := range s.controls {
+			for _, n := range c.Needs {
+				paths = append(paths, n.Paths...)
+			}
 		}
 	}
 	slices.Sort(paths)
@@ -140,6 +146,16 @@ func (p *Plan) Paths() []string {
 
 func (p *Plan) Run(ctx context.Context, in Input) ([]finding.Finding, error) {
 	out := []finding.Finding{}
+	if p.Empty() {
+		return out, nil
+	}
+	if !in.Offline() {
+		files, err := in.Provider.Files(ctx, p.paths())
+		if err != nil {
+			return nil, err
+		}
+		in.Files = files
+	}
 	for _, s := range p.steps {
 		found, err := s.analyzer.Run(ctx, in, s.controls)
 		if err != nil {

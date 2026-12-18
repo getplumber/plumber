@@ -100,6 +100,7 @@ func TestResolve(t *testing.T) {
 	tests := []struct {
 		name     string
 		pipeline *model.Pipeline
+		vars     map[string]model.Variable
 		want     want
 	}{
 		{
@@ -112,8 +113,8 @@ func TestResolve(t *testing.T) {
 					{File: "https://h/o/l/-/blob/s/x.yml", Data: []byte("x:\n  image: x:1\n")},
 					{File: "gone.yml", Err: fs.ErrNotExist},
 				},
-				Variables: map[string]model.Variable{"R": {Value: "r"}},
 			},
+			vars: map[string]model.Variable{"R": {Value: "r"}},
 			want: want{jobs: []model.Job{
 				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true},
 				{Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2}, InheritDefaultImage: true},
@@ -138,7 +139,7 @@ func TestResolve(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			doc, err := Resolve(tt.pipeline)
+			doc, err := Resolve(tt.pipeline, tt.vars)
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 				return

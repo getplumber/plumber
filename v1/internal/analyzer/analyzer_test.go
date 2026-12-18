@@ -23,22 +23,25 @@ func (forge) Close() error                                   { return nil }
 
 type fake struct {
 	name, provider string
-	markers, paths []string
+	markers        []string
 	flags          []Flag
 	controls       []policy.Control
 	findings       []finding.Finding
 	err            error
 	ran            *[]string
+	seen           *Input
 }
 
 func (f fake) Name() string               { return f.name }
 func (f fake) Provider() string           { return f.provider }
 func (f fake) Markers() []string          { return f.markers }
-func (f fake) Paths() []string            { return f.paths }
 func (f fake) Flags() []Flag              { return f.flags }
 func (f fake) Controls() []policy.Control { return f.controls }
 
-func (f fake) Run(_ context.Context, _ Input, controls []policy.Control) ([]finding.Finding, error) {
+func (f fake) Run(_ context.Context, in Input, controls []policy.Control) ([]finding.Finding, error) {
+	if f.seen != nil {
+		*f.seen = in
+	}
 	if f.ran != nil {
 		for _, c := range controls {
 			*f.ran = append(*f.ran, f.name+"."+c.Name)

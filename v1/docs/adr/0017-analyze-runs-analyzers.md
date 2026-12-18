@@ -16,7 +16,8 @@ The second version named an analyzer after a provider and a kind of file: `githu
 `gitlab-settings` and `github-settings`. Readers had one more word to learn between the block and the control, and
 `actions` was both an analyzer and a control of the `github` block. The only thing that set the settings apart was
 that they read the API alone, and that is now said by each control: it reads the repository's files or its settings.
-Offline, the settings controls don't run, and the plan logs which ones.
+Offline, a control that needs what only the provider gives doesn't run, and the plan logs which ones
+([ADR 0021](0021-controls-declare-their-needs.md)).
 
 The names follow from this:
 
