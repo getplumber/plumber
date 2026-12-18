@@ -3,6 +3,7 @@ package control
 import (
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -354,12 +355,21 @@ func declaresDefaultTokenContentsWrite(pipeline *ir.NormalizedPipeline) bool {
 // job declares its own permissions never spends an API call on a
 // question nobody is asking.
 func hasEligibleDefaultTokenJob(pipeline *ir.NormalizedPipeline) bool {
-	for _, j := range pipeline.Jobs {
-		if j.Permissions == nil {
-			return true
-		}
+	return slices.ContainsFunc(pipeline.Jobs, usesDefaultToken)
+}
+
+// usesDefaultToken reports whether job runs with the repository's default
+// token: it declares no permissions, and it is not a job that only runs
+// when called, with every call passing a token its caller declares.
+func usesDefaultToken(job ir.Job) bool {
+	if job.Permissions != nil {
+		return false
 	}
-	return false
+	onlyCalled := len(job.Triggers) > 0 && !slices.ContainsFunc(job.Triggers, func(t string) bool { return t != "workflow_call" })
+	if !onlyCalled || len(job.Callers) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(job.Callers, func(c ir.ReusableCaller) bool { return c.Permissions == nil })
 }
 
 // eligibleDefaultTokenWorkflow reports whether workflowPath (a

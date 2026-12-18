@@ -4155,7 +4155,7 @@ func TestPlatformPushSituationIsTheSituationFacts(t *testing.T) {
 	if ctx == nil {
 		t.Fatal("no score context under the contextual score")
 	}
-	if want := "Repository: public. Default branch: main, not protected. Workflows: 1 job in 1 workflow."; ctx.Situation != want {
+	if want := "Repository: public. Default branch: main, not protected. Workflows: 1 job in 1 workflow. Default token: unknown, scored as contents and packages write."; ctx.Situation != want {
 		t.Errorf("situation = %q, want %q", ctx.Situation, want)
 	}
 }

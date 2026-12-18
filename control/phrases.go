@@ -483,6 +483,11 @@ const secretsUnlisted = "Plumber could not list the secrets"
 // could not be read from the run's log or a bot-authored write.
 const defaultTokenUnchecked = "Plumber could not check that the token can write (token scope could not be read)"
 
+// defaultTokenAssumed is what the situation says of a default token
+// nothing could read: the write scopes situation.rego's caller_token_write
+// assumes for it.
+const defaultTokenAssumed = "unknown, scored as contents and packages write"
+
 // commitSHARef is a reference pinned to a full commit SHA ("o/a@<40 hex>").
 var commitSHARef = regexp.MustCompile(`@([0-9a-f]{12})[0-9a-f]{28}\b`)
 
