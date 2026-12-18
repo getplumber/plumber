@@ -63,28 +63,25 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 		}
 		return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
 	}
-	r, connErr := newReader(ctx, in)
+	r, err := newReader(ctx, in)
+	if err != nil {
+		return nil, err
+	}
 	var p *model.Pipeline
 	var vars map[string]model.Variable
 	var proj *model.Project
 	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{
 		pipeline.Name: func(ctx context.Context) error {
-			if connErr == nil {
-				p = r.readPipeline(ctx)
-			}
-			return connErr
+			p = r.readPipeline(ctx)
+			return nil
 		},
 		variables.Name: func(ctx context.Context) error {
-			if connErr == nil {
-				vars = r.variables(ctx)
-			}
-			return connErr
+			vars = r.variables(ctx)
+			return nil
 		},
 		project.Name: func(context.Context) error {
-			if connErr == nil {
-				proj = new(r.describe())
-			}
-			return connErr
+			proj = new(r.describe())
+			return nil
 		},
 	})
 	if len(controls) == 0 {

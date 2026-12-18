@@ -25,7 +25,8 @@ A required need that can't be read leaves its controls out, and the other contro
 - online, a read that fails logs a warning that names the controls it leaves out. Until the "not run" list and exit 3
   exist (#802, step 9), the run's exit code doesn't change.
 
-An optional need that can't be read logs a warning, and the control runs without it.
+An optional need that can't be read logs a warning, and the control runs without it. A connection that fails is not
+a need: when the analyzer can't open the provider's session, the run fails, as before.
 
 The first version had a `Settings` flag on each control and a `Paths()` method on each analyzer. `analyze` asked the
 provider for the files of every analyzer, and the GitLab provider read the whole resolved pipeline, variables
