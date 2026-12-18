@@ -1,4 +1,4 @@
 command: plumber analyze --provider github a/b --controls bogusControl
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: unknown control names: bogusControl (valid: container, github.container, gitlab.container, mise, mise.mise)\n"
+stderr: "The command is terminated due to an error: unknown control names: bogusControl (valid: container, functions, github.container, gitlab.container, gitlab.functions, mise, mise.mise)\n"

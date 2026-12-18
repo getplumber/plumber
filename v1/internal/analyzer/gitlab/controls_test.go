@@ -26,6 +26,7 @@ func TestControls(t *testing.T) {
 		{Name: "pipeline", Offline: true},
 		{Name: "variables", Optional: true},
 	}
+	functions := []policy.Need{{Name: "pipeline", Offline: true}, {Name: "project", Optional: true}}
 	type want struct {
 		controls []policy.Control
 	}
@@ -42,12 +43,15 @@ func TestControls(t *testing.T) {
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
 					{Name: "authorized_sources", Config: def.Container.AuthorizedSources},
 				}, Needs: needs},
+				{Name: "functions", Checks: []policy.Check{
+					{Name: "authorized_sources", Config: def.Functions.AuthorizedSources},
+				}, Needs: functions},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}}},
+			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}, {Name: "functions", Needs: functions}}},
 		},
 	}
 	for _, tt := range tests {

@@ -1,10 +1,11 @@
 # Controls declare their needs
 
-A control lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`
-and `variables`, the `github` analyzer `workflows`, and `mise` its `files`. A need says whether an offline run can
+A control lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`,
+`variables` and `project` (its path and hosts, which cost no request), the `github` analyzer `workflows`, and `mise` its `files`. A need says whether an offline run can
 read it, and which paths it reads from the repository, if any. A control marks each need as required, or optional when
 its policy copes without it: `container` reads `pipeline` and, optionally, `variables`, since an image whose variable
-stays unknown is skipped.
+stays unknown is skipped. `functions` reads `pipeline` and, optionally, `project`: offline there is no project, so
+no group is trusted.
 
 `analyze` only builds the plan and runs it. The plan makes one sparse clone of the paths of the selected controls'
 needs, then runs each analyzer once with its controls. The analyzer reads the needs of those controls, each once and

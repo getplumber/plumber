@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-415 --controls functions -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-415",
+        "control": "functions",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 7,
+        "message": "Job `build` uses the function `registry.example.com/other-group/greet:1.0` from an untrusted source.",
+        "severity": "high"
+      }
+    ]
+  }

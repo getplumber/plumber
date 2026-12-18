@@ -13,7 +13,8 @@ import (
 const ConfigPath = ".gitlab-ci.yml"
 
 type Document struct {
-	CI *model.Config `json:"ci"`
+	CI      *model.Config  `json:"ci"`
+	Project *model.Project `json:"project,omitempty"`
 }
 
 func (d *Document) Problems() []string {

@@ -15,6 +15,12 @@ type Pipeline struct {
 	LintError  error
 }
 
+type Project struct {
+	Path         string `json:"path"`
+	Host         string `json:"host"`
+	RegistryHost string `json:"registry_host"`
+}
+
 type Include struct {
 	Type     string
 	Location string
@@ -37,6 +43,7 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		j, l := &c.Jobs[i], at[c.Jobs[i].Name]
 		j.File, j.Line = l.File, l.Line
 		locate(j.Image, l.Image)
+		locateFunctions(j, l.Functions)
 	}
 	locate(c.Default, located.Default)
 	c.Problems = located.Problems
@@ -52,7 +59,7 @@ func (c *Config) locations() map[string]Job {
 	c.eachJob(func(key *yaml.Node) {
 		chain, complete := c.chain(key.Value, nil)
 		img, _ := c.chainImage(chain, complete)
-		at[key.Value] = Job{File: c.files[key], Line: key.Line, Image: img}
+		at[key.Value] = Job{File: c.files[key], Line: key.Line, Image: img, Functions: c.functions(chain)}
 	})
 	return at
 }
@@ -64,5 +71,15 @@ func locate(img, at *Image) {
 	img.File, img.Line = "", 0
 	if at != nil {
 		img.File, img.Line = at.File, at.Line
+	}
+}
+
+func locateFunctions(j *Job, at []Function) {
+	for i := range j.Functions {
+		f := &j.Functions[i]
+		f.File, f.Line = j.File, j.Line
+		if i < len(at) && at[i].Ref == f.Ref {
+			f.File, f.Line = at[i].File, at[i].Line
+		}
 	}
 }

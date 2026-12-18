@@ -27,13 +27,14 @@ type Config struct {
 }
 
 type Job struct {
-	Name                string `json:"name"`
-	File                string `json:"file"`
-	Line                int    `json:"line"`
-	Image               *Image `json:"image,omitempty"`
-	InheritDefaultImage bool   `json:"inherit_default_image"`
-	Trigger             bool   `json:"trigger,omitempty"`
-	Unresolved          bool   `json:"unresolved,omitempty"`
+	Name                string     `json:"name"`
+	File                string     `json:"file"`
+	Line                int        `json:"line"`
+	Image               *Image     `json:"image,omitempty"`
+	InheritDefaultImage bool       `json:"inherit_default_image"`
+	Trigger             bool       `json:"trigger,omitempty"`
+	Unresolved          bool       `json:"unresolved,omitempty"`
+	Functions           []Function `json:"functions,omitempty"`
 
 	variables map[string]Variable
 }
@@ -232,6 +233,7 @@ func (c *Config) job(key *yaml.Node) Job {
 		maps.Copy(j.variables, vars)
 	}
 	j.Image, j.Unresolved = c.chainImage(chain, complete)
+	j.Functions = c.functions(chain)
 	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
 	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
 		j.InheritDefaultImage = inheritsDefaultImage(yamldoc.Value(chain[i].node, "inherit"))
