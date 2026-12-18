@@ -48,6 +48,7 @@ func TestControls(t *testing.T) {
 					{Name: "authorized_sources", Config: def.Functions.AuthorizedSources},
 				}, Needs: functions},
 				{Name: "pipeline", Checks: []policy.Check{
+					{Name: "colliding_refs", Config: def.Pipeline.CollidingRefs},
 					{Name: "debug_trace", Config: def.Pipeline.DebugTrace},
 					{Name: "unsafe_variable_expansion", Config: def.Pipeline.UnsafeVariableExpansion},
 					{Name: "overridden_variables", Config: def.Pipeline.OverriddenVariables},

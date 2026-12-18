@@ -70,9 +70,13 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	var p *model.Pipeline
 	var vars map[string]model.Variable
 	var proj *model.Project
+	probe := runs(controls, collidingRefs)
 	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{
 		pipeline.Name: func(ctx context.Context) error {
 			p = r.readPipeline(ctx)
+			if probe {
+				r.collisions(ctx, p.Includes)
+			}
 			return nil
 		},
 		variables.Name: func(ctx context.Context) error {

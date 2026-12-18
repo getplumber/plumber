@@ -559,7 +559,7 @@ What the jobs run, where they run, how they are configured, and what the pipelin
 
 #### `gitlab.pipeline.colliding_refs`
 
-Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs.
+Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs. On GitLab, it checks the `ref` of each `include:project` and the version of each component on the same GitLab instance, unless it's a full commit SHA, `latest`, `HEAD` or `~latest`. It needs one request per project and ref, and a second one when a branch has that name. It doesn't run with `--offline`.
 
 | Key | Type | Description |
 |---|---|---|

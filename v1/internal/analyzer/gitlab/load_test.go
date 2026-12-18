@@ -69,7 +69,7 @@ func TestLoad(t *testing.T) {
 					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded},
 					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded},
 				},
-				includes: []model.Included{model.NewIncluded("local", "a.yml", ""), model.NewIncluded("local", "b.yml", "")},
+				includes: []model.Included{entry(model.NewIncluded("local", "a.yml", ""), ".gitlab-ci.yml", 1), entry(model.NewIncluded("local", "b.yml", ""), ".gitlab-ci.yml", 1)},
 				unread:   1,
 			},
 		},
@@ -142,7 +142,29 @@ func TestResolve(t *testing.T) {
 			want: want{jobs: []model.Job{{
 				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"},
 				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}},
-			}}, includes: []model.Included{model.NewIncluded("component", "gitlab.com/g/c/scan@1", "")}},
+			}}, includes: []model.Included{entry(model.NewIncluded("component", "gitlab.com/g/c/scan@1", ""), "ci.yml", 2)}},
+		},
+		{
+			name: "an include pinned in a project file, with its entry and its collision",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include: ci/a.yml\n")}},
+				Merged:     []byte("{}\n"),
+				Includes: []model.Include{
+					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", Own: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
+						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
+					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Collides: true, File: "https://h/g/lib/-/blob/s/t.yml",
+						Origin: model.Origin{Kind: "project", Location: "/t.yml"}, Data: []byte("{}\n")},
+				},
+			},
+			want: want{jobs: []model.Job{}, includes: []model.Included{
+				entry(model.NewIncluded("local", "/ci/a.yml", ""), "ci.yml", 1),
+				func() model.Included {
+					inc := entry(model.NewIncluded("project", "/t.yml", "v1"), "ci/a.yml", 3)
+					inc.Collides = true
+					return inc
+				}(),
+			}},
 		},
 		{
 			name:     "main file missing",
@@ -173,4 +195,9 @@ func TestResolve(t *testing.T) {
 			assert.Equal(t, tt.want.includes, doc.CI.Includes)
 		})
 	}
+}
+
+func entry(inc model.Included, file string, line int) model.Included {
+	inc.File, inc.Line = file, line
+	return inc
 }

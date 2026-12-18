@@ -1,6 +1,8 @@
 package model
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -14,6 +16,10 @@ type Included struct {
 	Path         string `json:"path"`
 	AltPath      string `json:"alt_path,omitempty"`
 	TemplatePath string `json:"template_path,omitempty"`
+	Ref          string `json:"ref,omitempty"`
+	File         string `json:"file,omitempty"`
+	Line         int    `json:"line,omitempty"`
+	Collides     bool   `json:"collides,omitempty"`
 }
 
 func Kind(includeType string) string {
@@ -24,7 +30,10 @@ func Kind(includeType string) string {
 }
 
 func NewIncluded(kind, location, ref string) Included {
-	inc := Included{Kind: kind, Location: location, Path: cleanPath(location)}
+	inc := Included{Kind: kind, Location: location, Path: cleanPath(location), Ref: ref}
+	if _, version, ok := strings.CutLast(location, "@"); kind == "component" && ok {
+		inc.Ref = version
+	}
 	if alt := strings.TrimSuffix(strings.TrimSuffix(inc.Path, ".yml"), ".yaml"); alt != inc.Path {
 		inc.AltPath = alt
 	}
@@ -50,9 +59,26 @@ func cleanPath(location string) string {
 func (s Source) Included() []Included {
 	var out []Included
 	for _, n := range s.entries() {
-		out = append(out, included(n)...)
+		for _, inc := range included(n) {
+			inc.File = s.File
+			if inc.Line == 0 {
+				inc.Line = n.Line
+			}
+			out = append(out, inc)
+		}
 	}
 	return out
+}
+
+func (inc Included) Entry(own []Included) (file string, line int) {
+	path := strings.TrimPrefix(inc.Path, "/")
+	i := slices.IndexFunc(own, func(o Included) bool {
+		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path
+	})
+	if i < 0 {
+		return "", 0
+	}
+	return own[i].File, own[i].Line
 }
 
 func included(n *yaml.Node) []Included {
@@ -64,15 +90,18 @@ func included(n *yaml.Node) []Included {
 	}
 	for _, kind := range []string{"local", "remote", "template", "component"} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
-			return []Included{NewIncluded(kind, v.Value, "")}
+			inc := NewIncluded(kind, v.Value, "")
+			inc.Line = v.Line
+			return []Included{inc}
 		}
 	}
 	if yamldoc.Value(n, "project") == nil {
 		return nil
 	}
 	var ref string
+	var line int
 	if r := yamldoc.Value(n, "ref"); r != nil {
-		ref = r.Value
+		ref, line = r.Value, r.Line
 	}
 	files := []*yaml.Node{yamldoc.Value(n, "file")}
 	if files[0] != nil && files[0].Kind == yaml.SequenceNode {
@@ -82,7 +111,9 @@ func included(n *yaml.Node) []Included {
 	for _, f := range files {
 		if f != nil && yamldoc.Resolve(f).Kind == yaml.ScalarNode {
 			f = yamldoc.Resolve(f)
-			out = append(out, NewIncluded("project", f.Value, ref))
+			inc := NewIncluded("project", f.Value, ref)
+			inc.Line = cmp.Or(line, f.Line)
+			out = append(out, inc)
 		}
 	}
 	return out

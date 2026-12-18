@@ -25,7 +25,9 @@ type Include struct {
 	Type     string
 	Location string
 	File     string
+	Project  string
 	Ref      string
+	Collides bool
 	Own      bool
 	Origin   Origin
 	Data     []byte
