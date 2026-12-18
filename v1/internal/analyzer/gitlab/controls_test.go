@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
@@ -52,6 +53,7 @@ func TestControls(t *testing.T) {
 					{Name: "overridden_variables", Config: def.Pipeline.OverriddenVariables},
 					{Name: "docker_in_docker", Config: def.Pipeline.DockerInDocker},
 					{Name: "unverified_scripts", Config: def.Pipeline.UnverifiedScripts},
+					{Name: "weakened_security_jobs", Config: def.Pipeline.WeakenedSecurityJobs},
 				}, Needs: needs},
 			}},
 		},
@@ -142,4 +144,29 @@ func TestControlsMatchPolicies(t *testing.T) {
 		return err
 	}))
 	assert.ElementsMatch(t, policies, checkNames(controls(everyCheckOn())))
+}
+
+func TestRequired(t *testing.T) {
+	t.Parallel()
+	on := control.Toggle{Enabled: true}
+	type want struct {
+		requirement requirement
+	}
+	tests := []struct {
+		name   string
+		expr   string
+		groups [][]string
+		want   want
+	}{
+		{name: "nothing required", want: want{requirement: requirement{Enabled: true, RequiredGroups: [][]string{}}}},
+		{name: "groups as written", groups: [][]string{{"a"}}, want: want{requirement: requirement{Enabled: true, RequiredGroups: [][]string{{"a"}}}}},
+		{name: "an expression", expr: "a AND (b OR c)", want: want{requirement: requirement{Enabled: true, RequiredGroups: [][]string{{"a", "b"}, {"a", "c"}}}}},
+		{name: "an invalid expression fails closed", expr: "a OR", want: want{requirement: requirement{Enabled: true, RequiredGroups: [][]string{{"a OR"}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.requirement, required(on, tt.expr, tt.groups))
+		})
+	}
 }

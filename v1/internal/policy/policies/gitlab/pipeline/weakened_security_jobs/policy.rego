@@ -1,0 +1,67 @@
+# METADATA
+# title: Security jobs must not be weakened
+# description: |
+#   A job whose name matches security_job_patterns must run on every pipeline
+#   and fail it when the scan fails: no `allow_failure: true`, no
+#   `when: manual`, and no rule with `when: never` or `when: manual` in a
+#   `rules:` block the project wrote, in its own job or over an included one.
+package gitlab.pipeline.weakened_security_jobs
+
+# METADATA
+# title: Weakened security job
+# entrypoint: true
+# description: A security job is weakened by allow_failure, when or its rules (ISSUE-410).
+deny contains {
+	"code": "ISSUE-410",
+	"file": job.allow_failure.file,
+	"line": job.allow_failure.line,
+	"job": job.name,
+	"message": $"Security job `{job.name}` is weakened by `allow_failure: true`, which masks scan failures.",
+} if {
+	_on("allow_failure_must_be_false")
+	some job in _security_jobs
+	lower(job.allow_failure.value) == "true"
+}
+
+deny contains {
+	"code": "ISSUE-410",
+	"file": job.when.file,
+	"line": job.when.line,
+	"job": name,
+	"message": $"Security job `{name}` is weakened by `when: manual`, which stops the scan from running automatically.",
+} if {
+	_on("when_must_not_be_manual")
+	some job in _security_jobs
+	name := job.name
+	job.when.value == "manual"
+}
+
+deny contains {
+	"code": "ISSUE-410",
+	"file": rule.file,
+	"line": rule.line,
+	"job": job.name,
+	"message": $"Security job `{job.name}` is weakened by an overridden `rules:` block that stops the job from running.",
+} if {
+	_on("rules_must_not_be_redefined")
+	some job in _security_jobs
+	_rules_redefined(job)
+	rule := _first_blocking_rule(job)
+}
+
+_security_jobs contains job if {
+	some job in input.ci.jobs
+	some pattern in object.get(input.config, "security_job_patterns", [])
+	glob.match(pattern, null, job.name)
+}
+
+_on(setting) if input.config[setting].enabled
+
+_rules_redefined(job) if job.origin in {"hardcoded", "local", "project"}
+
+_rules_redefined(job) if "rules" in object.get(job, "overrides", [])
+
+_first_blocking_rule(job) := rules[0] if {
+	rules := [r | some r in object.get(job, "rules", []); r.value in {"never", "manual"}]
+	rules != []
+}

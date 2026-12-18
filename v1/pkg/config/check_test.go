@@ -54,6 +54,17 @@ func TestCheck(t *testing.T) {
 			want: `unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`,
 		},
 		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  required: true\n", want: "mise: enabled is missing (want true or false)"},
+		{
+			name: "required expression that isn't valid",
+			yaml: "version: \"3.0\"\ngitlab:\n  pipeline:\n    required_templates:\n      required: a OR\n",
+			want: `gitlab.pipeline.required_templates: required "a OR": unexpected end`,
+		},
+		{
+			name: "required and required_groups",
+			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    required_actions:\n      required: a\n      required_groups: [[b]]\n",
+			want: "github.workflow.required_actions: required and required_groups are both set: keep one",
+		},
+		{name: "required expression", yaml: "version: \"3.0\"\ngitlab:\n  pipeline:\n    required_components:\n      required: a AND b\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

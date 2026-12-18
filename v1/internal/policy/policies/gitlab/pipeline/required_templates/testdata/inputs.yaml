@@ -1,0 +1,10 @@
+ci:
+  path: .gitlab-ci.yml
+  includes:
+    - {kind: template, location: Jobs/SAST.gitlab-ci.yml, path: Jobs/SAST.gitlab-ci.yml, alt_path: Jobs/SAST.gitlab-ci}
+    - {kind: project, location: /go.yml, path: /go.yml, alt_path: /go, template_path: templates/go/go}
+    - {kind: component, location: gitlab.com/c/sast/sast@1, path: c/sast/sast}
+  jobs:
+    - {name: go-build, file: .gitlab-ci.yml, line: 4, origin: x, include: "/go.yml", overrides: [script, stage]}
+    - {name: go-test, file: https://h/o/t/-/blob/s/go.yml, line: 9, origin: x, include: "/go.yml"}
+    - {name: build, file: .gitlab-ci.yml, line: 12, origin: hardcoded}

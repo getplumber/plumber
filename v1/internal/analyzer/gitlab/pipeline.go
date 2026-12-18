@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 
@@ -52,10 +53,15 @@ func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
 
 func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.Include {
 	out := make([]model.Include, len(list))
+	origins := includeOrigins(list, r.s.Path, r.s.URL)
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
-		out[i] = model.Include{Type: inc.Type, Location: inc.Location}
+		var ref string
+		if r, ok := inc.Extra["ref"].(string); ok {
+			ref = r
+		}
+		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Ref: ref, Origin: origins[i]}
 		src, file, err := r.source(inc)
 		if err != nil {
 			out[i].Err = err
@@ -68,6 +74,38 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 		})
 	}
 	_ = g.Wait() //nolint:errcheck // no read returns an error: each include keeps its own
+	return out
+}
+
+func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
+	type at struct{ project, sha string }
+	from := make([]at, len(list))
+	for i, inc := range list {
+		if project, sha, _, err := splitBlob(base, inc.Blob); err == nil {
+			from[i] = at{project, sha}
+		}
+	}
+	parent := func(i int) int {
+		inc := list[i]
+		if strings.EqualFold(inc.ContextProject, self) {
+			return -1
+		}
+		return slices.IndexFunc(from, func(f at) bool {
+			return strings.EqualFold(f.project, inc.ContextProject) && f.sha == inc.ContextSHA
+		})
+	}
+	out := make([]model.Origin, len(list))
+	for i := range list {
+		top := i
+		for range list {
+			p := parent(top)
+			if p < 0 || p == top {
+				break
+			}
+			top = p
+		}
+		out[i] = model.Origin{Kind: model.Kind(list[top].Type), Location: list[top].Location}
+	}
 	return out
 }
 

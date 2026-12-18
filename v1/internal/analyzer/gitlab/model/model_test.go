@@ -259,7 +259,7 @@ all:
 				return
 			}
 			for i := range c.Jobs {
-				c.Jobs[i].Scripts = nil
+				c.Jobs[i].Scripts, c.Jobs[i].Origin = nil, ""
 			}
 			assert.Equal(t, tt.want.dflt, c.Default)
 			assert.Equal(t, tt.want.jobs, c.Jobs)
@@ -273,6 +273,7 @@ func TestRoot(t *testing.T) {
 	type want struct {
 		doc   string
 		ok    bool
+		spec  bool
 		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -282,20 +283,22 @@ func TestRoot(t *testing.T) {
 	}{
 		{name: "empty file", want: want{error: assert.NoError}},
 		{name: "one document", yaml: "doc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
-		{name: "spec header, then the configuration", yaml: "spec: {}\ndoc: one\n---\ndoc: two\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "spec header, then the configuration", yaml: "spec: {}\ndoc: one\n---\ndoc: two\n", want: want{doc: "two", ok: true, spec: true, error: assert.NoError}},
 		{name: "two documents, no spec in the first", yaml: "doc: one\n---\ndoc: two\n", want: want{doc: "one", ok: true, error: assert.NoError}},
 		{name: "spec alone is the configuration", yaml: "spec: {}\ndoc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
-		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, spec: true, error: assert.NoError}},
 		{name: "invalid YAML", yaml: "doc: [\n", want: want{error: assert.Error}},
 		{name: "invalid second document", yaml: "doc: one\n---\ndoc: [\n", want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok, err := root([]byte(tt.yaml))
+			got, spec, err := root([]byte(tt.yaml))
+			ok := got != nil
 			if !tt.want.error(t, err) || !assert.Equal(t, tt.want.ok, ok) || !ok {
 				return
 			}
+			assert.Equal(t, tt.want.spec, spec != nil)
 			doc := yamldoc.Value(got, "doc")
 			require.NotNil(t, doc, "root() returned no document with the key doc")
 			assert.Equal(t, tt.want.doc, doc.Value)
@@ -377,7 +380,9 @@ func TestConfigJob(t *testing.T) {
 					key = k
 				}
 			})
-			assert.Equal(t, tt.want.job, c.job(key))
+			got := c.job(key)
+			got.Origin = ""
+			assert.Equal(t, tt.want.job, got)
 		})
 	}
 }
@@ -703,6 +708,10 @@ func TestBuild(t *testing.T) {
 		src.Own = true
 		return src
 	}
+	from := func(kind, location string, src Source) Source {
+		src.Origin = Origin{Kind: kind, Location: location}
+		return src
+	}
 	tests := []struct {
 		name     string
 		main     string
@@ -710,27 +719,49 @@ func TestBuild(t *testing.T) {
 		want     want
 	}{
 		{
+			name: "a project file overrides the component it includes, listed after it",
+			main: "build: {}\n",
+			includes: []Source{
+				own(Decode("ci/a.yml", []byte("include:\n  component: c@1\nscan:\n  rules: [{when: never}]\n"))),
+				from("component", "c@1", Decode("c@1", []byte("scan:\n  script: [s]\n"))),
+			},
+			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
+				{
+					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"},
+					Scripts: []Script{{Text: "s", File: "c@1", Line: 2}},
+					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}},
+				},
+				{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded},
+			}},
+		},
+		{
 			name:     "each job in the file that defines it, and the project's own files",
 			main:     "include: ci/a.yml\nbuild:\n  image: b:1\n",
 			includes: []Source{own(Decode("ci/a.yml", []byte("lint:\n  image: l:1\n"))), own(Decode("ci/a.yml", nil))},
 			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
-				{Name: "lint", File: "ci/a.yml", Line: 1, Image: &Image{Ref: "l:1", File: "ci/a.yml", Line: 2}, InheritDefaultImage: true},
-				{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+				{Name: "lint", File: "ci/a.yml", Line: 1, Image: &Image{Ref: "l:1", File: "ci/a.yml", Line: 2}, InheritDefaultImage: true, Origin: Hardcoded},
+				{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: Hardcoded},
 			}},
 		},
 		{
 			name: "the main file merges over an include, and extends reaches into it",
 			main: "test:\n  stage: t\nown:\n  extends: .base\n",
 			includes: []Source{
-				Decode("a.yml", []byte("test:\n  image: a:1\n")),
-				Decode("b.yml", []byte("default:\n  image: d:1\n.base:\n  image: base:1\n")),
+				from("template", "Jobs/A.yml", Decode("a.yml", []byte("test:\n  image: a:1\n"))),
+				from("component", "gitlab.com/g/c/base@1", Decode("b.yml", []byte("default:\n  image: d:1\n.base:\n  image: base:1\n"))),
 			},
 			want: want{
 				files: []string{".gitlab-ci.yml"},
 				dflt:  &Image{Ref: "d:1", File: "b.yml", Line: 2},
 				jobs: []Job{
-					{Name: "test", File: ".gitlab-ci.yml", Line: 1, Image: &Image{Ref: "a:1", File: "a.yml", Line: 2}, InheritDefaultImage: true},
-					{Name: "own", File: ".gitlab-ci.yml", Line: 3, Image: &Image{Ref: "base:1", File: "b.yml", Line: 4}, InheritDefaultImage: true},
+					{
+						Name: "test", File: ".gitlab-ci.yml", Line: 1, Image: &Image{Ref: "a:1", File: "a.yml", Line: 2}, InheritDefaultImage: true,
+						Origin: "template", Include: "Jobs/A.yml", Overrides: []string{"stage"},
+					},
+					{
+						Name: "own", File: ".gitlab-ci.yml", Line: 3, Image: &Image{Ref: "base:1", File: "b.yml", Line: 4}, InheritDefaultImage: true,
+						Origin: "component", Include: "gitlab.com/g/c/base@1",
+					},
 				},
 			},
 		},
@@ -754,7 +785,7 @@ func TestBuild(t *testing.T) {
 			},
 			want: want{
 				files: []string{".gitlab-ci.yml"},
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true}},
+				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded}},
 				problems: []string{
 					"bad.yml: yaml: line 1: did not find expected node content",
 					"list.yml: line 1: a CI configuration is a mapping",
