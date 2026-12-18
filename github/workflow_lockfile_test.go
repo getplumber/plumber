@@ -265,9 +265,18 @@ func TestLockfileKey(t *testing.T) {
 // the live tag, with a dependency entry for the action (run 50273932774)
 // or without one (run 50273932729); in a same-repo reusable workflow the
 // called file's own listing decided, not its caller's (runs 50274239504
-// and 50274239537).
+// and 50274239537). And the same-repository rules of
+// test/2026-12-18-lockfile-local-actions (#707): a step of a `$/`
+// composite ran at the commit its workflow's entry locks (run
+// 50313071332); a reference the entry does not list was refused, in the
+// workflow (runs 50313074114, 50313302139, 50313607864, the last under a
+// `[]` entry) or in a `./` or `$/` composite (runs 50313071566,
+// 50313443673); a `./` composite's action the entry lists anyway ran at
+// the locked commit (run 50321324049); a `$/` composite under a `[]`
+// entry ran live (run 50313296058).
 func TestMarkLockfileCoverage(t *testing.T) {
 	const checkout = "actions/checkout@v4"
+	const self = "$/.github/actions/setup"
 	lock := &ir.WorkflowLockfile{
 		Version: "v0.0.3",
 		Workflows: map[string][]string{
@@ -275,25 +284,27 @@ func TestMarkLockfileCoverage(t *testing.T) {
 			".github/workflows/callee-listed.yml": {checkout},
 			".github/workflows/caller-listed.yml": {},
 			".github/workflows/edited.yml":        {checkout},
-			".github/workflows/listed-local.yml":  {"$/.github/actions/setup"},
+			".github/workflows/listed-local.yml":  {self},
 			".github/workflows/codeql.yml":        {"github/codeql-action@v4.39.5"},
 		},
-		Dependencies: []string{"$/.github/actions/setup", checkout, "github/codeql-action@v4.39.5", "owner/composite@v1", "owner/inner@v2", "owner/unlisted-composite@v1"},
+		Dependencies: []string{self, checkout, "github/codeql-action@v4.39.5", "owner/composite@v1", "owner/inner@v2", "owner/unlisted-composite@v1"},
 	}
+	const locked, unlisted = "locked", "unlisted"
 	cases := []struct {
 		name string
 		job  ir.Job
-		want []bool
+		want []string
 	}{
-		{"listed workflow", ir.Job{OriginFile: "/repo/.github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []bool{true}},
-		{"listed workflow, remote path", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []bool{true}},
-		{"unlisted workflow, action with an entry", ir.Job{OriginFile: ".github/workflows/unlisted-locked-dep.yml", Uses: []ir.Action{{Uses: checkout}}}, []bool{false}},
-		{"unlisted workflow, action without an entry", ir.Job{OriginFile: ".github/workflows/unlisted-other-dep.yml", Uses: []ir.Action{{Uses: "actions/github-script@v7"}}}, []bool{false}},
-		{"listed callee behind an unlisted caller", ir.Job{OriginFile: ".github/workflows/callee-listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []bool{true}},
-		{"unlisted callee behind a listed caller", ir.Job{OriginFile: ".github/workflows/callee-unlisted.yml", Uses: []ir.Action{{Uses: checkout}}}, []bool{false}},
-		{"reference edited after locking", ir.Job{OriginFile: ".github/workflows/edited.yml", Uses: []ir.Action{{Uses: "actions/checkout@v5"}}}, []bool{false}},
-		{"owner case differs", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: "Actions/Checkout@v4"}}}, []bool{true}},
-		{"ref case differs", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: "actions/checkout@V4"}}}, []bool{false}},
+		{"listed workflow", ir.Job{OriginFile: "/repo/.github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{locked}},
+		{"listed workflow, remote path", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{locked}},
+		{"unlisted workflow, action with an entry", ir.Job{OriginFile: ".github/workflows/unlisted-locked-dep.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{""}},
+		{"unlisted workflow, action without an entry", ir.Job{OriginFile: ".github/workflows/unlisted-other-dep.yml", Uses: []ir.Action{{Uses: "actions/github-script@v7"}}}, []string{""}},
+		{"listed callee behind an unlisted caller", ir.Job{OriginFile: ".github/workflows/callee-listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{locked}},
+		{"unlisted callee behind a listed caller", ir.Job{OriginFile: ".github/workflows/callee-unlisted.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{""}},
+		{"reference edited after locking", ir.Job{OriginFile: ".github/workflows/edited.yml", Uses: []ir.Action{{Uses: "actions/checkout@v5"}}}, []string{unlisted}},
+		{"step of a workflow with an empty entry", ir.Job{OriginFile: ".github/workflows/caller-listed.yml", Uses: []ir.Action{{Uses: checkout}}}, []string{unlisted}},
+		{"owner case differs", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: "Actions/Checkout@v4"}}}, []string{locked}},
+		{"ref case differs", ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: "actions/checkout@V4"}}}, []string{unlisted}},
 		{
 			"step of a locked composite action",
 			ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{
@@ -301,7 +312,7 @@ func TestMarkLockfileCoverage(t *testing.T) {
 				{Uses: "owner/inner@v2", Nested: true, Via: []string{"owner/composite@v1"}},
 				{Uses: "owner/unlocked-inner@v3", Nested: true, Via: []string{"owner/composite@v1"}},
 			}},
-			[]bool{true, true, false},
+			[]string{locked, locked, ""},
 		},
 		{
 			"step of a composite action the workflow does not list",
@@ -309,7 +320,7 @@ func TestMarkLockfileCoverage(t *testing.T) {
 				{Uses: "owner/unlisted-composite@v1"},
 				{Uses: "owner/inner@v2", Nested: true, Via: []string{"owner/unlisted-composite@v1"}},
 			}},
-			[]bool{false, false},
+			[]string{unlisted, ""},
 		},
 		{
 			"step of a local composite action",
@@ -317,7 +328,42 @@ func TestMarkLockfileCoverage(t *testing.T) {
 				{Uses: "./.github/actions/setup"},
 				{Uses: "owner/inner@v2", Nested: true, Via: []string{"./.github/actions/setup"}},
 			}},
-			[]bool{false, false},
+			[]string{"", unlisted},
+		},
+		{
+			"step of a local composite action the entry lists anyway",
+			ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{
+				{Uses: checkout},
+				{Uses: "./.github/actions/setup"},
+				{Uses: checkout, Nested: true, Via: []string{"./.github/actions/setup"}},
+			}},
+			[]string{locked, "", locked},
+		},
+		{
+			"step of a self-repository composite action",
+			ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{
+				{Uses: self},
+				{Uses: checkout, Nested: true, Via: []string{self}},
+				{Uses: "owner/inner@v2", Nested: true, Via: []string{self}},
+			}},
+			[]string{"", locked, unlisted},
+		},
+		{
+			"remote composite inside a self-repository one",
+			ir.Job{OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{
+				{Uses: self},
+				{Uses: "owner/composite@v1", Nested: true, Via: []string{self}},
+				{Uses: "owner/inner@v2", Nested: true, Via: []string{self, "owner/composite@v1"}},
+			}},
+			[]string{"", locked, locked},
+		},
+		{
+			"self-repository composite under an empty entry",
+			ir.Job{OriginFile: ".github/workflows/caller-listed.yml", Uses: []ir.Action{
+				{Uses: self},
+				{Uses: checkout, Nested: true, Via: []string{self}},
+			}},
+			[]string{"", ""},
 		},
 		{
 			"subpath actions, keyed by repository",
@@ -325,21 +371,28 @@ func TestMarkLockfileCoverage(t *testing.T) {
 				{Uses: "github/codeql-action/init@v4.39.5"},
 				{Uses: "github/codeql-action/analyze@v4.39.5"},
 			}},
-			[]bool{true, true},
+			[]string{locked, locked},
 		},
-		{"same-repo $/ action with an entry", ir.Job{OriginFile: ".github/workflows/listed-local.yml", Uses: []ir.Action{{Uses: "$/.github/actions/setup"}}}, []bool{false}},
-		{"job of another repository's reusable workflow", ir.Job{Nested: true, OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout, Nested: true}}}, []bool{false}},
+		{"same-repo $/ action with an entry", ir.Job{OriginFile: ".github/workflows/listed-local.yml", Uses: []ir.Action{{Uses: self}}}, []string{""}},
+		{"job of another repository's reusable workflow", ir.Job{Nested: true, OriginFile: ".github/workflows/listed.yml", Uses: []ir.Action{{Uses: checkout, Nested: true}}}, []string{""}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			pipeline := &ir.NormalizedPipeline{WorkflowLockfile: lock, Jobs: []ir.Job{tc.job}}
 			markLockfileCoverage(pipeline)
-			var got []bool
+			var got []string
 			for _, use := range pipeline.Jobs[0].Uses {
-				got = append(got, use.LockedByLockfile)
+				switch {
+				case use.LockedByLockfile:
+					got = append(got, locked)
+				case use.LockfileUnlisted:
+					got = append(got, unlisted)
+				default:
+					got = append(got, "")
+				}
 			}
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("LockedByLockfile = %v, want %v", got, tc.want)
+				t.Errorf("coverage = %q, want %q", got, tc.want)
 			}
 		})
 	}

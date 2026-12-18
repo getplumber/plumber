@@ -1,6 +1,9 @@
 package ir
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // healthyGitHubPipeline is a one-job GitHub pipeline with a trigger, a
 // live runner label and no conditions: a healthy job, Inert should stay
@@ -277,6 +280,43 @@ func TestMarkInertAmbiguousLockfileEntry(t *testing.T) {
 			MarkInert(p)
 			if p.Jobs[0].Inert != tc.want {
 				t.Fatalf("Inert = %q, want %q", p.Jobs[0].Inert, tc.want)
+			}
+		})
+	}
+}
+
+// TestMarkInertLockfileUnlisted: a step written in a workflow whose
+// lockfile entry does not list its reference stops the whole run at
+// startup, so every job of that workflow and the jobs its calls append are
+// inert. A step of a composite fails only that step when it runs
+// (getplumber-examples/github-actions-miscellaneous-knowledge,
+// test/2026-12-18-lockfile-local-actions, runs 50313074114 and
+// 50313071566, #707).
+func TestMarkInertLockfileUnlisted(t *testing.T) {
+	cases := []struct {
+		name string
+		use  Action
+		want []string
+	}{
+		{"unlisted step of the workflow", Action{Uses: "o/r@v1", LockfileUnlisted: true}, []string{"lockfile missing o/r@v1", "lockfile missing o/r@v1", "lockfile missing o/r@v1", ""}},
+		{"unlisted step of a composite", Action{Uses: "o/r@v1", LockfileUnlisted: true, Nested: true, Via: []string{"$/.github/actions/setup"}}, []string{"", "", "", ""}},
+		{"listed step", Action{Uses: "o/r@v1", LockedByLockfile: true}, []string{"", "", "", ""}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := nestedCallPipeline("")
+			p.Jobs[0].Uses = []Action{tc.use}
+			p.Jobs = append(p.Jobs,
+				Job{Name: "ci/test", OriginFile: ".github/workflows/ci.yml", Triggers: []string{"push"}, WorkflowHasTriggers: true},
+				Job{Name: "other/test", OriginFile: ".github/workflows/other.yml", Triggers: []string{"push"}, WorkflowHasTriggers: true},
+			)
+			MarkInert(p)
+			var got []string
+			for _, j := range p.Jobs {
+				got = append(got, j.Inert)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Inert = %q, want %q", got, tc.want)
 			}
 		})
 	}

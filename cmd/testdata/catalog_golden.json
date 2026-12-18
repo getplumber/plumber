@@ -2244,6 +2244,37 @@
       "issueCodeEntryKinds": {}
     },
     {
+      "id": "CTRL-718",
+      "name": "workflowLockfileMustListReferences",
+      "displayName": "Workflow lockfile must list every reference",
+      "category": "Third-party Actions",
+      "providers": [
+        "github"
+      ],
+      "description": "Verifies that the workflow lockfile entry of every workflow it lists names each remote action the workflow and its same-repository composite actions use; the runner refuses the run, or fails the step, otherwise.",
+      "requiresConfig": false,
+      "configSchema": {
+        "control": "workflowLockfileMustListReferences",
+        "fields": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "optional": true,
+            "nullable": true,
+            "toggle": true,
+            "description": "Turns the control on; when false or absent the control is skipped."
+          }
+        ]
+      },
+      "issueCodes": [
+        "ISSUE-718"
+      ],
+      "issueCodeRoles": {
+        "ISSUE-718": "hygiene"
+      },
+      "issueCodeEntryKinds": {}
+    },
+    {
       "id": "CTRL-417",
       "name": "workflowMustIncludeRequiredActions",
       "displayName": "Workflows must include required actions",
@@ -3556,6 +3587,15 @@
       "remediation": "Re-run where the action source is reachable (authenticated token, network access) to get a definitive result, or vendor the action so its source is local and auditable. This finding is informational: it flags an unchecked dependency, not a confirmed problem.",
       "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-716",
       "controlName": "actionsMustNotExecuteMutableRemoteCode"
+    },
+    {
+      "code": "ISSUE-718",
+      "severity": "medium",
+      "title": "Workflow lockfile misses a reference",
+      "description": "The workflow lockfile (`.github/workflows/actions.lock`) lists the workflow under `workflows:`, and the runner then requires every remote action the workflow uses to be listed in that entry. A `uses:` written in the workflow that the entry does not list stops the whole run at startup (`Invalid lockfile: The lockfile is missing ...`), whether or not `dependencies:` has an entry for it. A remote action inside a `./` or `$/` composite action of the repository is checked when the step runs: one the entry does not list fails that step (`lockfile missing pin for ...`) after the earlier steps ran. `gh actions-lock` cannot list what a `./` composite uses, so a `./` composite fails in a listed workflow unless every remote action it calls is also one the workflow uses directly. An entry written `[]` gives the job no lockfile at runtime, so only the workflow's own steps are checked there. The reference never runs unlocked: the run or the step fails, and the usual way out, dropping the workflow from the lockfile, runs every action of it at its live ref.",
+      "remediation": "Run `gh actions-lock` to add the reference to the workflow's entry. For a `./` composite, run `gh actions-lock --migrate-local-actions`, which rewrites `uses: ./…` to the self-repository form `uses: $/…` that the lockfile can cover, then locks what it uses.",
+      "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-718",
+      "controlName": "workflowLockfileMustListReferences"
     },
     {
       "code": "ISSUE-801",

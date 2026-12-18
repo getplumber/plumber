@@ -30,9 +30,10 @@ func WorkflowStateKey(originFile string) string {
 }
 
 // MarkInert fills Job.Inert on every job of p that cannot run at all:
-// its workflow is disabled, its runner label is retired, it has no
-// trigger, it is a reusable workflow nobody calls, its lockfile entry
-// is ambiguous, or it is pinned to another repository. An inert job
+// its workflow is disabled or misses a reference in the workflow
+// lockfile, its runner label is retired, it has no trigger, it is a
+// reusable workflow nobody calls, its lockfile entry is ambiguous, or it
+// is pinned to another repository. An inert job
 // starts no attack path and is walked
 // by none (see every_dead in policies/situation/situation.rego, which
 // also reads this field, and liveSituation in control/paths.go, which
@@ -52,14 +53,16 @@ func MarkInert(p *NormalizedPipeline) {
 	for _, j := range p.Jobs {
 		byName[j.Name] = j
 	}
+	f := inertFacts{byName: byName, unlisted: lockfileUnlistedByFile(p)}
 	for i := range p.Jobs {
-		p.Jobs[i].Inert = inertReason(p, byName, p.Jobs[i])
+		p.Jobs[i].Inert = inertReason(p, f, p.Jobs[i])
 	}
 }
 
 // inertReason decides job's reason, in the one precedence order a job
 // can carry at most one of: actions disabled (repository-wide), the
-// job's own workflow disabled, no trigger, a workflow_call job nobody
+// job's own workflow disabled, a reference its workflow's lockfile entry
+// misses, no trigger, a workflow_call job nobody
 // calls, a retired runner label, an ambiguous lockfile entry, then a
 // condition that only ever runs in another repository.
 //
@@ -68,8 +71,8 @@ func MarkInert(p *NormalizedPipeline) {
 // workflows only, so a workflow present in the analysed checkout but
 // absent from it (one added on a feature branch) still runs, and keeps
 // whatever reason the rest of this order gives it.
-func inertReason(p *NormalizedPipeline, byName map[string]Job, job Job) string {
-	if reason := workflowStateReason(p, byName, job, 0); reason != "" {
+func inertReason(p *NormalizedPipeline, f inertFacts, job Job) string {
+	if reason := workflowStateReason(p, f, job, 0); reason != "" {
 		return reason
 	}
 	if !job.WorkflowHasTriggers && len(job.Triggers) == 0 {
@@ -108,18 +111,18 @@ func ambiguousLockfileReason(job Job) string {
 // only when every call is (the first call's reason names it). A call the
 // scan does not have, or a chain deeper than maxInertCallDepth, decides
 // nothing.
-func workflowStateReason(p *NormalizedPipeline, byName map[string]Job, job Job, depth int) string {
+func workflowStateReason(p *NormalizedPipeline, f inertFacts, job Job, depth int) string {
 	if job.Nested && len(job.Callers) > 0 {
 		if depth >= maxInertCallDepth {
 			return ""
 		}
 		reason := ""
 		for _, c := range job.Callers {
-			caller, ok := byName[c.Job]
+			caller, ok := f.byName[c.Job]
 			if !ok {
 				return ""
 			}
-			r := workflowStateReason(p, byName, caller, depth+1)
+			r := workflowStateReason(p, f, caller, depth+1)
 			if r == "" {
 				return ""
 			}
@@ -132,7 +135,37 @@ func workflowStateReason(p *NormalizedPipeline, byName map[string]Job, job Job, 
 	if p.ActionsDisabled && workflowListed(p, job) {
 		return "actions disabled"
 	}
-	return workflowDisabledReason(p, job)
+	if reason := workflowDisabledReason(p, job); reason != "" {
+		return reason
+	}
+	return f.unlisted[job.OriginFile]
+}
+
+// inertFacts are what MarkInert computes once for every job: the jobs by
+// name, and lockfileUnlistedByFile.
+type inertFacts struct {
+	byName   map[string]Job
+	unlisted map[string]string
+}
+
+// lockfileUnlistedByFile maps each workflow file to its reason when a step
+// written in it uses a reference the workflow's lockfile entry does not
+// list, naming the first one: the runner refuses the whole run at startup
+// (#707).
+func lockfileUnlistedByFile(p *NormalizedPipeline) map[string]string {
+	out := map[string]string{}
+	for _, job := range p.Jobs {
+		if job.Nested || out[job.OriginFile] != "" {
+			continue
+		}
+		for _, use := range job.Uses {
+			if use.LockfileUnlisted && len(use.Via) == 0 {
+				out[job.OriginFile] = "lockfile missing " + use.Uses
+				break
+			}
+		}
+	}
+	return out
 }
 
 // maxInertCallDepth bounds the walk up a chain of nested calls, a guard

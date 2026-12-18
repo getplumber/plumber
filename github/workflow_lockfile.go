@@ -95,15 +95,16 @@ func isLocalRef(ref string) bool {
 	return false
 }
 
-// markLockfileCoverage sets LockedByLockfile on every step the runner
-// runs at a locked commit: a remote action in a job whose workflow file
-// the lockfile lists, whose reference has a dependency entry and, for a
-// step written in the workflow, is listed under that file. A step a
-// composite action pulls in is locked only when the step of the workflow
-// that calls the composite (Via[0]) is: a composite that runs at its live
-// ref, or a local one, runs its own steps live too. A job appended from
-// another repository's reusable workflow follows that repository's
-// lockfile, which is not read.
+// markLockfileCoverage sets LockedByLockfile and LockfileUnlisted on
+// the remote steps of the jobs whose workflow file the lockfile lists. A
+// step written in the workflow, or in a chain of composites of the same
+// repository (`./`, `$/`), is locked when the workflow's entry lists its
+// reference and the reference has a dependency entry, and unlisted when
+// the entry does not list it. A step a remote composite pulls in is locked
+// only when the step that calls the nearest remote composite is: a
+// composite that runs at its live ref runs its own steps live too. A job
+// appended from another repository's reusable workflow follows that
+// repository's lockfile, which is not read.
 func markLockfileCoverage(pipeline *ir.NormalizedPipeline) {
 	lock := pipeline.WorkflowLockfile
 	if lock == nil {
@@ -118,22 +119,35 @@ func markLockfileCoverage(pipeline *ir.NormalizedPipeline) {
 		if !ok {
 			continue
 		}
-		lockedDirect := map[string]bool{}
-		for _, nested := range []bool{false, true} {
-			for j := range job.Uses {
-				use := &job.Uses[j]
-				if use.Nested != nested || isLocalRef(use.Uses) {
-					continue
-				}
-				key := lockfileKey(use.Uses)
-				_, hasEntry := slices.BinarySearch(lock.Dependencies, key)
-				if !nested {
-					use.LockedByLockfile = hasEntry && slices.Contains(listed, key)
-					lockedDirect[use.Uses] = use.LockedByLockfile
-				} else {
-					use.LockedByLockfile = hasEntry && len(use.Via) > 0 && lockedDirect[use.Via[0]]
-				}
+		locked := map[string]bool{}
+		for j := range job.Uses {
+			use := &job.Uses[j]
+			if isLocalRef(use.Uses) {
+				continue
 			}
+			key := lockfileKey(use.Uses)
+			_, hasEntry := slices.BinarySearch(lock.Dependencies, key)
+			if anchor := remoteAnchor(use.Via); anchor != "" {
+				use.LockedByLockfile = hasEntry && locked[anchor]
+			} else {
+				checked := len(use.Via) == 0 || len(listed) > 0
+				inEntry := slices.Contains(listed, key)
+				use.LockedByLockfile = checked && hasEntry && inEntry
+				use.LockfileUnlisted = checked && !inEntry
+			}
+			locked[use.Uses] = use.LockedByLockfile
 		}
 	}
+}
+
+// remoteAnchor is the first remote composite of via, the step whose lock
+// decides the steps it pulls in, "" when every composite of the chain is
+// of the same repository.
+func remoteAnchor(via []string) string {
+	for _, v := range via {
+		if !isLocalRef(v) {
+			return v
+		}
+	}
+	return ""
 }

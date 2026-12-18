@@ -62,6 +62,7 @@ CTRL-711 actionsMustNotDuplicateRunnerBuiltins
 CTRL-712 releaseWorkflowsMustSignArtefacts
 CTRL-713 githubActionMustComeFromAuthorizedSources
 CTRL-714 actionsMustNotExecuteMutableRemoteCode
+CTRL-718 workflowLockfileMustListReferences
 CTRL-801 workflowsMustDeclarePermissions
 CTRL-802 workflowMustNotUseDangerousTriggers
 CTRL-803 workflowMustNotGrantPermissionsWriteAll

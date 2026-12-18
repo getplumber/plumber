@@ -131,7 +131,8 @@ func fileKeyOf(job ir.Job) string {
 }
 
 // localWorkflowFile is the workflow file a job-level uses: calls when it is
-// a workflow of the repository itself (`./.github/workflows/x.yml`, or
+// a workflow of the repository itself (`./.github/workflows/x.yml`,
+// `$/.github/workflows/x.yml`, or
 // `owner/repo/.github/workflows/x.yml@ref` naming the repository), "" for
 // any other reference.
 func localWorkflowFile(uses, projectPath string) string {
@@ -139,8 +140,10 @@ func localWorkflowFile(uses, projectPath string) string {
 		return ""
 	}
 	ref, _, _ := strings.Cut(uses, "@")
-	if rest, ok := strings.CutPrefix(ref, "./.github/workflows/"); ok {
-		return rest
+	if rel, ok := cutSameRepository(ref); ok {
+		if rest, ok := strings.CutPrefix(rel, ".github/workflows/"); ok {
+			return rest
+		}
 	}
 	if projectPath != "" {
 		prefix := strings.ToLower(projectPath) + "/.github/workflows/"

@@ -786,8 +786,10 @@ func TestLocalCompositeDirs(t *testing.T) {
 		"./../outside",
 		"./",
 		"./.github/actions/y",
+		"$/.github/actions/z",
+		"$/../outside",
 	})
-	if want := []string{".github/actions/x", "", ".github/actions/y"}; !reflect.DeepEqual(got, want) {
+	if want := []string{".github/actions/x", "", ".github/actions/y", ".github/actions/z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("localCompositeDirs = %q, want %q", got, want)
 	}
 	if got := localCompositeDirs(nil); got != nil {

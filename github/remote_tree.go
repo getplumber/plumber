@@ -259,20 +259,16 @@ type prefetchedFile struct {
 }
 
 // localCompositeDirs are the directories of the local composites
-// (`uses: ./dir`) the jobs' steps call, under the rules of
+// (`uses: ./dir` or `uses: $/dir`) the jobs' steps call, under the rules of
 // nestedWalk.containerFor: no expression, nothing outside the repository.
 func localCompositeDirs(p []string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, uses := range p {
 		uses = strings.TrimSpace(uses)
-		rel, ok := strings.CutPrefix(uses, "./")
-		if !ok || strings.Contains(uses, "${{") || escapesRoot(rel) {
+		dir, ok, escapes := sameRepoDir(uses)
+		if !ok || escapes || strings.Contains(uses, "${{") {
 			continue
-		}
-		dir := path.Clean(rel)
-		if dir == "." {
-			dir = ""
 		}
 		if !seen[dir] {
 			seen[dir] = true

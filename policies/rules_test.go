@@ -8064,3 +8064,55 @@ func TestIssue507_ProjectMemberQuota(t *testing.T) {
 		t.Fatalf("a GitLab-only rule fired on GitHub: %d findings", got)
 	}
 }
+
+// TestIssue718_WorkflowLockfileMissingReference flags each remote action
+// the collector marked lockfileUnlisted, with the consequence the runner
+// gives it (getplumber-examples/github-actions-miscellaneous-knowledge,
+// test/2026-12-18-lockfile-local-actions): a step of the workflow stops
+// the run (50313074114), a step of a `./` composite fails it, with the
+// migration as the fix (50313071566), and so does one of a `$/` composite
+// (50313443673).
+func TestIssue718_WorkflowLockfileMissingReference(t *testing.T) {
+	engine := opaengine.New()
+	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
+		t.Fatalf("load embedded policies: %v", err)
+	}
+	cases := []struct {
+		name string
+		use  ir.Action
+		want string
+	}{
+		{"listed", ir.Action{Uses: "actions/checkout@v4", LockedByLockfile: true}, ""},
+		{"step of the workflow", ir.Action{Uses: "actions/setup-node@v4", Name: "Set up node", Line: 12, LockfileUnlisted: true},
+			`job "ci/build" uses "actions/setup-node@v4", which its workflow's lockfile entry does not list: the run does not start — run gh actions-lock`},
+		{"step of a ./ composite", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"./.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via ./.github/actions/inner — run gh actions-lock --migrate-local-actions`},
+		{"step of a $/ composite", ir.Action{Uses: "actions/github-script@v7", LockfileUnlisted: true, Nested: true, Via: []string{"$/.github/actions/inner"}},
+			`job "ci/build" uses "actions/github-script@v7", which its workflow's lockfile entry does not list: the composite step fails, pulled in via $/.github/actions/inner — run gh actions-lock`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{{Name: "ci/build", OriginFile: ".github/workflows/ci.yml", Uses: []ir.Action{tc.use}}}}
+			findings, err := evaluateStrict(engine, context.Background(), p, nil)
+			if err != nil {
+				t.Fatalf("evaluate: %v", err)
+			}
+			var got []string
+			for _, f := range findings {
+				if f.Code == "ISSUE-718" {
+					if f.Severity != "medium" {
+						t.Errorf("severity = %q, want medium", f.Severity)
+					}
+					got = append(got, f.Message)
+				}
+			}
+			var want []string
+			if tc.want != "" {
+				want = []string{tc.want}
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("ISSUE-718 messages = %q, want %q", got, want)
+			}
+		})
+	}
+}

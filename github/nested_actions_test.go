@@ -280,6 +280,50 @@ func TestResolveNested_RelativeIsTheScannedWorkspace(t *testing.T) {
 	}
 }
 
+// TestResolveNested_SelfRepositoryIsTheFileRepository pins the `$/`
+// rule (#707): it resolves against the repository of the file that
+// writes it, at the running commit. From the scanned workflow and its own
+// composites that is the scanned repository, read from disk; from a
+// remote composite it is that composite's repository at its ref, never
+// the workspace. A `$/` path climbing out of its repository is refused.
+func TestResolveNested_SelfRepositoryIsTheFileRepository(t *testing.T) {
+	root := t.TempDir()
+	for dir, text := range map[string]string{
+		"self":  composite("$/.github/actions/inner", "acme/b@v1"),
+		"inner": composite("acme/e@v1"),
+	} {
+		d := filepath.Join(root, ".github", "actions", dir)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(d, "action.yml"), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stub := newStub(map[string]string{
+		"acme/b@v1:action.yml":     composite("$/sub", "$/../out"),
+		"acme/b@v1:sub/action.yml": composite("acme/g@v1"),
+		"acme/e@v1:action.yml":     composite(),
+		"acme/g@v1:action.yml":     composite(),
+	})
+	p := resolveWith(t, stub, nestedScope{readLocal: diskReader(root), localOnDisk: true}, oneJob("$/.github/actions/self"))
+	want := []string{
+		"$/.github/actions/self |  |  | 10",
+		"$/.github/actions/inner | $/.github/actions/self | ./.github/actions/self/action.yml:7 | 10",
+		"acme/e@v1 | $/.github/actions/self > $/.github/actions/inner | ./.github/actions/inner/action.yml:7 | 10",
+		"acme/b@v1 | $/.github/actions/self | ./.github/actions/self/action.yml:8 | 10",
+		"$/sub | $/.github/actions/self > acme/b@v1 | acme/b@v1:action.yml:7 | 10",
+		"acme/g@v1 | $/.github/actions/self > acme/b@v1 > $/sub | acme/b@v1:sub/action.yml:7 | 10",
+		"$/../out | $/.github/actions/self > acme/b@v1 | acme/b@v1:action.yml:8 | 10",
+	}
+	if got := entries(p.Jobs[0]); !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if len(p.UnexpandedActions) != 1 || p.UnexpandedActions[0].Uses != "$/../out" || p.UnexpandedActions[0].Reason != ir.UnexpandedFetch {
+		t.Fatalf("the escaping $/ path must be refused, got %+v", p.UnexpandedActions)
+	}
+}
+
 // TestResolveNested_LocalCompositeFromDisk pins spec 3.3 in local mode:
 // a vendored composite is read from disk, not counted, and what it pulls
 // in becomes visible.

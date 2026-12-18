@@ -67,6 +67,8 @@ const (
 	CodeActionObfuscatedRemoteExec ErrorCode = "ISSUE-715"
 	// ISSUE-716: Action source could not be verified (fetch failed): not a pass
 	CodeActionRemoteExecUnverified ErrorCode = "ISSUE-716"
+	// ISSUE-718: A reference of a workflow the lockfile lists is missing from its entry
+	CodeWorkflowLockfileMissingReference ErrorCode = "ISSUE-718"
 )
 
 // Issue codes for CI/CD variable controls (2xx)
@@ -471,6 +473,16 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 		ControlName:       "actionsMustNotExecuteMutableRemoteCode",
 		Role:              RoleEntry,
 		EntryKind:         EntryMutableDependency,
+	},
+	CodeWorkflowLockfileMissingReference: {
+		Code:        CodeWorkflowLockfileMissingReference,
+		Severity:    SeverityMedium,
+		Title:       "Workflow lockfile misses a reference",
+		Description: "The workflow lockfile (`.github/workflows/actions.lock`) lists the workflow under `workflows:`, and the runner then requires every remote action the workflow uses to be listed in that entry. A `uses:` written in the workflow that the entry does not list stops the whole run at startup (`Invalid lockfile: The lockfile is missing ...`), whether or not `dependencies:` has an entry for it. A remote action inside a `./` or `$/` composite action of the repository is checked when the step runs: one the entry does not list fails that step (`lockfile missing pin for ...`) after the earlier steps ran. `gh actions-lock` cannot list what a `./` composite uses, so a `./` composite fails in a listed workflow unless every remote action it calls is also one the workflow uses directly. An entry written `[]` gives the job no lockfile at runtime, so only the workflow's own steps are checked there. The reference never runs unlocked: the run or the step fails, and the usual way out, dropping the workflow from the lockfile, runs every action of it at its live ref.",
+		Remediation: "Run `gh actions-lock` to add the reference to the workflow's entry. For a `./` composite, run `gh actions-lock --migrate-local-actions`, which rewrites `uses: ./…` to the self-repository form `uses: $/…` that the lockfile can cover, then locks what it uses.",
+		DocURL:      docsBaseURL + string(CodeWorkflowLockfileMissingReference),
+		ControlName: "workflowLockfileMustListReferences",
+		Role:        RoleHygiene,
 	},
 	CodeImpostorCommit: {
 		Code:              CodeImpostorCommit,
@@ -1447,11 +1459,11 @@ var errorCodeRegistry = map[ErrorCode]ErrorCodeInfo{
 // NestedRemediationApplies says whether a finding reached through via
 // takes its code's nested remediation (spec 2026-10-16 section 6, Task 3
 // round ruling L2): only when the outermost reference of the chain is
-// remote. Under a local composite (./...) the user owns the file that holds
-// the reference, so the direct remediation applies, the message still
-// carrying the chain.
+// remote. Under a composite of the repository (./... or $/...) the user
+// owns the file that holds the reference, so the direct remediation
+// applies, the message still carrying the chain.
 func NestedRemediationApplies(via []string) bool {
-	return len(via) > 0 && !strings.HasPrefix(via[0], "./")
+	return len(via) > 0 && !strings.HasPrefix(via[0], "./") && !strings.HasPrefix(via[0], "$/")
 }
 
 // RemediationFor is the remediation a finding of this code shows: the

@@ -1263,6 +1263,7 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-709":  "move the pin to the latest release",
 	"ISSUE-711":  "replace the action with the runner's built-in tool",
 	"ISSUE-712":  "sign what the workflow publishes",
+	"ISSUE-718":  "run gh actions-lock to list the reference",
 	"ISSUE-801":  "declare a permissions block with only what the job needs",
 	"ISSUE-803":  "narrow the permissions to what the job needs",
 	"ISSUE-901":  "turn off insecure external code execution in Dependabot",

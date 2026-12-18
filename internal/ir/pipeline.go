@@ -911,12 +911,19 @@ type Action struct {
 	// LockedByLockfile is true when the runner executes the commit the
 	// branch's workflow lockfile records for this step: the lockfile lists
 	// the job's workflow file, that entry lists the reference (a step of a
-	// composite action needs only its dependency entry), and the reference
-	// has a dependency entry. GitHub applies the lockfile per workflow file,
-	// the called one for a same-repo reusable workflow
+	// remote composite action needs only its dependency entry), and the
+	// reference has a dependency entry. GitHub applies the lockfile per
+	// workflow file, the called one for a same-repo reusable workflow
 	// (getplumber-examples/github-actions-miscellaneous-knowledge,
 	// test/2026-12-18-lockfile-partial-onboarding, #658).
 	LockedByLockfile bool `json:"lockedByLockfile,omitempty"`
+	// LockfileUnlisted is true when the lockfile lists the job's workflow
+	// file but not this reference, which the runner refuses: a step of the
+	// workflow stops the whole run at startup, a step of a `./` or `$/`
+	// composite fails that composite's step when it runs. A `[]` entry
+	// gives the job no lockfile at runtime, so it marks only the workflow's
+	// own steps (test/2026-12-18-lockfile-local-actions, #707).
+	LockfileUnlisted bool `json:"lockfileUnlisted,omitempty"`
 }
 
 // WorkflowLockfile is the content of .github/workflows/actions.lock that
