@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"sync"
 
@@ -33,9 +34,13 @@ func Load(fsys fs.FS, path string) (doc *Document, unread int, err error) {
 	r := &localReader{fsys: fsys, files: map[string]*localFile{}}
 	main := r.parse(model.Decode(path, data))
 	r.readAll(main)
-	c, err := model.Build(main.src, r.follow(main, map[string]bool{path: true}))
+	includes := r.follow(main, map[string]bool{path: true})
+	c, err := model.Build(main.src, includes)
 	if err != nil {
 		return nil, 0, err
+	}
+	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
+		c.Includes = append(c.Includes, src.Included()...)
 	}
 	c.Expand(nil)
 	return &Document{CI: c}, r.unread, nil
@@ -138,7 +143,9 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*Document, erro
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
 	}
 	var includes []model.Source
+	included := []model.Included{}
 	for _, inc := range p.Includes {
+		included = append(included, model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref))
 		if inc.Err == nil {
 			src := model.Decode(inc.File, inc.Data)
 			src.Own, src.Origin = inc.Own, inc.Origin
@@ -149,6 +156,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*Document, erro
 	if err != nil {
 		return nil, err
 	}
+	c.Includes = included
 	c.Expand(vars)
 	return &Document{CI: c}, nil
 }

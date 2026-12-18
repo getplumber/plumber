@@ -49,9 +49,10 @@ func TestInputProblems(t *testing.T) {
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		jobs   []model.Job
-		unread int
-		error  string
+		jobs     []model.Job
+		includes []model.Included
+		unread   int
+		error    string
 	}
 	tests := []struct {
 		name  string
@@ -68,10 +69,11 @@ func TestLoad(t *testing.T) {
 					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded},
 					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded},
 				},
-				unread: 1,
+				includes: []model.Included{model.NewIncluded("local", "a.yml", ""), model.NewIncluded("local", "b.yml", "")},
+				unread:   1,
 			},
 		},
-		{name: "no CI file is a configuration without a job", path: "ci.yml", files: fstest.MapFS{}, want: want{jobs: []model.Job{}}},
+		{name: "no CI file is a configuration without a job", path: "ci.yml", files: fstest.MapFS{}, want: want{jobs: []model.Job{}, includes: []model.Included{}}},
 		{name: "invalid YAML", path: ".gitlab-ci.yml", files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build: [\n")}}, want: want{error: "parse .gitlab-ci.yml"}},
 		{name: "unreadable", path: ".gitlab-ci.yml", files: unreadable{}, want: want{error: "read .gitlab-ci.yml: open .gitlab-ci.yml: permission denied"}},
 	}
@@ -86,6 +88,7 @@ func TestLoad(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.path, in.CI.Path)
 			assert.Equal(t, tt.want.jobs, in.CI.Jobs)
+			assert.Equal(t, tt.want.includes, in.CI.Includes)
 			assert.Equal(t, tt.want.unread, unread)
 		})
 	}
@@ -94,8 +97,9 @@ func TestLoad(t *testing.T) {
 func TestResolve(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		jobs  []model.Job
-		error string
+		jobs     []model.Job
+		includes []model.Included
+		error    string
 	}
 	tests := []struct {
 		name     string
@@ -110,8 +114,8 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
 				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
 				Includes: []model.Include{
-					{File: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
-					{File: "gone.yml", Err: fs.ErrNotExist},
+					{Type: "file", Location: "/x.yml", Ref: "t/x@1.0", File: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
+					{Type: "template", Location: "Gone.yml", File: "gone.yml", Err: fs.ErrNotExist},
 				},
 			},
 			vars: map[string]model.Variable{"R": {Value: "r"}},
@@ -121,12 +125,12 @@ func TestResolve(t *testing.T) {
 					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
 					InheritDefaultImage: true, Origin: "project", Include: "/x.yml",
 				},
-			}},
+			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
 		{
 			name:     "main file missing",
 			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
-			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}},
+			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}, includes: []model.Included{}},
 		},
 		{
 			name:     "main file unreadable",
@@ -149,6 +153,7 @@ func TestResolve(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.jobs, doc.CI.Jobs)
+			assert.Equal(t, tt.want.includes, doc.CI.Includes)
 		})
 	}
 }

@@ -19,6 +19,7 @@ type Config struct {
 	ProjectFiles []string            `json:"project_files"`
 	Default      *Image              `json:"default,omitempty"`
 	Variables    map[string]Variable `json:"variables,omitempty"`
+	Includes     []Included          `json:"includes"`
 	Jobs         []Job               `json:"jobs"`
 	Problems     []Problem           `json:"-"`
 
@@ -114,7 +115,7 @@ func merge(main Source, includes []Source) (*Config, error) {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
 	c := &Config{
-		Path: main.File, ProjectFiles: []string{main.File}, Jobs: []Job{},
+		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
 		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
 	}
 	for _, src := range slices.Concat(includes, []Source{main}) {

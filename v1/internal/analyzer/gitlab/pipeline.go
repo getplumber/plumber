@@ -57,7 +57,11 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
-		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Origin: origins[i]}
+		var ref string
+		if r, ok := inc.Extra["ref"].(string); ok {
+			ref = r
+		}
+		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Ref: ref, Origin: origins[i]}
 		src, file, err := r.source(inc)
 		if err != nil {
 			out[i].Err = err
@@ -72,8 +76,6 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 	_ = g.Wait() //nolint:errcheck // no read returns an error: each include keeps its own
 	return out
 }
-
-var originKinds = map[string]string{"file": "project"}
 
 func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
 	type at struct{ project, sha string }
@@ -102,7 +104,7 @@ func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
 			}
 			top = p
 		}
-		out[i] = model.Origin{Kind: cmp.Or(originKinds[list[top].Type], list[top].Type), Location: list[top].Location}
+		out[i] = model.Origin{Kind: model.Kind(list[top].Type), Location: list[top].Location}
 	}
 	return out
 }

@@ -9,19 +9,27 @@ import (
 )
 
 func (s Source) Includes() []string {
+	var out []string
+	for _, n := range s.entries() {
+		out = append(out, entry(n)...)
+	}
+	return out
+}
+
+func (s Source) entries() []*yaml.Node {
 	if s.root == nil || s.root.Kind != yaml.MappingNode {
 		return nil
 	}
 	node := yamldoc.Value(s.root, "include")
-	if node == nil {
+	switch {
+	case node == nil:
 		return nil
+	case node.Kind != yaml.SequenceNode:
+		return []*yaml.Node{node}
 	}
-	if node.Kind != yaml.SequenceNode {
-		return entry(node)
-	}
-	var out []string
-	for _, n := range node.Content {
-		out = append(out, entry(yamldoc.Resolve(n))...)
+	out := make([]*yaml.Node, len(node.Content))
+	for i, n := range node.Content {
+		out[i] = yamldoc.Resolve(n)
 	}
 	return out
 }

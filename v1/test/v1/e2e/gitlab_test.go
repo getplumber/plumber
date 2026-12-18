@@ -104,6 +104,36 @@ func TestGitLabIssue401(t *testing.T) {
 	}
 }
 
+func TestGitLabIssue405(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "required-template",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-405", "--controls", "pipeline", "--config", "required-template.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"required-template.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue408(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "required-component",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-408", "--controls", "pipeline", "--config", "required-component.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"required-component.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue410(t *testing.T) {
 	tests := []e2eCase{
 		{

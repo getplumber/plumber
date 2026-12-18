@@ -25,6 +25,7 @@ type Include struct {
 	Type     string
 	Location string
 	File     string
+	Ref      string
 	Own      bool
 	Origin   Origin
 	Data     []byte

@@ -646,7 +646,7 @@ Detects CI variables expanded in a shell re-interpretation context such as eval 
 
 #### `gitlab.pipeline.required_components`
 
-Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden.
+Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden. A component is named by its path without the host or the version, such as `components/sast/sast`. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -656,7 +656,7 @@ Verifies that every CI/CD component required by the configuration is included in
 
 #### `gitlab.pipeline.required_templates`
 
-Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden.
+Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
 
 | Key | Type | Description |
 |---|---|---|

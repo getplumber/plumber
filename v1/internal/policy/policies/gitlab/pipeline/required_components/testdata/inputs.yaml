@@ -1,0 +1,10 @@
+ci:
+  path: .gitlab-ci.yml
+  includes:
+    - {kind: component, location: gitlab.com/c/sast/sast@1, path: c/sast/sast}
+    - {kind: component, location: $CI_SERVER_FQDN/c/go/go@2, path: c/go/go}
+    - {kind: template, location: Jobs/SAST.gitlab-ci.yml, path: Jobs/SAST.gitlab-ci.yml, alt_path: Jobs/SAST.gitlab-ci}
+  jobs:
+    - {name: go-build, file: .gitlab-ci.yml, line: 4, origin: x, include: "$CI_SERVER_FQDN/c/go/go@2", overrides: [script, stage]}
+    - {name: go-test, file: https://h/o/t/-/blob/s/go.yml, line: 9, origin: x, include: "$CI_SERVER_FQDN/c/go/go@2"}
+    - {name: build, file: .gitlab-ci.yml, line: 12, origin: hardcoded}

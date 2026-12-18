@@ -1,0 +1,110 @@
+package model
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestKind(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		kind string
+	}
+	tests := []struct {
+		name string
+		typ  string
+		want want
+	}{
+		{name: "a file of another project", typ: "file", want: want{kind: "project"}},
+		{name: "any other type as is", typ: "component", want: want{kind: "component"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.kind, Kind(tt.typ))
+		})
+	}
+}
+
+func TestNewIncluded(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		included Included
+	}
+	tests := []struct {
+		name                string
+		kind, location, ref string
+		want                want
+	}{
+		{
+			name: "a component, without its host and version", kind: "component", location: "gitlab.com/components/sast/sast@1.2",
+			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast"}},
+		},
+		{
+			name: "a component on the server's host", kind: "component", location: "$CI_SERVER_FQDN/g/c/scan@~latest",
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan"}},
+		},
+		{
+			name: "a component on the server's host name", kind: "component", location: "$CI_SERVER_HOST/g/c/scan@1",
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan"}},
+		},
+		{
+			name: "a template, also without its extension", kind: "template", location: "Jobs/SAST.gitlab-ci.yml",
+			want: want{included: Included{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", AltPath: "Jobs/SAST.gitlab-ci"}},
+		},
+		{
+			name: "a project file on a template ref", kind: "project", location: "/go.yaml", ref: "templates/go/go@0.1.0",
+			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", AltPath: "/go", TemplatePath: "templates/go/go"}},
+		},
+		{
+			name: "a project file on a ref with no template", kind: "project", location: "/a.json", ref: "main",
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json"}},
+		},
+		{
+			name: "a ref with two @ isn't a template ref", kind: "project", location: "/a.json", ref: "a@b@c",
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.included, NewIncluded(tt.kind, tt.location, tt.ref))
+		})
+	}
+}
+
+func TestSourceIncluded(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		included []Included
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "no include", yaml: "build: {}\n"},
+		{name: "one local path", yaml: "include: ci/a.yml\n", want: want{included: []Included{NewIncluded("local", "ci/a.yml", "")}}},
+		{
+			name: "a list of every kind",
+			yaml: "include:\n  - https://x/r.yml\n  - local: b.yml\n  - remote: http://x/s.yml\n  - template: T.yml\n  - component: c@1\n" +
+				"  - project: g/p\n    ref: t/x@1\n    file: [x.yml, [y]]\n  - project: g/p\n    file: z.yml\n  - project: g/p\n  - {}\n",
+			want: want{included: []Included{
+				NewIncluded("remote", "https://x/r.yml", ""),
+				NewIncluded("local", "b.yml", ""),
+				NewIncluded("remote", "http://x/s.yml", ""),
+				NewIncluded("template", "T.yml", ""),
+				NewIncluded("component", "c@1", ""),
+				NewIncluded("project", "x.yml", "t/x@1"),
+				NewIncluded("project", "z.yml", ""),
+			}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.included, Decode("ci.yml", []byte(tt.yaml)).Included())
+		})
+	}
+}

@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
@@ -29,6 +30,25 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 			policy.Check{Name: "unverified_scripts", Config: p.UnverifiedScripts},
 			policy.Check{Name: "hardcoded_jobs", Config: p.HardcodedJobs},
 			policy.Check{Name: "weakened_security_jobs", Config: p.WeakenedSecurityJobs},
+			policy.Check{Name: "required_templates", Config: required(p.RequiredTemplates.Toggle, p.RequiredTemplates.Required, p.RequiredTemplates.RequiredGroups)},
+			policy.Check{Name: "required_components", Config: required(p.RequiredComponents.Toggle, p.RequiredComponents.Required, p.RequiredComponents.RequiredGroups)},
 		).Reads(pipeline, policy.Optional(variables)),
 	}
+}
+
+type requirement struct {
+	control.Toggle
+
+	RequiredGroups [][]string `json:"required_groups"`
+}
+
+func required(t control.Toggle, expr string, groups [][]string) requirement {
+	resolved, err := control.RequiredGroups(expr, groups)
+	if err != nil {
+		resolved = [][]string{{expr}}
+	}
+	if resolved == nil {
+		resolved = [][]string{}
+	}
+	return requirement{Toggle: t, RequiredGroups: resolved}
 }
