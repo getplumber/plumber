@@ -65,8 +65,8 @@ Read what the task needs:
    `//nolint` names one linter and says why.
 9. One issue per change. An issue gets one PR, or a stack of PRs when the issue says so: each PR is based on the one
    below it, they squash-merge into `release/v1` from the bottom up, and the next one is retargeted after each merge.
-   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Open one with `/open-issue`,
-   which first checks that it is needed.
+   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Before you open one, check
+   the board for an issue that already covers the change.
 10. After the last merge of an issue into `release/v1`, check the issue against what merged and close it by hand:
     `Closes` does nothing here, since `release/v1` isn't the default branch. Anything missing becomes a new issue.
 
