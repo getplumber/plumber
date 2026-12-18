@@ -8,6 +8,7 @@ import (
 var (
 	pipeline  = policy.Need{Name: "pipeline", Offline: true}
 	variables = policy.Need{Name: "variables"}
+	project   = policy.Need{Name: "project"}
 )
 
 func controls(s *configgitlab.Gitlab) []policy.Control {
@@ -19,6 +20,6 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 		).Reads(pipeline, policy.Optional(variables)),
 		policy.NewControl("functions", f,
 			policy.Check{Name: "authorized_sources", Config: f.AuthorizedSources},
-		).Reads(pipeline),
+		).Reads(pipeline, policy.Optional(project)),
 	}
 }

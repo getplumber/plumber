@@ -91,7 +91,7 @@ func resolved(merged string, includes ...model.Include) *model.Pipeline {
 const functionsCI = "build:\n  image: b@sha256:0\n  run:\n    - func: registry.gitlab.com/acme/tools/greet:1\n" +
 	"    - func: ./local\n    - func: registry.gitlab.com/other/greet:1\n"
 
-func TestAnalyzerLoad(t *testing.T) {
+func TestAnalyzerDocument(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error    string
@@ -153,16 +153,6 @@ func TestAnalyzerLoad(t *testing.T) {
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
 			},
-		},
-		{
-			name: "functions: the project's own group is trusted, online, even when lint fails",
-			pipeline: &model.Pipeline{
-				Project:    model.Project{Path: "acme/app", Host: "gitlab.com", RegistryHost: "registry.gitlab.com"},
-				ConfigPath: ".gitlab-ci.yml",
-				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte(functionsCI)}},
-				LintError:  errors.New("x"),
-			},
-			want: want{findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "}},
 		},
 		{
 			name:  "functions offline: no project, so no group to trust",
@@ -235,7 +225,13 @@ func TestAnalyzerLoad(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			doc, err := a.load(in, tt.pipeline, tt.vars)
+			var doc *Document
+			var err error
+			if tt.pipeline == nil {
+				doc, err = a.local(in)
+			} else {
+				doc, err = read(in, a.Name(), tt.pipeline, tt.vars)
+			}
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 				return
@@ -318,10 +314,25 @@ func TestAnalyzerRun(t *testing.T) {
 			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
 		},
 		{
+			name: "functions: the project's own group is trusted, even when lint fails, and no variables are read",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main", "path_with_namespace": "acme/app"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+				rootPath:    {body: functionsCI},
+			},
+			controls: []policy.Control{containerOn[1]},
+			want: want{
+				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
+				requests: slices.Concat(session, pipelineReads),
+				logs:     "gitlab: the resolved pipeline isn't read",
+			},
+		},
+		{
 			name:     "the project can't be read: the control doesn't run",
 			controls: containerOn,
 			want: want{
-				requests: []string{projectPath, projectPath},
+				requests: []string{projectPath},
 				logs:     "gitlab: pipeline isn't read (project g/p not found, or the token can't read it), so these controls don't run: container",
 			},
 		},

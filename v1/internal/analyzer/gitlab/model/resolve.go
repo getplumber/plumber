@@ -8,7 +8,6 @@ import (
 )
 
 type Pipeline struct {
-	Project    Project
 	ConfigPath string
 	Files      fs.FS
 	Merged     []byte

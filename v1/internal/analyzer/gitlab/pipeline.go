@@ -21,7 +21,7 @@ const parallelReads = 8
 
 func (r *reader) readPipeline(ctx context.Context) *model.Pipeline {
 	files := repoFS{ctx: ctx, r: r}
-	p := &model.Pipeline{Project: r.describe(), ConfigPath: ciConfigPath(r.s.Project), Files: files}
+	p := &model.Pipeline{ConfigPath: ciConfigPath(r.s.Project), Files: files}
 	var lint *gitlab.ProjectLintResult
 	var wg sync.WaitGroup
 	wg.Go(func() { lint, p.LintError = r.lint(ctx) })
@@ -33,15 +33,6 @@ func (r *reader) readPipeline(ctx context.Context) *model.Pipeline {
 	p.Merged = []byte(lint.MergedYaml)
 	p.Includes = r.includes(ctx, lint.Includes)
 	return p
-}
-
-func (r *reader) describe() model.Project {
-	host := strings.ToLower(r.s.Host)
-	registry := "registry." + host
-	if prefix := strings.TrimSpace(r.s.Project.ContainerRegistryImagePrefix); prefix != "" {
-		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
-	}
-	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry}
 }
 
 func ciConfigPath(p *gitlab.Project) string {

@@ -56,61 +56,54 @@ func (a Analyzer) file() string {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
+	if in.Offline() {
+		doc, err := a.local(in)
+		if err != nil {
+			return nil, err
+		}
+		return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	}
+	r, connErr := newReader(ctx, in)
 	var p *model.Pipeline
 	var vars map[string]model.Variable
-	reads := map[string]analyzer.Read{
-		variables.Name: func(ctx context.Context) (err error) {
-			vars, err = readVariables(ctx, in)
-			return err
+	var proj *model.Project
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{
+		pipeline.Name: func(ctx context.Context) error {
+			if connErr == nil {
+				p = r.readPipeline(ctx)
+			}
+			return connErr
 		},
-	}
-	if !in.Offline() {
-		reads[pipeline.Name] = func(ctx context.Context) (err error) {
-			p, err = readPipeline(ctx, in)
-			return err
-		}
-	}
-	controls = analyzer.Fetch(ctx, in, a.Name(), controls, reads)
+		variables.Name: func(ctx context.Context) error {
+			if connErr == nil {
+				vars = r.variables(ctx)
+			}
+			return connErr
+		},
+		project.Name: func(context.Context) error {
+			if connErr == nil {
+				proj = new(r.describe())
+			}
+			return connErr
+		},
+	})
 	if len(controls) == 0 {
 		return []finding.Finding{}, nil
-	}
-	doc, err := a.load(in, p, vars)
-	if err != nil {
-		return nil, err
-	}
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
-}
-
-func readPipeline(ctx context.Context, in analyzer.Input) (*model.Pipeline, error) {
-	r, err := newReader(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	return r.readPipeline(ctx), nil
-}
-
-func readVariables(ctx context.Context, in analyzer.Input) (map[string]model.Variable, error) {
-	r, err := newReader(ctx, in)
-	if err != nil {
-		return nil, err
-	}
-	return r.variables(ctx), nil
-}
-
-func (a Analyzer) load(in analyzer.Input, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
-	if p == nil {
-		doc, unread, err := Load(in.Files, a.file())
-		if unread > 0 {
-			in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
-		}
-		return doc, err
 	}
 	doc, err := read(in, a.Name(), p, vars)
 	if err != nil {
 		return nil, err
 	}
-	doc.Project = &p.Project
-	return doc, nil
+	doc.Project = proj
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+}
+
+func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+	doc, unread, err := Load(in.Files, a.file())
+	if unread > 0 {
+		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
+	}
+	return doc, err
 }
 
 func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {

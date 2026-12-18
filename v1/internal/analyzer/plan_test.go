@@ -60,6 +60,7 @@ func TestNewPlan(t *testing.T) {
 		paths     []string
 		ran       []string
 		logs      string
+		needs     []string
 	}
 	tests := []struct {
 		name       string
@@ -88,6 +89,7 @@ func TestNewPlan(t *testing.T) {
 				paths:     []string{"/w/*"},
 				ran:       []string{"github.container"},
 				logs:      `{"level":"info","message":"github: offline, the provider isn't read, so these controls don't run: protection"}` + "\n",
+				needs:     []string{"github.container: workflows"},
 			},
 		},
 		{
@@ -152,6 +154,17 @@ func TestNewPlan(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.analyzers, p.Analyzers())
 			assert.Equal(t, tt.want.paths, p.paths())
+			if tt.offline {
+				var needs []string
+				for _, s := range p.steps {
+					for _, c := range s.controls {
+						for _, n := range c.Needs {
+							needs = append(needs, s.analyzer.Name()+"."+c.Name+": "+n.Name)
+						}
+					}
+				}
+				assert.Equal(t, tt.want.needs, needs, "offline, the needs only the provider gives are left out")
+			}
 			_, err = p.Run(t.Context(), Input{Log: zerolog.Nop()})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.ran, ran)

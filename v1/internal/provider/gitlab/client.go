@@ -40,7 +40,6 @@ type Client struct {
 	requests atomic.Int64
 	mu       sync.Mutex
 	sess     *Session
-	token    string
 }
 
 type Session struct {
@@ -51,6 +50,7 @@ type Session struct {
 	Host    string
 	Path    string
 	URL     string
+	token   string
 }
 
 func (c *Client) Session(ctx context.Context) (*Session, error) {
@@ -68,11 +68,11 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{API: gl, HTTP: hc, Host: c.host, Path: c.path, URL: c.URL}
+	s := &Session{API: gl, HTTP: hc, Host: c.host, Path: c.path, URL: c.URL, token: tok}
 	if s.Project, s.SHA, err = s.resolve(ctx, c.ref); err != nil {
 		return nil, err
 	}
-	c.sess, c.token = s, tok
+	c.sess = s
 	return s, nil
 }
 
@@ -135,7 +135,7 @@ func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
 		return fstest.MapFS{}, nil
 	}
 	start := time.Now()
-	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.SHA, git.Auth{User: "oauth2", Token: c.token}, paths)
+	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.SHA, git.Auth{User: "oauth2", Token: s.token}, paths)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", c.path, err)
 	}

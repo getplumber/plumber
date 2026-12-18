@@ -10,8 +10,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 const (
@@ -74,7 +72,6 @@ func TestReadPipeline(t *testing.T) {
 		typ, file, data, err string
 	}
 	type want struct {
-		project   model.Project
 		path      string
 		merged    string
 		lintError string
@@ -93,10 +90,9 @@ func TestReadPipeline(t *testing.T) {
 			routes: pipelineRoutes,
 			want: func(srv string) want {
 				return want{
-					project: model.Project{Host: "gitlab.com", RegistryHost: "registry.gitlab.com"},
-					path:    ".gitlab-ci.yml",
-					merged:  "build:\n  image: alpine\n",
-					root:    "include: ci/a.yml\n",
+					path:   ".gitlab-ci.yml",
+					merged: "build:\n  image: alpine\n",
+					root:   "include: ci/a.yml\n",
 					includes: []include{
 						{typ: "local", file: "ci/a.yml", data: "a: {}\n"},
 						{typ: "local", file: "ci/a.yml", data: "a: {}\n"},
@@ -137,8 +133,7 @@ func TestReadPipeline(t *testing.T) {
 			},
 			want: func(string) want {
 				return want{
-					project: model.Project{Host: "gitlab.com", RegistryHost: "registry.gitlab.com"},
-					path:    ".gitlab-ci.yml", root: "build: {}\n", lintError: "the lint API failed: ",
+					path: ".gitlab-ci.yml", root: "build: {}\n", lintError: "the lint API failed: ",
 					requests: []string{projectPath, commitPath, lintPath, rootPath},
 				}
 			},
@@ -153,25 +148,23 @@ func TestReadPipeline(t *testing.T) {
 			},
 			want: func(string) want {
 				return want{
-					project: model.Project{Host: "gitlab.com", RegistryHost: "registry.gitlab.com"},
-					path:    ".gitlab-ci.yml", root: "a: 1\n", lintError: "GitLab finds the pipeline invalid: jobs:a config should be a hash; b",
+					path: ".gitlab-ci.yml", root: "a: 1\n", lintError: "GitLab finds the pipeline invalid: jobs:a config should be a hash; b",
 					requests: []string{projectPath, commitPath, lintPath, rootPath},
 				}
 			},
 		},
 		{
-			name: "custom CI file, and the registry the project names",
+			name: "custom CI file",
 			routes: func(string) map[string]route {
 				routes := projectRoutes()
-				routes[projectPath] = route{body: `{"id": 1, "default_branch": "main", "ci_config_path": "/ci/main.yml", "path_with_namespace": "G/p", "container_registry_image_prefix": " Registry.Example.com/g/p "}`}
+				routes[projectPath] = route{body: `{"id": 1, "default_branch": "main", "ci_config_path": "/ci/main.yml"}`}
 				routes[lintPath] = route{body: `{"valid": true, "merged_yaml": "a: {}\n"}`}
 				routes[rawPath("g/p", "ci/main.yml", "abc")] = route{body: "a: {}\n"}
 				return routes
 			},
 			want: func(string) want {
 				return want{
-					project: model.Project{Path: "G/p", Host: "gitlab.com", RegistryHost: "registry.example.com"},
-					path:    "ci/main.yml", root: "a: {}\n", merged: "a: {}\n",
+					path: "ci/main.yml", root: "a: {}\n", merged: "a: {}\n",
 					requests: []string{projectPath, commitPath, lintPath, rawPath("g/p", "ci/main.yml", "abc")},
 				}
 			},
@@ -191,14 +184,15 @@ func TestReadPipeline(t *testing.T) {
 			srv, got := server(t, routes)
 			maps.Copy(routes, tt.routes(srv.URL))
 			want := tt.want(srv.URL)
-			p, err := readPipeline(t.Context(), testInput(t, srv, &bytes.Buffer{}))
-			assert.ElementsMatch(t, want.requests, got.get(), "requests")
+			r, err := newReader(t.Context(), testInput(t, srv, &bytes.Buffer{}))
 			if want.error != "" {
 				require.EqualError(t, err, want.error)
+				assert.ElementsMatch(t, want.requests, got.get(), "requests")
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, want.project, p.Project)
+			p := r.readPipeline(t.Context())
+			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			assert.Equal(t, want.path, p.ConfigPath)
 			assert.Equal(t, want.merged, string(p.Merged))
 			if want.lintError == "" {

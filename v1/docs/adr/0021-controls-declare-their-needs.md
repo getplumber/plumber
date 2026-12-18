@@ -1,10 +1,11 @@
 # Controls declare their needs
 
-A control lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`
-and `variables`, the `github` analyzer `workflows`, and `mise` its `files`. A need says whether an offline run can
+A control lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`,
+`variables` and `project` (its path and hosts, which cost no request), the `github` analyzer `workflows`, and `mise` its `files`. A need says whether an offline run can
 read it, and which paths it reads from the repository, if any. A control marks each need as required, or optional when
 its policy copes without it: `container` reads `pipeline` and, optionally, `variables`, since an image whose variable
-stays unknown is skipped.
+stays unknown is skipped. `functions` reads `pipeline` and, optionally, `project`: offline there is no project, so
+no group is trusted.
 
 `analyze` only builds the plan and runs it. The plan makes one sparse clone of the paths of the selected controls'
 needs, then runs each analyzer once with its controls. The analyzer reads the needs of those controls, each once and
@@ -18,7 +19,9 @@ Shared code names no need of a provider.
 
 A required need that can't be read leaves its controls out, and the other controls run:
 
-- offline, the plan leaves out a control with a required need that only the provider gives, and logs it;
+- offline, the plan leaves out a control with a required need that only the provider gives, and logs it. It also
+  drops the optional needs that only the provider gives from the controls it keeps, so an analyzer reads exactly the
+  needs of its controls, and a need with no read and no path is an error;
 - online, a read that fails logs a warning that names the controls it leaves out. Until the "not run" list and exit 3
   exist (#802, step 9), the run's exit code doesn't change.
 
@@ -40,5 +43,3 @@ This has costs:
 - A need that fails online is a warning, not an error, so a run can exit 0 with a control left out until step 9.
 - The GitLab reads moved from `internal/provider/gitlab` to `internal/analyzer/gitlab`, and their tests run the real
   provider against an `httptest` server.
-- When the session can't be opened, each need asks for it again. The plan opens it before the analyzers run, so this
-  only happens in tests that skip the plan.
