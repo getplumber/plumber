@@ -23,6 +23,7 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 			policy.Check{Name: "authorized_sources", Config: f.AuthorizedSources},
 		).Reads(pipeline, policy.Optional(project)),
 		policy.NewControl("pipeline", p,
+			policy.Check{Name: collidingRefs, Config: p.CollidingRefs},
 			policy.Check{Name: "debug_trace", Config: p.DebugTrace},
 			policy.Check{Name: "unsafe_variable_expansion", Config: p.UnsafeVariableExpansion},
 			policy.Check{Name: "overridden_variables", Config: p.OverriddenVariables},
