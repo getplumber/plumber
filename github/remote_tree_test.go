@@ -156,7 +156,7 @@ func TestWorkflowTree_OneQueryReadsListingAndFiles(t *testing.T) {
 			".github/workflows/a.yml":        {text: probeWorkflow, mode: 0o100755},
 			".github/workflows/link.yml":     {text: "a.yml", mode: 0o120000},
 			".github/workflows/README.md":    {text: "doc"},
-			".github/workflows/actions.lock": {text: "lock"},
+			".github/workflows/actions.lock": {text: lockfileTestContent},
 		},
 	})
 	paths := restRecorder(t, nil)

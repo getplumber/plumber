@@ -177,7 +177,10 @@ func ScanGitHubWorkflowsWithProgress(projectPath, defaultBranch, rootDir, apiHos
 	}
 	pipeline.RenovateConfigPath = scanRenovateConfig(rootDir)
 	pipeline.SecurityPolicyPath = scanSecurityPolicy(rootDir)
-	pipeline.WorkflowLockfilePath = scanWorkflowLockfile(rootDir)
+	lockPath, lockText, lockErr := scanWorkflowLockfile(rootDir)
+	if err := applyWorkflowLockfile(pipeline, lockPath, lockText, lockErr); err != nil {
+		partialErrors = append(partialErrors, err)
+	}
 	pipeline.Dockerfiles = scanDockerfiles(rootDir)
 	// Reserve 3 leading/trailing steps around the per-action phase:
 	// "Scanning" at step 1, "Evaluating policies" at step (total-1)

@@ -160,11 +160,14 @@ type NormalizedPipeline struct {
 
 	// WorkflowLockfilePath is ".github/workflows/actions.lock" when the
 	// analyzed branch commits a GitHub workflow dependency lockfile (a
-	// regular file, not a directory or symlink), empty otherwise. The
-	// runner then executes the commits the lockfile records, so
-	// ISSUE-701 (SHA pinning in the workflow file) is skipped (#542).
-	// Only presence is recorded: the file's entries are not read yet.
+	// regular file, not a directory or symlink), empty otherwise, whether
+	// or not Plumber could read it (#542).
 	WorkflowLockfilePath string `json:"workflowLockfilePath,omitempty"`
+
+	// WorkflowLockfile is the content of WorkflowLockfilePath, nil when the
+	// branch has none or Plumber could not read it (a parse error, an
+	// unknown version): then no step counts as locked (#658).
+	WorkflowLockfile *WorkflowLockfile `json:"workflowLockfile,omitempty"`
 
 	// SecurityPolicyPath is the path of the repository's SECURITY.md
 	// (root, .github/, or docs/). Empty when the file is absent.
@@ -905,6 +908,28 @@ type Action struct {
 	// DefinedIn locates the uses: line inside the container that holds it,
 	// "owner/repo@ref:path/action.yml:9" (a local composite: "./.github/actions/x/action.yml:4").
 	DefinedIn string `json:"definedIn,omitempty"`
+	// LockedByLockfile is true when the runner executes the commit the
+	// branch's workflow lockfile records for this step: the lockfile lists
+	// the job's workflow file, that entry lists the reference (a step of a
+	// composite action needs only its dependency entry), and the reference
+	// has a dependency entry. GitHub applies the lockfile per workflow file,
+	// the called one for a same-repo reusable workflow
+	// (getplumber-examples/github-actions-miscellaneous-knowledge,
+	// test/2026-12-18-lockfile-partial-onboarding, #658).
+	LockedByLockfile bool `json:"lockedByLockfile,omitempty"`
+}
+
+// WorkflowLockfile is the content of .github/workflows/actions.lock that
+// lockfile coverage reads. References are kept the way Plumber compares
+// them: owner and repository lowercased (gh actions-lock writes them so),
+// the ref as written, since GitHub resolves a ref case-sensitively.
+type WorkflowLockfile struct {
+	Version string `json:"version"`
+	// Workflows maps each onboarded workflow file, repository-relative, to
+	// the references it lists.
+	Workflows map[string][]string `json:"workflows"`
+	// Dependencies are the references the lockfile records a commit for.
+	Dependencies []string `json:"dependencies"`
 }
 
 // ActionMetadata mirrors the collector-side GitHubMetadata shape.

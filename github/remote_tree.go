@@ -87,8 +87,10 @@ type workflowTree struct {
 	// (an annotated tag's target), "" when unknown.
 	commit string
 	// files are the .yml/.yaml regular files, sorted by name.
-	files       []treeEntry
-	hasLockfile bool
+	files []treeEntry
+	// lockfile is the workflow lockfile's entry, nil when the directory
+	// holds none as a regular file.
+	lockfile *treeEntry
 }
 
 // refCandidates are the expressions the contents API's ?ref= would read,
@@ -237,7 +239,7 @@ func workflowFiles(rev string, raw json.RawMessage) workflowTree {
 			continue
 		}
 		if e.Name == githubWorkflowLockfileName {
-			out.hasLockfile = true
+			out.lockfile = &e
 			continue
 		}
 		if !strings.HasSuffix(e.Name, ".yml") && !strings.HasSuffix(e.Name, ".yaml") {

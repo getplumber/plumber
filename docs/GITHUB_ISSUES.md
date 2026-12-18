@@ -603,7 +603,8 @@ split:
 
 | Reference | Accepted with a lockfile? |
 |---|---|
-| Step `uses:` in the repository's own workflows, its same-repo reusable workflows included | yes, the runner executes the locked commit |
+| Step `uses:` in a workflow the lockfile lists under `workflows:`, with that reference listed and a `dependencies:` entry (a same-repo reusable workflow counts by its own file) | yes, the runner executes the locked commit |
+| Step `uses:` in a workflow the lockfile does not list, or whose entry does not list the reference | no, the runner resolves the ref live |
 | Job-level reusable-workflow call (`jobs.<id>.uses: owner/repo/.github/workflows/x.yml@v1`) | no, it still needs a commit SHA |
 | Step `uses:` inside a reusable workflow of another repository | no, it is checked as without a lockfile |
 
@@ -614,17 +615,23 @@ workflow gap, and in the JSON report under
 `"pinnedVia": "workflow_lockfile"`, next to
 `actionPinningResult.workflowLockfile` and
 `metrics.actionRefsWorkflowLockfile`. A reusable-workflow call reported
-on such a branch says `which workflow lockfiles do not cover`. Plumber
-reads only the lockfile's presence, because GitHub enforces its
-coverage once the file exists: a workflow the lockfile does not list
-(shell-only ones included), a stale or missing entry, a removed
-transitive entry and a malformed file all stop the run before it starts
-(`startup_failure`; see the
-[lockfile test bed](https://github.com/Exypte/lock-file-consumer), labs
-03 to 08 and 17). A one-line or hand-written `actions.lock` therefore
-blocks every workflow it does not cover instead of letting a mutable
-reference through. What GitHub does not check, such as an exact tag
-locked to an older commit of its history (labs 10, 11 and 20), is about
+on such a branch says `which workflow lockfiles do not cover`, and a
+step of a workflow the lockfile does not list says `which the workflow
+lockfile does not list`: run `gh actions-lock <workflow-path>` to
+onboard it.
+
+GitHub applies the lockfile per workflow file. A workflow the lockfile
+does not list runs as if there were no lockfile, even for an action
+that has a `dependencies:` entry, and a job of a same-repo reusable
+workflow follows the listing of the called file, not its caller's
+([test/2026-12-18-lockfile-partial-onboarding](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-partial-onboarding)).
+Plumber reads the `workflows:` and `dependencies:` sections the same
+way: owner and repository compare case-insensitively (`gh actions-lock`
+writes them lowercased), the ref exactly. A lockfile Plumber cannot
+read (not YAML, an unknown `version`) locks no step and prints a
+warning. What GitHub does not check, such as an exact tag
+locked to an older commit of its history (labs 10, 11 and 20 of the
+[lockfile test bed](https://github.com/Exypte/lock-file-consumer)), is about
 the lockfile's own content and belongs to the consistency control
 planned in #542. Lockfiles are not
 available on GitHub Enterprise Server, and workflows using local-path

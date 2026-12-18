@@ -37,19 +37,21 @@ func scanRenovateConfig(rootDir string) string {
 	return ""
 }
 
-// scanWorkflowLockfile returns githubWorkflowLockfile when the checkout
-// holds .github/workflows/actions.lock as a regular file, the empty string
-// otherwise. A directory or a symlink does not count, the same rule the
-// workflow reader applies to the files beside it.
-func scanWorkflowLockfile(rootDir string) string {
+// scanWorkflowLockfile returns githubWorkflowLockfile and the file's text
+// when the checkout holds .github/workflows/actions.lock as a regular
+// file, the empty string otherwise. A directory or a symlink does not
+// count, the same rule the workflow reader applies to the files beside it.
+// A file that cannot be read keeps its path and returns the error.
+func scanWorkflowLockfile(rootDir string) (lockPath, text string, err error) {
 	p, ok := resolveWithinRoot(rootDir, githubWorkflowsSubdir, githubWorkflowLockfileName)
 	if !ok {
-		return ""
+		return "", "", nil
 	}
 	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
-		return ""
+		return "", "", nil
 	}
-	return githubWorkflowLockfile
+	data, err := utils.ReadFileLimit(p, maxWorkflowFileBytes)
+	return githubWorkflowLockfile, string(data), err
 }
 
 // scanSecurityPolicy returns the path of the first SECURITY.md-like

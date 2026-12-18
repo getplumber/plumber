@@ -20,10 +20,13 @@
 # (see _is_immutable_release_tag), for steps and reusable workflows.
 # When the branch commits a workflow dependency lockfile
 # (.github/workflows/actions.lock), the runner executes the commits it
-# records for the repository's own steps, so those are accepted (#542,
-# see _lockfile_covers). Reusable workflows are not in the lockfile
-# schema: a reusable-workflow call is always judged, and so are the
-# steps of a job appended from another repository's reusable workflow.
+# records for the steps of the workflows it lists, so those are accepted
+# (#542, #658: the collector marks them lockedByLockfile). A step of a
+# workflow it does not list runs at the live ref and is judged, its
+# message saying the lockfile does not list it. Reusable workflows are
+# not in the lockfile schema: a reusable-workflow call is always judged,
+# and so are the steps of a job appended from another repository's
+# reusable workflow.
 package action_unpinned
 
 import rego.v1
@@ -45,11 +48,11 @@ deny contains finding if {
 	not _is_own_repo(use.uses)
 	not _is_trusted_owner(use.uses)
 	not _is_immutable_release_tag(object.get(use, "metadata", {}))
-	not _lockfile_covers(job)
+	not use.lockedByLockfile
 	base := {
 		"code":     "ISSUE-701",
 		"severity": "high",
-		"message":  provenance.message(sprintf("job %q references action %q with a mutable ref \u2014 pin by commit SHA instead", [job.name, use.uses]), use),
+		"message":  provenance.message(sprintf("job %q references action %q with a mutable ref%s \u2014 pin by commit SHA instead", [job.name, use.uses, _unlisted_step_suffix(job)]), use),
 		"job":      job.name,
 		"uses":     use.uses,
 		"line":     object.get(use, "line", 0),
@@ -88,15 +91,15 @@ _is_immutable_release_tag(meta) if {
 	not object.get(meta, "refIsAmbiguous", false)
 }
 
-# _lockfile_covers: the steps of this job run at the commits the scanned
-# branch's workflow lockfile records (#542). Only the repository's own
-# jobs qualify, its same-repo reusable workflows included: a job appended
-# from another repository's reusable workflow (nested) is governed by that
-# repository's lockfile, which is not read yet, so its steps keep being
-# judged. The Go counter (control/github_stats.go lockfileCovers) mirrors
-# this predicate.
-_lockfile_covers(job) if {
-	input.pipeline.workflowLockfilePath
+# _unlisted_step_suffix names the gap on a step of the repository's own
+# jobs when the branch has a lockfile Plumber read and it does not lock
+# the step: the workflow is not onboarded, or not with this reference. A
+# job appended from another repository's reusable workflow follows that
+# repository's lockfile, which is not read, so it gets no suffix.
+default _unlisted_step_suffix(_) := ""
+
+_unlisted_step_suffix(job) := ", which the workflow lockfile does not list" if {
+	input.pipeline.workflowLockfile
 	not object.get(job, "nested", false)
 }
 
