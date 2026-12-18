@@ -36,13 +36,13 @@ func TestControls(t *testing.T) {
 			want: want{controls: []policy.Control{
 				{Name: "container", Checks: []policy.Check{
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
-				}},
+				}, Needs: []policy.Need{workflows}},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgithub.Github{},
-			want:    want{controls: []policy.Control{{Name: "container"}}},
+			want:    want{controls: []policy.Control{{Name: "container", Needs: []policy.Need{workflows}}}},
 		},
 	}
 	for _, tt := range tests {
@@ -51,6 +51,11 @@ func TestControls(t *testing.T) {
 			assert.Equal(t, tt.want.controls, controls(tt.section))
 		})
 	}
+}
+
+func TestWorkflows(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, policy.Need{Name: "workflows", Paths: []string{"/.github/workflows/*"}, Offline: true}, workflows)
 }
 
 func everyCheckOn() *configgithub.Github {

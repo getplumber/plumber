@@ -43,7 +43,7 @@ func lintBody(srv string) string {
 }
 
 func pipelineRoutes(srv string) map[string]route {
-	routes := projectRoutes("", "abc")
+	routes := projectRoutes()
 	maps.Copy(routes, map[string]route{
 		lintPath:                           {body: lintBody(srv)},
 		rootPath:                           {body: "include: ci/a.yml\n"},
@@ -66,7 +66,7 @@ func includeErr(err error) string {
 	return err.Error()
 }
 
-func TestClientPipeline(t *testing.T) {
+func TestReadPipeline(t *testing.T) {
 	t.Parallel()
 	type include struct {
 		typ, file, data, err string
@@ -111,7 +111,7 @@ func TestClientPipeline(t *testing.T) {
 						{typ: "project", err: "include project y.yml has no file to read"},
 					},
 					requests: []string{
-						projectPath, commitPath("main"), lintPath, rootPath,
+						projectPath, commitPath, lintPath, rootPath,
 						rawPath("g/p", "ci/a.yml", "abc"), rawPath("g/p", "ci/gone.yml", "abc"),
 						rawPath("o/lib", "t.yml", "def"), rawPath("o/lib", "n x.yml", "def"),
 						"/remote.yml", "/tpl/SAST.gitlab-ci.yml", "/missing.yml",
@@ -126,7 +126,7 @@ func TestClientPipeline(t *testing.T) {
 		{
 			name: "lint refused: no include read",
 			routes: func(string) map[string]route {
-				routes := projectRoutes("", "abc")
+				routes := projectRoutes()
 				routes[lintPath] = route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
 				routes[rootPath] = route{body: "build: {}\n"}
 				return routes
@@ -134,14 +134,14 @@ func TestClientPipeline(t *testing.T) {
 			want: func(string) want {
 				return want{
 					path: ".gitlab-ci.yml", root: "build: {}\n", lintError: "the lint API failed: ",
-					requests: []string{projectPath, commitPath("main"), lintPath, rootPath},
+					requests: []string{projectPath, commitPath, lintPath, rootPath},
 				}
 			},
 		},
 		{
 			name: "invalid pipeline",
 			routes: func(string) map[string]route {
-				routes := projectRoutes("", "abc")
+				routes := projectRoutes()
 				routes[lintPath] = route{body: `{"valid": false, "errors": ["jobs:a config should be a hash", "b"]}`}
 				routes[rootPath] = route{body: "a: 1\n"}
 				return routes
@@ -149,14 +149,14 @@ func TestClientPipeline(t *testing.T) {
 			want: func(string) want {
 				return want{
 					path: ".gitlab-ci.yml", root: "a: 1\n", lintError: "GitLab finds the pipeline invalid: jobs:a config should be a hash; b",
-					requests: []string{projectPath, commitPath("main"), lintPath, rootPath},
+					requests: []string{projectPath, commitPath, lintPath, rootPath},
 				}
 			},
 		},
 		{
 			name: "custom CI file",
 			routes: func(string) map[string]route {
-				routes := projectRoutes("", "abc")
+				routes := projectRoutes()
 				routes[projectPath] = route{body: `{"id": 1, "default_branch": "main", "ci_config_path": "/ci/main.yml"}`}
 				routes[lintPath] = route{body: `{"valid": true, "merged_yaml": "a: {}\n"}`}
 				routes[rawPath("g/p", "ci/main.yml", "abc")] = route{body: "a: {}\n"}
@@ -165,7 +165,7 @@ func TestClientPipeline(t *testing.T) {
 			want: func(string) want {
 				return want{
 					path: "ci/main.yml", root: "a: {}\n", merged: "a: {}\n",
-					requests: []string{projectPath, commitPath("main"), lintPath, rawPath("g/p", "ci/main.yml", "abc")},
+					requests: []string{projectPath, commitPath, lintPath, rawPath("g/p", "ci/main.yml", "abc")},
 				}
 			},
 		},
@@ -184,17 +184,13 @@ func TestClientPipeline(t *testing.T) {
 			srv, got := server(t, routes)
 			maps.Copy(routes, tt.routes(srv.URL))
 			want := tt.want(srv.URL)
-			c := testClient(srv, &bytes.Buffer{}, "")
-			p, err := c.Pipeline(t.Context())
+			p, err := readPipeline(t.Context(), testInput(t, srv, &bytes.Buffer{}))
 			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			if want.error != "" {
 				require.EqualError(t, err, want.error)
 				return
 			}
 			require.NoError(t, err)
-			again, err := c.Pipeline(t.Context())
-			require.NoError(t, err)
-			assert.Same(t, p, again, "the pipeline is read once")
 			assert.Equal(t, want.path, p.ConfigPath)
 			assert.Equal(t, want.merged, string(p.Merged))
 			if want.lintError == "" {

@@ -23,10 +23,6 @@ func New(settings *configgitlab.Gitlab) Analyzer {
 	return Analyzer{settings: settings}
 }
 
-type pipelineReader interface {
-	Pipeline(ctx context.Context) (*model.Pipeline, error)
-}
-
 func (Analyzer) Name() string {
 	return config.AnalyzerGitLab
 }
@@ -37,10 +33,6 @@ func (Analyzer) Provider() string {
 
 func (a Analyzer) Markers() []string {
 	return []string{"/" + a.file()}
-}
-
-func (Analyzer) Paths() []string {
-	return nil
 }
 
 func (Analyzer) Flags() []analyzer.Flag {
@@ -64,28 +56,54 @@ func (a Analyzer) file() string {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
-	doc, err := a.load(ctx, in)
+	var p *model.Pipeline
+	var vars map[string]model.Variable
+	reads := map[string]analyzer.Read{
+		variables.Name: func(ctx context.Context) (err error) {
+			vars, err = readVariables(ctx, in)
+			return err
+		},
+	}
+	if !in.Offline() {
+		reads[pipeline.Name] = func(ctx context.Context) (err error) {
+			p, err = readPipeline(ctx, in)
+			return err
+		}
+	}
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, reads)
+	if len(controls) == 0 {
+		return []finding.Finding{}, nil
+	}
+	doc, err := a.load(in, p, vars)
 	if err != nil {
 		return nil, err
 	}
 	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
 }
 
-func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error) {
-	if in.Offline() {
+func readPipeline(ctx context.Context, in analyzer.Input) (*model.Pipeline, error) {
+	r, err := newReader(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return r.readPipeline(ctx), nil
+}
+
+func readVariables(ctx context.Context, in analyzer.Input) (map[string]model.Variable, error) {
+	r, err := newReader(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return r.variables(ctx), nil
+}
+
+func (a Analyzer) load(in analyzer.Input, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
+	if p == nil {
 		doc, unread, err := Load(in.Files, a.file())
 		if unread > 0 {
 			in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
 		}
 		return doc, err
-	}
-	r, ok := in.Provider.(pipelineReader)
-	if !ok {
-		return nil, fmt.Errorf("%s gives no resolved pipeline", in.Provider.Name())
-	}
-	p, err := r.Pipeline(ctx)
-	if err != nil {
-		return nil, err
 	}
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
@@ -101,7 +119,7 @@ func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error
 			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", a.Name(), inc.Type, inc.Location, p.ConfigPath, inc.Err)
 		}
 	}
-	return Resolve(p)
+	return Resolve(p, vars)
 }
 
 func unreadIncludes(n int, file string) string {

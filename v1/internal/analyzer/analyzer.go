@@ -25,7 +25,6 @@ type Analyzer interface {
 	Name() string
 	Provider() string
 	Markers() []string
-	Paths() []string
 	Flags() []Flag
 	Controls() []policy.Control
 	Run(ctx context.Context, in Input, controls []policy.Control) ([]finding.Finding, error)
