@@ -13,7 +13,6 @@ type Pipeline struct {
 	Files      fs.FS
 	Merged     []byte
 	Includes   []Include
-	Variables  map[string]Variable
 	LintError  error
 }
 

@@ -130,7 +130,7 @@ func (r *localReader) paths(local string) []string {
 	return []string{local}
 }
 
-func Resolve(p *model.Pipeline) (*Document, error) {
+func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
 	main, err := fs.ReadFile(p.Files, p.ConfigPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
@@ -145,6 +145,6 @@ func Resolve(p *model.Pipeline) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	c.Expand(p.Variables)
+	c.Expand(vars)
 	return &Document{CI: c}, nil
 }

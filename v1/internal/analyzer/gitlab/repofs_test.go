@@ -35,14 +35,12 @@ func TestRepoFSOpen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			routes := projectRoutes("", "abc")
+			routes := projectRoutes()
 			routes[rawPath("g/p", "ci/a.yml", "abc")] = tt.route
-			srv, _ := server(t, routes)
-			c := testClient(srv, &bytes.Buffer{}, "")
-			s, err := c.session(t.Context())
-			require.NoError(t, err)
+			srv, got := server(t, routes)
+			r := testReader(t, srv, &bytes.Buffer{})
 			for range 2 {
-				f, err := (repoFS{ctx: t.Context(), s: s}).Open(tt.file)
+				f, err := (repoFS{ctx: t.Context(), r: r}).Open(tt.file)
 				if tt.want.error != "" {
 					require.ErrorContains(t, err, tt.want.error)
 					continue
@@ -53,7 +51,7 @@ func TestRepoFSOpen(t *testing.T) {
 				require.NoError(t, f.Close())
 				assert.Equal(t, tt.want.data, string(data))
 			}
-			assert.Equal(t, int64(2+tt.want.requests), c.requests.Load())
+			assert.Len(t, got.get(), 2+tt.want.requests)
 		})
 	}
 }

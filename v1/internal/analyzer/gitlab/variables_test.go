@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
@@ -21,7 +20,7 @@ const (
 	subVars     = "/api/v4/groups/g%2Fs/variables?page=1&per_page=100"
 )
 
-func TestSessionVariables(t *testing.T) {
+func TestReaderVariables(t *testing.T) {
 	t.Parallel()
 	forbidden := route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}
 	type want struct {
@@ -114,14 +113,12 @@ func TestSessionVariables(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			tt.routes[commitPath("main")] = route{body: `{"id": "abc"}`}
+			tt.routes[commitPath] = route{body: `{"id": "abc"}`}
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
-			c := testClient(srv, &logs, "")
-			s, err := c.session(t.Context())
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.variables, s.variables(t.Context()))
-			assert.ElementsMatch(t, append([]string{projectPath, commitPath("main")}, tt.want.requests...), got.get())
+			r := testReader(t, srv, &logs)
+			assert.Equal(t, tt.want.variables, r.variables(t.Context()))
+			assert.ElementsMatch(t, append([]string{projectPath, commitPath}, tt.want.requests...), got.get())
 			if tt.want.log != "" {
 				assert.Contains(t, logs.String(), tt.want.log)
 			}

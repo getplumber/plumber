@@ -22,6 +22,10 @@ import (
 func TestControls(t *testing.T) {
 	t.Parallel()
 	def := configgitlab.Default()
+	needs := []policy.Need{
+		{Name: "pipeline", Offline: true},
+		{Name: "variables", Optional: true},
+	}
 	type want struct {
 		controls []policy.Control
 	}
@@ -37,16 +41,16 @@ func TestControls(t *testing.T) {
 				{Name: "container", Checks: []policy.Check{
 					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
 					{Name: "authorized_sources", Config: def.Container.AuthorizedSources},
-				}},
+				}, Needs: needs},
 				{Name: "functions", Checks: []policy.Check{
 					{Name: "authorized_sources", Config: def.Functions.AuthorizedSources},
-				}},
+				}, Needs: needs[:1]},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Name: "container"}, {Name: "functions"}}},
+			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}, {Name: "functions", Needs: needs[:1]}}},
 		},
 	}
 	for _, tt := range tests {

@@ -148,8 +148,8 @@ the findings of all the analyzers are merged into one report and one score.
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
 provider, and a directory with none of them is an error that exits 2 and names each analyzer with its first file. It needs no token, sends no request and skips the
-preflight, so imports and settings aren't read: the settings controls don't run, and each analyzer logs what it
-didn't read. A target, `--ref`
+preflight, so imports and settings aren't read: a control that needs what only the provider gives doesn't run, and
+each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
 key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a

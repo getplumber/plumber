@@ -207,8 +207,9 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
 10. GitLab, on top of step 2:
     - the resolved pipeline: the lint API at the analyzed commit, the file of each job, CI/CD variables, offline
       `include:local` and `--ci-file` ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
-      separate static and resolve step. The client stays in `internal/provider/gitlab`, and `pkg/gitlab` waits for
-      the platform move at step 16.
+      separate static and resolve step. The connection stays in `internal/provider/gitlab`, the reads are needs of the
+      `gitlab` analyzer ([ADR 0021](adr/0021-controls-declare-their-needs.md)), and `pkg/gitlab` waits for the
+      platform move at step 16.
     - the policies, one control per PR.
     - settings: the controls of the `gitlab` analyzer that read the settings, and their policies.
 

@@ -17,66 +17,62 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
-const (
-	defaultCIFile = ".gitlab-ci.yml"
-	parallelReads = 8
-)
+const parallelReads = 8
 
-func (s *session) readPipeline(ctx context.Context) *model.Pipeline {
-	files := repoFS{ctx: ctx, s: s}
-	p := &model.Pipeline{Project: s.describe(), ConfigPath: ciConfigPath(s.project), Files: files}
+func (r *reader) readPipeline(ctx context.Context) *model.Pipeline {
+	files := repoFS{ctx: ctx, r: r}
+	p := &model.Pipeline{Project: r.describe(), ConfigPath: ciConfigPath(r.s.Project), Files: files}
 	var lint *gitlab.ProjectLintResult
 	var wg sync.WaitGroup
-	wg.Go(func() { lint, p.LintError = s.lint(ctx) })
+	wg.Go(func() { lint, p.LintError = r.lint(ctx) })
 	wg.Go(func() { _, _ = files.ReadFile(p.ConfigPath) }) //nolint:errcheck // a read ahead: Resolve reads the file again from the cache and reports its error
-	wg.Go(func() { p.Variables = s.variables(ctx) })
 	wg.Wait()
 	if lint == nil {
 		return p
 	}
 	p.Merged = []byte(lint.MergedYaml)
-	p.Includes = s.includes(ctx, lint.Includes)
+	p.Includes = r.includes(ctx, lint.Includes)
 	return p
 }
 
-func (s *session) describe() model.Project {
-	host := strings.ToLower(s.host)
+func (r *reader) describe() model.Project {
+	host := strings.ToLower(r.s.Host)
 	registry := "registry." + host
-	if prefix := strings.TrimSpace(s.project.ContainerRegistryImagePrefix); prefix != "" {
+	if prefix := strings.TrimSpace(r.s.Project.ContainerRegistryImagePrefix); prefix != "" {
 		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
 	}
-	return model.Project{Path: s.project.PathWithNamespace, Host: host, RegistryHost: registry}
+	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry}
 }
 
 func ciConfigPath(p *gitlab.Project) string {
-	return strings.TrimPrefix(cmp.Or(p.CIConfigPath, defaultCIFile), "/")
+	return strings.TrimPrefix(cmp.Or(p.CIConfigPath, ConfigPath), "/")
 }
 
-func (s *session) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
-	r, _, err := s.gl.Validate.ProjectLint(s.project.ID, &gitlab.ProjectLintOptions{ContentRef: new(s.sha)}, gitlab.WithContext(ctx))
+func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
+	res, _, err := r.s.API.Validate.ProjectLint(r.s.Project.ID, &gitlab.ProjectLintOptions{ContentRef: new(r.s.SHA)}, gitlab.WithContext(ctx))
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("the lint API failed: %w", err)
-	case !r.Valid:
-		return nil, fmt.Errorf("GitLab finds the pipeline invalid: %s", strings.Join(r.Errors, "; "))
+	case !res.Valid:
+		return nil, fmt.Errorf("GitLab finds the pipeline invalid: %s", strings.Join(res.Errors, "; "))
 	}
-	return r, nil
+	return res, nil
 }
 
-func (s *session) includes(ctx context.Context, list []gitlab.Include) []model.Include {
+func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.Include {
 	out := make([]model.Include, len(list))
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
 		out[i] = model.Include{Type: inc.Type, Location: inc.Location}
-		src, file, err := s.source(inc)
+		src, file, err := r.source(inc)
 		if err != nil {
 			out[i].Err = err
 			continue
 		}
 		out[i].File = file
 		g.Go(func() error {
-			out[i].Data, out[i].Err = s.fetch(ctx, src)
+			out[i].Data, out[i].Err = r.fetch(ctx, src)
 			return nil
 		})
 	}
@@ -84,14 +80,14 @@ func (s *session) includes(ctx context.Context, list []gitlab.Include) []model.I
 	return out
 }
 
-func (s *session) source(inc gitlab.Include) (src source, file string, err error) {
+func (r *reader) source(inc gitlab.Include) (src source, file string, err error) {
 	if inc.Blob != "" {
-		project, sha, file, err := splitBlob(s.url, inc.Blob)
+		project, sha, file, err := splitBlob(r.s.URL, inc.Blob)
 		if err != nil {
 			return source{}, "", err
 		}
 		src := source{project: project, ref: sha, path: file}
-		if project == s.path && sha == s.sha {
+		if project == r.s.Path && sha == r.s.SHA {
 			return src, file, nil
 		}
 		return src, inc.Blob, nil
@@ -101,7 +97,7 @@ func (s *session) source(inc gitlab.Include) (src source, file string, err error
 		u := cmp.Or(inc.Raw, inc.Location)
 		return source{url: u}, u, nil
 	case "component":
-		src, err := componentSource(s.host, inc.Location)
+		src, err := componentSource(r.s.Host, inc.Location)
 		return src, inc.Location, err
 	}
 	return source{}, "", fmt.Errorf("include %s %s has no file to read", inc.Type, inc.Location)
@@ -139,12 +135,12 @@ func componentSource(host, location string) (source, error) {
 	return source{project: project, ref: version, path: "templates/" + name, component: true}, nil
 }
 
-func (s *session) get(ctx context.Context, u string) ([]byte, error) {
+func (r *reader) get(ctx context.Context, u string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, http.NoBody)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", u, err)
 	}
-	resp, err := s.http.Do(req)
+	resp, err := r.s.HTTP.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", u, err)
 	}
