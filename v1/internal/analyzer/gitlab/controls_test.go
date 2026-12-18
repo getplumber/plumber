@@ -52,6 +52,7 @@ func TestControls(t *testing.T) {
 					{Name: "overridden_variables", Config: def.Pipeline.OverriddenVariables},
 					{Name: "docker_in_docker", Config: def.Pipeline.DockerInDocker},
 					{Name: "unverified_scripts", Config: def.Pipeline.UnverifiedScripts},
+					{Name: "weakened_security_jobs", Config: def.Pipeline.WeakenedSecurityJobs},
 				}, Needs: needs},
 			}},
 		},

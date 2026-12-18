@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls pipeline --config hardcoded-jobs.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-401",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 3,
+        "message": "Job `build` is defined in the project CI configuration, not in an included template or component.",
+        "severity": "medium"
+      }
+    ]
+  }

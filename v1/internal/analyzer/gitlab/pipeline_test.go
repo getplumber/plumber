@@ -10,6 +10,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	gitlab "gitlab.com/gitlab-org/api/client-go"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 const (
@@ -237,6 +240,54 @@ func TestSplitBlob(t *testing.T) {
 			project, sha, file, err := splitBlob("https://h", tt.blob)
 			assert.Equal(t, tt.want.error, err != nil, "error: %v", err)
 			assert.Equal(t, tt.want, want{project: project, sha: sha, file: file, error: err != nil})
+		})
+	}
+}
+
+func TestIncludeOrigins(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		origins []model.Origin
+	}
+	blob := func(project, sha string) string { return "https://h/" + project + "/-/blob/" + sha + "/f.yml" }
+	tests := []struct {
+		name string
+		list []gitlab.Include
+		want want
+	}{
+		{
+			name: "an include of the project is its own origin, a file type is a project include",
+			list: []gitlab.Include{
+				{Type: "template", Location: "Jobs/SAST.gitlab-ci.yml", ContextProject: "G/P"},
+				{Type: "file", Location: "/ci.yml", Blob: blob("o/t", "s1"), ContextProject: "g/p"},
+			},
+			want: want{origins: []model.Origin{{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml"}, {Kind: "project", Location: "/ci.yml"}}},
+		},
+		{
+			name: "a nested include takes the origin of the include that pulls it in, at any depth",
+			list: []gitlab.Include{
+				{Type: "component", Location: "h/o/c/scan@1", Blob: blob("o/c", "s1"), ContextProject: "g/p"},
+				{Type: "local", Location: "/inner.yml", Blob: blob("o/c", "s1"), ContextProject: "o/c", ContextSHA: "s1"},
+				{Type: "file", Location: "/deep.yml", Blob: blob("o/d", "s2"), ContextProject: "o/c", ContextSHA: "s1"},
+				{Type: "local", Location: "/deeper.yml", Blob: blob("o/d", "s2"), ContextProject: "o/d", ContextSHA: "s2"},
+			},
+			want: want{origins: []model.Origin{
+				{Kind: "component", Location: "h/o/c/scan@1"},
+				{Kind: "component", Location: "h/o/c/scan@1"},
+				{Kind: "component", Location: "h/o/c/scan@1"},
+				{Kind: "component", Location: "h/o/c/scan@1"},
+			}},
+		},
+		{
+			name: "a nested include with no include to pull it in is its own origin",
+			list: []gitlab.Include{{Type: "remote", Location: "https://x/a.yml", ContextProject: "o/gone", ContextSHA: "s"}},
+			want: want{origins: []model.Origin{{Kind: "remote", Location: "https://x/a.yml"}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.origins, includeOrigins(tt.list, "g/p", "https://h"))
 		})
 	}
 }

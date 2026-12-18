@@ -141,7 +141,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*Document, erro
 	for _, inc := range p.Includes {
 		if inc.Err == nil {
 			src := model.Decode(inc.File, inc.Data)
-			src.Own = inc.Own
+			src.Own, src.Origin = inc.Own, inc.Origin
 			includes = append(includes, src)
 		}
 	}

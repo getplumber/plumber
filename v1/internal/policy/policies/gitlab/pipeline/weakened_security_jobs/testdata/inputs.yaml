@@ -1,0 +1,42 @@
+jobs:
+  config:
+    security_job_patterns: ["*-sast", secret_detection]
+    allow_failure_must_be_false: {enabled: true}
+    when_must_not_be_manual: {enabled: true}
+    rules_must_not_be_redefined: {enabled: true}
+  ci:
+    path: .gitlab-ci.yml
+    jobs:
+      - name: build
+        file: .gitlab-ci.yml
+        line: 1
+        origin: hardcoded
+        when: {value: manual, file: .gitlab-ci.yml, line: 2}
+      - name: semgrep-sast
+        file: .gitlab-ci.yml
+        line: 3
+        origin: hardcoded
+        allow_failure: {value: "true", file: .gitlab-ci.yml, line: 4}
+        when: {value: manual, file: .gitlab-ci.yml, line: 5}
+        rules:
+          - {value: on_success, file: .gitlab-ci.yml, line: 7}
+          - {value: never, file: .gitlab-ci.yml, line: 8}
+          - {value: manual, file: .gitlab-ci.yml, line: 9}
+      - name: secret_detection
+        file: https://h/o/t/-/blob/s/sd.yml
+        line: 1
+        origin: template
+        overrides: [rules, when]
+        rules: [{value: never, file: .gitlab-ci.yml, line: 12}]
+      - name: kics-iac-sast
+        file: https://h/o/t/-/blob/s/sast.yml
+        line: 1
+        origin: template
+        allow_failure: {value: "false", file: .gitlab-ci.yml, line: 14}
+        rules: [{value: never, file: https://h/o/t/-/blob/s/sast.yml, line: 3}]
+      - name: bandit-sast
+        file: https://h/o/t/-/blob/s/sast.yml
+        line: 5
+        origin: template
+        overrides: [variables]
+        rules: [{value: manual, file: https://h/o/t/-/blob/s/sast.yml, line: 6}]

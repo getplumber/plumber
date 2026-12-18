@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-410",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "semgrep-sast",
+        "line": 5,
+        "message": "Security job `semgrep-sast` is weakened by `when: manual`, which stops the scan from running automatically.",
+        "severity": "critical"
+      }
+    ]
+  }

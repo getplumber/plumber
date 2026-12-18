@@ -594,7 +594,7 @@ Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with 
 
 #### `gitlab.pipeline.weakened_security_jobs`
 
-Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped.
+Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped. On GitLab, a rule with `when: never` or `when: manual` counts when the project wrote the job, or redefined the `rules:` of an included one; the rules of an included job left as they are don't.
 
 | Key | Type | Description |
 |---|---|---|
@@ -619,7 +619,7 @@ Verifies that the jobs in scope, by default the ones that read secrets, ask for 
 
 #### `gitlab.pipeline.hardcoded_jobs`
 
-Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include.
+Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include. On GitLab, a job in a file the project includes from itself, at the same commit, is defined in the CI configuration. A job that redefines or extends a job of an included template, component or file comes from that include. Hidden jobs (`.name`) are left out.
 
 | Key | Type | Description |
 |---|---|---|

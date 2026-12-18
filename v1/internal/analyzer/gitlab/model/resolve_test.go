@@ -25,15 +25,22 @@ func TestResolve(t *testing.T) {
 		want     want
 	}{
 		{
-			name:     "values from the resolved pipeline, lines from the files",
-			main:     "include: c.yml\nown:\n  image: own:1\n",
-			includes: []Source{Decode("https://h/o/c/-/blob/s/c.yml", []byte("spec:\n  inputs:\n    tag:\n---\nscan:\n  image: s:$[[ inputs.tag ]]\n"))},
-			merged:   "image: top:1\nscan:\n  image: s:2\nown:\n  image: own:1\ngone:\n  image: g:1\nbare: {}\n",
+			name: "values from the resolved pipeline, lines from the files",
+			main: "include: c.yml\nown:\n  image: own:1\n",
+			includes: []Source{func() Source {
+				src := Decode("https://h/o/c/-/blob/s/c.yml", []byte("spec:\n  inputs:\n    tag:\n---\nscan:\n  image: s:$[[ inputs.tag ]]\n"))
+				src.Origin = Origin{Kind: "component", Location: "h/o/c/scan@1"}
+				return src
+			}()},
+			merged: "image: top:1\nscan:\n  image: s:2\nown:\n  image: own:1\ngone:\n  image: g:1\nbare: {}\n",
 			want: want{
 				dflt: &Image{Ref: "top:1"},
 				jobs: []Job{
-					{Name: "scan", File: "https://h/o/c/-/blob/s/c.yml", Line: 5, Image: &Image{Ref: "s:2", File: "https://h/o/c/-/blob/s/c.yml", Line: 6}, InheritDefaultImage: true},
-					{Name: "own", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+					{
+						Name: "scan", File: "https://h/o/c/-/blob/s/c.yml", Line: 5, Image: &Image{Ref: "s:2", File: "https://h/o/c/-/blob/s/c.yml", Line: 6},
+						InheritDefaultImage: true, Origin: "component", Include: "h/o/c/scan@1",
+					},
+					{Name: "own", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: Hardcoded},
 					{Name: "gone", Image: &Image{Ref: "g:1"}, InheritDefaultImage: true},
 					{Name: "bare", InheritDefaultImage: true},
 				},
@@ -46,8 +53,8 @@ func TestResolve(t *testing.T) {
 			merged:   "scan:\n  run:\n    - func: r/g/s:1\nown:\n  run:\n    - func: r/g/a:1\nmoved:\n  run:\n    - func: r/g/new:1\n    - func: r/g/more:1\n",
 			want: want{jobs: []Job{
 				{Name: "scan", File: "c.yml", Line: 1, InheritDefaultImage: true, Functions: []Function{{Ref: "r/g/s:1", Kind: "remote", File: "c.yml", Line: 3}}},
-				{Name: "own", File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Functions: []Function{{Ref: "r/g/a:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 4}}},
-				{Name: "moved", File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Functions: []Function{
+				{Name: "own", File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Origin: Hardcoded, Functions: []Function{{Ref: "r/g/a:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 4}}},
+				{Name: "moved", File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Origin: Hardcoded, Functions: []Function{
 					{Ref: "r/g/new:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 5},
 					{Ref: "r/g/more:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 5},
 				}},
@@ -70,7 +77,7 @@ func TestResolve(t *testing.T) {
 					"GONE": {Value: "x"},
 				},
 				jobs: []Job{{
-					Name: "own", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true,
+					Name: "own", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true, Origin: Hardcoded,
 					Variables: map[string]Variable{
 						"A": {Value: "a", File: ".gitlab-ci.yml", Line: 6},
 						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4},
@@ -79,6 +86,20 @@ func TestResolve(t *testing.T) {
 					Services: []Image{{Ref: "s:1", File: ".gitlab-ci.yml", Line: 8}, {Ref: "new:1", File: ".gitlab-ci.yml", Line: 4}},
 				}},
 			},
+		},
+		{
+			name:   "allow_failure, when and rules lines from the files",
+			main:   "own:\n  allow_failure: true\n  when: manual\n  rules:\n    - when: never\n",
+			merged: "own:\n  allow_failure: true\n  when: on_success\n  rules:\n    - when: never\n    - when: manual\n",
+			want: want{jobs: []Job{{
+				Name: "own", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded,
+				AllowFailure: &Keyword{Value: "true", File: ".gitlab-ci.yml", Line: 2},
+				When:         &Keyword{Value: "on_success", File: ".gitlab-ci.yml", Line: 1},
+				Rules: []Keyword{
+					{Value: "never", File: ".gitlab-ci.yml", Line: 5},
+					{Value: "manual", File: ".gitlab-ci.yml", Line: 1},
+				},
+			}}},
 		},
 		{
 			name:   "default image line from the file",

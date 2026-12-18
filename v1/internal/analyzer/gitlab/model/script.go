@@ -12,7 +12,12 @@ type Script struct {
 	Line int    `json:"line"`
 }
 
-var scriptKeywords = []string{"before_script", "script", "after_script"}
+const (
+	beforeScript = "before_script"
+	afterScript  = "after_script"
+)
+
+var scriptKeywords = []string{beforeScript, "script", afterScript}
 
 func (c *Config) scripts(chain []ref, inherit *yaml.Node) []Script {
 	var out []Script

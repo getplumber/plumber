@@ -26,6 +26,7 @@ type Include struct {
 	Location string
 	File     string
 	Own      bool
+	Origin   Origin
 	Data     []byte
 	Err      error
 }
@@ -48,6 +49,16 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		locateVariables(j.Variables, l.Variables, j.File, j.Line)
 		locateScripts(j, l.Scripts)
 		locateServices(j, l.Services)
+		j.Origin, j.Include, j.Overrides = l.Origin, l.Include, l.Overrides
+		locateKeyword(j.AllowFailure, l.AllowFailure, j)
+		locateKeyword(j.When, l.When, j)
+		for i := range j.Rules {
+			var at *Keyword
+			if i < len(l.Rules) {
+				at = &l.Rules[i]
+			}
+			locateKeyword(&j.Rules[i], at, j)
+		}
 	}
 	locate(c.Default, located.Default)
 	locateVariables(c.Variables, located.Variables, "", 0)
@@ -75,6 +86,16 @@ func locate(img, at *Image) {
 	img.File, img.Line = "", 0
 	if at != nil {
 		img.File, img.Line = at.File, at.Line
+	}
+}
+
+func locateKeyword(k, at *Keyword, j *Job) {
+	if k == nil {
+		return
+	}
+	k.File, k.Line = j.File, j.Line
+	if at != nil && at.Value == k.Value {
+		k.File, k.Line = at.File, at.Line
 	}
 }
 

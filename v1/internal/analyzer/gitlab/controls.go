@@ -27,6 +27,8 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 			policy.Check{Name: "overridden_variables", Config: p.OverriddenVariables},
 			policy.Check{Name: "docker_in_docker", Config: p.DockerInDocker},
 			policy.Check{Name: "unverified_scripts", Config: p.UnverifiedScripts},
+			policy.Check{Name: "hardcoded_jobs", Config: p.HardcodedJobs},
+			policy.Check{Name: "weakened_security_jobs", Config: p.WeakenedSecurityJobs},
 		).Reads(pipeline, policy.Optional(variables)),
 	}
 }

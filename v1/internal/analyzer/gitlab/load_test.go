@@ -65,8 +65,8 @@ func TestLoad(t *testing.T) {
 			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [a.yml, b.yml]\nbuild:\n  image: node:22\n")}, "a.yml": {Data: []byte("lint: {}\n")}},
 			want: want{
 				jobs: []model.Job{
-					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true},
-					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true},
+					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded},
 				},
 				unread: 1,
 			},
@@ -110,14 +110,17 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
 				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
 				Includes: []model.Include{
-					{File: "https://h/o/l/-/blob/s/x.yml", Data: []byte("x:\n  image: x:1\n")},
+					{File: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
 					{File: "gone.yml", Err: fs.ErrNotExist},
 				},
 			},
 			vars: map[string]model.Variable{"R": {Value: "r"}},
 			want: want{jobs: []model.Job{
-				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true},
-				{Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2}, InheritDefaultImage: true},
+				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded},
+				{
+					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
+					InheritDefaultImage: true, Origin: "project", Include: "/x.yml",
+				},
 			}},
 		},
 		{
