@@ -38,8 +38,9 @@ func cleanPath(location string) string {
 	if before, _, ok := strings.CutLast(location, "@"); ok {
 		location = before
 	}
-	location = strings.TrimPrefix(location, "$CI_SERVER_FQDN/")
-	location = strings.TrimPrefix(location, "$CI_SERVER_HOST/")
+	for _, server := range []string{"$CI_SERVER_FQDN/", "${CI_SERVER_FQDN}/", "$CI_SERVER_HOST/", "${CI_SERVER_HOST}/"} {
+		location = strings.TrimPrefix(location, server)
+	}
 	if host, rest, ok := strings.Cut(location, "/"); ok && strings.Contains(host, ".") {
 		return rest
 	}

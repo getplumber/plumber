@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -142,17 +143,30 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*Document, erro
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
 	}
+	root := model.Decode(p.ConfigPath, main)
+	inputs := root.Inputs()
 	var includes []model.Source
+	components := map[int]string{}
 	included := []model.Included{}
 	for _, inc := range p.Includes {
 		included = append(included, model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref))
-		if inc.Err == nil {
-			src := model.Decode(inc.File, inc.Data)
-			src.Own, src.Origin = inc.Own, inc.Origin
-			includes = append(includes, src)
+		if inc.Err != nil {
+			continue
 		}
+		src := model.Decode(inc.File, inc.Data)
+		src.Own, src.Origin = inc.Own, inc.Origin
+		if src.Own {
+			maps.Copy(inputs, src.Inputs())
+		}
+		if inc.Type == "component" {
+			components[len(includes)] = included[len(included)-1].Path
+		}
+		includes = append(includes, src)
 	}
-	c, err := model.Resolve(model.Decode(p.ConfigPath, main), includes, p.Merged)
+	for i, path := range components {
+		includes[i].Interpolate(inputs[path])
+	}
+	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {
 		return nil, err
 	}

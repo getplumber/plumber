@@ -273,6 +273,7 @@ func TestRoot(t *testing.T) {
 	type want struct {
 		doc   string
 		ok    bool
+		spec  bool
 		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -282,20 +283,22 @@ func TestRoot(t *testing.T) {
 	}{
 		{name: "empty file", want: want{error: assert.NoError}},
 		{name: "one document", yaml: "doc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
-		{name: "spec header, then the configuration", yaml: "spec: {}\ndoc: one\n---\ndoc: two\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "spec header, then the configuration", yaml: "spec: {}\ndoc: one\n---\ndoc: two\n", want: want{doc: "two", ok: true, spec: true, error: assert.NoError}},
 		{name: "two documents, no spec in the first", yaml: "doc: one\n---\ndoc: two\n", want: want{doc: "one", ok: true, error: assert.NoError}},
 		{name: "spec alone is the configuration", yaml: "spec: {}\ndoc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
-		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, error: assert.NoError}},
+		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, spec: true, error: assert.NoError}},
 		{name: "invalid YAML", yaml: "doc: [\n", want: want{error: assert.Error}},
 		{name: "invalid second document", yaml: "doc: one\n---\ndoc: [\n", want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok, err := root([]byte(tt.yaml))
+			got, spec, err := root([]byte(tt.yaml))
+			ok := got != nil
 			if !tt.want.error(t, err) || !assert.Equal(t, tt.want.ok, ok) || !ok {
 				return
 			}
+			assert.Equal(t, tt.want.spec, spec != nil)
 			doc := yamldoc.Value(got, "doc")
 			require.NotNil(t, doc, "root() returned no document with the key doc")
 			assert.Equal(t, tt.want.doc, doc.Value)
@@ -715,6 +718,22 @@ func TestBuild(t *testing.T) {
 		includes []Source
 		want     want
 	}{
+		{
+			name: "a project file overrides the component it includes, listed after it",
+			main: "build: {}\n",
+			includes: []Source{
+				own(Decode("ci/a.yml", []byte("include:\n  component: c@1\nscan:\n  rules: [{when: never}]\n"))),
+				from("component", "c@1", Decode("c@1", []byte("scan:\n  script: [s]\n"))),
+			},
+			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
+				{
+					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"},
+					Scripts: []Script{{Text: "s", File: "c@1", Line: 2}},
+					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}},
+				},
+				{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded},
+			}},
+		},
 		{
 			name:     "each job in the file that defines it, and the project's own files",
 			main:     "include: ci/a.yml\nbuild:\n  image: b:1\n",

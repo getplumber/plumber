@@ -56,12 +56,13 @@ type Source struct {
 	Origin Origin
 
 	root *yaml.Node
+	spec *yaml.Node
 	err  error
 }
 
 func Decode(file string, data []byte) Source {
-	root, _, err := root(data)
-	return Source{File: file, root: root, err: err}
+	root, spec, err := root(data)
+	return Source{File: file, root: root, spec: spec, err: err}
 }
 
 type Problem struct {
@@ -118,7 +119,9 @@ func merge(main Source, includes []Source) (*Config, error) {
 		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
 		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
 	}
-	for _, src := range slices.Concat(includes, []Source{main}) {
+	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
+	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
+	for _, src := range slices.Concat(external, own, []Source{main}) {
 		if src.Own && !slices.Contains(c.ProjectFiles, src.File) {
 			c.ProjectFiles = append(c.ProjectFiles, src.File)
 		}
@@ -186,7 +189,7 @@ func (c *Config) deepMerge(base, over *yaml.Node, file string) *yaml.Node {
 	return out
 }
 
-func root(data []byte) (node *yaml.Node, ok bool, err error) {
+func root(data []byte) (node, spec *yaml.Node, err error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var docs []*yaml.Node
 	for len(docs) < 2 {
@@ -196,17 +199,17 @@ func root(data []byte) (node *yaml.Node, ok bool, err error) {
 			break
 		}
 		if err != nil {
-			return nil, false, err
+			return nil, nil, err
 		}
 		docs = append(docs, yamldoc.Resolve(doc.Content[0]))
 	}
 	switch {
 	case len(docs) == 0:
-		return nil, false, nil
+		return nil, nil, nil
 	case len(docs) == 2 && yamldoc.Value(docs[0], "spec") != nil:
-		return docs[1], true, nil
+		return docs[1], yamldoc.Value(docs[0], "spec"), nil
 	default:
-		return docs[0], true, nil
+		return docs[0], nil, nil
 	}
 }
 

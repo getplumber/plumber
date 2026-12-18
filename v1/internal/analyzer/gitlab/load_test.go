@@ -128,6 +128,23 @@ func TestResolve(t *testing.T) {
 			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
 		{
+			name: "a component's job named by an input the project gives",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  component: $CI_SERVER_FQDN/g/c/scan@1\n  inputs: {job_name: sast}\nsast:\n  stage: s\n")}},
+				Merged:     []byte("sast:\n  stage: s\n  script: [x]\n"),
+				Includes: []model.Include{{
+					Type: "component", Location: "gitlab.com/g/c/scan@1", File: "gitlab.com/g/c/scan@1",
+					Origin: model.Origin{Kind: "component", Location: "gitlab.com/g/c/scan@1"},
+					Data:   []byte("spec:\n  inputs:\n    job_name: {default: scan}\n---\n\"$[[ inputs.job_name ]]\":\n  script: [x]\n"),
+				}},
+			},
+			want: want{jobs: []model.Job{{
+				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"},
+				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}},
+			}}, includes: []model.Included{model.NewIncluded("component", "gitlab.com/g/c/scan@1", "")}},
+		},
+		{
 			name:     "main file missing",
 			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
 			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}, includes: []model.Included{}},
