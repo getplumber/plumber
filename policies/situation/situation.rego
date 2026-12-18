@@ -1455,8 +1455,13 @@ persisted_credentials(job) := "proven" if {
 	some action in object.get(job, "uses", [])
 	startswith(lower(action.uses), "actions/checkout@")
 	not object.get(object.get(action, "with", {}), "persist-credentials", true) in {false, "false"}
+	not checkout_v1(action.uses)
 	count(object.get(job, "scripts", [])) > 0
 } else := "absent"
+
+# checkout_v1: a v1 checkout persists no credential, the twin of
+# _checkout_v1 in artipacked.rego (#699).
+checkout_v1(uses) if regex.match(`@v1(\.[0-9]+){0,2}$`, uses)
 
 # environment.protected: unknown on GitHub always (the IR has no
 # environment-protection data for that provider). On GitLab, true when

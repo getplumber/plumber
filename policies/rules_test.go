@@ -578,7 +578,7 @@ func TestIssue208_InsecureCommands(t *testing.T) {
 // severity depends on whether `.git` is packed into an artifact (B):
 //   - A ∧ B  → ISSUE-310 (high): the demonstrable ArtiPACKED leak.
 //   - A ∧ ¬B → ISSUE-307 (low): latent hygiene.
-//   - ¬A     → nothing (credentials disabled).
+//   - ¬A     → nothing (credentials disabled, or a v1 checkout, #699).
 //
 // expectedCodes lists the ISSUE codes each fixture must produce.
 func TestIssue307_Artipacked(t *testing.T) {
@@ -609,6 +609,14 @@ func TestIssue307_Artipacked(t *testing.T) {
 		{
 			fixture:       "clean_credentials_disabled_quoted.yml",
 			expectedCodes: nil,
+		},
+		{
+			fixture:       "clean_checkout_v1.yml",
+			expectedCodes: nil,
+		},
+		{
+			fixture:       "low_checkout_v1_sha.yml",
+			expectedCodes: []string{"ISSUE-307"},
 		},
 	}
 

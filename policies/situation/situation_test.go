@@ -1526,6 +1526,26 @@ func TestSameNamedJobsPrivilegeIsMerged(t *testing.T) {
 	}
 }
 
+// TestPersistedCredentialsCheckoutV1: a v1 checkout persists no
+// credential, a commit SHA is not resolved to its version (#699).
+func TestPersistedCredentialsCheckoutV1(t *testing.T) {
+	cases := map[string]string{
+		"actions/checkout@v1":     "absent",
+		"actions/checkout@v1.2.0": "absent",
+		"actions/checkout@v10":    "proven",
+		"actions/checkout@50fbc622fc4ef5163becd7fab6573eac35f8462e": "proven",
+	}
+	for uses, want := range cases {
+		p := &ir.NormalizedPipeline{
+			Provider: ir.ProviderGitHub,
+			Jobs:     []ir.Job{{Name: "build", Scripts: []string{"make"}, Uses: []ir.Action{{Uses: uses}}}},
+		}
+		if got := evaluate(t, p, nil).Jobs["build"].Privilege.PersistedCredentials; got != want {
+			t.Errorf("%s: got %q, want %s", uses, got, want)
+		}
+	}
+}
+
 // TestYAMLStringBooleansAndExpressions pins that a quoted "false" reads like
 // false (persist-credentials: "false" persists nothing), and that a
 // docker/build-push-action push: decided by an expression is unknown,

@@ -1,0 +1,11 @@
+# A commit SHA of the v1 line is not resolved to its version (#699).
+# Expected: 1 low finding on clone.
+name: Checkout pinned by SHA
+on: push
+
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@50fbc622fc4ef5163becd7fab6573eac35f8462e # v1.2.0
+      - run: echo "built"

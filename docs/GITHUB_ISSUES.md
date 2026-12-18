@@ -1873,7 +1873,13 @@ stays exploitable instead of meeting a revoked token.
 **Severity:** `low` • **Control:** `checkoutMustNotPersistCredentials`
 
 `actions/checkout` writes the GITHUB_TOKEN into the cloned repo's
-`.git/config` by default. On its own that is latent hygiene: the token
+`.git/config` by default, from v2 on. Version 1 has no
+`persist-credentials` input and writes nothing there
+([test/2026-12-18-checkout-v1-credentials](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-checkout-v1-credentials)),
+so a checkout at
+`@v1`, `@v1.x` or `@v1.x.y` is never reported, here or in ISSUE-310. A
+commit SHA is not resolved to its version and is judged like v2. On its
+own a persisted token is latent hygiene: the token
 is discarded when the job ends. It becomes a demonstrable leak only
 when a later step packs `.git` into an uploaded artifact (escalated to
 [ISSUE-310](#issue-310--artipacked-exfiltrated)) or when fork-controlled
