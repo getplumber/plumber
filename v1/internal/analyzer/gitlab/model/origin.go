@@ -13,6 +13,7 @@ const Hardcoded = "hardcoded"
 type Origin struct {
 	Kind     string
 	Location string
+	Project  string
 }
 
 var overridingKeys = []string{

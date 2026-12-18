@@ -28,6 +28,7 @@ type Config struct {
 	files   map[*yaml.Node]string
 	defs    map[string][]string
 	origins map[string]Origin
+	located *Config
 }
 
 type Job struct {
@@ -267,10 +268,7 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Image, j.Unresolved = c.chainImage(chain, complete)
 	j.Functions = c.functions(chain)
 	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
-	var inherit *yaml.Node
-	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
-		inherit = yamldoc.Value(chain[i].node, "inherit")
-	}
+	inherit := inheritOf(chain)
 	j.InheritDefaultImage = inheritsDefault(inherit, "image")
 	j.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
@@ -280,6 +278,13 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))
 	return j
+}
+
+func inheritOf(chain []ref) *yaml.Node {
+	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
+		return yamldoc.Value(chain[i].node, "inherit")
+	}
+	return nil
 }
 
 func (c *Config) first(chain []ref, key string) ref {

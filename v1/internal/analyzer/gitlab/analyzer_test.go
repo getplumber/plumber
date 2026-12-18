@@ -31,12 +31,12 @@ func (forge) Close() error                                   { return nil }
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
 	s.CIFile = file
-	return New(s)
+	return New(s, nil)
 }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
-	a := New(configgitlab.Default())
+	a := New(configgitlab.Default(), nil)
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
 	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
@@ -359,7 +359,7 @@ func TestAnalyzerRun(t *testing.T) {
 			case tt.provider != nil:
 				in.Provider = tt.provider
 			}
-			findings, err := New(configgitlab.Default()).Run(t.Context(), in, tt.controls)
+			findings, err := New(configgitlab.Default(), nil).Run(t.Context(), in, tt.controls)
 			assert.ElementsMatch(t, tt.want.requests, got.get())
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)

@@ -33,6 +33,7 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 			policy.Check{Name: "weakened_security_jobs", Config: p.WeakenedSecurityJobs},
 			policy.Check{Name: "required_templates", Config: required(p.RequiredTemplates.Toggle, p.RequiredTemplates.Required, p.RequiredTemplates.RequiredGroups)},
 			policy.Check{Name: "required_components", Config: required(p.RequiredComponents.Toggle, p.RequiredComponents.Required, p.RequiredComponents.RequiredGroups)},
+			policy.Check{Name: authorizedRunners, Config: p.AuthorizedRunners},
 		).Reads(pipeline, policy.Optional(variables)),
 	}
 }

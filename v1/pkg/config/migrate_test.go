@@ -20,9 +20,10 @@ func TestMigrate(t *testing.T) {
 		errText  string
 	}
 	tests := []struct {
-		name  string
-		input string
-		want  want
+		name    string
+		input   string
+		want    want
+		invalid string
 	}{
 		{name: "already v1", input: "version: \"3.0\"\ngithub: {}\n", want: want{current: true}},
 		{
@@ -316,7 +317,7 @@ gitlab:
 			input: "capabilities:\n  - name: a\n  - nme: b\n",
 			want:  want{unknown: []string{"capabilities[1].nme"}},
 		},
-		{name: "list item not a mapping", input: "capabilities: [build]\n", want: want{yaml: "version: \"3.0\"\ncapabilities:\n  - build\n"}},
+		{name: "list item not a mapping", input: "capabilities: [build]\n", want: want{yaml: "version: \"3.0\"\ncapabilities:\n  - build\n"}, invalid: "capabilities: the value has the wrong shape"},
 		{name: "empty", input: "", want: want{yaml: "version: \"3.0\"\n"}},
 		{name: "comments", input: "# head\nversion: \"2.0\" # line\n", want: want{yaml: "version: \"3.0\"\n", comments: true}},
 		{
@@ -353,9 +354,15 @@ capabilities:
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, want{yaml: string(got.Data), current: got.Current, comments: got.Comments})
-			if !got.Current {
-				assert.NoError(t, Check(parseYAML(t, string(got.Data)), func(string) bool { return false }))
+			if got.Current {
+				return
 			}
+			err = Check(parseYAML(t, string(got.Data)), func(string) bool { return false })
+			if tt.invalid != "" {
+				assert.EqualError(t, err, tt.invalid)
+				return
+			}
+			assert.NoError(t, err)
 		})
 	}
 }

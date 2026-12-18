@@ -1,0 +1,39 @@
+command: plumber analyze --offline -c runners.plumber.yaml --controls gitlab.pipeline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 2,
+        "job": "deploy",
+        "message": "Job `deploy` has the capability `secrets_access` (`gitlab-secrets`) and asks for the runner label `shared-gpu`, and `shared-gpu` is a forbidden label."
+      },
+      {
+        "code": "ISSUE-512",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 8,
+        "job": "release",
+        "message": "Job `release` has the capability `secrets_access` (`oidc`) and asks for the runner label `$POOL`, and `$POOL` could hold a forbidden label."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 14,
+        "job": "publish",
+        "message": "Job `publish` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      }
+    ]
+  }
+stderr: |
+  WRN found 3 findings

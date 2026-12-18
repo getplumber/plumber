@@ -71,6 +71,11 @@ func TestAnalyze(t *testing.T) {
 			args:   []string{"analyze", "--offline", "-c", "ci-file.plumber.yaml"},
 			inputs: []string{"gitlab", "ci-file.plumber.yaml"},
 		},
+		{
+			name:   "analyze-offline-authorized-runners",
+			args:   []string{"analyze", "--offline", "-c", "runners.plumber.yaml", "--controls", "gitlab.pipeline"},
+			inputs: []string{"runners", "runners.plumber.yaml"},
+		},
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",

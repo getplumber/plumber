@@ -32,7 +32,10 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 	if err := checkMiseEnabled(settings); err != nil {
 		return err
 	}
-	return checkRequired(settings)
+	if err := checkRequired(settings); err != nil {
+		return err
+	}
+	return checkCapabilities(settings)
 }
 
 func isV0Version(value any) bool {
