@@ -1,0 +1,8 @@
+version: "3.0"
+gitlab:
+  pipeline:
+    authorized_runners:
+      enabled: true
+      applies_to:
+        all_jobs: true
+      forbid_github_or_gitlab_hosted_runners: true

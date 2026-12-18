@@ -1,0 +1,9 @@
+version: "3.0"
+gitlab:
+  ci_file: runners/ci.yml
+  pipeline:
+    authorized_runners:
+      enabled: true
+      authorized_runners:
+        - labels: [corp-*]
+      forbidden_labels: ["*-gpu"]

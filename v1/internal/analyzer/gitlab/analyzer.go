@@ -3,6 +3,7 @@ package gitlab
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -16,11 +17,12 @@ import (
 )
 
 type Analyzer struct {
-	settings *configgitlab.Gitlab
+	settings     *configgitlab.Gitlab
+	capabilities []config.Capability
 }
 
-func New(settings *configgitlab.Gitlab) Analyzer {
-	return Analyzer{settings: settings}
+func New(settings *configgitlab.Gitlab, capabilities []config.Capability) Analyzer {
+	return Analyzer{settings: settings, capabilities: capabilities}
 }
 
 func (Analyzer) Name() string {
@@ -61,7 +63,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 		if err != nil {
 			return nil, err
 		}
-		return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+		return analyzer.Evaluate(ctx, in, a.Name(), doc, a.runners(in, "", in.Files).judge(controls, doc.CI))
 	}
 	r, err := newReader(ctx, in)
 	if err != nil {
@@ -96,7 +98,11 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 		return nil, err
 	}
 	doc.Project = proj
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	return analyzer.Evaluate(ctx, in, a.Name(), doc, a.runners(in, r.s.Host, p.Files).judge(controls, doc.CI))
+}
+
+func (a Analyzer) runners(in analyzer.Input, host string, files fs.FS) runners {
+	return runners{log: in.Log, settings: a.settings.Pipeline.AuthorizedRunners, declared: a.capabilities, host: strings.ToLower(host), files: files}
 }
 
 func (a Analyzer) local(in analyzer.Input) (*Document, error) {
