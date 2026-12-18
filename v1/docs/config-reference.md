@@ -585,7 +585,7 @@ Detects pipeline jobs that execute a script without integrity verification, such
 
 #### `gitlab.pipeline.docker_in_docker`
 
-Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon.
+Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon. On GitLab, a job's services include the ones of the `default:` keyword it inherits.
 
 | Key | Type | Description |
 |---|---|---|
@@ -627,7 +627,7 @@ Flags pipeline jobs defined directly in the CI configuration instead of sourced 
 
 #### `gitlab.pipeline.overridden_variables`
 
-Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings.
+Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings. It reads the project's own CI files: the CI file and the files it includes from the same project at the same commit. A value that an included template or component sets isn't flagged.
 
 | Key | Type | Description |
 |---|---|---|

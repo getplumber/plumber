@@ -5,9 +5,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
-func TestVariables(t *testing.T) {
+func TestConfigVariables(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		vars map[string]Variable
@@ -22,13 +23,19 @@ func TestVariables(t *testing.T) {
 		{
 			name: "scalars, value mappings, expand false",
 			yaml: "A: a\nB: 2\nC:\n  value: c\n  description: d\nD:\n  value: $X\n  expand: false\nE: null\nF:\n  description: d\nG: [x]\n",
-			want: want{vars: map[string]Variable{"A": {Value: "a"}, "B": {Value: "2"}, "C": {Value: "c"}, "D": {Value: "$X", Raw: true}}},
+			want: want{vars: map[string]Variable{
+				"A": {Value: "a", File: "v.yml", Line: 1},
+				"B": {Value: "2", File: "v.yml", Line: 2},
+				"C": {Value: "c", File: "v.yml", Line: 3},
+				"D": {Value: "$X", Raw: true, File: "v.yml", Line: 6},
+			}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.vars, variables(node(t, tt.yaml)))
+			c := &Config{files: map[*yaml.Node]string{}}
+			assert.Equal(t, tt.want.vars, c.variables(ref{node(t, tt.yaml), "v.yml"}))
 		})
 	}
 }
@@ -36,8 +43,9 @@ func TestVariables(t *testing.T) {
 func TestConfigExpand(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		images []string
-		dflt   string
+		images   []string
+		services []string
+		dflt     string
 	}
 	tests := []struct {
 		name string
@@ -60,18 +68,27 @@ func TestConfigExpand(t *testing.T) {
 			cicd: map[string]Variable{"LOOP": {Value: "$LOOP"}},
 			want: want{images: []string{"deep/$UNKNOWN:${NOPE}", "$C/$$C", "$LOOP"}},
 		},
+		{
+			name: "services, with the job's variables",
+			yaml: "variables:\n  V: \"27\"\nbuild:\n  image: x\n  variables:\n    V: \"28\"\n  services: [docker:$V-dind, redis:7]\n",
+			want: want{images: []string{"x"}, services: []string{"docker:28-dind", "redis:7"}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := parse(".gitlab-ci.yml", []byte(tt.yaml))
+			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
 			c.Expand(tt.cicd)
-			var images []string
+			var images, services []string
 			for _, j := range c.Jobs {
 				images = append(images, j.Image.Ref)
+				for _, s := range j.Services {
+					services = append(services, s.Ref)
+				}
 			}
 			assert.Equal(t, tt.want.images, images)
+			assert.Equal(t, tt.want.services, services)
 			if tt.want.dflt != "" {
 				assert.Equal(t, tt.want.dflt, c.Default.Ref)
 			}

@@ -70,6 +70,7 @@ func TestReadPipeline(t *testing.T) {
 	t.Parallel()
 	type include struct {
 		typ, file, data, err string
+		own                  bool
 	}
 	type want struct {
 		path      string
@@ -94,9 +95,9 @@ func TestReadPipeline(t *testing.T) {
 					merged: "build:\n  image: alpine\n",
 					root:   "include: ci/a.yml\n",
 					includes: []include{
-						{typ: "local", file: "ci/a.yml", data: "a: {}\n"},
-						{typ: "local", file: "ci/a.yml", data: "a: {}\n"},
-						{typ: "local", file: "ci/gone.yml", err: "open g/p/ci/gone.yml: file does not exist"},
+						{typ: "local", file: "ci/a.yml", data: "a: {}\n", own: true},
+						{typ: "local", file: "ci/a.yml", data: "a: {}\n", own: true},
+						{typ: "local", file: "ci/gone.yml", err: "open g/p/ci/gone.yml: file does not exist", own: true},
 						{typ: "file", file: srv + "/o/lib/-/blob/def/t.yml", data: "t: {}\n"},
 						{typ: "local", file: srv + "/o/lib/-/blob/def/n%20x.yml", data: "n: {}\n"},
 						{typ: "remote", file: srv + "/remote.yml", data: "r: {}\n"},
@@ -202,7 +203,7 @@ func TestReadPipeline(t *testing.T) {
 			}
 			var includes []include
 			for _, inc := range p.Includes {
-				includes = append(includes, include{typ: inc.Type, file: inc.File, data: string(inc.Data), err: includeErr(inc.Err)})
+				includes = append(includes, include{typ: inc.Type, file: inc.File, data: string(inc.Data), err: includeErr(inc.Err), own: inc.Own})
 			}
 			assert.Equal(t, want.includes, includes)
 			root, err := fs.ReadFile(p.Files, p.ConfigPath)

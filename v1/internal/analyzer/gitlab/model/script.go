@@ -1,0 +1,32 @@
+package model
+
+import (
+	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
+)
+
+type Script struct {
+	Text string `json:"text"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
+var scriptKeywords = []string{"before_script", "script", "after_script"}
+
+func (c *Config) scripts(chain []ref, inherit *yaml.Node) []Script {
+	var out []Script
+	for _, key := range scriptKeywords {
+		c.items(c.keyword(chain, inherit, key), 0, func(r ref) {
+			if r.node.Kind != yaml.ScalarNode || yamldoc.IsNull(r.node) {
+				return
+			}
+			line := r.node.Line
+			if r.node.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
+				line++
+			}
+			out = append(out, Script{Text: r.node.Value, File: r.file, Line: line})
+		})
+	}
+	return out
+}

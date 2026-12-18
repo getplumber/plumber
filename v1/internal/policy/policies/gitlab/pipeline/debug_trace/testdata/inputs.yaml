@@ -1,0 +1,27 @@
+debug:
+  config:
+    forbidden_variables: [CI_DEBUG_TRACE, CI_DEBUG_SERVICES]
+  ci:
+    path: .gitlab-ci.yml
+    variables:
+      CI_DEBUG_SERVICES: {value: "true", file: .gitlab-ci.yml, line: 2}
+      OTHER: {value: "true", file: .gitlab-ci.yml, line: 3}
+    jobs:
+      - name: none
+        line: 4
+      - name: on
+        line: 5
+        variables:
+          ci_debug_trace: {value: " Yes ", file: .gitlab-ci.yml, line: 7}
+      - name: one
+        line: 8
+        variables:
+          CI_DEBUG_TRACE: {value: "1", file: ci/a.yml, line: 3}
+      - name: off
+        line: 9
+        variables:
+          CI_DEBUG_TRACE: {value: "false", file: .gitlab-ci.yml, line: 11}
+      - name: other
+        line: 12
+        variables:
+          OTHER: {value: "true", file: .gitlab-ci.yml, line: 14}

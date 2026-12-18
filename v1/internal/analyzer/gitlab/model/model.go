@@ -15,32 +15,35 @@ import (
 )
 
 type Config struct {
-	Path     string    `json:"path"`
-	Default  *Image    `json:"default,omitempty"`
-	Jobs     []Job     `json:"jobs"`
-	Problems []Problem `json:"-"`
+	Path         string              `json:"path"`
+	ProjectFiles []string            `json:"project_files"`
+	Default      *Image              `json:"default,omitempty"`
+	Variables    map[string]Variable `json:"variables,omitempty"`
+	Jobs         []Job               `json:"jobs"`
+	Problems     []Problem           `json:"-"`
 
-	root      *yaml.Node
-	keys      map[string]int
-	files     map[*yaml.Node]string
-	variables map[string]Variable
+	root  *yaml.Node
+	keys  map[string]int
+	files map[*yaml.Node]string
 }
 
 type Job struct {
-	Name                string     `json:"name"`
-	File                string     `json:"file"`
-	Line                int        `json:"line"`
-	Image               *Image     `json:"image,omitempty"`
-	InheritDefaultImage bool       `json:"inherit_default_image"`
-	Trigger             bool       `json:"trigger,omitempty"`
-	Unresolved          bool       `json:"unresolved,omitempty"`
-	Functions           []Function `json:"functions,omitempty"`
-
-	variables map[string]Variable
+	Name                string              `json:"name"`
+	File                string              `json:"file"`
+	Line                int                 `json:"line"`
+	Image               *Image              `json:"image,omitempty"`
+	InheritDefaultImage bool                `json:"inherit_default_image"`
+	Trigger             bool                `json:"trigger,omitempty"`
+	Unresolved          bool                `json:"unresolved,omitempty"`
+	Functions           []Function          `json:"functions,omitempty"`
+	Variables           map[string]Variable `json:"variables,omitempty"`
+	Scripts             []Script            `json:"scripts,omitempty"`
+	Services            []Image             `json:"services,omitempty"`
 }
 
 type Source struct {
 	File string
+	Own  bool
 
 	root *yaml.Node
 	err  error
@@ -85,20 +88,27 @@ func Build(main Source, includes []Source) (*Config, error) {
 	if err != nil || c.root == nil {
 		return c, err
 	}
-	c.Default = c.defaultImage()
-	c.variables = variables(c.top("variables").node)
+	c.globals()
 	c.eachJob(func(key *yaml.Node) {
 		c.Jobs = append(c.Jobs, c.job(key))
 	})
 	return c, nil
 }
 
+func (c *Config) globals() {
+	c.Default = c.defaultImage()
+	c.Variables = c.variables(c.top("variables"))
+}
+
 func merge(main Source, includes []Source) (*Config, error) {
 	if main.err != nil {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
-	c := &Config{Path: main.File, Jobs: []Job{}, keys: map[string]int{}, files: map[*yaml.Node]string{}}
+	c := &Config{Path: main.File, ProjectFiles: []string{main.File}, Jobs: []Job{}, keys: map[string]int{}, files: map[*yaml.Node]string{}}
 	for _, src := range slices.Concat(includes, []Source{main}) {
+		if src.Own && !slices.Contains(c.ProjectFiles, src.File) {
+			c.ProjectFiles = append(c.ProjectFiles, src.File)
+		}
 		switch {
 		case src.err != nil:
 			c.Problems = append(c.Problems, Problem{File: src.File, Message: src.err.Error()})
@@ -223,22 +233,64 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 }
 
 func (c *Config) job(key *yaml.Node) Job {
-	j := Job{Name: key.Value, File: c.files[key], Line: key.Line, InheritDefaultImage: true}
+	j := Job{Name: key.Value, File: c.files[key], Line: key.Line}
 	chain, complete := c.chain(key.Value, nil)
 	for _, r := range slices.Backward(chain) {
-		vars := variables(yamldoc.Value(r.node, "variables"))
-		if len(vars) > 0 && j.variables == nil {
-			j.variables = map[string]Variable{}
+		vars := c.variables(c.value(r, "variables"))
+		if len(vars) > 0 && j.Variables == nil {
+			j.Variables = map[string]Variable{}
 		}
-		maps.Copy(j.variables, vars)
+		maps.Copy(j.Variables, vars)
 	}
 	j.Image, j.Unresolved = c.chainImage(chain, complete)
 	j.Functions = c.functions(chain)
 	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
+	var inherit *yaml.Node
 	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
-		j.InheritDefaultImage = inheritsDefaultImage(yamldoc.Value(chain[i].node, "inherit"))
+		inherit = yamldoc.Value(chain[i].node, "inherit")
 	}
+	j.InheritDefaultImage = inheritsDefault(inherit, "image")
+	j.Scripts = c.scripts(chain, inherit)
+	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	return j
+}
+
+func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
+	for _, r := range chain {
+		if v := c.value(r, key); v.node != nil {
+			return v
+		}
+	}
+	if !inheritsDefault(inherit, key) {
+		return ref{}
+	}
+	if v := c.value(c.top("default"), key); v.node != nil {
+		return v
+	}
+	return c.top(key)
+}
+
+func (c *Config) items(r ref, depth int, yield func(ref)) {
+	r, resolved := c.resolve(r)
+	switch {
+	case !resolved || r.node == nil || depth > maxReferences:
+	case r.node.Kind == yaml.SequenceNode:
+		for _, n := range r.node.Content {
+			c.items(ref{n, r.file}, depth+1, yield)
+		}
+	default:
+		yield(r)
+	}
+}
+
+func (c *Config) services(r ref) []Image {
+	var out []Image
+	c.items(r, 0, func(r ref) {
+		if img, _ := c.image(r); img != nil {
+			out = append(out, *img)
+		}
+	})
+	return out
 }
 
 func (c *Config) chainImage(chain []ref, complete bool) (img *Image, unresolved bool) {
@@ -288,13 +340,16 @@ func extends(node *yaml.Node) []string {
 
 var yaml11False = []string{"false", "False", "FALSE", "no", "No", "NO", "off", "Off", "OFF"}
 
-func inheritsDefaultImage(inherit *yaml.Node) bool {
-	d := yamldoc.Value(inherit, "default")
+func inheritsDefault(inherit *yaml.Node, key string) bool {
+	var d *yaml.Node
+	if inherit != nil {
+		d = yamldoc.Value(inherit, "default")
+	}
 	switch {
 	case d == nil:
 		return true
 	case d.Kind == yaml.SequenceNode:
-		return slices.ContainsFunc(d.Content, func(n *yaml.Node) bool { return yamldoc.Resolve(n).Value == "image" })
+		return slices.ContainsFunc(d.Content, func(n *yaml.Node) bool { return yamldoc.Resolve(n).Value == key })
 	default:
 		return d.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0 || !slices.Contains(yaml11False, d.Value)
 	}
