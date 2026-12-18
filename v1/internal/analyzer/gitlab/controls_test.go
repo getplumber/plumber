@@ -46,12 +46,18 @@ func TestControls(t *testing.T) {
 				{Name: "functions", Checks: []policy.Check{
 					{Name: "authorized_sources", Config: def.Functions.AuthorizedSources},
 				}, Needs: functions},
+				{Name: "pipeline", Checks: []policy.Check{
+					{Name: "debug_trace", Config: def.Pipeline.DebugTrace},
+					{Name: "unsafe_variable_expansion", Config: def.Pipeline.UnsafeVariableExpansion},
+					{Name: "overridden_variables", Config: def.Pipeline.OverriddenVariables},
+					{Name: "docker_in_docker", Config: def.Pipeline.DockerInDocker},
+				}, Needs: needs},
 			}},
 		},
 		{
 			name:    "every control left out",
 			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}, {Name: "functions", Needs: functions}}},
+			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}, {Name: "functions", Needs: functions}, {Name: "pipeline", Needs: needs}}},
 		},
 	}
 	for _, tt := range tests {

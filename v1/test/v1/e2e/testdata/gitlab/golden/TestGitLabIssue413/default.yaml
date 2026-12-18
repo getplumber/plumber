@@ -1,0 +1,27 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-413 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-412",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 6,
+        "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+        "severity": "high"
+      },
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-413",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 9,
+        "message": "Job `build` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` uses the non-TLS port 2375 (`tcp://docker:2375`).",
+        "severity": "high"
+      }
+    ]
+  }

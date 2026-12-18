@@ -12,7 +12,7 @@ var (
 )
 
 func controls(s *configgitlab.Gitlab) []policy.Control {
-	c, f := s.Container, s.Functions
+	c, f, p := s.Container, s.Functions, s.Pipeline
 	return []policy.Control{
 		policy.NewControl("container", c,
 			policy.Check{Name: "forbidden_tags", Config: c.ForbiddenTags},
@@ -21,5 +21,11 @@ func controls(s *configgitlab.Gitlab) []policy.Control {
 		policy.NewControl("functions", f,
 			policy.Check{Name: "authorized_sources", Config: f.AuthorizedSources},
 		).Reads(pipeline, policy.Optional(project)),
+		policy.NewControl("pipeline", p,
+			policy.Check{Name: "debug_trace", Config: p.DebugTrace},
+			policy.Check{Name: "unsafe_variable_expansion", Config: p.UnsafeVariableExpansion},
+			policy.Check{Name: "overridden_variables", Config: p.OverriddenVariables},
+			policy.Check{Name: "docker_in_docker", Config: p.DockerInDocker},
+		).Reads(pipeline, policy.Optional(variables)),
 	}
 }

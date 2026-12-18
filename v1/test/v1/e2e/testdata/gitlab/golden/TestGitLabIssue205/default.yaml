@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-205 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-205",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 3,
+        "message": "The root `variables:` keyword of the CI configuration overrides the controlled variable `SAST_DISABLED` with \"true\".",
+        "severity": "high"
+      }
+    ]
+  }

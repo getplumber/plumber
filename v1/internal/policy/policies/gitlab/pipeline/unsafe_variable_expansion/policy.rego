@@ -1,0 +1,53 @@
+# METADATA
+# title: Scripts must not run a dangerous variable as shell code
+# description: |
+#   A script line that hands its text back to a shell (eval, sh -c, envsubst
+#   piped to a shell, xargs sh, source or a dot) must not expand a variable
+#   that a merge request author or a branch name controls. A line that matches
+#   an allowed pattern is left out.
+package gitlab.pipeline.unsafe_variable_expansion
+
+# METADATA
+# title: Unsafe variable expansion
+# entrypoint: true
+# description: A script line re-parses a dangerous variable through a shell (ISSUE-204).
+deny contains {
+	"code": "ISSUE-204",
+	"file": script.file,
+	"line": script.line + _offset(script.text, name),
+	"job": job.name,
+	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [job.name, name, trim_space(script.text)]),
+} if {
+	some job in input.ci.jobs
+	some script in object.get(job, "scripts", [])
+	text := trim_space(script.text)
+	text != ""
+	not startswith(text, "#")
+	_reparses(text)
+	not _allowed(script.text)
+	some name in object.get(input.config, "dangerous_variables", [])
+	_uses(script.text, name)
+}
+
+_reparse_patterns := [
+	`\beval\b`,
+	`\b(sh|bash|dash|zsh|ksh)\s+-c\b`,
+	`\benvsubst\b.*\|\s*(sh|bash|dash|zsh)`,
+	`\bxargs\s+(sh|bash)\b`,
+	`\bsource\b`,
+	`^\s*\.(\s|$)`,
+]
+
+_reparses(text) if {
+	some pattern in _reparse_patterns
+	regex.match(pattern, text)
+}
+
+_uses(text, name) if regex.match($`\$(\{{name}}|{name}($|[^a-zA-Z0-9_]))`, text)
+
+_allowed(text) if {
+	some pattern in object.get(input.config, "allowed_patterns", [])
+	regex.match(pattern, text)
+}
+
+_offset(text, name) := min({i | some i, line in split(text, "\n"); _uses(line, name)})
