@@ -18,7 +18,9 @@ Shared code names no need of a provider.
 
 A required need that can't be read leaves its controls out, and the other controls run:
 
-- offline, the plan leaves out a control with a required need that only the provider gives, and logs it;
+- offline, the plan leaves out a control with a required need that only the provider gives, and logs it. It also
+  drops the optional needs that only the provider gives from the controls it keeps, so an analyzer reads exactly the
+  needs of its controls, and a need with no read and no path is an error;
 - online, a read that fails logs a warning that names the controls it leaves out. Until the "not run" list and exit 3
   exist (#802, step 9), the run's exit code doesn't change.
 
@@ -40,5 +42,3 @@ This has costs:
 - A need that fails online is a warning, not an error, so a run can exit 0 with a control left out until step 9.
 - The GitLab reads moved from `internal/provider/gitlab` to `internal/analyzer/gitlab`, and their tests run the real
   provider against an `httptest` server.
-- When the session can't be opened, each need asks for it again. The plan opens it before the analyzers run, so this
-  only happens in tests that skip the plan.

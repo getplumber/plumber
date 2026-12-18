@@ -30,7 +30,6 @@ func TestFetch(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		offline  bool
 		controls []policy.Control
 		failed   map[string]error
 		want     want
@@ -66,10 +65,9 @@ func TestFetch(t *testing.T) {
 			},
 		},
 		{
-			name:     "offline, a need only the provider gives isn't read",
-			offline:  true,
-			controls: []policy.Control{container},
-			want:     want{controls: []policy.Control{container}, reads: []string{"pipeline"}},
+			name:     "a need with no read and no path fails",
+			controls: []policy.Control{ctl("audit", 1, policy.Need{Name: "audit"})},
+			want:     want{controls: []policy.Control{}, logs: `{"level":"warn","message":"gitlab: audit isn't read (gitlab has no read for it), so these controls don't run: audit"}` + "\n"},
 		},
 		{
 			name:     "a need with no read, such as files the plan cloned",
@@ -81,8 +79,9 @@ func TestFetch(t *testing.T) {
 			controls: []policy.Control{functions},
 			failed:   map[string]error{"pipeline": errors.New("boom")},
 			want: want{
-				reads: []string{"pipeline"},
-				logs:  `{"level":"warn","message":"gitlab: pipeline isn't read (boom), so these controls don't run: functions"}` + "\n",
+				controls: []policy.Control{},
+				reads:    []string{"pipeline"},
+				logs:     `{"level":"warn","message":"gitlab: pipeline isn't read (boom), so these controls don't run: functions"}` + "\n",
 			},
 		},
 	}
@@ -100,10 +99,7 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
-			in := Input{Log: zerolog.New(&logs)}
-			if !tt.offline {
-				in.Provider = forge("gitlab")
-			}
+			in := Input{Log: zerolog.New(&logs), Provider: forge("gitlab")}
 			got := Fetch(t.Context(), in, "gitlab", tt.controls, map[string]Read{
 				"pipeline": read("pipeline"), "variables": read("variables"), "protections": read("protections"),
 			})

@@ -88,7 +88,7 @@ func resolved(merged string, includes ...model.Include) *model.Pipeline {
 	}
 }
 
-func TestAnalyzerLoad(t *testing.T) {
+func TestAnalyzerDocument(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error    string
@@ -217,7 +217,13 @@ func TestAnalyzerLoad(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			doc, err := a.load(in, tt.pipeline, tt.vars)
+			var doc *Document
+			var err error
+			if tt.pipeline == nil {
+				doc, err = a.local(in)
+			} else {
+				doc, err = read(in, a.Name(), tt.pipeline, tt.vars)
+			}
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 				return
@@ -303,7 +309,7 @@ func TestAnalyzerRun(t *testing.T) {
 			name:     "the project can't be read: the control doesn't run",
 			controls: containerOn,
 			want: want{
-				requests: []string{projectPath, projectPath},
+				requests: []string{projectPath},
 				logs:     "gitlab: pipeline isn't read (project g/p not found, or the token can't read it), so these controls don't run: container",
 			},
 		},

@@ -58,6 +58,9 @@ func choose(candidate step, in Input, only, skip []string) step {
 		case turnedOff(c) || !selected(only, skip, a.Name(), c.Name):
 		case in.Offline() && slices.ContainsFunc(c.Needs, onlineOnly):
 			unread = append(unread, c.Name)
+		case in.Offline():
+			c.Needs = slices.DeleteFunc(slices.Clone(c.Needs), func(n policy.Need) bool { return !n.Offline })
+			s.controls = append(s.controls, c)
 		default:
 			s.controls = append(s.controls, c)
 		}
