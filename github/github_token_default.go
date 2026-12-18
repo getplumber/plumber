@@ -1,11 +1,14 @@
 package github
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,11 +18,9 @@ import (
 )
 
 // defaultTokenRunsPerPage is the page size requested from
-// /repos/{owner}/{repo}/actions/runs and /repos/{owner}/{repo}/releases
-// when looking for the repository's real default GITHUB_TOKEN write:
-// "the latest 20" per the collection contract, never paginated further
-// (an answer worth reading is expected near the top, and this lane
-// must stay cheap on a busy repository).
+// /repos/{owner}/{repo}/actions/runs (per event, filtered to the default
+// branch) and /repos/{owner}/{repo}/releases when looking for the
+// repository's real default GITHUB_TOKEN write, never paginated further.
 const defaultTokenRunsPerPage = 20
 
 // maxJobLogBytes bounds how much of a job's log this reads: the
@@ -42,17 +43,10 @@ const defaultTokenBotLogin = "github-actions[bot]"
 // tells this lane nothing about the default any other run gets.
 const defaultTokenExcludedActor = "dependabot[bot]"
 
-// defaultTokenEligibleEvents are the run events this lane ever reads:
-// events a run of the repository's own default branch, under the
-// repository's own authority, actually fires on. A fork pull_request
-// run, or any other event, is never read: its job may run with a
-// different, narrower token than the one this lane is trying to
-// characterize.
-var defaultTokenEligibleEvents = map[string]bool{
-	"push":              true,
-	"schedule":          true,
-	"workflow_dispatch": true,
-}
+// defaultTokenEligibleEvents are the events the log route lists, one
+// request each, so pull request runs never fill the page (#701); see
+// runSafeForDefaultToken for why no other event is read.
+var defaultTokenEligibleEvents = []string{"push", "schedule", "workflow_dispatch"}
 
 // jobLogsAPIClient issues the initial GET to the API's job-logs
 // endpoint without following its redirect automatically: the 302 it
@@ -174,9 +168,10 @@ var tokenPermissionsScopeRe = regexp.MustCompile(`^\s*(\w[\w-]*): (read|write)\s
 // the undeclared default one can, so the effect route is skipped
 // outright. The lane tries, in order:
 //
-//  1. the log route: the latest defaultTokenRunsPerPage completed runs,
-//     kept to the ones that ran on a push, a schedule or a manual
-//     dispatch of the repository's own default branch, in the
+//  1. the log route: the latest defaultTokenRunsPerPage completed runs
+//     of the repository's own default branch for each of a push, a
+//     schedule and a manual dispatch (one listing per event), read
+//     newest first whatever the event, kept to the ones in the
 //     repository itself (never a fork), triggered by neither actor nor
 //     triggering actor as defaultTokenExcludedActor, and whose
 //     workflow is eligible; for the first such run with a fetchable
@@ -222,11 +217,26 @@ func defaultTokenFromLog(host, owner, repo, defaultBranch string, eligible func(
 	if err != nil {
 		return "", false
 	}
-	runs, err := listCompletedRuns(rest, owner, repo)
-	if err != nil {
-		logRefusedLane("default token runs", err)
+	// Only when every listing fails is the route abandoned.
+	var runs []remoteRun
+	listed := false
+	for _, event := range defaultTokenEligibleEvents {
+		page, err := listCompletedRuns(rest, owner, repo, defaultBranch, event)
+		if err != nil {
+			// Skipped: the other events' runs still answer.
+			logRefusedLane("default token runs", err)
+			continue
+		}
+		listed = true
+		runs = append(runs, page...)
+	}
+	if !listed {
 		return "", false
 	}
+	// The newest run first, whatever its event: run ids only grow, and an
+	// older event's run may predate a change of the default or have had
+	// its log expire.
+	slices.SortFunc(runs, func(a, b remoteRun) int { return cmp.Compare(b.ID, a.ID) })
 	jobsCalls := 0
 	for _, run := range runs {
 		if !runSafeForDefaultToken(run, owner, repo, defaultBranch) {
@@ -271,7 +281,7 @@ func defaultTokenFromLog(host, owner, repo, defaultBranch string, eligible func(
 // defaultTokenExcludedActor (Dependabot's own token is scoped by the
 // repository's Dependabot settings, not by this workflow).
 func runSafeForDefaultToken(run remoteRun, owner, repo, defaultBranch string) bool {
-	if !defaultTokenEligibleEvents[run.Event] {
+	if !slices.Contains(defaultTokenEligibleEvents, run.Event) {
 		return false
 	}
 	if run.HeadBranch != defaultBranch {
@@ -306,11 +316,14 @@ func isDefaultTokenExcludedActor(actor *remoteActor) bool {
 	return actor != nil && actor.Login == defaultTokenExcludedActor
 }
 
-// listCompletedRuns lists the repository's latest defaultTokenRunsPerPage
-// completed workflow runs, newest first (GitHub's own default order).
-func listCompletedRuns(rest restClient, owner, repo string) ([]remoteRun, error) {
+// listCompletedRuns lists the latest defaultTokenRunsPerPage completed
+// workflow runs of branch for event, newest first (GitHub's own default
+// order). exclude_pull_requests only drops each run's pull_requests
+// array, which this never reads, to keep the page small.
+func listCompletedRuns(rest restClient, owner, repo, branch, event string) ([]remoteRun, error) {
 	resp, err := rest.Request(http.MethodGet, fmt.Sprintf(
-		"repos/%s/%s/actions/runs?per_page=%d&status=completed", owner, repo, defaultTokenRunsPerPage,
+		"repos/%s/%s/actions/runs?per_page=%d&status=completed&exclude_pull_requests=true&branch=%s&event=%s",
+		owner, repo, defaultTokenRunsPerPage, url.QueryEscape(branch), event,
 	), nil)
 	if err != nil {
 		return nil, err

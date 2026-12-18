@@ -312,6 +312,11 @@ func GitHubControls(pc *configuration.PlumberConfig) []ControlEntry {
 		Skipped:     c.ActionRefsMustExistUpstream == nil || !c.ActionRefsMustExistUpstream.IsEnabled(),
 	})
 	entries = append(entries, ControlEntry{
+		DisplayName: "Workflow lockfile must list every reference",
+		ControlName: "workflowLockfileMustListReferences",
+		Skipped:     c.WorkflowLockfileMustListReferences == nil || !c.WorkflowLockfileMustListReferences.IsEnabled(),
+	})
+	entries = append(entries, ControlEntry{
 		DisplayName: "Actions must not carry known CVEs",
 		ControlName: "actionsMustNotCarryKnownCVEs",
 		Skipped:     c.ActionsMustNotCarryKnownCVEs == nil || !c.ActionsMustNotCarryKnownCVEs.IsEnabled(),

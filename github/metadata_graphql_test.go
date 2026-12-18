@@ -95,7 +95,7 @@ const decodeAnswer = `{"data":{
     {"tagName":"v3.0.0-rc1","isDraft":false,"isPrerelease":true}
   ],"pageInfo":{"hasNextPage":false,"endCursor":"x"}},
   "t0":{"target":{"__typename":"Tag","oid":"tagobj","target":{"__typename":"Commit","oid":"c200"}}},
-  "h0":{"name":"v2.0.0"},
+  "h0":{"target":{"oid":"b200"}},
   "x0":{"__typename":"Tag","oid":"tagobj","target":{"__typename":"Commit","oid":"c200"}},
   "l0":{"immutable":true},
   "t1":null,"h1":null,"x1":null,"l1":null
@@ -124,7 +124,7 @@ func TestQueryRepos_DecodesTheAnswer(t *testing.T) {
 	if f == nil || f.tag == nil || f.tag.Oid != "tagobj" || f.tag.Target == nil || f.tag.Target.Oid != "c200" {
 		t.Fatalf("tag facts = %+v", f)
 	}
-	if !f.branch || !f.objectChecked || f.object == nil || f.object.Typename != "Tag" || f.release == nil || !*f.release {
+	if !f.branch || f.branchSha != "b200" || !f.objectChecked || f.object == nil || f.object.Typename != "Tag" || f.release == nil || !*f.release {
 		t.Errorf("ref facts = %+v", f)
 	}
 	g := c.refFacts["old-owner/tool@"+missing]

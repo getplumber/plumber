@@ -197,7 +197,8 @@ func TestResolve_LoadsWhatWasNotPrefetched(t *testing.T) {
 }
 
 // TestResolve_TagFromFacts: an annotated tag reads as a tag on the commit
-// it points at; a branch of the same name makes it ambiguous (ISSUE-402);
+// it points at; a branch of the same name makes it ambiguous (ISSUE-402)
+// and, on another commit, a branch the lockfile runner refuses (#700);
 // the release says whether it is immutable; the latest release and its
 // commit come from the release listing.
 func TestResolve_TagFromFacts(t *testing.T) {
@@ -206,19 +207,45 @@ func TestResolve_TagFromFacts(t *testing.T) {
 		releases: []releaseFact{{tag: "v1.1.0"}, {tag: "v2.0.0-rc1"}, {tag: "v1.0.0"}},
 		refs: map[string]refFacts{
 			"v1.0.0": {
-				tag:     tagObj("tagobject", commitObj(shaA)),
-				branch:  true,
-				release: ptr(true),
+				tag:       tagObj("tagobject", commitObj(shaA)),
+				branch:    true,
+				branchSha: shaB,
+				release:   ptr(true),
 			},
 			"v1.1.0": {tag: commitObj(shaB)},
 		},
 	}})
 	m := c.Resolve("o/r@v1.0.0")
-	if m.RefKind != "tag" || !m.RefExists || m.TagSha != shaA || !m.RefIsAmbiguous || !m.RefIsImmutableRelease {
+	if m.RefKind != "tag" || !m.RefExists || m.TagSha != shaA || !m.RefIsAmbiguous || !m.RefBranchDiffers || !m.RefIsImmutableRelease {
 		t.Errorf("meta = %+v", m)
 	}
 	if m.LatestTag != "v1.1.0" || m.LatestReleaseSha != shaB || m.StargazersCount != 7 {
 		t.Errorf("latest = %q %q, stars %d", m.LatestTag, m.LatestReleaseSha, m.StargazersCount)
+	}
+}
+
+// TestResolve_RefBranchDiffers: an ambiguous ref whose branch is on the
+// tag's commit, or whose branch head is unknown, is not one the lockfile
+// runner refuses (#700).
+func TestResolve_RefBranchDiffers(t *testing.T) {
+	cases := []struct {
+		name      string
+		branchSha string
+		want      bool
+	}{
+		{"another commit", shaB, true},
+		{"the tag's commit", shaA, false},
+		{"head unknown", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _, _ := worldClient(t, map[string]*fakeRepo{"o/r": {refs: map[string]refFacts{
+				"v1": {tag: commitObj(shaA), branch: true, branchSha: tc.branchSha},
+			}}})
+			if m := c.Resolve("o/r@v1"); !m.RefIsAmbiguous || m.RefBranchDiffers != tc.want {
+				t.Errorf("meta = %+v, want RefBranchDiffers %v", m, tc.want)
+			}
+		})
 	}
 }
 

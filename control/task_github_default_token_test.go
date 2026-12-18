@@ -195,3 +195,27 @@ func TestHasEligibleDefaultTokenJob(t *testing.T) {
 		t.Error("b declares no permissions: want true")
 	}
 }
+
+// TestUsesDefaultToken: a job with no permissions runs with the default
+// token, unless it is a called job whose every caller declares the token
+// it passes.
+func TestUsesDefaultToken(t *testing.T) {
+	declared := map[string]any{"contents": "read"}
+	cases := []struct {
+		name string
+		job  ir.Job
+		want bool
+	}{
+		{"declares permissions", ir.Job{Permissions: declared}, false},
+		{"no permissions", ir.Job{}, true},
+		{"called, every caller declares", ir.Job{Triggers: []string{"workflow_call"}, Callers: []ir.ReusableCaller{{Permissions: declared}}}, false},
+		{"called, one caller declares nothing", ir.Job{Triggers: []string{"workflow_call"}, Callers: []ir.ReusableCaller{{Permissions: declared}, {}}}, true},
+		{"workflow_call without a caller", ir.Job{Triggers: []string{"workflow_call"}}, true},
+		{"called, but also runs on push", ir.Job{Triggers: []string{"push", "workflow_call"}, Callers: []ir.ReusableCaller{{Permissions: declared}}}, true},
+	}
+	for _, tc := range cases {
+		if got := usesDefaultToken(tc.job); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

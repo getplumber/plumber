@@ -85,8 +85,10 @@ type releaseFact struct {
 //   - failed: the query did not answer for this repository, so nothing
 //     above is known; err says why.
 type refFacts struct {
-	tag           *gitObject
-	branch        bool
+	tag    *gitObject
+	branch bool
+	// branchSha is the head commit of refs/heads/<ref>, when it exists.
+	branchSha     string
 	objectChecked bool
 	object        *gitObject
 	release       *bool
@@ -150,7 +152,7 @@ func (c *GitHubMetadataClient) queryReposChunk(reqs []repoRequest) []releasesPag
 				vars["t"+v], vars["h"+v] = "refs/tags/"+ref, "refs/heads/"+ref
 				params = append(params, "$t"+v+": String!", "$h"+v+": String!")
 				q.WriteString(" t" + rj + ": ref(qualifiedName: $t" + v + ") { target { " + peelFields + " } }")
-				q.WriteString(" h" + rj + ": ref(qualifiedName: $h" + v + ") { name }")
+				q.WriteString(" h" + rj + ": ref(qualifiedName: $h" + v + ") { target { oid } }")
 				switch {
 				case _isCommitSha(ref):
 					vars["x"+v] = strings.ToLower(ref)
@@ -360,6 +362,12 @@ func (c *GitHubMetadataClient) storeRef(key, ref string, fields map[string]json.
 		}
 		if raw := fields["h"+j]; len(raw) > 0 && string(raw) != "null" {
 			f.branch = true
+			var head struct {
+				Target *gitObject `json:"target"`
+			}
+			if json.Unmarshal(raw, &head) == nil && head.Target != nil {
+				f.branchSha = head.Target.Oid
+			}
 		}
 		if _isCommitSha(ref) || prefetchRefGrammar.MatchString(ref) {
 			f.objectChecked = true

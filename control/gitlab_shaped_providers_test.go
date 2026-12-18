@@ -53,6 +53,7 @@ var wantGitHubControlsOrder = []string{
 	"externalRefsMustNotCollide",
 	"actionsMustNotBeArchived",
 	"actionRefsMustExistUpstream",
+	"workflowLockfileMustListReferences",
 	"actionsMustNotCarryKnownCVEs",
 	"actionsMustNotExecuteMutableRemoteCode",
 	"untrustedTriggersMustNotWriteCache",

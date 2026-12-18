@@ -483,6 +483,11 @@ const secretsUnlisted = "Plumber could not list the secrets"
 // could not be read from the run's log or a bot-authored write.
 const defaultTokenUnchecked = "Plumber could not check that the token can write (token scope could not be read)"
 
+// defaultTokenAssumed is what the situation says of a default token
+// nothing could read: the write scopes situation.rego's caller_token_write
+// assumes for it.
+const defaultTokenAssumed = "unknown, scored as contents and packages write"
+
 // commitSHARef is a reference pinned to a full commit SHA ("o/a@<40 hex>").
 var commitSHARef = regexp.MustCompile(`@([0-9a-f]{12})[0-9a-f]{28}\b`)
 
@@ -1258,6 +1263,7 @@ var findingFixes = map[ErrorCode]string{
 	"ISSUE-709":  "move the pin to the latest release",
 	"ISSUE-711":  "replace the action with the runner's built-in tool",
 	"ISSUE-712":  "sign what the workflow publishes",
+	"ISSUE-718":  "run gh actions-lock to list the reference",
 	"ISSUE-801":  "declare a permissions block with only what the job needs",
 	"ISSUE-803":  "narrow the permissions to what the job needs",
 	"ISSUE-901":  "turn off insecure external code execution in Dependabot",

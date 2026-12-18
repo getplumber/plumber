@@ -33,6 +33,14 @@ func TestEntryRulesNameTheirSubject(t *testing.T) {
 			github(ir.Job{Name: "ci/build", Scripts: []string{`echo "T=${{ github.event.issue.title }}" >> $GITHUB_ENV`}}), nil},
 		{"env injection, bound", "ISSUE-209", "github.event.issue.body",
 			github(ir.Job{Name: "ci/build", Variables: map[string]string{"BODY": "${{ github.event.issue.body }}"}, Scripts: []string{`echo "B=$BODY" >> $GITHUB_ENV`}}), nil},
+		// The comparison on body sorts before the title that fires, so it
+		// would be the subject if it were not left out (#624).
+		{"template injection next to a comparison", "ISSUE-207", "github.event.issue.title",
+			github(ir.Job{Name: "ci/build", Scripts: []string{`echo "${{ github.event.issue.body == 'x' }} ${{ github.event.issue.title }}"`}}), nil},
+		{"env injection next to a comparison, direct", "ISSUE-209", "github.event.issue.title",
+			github(ir.Job{Name: "ci/build", Scripts: []string{`echo "T=${{ github.event.issue.body == 'x' }} ${{ github.event.issue.title }}" >> $GITHUB_ENV`}}), nil},
+		{"env injection next to a comparison, bound", "ISSUE-209", "github.event.issue.body",
+			github(ir.Job{Name: "ci/build", Variables: map[string]string{"BODY": "${{ github.event.comment.body == 'x' }} ${{ github.event.issue.body }}"}, Scripts: []string{`echo "B=$BODY" >> $GITHUB_ENV`}}), nil},
 		{"context dump", "ISSUE-213", "toJson(github)",
 			github(ir.Job{Name: "ci/build", Scripts: []string{`echo '${{ toJson(github) }}'`}}), nil},
 		{"dangerous trigger", "ISSUE-802", "github.event.workflow_run.head_sha",

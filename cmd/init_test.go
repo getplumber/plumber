@@ -209,7 +209,7 @@ func starterWizardConfig() *configuration.PlumberConfig {
 		CompositionChoices: []string{
 			compHardcoded, compUpToDate, compForbidden, compRefCollision, compAuthorizedComponents, compAuthorizedFunctions, compSecurity, compScripts, compJobVars, compDinD, compPackageManagers,
 			compActionPin, compAuthorizedActions, compDangerousTriggers, compPRTargetHead, compCheckoutPersist, compDeclarePermissions, compWorkflowValid, compReusableSecrets, compOverprovSecrets, compTemplateInjection,
-			compEnvInjection, compWriteAllPerms, compRefConfusion, compArchivedActions, compKnownCVEs, compImpostorCommit, compMutableRemoteExec, compCachePoisoning, compDebugTraceGitHub,
+			compEnvInjection, compWriteAllPerms, compRefConfusion, compArchivedActions, compKnownCVEs, compImpostorCommit, compLockfileListing, compMutableRemoteExec, compCachePoisoning, compDebugTraceGitHub,
 		},
 		TrustSameGroupComponentsEnabled:        true,
 		TrustSameInstanceComponentsEnabled:     true,
@@ -699,6 +699,27 @@ func TestInitWizardEnablesImpostorCommit(t *testing.T) {
 	}
 	if c := off.toPlumberConfig().GitHub.Controls.ActionRefsMustExistUpstream; c != nil {
 		t.Fatal("not selecting compImpostorCommit must leave ActionRefsMustExistUpstream unset")
+	}
+}
+
+// TestInitWizardEnablesLockfileListing locks the compLockfileListing ->
+// WorkflowLockfileMustListReferences mapping in toPlumberConfig (#707).
+func TestInitWizardEnablesLockfileListing(t *testing.T) {
+	on := &initWizardState{
+		Providers:          []string{"github"},
+		Categories:         []string{catComposition},
+		CompositionChoices: []string{compLockfileListing},
+	}
+	if c := on.toPlumberConfig().GitHub.Controls.WorkflowLockfileMustListReferences; c == nil || c.Enabled == nil || !*c.Enabled {
+		t.Fatal("selecting compLockfileListing must enable WorkflowLockfileMustListReferences")
+	}
+	off := &initWizardState{
+		Providers:          []string{"github"},
+		Categories:         []string{catComposition},
+		CompositionChoices: []string{compArchivedActions},
+	}
+	if c := off.toPlumberConfig().GitHub.Controls.WorkflowLockfileMustListReferences; c != nil {
+		t.Fatal("not selecting compLockfileListing must leave WorkflowLockfileMustListReferences unset")
 	}
 }
 

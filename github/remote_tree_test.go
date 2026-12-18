@@ -31,7 +31,7 @@ func (f fakeFile) blob() map[string]any {
 	if f.served != "" {
 		text = f.served
 	}
-	blob := map[string]any{"__typename": "Blob", "text": text, "oid": gitBlobOID(f.text), "isTruncated": f.truncated, "isBinary": f.binary}
+	blob := map[string]any{"__typename": "Blob", "text": text, "oid": gitBlobOID(f.text), "isTruncated": f.truncated, "isBinary": f.binary, "byteSize": len(f.text)}
 	if f.noText {
 		blob["text"] = nil
 	}
@@ -156,7 +156,7 @@ func TestWorkflowTree_OneQueryReadsListingAndFiles(t *testing.T) {
 			".github/workflows/a.yml":        {text: probeWorkflow, mode: 0o100755},
 			".github/workflows/link.yml":     {text: "a.yml", mode: 0o120000},
 			".github/workflows/README.md":    {text: "doc"},
-			".github/workflows/actions.lock": {text: "lock"},
+			".github/workflows/actions.lock": {text: lockfileTestContent},
 		},
 	})
 	paths := restRecorder(t, nil)
@@ -786,8 +786,10 @@ func TestLocalCompositeDirs(t *testing.T) {
 		"./../outside",
 		"./",
 		"./.github/actions/y",
+		"$/.github/actions/z",
+		"$/../outside",
 	})
-	if want := []string{".github/actions/x", "", ".github/actions/y"}; !reflect.DeepEqual(got, want) {
+	if want := []string{".github/actions/x", "", ".github/actions/y", ".github/actions/z"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("localCompositeDirs = %q, want %q", got, want)
 	}
 	if got := localCompositeDirs(nil); got != nil {

@@ -101,8 +101,8 @@ func TestAggregateGitHubStats_CountsNestedEntries(t *testing.T) {
 
 // TestNestedRemediationApplies_OnlyUnderARemoteContainer pins the Task 3
 // round ruling L2: the nested remediation is selected only when the
-// outermost reference of the chain is remote. Under a local composite
-// (./...) the user owns the file that holds the reference, so the direct
+// outermost reference of the chain is remote. Under a composite of the
+// repository (./... or $/..., #707) the user owns the file that holds the reference, so the direct
 // remediation applies, the message still carrying the chain.
 func TestNestedRemediationApplies_OnlyUnderARemoteContainer(t *testing.T) {
 	cases := []struct {
@@ -114,6 +114,7 @@ func TestNestedRemediationApplies_OnlyUnderARemoteContainer(t *testing.T) {
 		{[]string{"acme/b@v1", "./.github/actions/x"}, true},
 		{[]string{"./.github/actions/setup"}, false},
 		{[]string{"./.github/actions/setup", "acme/b@v1"}, false},
+		{[]string{"$/.github/actions/setup", "acme/b@v1"}, false},
 	}
 	for _, tc := range cases {
 		if got := NestedRemediationApplies(tc.via); got != tc.want {
