@@ -512,3 +512,37 @@ func TestClock(t *testing.T) {
 		t.Fatalf("clock = %q", got)
 	}
 }
+
+// A GitLab run names its forge in the title and host row; its hosts, which
+// answer with GitLab's own RateLimit-* headers rather than x-ratelimit-*,
+// land outside the API quotas and in the request tables like any other host.
+func TestReport_gitLabForge(t *testing.T) {
+	r := Report{
+		Forge: "GitLab",
+		Host:  "gitlab.com",
+		Snapshot: Snapshot{
+			Hosts: map[string]HostStats{"gitlab.com": {Requests: 2, Status2xx: 1, Status4xx: 1, Unmetered: 2}},
+			Entries: []Entry{
+				{Seq: 1, Method: "POST", Host: "gitlab.com", Path: "/api/graphql", Status: 200, Authenticated: true},
+				{Seq: 2, Method: "GET", Host: "gitlab.com", Path: "/api/v4/projects/g/p/protected_branches", Status: 404},
+			},
+		},
+	}
+	out := render(t, r)
+	for _, want := range []string{
+		"# Plumber GitLab request report",
+		"| GitLab API host | gitlab.com |",
+		"- **2 requests** sent.",
+		"- 2 outside the API quotas (no `x-ratelimit` headers).",
+		"| gitlab.com | 2 |",
+		"| `POST /api/graphql` | gitlab.com | 1 | 0 | 1 | 0 | 0 | 0 | 0 |",
+		"| 2 | +0ms | GET | gitlab.com | `/api/v4/projects/g/p/protected_branches` | 404 | 0ms | none |  |",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("report misses %q\n\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "GitHub") {
+		t.Errorf("a GitLab report names GitHub:\n%s", out)
+	}
+}

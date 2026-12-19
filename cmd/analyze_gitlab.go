@@ -238,7 +238,7 @@ func init() {
 	analyzeCmd.Flags().StringVar(&defaultBranch, "branch", "", "Branch to analyze (defaults to project's default branch)")
 	analyzeCmd.Flags().BoolVar(&printOutput, "print", true, "Print the human-readable report (and, on a terminal, the progress bar); JSON/SARIF file outputs are unaffected")
 	analyzeCmd.Flags().StringVarP(&outputFile, "output", "o", "", "Write JSON results to file")
-	analyzeCmd.Flags().StringVar(&debugFile, "debug", "", "Write a markdown report of every GitHub request and the rate limit to file (bare --debug: "+defaultDebugFile+")")
+	analyzeCmd.Flags().StringVar(&debugFile, "debug", "", "Write a markdown report of every GitHub and GitLab request, and the GitHub rate limit, to file (bare --debug: "+defaultDebugFile+")")
 	analyzeCmd.Flags().Lookup("debug").NoOptDefVal = defaultDebugFile
 	analyzeCmd.Flags().StringVar(&pbomFile, "pbom", "", "Write PBOM (Pipeline Bill of Materials) to file")
 	analyzeCmd.Flags().StringVar(&pbomCycloneDXFile, "pbom-cyclonedx", "", "Write PBOM in CycloneDX format (for security tool integration)")
@@ -888,10 +888,6 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 	if providerName == "github" {
 		return dispatchGitHub(flags, remoteInfo, controlsFilterList, skipControlsList)
 	}
-	if debugFile != "" {
-		logrus.Warn("--debug reports GitHub requests only; no report is written for a GitLab analyze")
-	}
-
 	remote, err := resolveGitLabTarget(flags, remoteInfo)
 	if err != nil {
 		return err
@@ -918,6 +914,7 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 
 	conf := buildGitLabConf(cleanGitlabURL, gitlabToken, flags, remote, plumberConfig, controlsFilterList, skipControlsList)
 	conf.ConfigFilePath = configPath
+	defer startGitLabDebugReport(conf)()
 	platformModeNotices(conf)
 
 	p, ok := plumberprovider.Get("gitlab")

@@ -174,8 +174,8 @@ export GITLAB_TOKEN=glpat-xxxx
 # With debug output
 ./plumber analyze --verbose
 
-# Markdown report of every GitHub request and the rate limit (plumber-debug.md,
-# or --debug=path.md)
+# Markdown report of every GitHub and GitLab request, and the GitHub rate
+# limit (plumber-debug.md, or --debug=path.md)
 ./plumber analyze --debug
 
 # Lower the score gate for testing (--threshold is deprecated and
