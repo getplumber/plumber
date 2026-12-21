@@ -1,4 +1,4 @@
-package gitlab
+package pipeline
 
 import (
 	"maps"

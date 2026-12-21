@@ -1,6 +1,8 @@
-package gitlab
+package pipeline
 
 import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
@@ -14,13 +16,13 @@ type overriddenVariablesSetting struct {
 	Variables []string `json:"variables"`
 }
 
-func overriddenVariables(cfg configgitlab.OverriddenVariables) check.Check {
-	return check.New("overridden_variables", "gitlab.pipeline.overridden_variables", cfg, func(doc *Document) (any, error) {
+func OverriddenVariables(cfg configgitlab.OverriddenVariables) check.Check {
+	return check.New("overridden_variables", "gitlab.pipeline.overridden_variables", cfg, func(doc *model.Document) (any, error) {
 		return overriddenVariablesOf(doc, cfg), nil
-	}).Reads(pipeline, check.Optional(variables))
+	}).Reads(need.Pipeline, check.Optional(need.Variables))
 }
 
-func overriddenVariablesOf(doc *Document, cfg configgitlab.OverriddenVariables) overriddenVariablesInput {
+func overriddenVariablesOf(doc *model.Document, cfg configgitlab.OverriddenVariables) overriddenVariablesInput {
 	return overriddenVariablesInput{
 		Variables: writtenVariables(doc.CI),
 		Config:    overriddenVariablesSetting{Variables: append([]string{}, cfg.Variables...)},

@@ -1,11 +1,12 @@
-package gitlab
+package pipeline
 
 import (
 	"slices"
 	"strings"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
@@ -33,13 +34,13 @@ type dockerInDockerSettings struct {
 	DetectInsecureDaemon bool `json:"detect_insecure_daemon"`
 }
 
-func dockerInDocker(cfg configgitlab.DockerInDocker) check.Check {
-	return check.New("docker_in_docker", "gitlab.pipeline.docker_in_docker", cfg, func(doc *Document) (any, error) {
+func DockerInDocker(cfg configgitlab.DockerInDocker) check.Check {
+	return check.New("docker_in_docker", "gitlab.pipeline.docker_in_docker", cfg, func(doc *model.Document) (any, error) {
 		return dockerInDockerOf(doc, cfg), nil
-	}).Reads(pipeline, check.Optional(variables))
+	}).Reads(need.Pipeline, check.Optional(need.Variables))
 }
 
-func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDockerInput {
+func dockerInDockerOf(doc *model.Document, cfg configgitlab.DockerInDocker) dockerInDockerInput {
 	in := dockerInDockerInput{
 		Jobs:   []serviceJob{},
 		Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon},
@@ -55,9 +56,9 @@ func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDo
 			DockerHost: lookup(doc.CI, job, "DOCKER_HOST"),
 		}
 		for _, s := range job.Services {
-			ref := container.ParseReference(strings.ToLower(s.Ref))
+			ref := shared.ParseReference(strings.ToLower(s.Ref))
 			if ref.Digest != "" {
-				ref = container.ParseReference(ref.Name)
+				ref = shared.ParseReference(ref.Name)
 			}
 			sj.Services = append(sj.Services, service{Image: s, Name: ref.Name, Tag: ref.Tag})
 		}

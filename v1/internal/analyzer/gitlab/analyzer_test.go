@@ -18,6 +18,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -229,7 +230,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			var doc *Document
+			var doc *model.Document
 			var err error
 			if tt.pipeline == nil {
 				doc, err = a.local(in)
@@ -278,7 +279,7 @@ func TestAnalyzerRun(t *testing.T) {
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	containerOn := controls(configgitlab.Default())
-	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(pipeline)}}}
+	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
 		findings []string
@@ -407,7 +408,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *Document) (any, error) {
+			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *model.Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})

@@ -9,15 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/check"
 )
-
-func TestNeeds(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, pipeline)
-	assert.Equal(t, check.Need{Name: "variables"}, variables)
-	assert.Equal(t, check.Need{Name: "project"}, project)
-}
 
 func TestFetchedDocument(t *testing.T) {
 	t.Parallel()
