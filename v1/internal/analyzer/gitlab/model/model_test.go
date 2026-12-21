@@ -469,9 +469,12 @@ func TestConfigItems(t *testing.T) {
 	tests := []struct {
 		name string
 		yaml string
+		used int
 		want want
 	}{
 		{name: "none", yaml: "y: 1\n"},
+		{name: "none, with nothing left for the configuration", yaml: "y: 1\n", used: maxConfigItems},
+		{name: "a scalar, with nothing left for the configuration", yaml: "x: a\n", used: maxConfigItems, want: want{problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: tooManyConfigItems}}}},
 		{name: "a scalar", yaml: "x: a\n", want: want{items: 1}},
 		{name: "at the limit, the list itself counted", yaml: list(maxItems - 1), want: want{items: maxItems - 1}},
 		{name: "one over the limit", yaml: list(maxItems), want: want{items: maxItems - 1, problems: tooMany(1)}},
@@ -483,9 +486,60 @@ func TestConfigItems(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
+			c.left -= tt.used
 			var got want
 			c.items(c.top("x"), func(ref) { got.items++ })
 			got.problems = c.Problems
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func sharedList(jobs int) string {
+	var b strings.Builder
+	b.WriteString(nested(byAlias, "a"))
+	for i := range jobs {
+		fmt.Fprintf(&b, "j%d: {script: *l8, parallel: {matrix: [{A: 1}]}}\n", i)
+	}
+	return b.String()
+}
+
+func TestConfigItemsOfEveryJob(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		jobs     int
+		first    int
+		last     int
+		matrices int
+		problems []string
+	}
+	list := ".gitlab-ci.yml: line 9: " + tooManyItems
+	tests := []struct {
+		name string
+		jobs int
+		want want
+	}{
+		{name: "under the limit of the configuration", jobs: 10, want: want{jobs: 10, first: 4703, last: 4703, matrices: 10, problems: []string{list}}},
+		{
+			name: "over it: every job stays, and one problem says so",
+			jobs: 50,
+			want: want{jobs: 50, first: 4703, matrices: 19, problems: []string{list, ".gitlab-ci.yml: line 9: " + tooManyConfigItems}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte(sharedList(tt.jobs)))
+			require.NoError(t, err)
+			got := want{jobs: len(c.Jobs), first: len(c.Jobs[0].Scripts), last: len(c.Jobs[len(c.Jobs)-1].Scripts)}
+			for _, j := range c.Jobs {
+				if j.Matrix != nil {
+					got.matrices++
+				}
+			}
+			for _, p := range c.Problems {
+				got.problems = append(got.problems, p.String())
+			}
 			assert.Equal(t, tt.want, got)
 		})
 	}

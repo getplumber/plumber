@@ -29,7 +29,8 @@ type Config struct {
 	defs    map[string][]string
 	origins map[string]Origin
 
-	truncated bool
+	left    int
+	reached []string
 }
 
 type Job struct {
@@ -125,7 +126,7 @@ func merge(main Source, includes []Source) (*Config, error) {
 	}
 	c := &Config{
 		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
-		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
+		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{}, left: maxConfigItems,
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
 	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
@@ -329,9 +330,15 @@ func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
 	return c.top(key)
 }
 
-const maxItems = 10000
+const (
+	maxItems       = 10000
+	maxConfigItems = 200000
+)
 
-const tooManyItems = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
+const (
+	tooManyConfigItems = "the configuration has more than 200000 list items once its aliases and references are followed, so the lists after this one aren't read"
+	tooManyItems       = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
+)
 
 func (c *Config) items(r ref, yield func(ref)) {
 	left := maxItems
@@ -340,8 +347,12 @@ func (c *Config) items(r ref, yield func(ref)) {
 }
 
 func (c *Config) each(r ref, depth int, left *int, yield func(ref)) {
+	if r.node == nil {
+		return
+	}
 	*left--
-	if *left < 0 {
+	c.left--
+	if c.over(*left) {
 		return
 	}
 	r, resolved := c.resolve(r)
@@ -349,7 +360,7 @@ func (c *Config) each(r ref, depth int, left *int, yield func(ref)) {
 	case !resolved || r.node == nil || depth > maxReferences:
 	case r.node.Kind == yaml.SequenceNode:
 		for _, n := range r.node.Content {
-			if *left < 0 {
+			if c.over(*left) {
 				return
 			}
 			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, left, yield)
@@ -359,9 +370,17 @@ func (c *Config) each(r ref, depth int, left *int, yield func(ref)) {
 	}
 }
 
+func (c *Config) over(left int) bool { return left < 0 || c.left < 0 }
+
 func (c *Config) overrun(r ref, left int) {
-	if left < 0 {
-		c.truncated = true
+	switch {
+	case c.left < 0 && !slices.Contains(c.reached, tooManyConfigItems):
+		c.reached = append(c.reached, tooManyConfigItems)
+		c.problem(r, tooManyConfigItems)
+	case left < 0:
+		if !slices.Contains(c.reached, tooManyItems) {
+			c.reached = append(c.reached, tooManyItems)
+		}
 		c.problem(r, tooManyItems)
 	}
 }

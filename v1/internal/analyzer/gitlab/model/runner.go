@@ -78,7 +78,7 @@ func (c *Config) matrix(chain []ref) []map[string]string {
 		out = append(out, c.combinations(entry, &left)...)
 	})
 	c.overrun(entries, left)
-	if left < 0 || len(out) > maxMatrixJobs {
+	if c.over(left) || len(out) > maxMatrixJobs {
 		return nil
 	}
 	return out

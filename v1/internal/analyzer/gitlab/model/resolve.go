@@ -71,8 +71,8 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 	locateVariables(c.Variables, located.Variables, "", 0)
 	c.ProjectFiles = located.ProjectFiles
 	c.Problems = located.Problems
-	if c.truncated {
-		c.Problems = append(c.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + tooManyItems})
+	for _, msg := range c.reached {
+		c.Problems = append(c.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + msg})
 	}
 	return c, nil
 }
