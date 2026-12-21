@@ -1,10 +1,11 @@
-package model
+package document
 
 import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
@@ -15,15 +16,15 @@ func TestDocumentProblems(t *testing.T) {
 	}
 	tests := []struct {
 		name      string
-		workflows []*Workflow
+		workflows []*model.Workflow
 		invalid   []string
 		want      want
 	}{
 		{name: "no workflow"},
-		{name: "no problem", workflows: []*Workflow{{Path: "a.yml"}}},
+		{name: "no problem", workflows: []*model.Workflow{{Path: "a.yml"}}},
 		{
 			name: "each problem with the path of its workflow",
-			workflows: []*Workflow{
+			workflows: []*model.Workflow{
 				{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}, {Line: 5, Message: "y"}}},
 				{Path: "b.yml"},
 				{Path: "c.yml", Problems: []yamldoc.Problem{{Line: 1, Message: "z"}}},
@@ -32,7 +33,7 @@ func TestDocumentProblems(t *testing.T) {
 		},
 		{
 			name:      "invalid files after the problems",
-			workflows: []*Workflow{{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}},
+			workflows: []*model.Workflow{{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}},
 			invalid:   []string{"parse b.yml: yaml: line 1: bad"},
 			want:      want{problems: []string{"a.yml: line 2: x", "parse b.yml: yaml: line 1: bad"}},
 		},

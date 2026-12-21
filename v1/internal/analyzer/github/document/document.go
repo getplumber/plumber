@@ -1,12 +1,14 @@
-package model
+package document
 
-import "fmt"
+import (
+	"fmt"
 
-const WorkflowsDir = ".github/workflows"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+)
 
 type Document struct {
-	Workflows []*Workflow `json:"workflows"`
-	Invalid   []string    `json:"-"`
+	Workflows []*model.Workflow `json:"workflows"`
+	Invalid   []string          `json:"-"`
 }
 
 func (d *Document) Problems() []string {
