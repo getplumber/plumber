@@ -24,7 +24,10 @@ func Kind(includeType string) string {
 }
 
 func NewIncluded(kind, location, ref string) Included {
-	path := cleanPath(location)
+	path := location
+	if kind == "component" {
+		path = componentPath(location)
+	}
 	names := []string{path}
 	add := func(n string) {
 		if !slices.Contains(names, n) {
@@ -39,17 +42,12 @@ func NewIncluded(kind, location, ref string) Included {
 	return Included{Kind: kind, Location: location, Path: path, Names: names}
 }
 
-func cleanPath(location string) string {
+func componentPath(location string) string {
 	if before, _, ok := strings.CutLast(location, "@"); ok {
 		location = before
 	}
-	for _, server := range []string{"$CI_SERVER_FQDN/", "${CI_SERVER_FQDN}/", "$CI_SERVER_HOST/", "${CI_SERVER_HOST}/"} {
-		location = strings.TrimPrefix(location, server)
-	}
-	if host, rest, ok := strings.Cut(location, "/"); ok && strings.Contains(host, ".") {
-		return rest
-	}
-	return location
+	_, path, _ := strings.Cut(location, "/")
+	return path
 }
 
 func (s Source) Included() []Included {

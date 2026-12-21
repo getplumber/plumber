@@ -50,7 +50,7 @@ func TestWeakenedJobsOf(t *testing.T) {
 			want: `{
 				"jobs": [{
 					"name": "semgrep-sast", "file": ".gitlab-ci.yml", "line": 3, "origin": "template",
-					"include": "Jobs/SAST.gitlab-ci.yml", "overrides": ["rules"],
+					"include": "Jobs/SAST.gitlab-ci.yml", "overrides": ["rules"], "in_include": false,
 					"allow_failure": {"value": "true", "file": ".gitlab-ci.yml", "line": 4},
 					"when": {"value": "manual", "file": ".gitlab-ci.yml", "line": 5},
 					"rules": [{"value": "never", "file": ".gitlab-ci.yml", "line": 7}]
@@ -65,7 +65,7 @@ func TestWeakenedJobsOf(t *testing.T) {
 			name: "a job with none of them",
 			ci:   &model.Config{Jobs: []model.Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"}}},
 			want: `{
-				"jobs": [{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": [], "rules": []}],
+				"jobs": [{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": [], "in_include": false, "rules": []}],
 				"config": {
 					"security_job_patterns": [],
 					"allow_failure_must_be_false": false, "when_must_not_be_manual": false, "rules_must_not_be_redefined": false

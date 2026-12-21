@@ -21,14 +21,16 @@ missing(groups, includes) := concat(", or ", [_missing(group, present) | some gr
 # METADATA
 # title: Redefined jobs
 # description: |
-#   Each job the project redefines in an include that a group names: the
-#   name, the job, and its redefined keys as text for a message.
+#   Each job of an include that a group names, which the project redefines:
+#   the name, the job, and its redefined keys as text for a message. A job
+#   that only extends a job of the include doesn't redefine it.
 redefined(groups, includes, jobs) := {{"name": name, "job": job, "keys": keys} |
 	some name in listed(groups)
 	some inc in includes
 	name in inc.names
 	some job in jobs
 	job.include == inc.location
+	job.in_include
 	job.overrides != []
 	keys := concat(", ", [$"`{k}`" | some k in job.overrides])
 }

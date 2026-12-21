@@ -9,6 +9,7 @@ type originJob struct {
 	Origin    string   `json:"origin"`
 	Include   string   `json:"include"`
 	Overrides []string `json:"overrides"`
+	InInclude bool     `json:"in_include"`
 }
 
 func originOf(job model.Job) originJob {
@@ -19,5 +20,6 @@ func originOf(job model.Job) originJob {
 		Origin:    job.Origin,
 		Include:   job.Include,
 		Overrides: append([]string{}, job.Overrides...),
+		InInclude: job.InInclude,
 	}
 }

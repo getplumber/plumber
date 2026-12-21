@@ -41,7 +41,7 @@ func TestRequiredOf(t *testing.T) {
 					{"location": "Jobs/SAST.gitlab-ci.yml", "names": ["Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"]},
 					{"location": "/go.yml", "names": ["/go.yml", "/go", "templates/go/go"]}
 				],
-				"jobs": [{"name": "go-build", "file": ".gitlab-ci.yml", "line": 4, "origin": "project", "include": "/go.yml", "overrides": ["script"]}],
+				"jobs": [{"name": "go-build", "file": ".gitlab-ci.yml", "line": 4, "origin": "project", "include": "/go.yml", "overrides": ["script"], "in_include": false}],
 				"config": {"required_groups": [["templates/go/go"]]}
 			}`,
 		},
@@ -52,7 +52,7 @@ func TestRequiredOf(t *testing.T) {
 			want: `{
 				"file": ".gitlab-ci.yml",
 				"includes": [{"location": "gitlab.com/c/sast/sast@1", "names": ["c/sast/sast", "gitlab.com/c/sast/sast@1"]}],
-				"jobs": [{"name": "go-build", "file": ".gitlab-ci.yml", "line": 4, "origin": "project", "include": "/go.yml", "overrides": ["script"]}],
+				"jobs": [{"name": "go-build", "file": ".gitlab-ci.yml", "line": 4, "origin": "project", "include": "/go.yml", "overrides": ["script"], "in_include": false}],
 				"config": {"required_groups": [["c/sast/sast", "c/go/go"]]}
 			}`,
 		},

@@ -29,6 +29,12 @@ func TestConfigOrigin(t *testing.T) {
 			want:     want{origin: sast, overrides: []string{"rules", "when"}},
 		},
 		{name: "a job extending an included job", included: ".sast: {}\n", main: "build:\n  extends: [.own, .sast]\n.own: {}\n", want: want{origin: sast}},
+		{
+			name:     "a job extending an included job through a job of the project",
+			included: ".sast: {}\n",
+			main:     "build:\n  extends: .own\n.own:\n  extends: .sast\n",
+			want:     want{origin: sast},
+		},
 		{name: "a job extending a job of the project", main: "build:\n  extends: .own\n.own: {}\n", want: want{origin: Origin{Kind: Hardcoded}}},
 		{name: "a job extending a job no file has", main: "build:\n  extends: .gone\n", want: want{}},
 		{name: "a job whose extends can't be resolved", main: "build:\n  extends: !reference [.gone, x]\n", want: want{}},

@@ -50,7 +50,7 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		locateVariables(j.Variables, l.Variables, j.File, j.Line)
 		locateScripts(j, l.Scripts)
 		locateServices(j, l.Services)
-		j.Origin, j.Include, j.Overrides = l.Origin, l.Include, l.Overrides
+		j.Origin, j.Include, j.Overrides, j.InInclude = l.Origin, l.Include, l.Overrides, l.InInclude
 		locateKeyword(j.AllowFailure, l.AllowFailure, j)
 		locateKeyword(j.When, l.When, j)
 		for i := range j.Rules {

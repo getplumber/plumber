@@ -41,8 +41,8 @@ func TestHardcodedJobsOf(t *testing.T) {
 				{Name: "sast", File: "https://h/sast.yml", Line: 2, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml"},
 			}},
 			want: `{"jobs": [
-				{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": []},
-				{"name": "sast", "file": "https://h/sast.yml", "line": 2, "origin": "template", "include": "Jobs/SAST.gitlab-ci.yml", "overrides": []}
+				{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": [], "in_include": false},
+				{"name": "sast", "file": "https://h/sast.yml", "line": 2, "origin": "template", "include": "Jobs/SAST.gitlab-ci.yml", "overrides": [], "in_include": false}
 			]}`,
 		},
 		{name: "no job", ci: &model.Config{}, want: `{"jobs": []}`},

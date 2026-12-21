@@ -283,6 +283,14 @@ func TestIncludeOrigins(t *testing.T) {
 			list: []gitlab.Include{{Type: "remote", Location: "https://x/a.yml", ContextProject: "o/gone", ContextSHA: "s"}},
 			want: want{origins: []model.Origin{{Kind: "remote", Location: "https://x/a.yml"}}},
 		},
+		{
+			name: "an include with no context project, after a template with no blob, is its own origin",
+			list: []gitlab.Include{
+				{Type: "template", Location: "Jobs/SAST.gitlab-ci.yml"},
+				{Type: "remote", Location: "https://x/a.yml"},
+			},
+			want: want{origins: []model.Origin{{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml"}, {Kind: "remote", Location: "https://x/a.yml"}}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

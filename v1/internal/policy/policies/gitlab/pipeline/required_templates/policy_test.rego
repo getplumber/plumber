@@ -9,7 +9,7 @@ includes := [
 
 job(name, file, line, overrides) := {
 	"name": name, "file": file, "line": line,
-	"origin": "x", "include": includes[0].location, "overrides": overrides,
+	"origin": "x", "include": includes[0].location, "overrides": overrides, "in_include": true,
 }
 
 jobs := [job("go-build", ".gitlab-ci.yml", 4, ["script", "stage"]), job("go-test", "https://h/go.yml", 9, [])]

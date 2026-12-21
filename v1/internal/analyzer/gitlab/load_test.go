@@ -94,7 +94,7 @@ func TestResolve(t *testing.T) {
 				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded},
 				{
 					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
-					InheritDefaultImage: true, Origin: "project", Include: "/x.yml",
+					InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true,
 				},
 			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
@@ -111,7 +111,7 @@ func TestResolve(t *testing.T) {
 				}},
 			},
 			want: want{jobs: []model.Job{{
-				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"},
+				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"}, InInclude: true,
 				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}},
 			}}, includes: []model.Included{model.NewIncluded("component", "gitlab.com/g/c/scan@1", "")}},
 		},

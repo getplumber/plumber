@@ -78,20 +78,23 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 }
 
 func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
-	type at struct{ project, sha string }
+	type at struct {
+		project, sha string
+		ok           bool
+	}
 	from := make([]at, len(list))
 	for i, inc := range list {
 		if project, sha, _, err := splitBlob(base, inc.Blob); err == nil {
-			from[i] = at{project, sha}
+			from[i] = at{project, sha, true}
 		}
 	}
 	parent := func(i int) int {
 		inc := list[i]
-		if strings.EqualFold(inc.ContextProject, self) {
+		if inc.ContextProject == "" || strings.EqualFold(inc.ContextProject, self) {
 			return -1
 		}
 		return slices.IndexFunc(from, func(f at) bool {
-			return strings.EqualFold(f.project, inc.ContextProject) && f.sha == inc.ContextSHA
+			return f.ok && strings.EqualFold(f.project, inc.ContextProject) && f.sha == inc.ContextSHA
 		})
 	}
 	out := make([]model.Origin, len(list))

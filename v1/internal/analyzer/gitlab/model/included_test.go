@@ -50,6 +50,17 @@ func TestNewIncluded(t *testing.T) {
 			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}}},
 		},
 		{
+			name: "a component on a host with a port and no dot", kind: "component", location: "gitlab-internal:8443/components/sast/sast@1",
+			want: want{included: Included{
+				Kind: "component", Location: "gitlab-internal:8443/components/sast/sast@1", Path: "components/sast/sast",
+				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"},
+			}},
+		},
+		{
+			name: "a local file in a folder with a dot keeps its folder", kind: "local", location: "configs.d/build.yml",
+			want: want{included: Included{Kind: "local", Location: "configs.d/build.yml", Path: "configs.d/build.yml", Names: []string{"configs.d/build.yml", "configs.d/build"}}},
+		},
+		{
 			name: "a template, also without its extension", kind: "template", location: "Jobs/SAST.gitlab-ci.yml",
 			want: want{included: Included{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", Names: []string{"Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"}}},
 		},

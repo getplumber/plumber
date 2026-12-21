@@ -727,7 +727,7 @@ func TestBuild(t *testing.T) {
 			},
 			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
 				{
-					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"},
+					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"}, InInclude: true,
 					Scripts: []Script{{Text: "s", File: "c@1", Line: 2}},
 					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}},
 				},
@@ -756,7 +756,7 @@ func TestBuild(t *testing.T) {
 				jobs: []Job{
 					{
 						Name: "test", File: ".gitlab-ci.yml", Line: 1, Image: &Image{Ref: "a:1", File: "a.yml", Line: 2}, InheritDefaultImage: true,
-						Origin: "template", Include: "Jobs/A.yml", Overrides: []string{"stage"},
+						Origin: "template", Include: "Jobs/A.yml", Overrides: []string{"stage"}, InInclude: true,
 					},
 					{
 						Name: "own", File: ".gitlab-ci.yml", Line: 3, Image: &Image{Ref: "base:1", File: "b.yml", Line: 4}, InheritDefaultImage: true,
@@ -772,7 +772,7 @@ func TestBuild(t *testing.T) {
 				Decode("a.yml", []byte("x:\n  image: a:1\n")),
 				Decode("b.yml", []byte("\nx:\n  image: b:1\n")),
 			},
-			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{Name: "x", File: "b.yml", Line: 2, Image: &Image{Ref: "b:1", File: "b.yml", Line: 3}, InheritDefaultImage: true}}},
+			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{Name: "x", File: "b.yml", Line: 2, Image: &Image{Ref: "b:1", File: "b.yml", Line: 3}, InheritDefaultImage: true, InInclude: true}}},
 		},
 		{
 			name: "an include that isn't valid is a problem, not an error",
