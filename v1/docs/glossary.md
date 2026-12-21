@@ -52,6 +52,17 @@ _Avoid_: error code, rule id
 The Rego code of a check, and the source of truth for it: it decides which inputs raise which ISSUE code.
 _Avoid_: rule (for the code)
 
+**Capability**:
+Something a job does that puts it in scope of the authorized runners check, such as detecting leaked secrets
+(`secret_detection`) or reading secrets from a store like Vault (`secrets_access`). Such a job must run on a runner
+the settings authorize.
+_Avoid_: feature, permission, sensitive job (for the capability itself)
+
+**Recognizer**:
+One way to find a capability in a job: a tool, such as `gitleaks`, and the patterns of its images, commands, includes,
+report types or keywords.
+_Avoid_: detector, matcher
+
 **mise**:
 mise-en-place, the tool that sets up a project's tools and tasks. Its analyzer runs on both providers.
 _Avoid_: mise-en-place (in keys and code)
