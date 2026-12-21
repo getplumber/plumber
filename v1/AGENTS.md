@@ -17,12 +17,8 @@ Read what the task needs:
 
 ## Code style
 
-- Write current, idiomatic Go for the version in `go.mod`. Before you write or change Go, run the use-modern-go
-  skill and follow the whole output, even where nearby code is older:
-  `sh .agents/skills/use-modern-go/scripts/run-tool.sh list --file-path <file.go>` (from the repository root).
-- For the rest, follow the [Google Go Style Guide](https://google.github.io/styleguide/go/guide), its
-  [Decisions](https://google.github.io/styleguide/go/decisions) and
-  [Best Practices](https://google.github.io/styleguide/go/best-practices). The skill wins where they disagree.
+- Before you write, change or review Go, run the go-style skill. It orders the guides, names the patterns, and gives the
+  test shape.
 - No comments in Go or Rego, doc comments included. [ADR 0001](docs/adr/0001-no-comments-in-code.md) says where each
   kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
   delete-comment skill.
@@ -65,8 +61,8 @@ Read what the task needs:
    `//nolint` names one linter and says why.
 9. One issue per change. An issue gets one PR, or a stack of PRs when the issue says so: each PR is based on the one
    below it, they squash-merge into `release/v1` from the bottom up, and the next one is retargeted after each merge.
-   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Open one with `/open-issue`,
-   which first checks that it is needed.
+   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Before you open one, check
+   the board for an issue that already covers the change.
 10. After the last merge of an issue into `release/v1`, check the issue against what merged and close it by hand:
     `Closes` does nothing here, since `release/v1` isn't the default branch. Anything missing becomes a new issue.
 
@@ -92,15 +88,8 @@ have the `cli` build tag.
 
 ## Adding a check
 
-It goes in the file of its control, `pkg/config/<provider>/<control>.go`: its settings, its default and its ISSUE
-codes, with their texts. `Setting` names the block of `.plumber.yaml` that turns a code on. When both providers have the
-check, its codes go in `pkg/config/control/<control>.go`, once. Add its keys to `docs/config-reference.md`. The tests fail
-when a block has no code, or when a policy raises a code the catalog doesn't have. A new code also goes in the frozen
-list of `pkg/config/catalog_test.go`, and an existing one never changes
-([ADR 0014](docs/adr/0014-issue-codes-live-in-go.md)).
-
-Its policy goes in `internal/policy/policies/<provider>/<control>/<check>/`, with its tests, and gets its line in the
-provider's `controls.go`.
+Run the add-check skill. A check is Go that reads its needs and shapes the data, and a policy that decides every
+finding.
 
 ## Generated documents
 

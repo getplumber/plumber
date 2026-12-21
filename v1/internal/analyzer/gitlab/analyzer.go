@@ -8,8 +8,8 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -44,7 +44,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 	}}
 }
 
-func (a Analyzer) Controls() []policy.Control {
+func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings)
 }
 
@@ -55,13 +55,13 @@ func (a Analyzer) file() string {
 	return strings.TrimPrefix(path.Clean("/"+a.settings.CIFile), "/")
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
 	if in.Offline() {
 		doc, err := a.local(in)
 		if err != nil {
 			return nil, err
 		}
-		return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+		return analyzer.Evaluate(ctx, in, doc, controls)
 	}
 	r, err := newReader(ctx, in)
 	if err != nil {
@@ -70,7 +70,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 	var p *model.Pipeline
 	var vars map[string]model.Variable
 	var proj *model.Project
-	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{
+	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, map[string]analyzer.Read{
 		pipeline.Name: func(ctx context.Context) error {
 			p = r.readPipeline(ctx)
 			return nil
@@ -92,7 +92,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.
 		return nil, err
 	}
 	doc.Project = proj
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
 func (a Analyzer) local(in analyzer.Input) (*Document, error) {

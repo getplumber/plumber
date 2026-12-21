@@ -1,0 +1,40 @@
+---
+name: add-check
+description: Use when adding a check or an ISSUE code to v1/, or moving a control's checks to Go-built inputs.
+---
+
+# Add a check
+
+A check is Go and a policy, and the policy is the source of truth. The Go side says what the check reads and changes
+the data; the policy reads that data and the settings, and decides every finding ([ADR 0021](../../../v1/docs/adr/0021-checks-declare-their-needs-and-build-their-input.md)).
+A reader opens one Go function and one short policy and sees what makes the check fail.
+
+Write the Go under the go-style skill. Run the commands from `v1/`.
+
+## Steps
+
+1. **Configuration.** In `pkg/config/<block>/<control>.go`, or `pkg/config/control/<control>.go` when both providers
+   have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
+   turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
+   ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.
+2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `workflows`…). Mark one
+   `check.Optional` when the check copes without it. A new need is declared in the analyzer's `controls.go`, and its read in a file of its own, such as `gitlab/variables.go`.
+3. **Input.** In the analyzer's file for the control, such as `internal/analyzer/gitlab/container.go`, write the check:
+   `check.New(name, policyPackage, cfg, func(doc *Document) (any, error) {…}).Reads(needs…)`. The func does every piece of
+   data work: picking nodes, resolving variables, parsing references, folding names, applying defaults. It never reads a
+   setting to decide: it passes the settings under `config`, folded into the same form as the data when needed (the
+   patterns of `exempt_images`). Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
+   with non-nil slices, each item carrying the file and line a finding reports. Data work both providers need goes
+   in `internal/analyzer/control/<control>/` or `internal/image`, such as `container.ForbiddenTagsInput`.
+4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`.
+5. **Policy.** `internal/policy/policies/<block>/<control>/<check>/policy.rego`, package named after the path. A check
+   both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
+   `policies/lib/<control>/`, as functions that only compare. Each `deny` rule has `# METADATA` with a title, a description and
+   `entrypoint: true`, and returns `{code, file, line, message}`. Rules hold every decision: matching the
+   settings, exemptions, what is left out. Data work found here, like parsing or folding a name, goes back to step 3.
+6. **Tests.** `policy_test.rego` beside it is table-driven, like Go: a `cases` object keyed by name, and
+   `test_deny[name] if { some name, tc in cases; … }`, so `opa test` names a failing row. One case raises each code,
+   one raises none. Go tests cover the input func.
+7. **Check.** `make -C v1 test-rego`, `go test -cover ./...`, `make -C v1 test-integration`, `make -C v1 lint`. Done
+   when Rego is at 100%, the registry test finds a check for every policy, the catalog test finds every code, and
+   lint says `0 issues.`

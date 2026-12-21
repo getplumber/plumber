@@ -1,25 +1,20 @@
 package gitlab
 
 import (
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 var (
-	pipeline  = policy.Need{Name: "pipeline", Offline: true}
-	variables = policy.Need{Name: "variables"}
-	project   = policy.Need{Name: "project"}
+	pipeline  = check.Need{Name: "pipeline", Offline: true}
+	variables = check.Need{Name: "variables"}
+	project   = check.Need{Name: "project"}
 )
 
-func controls(s *configgitlab.Gitlab) []policy.Control {
+func controls(s *configgitlab.Gitlab) []check.Control {
 	c, f := s.Container, s.Functions
-	return []policy.Control{
-		policy.NewControl("container", c,
-			policy.Check{Name: "forbidden_tags", Config: c.ForbiddenTags},
-			policy.Check{Name: "authorized_sources", Config: c.AuthorizedSources},
-		).Reads(pipeline, policy.Optional(variables)),
-		policy.NewControl("functions", f,
-			policy.Check{Name: "authorized_sources", Config: f.AuthorizedSources},
-		).Reads(pipeline, policy.Optional(project)),
+	return []check.Control{
+		check.NewControl("container", c, forbiddenTags(c.ForbiddenTags), authorizedSources(c.AuthorizedSources)),
+		check.NewControl("functions", f, functionSources(f.AuthorizedSources)),
 	}
 }

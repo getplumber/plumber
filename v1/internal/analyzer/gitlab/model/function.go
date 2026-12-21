@@ -69,13 +69,13 @@ func functionRef(n *yaml.Node) (ref, kind string) {
 	var v any
 	_ = n.Decode(&v) //nolint:errcheck // a node that doesn't decode renders as null, and stays untrusted
 	if ref, ok := structured(v); ok {
-		return ref, remote
+		return ref, Remote
 	}
 	rendered, err := json.Marshal(v)
 	if err != nil {
-		return fmt.Sprint(v), remote
+		return fmt.Sprint(v), Remote
 	}
-	return string(rendered), remote
+	return string(rendered), Remote
 }
 
 func structured(v any) (string, bool) {
@@ -140,7 +140,7 @@ func hostPath(url string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(s, "/"), ".git")
 }
 
-const remote = "remote"
+const Remote = "remote"
 
 func classify(ref string) string {
 	switch {
@@ -149,5 +149,5 @@ func classify(ref string) string {
 	case strings.HasPrefix(ref, "builtin://"):
 		return "builtin"
 	}
-	return remote
+	return Remote
 }

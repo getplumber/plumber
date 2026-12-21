@@ -63,16 +63,16 @@ func TestLoad(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		opts env.LoaderOptions
+		file string
 		want want
 	}{
-		{name: "named file", opts: env.LoaderOptions{Config: valid}, want: want{path: valid}},
-		{name: "invalid file", opts: env.LoaderOptions{Config: invalid}, want: want{error: "plumber config migrate"}},
+		{name: "named file", file: valid, want: want{path: valid}},
+		{name: "invalid file", file: invalid, want: want{error: "plumber config migrate"}},
 		{name: "no file", want: want{error: "no .plumber.yaml in the working directory or its parents: name a file with -c"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, path, err := load(env.New(), tt.opts)
+			cfg, path, err := load(env.New(), tt.file)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -83,7 +83,7 @@ func TestLoad(t *testing.T) {
 		})
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(dir, plumberconfig.DefaultFile), []byte("version: \"3.0\"\n"), 0o600))
-	_, path, err := load(env.New(), env.LoaderOptions{})
+	_, path, err := load(env.New(), "")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(dir, plumberconfig.DefaultFile), path)
 }

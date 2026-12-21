@@ -5,7 +5,6 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -19,9 +18,7 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-const query = "data.plumber.deny"
-
-//go:embed policies/plumber policies/github policies/gitlab policies/lib
+//go:embed policies
 var policies embed.FS
 
 var compiler = sync.OnceValues(func() (*ast.Compiler, error) {
@@ -34,8 +31,6 @@ func compile(fsys fs.FS) (*ast.Compiler, error) {
 		switch {
 		case err != nil:
 			return err
-		case d.IsDir() && d.Name() == "testdata":
-			return fs.SkipDir
 		case d.IsDir() || path.Ext(name) != ".rego" || strings.HasSuffix(name, "_test.rego"):
 			return nil
 		}
@@ -56,31 +51,42 @@ func compile(fsys fs.FS) (*ast.Compiler, error) {
 	return c, nil
 }
 
-type Input struct {
-	Analyzer string    `json:"analyzer"`
-	Document any       `json:"document"`
-	Controls []Control `json:"controls"`
+var (
+	queriesMu sync.Mutex
+	queries   = map[string]func() (rego.PreparedEvalQuery, error){}
+)
+
+func prepare(ctx context.Context, query string) (rego.PreparedEvalQuery, error) {
+	queriesMu.Lock()
+	prepared, ok := queries[query]
+	if !ok {
+		prepared = sync.OnceValues(func() (rego.PreparedEvalQuery, error) {
+			c, err := compiler()
+			if err != nil {
+				return rego.PreparedEvalQuery{}, err
+			}
+			return rego.New(rego.Compiler(c), rego.Query(query)).PrepareForEval(context.WithoutCancel(ctx))
+		})
+		queries[query] = prepared
+	}
+	queriesMu.Unlock()
+	return prepared()
 }
 
-func Eval(ctx context.Context, in Input) ([]finding.Finding, error) {
-	if in.Document == nil {
-		return nil, errors.New("no document to evaluate")
-	}
-	if len(in.Controls) == 0 {
-		return nil, errors.New("no control to run")
-	}
-	c, err := compiler()
+func Eval(ctx context.Context, pkg string, input any) ([]finding.Finding, error) {
+	query := "data." + pkg + ".deny"
+	prepared, err := prepare(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	rs, err := rego.New(rego.Compiler(c), rego.Query(query), rego.Input(in)).Eval(ctx)
+	rs, err := prepared.Eval(ctx, rego.EvalInput(input))
 	if err != nil {
 		return nil, fmt.Errorf("evaluate %s: %w", query, err)
 	}
-	return findings(rs)
+	return findings(query, rs)
 }
 
-func findings(rs rego.ResultSet) ([]finding.Finding, error) {
+func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 	if len(rs) != 1 || len(rs[0].Expressions) != 1 {
 		return nil, fmt.Errorf("%s returned no deny set", query)
 	}
@@ -99,6 +105,5 @@ func findings(rs rego.ResultSet) ([]finding.Finding, error) {
 		}
 		out[i].Severity = cmp.Or(f.Severity, issue.Severity)
 	}
-	finding.Sort(out)
 	return out, nil
 }
