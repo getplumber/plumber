@@ -40,7 +40,7 @@ func TestDockerInDockerOf(t *testing.T) {
 					{Name: "none"},
 					{
 						Name:      "dind",
-						Services:  []model.Image{{Ref: "registry.example.com/mirror/Docker:24-DIND", File: "ci/a.yml", Line: 2}},
+						Services:  []model.Image{{Ref: "registry.example.com/mirror/Docker:24-DIND", File: "ci/a.yml", Line: 2}, {Ref: "docker:27-dind@sha256:abc", File: "ci/a.yml", Line: 3}},
 						Variables: map[string]model.Variable{"docker_tls_certdir": {Value: "", File: "ci/a.yml", Line: 4}},
 					},
 				},
@@ -48,9 +48,12 @@ func TestDockerInDockerOf(t *testing.T) {
 			want: `{
 				"jobs": [{
 					"name": "dind",
-					"services": [{"ref": "registry.example.com/mirror/Docker:24-DIND", "file": "ci/a.yml", "line": 2, "name": "registry.example.com/mirror/docker", "tag": "24-dind"}],
-					"tls_certdir": {"name": "docker_tls_certdir", "key": "DOCKER_TLS_CERTDIR", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4, "own": false},
-					"docker_host": {"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}
+					"services": [
+						{"ref": "registry.example.com/mirror/Docker:24-DIND", "file": "ci/a.yml", "line": 2, "name": "registry.example.com/mirror/docker", "tag": "24-dind"},
+						{"ref": "docker:27-dind@sha256:abc", "file": "ci/a.yml", "line": 3, "name": "docker", "tag": "27-dind"}
+					],
+					"tls_certdir": [{"name": "docker_tls_certdir", "key": "DOCKER_TLS_CERTDIR", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4, "own": false}],
+					"docker_host": [{"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}]
 				}],
 				"config": {"detect_insecure_daemon": true}
 			}`,
@@ -73,14 +76,23 @@ func TestDockerInDockerOf(t *testing.T) {
 
 func TestLookup(t *testing.T) {
 	t.Parallel()
-	ci := &model.Config{Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "root"}}}
+	ci := &model.Config{Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "root"}, "OTHER": {}}}
+	root := writtenVariable{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "root"}
 	tests := []struct {
 		name string
 		job  model.Job
-		want *writtenVariable
+		want []writtenVariable
 	}{
-		{name: "the job's, in any case", job: model.Job{Name: "a", Variables: map[string]model.Variable{"docker_host": {Value: "job"}}}, want: &writtenVariable{Name: "docker_host", Key: "DOCKER_HOST", Value: "job", Job: "a"}},
-		{name: "the root's when the job has none", job: model.Job{Name: "b"}, want: &writtenVariable{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "root"}},
+		{
+			name: "the job's in any case, then the root's",
+			job:  model.Job{Name: "a", Variables: map[string]model.Variable{"docker_host": {Value: "job"}, "DOCKER_HOST": {Value: "upper"}}},
+			want: []writtenVariable{
+				{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "upper", Job: "a"},
+				{Name: "docker_host", Key: "DOCKER_HOST", Value: "job", Job: "a"},
+				root,
+			},
+		},
+		{name: "the root's when the job has none", job: model.Job{Name: "b"}, want: []writtenVariable{root}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -88,5 +100,5 @@ func TestLookup(t *testing.T) {
 			assert.Equal(t, tt.want, lookup(ci, tt.job, "DOCKER_HOST"))
 		})
 	}
-	assert.Nil(t, lookup(&model.Config{}, model.Job{}, "DOCKER_HOST"))
+	assert.Equal(t, []writtenVariable{}, lookup(&model.Config{}, model.Job{}, "DOCKER_HOST"))
 }

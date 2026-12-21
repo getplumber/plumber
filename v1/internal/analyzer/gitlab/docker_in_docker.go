@@ -16,10 +16,10 @@ type dockerInDockerInput struct {
 }
 
 type serviceJob struct {
-	Name       string           `json:"name"`
-	Services   []service        `json:"services"`
-	TLSCertDir *writtenVariable `json:"tls_certdir"`
-	DockerHost *writtenVariable `json:"docker_host"`
+	Name       string            `json:"name"`
+	Services   []service         `json:"services"`
+	TLSCertDir []writtenVariable `json:"tls_certdir"`
+	DockerHost []writtenVariable `json:"docker_host"`
 }
 
 type service struct {
@@ -56,6 +56,9 @@ func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDo
 		}
 		for _, s := range job.Services {
 			ref := container.ParseReference(strings.ToLower(s.Ref))
+			if ref.Digest != "" {
+				ref = container.ParseReference(ref.Name)
+			}
 			sj.Services = append(sj.Services, service{Image: s, Name: ref.Name, Tag: ref.Tag})
 		}
 		in.Jobs = append(in.Jobs, sj)
@@ -63,11 +66,12 @@ func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDo
 	return in
 }
 
-func lookup(ci *model.Config, job model.Job, name string) *writtenVariable {
+func lookup(ci *model.Config, job model.Job, name string) []writtenVariable {
+	out := []writtenVariable{}
 	for _, v := range slices.Concat(written(ci, job.Variables, job.Name), written(ci, ci.Variables, "")) {
 		if v.Key == name {
-			return &v
+			out = append(out, v)
 		}
 	}
-	return nil
+	return out
 }

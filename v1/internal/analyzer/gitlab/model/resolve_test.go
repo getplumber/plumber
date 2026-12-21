@@ -67,13 +67,13 @@ func TestResolve(t *testing.T) {
 				vars: map[string]Variable{
 					"G":    {Value: "g", File: ".gitlab-ci.yml", Line: 3},
 					"H":    {Value: "h", File: "c.yml", Line: 2},
-					"GONE": {Value: "x"},
+					"GONE": {Value: "x", Unlocated: true},
 				},
 				jobs: []Job{{
 					Name: "own", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true,
 					Variables: map[string]Variable{
 						"A": {Value: "a", File: ".gitlab-ci.yml", Line: 6},
-						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4},
+						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4, Unlocated: true},
 					},
 					Scripts:  []Script{{Text: "x", File: ".gitlab-ci.yml", Line: 7}, {Text: "more", File: ".gitlab-ci.yml", Line: 4}},
 					Services: []Image{{Ref: "s:1", File: ".gitlab-ci.yml", Line: 8}, {Ref: "new:1", File: ".gitlab-ci.yml", Line: 4}},

@@ -34,10 +34,11 @@ func TestWritten(t *testing.T) {
 	}{
 		{name: "none", want: []writtenVariable{}},
 		{
-			name: "sorted by name, keyed in upper case, own when a project file sets it",
-			vars: map[string]model.Variable{"b": {Value: "2", File: "t.yml"}, "A": {Value: "1", File: "ci/own.yml"}},
+			name: "sorted by name, keyed in upper case, own when a project file is where the variable was found",
+			vars: map[string]model.Variable{"b": {Value: "2", File: "t.yml"}, "A": {Value: "1", File: "ci/own.yml"}, "C": {Value: "3", File: "ci/own.yml", Unlocated: true}},
 			want: []writtenVariable{
 				{Name: "A", Key: "A", Value: "1", Job: "build", File: "ci/own.yml", Own: true},
+				{Name: "C", Key: "C", Value: "3", Job: "build", File: "ci/own.yml"},
 				{Name: "b", Key: "B", Value: "2", Job: "build", File: "t.yml"},
 			},
 		},

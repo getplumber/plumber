@@ -12,6 +12,8 @@ variable(value) := {"name": "V", "value": value, "job": "build", "file": "ci/a.y
 
 job(services, certdir, host) := {"name": "build", "services": services, "tls_certdir": certdir, "docker_host": host}
 
+root(value) := object.union(variable(value), {"job": "", "file": ".gitlab-ci.yml", "line": 2})
+
 uses(ref) := $"Job `build` uses the Docker-in-Docker service `{ref}`."
 
 insecure(detail) := $"Job `build` runs Docker-in-Docker with an insecure daemon: {detail}."
@@ -19,17 +21,17 @@ insecure(detail) := $"Job `build` runs Docker-in-Docker with an insecure daemon:
 plain(host) := $"uses the non-TLS port 2375 (`{host}`)"
 
 cases := {
-	"docker:dind": {"job": job([dind], null, null), "want": {uses("docker:dind")}},
+	"docker:dind": {"job": job([dind], [], []), "want": {uses("docker:dind")}},
 	"a dind tag, after another service": {
-		"job": job([service("redis:7", "redis", "7"), service("docker:24-dind", "docker", "24-dind")], null, null),
+		"job": job([service("redis:7", "redis", "7"), service("docker:24-dind", "docker", "24-dind")], [], []),
 		"want": {uses("docker:24-dind")},
 	},
 	"latest from another registry": {
-		"job": job([mirror], null, null),
+		"job": job([mirror], [], []),
 		"want": {uses("registry.example.com/mirror/Docker:latest")},
 	},
 	"only the first dind service": {
-		"job": job([service("docker:24-dind", "docker", "24-dind"), dind], null, null),
+		"job": job([service("docker:24-dind", "docker", "24-dind"), dind], [], []),
 		"want": {uses("docker:24-dind")},
 	},
 	"not Docker-in-Docker": {
@@ -40,27 +42,39 @@ cases := {
 				service("mydocker:dind", "mydocker", "dind"),
 				service("docker@sha256:abc", "docker", ""),
 			],
-			variable(""),
-			variable("tcp://docker:2375"),
+			[variable("")],
+			[variable("tcp://docker:2375")],
 		),
 		"want": set(),
 	},
 	"an empty TLS directory": {
-		"job": job([dind], variable(" "), null),
+		"job": job([dind], [variable(" ")], []),
 		"want": {uses("docker:dind"), insecure("the `DOCKER_TLS_CERTDIR` variable is empty, so TLS is off")},
 	},
 	"the non-TLS port": {
-		"job": job([dind], null, variable("tcp://docker:2375")),
+		"job": job([dind], [], [variable("tcp://docker:2375")]),
 		"want": {uses("docker:dind"), insecure($"the `DOCKER_HOST` variable {plain("tcp://docker:2375")}")},
 	},
 	"both": {
-		"job": job([dind], variable(""), variable("tcp://localhost:2375")),
+		"job": job([dind], [variable("")], [variable("tcp://localhost:2375")]),
 		"want": {
 			uses("docker:dind"),
 			insecure($"the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` {plain("tcp://localhost:2375")}"),
 		},
 	},
-	"TLS on": {"job": job([dind], variable("/certs"), variable("tcp://docker:2376")), "want": {uses("docker:dind")}},
+	"a digest after a dind tag": {
+		"job": job([service("docker:27-dind@sha256:abc", "docker", "27-dind")], [], []),
+		"want": {uses("docker:27-dind@sha256:abc")},
+	},
+	"the root's TLS directory is empty, though the job sets one": {
+		"job": job([dind], [variable("/certs"), root("")], []),
+		"want": {uses("docker:dind"), insecure("the `DOCKER_TLS_CERTDIR` variable is empty, so TLS is off")},
+	},
+	"the root's host is plain, though the job's uses TLS": {
+		"job": job([dind], [], [variable("tcp://docker:2376"), root("tcp://docker:2375")]),
+		"want": {uses("docker:dind"), insecure($"the `DOCKER_HOST` variable {plain("tcp://docker:2375")}")},
+	},
+	"TLS on": {"job": job([dind], [variable("/certs")], [variable("tcp://docker:2376")]), "want": {uses("docker:dind")}},
 }
 
 test_deny[name] if {
@@ -70,13 +84,13 @@ test_deny[name] if {
 }
 
 test_insecure_daemon_off if {
-	jobs := [job([dind], variable(""), null)]
+	jobs := [job([dind], [variable("")], [])]
 	found := policy.deny with input as {"config": {"detect_insecure_daemon": false}, "jobs": jobs}
 	{f.code | some f in found} == {"ISSUE-412"}
 }
 
 test_finding_fields if {
-	jobs := [job([dind], variable(""), null)]
+	jobs := [job([dind], [variable("")], [])]
 	found := policy.deny with input as {"config": {"detect_insecure_daemon": true}, "jobs": jobs}
 	{[f.code, f.job, f.file, f.line] | some f in found} == {
 		["ISSUE-412", "build", ".gitlab-ci.yml", 6],
