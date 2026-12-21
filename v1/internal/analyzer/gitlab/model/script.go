@@ -22,7 +22,7 @@ var scriptKeywords = []string{beforeScript, "script", afterScript}
 func (c *Config) scripts(chain []ref, inherit *yaml.Node) []Script {
 	var out []Script
 	for _, key := range scriptKeywords {
-		c.items(c.keyword(chain, inherit, key), 0, func(r ref) {
+		c.items(c.keyword(chain, inherit, key), func(r ref) {
 			if r.node.Kind != yaml.ScalarNode || yamldoc.IsNull(r.node) {
 				return
 			}

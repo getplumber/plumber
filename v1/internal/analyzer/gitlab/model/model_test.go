@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -41,6 +42,17 @@ func deepExtends() string {
 		b.WriteString(name + ":\n  id: " + name + "\n  extends: " + base + "\n")
 	}
 	b.WriteString(".jm:\n  id: .jm\n  image: deep:1\nbuild:\n  id: build\n  extends: .ja\n")
+	return b.String()
+}
+
+func repeatedExtends() string {
+	var b strings.Builder
+	b.WriteString(".j0:\n  id: .j0\n")
+	for i := range 8 {
+		base := fmt.Sprintf(".j%d", i)
+		fmt.Fprintf(&b, ".j%d:\n  id: .j%d\n  extends: [%s]\n", i+1, i+1, strings.Join(slices.Repeat([]string{base}, 9), ", "))
+	}
+	b.WriteString("build:\n  id: build\n  extends: .j8\n")
 	return b.String()
 }
 
@@ -420,12 +432,61 @@ func TestConfigKeyword(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			chain, _ := c.chain("build", nil)
+			chain, _ := c.chain("build")
 			var got string
 			if r := c.keyword(chain, node(t, tt.inherit), "services"); r.node != nil {
 				got = r.node.Content[0].Value
 			}
 			assert.Equal(t, tt.want.value, got)
+		})
+	}
+}
+
+func nested(item func(level int) string, leaf string) string {
+	const levels, width = 8, 9
+	var b strings.Builder
+	b.WriteString(".l0: &l0 [" + leaf + "]\n")
+	for i := range levels {
+		fmt.Fprintf(&b, ".l%d: &l%d [%s]\n", i+1, i+1, strings.Join(slices.Repeat([]string{item(i)}, width), ", "))
+	}
+	return b.String()
+}
+
+func byAlias(level int) string { return fmt.Sprintf("*l%d", level) }
+
+func byReference(level int) string { return fmt.Sprintf("!reference [.l%d]", level) }
+
+func TestConfigItems(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		items    int
+		problems []Problem
+	}
+	list := func(n int) string { return "x: [" + strings.Repeat("a, ", n) + "]\n" }
+	tooMany := func(line int) []Problem {
+		return []Problem{{File: ".gitlab-ci.yml", Line: line, Message: tooManyItems}}
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none", yaml: "y: 1\n"},
+		{name: "a scalar", yaml: "x: a\n", want: want{items: 1}},
+		{name: "at the limit, the list itself counted", yaml: list(maxItems - 1), want: want{items: maxItems - 1}},
+		{name: "one over the limit", yaml: list(maxItems), want: want{items: maxItems - 1, problems: tooMany(1)}},
+		{name: "nested aliases", yaml: nested(byAlias, "a") + "x: *l8\n", want: want{items: 4703, problems: tooMany(9)}},
+		{name: "nested references", yaml: nested(byReference, "a") + "x: !reference [.l8]\n", want: want{items: 4703, problems: tooMany(10)}},
+		{name: "nested aliases of empty lists", yaml: nested(byAlias, "") + "x: *l8\n", want: want{problems: tooMany(9)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := config(t, tt.yaml)
+			var got want
+			c.items(c.top("x"), func(ref) { got.items++ })
+			got.problems = c.Problems
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -460,7 +521,7 @@ func TestConfigServices(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			chain, _ := c.chain("build", nil)
+			chain, _ := c.chain("build")
 			assert.Equal(t, tt.want.services, c.services(c.keyword(chain, nil, "services")))
 			var problems []string
 			for _, p := range c.Problems {
@@ -499,6 +560,18 @@ func TestConfigChain(t *testing.T) {
 		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}}},
 		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}}},
 		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}}},
+		{
+			name: "a base two others extend is read once, where it comes first",
+			yaml: ".a:\n  id: .a\n  extends: .c\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, complete: true},
+		},
+		{
+			name: "a base repeated at each level",
+			yaml: repeatedExtends(),
+			job:  "build",
+			want: want{ids: []string{"build", ".j8", ".j7", ".j6", ".j5", ".j4", ".j3", ".j2", ".j1", ".j0"}, complete: true},
+		},
 		{name: "job the file doesn't have", yaml: "build:\n  id: build\n", job: "nope"},
 		{name: "job that is no mapping", yaml: "build: [x]\n", job: "build"},
 		{
@@ -511,7 +584,7 @@ func TestConfigChain(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			refs, complete := config(t, tt.yaml).chain(tt.job, nil)
+			refs, complete := config(t, tt.yaml).chain(tt.job)
 			var got []string
 			for _, r := range refs {
 				got = append(got, yamldoc.Value(r.node, "id").Value)

@@ -28,6 +28,8 @@ type Config struct {
 	files   map[*yaml.Node]string
 	defs    map[string][]string
 	origins map[string]Origin
+
+	truncated bool
 }
 
 type Job struct {
@@ -272,7 +274,7 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 
 func (c *Config) job(key *yaml.Node) Job {
 	j := Job{Name: key.Value, File: c.files[key], Line: key.Line}
-	chain, complete := c.chain(key.Value, nil)
+	chain, complete := c.chain(key.Value)
 	for _, r := range slices.Backward(chain) {
 		vars := c.variables(c.value(r, "variables"))
 		if len(vars) > 0 && j.Variables == nil {
@@ -327,22 +329,46 @@ func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
 	return c.top(key)
 }
 
-func (c *Config) items(r ref, depth int, yield func(ref)) {
+const maxItems = 10000
+
+const tooManyItems = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
+
+func (c *Config) items(r ref, yield func(ref)) {
+	left := maxItems
+	c.each(r, 0, &left, yield)
+	c.overrun(r, left)
+}
+
+func (c *Config) each(r ref, depth int, left *int, yield func(ref)) {
+	*left--
+	if *left < 0 {
+		return
+	}
 	r, resolved := c.resolve(r)
 	switch {
 	case !resolved || r.node == nil || depth > maxReferences:
 	case r.node.Kind == yaml.SequenceNode:
 		for _, n := range r.node.Content {
-			c.items(ref{yamldoc.Resolve(n), r.file}, depth+1, yield)
+			if *left < 0 {
+				return
+			}
+			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, left, yield)
 		}
 	default:
 		yield(r)
 	}
 }
 
+func (c *Config) overrun(r ref, left int) {
+	if left < 0 {
+		c.truncated = true
+		c.problem(r, tooManyItems)
+	}
+}
+
 func (c *Config) services(r ref) []Image {
 	var out []Image
-	c.items(r, 0, func(r ref) {
+	c.items(r, func(r ref) {
 		if img, _ := c.image(r); img != nil {
 			out = append(out, *img)
 		}
@@ -363,16 +389,30 @@ func (c *Config) chainImage(chain []ref, complete bool) (img *Image, unresolved 
 
 const maxExtends = 11
 
-func (c *Config) chain(name string, seen []string) (refs []ref, complete bool) {
+type visit struct {
+	name  string
+	depth int
+}
+
+func (c *Config) chain(name string) (refs []ref, complete bool) {
+	return c.bases(name, nil, map[visit]bool{})
+}
+
+func (c *Config) bases(name string, seen []string, read map[visit]bool) (refs []ref, complete bool) {
 	r := c.top(name)
 	if r.node == nil || r.node.Kind != yaml.MappingNode || slices.Contains(seen, name) || len(seen) > maxExtends {
 		return nil, false
 	}
+	v := visit{name, len(seen)}
+	if read[v] {
+		return nil, true
+	}
+	read[v] = true
 	seen = append(seen, name)
 	bases, resolved := c.resolve(c.value(r, "extends"))
 	refs, complete = []ref{r}, resolved
 	for _, base := range slices.Backward(extends(bases.node)) {
-		more, ok := c.chain(base, seen)
+		more, ok := c.bases(base, seen, read)
 		refs = append(refs, more...)
 		complete = complete && ok
 	}

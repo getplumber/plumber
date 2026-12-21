@@ -18,7 +18,7 @@ func (c *Config) tags(chain []ref, inherit *yaml.Node) []Keyword {
 		r = c.value(c.top("default"), "tags")
 	}
 	var out []Keyword
-	c.items(r, 0, func(t ref) {
+	c.items(r, func(t ref) {
 		if t.node.Kind != yaml.ScalarNode || yamldoc.IsNull(t.node) {
 			return
 		}
@@ -70,22 +70,24 @@ func (c *Config) matrix(chain []ref) []map[string]string {
 		return nil
 	}
 	var out []map[string]string
-	c.items(entries, 0, func(entry ref) {
+	left := maxItems
+	c.each(entries, 0, &left, func(entry ref) {
 		if len(out) > maxMatrixJobs || entry.node.Kind != yaml.MappingNode {
 			return
 		}
-		out = append(out, c.combinations(entry)...)
+		out = append(out, c.combinations(entry, &left)...)
 	})
-	if len(out) > maxMatrixJobs {
+	c.overrun(entries, left)
+	if left < 0 || len(out) > maxMatrixJobs {
 		return nil
 	}
 	return out
 }
 
-func (c *Config) combinations(entry ref) []map[string]string {
+func (c *Config) combinations(entry ref, left *int) []map[string]string {
 	vars := map[string][]string{}
 	yamldoc.Pairs(entry.node, func(k, _ *yaml.Node) {
-		c.items(c.value(entry, k.Value), 0, func(v ref) {
+		c.each(c.value(entry, k.Value), 0, left, func(v ref) {
 			if v.node.Kind == yaml.ScalarNode && !yamldoc.IsNull(v.node) {
 				vars[k.Value] = append(vars[k.Value], v.node.Value)
 			}

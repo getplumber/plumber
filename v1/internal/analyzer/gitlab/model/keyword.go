@@ -18,7 +18,7 @@ func (c *Config) setting(r ref) *Keyword {
 
 func (c *Config) rules(r ref) []Keyword {
 	var out []Keyword
-	c.items(r, 0, func(rule ref) {
+	c.items(r, func(rule ref) {
 		if rule.node.Kind != yaml.MappingNode {
 			return
 		}

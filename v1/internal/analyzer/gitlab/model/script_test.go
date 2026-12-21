@@ -52,7 +52,7 @@ func TestConfigScripts(t *testing.T) {
 			t.Parallel()
 			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
-			chain, _ := c.chain("build", nil)
+			chain, _ := c.chain("build")
 			assert.Equal(t, tt.want.scripts, c.scripts(chain, nil))
 		})
 	}

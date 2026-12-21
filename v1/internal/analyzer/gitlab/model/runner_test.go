@@ -96,6 +96,18 @@ func TestConfigRunner(t *testing.T) {
 			want: want{keywords: []string{"parallel"}},
 		},
 		{
+			name: "nested aliases in the matrix",
+			yaml: nested(byAlias, "1") + "a:\n  parallel:\n    matrix:\n      - A: *l8\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}},
+		},
+		{
+			name: "aliases repeated over the variables and the entries of a matrix",
+			yaml: nested(byAlias, "") + ".e: &e {A: *l3, B: *l3, C: *l3, D: 1}\na:\n  parallel:\n    matrix: [" + strings.Repeat("*e, ", 20) + "]\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}},
+		},
+		{
 			name: "a matrix of 200 jobs",
 			yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + list(199) + "]\n      - B: 1\n",
 			job:  "a",

@@ -10,3 +10,7 @@ The models read YAML nodes instead of decoding into structs, because every findi
 key wins over a merged one and the first merged mapping wins over the next. It follows 16 nested
 merges at most, so a mapping that merges itself ends. A merged key keeps the line of the mapping it
 comes from.
+
+A few nested aliases or GitLab `!reference` tags can write a list of millions of items. The GitLab model reads the
+first 10,000 items of a keyword such as `script` and records a problem for the rest. A `parallel:matrix` over that limit
+is left out whole, since half of it would hide a runner. The largest keyword of the reference repositories has 111.

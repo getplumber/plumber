@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -412,8 +413,18 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		requests []string
 		logs     []string
 	}
+	const (
+		scanCI  = "scan:\n  image: $SCANNER_IMAGE\n"
+		scanner = `[{"key": "SCANNER_IMAGE", "value": "zricethezav/gitleaks:v8", "environment_scope": "*"}]`
+	)
+	scanned := maps.Clone(routes)
+	scanned[lintPath] = route{body: `{"valid": true, "errors": [], "merged_yaml": "scan:\n  image: $SCANNER_IMAGE\n", "includes": []}`}
+	scanned[rootPath] = route{body: scanCI}
+	scanned[projectPath] = route{body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 40}}}`}
+	scanned[projectVars] = route{body: scanner}
 	tests := []struct {
 		name     string
+		routes   map[string]route
 		files    fs.FS
 		settings configgitlab.AuthorizedRunners
 		want     want
@@ -440,6 +451,15 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			want:     want{logs: []string{unknown, "gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
+			name:     "a CI/CD variable names the image that gives the capability",
+			routes:   scanned,
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{Capabilities: []string{"secret_detection"}}},
+			want: want{
+				findings: []string{"ISSUE-511 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
+				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
+			},
+		},
+		{
 			name:     "every job in scope: no script is read",
 			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
 			want: want{
@@ -454,7 +474,10 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			srv, got := server(t, routes)
+			if tt.routes == nil {
+				tt.routes = routes
+			}
+			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			in := testInput(t, srv, &bytes.Buffer{})
 			if tt.files != nil {

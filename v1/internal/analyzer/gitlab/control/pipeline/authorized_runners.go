@@ -108,7 +108,7 @@ type recognizerRule struct {
 func AuthorizedRunners(cfg configgitlab.AuthorizedRunners, declared []config.Capability) check.Check {
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	if !cfg.AppliesTo.AllJobs {
-		needs = append(needs, need.Scripts)
+		needs = append(needs, check.Optional(need.Variables), need.Scripts)
 	}
 	ck := check.New("authorized_runners", "gitlab.pipeline.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersOf(doc, cfg, declared), nil

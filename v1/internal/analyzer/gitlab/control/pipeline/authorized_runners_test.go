@@ -45,7 +45,7 @@ func TestAuthorizedRunners(t *testing.T) {
 		cfg  configgitlab.AuthorizedRunners
 		want want
 	}{
-		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), need.Scripts}}},
+		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Variables), need.Scripts}}},
 		{
 			name: "every job in scope: no script to read",
 			cfg:  configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}},

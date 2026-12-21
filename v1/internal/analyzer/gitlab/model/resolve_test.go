@@ -1,6 +1,8 @@
 package model
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -113,6 +115,15 @@ func TestResolve(t *testing.T) {
 			includes: []Source{Decode("b.yml", []byte("- x\n"))},
 			merged:   "c: 1\n",
 			want:     want{jobs: []Job{}, problems: []string{"b.yml: line 1: a CI configuration is a mapping", ".gitlab-ci.yml: line 1: job a is a mapping"}},
+		},
+		{
+			name:   "a list of the resolved pipeline that is too long",
+			main:   "a: {}\n",
+			merged: "a:\n  rules: [" + strings.Repeat("{when: never}, ", maxItems) + "]\n",
+			want: want{
+				jobs:     []Job{{Name: "a", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded, Rules: slices.Repeat([]Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 1}}, maxItems-1)}},
+				problems: []string{".gitlab-ci.yml: the resolved pipeline: " + tooManyItems},
+			},
 		},
 		{name: "invalid main file", main: "x: [\n", want: want{error: "parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
 		{name: "invalid resolved pipeline", merged: "x: [\n", want: want{error: "the resolved pipeline: parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
