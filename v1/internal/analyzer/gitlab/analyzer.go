@@ -81,7 +81,7 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 		return nil, nil, err
 	}
 	var f fetched
-	controls = need.Fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
+	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f))
 	if len(controls) == 0 {
 		return nil, nil, nil
 	}

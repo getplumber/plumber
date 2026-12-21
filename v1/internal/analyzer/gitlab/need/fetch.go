@@ -11,11 +11,12 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Read func(ctx context.Context) error
 
-func Fetch(ctx context.Context, log zerolog.Logger, name string, controls []check.Control, reads map[string]Read) []check.Control {
+func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, reads map[string]Read) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(name string, err error) {
@@ -34,7 +35,7 @@ func Fetch(ctx context.Context, log zerolog.Logger, name string, controls []chec
 				}
 			})
 		case len(n.Paths) == 0:
-			fail(n.Name, fmt.Errorf("%s has no read for it", name))
+			fail(n.Name, fmt.Errorf("%s has no read for it", config.AnalyzerGitLab))
 		}
 	}
 	wg.Wait()
@@ -55,9 +56,9 @@ func Fetch(ctx context.Context, log zerolog.Logger, name string, controls []chec
 	}
 	for _, missing := range slices.Sorted(maps.Keys(failed)) {
 		if checks := skipped[missing]; len(checks) > 0 {
-			log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", name, missing, failed[missing], strings.Join(checks, ", "))
+			log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", config.AnalyzerGitLab, missing, failed[missing], strings.Join(checks, ", "))
 		} else {
-			log.Warn().Msgf("%s: %s isn't read: %v", name, missing, failed[missing])
+			log.Warn().Msgf("%s: %s isn't read: %v", config.AnalyzerGitLab, missing, failed[missing])
 		}
 	}
 	return kept
