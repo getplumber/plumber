@@ -59,8 +59,8 @@ the settings authorize.
 _Avoid_: feature, permission, sensitive job (for the capability itself)
 
 **Recognizer**:
-One way to find a capability in a job: a tool, such as `gitleaks`, and the patterns of its images, commands, includes,
-report types or keywords.
+One way to find a capability in a job: a tool, such as `gitleaks`, and the patterns of its images and commands, of a
+GitLab job's includes, report types and keywords, or of a GitHub job's actions, permissions and expressions.
 _Avoid_: detector, matcher
 
 **mise**:
