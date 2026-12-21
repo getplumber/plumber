@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -20,7 +21,7 @@ func TestUnsafeVariableExpansion(t *testing.T) {
 	assert.Equal(t, "unsafe_variable_expansion", ck.Name)
 	assert.Equal(t, "gitlab.pipeline.unsafe_variable_expansion", ck.Policy)
 	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
-	doc := &model.Document{CI: &model.Config{}}
+	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	assert.Equal(t, unsafeExpansionOf(doc, cfg), got)
@@ -55,7 +56,7 @@ func TestUnsafeExpansionOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			data, err := json.Marshal(unsafeExpansionOf(&model.Document{CI: tt.ci}, tt.cfg))
+			data, err := json.Marshal(unsafeExpansionOf(&document.Document{CI: tt.ci}, tt.cfg))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
 		})

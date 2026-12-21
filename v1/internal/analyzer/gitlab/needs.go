@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 )
@@ -31,7 +32,7 @@ func (r *reader) needs(f *fetched) map[string]analyzer.Read {
 	}
 }
 
-func (f *fetched) document(in analyzer.Input, name string) (*model.Document, error) {
+func (f *fetched) document(in analyzer.Input, name string) (*document.Document, error) {
 	doc, err := read(in, name, f.pipeline, f.variables)
 	if err != nil {
 		return nil, err

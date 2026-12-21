@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -24,7 +25,7 @@ func TestAuthorizedSources(t *testing.T) {
 	assert.Equal(t, "authorized_sources", ck.Name)
 	assert.Equal(t, "gitlab.container.authorized_sources", ck.Policy)
 	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
-	doc := &model.Document{CI: &model.Config{Path: ".gitlab-ci.yml", Jobs: []model.Job{{Name: "build", Image: &model.Image{Ref: "node", Line: 2}}}}}
+	doc := &document.Document{CI: &model.Config{Path: ".gitlab-ci.yml", Jobs: []model.Job{{Name: "build", Image: &model.Image{Ref: "node", Line: 2}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	data, err := json.Marshal(got)

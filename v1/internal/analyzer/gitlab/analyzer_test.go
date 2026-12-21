@@ -17,6 +17,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -230,7 +231,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			var doc *model.Document
+			var doc *document.Document
 			var err error
 			if tt.pipeline == nil {
 				doc, err = a.local(in)
@@ -408,7 +409,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *model.Document) (any, error) {
+			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})

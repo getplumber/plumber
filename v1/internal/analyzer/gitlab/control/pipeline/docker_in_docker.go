@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -35,12 +36,12 @@ type dockerInDockerSettings struct {
 }
 
 func DockerInDocker(cfg configgitlab.DockerInDocker) check.Check {
-	return check.New("docker_in_docker", "gitlab.pipeline.docker_in_docker", cfg, func(doc *model.Document) (any, error) {
+	return check.New("docker_in_docker", "gitlab.pipeline.docker_in_docker", cfg, func(doc *document.Document) (any, error) {
 		return dockerInDockerOf(doc, cfg), nil
 	}).Reads(need.Pipeline, check.Optional(need.Variables))
 }
 
-func dockerInDockerOf(doc *model.Document, cfg configgitlab.DockerInDocker) dockerInDockerInput {
+func dockerInDockerOf(doc *document.Document, cfg configgitlab.DockerInDocker) dockerInDockerInput {
 	in := dockerInDockerInput{
 		Jobs:   []serviceJob{},
 		Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon},

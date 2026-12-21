@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
@@ -14,8 +15,8 @@ func isWorkflowFile(name string) bool {
 	return ext == ".yml" || ext == ".yaml"
 }
 
-func Load(fsys fs.FS) (*model.Document, error) {
-	d := &model.Document{Workflows: []*model.Workflow{}}
+func Load(fsys fs.FS) (*document.Document, error) {
+	d := &document.Document{Workflows: []*model.Workflow{}}
 	entries, err := fs.ReadDir(fsys, model.WorkflowsDir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return d, nil

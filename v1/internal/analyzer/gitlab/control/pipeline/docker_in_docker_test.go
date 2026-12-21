@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -20,7 +21,7 @@ func TestDockerInDocker(t *testing.T) {
 	assert.Equal(t, "docker_in_docker", ck.Name)
 	assert.Equal(t, "gitlab.pipeline.docker_in_docker", ck.Policy)
 	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
-	doc := &model.Document{CI: &model.Config{}}
+	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	assert.Equal(t, dockerInDockerOf(doc, cfg), got)
@@ -68,7 +69,7 @@ func TestDockerInDockerOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			data, err := json.Marshal(dockerInDockerOf(&model.Document{CI: tt.ci}, configgitlab.DockerInDocker{DetectInsecureDaemon: true}))
+			data, err := json.Marshal(dockerInDockerOf(&document.Document{CI: tt.ci}, configgitlab.DockerInDocker{DetectInsecureDaemon: true}))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
 		})

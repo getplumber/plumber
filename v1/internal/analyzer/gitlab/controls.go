@@ -1,9 +1,9 @@
 package gitlab
 
 import (
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/container"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/functions"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/pipeline"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/functions"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/pipeline"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )

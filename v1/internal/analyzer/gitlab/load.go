@@ -7,12 +7,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 const ConfigPath = ".gitlab-ci.yml"
 
-func Load(fsys fs.FS, path string) (doc *model.Document, unread int, err error) {
+func Load(fsys fs.FS, path string) (doc *document.Document, unread int, err error) {
 	data, err := fs.ReadFile(fsys, path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, 0, fmt.Errorf("read %s: %w", path, err)
@@ -25,7 +26,7 @@ func Load(fsys fs.FS, path string) (doc *model.Document, unread int, err error) 
 		return nil, 0, err
 	}
 	c.Expand(nil)
-	return &model.Document{CI: c}, r.unread, nil
+	return &document.Document{CI: c}, r.unread, nil
 }
 
 type localReader struct {
@@ -119,7 +120,7 @@ func (r *localReader) paths(local string) []string {
 	return []string{local}
 }
 
-func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*model.Document, error) {
+func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {
 	main, err := fs.ReadFile(p.Files, p.ConfigPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
@@ -137,5 +138,5 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*model.Document
 		return nil, err
 	}
 	c.Expand(vars)
-	return &model.Document{CI: c}, nil
+	return &document.Document{CI: c}, nil
 }

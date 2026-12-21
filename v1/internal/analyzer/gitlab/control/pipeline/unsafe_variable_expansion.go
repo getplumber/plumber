@@ -1,7 +1,7 @@
 package pipeline
 
 import (
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -25,12 +25,12 @@ type unsafeExpansionSettings struct {
 }
 
 func UnsafeVariableExpansion(cfg configgitlab.UnsafeVariableExpansion) check.Check {
-	return check.New("unsafe_variable_expansion", "gitlab.pipeline.unsafe_variable_expansion", cfg, func(doc *model.Document) (any, error) {
+	return check.New("unsafe_variable_expansion", "gitlab.pipeline.unsafe_variable_expansion", cfg, func(doc *document.Document) (any, error) {
 		return unsafeExpansionOf(doc, cfg), nil
 	}).Reads(need.Pipeline, check.Optional(need.Variables))
 }
 
-func unsafeExpansionOf(doc *model.Document, cfg configgitlab.UnsafeVariableExpansion) unsafeExpansionInput {
+func unsafeExpansionOf(doc *document.Document, cfg configgitlab.UnsafeVariableExpansion) unsafeExpansionInput {
 	in := unsafeExpansionInput{
 		Scripts: []jobScript{},
 		Config: unsafeExpansionSettings{
