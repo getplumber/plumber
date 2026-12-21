@@ -15,6 +15,7 @@ type Included struct {
 	Location string
 	Path     string
 	Names    []string
+	Project  string
 	Ref      string
 	File     string
 	Line     int
@@ -32,7 +33,7 @@ func Kind(includeType string) string {
 func NewIncluded(kind, location, ref string) Included {
 	path := location
 	if kind == "component" {
-		path = componentPath(location)
+		path, ref = componentPath(location)
 	}
 	names := []string{path}
 	add := func(n string) {
@@ -48,12 +49,12 @@ func NewIncluded(kind, location, ref string) Included {
 	return Included{Kind: kind, Location: location, Path: path, Names: names, Ref: ref}
 }
 
-func componentPath(location string) string {
-	if before, _, ok := strings.CutLast(location, "@"); ok {
-		location = before
+func componentPath(location string) (path, version string) {
+	if before, after, ok := strings.CutLast(location, "@"); ok {
+		location, version = before, after
 	}
-	_, path, _ := strings.Cut(location, "/")
-	return path
+	_, path, _ = strings.Cut(location, "/")
+	return path, version
 }
 
 func (s Source) Included() []Included {
@@ -70,7 +71,8 @@ func (s Source) Included() []Included {
 func (inc Included) Entry(own []Included) (file string, line int) {
 	path := strings.TrimPrefix(inc.Path, "/")
 	i := slices.IndexFunc(own, func(o Included) bool {
-		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path
+		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path &&
+			strings.EqualFold(o.Project, inc.Project) && o.Ref == inc.Ref
 	})
 	if i < 0 {
 		return "", 0
@@ -94,7 +96,8 @@ func included(n *yaml.Node) []Included {
 			return []Included{inc}
 		}
 	}
-	if yamldoc.Value(n, "project") == nil {
+	project := yamldoc.Value(n, "project")
+	if project == nil {
 		return nil
 	}
 	var ref string
@@ -111,7 +114,7 @@ func included(n *yaml.Node) []Included {
 		if f != nil && yamldoc.Resolve(f).Kind == yaml.ScalarNode {
 			f = yamldoc.Resolve(f)
 			inc := NewIncluded("project", f.Value, ref)
-			inc.Line = cmp.Or(line, f.Line)
+			inc.Project, inc.Line = project.Value, cmp.Or(line, f.Line)
 			out = append(out, inc)
 		}
 	}

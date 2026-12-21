@@ -113,7 +113,10 @@ func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
 			}
 			top = p
 		}
-		out[i] = model.Origin{Kind: model.Kind(list[top].Type), Location: list[top].Location}
+		out[i] = model.Origin{
+			Kind: model.Kind(list[top].Type), Location: list[top].Location,
+			Project: extra(list[top], "project"), Ref: extra(list[top], "ref"),
+		}
 	}
 	return out
 }

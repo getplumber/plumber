@@ -159,7 +159,9 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		includes[i].Interpolate(inputs[path])
 	}
 	for i, inc := range p.Includes {
-		included[i].File, included[i].Line = model.NewIncluded(inc.Origin.Kind, inc.Origin.Location, "").Entry(own)
+		origin := model.NewIncluded(inc.Origin.Kind, inc.Origin.Location, inc.Origin.Ref)
+		origin.Project = inc.Origin.Project
+		included[i].File, included[i].Line = origin.Entry(own)
 	}
 	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {

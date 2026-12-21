@@ -125,7 +125,7 @@ func TestResolve(t *testing.T) {
 					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", Own: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
 						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
 					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, File: "https://h/g/lib/-/blob/s/t.yml",
-						Origin: model.Origin{Kind: "project", Location: "/t.yml"}, Data: []byte("{}\n")},
+						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/lib", Ref: "v1"}, Data: []byte("{}\n")},
 				},
 			},
 			want: want{jobs: []model.Job{}, includes: []model.Included{
