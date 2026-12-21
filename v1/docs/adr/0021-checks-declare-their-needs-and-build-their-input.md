@@ -51,6 +51,11 @@ tag matches, could match or doesn't. Inside `[...]`, Go first escapes the charac
 plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
 nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
 
+Go reads a job's scripts with the shell parser of the same module, `mvdan.cc/sh/v3/syntax`, and gives the policy the
+commands, the scripts they run and the images of `docker run`. The old CLI split the text by hand, so it missed a
+script run inside `if`, after `!` or in `$(...)`, and took the text of a heredoc for commands. A script the parser
+refuses, such as PowerShell or one with a `$[[ inputs.x ]]` expression, is still split by hand.
+
 A required need that can't be read leaves its checks out, and the other checks run:
 
 - offline, the plan leaves out a check with a required need that only the provider gives, and logs it. A check it

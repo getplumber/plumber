@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-func Lines(text string) []string {
+func lines(text string) []string {
 	var out []string
 	for l := range strings.SplitSeq(text, "\n") {
 		if l = strings.TrimSpace(stripComment(l)); l != "" {
@@ -77,8 +77,7 @@ var containerRunBoolFlags = map[string]bool{
 	"--": true,
 }
 
-func ContainerRunImage(line string) (string, bool) {
-	fields := strings.Fields(line)
+func containerRunImage(fields []string) (string, bool) {
 	for i := 0; i+1 < len(fields); i++ {
 		switch path.Base(strings.TrimLeft(fields[i], `"'`)) {
 		case "docker", "podman", "nerdctl":
@@ -120,27 +119,6 @@ const (
 	maxCdSegments = 16
 	maxCdDirBytes = 1024
 )
-
-func WrapperPaths(entry string) []string {
-	var out []string
-	dir := ""
-	cds := 0
-	for _, seg := range splitSegments(entry) {
-		fields := strings.Fields(seg)
-		if len(fields) > 0 && fields[0] == "cd" {
-			cds++
-			if len(fields) != 2 || !safeRelative(fields[1]) || cds > maxCdSegments || len(dir)+1+len(fields[1]) > maxCdDirBytes {
-				return out
-			}
-			dir = path.Join(dir, fields[1])
-			continue
-		}
-		if rel, ok := segmentWrapperPath(fields); ok {
-			out = append(out, path.Join(dir, rel))
-		}
-	}
-	return out
-}
 
 func safeRelative(p string) bool {
 	return !strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "~") && !strings.HasPrefix(p, "-") &&

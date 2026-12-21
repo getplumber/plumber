@@ -385,7 +385,7 @@ func TestRunnerJobOf(t *testing.T) {
 			want: want{
 				images: []string{"docker.io/alpine", "ghcr.io/x/y"}, templates: none, components: none, projects: none,
 				reports: []string{"sast"}, keywords: []string{"artifacts", "script"},
-				commands: []string{"docker run --rm ghcr.io/x/y:1 z", "./a.sh && ./b.sh"}, scripts: []string{"a.sh", "b.sh"}, line: 2,
+				commands: []string{"docker run --rm ghcr.io/x/y:1 z", "./a.sh", "./b.sh"}, scripts: []string{"a.sh", "b.sh"}, line: 2,
 			},
 		},
 		{
