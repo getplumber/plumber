@@ -17,26 +17,20 @@ type Script struct {
 
 func Read(text string) Script {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
-	var byHand reader
-	byHand.readLines(text)
-	parsed := reader{parser: syntax.NewParser()}
-	parsed.read(text)
-	return Script{
-		Commands: union(byHand.out.Commands, parsed.out.Commands),
-		Paths:    union(byHand.out.Paths, parsed.out.Paths),
-		Images:   union(byHand.out.Images, parsed.out.Images),
-	}
+	r := reader{parser: syntax.NewParser()}
+	r.readLines(text)
+	r.scope, r.cds = scope{}, 0
+	r.read(text)
+	return Script{Commands: dedupe(r.out.Commands), Paths: dedupe(r.out.Paths), Images: dedupe(r.out.Images)}
 }
 
-func union(lists ...[]string) []string {
+func dedupe(list []string) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, list := range lists {
-		for _, s := range list {
-			if !seen[s] {
-				seen[s] = true
-				out = append(out, s)
-			}
+	for _, s := range list {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
 		}
 	}
 	return out
@@ -58,7 +52,7 @@ type scope struct {
 
 func (r *reader) read(src string) {
 	f, err := r.parser.Parse(strings.NewReader(src), "")
-	if err != nil || r.depth > maxNesting {
+	if err != nil {
 		return
 	}
 	var saved []*scope
@@ -76,8 +70,12 @@ func (r *reader) read(src string) {
 		}
 		saved = append(saved, s)
 		switch n := n.(type) {
-		case *syntax.Stmt:
-			r.stmt(src, n)
+		case *syntax.Redirect:
+			if n.Hdoc != nil {
+				if body, ok := literal(n.Hdoc); ok {
+					r.nested(body)
+				}
+			}
 		case *syntax.CallExpr:
 			if len(n.Args) > 0 {
 				r.call(src, n.Args)
@@ -97,41 +95,10 @@ func childShell(n syntax.Node) bool {
 	return false
 }
 
-func (r *reader) stmt(src string, s *syntax.Stmt) {
-	if readsStdin(src, s) {
-		r.heredocs(src, s)
-	}
-	if b, ok := s.Cmd.(*syntax.BinaryCmd); ok && (b.Op == syntax.Pipe || b.Op == syntax.PipeAll) && readsStdin(src, b.Y) {
-		r.heredocs(src, b.X)
-	}
-}
-
-func readsStdin(src string, s *syntax.Stmt) bool {
-	c, ok := s.Cmd.(*syntax.CallExpr)
-	if !ok || len(c.Args) == 0 {
-		return false
-	}
-	w := values(src, c.Args)
-	for len(w) > 1 && (w[0] == "sudo" || w[0] == "env" || isAssignment(w[0])) {
-		w = w[1:]
-	}
-	if !shell(w[0]) {
-		return false
-	}
-	_, inline, ok := shellArgs(w[1:])
-	return !ok && !inline
-}
-
-func (r *reader) heredocs(src string, s *syntax.Stmt) {
-	for _, rd := range s.Redirs {
-		if rd.Hdoc != nil {
-			body := source(src, rd.Hdoc)
-			r.nested(body[:max(strings.LastIndexByte(body, '\n'), 0)])
-		}
-	}
-}
-
 func (r *reader) nested(src string) {
+	if r.depth >= maxNesting {
+		return
+	}
 	outer := r.scope
 	r.depth++
 	r.read(src)
@@ -149,12 +116,51 @@ func (r *reader) call(src string, args []*syntax.Word) {
 	if img, ok := containerRunImage(w); ok {
 		r.out.Images = append(r.out.Images, img)
 	}
-	if shell(w[0]) {
-		if script, inline, ok := shellArgs(w[1:]); ok && inline {
-			r.nested(script)
-		}
+	if script, ok := inlineScript(src, args, w); ok {
+		r.nested(script)
 	}
 	r.path(w)
+}
+
+func inlineScript(src string, args []*syntax.Word, w []string) (string, bool) {
+	i := 0
+	for i < len(w)-1 && (w[i] == "sudo" || w[i] == "env" || w[i] == "time" || isAssignment(w[i])) {
+		i++
+	}
+	if !shell(w[i]) {
+		return "", false
+	}
+	operand, inline, ok := shellArgs(w[i+1:])
+	if !ok || !inline {
+		return "", false
+	}
+	for k := i + 1; k < len(w); k++ {
+		if w[k] == operand {
+			return unparsed(src, args[k])
+		}
+	}
+	return "", false
+}
+
+func unparsed(src string, w *syntax.Word) (string, bool) {
+	if v, ok := literal(w); ok {
+		return v, true
+	}
+	if len(w.Parts) != 1 {
+		return "", false
+	}
+	q, ok := w.Parts[0].(*syntax.DblQuoted)
+	if !ok {
+		return "", false
+	}
+	for _, p := range q.Parts {
+		switch p.(type) {
+		case *syntax.Lit, *syntax.ParamExp:
+		default:
+			return "", false
+		}
+	}
+	return src[w.Pos().Offset()+1 : w.End().Offset()-1], true
 }
 
 func (r *reader) path(w []string) {
