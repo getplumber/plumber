@@ -1,4 +1,4 @@
-package gitlab
+package need
 
 import (
 	"context"
@@ -13,9 +13,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/check"
 )
 
-type needRead func(ctx context.Context) error
+type Read func(ctx context.Context) error
 
-func fetch(ctx context.Context, log zerolog.Logger, name string, controls []check.Control, reads map[string]needRead) []check.Control {
+func Fetch(ctx context.Context, log zerolog.Logger, name string, controls []check.Control, reads map[string]Read) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(name string, err error) {

@@ -9,6 +9,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -69,7 +70,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 		return nil, err
 	}
 	var f fetched
-	controls = fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
+	controls = need.Fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
 	if len(controls) == 0 {
 		return []finding.Finding{}, nil
 	}
