@@ -10,25 +10,15 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-const (
-	collidingRefs = "colliding_refs"
-	componentType = "component"
-)
+const componentType = "component"
 
 var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 type pin struct {
 	project, ref string
-}
-
-func runs(controls []policy.Control, check string) bool {
-	return slices.ContainsFunc(controls, func(c policy.Control) bool {
-		return slices.ContainsFunc(c.Checks, func(k policy.Check) bool { return k.Name == check })
-	})
 }
 
 func (r *reader) pin(inc model.Include) (pin, bool) {

@@ -17,15 +17,16 @@ The second version named an analyzer after a provider and a kind of file: `githu
 `actions` was both an analyzer and a control of the `github` block. The only thing that set the settings apart was
 that they read the API alone, and that is now said by each control: it reads the repository's files or its settings.
 Offline, a control that needs what only the provider gives doesn't run, and the plan logs which ones
-([ADR 0021](0021-controls-declare-their-needs.md)).
+([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
 
 The names follow from this:
 
 - Packages and policies are grouped by analyzer, then by control: `internal/analyzer/github` and
-  `internal/policy/policies/github/container/`.
+  `internal/policy/policies/github/<control>/`. A check both providers have has a policy in each
+  ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
 - `--controls github.container` names a control by its analyzer, which is its block. A control named alone,
   `container`, runs in every analyzer that has it.
-- The Rego input names the `analyzer`, and each finding carries it in the report.
+- Each finding carries its analyzer in the report.
 - A code in the catalog lists the analyzers that raise it.
 
 The provider comes from the host, then `--provider`, then the configuration file, as

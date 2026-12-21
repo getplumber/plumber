@@ -46,22 +46,22 @@ deny contains {
 	_on("rules_must_not_be_redefined")
 	some job in _security_jobs
 	_rules_redefined(job)
-	rule := _first_blocking_rule(job)
+	rule := _first_blocking_rule(job.rules)
 }
 
 _security_jobs contains job if {
-	some job in input.ci.jobs
-	some pattern in object.get(input.config, "security_job_patterns", [])
+	some job in input.jobs
+	some pattern in input.config.security_job_patterns
 	glob.match(pattern, null, job.name)
 }
 
-_on(setting) if input.config[setting].enabled
+_on(setting) if input.config[setting]
 
 _rules_redefined(job) if job.origin in {"hardcoded", "local", "project"}
 
-_rules_redefined(job) if "rules" in object.get(job, "overrides", [])
+_rules_redefined(job) if "rules" in job.overrides
 
-_first_blocking_rule(job) := rules[0] if {
-	rules := [r | some r in object.get(job, "rules", []); r.value in {"never", "manual"}]
-	rules != []
+_first_blocking_rule(rules) := blocking[0] if {
+	blocking := [r | some r in rules; r.value in {"never", "manual"}]
+	blocking != []
 }

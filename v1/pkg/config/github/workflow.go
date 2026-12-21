@@ -50,10 +50,7 @@ type WriteAllPermissions struct {
 
 type RequiredActions struct {
 	control.Toggle
-
-	Required string `json:"required,omitzero"`
-
-	RequiredGroups [][]string `json:"required_groups,omitzero"`
+	control.Required
 }
 
 type InvalidWorkflows struct {
@@ -87,7 +84,7 @@ func defaultWorkflow() Workflow {
 			Enabled: true,
 		},
 		RequiredActions: RequiredActions{
-			RequiredGroups: [][]string{},
+			Required: control.Required{RequiredGroups: [][]string{}},
 		},
 		InvalidWorkflows: InvalidWorkflows{
 			Enabled: true,

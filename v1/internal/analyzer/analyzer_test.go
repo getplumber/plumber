@@ -3,42 +3,42 @@ package analyzer
 import (
 	"bytes"
 	"context"
-	"io/fs"
+	"errors"
 	"testing"
-	"testing/fstest"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return errors.New("forge closed") }
 
 type fake struct {
 	name, provider string
 	markers        []string
 	flags          []Flag
-	controls       []policy.Control
+	controls       []check.Control
 	findings       []finding.Finding
 	err            error
 	ran            *[]string
 	seen           *Input
 }
 
-func (f fake) Name() string               { return f.name }
-func (f fake) Provider() string           { return f.provider }
-func (f fake) Markers() []string          { return f.markers }
-func (f fake) Flags() []Flag              { return f.flags }
-func (f fake) Controls() []policy.Control { return f.controls }
+func (f fake) Name() string              { return f.name }
+func (f fake) Provider() string          { return f.provider }
+func (f fake) Markers() []string         { return f.markers }
+func (f fake) Flags() []Flag             { return f.flags }
+func (f fake) Controls() []check.Control { return f.controls }
 
-func (f fake) Run(_ context.Context, in Input, controls []policy.Control) ([]finding.Finding, error) {
+func (f fake) Run(_ context.Context, in Input, controls []check.Control) ([]finding.Finding, error) {
 	if f.seen != nil {
 		*f.seen = in
 	}
@@ -62,31 +62,60 @@ func (p problems) Problems() []string { return p }
 
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
+	image := map[string]any{"ref": "node:22", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "tag": "22", "digest": "", "repository": "docker.io/library/node"}
+	config := map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true, "exempt_images": []string{}}
+	pinned := check.New("forbidden_tags", "github.container.forbidden_tags", on, func(problems) (any, error) {
+		return map[string]any{"images": []any{image}, "config": config}, nil
+	})
+	missing := check.New("missing", "github.container.missing", on, func(problems) (any, error) { return map[string]any{}, nil })
 	type want struct {
-		logs string
+		findings []finding.Finding
+		error    assert.ErrorAssertionFunc
+		logs     string
 	}
 	tests := []struct {
-		name string
-		in   Input
-		doc  problems
-		want want
+		name     string
+		doc      problems
+		controls []check.Control
+		want     want
 	}{
+		{
+			name:     "the findings of each check, with their control",
+			controls: []check.Control{{Name: "container", Checks: []check.Check{pinned}}},
+			want: want{
+				findings: []finding.Finding{{
+					Code: "ISSUE-103", Control: "container", Severity: "high", File: "ci.yml", Line: 3, Job: "build",
+					Image: "node:22", Tag: "22", Message: "Job `build` uses image `node:22` without a digest.",
+				}},
+				error: assert.NoError,
+			},
+		},
 		{
 			name: "problems logged",
 			doc:  problems{"a.yml: x"},
-			want: want{logs: `{"level":"warn","message":"a.yml: x"}` + "\n"},
+			want: want{findings: []finding.Finding{}, error: assert.NoError, logs: `{"level":"warn","message":"a.yml: x"}` + "\n"},
 		},
-		{name: "remote, clean", in: Input{Provider: forge("github")}},
+		{
+			name:     "a check without its policy",
+			controls: []check.Control{{Name: "container", Checks: []check.Check{missing}}},
+			want:     want{error: errorContains("container.missing: data.github.container.missing.deny returned no deny set")},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			tt.in.Log = zerolog.New(&logs)
-			_, err := Evaluate(t.Context(), tt.in, "github", tt.doc, nil)
-			require.EqualError(t, err, "no control to run")
+			got, err := Evaluate(t.Context(), Input{Log: zerolog.New(&logs)}, tt.doc, tt.controls)
+			tt.want.error(t, err)
+			assert.Equal(t, tt.want.findings, got)
 			assert.Equal(t, tt.want.logs, logs.String())
 		})
+	}
+}
+
+func errorContains(s string) assert.ErrorAssertionFunc {
+	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
+		return assert.ErrorContains(t, err, s, msgAndArgs...)
 	}
 }
 

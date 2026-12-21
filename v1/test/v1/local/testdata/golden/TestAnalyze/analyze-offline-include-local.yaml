@@ -30,4 +30,5 @@ stdout: |
     ]
   }
 stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
   WRN found 2 findings

@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -44,7 +46,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 	}}
 }
 
-func (a Analyzer) Controls() []policy.Control {
+func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings)
 }
 
@@ -55,51 +57,39 @@ func (a Analyzer) file() string {
 	return strings.TrimPrefix(path.Clean("/"+a.settings.CIFile), "/")
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+	var doc *document.Document
+	var err error
 	if in.Offline() {
-		doc, err := a.local(in)
-		if err != nil {
-			return nil, err
-		}
-		return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+		doc, err = a.local(in)
+	} else {
+		doc, controls, err = a.remote(ctx, in, controls)
 	}
-	r, err := newReader(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	var p *model.Pipeline
-	var vars map[string]model.Variable
-	var proj *model.Project
-	probe := runs(controls, collidingRefs)
-	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{
-		pipeline.Name: func(ctx context.Context) error {
-			p = r.readPipeline(ctx)
-			if probe {
-				r.collisions(ctx, p.Includes)
-			}
-			return nil
-		},
-		variables.Name: func(ctx context.Context) error {
-			vars = r.variables(ctx)
-			return nil
-		},
-		project.Name: func(context.Context) error {
-			proj = new(r.describe())
-			return nil
-		},
-	})
-	if len(controls) == 0 {
+	if doc == nil {
 		return []finding.Finding{}, nil
 	}
-	doc, err := read(in, a.Name(), p, vars)
-	if err != nil {
-		return nil, err
-	}
-	doc.Project = proj
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	doc.Environment = in.Environment
+	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
-func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*document.Document, []check.Control, error) {
+	r, err := newReader(ctx, in)
+	if err != nil {
+		return nil, nil, err
+	}
+	var f fetched
+	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f))
+	if len(controls) == 0 {
+		return nil, nil, nil
+	}
+	doc, err := f.document(in, a.Name())
+	return doc, controls, err
+}
+
+func (a Analyzer) local(in analyzer.Input) (*document.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
 	if unread > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
@@ -107,7 +97,7 @@ func (a Analyzer) local(in analyzer.Input) (*Document, error) {
 	return doc, err
 }
 
-func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
+func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
 		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)

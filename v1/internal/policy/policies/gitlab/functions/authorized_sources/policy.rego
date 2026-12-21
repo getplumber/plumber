@@ -1,11 +1,12 @@
 # METADATA
 # title: CI/CD functions must come from authorized sources
 # description: |
-#   The function of each `run:` step must match a trusted_functions pattern, or
-#   live on the project's GitLab, under its top-level group, when
-#   trust_same_group_functions is on. Local and builtin functions are out of
-#   scope. A reference with a variable, or with a `.` or `..` segment, is
-#   never trusted.
+#   The function of each `run:` step must match one of
+#   config.trusted_functions, or live under the project's top-level group
+#   on one of its hosts when config.trust_same_group_functions is on. A
+#   reference with a variable, with a `.` or `..` segment, or that Plumber
+#   can't resolve, is never trusted. Go leaves local and builtin functions
+#   out.
 package gitlab.functions.authorized_sources
 
 # METADATA
@@ -16,38 +17,35 @@ deny contains {
 	"code": "ISSUE-415",
 	"file": fn.file,
 	"line": fn.line,
-	"job": job.name,
-	"message": sprintf("Job `%s` uses the function `%s` from an untrusted source.", [job.name, fn.ref]),
+	"job": fn.job,
+	"message": _message(fn),
 } if {
-	some job in input.ci.jobs
-	some fn in object.get(job, "functions", [])
-	not fn.kind in {"local", "builtin"}
-	not _trusted(lower(fn.ref), input.config, object.get(input, "project", {}))
+	some fn in input.functions
+	not _trusted(fn)
 }
 
-_trusted(ref, config, project) if {
-	not contains(ref, "$")
-	not _dot_segment(ref)
-	_authorized(ref, config, project)
+_message(fn) := sprintf("Job `%s` uses the function `%s` from an untrusted source.", [fn.job, fn.ref]) if {
+	fn.resolved
+} else := sprintf(
+	"Job `%s` runs a function `%s` that can't be resolved, so its source can't be checked.",
+	[fn.job, fn.ref],
+)
+
+_trusted(fn) if {
+	fn.resolved
+	not fn.variable
+	not fn.dot_segment
+	_authorized(fn.canonical)
 }
 
-_authorized(ref, config, _) if {
-	some pattern in object.get(config, "trusted_functions", [])
-	glob.match(lower(pattern), null, ref)
+_authorized(ref) if {
+	some pattern in input.config.trusted_functions
+	glob.match(pattern, null, ref)
 }
 
-_authorized(ref, config, project) if {
-	config.trust_same_group_functions
-	group := lower(split(object.get(project, "path", ""), "/")[0])
-	group != ""
-	some host in {object.get(project, "host", ""), object.get(project, "registry_host", "")}
-	host != ""
-	startswith(ref, $"{host}/{group}/")
+_authorized(ref) if {
+	input.config.trust_same_group_functions
+	input.project.group != ""
+	some host in input.project.hosts
+	startswith(ref, $"{host}/{input.project.group}/")
 }
-
-_dot_segment(ref) if {
-	some segment in split(ref, "/")
-	segment in {".", ".."}
-}
-
-_dot_segment(ref) if contains(ref, "%2e")

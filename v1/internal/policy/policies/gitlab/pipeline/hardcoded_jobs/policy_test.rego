@@ -2,20 +2,29 @@ package gitlab.pipeline.hardcoded_jobs_test
 
 import data.gitlab.pipeline.hardcoded_jobs as policy
 
-# regal ignore:unresolved-reference
-inputs := policy.testdata
+job(name, file, line, origin) := {
+	"name": name, "file": file, "line": line,
+	"origin": origin, "include": "", "overrides": [],
+}
 
-test_hardcoded_jobs if {
-	deny := policy.deny with input as inputs.jobs
-	{[f.code, f.job, f.file, f.line] | some f in deny} == {
-		["ISSUE-401", "build", ".gitlab-ci.yml", 1],
-		["ISSUE-401", "lint", "ci/lint.yml", 3],
-	}
+cases := {
+	"jobs of the project's own files": {
+		"jobs": [job("build", ".gitlab-ci.yml", 1, "hardcoded"), job("lint", "ci/lint.yml", 3, "hardcoded")],
+		"want": {["build", ".gitlab-ci.yml", 1], ["lint", "ci/lint.yml", 3]},
+	},
+	"a job of a template": {"jobs": [job("sast", "https://h/sast.yml", 2, "template")], "want": set()},
+	"a job with no origin": {"jobs": [job("gone", "", 0, "")], "want": set()},
+}
+
+test_deny[name] if {
+	some name, tc in cases
+	found := policy.deny with input as {"jobs": tc.jobs}
+	{[f.job, f.file, f.line] | some f in found; f.code == "ISSUE-401"} == tc.want
 }
 
 test_message if {
-	deny := policy.deny with input as inputs.jobs
-	{f.message | some f in deny; f.job == "build"} == {
+	found := policy.deny with input as {"jobs": [job("build", ".gitlab-ci.yml", 1, "hardcoded")]}
+	{f.message | some f in found} == {
 		"Job `build` is defined in the project CI configuration, not in an included template or component.",
 	}
 }

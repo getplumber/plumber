@@ -11,15 +11,14 @@ import (
 )
 
 type Included struct {
-	Kind         string `json:"kind"`
-	Location     string `json:"location"`
-	Path         string `json:"path"`
-	AltPath      string `json:"alt_path,omitempty"`
-	TemplatePath string `json:"template_path,omitempty"`
-	Ref          string `json:"ref,omitempty"`
-	File         string `json:"file,omitempty"`
-	Line         int    `json:"line,omitempty"`
-	Collides     bool   `json:"collides,omitempty"`
+	Kind     string
+	Location string
+	Path     string
+	Names    []string
+	Ref      string
+	File     string
+	Line     int
+	Collides bool
 }
 
 func Kind(includeType string) string {
@@ -30,30 +29,33 @@ func Kind(includeType string) string {
 }
 
 func NewIncluded(kind, location, ref string) Included {
-	inc := Included{Kind: kind, Location: location, Path: cleanPath(location), Ref: ref}
-	if _, version, ok := strings.CutLast(location, "@"); kind == "component" && ok {
-		inc.Ref = version
+	path := location
+	if kind == "component" {
+		path = componentPath(location)
+		if _, version, ok := strings.CutLast(location, "@"); ok {
+			ref = version
+		}
 	}
-	if alt := strings.TrimSuffix(strings.TrimSuffix(inc.Path, ".yml"), ".yaml"); alt != inc.Path {
-		inc.AltPath = alt
+	names := []string{path}
+	add := func(n string) {
+		if !slices.Contains(names, n) {
+			names = append(names, n)
+		}
 	}
+	add(strings.TrimSuffix(strings.TrimSuffix(path, ".yml"), ".yaml"))
+	add(location)
 	if name, _, ok := strings.Cut(ref, "@"); kind == "project" && ok && strings.Count(ref, "@") == 1 {
-		inc.TemplatePath = name
+		add(name)
 	}
-	return inc
+	return Included{Kind: kind, Location: location, Path: path, Names: names, Ref: ref}
 }
 
-func cleanPath(location string) string {
+func componentPath(location string) string {
 	if before, _, ok := strings.CutLast(location, "@"); ok {
 		location = before
 	}
-	for _, server := range []string{"$CI_SERVER_FQDN/", "${CI_SERVER_FQDN}/", "$CI_SERVER_HOST/", "${CI_SERVER_HOST}/"} {
-		location = strings.TrimPrefix(location, server)
-	}
-	if host, rest, ok := strings.Cut(location, "/"); ok && strings.Contains(host, ".") {
-		return rest
-	}
-	return location
+	_, path, _ := strings.Cut(location, "/")
+	return path
 }
 
 func (s Source) Included() []Included {
@@ -61,9 +63,7 @@ func (s Source) Included() []Included {
 	for _, n := range s.entries() {
 		for _, inc := range included(n) {
 			inc.File = s.File
-			if inc.Line == 0 {
-				inc.Line = n.Line
-			}
+			inc.Line = cmp.Or(inc.Line, n.Line)
 			out = append(out, inc)
 		}
 	}

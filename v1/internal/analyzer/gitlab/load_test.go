@@ -17,35 +17,6 @@ func (unreadable) ReadFile(name string) ([]byte, error) {
 	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
 }
 
-func TestInputProblems(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		problems []string
-	}
-	tests := []struct {
-		name string
-		ci   *model.Config
-		want want
-	}{
-		{name: "no problem", ci: &model.Config{Path: ".gitlab-ci.yml"}},
-		{
-			name: "each problem with the path of its file",
-			ci: &model.Config{
-				Path:     ".gitlab-ci.yml",
-				Problems: []model.Problem{{File: ".gitlab-ci.yml", Line: 3, Message: "x"}, {File: "ci/a.yml", Line: 1, Message: "y"}},
-			},
-			want: want{problems: []string{".gitlab-ci.yml: line 3: x", "ci/a.yml: line 1: y"}},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			in := &Document{CI: tt.ci}
-			assert.Equal(t, tt.want.problems, in.Problems())
-		})
-	}
-}
-
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -123,7 +94,7 @@ func TestResolve(t *testing.T) {
 				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded},
 				{
 					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
-					InheritDefaultImage: true, Origin: "project", Include: "/x.yml",
+					InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true,
 				},
 			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
@@ -140,7 +111,7 @@ func TestResolve(t *testing.T) {
 				}},
 			},
 			want: want{jobs: []model.Job{{
-				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"},
+				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"}, InInclude: true,
 				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}},
 			}}, includes: []model.Included{entry(model.NewIncluded("component", "gitlab.com/g/c/scan@1", ""), "ci.yml", 2)}},
 		},

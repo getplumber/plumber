@@ -1,0 +1,66 @@
+package container
+
+import (
+	"slices"
+	"strings"
+)
+
+type Reference struct {
+	Name   string
+	Tag    string
+	Digest string
+}
+
+func ParseReference(ref string) Reference {
+	if name, digest, ok := strings.Cut(ref, "@"); ok && !strings.Contains(digest, "@") {
+		return Reference{Name: name, Digest: digest}
+	}
+	if name, tag, ok := strings.CutLast(ref, ":"); ok && !strings.Contains(tag, "/") {
+		return Reference{Name: name, Tag: tag}
+	}
+	return Reference{Name: ref}
+}
+
+const dockerHub = "docker.io"
+
+var hubAliases = []string{"index.docker.io", "registry-1.docker.io", "registry.hub.docker.com"}
+
+func splitRegistry(name string) (registry, rest string) {
+	host, after, ok := strings.Cut(name, "/")
+	switch {
+	case !ok || !registryHost(host):
+		return dockerHub, name
+	case slices.Contains(hubAliases, host):
+		return dockerHub, after
+	}
+	return host, after
+}
+
+func official(registry, rest string) bool {
+	return registry == dockerHub && !strings.Contains(rest, "/")
+}
+
+func canonicalRepository(name string) string {
+	registry, rest := splitRegistry(name)
+	if official(registry, rest) {
+		rest = "library/" + rest
+	}
+	return registry + "/" + rest
+}
+
+func imageSource(ref string) (source string, isOfficial bool) {
+	registry, rest := splitRegistry(ref)
+	return registry + "/" + rest, official(registry, rest)
+}
+
+func canonicalPattern(pattern string) string {
+	first, _, _ := strings.Cut(pattern, "/")
+	if strings.ContainsAny(first, "*?[{") {
+		return pattern
+	}
+	return canonicalRepository(pattern)
+}
+
+func registryHost(segment string) bool {
+	return segment == "localhost" || strings.ContainsAny(segment, ".:")
+}

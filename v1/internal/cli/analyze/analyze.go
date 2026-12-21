@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 
 	"github.com/rs/zerolog"
@@ -17,11 +16,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 type analyzeOptions struct {
-	env.LoaderOptions
-
+	Config       string
 	Provider     string
 	Ref          string
 	Offline      bool
@@ -34,12 +33,9 @@ type analyzeCommand struct {
 	cmd  *cobra.Command
 	opts analyzeOptions
 
-	log       *zerolog.Logger
-	env       *env.Env
-	input     analyzer.Input
-	analyzers []analyzer.Analyzer
-	plan      *analyzer.Plan
-	root      *os.Root
+	log  *zerolog.Logger
+	env  *env.Env
+	plan *analyzer.Plan
 
 	exitCode int
 }
@@ -136,64 +132,20 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 }
 
 func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
-	cfg, _, err := c.env.Load(c.opts.LoaderOptions)
+	cfg, _, err := c.env.Load(c.opts.Config)
 	if err != nil {
 		return err
 	}
 	if len(c.opts.Controls) > 0 && len(c.opts.SkipControls) > 0 {
 		return errors.New("--controls and --skip-controls can't be used together")
 	}
-	c.input = analyzer.Input{Log: *c.log}
-	c.analyzers = registry.Build(cfg)
-	if c.opts.Offline {
-		err = c.offline(cmd, args)
-	} else {
-		err = c.remote(cmd, args)
-	}
-	if err == nil {
-		c.plan, err = analyzer.NewPlan(c.analyzers, c.input, c.opts.Controls, c.opts.SkipControls)
-	}
-	if err == nil && c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
-		err = errors.New("no control to run")
-	}
-	if err != nil {
-		return errors.Join(err, c.close())
-	}
-	return nil
-}
-
-func (c *analyzeCommand) offline(cmd *cobra.Command, args []string) error {
-	if err := offlineUsage(args, c.opts.Ref, c.opts.Provider); err != nil {
-		return err
-	}
-	dir, err := offlineRoot(cmd.Context())
+	c.plan, err = c.newPlan(cmd, args, registry.Build(cfg))
 	if err != nil {
 		return err
 	}
-	c.root, err = os.OpenRoot(dir)
-	if err != nil {
-		return fmt.Errorf("--offline can't read %s: %w", dir, err)
+	if c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
+		return errors.Join(errors.New("no control to run"), c.plan.Close())
 	}
-	c.input.Files = c.root.FS()
-	if len(analyzer.Applicable(c.analyzers, c.input)) == 0 {
-		return fmt.Errorf("nothing to analyze in %s: no file of %s", dir, analyzer.Describe(c.analyzers))
-	}
-	return nil
-}
-
-func (c *analyzeCommand) remote(cmd *cobra.Command, args []string) error {
-	if err := analyzer.CheckRemoteFlags(c.analyzers, cmd.Flags().Changed); err != nil {
-		return err
-	}
-	r, err := lookup(cmd.Context(), args, c.opts.Ref, c.opts.Provider, c.env.InFile)
-	if err != nil {
-		return err
-	}
-	p, err := r.open(*c.log)
-	if err != nil {
-		return err
-	}
-	c.input.Provider = p
 	return nil
 }
 
@@ -206,7 +158,7 @@ func (c *analyzeCommand) persistentPostRunE(*cobra.Command, []string) error {
 
 func (c *analyzeCommand) execute(cmd *cobra.Command, _ []string) {
 	err := c.runAndPrint(cmd)
-	err = errors.Join(err, c.close())
+	err = errors.Join(err, c.plan.Close())
 	if err != nil {
 		c.log.Error().Msg(err.Error())
 		if c.exitCode == output.Success {
@@ -215,39 +167,28 @@ func (c *analyzeCommand) execute(cmd *cobra.Command, _ []string) {
 	}
 }
 
-func (c *analyzeCommand) close() error {
-	var errs []error
-	if c.input.Provider != nil {
-		errs = append(errs, c.input.Provider.Close())
-	}
-	if c.root != nil {
-		errs = append(errs, c.root.Close())
-	}
-	return errors.Join(errs...)
-}
-
 func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
 	if c.plan.Empty() {
 		c.log.Warn().Msg("every control is turned off in the configuration: nothing to check")
 	}
 	c.log.Debug().Msgf("analyzers: %s", strings.Join(c.plan.Analyzers(), ", "))
-	findings, err := c.plan.Run(cmd.Context(), c.input)
+	r, err := c.plan.Run(cmd.Context())
 	if err != nil {
 		return err
 	}
-	if err := c.print(cmd.OutOrStdout(), findings); err != nil {
+	if err := c.print(cmd.OutOrStdout(), r); err != nil {
 		return err
 	}
-	c.printStats(findings)
-	c.setExitCodeIfIssuesFound(findings)
+	c.printStats(r.Findings)
+	c.setExitCodeIfIssuesFound(r.Findings)
 	return nil
 }
 
-func (c *analyzeCommand) print(w io.Writer, findings []finding.Finding) error {
+func (c *analyzeCommand) print(w io.Writer, r report.Report) error {
 	if c.opts.Output != "" {
-		return jsonreport.WriteFile(c.opts.Output, findings)
+		return jsonreport.WriteFile(c.opts.Output, r)
 	}
-	return jsonreport.Write(w, findings)
+	return jsonreport.Write(w, r)
 }
 
 func (c *analyzeCommand) printStats(findings []finding.Finding) {

@@ -1,9 +1,0 @@
-jobs:
-  config: {}
-  ci:
-    path: .gitlab-ci.yml
-    jobs:
-      - {name: build, file: .gitlab-ci.yml, line: 1, origin: hardcoded}
-      - {name: lint, file: ci/lint.yml, line: 3, origin: hardcoded}
-      - {name: sast, file: https://h/o/t/-/blob/s/sast.yml, line: 2, origin: template, include: Jobs/SAST.gitlab-ci.yml}
-      - {name: gone, file: "", line: 0, origin: ""}

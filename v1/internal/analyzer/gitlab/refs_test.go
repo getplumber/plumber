@@ -8,30 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/policy"
 )
-
-func TestRuns(t *testing.T) {
-	t.Parallel()
-	controls := []policy.Control{{Name: "container"}, {Name: "pipeline", Checks: []policy.Check{{Name: "debug_trace"}, {Name: collidingRefs}}}}
-	type want struct {
-		runs bool
-	}
-	tests := []struct {
-		name     string
-		controls []policy.Control
-		want     want
-	}{
-		{name: "a control runs the check", controls: controls, want: want{runs: true}},
-		{name: "no control runs it", controls: controls[:1]},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.runs, runs(tt.controls, collidingRefs))
-		})
-	}
-}
 
 func TestReaderPin(t *testing.T) {
 	t.Parallel()

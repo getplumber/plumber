@@ -38,7 +38,7 @@ func TestResolve(t *testing.T) {
 				jobs: []Job{
 					{
 						Name: "scan", File: "https://h/o/c/-/blob/s/c.yml", Line: 5, Image: &Image{Ref: "s:2", File: "https://h/o/c/-/blob/s/c.yml", Line: 6},
-						InheritDefaultImage: true, Origin: "component", Include: "h/o/c/scan@1",
+						InheritDefaultImage: true, Origin: "component", Include: "h/o/c/scan@1", InInclude: true,
 					},
 					{Name: "own", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: Hardcoded},
 					{Name: "gone", Image: &Image{Ref: "g:1"}, InheritDefaultImage: true},
@@ -52,7 +52,7 @@ func TestResolve(t *testing.T) {
 			includes: []Source{Decode("c.yml", []byte("scan:\n  run:\n    - func: r/g/s:1\n"))},
 			merged:   "scan:\n  run:\n    - func: r/g/s:1\nown:\n  run:\n    - func: r/g/a:1\nmoved:\n  run:\n    - func: r/g/new:1\n    - func: r/g/more:1\n",
 			want: want{jobs: []Job{
-				{Name: "scan", File: "c.yml", Line: 1, InheritDefaultImage: true, Functions: []Function{{Ref: "r/g/s:1", Kind: "remote", File: "c.yml", Line: 3}}},
+				{Name: "scan", File: "c.yml", Line: 1, InheritDefaultImage: true, InInclude: true, Functions: []Function{{Ref: "r/g/s:1", Kind: "remote", File: "c.yml", Line: 3}}},
 				{Name: "own", File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Origin: Hardcoded, Functions: []Function{{Ref: "r/g/a:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 4}}},
 				{Name: "moved", File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Origin: Hardcoded, Functions: []Function{
 					{Ref: "r/g/new:1", Kind: "remote", File: ".gitlab-ci.yml", Line: 5},
@@ -74,13 +74,13 @@ func TestResolve(t *testing.T) {
 				vars: map[string]Variable{
 					"G":    {Value: "g", File: ".gitlab-ci.yml", Line: 3},
 					"H":    {Value: "h", File: "c.yml", Line: 2},
-					"GONE": {Value: "x"},
+					"GONE": {Value: "x", Unlocated: true},
 				},
 				jobs: []Job{{
 					Name: "own", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true, Origin: Hardcoded,
 					Variables: map[string]Variable{
 						"A": {Value: "a", File: ".gitlab-ci.yml", Line: 6},
-						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4},
+						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4, Unlocated: true},
 					},
 					Scripts:  []Script{{Text: "x", File: ".gitlab-ci.yml", Line: 7}, {Text: "more", File: ".gitlab-ci.yml", Line: 4}},
 					Services: []Image{{Ref: "s:1", File: ".gitlab-ci.yml", Line: 8}, {Ref: "new:1", File: ".gitlab-ci.yml", Line: 4}},
