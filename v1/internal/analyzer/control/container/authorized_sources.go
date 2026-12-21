@@ -1,7 +1,5 @@
 package container
 
-import "github.com/getplumber/plumber/v1/internal/image"
-
 type AuthorizedSourcesSettings struct {
 	TrustedURLs                  []string `json:"trusted_urls"`
 	TrustDockerHubOfficialImages bool     `json:"trust_docker_hub_official_images"`
@@ -30,7 +28,7 @@ func AuthorizedSourcesInput(images []Image, s AuthorizedSourcesSettings) any {
 	for _, img := range images {
 		sourced := sourcedImage{Image: img}
 		if img.Resolved {
-			sourced.Source, sourced.Official = image.Source(img.Ref)
+			sourced.Source, sourced.Official = imageSource(img.Ref)
 		}
 		in.Images = append(in.Images, sourced)
 	}
