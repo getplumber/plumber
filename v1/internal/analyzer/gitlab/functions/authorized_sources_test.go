@@ -1,4 +1,4 @@
-package gitlab
+package functions
 
 import (
 	"encoding/json"
@@ -8,18 +8,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
-func TestFunctionSources(t *testing.T) {
+func TestAuthorizedSources(t *testing.T) {
 	t.Parallel()
 	cfg := configgitlab.Default().Functions.AuthorizedSources
-	ck := functionSources(cfg)
+	ck := AuthorizedSources(cfg)
 	assert.Equal(t, "authorized_sources", ck.Name)
 	assert.Equal(t, "gitlab.functions.authorized_sources", ck.Policy)
-	assert.Equal(t, []check.Need{pipeline, check.Optional(project)}, ck.Needs)
-	doc := &Document{CI: &model.Config{Jobs: []model.Job{{
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project)}, ck.Needs)
+	doc := &model.Document{CI: &model.Config{Jobs: []model.Job{{
 		Name:      "build",
 		Functions: []model.Function{{Ref: "registry.gitlab.com/acme/greet:1", Kind: model.Remote, File: ".gitlab-ci.yml", Line: 4}},
 	}}}}
@@ -90,7 +91,7 @@ func TestFunctionSourcesOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			doc := &Document{CI: &model.Config{Jobs: []model.Job{{Name: "build", Functions: tt.functions}}}, Project: tt.project}
+			doc := &model.Document{CI: &model.Config{Jobs: []model.Job{{Name: "build", Functions: tt.functions}}}, Project: tt.project}
 			data, err := json.Marshal(functionSourcesOf(doc, tt.cfg))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))

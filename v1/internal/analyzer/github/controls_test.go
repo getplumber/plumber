@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
@@ -55,7 +56,7 @@ func TestControls(t *testing.T) {
 
 func TestWorkflows(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, check.Need{Name: "workflows", Paths: []string{"/.github/workflows/*"}, Offline: true}, workflows)
+	assert.Equal(t, check.Need{Name: "workflows", Paths: []string{"/.github/workflows/*"}, Offline: true}, need.Workflows)
 }
 
 func everyCheckOn() *configgithub.Github {

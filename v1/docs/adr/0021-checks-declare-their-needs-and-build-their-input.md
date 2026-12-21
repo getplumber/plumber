@@ -11,8 +11,8 @@ Plumber runs in a pipeline. `analyze` reads it once, with the workspace, and eac
 `Environment`, where a check's Go side reads the variables it uses. No check reads it yet; which variables a check may
 trust is decided with that check.
 
-A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's file for
-its control, such as `internal/analyzer/gitlab/container.go`. It names the needs and changes the data, never deciding
+A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's package for
+its control, one file per check, such as `internal/analyzer/gitlab/container/forbidden_tags.go`. It names the needs and changes the data, never deciding
 anything: it picks the image each job runs with its file and line, resolves variables, splits each reference into
 name, tag and digest, and folds names into a canonical form, on both sides: the repository of an image and the
 patterns of `exempt_images`. An image it can't resolve stays in, marked `resolved: false`. The input holds that data,

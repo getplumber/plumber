@@ -56,7 +56,7 @@ func (a Analyzer) file() string {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
-	var doc *Document
+	var doc *model.Document
 	var err error
 	if in.Offline() {
 		doc, err = a.local(in)
@@ -73,7 +73,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
-func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*Document, []check.Control, error) {
+func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*model.Document, []check.Control, error) {
 	r, err := newReader(ctx, in)
 	if err != nil {
 		return nil, nil, err
@@ -87,7 +87,7 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 	return doc, controls, err
 }
 
-func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+func (a Analyzer) local(in analyzer.Input) (*model.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
 	if unread > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
@@ -95,7 +95,7 @@ func (a Analyzer) local(in analyzer.Input) (*Document, error) {
 	return doc, err
 }
 
-func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
+func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*model.Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
 		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)
