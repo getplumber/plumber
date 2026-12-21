@@ -79,6 +79,16 @@ stdout: |
         "control": "pipeline",
         "severity": "high",
         "file": "runners/ci.yml",
+        "line": 42,
+        "job": "notes",
+        "message": "Job `notes` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
         "line": 49,
         "job": "read-token",
         "message": "Job `read-token` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
@@ -87,4 +97,4 @@ stdout: |
   }
 stderr: |
   INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
-  WRN found 8 findings
+  WRN found 9 findings

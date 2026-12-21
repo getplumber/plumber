@@ -16,9 +16,30 @@ type Script struct {
 }
 
 func Read(text string) Script {
-	r := reader{parser: syntax.NewParser()}
-	r.read(strings.ReplaceAll(text, "\r\n", "\n"))
-	return r.out
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	var byHand reader
+	byHand.readLines(text)
+	parsed := reader{parser: syntax.NewParser()}
+	parsed.read(text)
+	return Script{
+		Commands: union(byHand.out.Commands, parsed.out.Commands),
+		Paths:    union(byHand.out.Paths, parsed.out.Paths),
+		Images:   union(byHand.out.Images, parsed.out.Images),
+	}
+}
+
+func union(lists ...[]string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, list := range lists {
+		for _, s := range list {
+			if !seen[s] {
+				seen[s] = true
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 type reader struct {
@@ -38,7 +59,6 @@ type scope struct {
 func (r *reader) read(src string) {
 	f, err := r.parser.Parse(strings.NewReader(src), "")
 	if err != nil || r.depth > maxNesting {
-		r.readLines(src)
 		return
 	}
 	var saved []*scope

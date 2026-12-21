@@ -51,10 +51,13 @@ tag matches, could match or doesn't. Inside `[...]`, Go first escapes the charac
 plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
 nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
 
-Go reads a job's scripts with the shell parser of the same module, `mvdan.cc/sh/v3/syntax`, and gives the policy the
-commands, the scripts they run and the images of `docker run`. The old CLI split the text by hand, so it missed a
-script run inside `if`, after `!` or in `$(...)`, and took the text of a heredoc for commands. A script the parser
-refuses, such as PowerShell or one with a `$[[ inputs.x ]]` expression, is still split by hand.
+Go still splits a job's scripts into lines by hand, as the old CLI does, and adds what the shell parser of the same
+module, `mvdan.cc/sh/v3/syntax`, finds: the commands, the scripts they run and the images of `docker run`. The split
+alone misses a script run inside `if`, after `!` or in `$(...)`, and a command split over lines with `\`. The parser
+alone misses what runs where it can't see, such as a heredoc sent to `ssh` or `docker exec`, and a pattern written
+across a pipe. So it adds to the split and doesn't replace it, and the text of a heredoc that only writes a file still
+counts, as before. A script the parser refuses, such as PowerShell or one with a `$[[ inputs.x ]]` expression, gets the
+split alone.
 
 A required need that can't be read leaves its checks out, and the other checks run:
 
