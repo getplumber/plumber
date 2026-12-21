@@ -11,8 +11,8 @@ func TestFunctions(t *testing.T) {
 	type want struct {
 		functions []Function
 	}
-	fn := func(step, ref, kind string, line int) Function {
-		return Function{Step: step, Ref: ref, Kind: kind, File: ".gitlab-ci.yml", Line: line}
+	fn := func(ref, kind string, line int) Function {
+		return Function{Ref: ref, Kind: kind, File: ".gitlab-ci.yml", Line: line}
 	}
 	tests := []struct {
 		name string
@@ -25,9 +25,9 @@ func TestFunctions(t *testing.T) {
 			name: "func, then the deprecated step key",
 			yaml: "build:\n  run:\n    - name: a\n      func: registry.gitlab.com/g/a:1\n    - step: gitlab.com/g/b@v1\n    - func: \"\"\n      step: ./local\n",
 			want: want{functions: []Function{
-				fn("a", "registry.gitlab.com/g/a:1", "remote", 4),
-				fn("", "gitlab.com/g/b@v1", "remote", 5),
-				fn("", "./local", "local", 7),
+				fn("registry.gitlab.com/g/a:1", "remote", 4),
+				fn("gitlab.com/g/b@v1", "remote", 5),
+				fn("./local", "local", 7),
 			}},
 		},
 		{
@@ -38,9 +38,9 @@ func TestFunctions(t *testing.T) {
 			name: "builtin and absolute local",
 			yaml: "build:\n  run:\n    - func: builtin://greet\n    - func: /abs/greet\n    - func: ../up/greet\n",
 			want: want{functions: []Function{
-				fn("", "builtin://greet", "builtin", 3),
-				fn("", "/abs/greet", "local", 4),
-				fn("", "../up/greet", "local", 5),
+				fn("builtin://greet", "builtin", 3),
+				fn("/abs/greet", "local", 4),
+				fn("../up/greet", "local", 5),
 			}},
 		},
 		{
@@ -51,16 +51,16 @@ func TestFunctions(t *testing.T) {
 				"    - func:\n        git: {url: gitlab.com/g/p, rev: v1, file: f.yml}\n" +
 				"    - func:\n        git: {url: gitlab.com/g/p, rev: v1, dir: d}\n",
 			want: want{functions: []Function{
-				fn("", "gitlab.com/g/p@main", "remote", 4),
-				fn("", "gitlab.com/g/p/-/a/b/f.yml@1", "remote", 6),
-				fn("", "gitlab.com/g/p/-/f.yml@v1", "remote", 8),
-				fn("", "gitlab.com/g/p/-/d@v1", "remote", 10),
+				fn("gitlab.com/g/p@main", "remote", 4),
+				fn("gitlab.com/g/p/-/a/b/f.yml@1", "remote", 6),
+				fn("gitlab.com/g/p/-/f.yml@v1", "remote", 8),
+				fn("gitlab.com/g/p/-/d@v1", "remote", 10),
 			}},
 		},
 		{
 			name: "structured OCI reference",
 			yaml: "build:\n  run:\n    - func:\n        oci: {registry: \"registry.gitlab.com/\", repository: /g/p/echo/, tag: 1.0}\n",
-			want: want{functions: []Function{fn("", "registry.gitlab.com/g/p/echo:1", "remote", 4)}},
+			want: want{functions: []Function{fn("registry.gitlab.com/g/p/echo:1", "remote", 4)}},
 		},
 		{
 			name: "unreadable references stay, as JSON",
@@ -71,27 +71,27 @@ func TestFunctions(t *testing.T) {
 				"    - func: [a, b]\n" +
 				"    - func: {git: x}\n",
 			want: want{functions: []Function{
-				fn("", `{"git":{"url":"gitlab.com/g/p"}}`, "remote", 4),
-				fn("", `{"oci":{"registry":"r"}}`, "remote", 6),
-				fn("", `{"http":"x","oci":"y"}`, "remote", 8),
-				fn("", `["a","b"]`, "remote", 10),
-				fn("", `{"git":"x"}`, "remote", 11),
+				fn(`{"git":{"url":"gitlab.com/g/p"}}`, "remote", 4),
+				fn(`{"oci":{"registry":"r"}}`, "remote", 6),
+				fn(`{"http":"x","oci":"y"}`, "remote", 8),
+				fn(`["a","b"]`, "remote", 10),
+				fn(`{"git":"x"}`, "remote", 11),
 			}},
 		},
 		{
 			name: "a value JSON can't encode",
 			yaml: "build:\n  run:\n    - func: [.inf]\n",
-			want: want{functions: []Function{fn("", "[+Inf]", "remote", 3)}},
+			want: want{functions: []Function{fn("[+Inf]", "remote", 3)}},
 		},
 		{
 			name: "run from extends",
 			yaml: ".base:\n  run:\n    - func: registry.gitlab.com/g/a:1\nbuild:\n  extends: .base\n",
-			want: want{functions: []Function{fn("", "registry.gitlab.com/g/a:1", "remote", 3)}},
+			want: want{functions: []Function{fn("registry.gitlab.com/g/a:1", "remote", 3)}},
 		},
 		{
 			name: "run from a reference",
 			yaml: ".steps:\n  - func: registry.gitlab.com/g/b:1\nbuild:\n  run: !reference [.steps]\n",
-			want: want{functions: []Function{fn("", "registry.gitlab.com/g/b:1", "remote", 2)}},
+			want: want{functions: []Function{fn("registry.gitlab.com/g/b:1", "remote", 2)}},
 		},
 		{
 			name: "run of an unresolved reference",
