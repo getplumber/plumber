@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-402 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-402",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 4,
+        "message": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
+        "severity": "medium"
+      }
+    ]
+  }
