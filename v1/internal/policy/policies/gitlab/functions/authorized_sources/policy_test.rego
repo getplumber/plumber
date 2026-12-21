@@ -7,6 +7,7 @@ fn(ref) := {
 	"job": "build",
 	"file": ".gitlab-ci.yml",
 	"line": 3,
+	"resolved": true,
 	"canonical": ref,
 	"variable": false,
 	"dot_segment": false,
@@ -19,6 +20,12 @@ trusting := {"trusted_functions": ["registry.example.com/trusted/*"], "trust_sam
 untrusting := object.union(trusting, {"trust_same_group_functions": false})
 
 cases := {
+	"an unresolved function, even under a trusted pattern": {
+		"config": object.union(trusting, {"trusted_functions": ["*"]}),
+		"project": project,
+		"functions": [object.union(fn("!reference [.gone, func]"), {"resolved": false})],
+		"want": {"!reference [.gone, func]"},
+	},
 	"a pattern matches": {
 		"config": untrusting,
 		"project": project,
@@ -91,4 +98,14 @@ test_finding_fields if {
 		"job": "build",
 		"message": "Job `build` uses the function `registry.gitlab.com/other/greet:1` from an untrusted source.",
 	}}
+}
+
+test_unresolved_message if {
+	gone := object.union(fn("!reference [.gone, func]"), {"resolved": false})
+	found := policy.deny with input as {"config": trusting, "project": project, "functions": [gone]}
+	want := concat(" ", [
+		"Job `build` runs a function `!reference [.gone, func]` that can't be resolved,",
+		"so its source can't be checked.",
+	])
+	{f.message | some f in found} == {want}
 }

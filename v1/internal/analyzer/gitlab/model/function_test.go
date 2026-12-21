@@ -32,7 +32,15 @@ func TestFunctions(t *testing.T) {
 		},
 		{
 			name: "steps that name no function",
-			yaml: "build:\n  run:\n    - name: a\n      script: x\n    - func: null\n    - just a string\n    - !reference [.missing, run]\n",
+			yaml: "build:\n  run:\n    - name: a\n      script: x\n    - func: null\n    - just a string\n",
+		},
+		{
+			name: "a step or a func that can't be resolved stays in, unresolved",
+			yaml: "build:\n  run:\n    - !reference [.missing, run]\n    - func: !reference [.gone, func]\n",
+			want: want{functions: []Function{
+				{Ref: "!reference [.missing, run]", Kind: "remote", File: ".gitlab-ci.yml", Line: 3, Unresolved: true},
+				{Ref: "!reference [.gone, func]", Kind: "remote", File: ".gitlab-ci.yml", Line: 4, Unresolved: true},
+			}},
 		},
 		{
 			name: "builtin and absolute local",
@@ -96,6 +104,7 @@ func TestFunctions(t *testing.T) {
 		{
 			name: "run of an unresolved reference",
 			yaml: "build:\n  run: !reference [.missing, run]\n",
+			want: want{functions: []Function{{Ref: "!reference [.missing, run]", Kind: "remote", File: ".gitlab-ci.yml", Line: 2, Unresolved: true}}},
 		},
 	}
 	for _, tt := range tests {

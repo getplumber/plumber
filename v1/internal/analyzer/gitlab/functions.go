@@ -24,6 +24,7 @@ type sourcedFunction struct {
 	Job        string `json:"job"`
 	File       string `json:"file"`
 	Line       int    `json:"line"`
+	Resolved   bool   `json:"resolved"`
 	Canonical  string `json:"canonical"`
 	Variable   bool   `json:"variable"`
 	DotSegment bool   `json:"dot_segment"`
@@ -57,6 +58,7 @@ func functionSourcesOf(doc *Document, cfg configgitlab.FunctionAuthorizedSources
 			canonical := strings.ToLower(fn.Ref)
 			in.Functions = append(in.Functions, sourcedFunction{
 				Ref: fn.Ref, Job: job.Name, File: fn.File, Line: fn.Line,
+				Resolved:   !fn.Unresolved,
 				Canonical:  canonical,
 				Variable:   strings.Contains(canonical, "$"),
 				DotSegment: dotSegment(canonical),
