@@ -304,25 +304,35 @@ func keepV0Meaning(out, v0, includes map[string]any) {
 	enableMise(out, !overlay)
 	def := Default()
 	for _, a := range allowlists {
-		section := sectionAt(out, strings.Split(a.path, "."))
+		path := strings.Split(a.path, ".")
+		alone := overlay && includes[a.path] == false
+		section := sectionAt(out, path, alone)
 		if section == nil {
 			continue
 		}
 		defaults := fieldsOf(reflect.ValueOf(a.defaults(def)))
-		if !overlay {
+		list, ok := section[a.list].([]any)
+		switch {
+		case !overlay:
 			emptyMissing(section, defaults)
-		} else if list, ok := section[a.list].([]any); ok && includes[a.path] != false {
+		case alone && !ok:
+			section[a.list] = []any{}
+		case ok && !alone:
 			section[a.list] = union(defaults[a.list], list)
 		}
-		pruneEmpty(out, strings.Split(a.path, "."))
+		pruneEmpty(out, path)
 	}
 }
 
-func sectionAt(out map[string]any, path []string) map[string]any {
+func sectionAt(out map[string]any, path []string, create bool) map[string]any {
 	for _, key := range path {
 		next, ok := out[key].(map[string]any)
-		if !ok {
+		if !ok && !create {
 			return nil
+		}
+		if !ok {
+			next = map[string]any{}
+			out[key] = next
 		}
 		out = next
 	}
