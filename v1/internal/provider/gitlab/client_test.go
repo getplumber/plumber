@@ -276,32 +276,3 @@ func TestClientToken(t *testing.T) {
 		})
 	}
 }
-
-func TestClientClose(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		log string
-	}
-	tests := []struct {
-		name    string
-		session bool
-		want    want
-	}{
-		{name: "after a session", session: true, want: want{log: "gitlab.com/g/p: 2 API requests sent"}},
-		{name: "no request", want: want{log: "gitlab.com/g/p: 0 API requests sent"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			srv, _ := server(t, projectRoutes("", "abc"))
-			var logs bytes.Buffer
-			c := testClient(srv, &logs, "")
-			if tt.session {
-				_, err := c.Session(t.Context())
-				require.NoError(t, err)
-			}
-			require.NoError(t, c.Close())
-			assert.Contains(t, logs.String(), `"level":"debug","message":"`+tt.want.log+`"`)
-		})
-	}
-}

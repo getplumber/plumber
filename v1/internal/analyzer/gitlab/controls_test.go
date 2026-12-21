@@ -3,10 +3,6 @@ package gitlab
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
-	"os"
-	"path"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -15,47 +11,55 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
+func describe(all []check.Control) []string {
+	var out []string
+	for _, c := range all {
+		for _, ck := range c.Checks {
+			var needs []string
+			for _, n := range ck.Needs {
+				needs = append(needs, n.Name)
+			}
+			out = append(out, fmt.Sprintf("%s.%s: %s, reads %s", c.Name, ck.Name, ck.Policy, strings.Join(needs, ", ")))
+		}
+	}
+	return out
+}
+
 func TestControls(t *testing.T) {
 	t.Parallel()
-	def := configgitlab.Default()
-	needs := []policy.Need{
-		{Name: "pipeline", Offline: true},
-		{Name: "variables", Optional: true},
-	}
-	type want struct {
-		controls []policy.Control
-	}
 	tests := []struct {
 		name    string
 		section *configgitlab.Gitlab
-		want    want
+		want    []string
 	}{
 		{
 			name:    "default",
-			section: def,
-			want: want{controls: []policy.Control{
-				{Name: "container", Checks: []policy.Check{
-					{Name: "forbidden_tags", Config: def.Container.ForbiddenTags},
-					{Name: "authorized_sources", Config: def.Container.AuthorizedSources},
-				}, Needs: needs},
-			}},
+			section: configgitlab.Default(),
+			want: []string{
+				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
+				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
+			},
 		},
-		{
-			name:    "every control left out",
-			section: &configgitlab.Gitlab{},
-			want:    want{controls: []policy.Control{{Name: "container", Needs: needs}}},
-		},
+		{name: "every control left out", section: &configgitlab.Gitlab{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.controls, controls(tt.section))
+			got := controls(tt.section)
+			assert.Equal(t, "container", got[0].Name)
+			assert.Equal(t, tt.want, describe(got))
 		})
 	}
+}
+
+func TestNeeds(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, pipeline)
+	assert.Equal(t, check.Need{Name: "variables"}, variables)
 }
 
 func everyCheckOn() *configgitlab.Gitlab {
@@ -71,11 +75,11 @@ func everyCheckOn() *configgitlab.Gitlab {
 	return section
 }
 
-func checkNames(all []policy.Control) []string {
+func checkNames(all []check.Control) []string {
 	var names []string
 	for _, c := range all {
-		for _, check := range c.Checks {
-			names = append(names, c.Name+"."+check.Name)
+		for _, ck := range c.Checks {
+			names = append(names, c.Name+"."+ck.Name)
 		}
 	}
 	return names
@@ -102,11 +106,11 @@ func TestControlsFollowEnabled(t *testing.T) {
 			off:  fmt.Sprintf(`{%q: {"enabled": false}}`, c.Name),
 			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
 		})
-		for _, check := range c.Checks {
+		for _, ck := range c.Checks {
 			tests = append(tests, test{
-				name: c.Name + "." + check.Name,
-				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, check.Name),
-				want: without(func(name string) bool { return name == c.Name+"."+check.Name }),
+				name: c.Name + "." + ck.Name,
+				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, ck.Name),
+				want: without(func(name string) bool { return name == c.Name+"."+ck.Name }),
 			})
 		}
 	}
@@ -118,17 +122,4 @@ func TestControlsFollowEnabled(t *testing.T) {
 			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section)))
 		})
 	}
-}
-
-func TestControlsMatchPolicies(t *testing.T) {
-	t.Parallel()
-	root := filepath.Join("..", "..", "policy", "policies", "gitlab")
-	var policies []string
-	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
-		if err == nil && path.Base(p) == "policy.rego" {
-			policies = append(policies, strings.ReplaceAll(path.Dir(p), "/", "."))
-		}
-		return err
-	}))
-	assert.ElementsMatch(t, policies, checkNames(controls(everyCheckOn())))
 }

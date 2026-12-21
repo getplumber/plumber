@@ -5,21 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"testing/fstest"
 	"time"
 
 	"github.com/rs/zerolog"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/time/rate"
 
-	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
@@ -36,7 +33,6 @@ type Client struct {
 	HTTP     *http.Client
 	CloneURL string
 
-	clone    *git.Clone
 	requests atomic.Int64
 	mu       sync.Mutex
 	sess     *Session
@@ -120,35 +116,6 @@ func (s *Session) resolve(ctx context.Context, ref string) (*gitlab.Project, str
 
 func (*Client) Name() string {
 	return provider.GitLab
-}
-
-func (c *Client) cloneURL() string {
-	return cmp.Or(c.CloneURL, "https://"+c.host+"/"+c.path+".git")
-}
-
-func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
-	s, err := c.Session(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(paths) == 0 {
-		return fstest.MapFS{}, nil
-	}
-	start := time.Now()
-	c.clone, err = git.SparseClone(ctx, c.cloneURL(), s.SHA, git.Auth{User: "oauth2", Token: s.token}, paths)
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", c.path, err)
-	}
-	c.log.Debug().Str("target", c.String()).Str("commit", s.SHA).Dur("took", time.Since(start)).Msg("cloned")
-	return c.clone.FS(), nil
-}
-
-func (c *Client) Close() error {
-	c.log.Debug().Msgf("%s: %d API requests sent", c.String(), c.requests.Load())
-	if c.clone == nil {
-		return nil
-	}
-	return c.clone.Close()
 }
 
 func (c *Client) readToken() (string, error) {
