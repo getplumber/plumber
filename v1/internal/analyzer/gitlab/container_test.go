@@ -49,7 +49,7 @@ func TestAuthorizedSources(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{
 		"config": {"trusted_urls": ["docker.io/library/*"], "trust_docker_hub_official_images": true},
-		"images": [{"ref": "node", "job": "build", "file": ".gitlab-ci.yml", "line": 2, "resolved": true, "source": "docker.io/node:latest", "official": true}]
+		"images": [{"ref": "node", "job": "build", "file": ".gitlab-ci.yml", "line": 2, "resolved": true, "source": "docker.io/node", "tag": "", "digest": "", "official": true}]
 	}`, string(data))
 }
 

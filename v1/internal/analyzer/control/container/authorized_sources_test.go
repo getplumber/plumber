@@ -21,7 +21,7 @@ func TestAuthorizedSourcesInput(t *testing.T) {
 			images:   []Image{{Ref: "node", Job: "build", File: "ci.yml", Line: 3, Resolved: true}},
 			settings: AuthorizedSourcesSettings{TrustedURLs: []string{"docker.io/node:*"}, TrustDockerHubOfficialImages: true},
 			want: `{
-				"images": [{"ref": "node", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "source": "docker.io/node:latest", "official": true}],
+				"images": [{"ref": "node", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "source": "docker.io/node", "tag": "", "digest": "", "official": true}],
 				"config": {"trusted_urls": ["docker.io/node:*"], "trust_docker_hub_official_images": true}
 			}`,
 		},
@@ -29,7 +29,7 @@ func TestAuthorizedSourcesInput(t *testing.T) {
 			name:   "another registry",
 			images: []Image{{Ref: "ghcr.io/acme/app:1", Resolved: true}},
 			want: `{
-				"images": [{"ref": "ghcr.io/acme/app:1", "job": "", "file": "", "line": 0, "resolved": true, "source": "ghcr.io/acme/app:1", "official": false}],
+				"images": [{"ref": "ghcr.io/acme/app:1", "job": "", "file": "", "line": 0, "resolved": true, "source": "ghcr.io/acme/app:1", "tag": "1", "digest": "", "official": false}],
 				"config": {"trusted_urls": [], "trust_docker_hub_official_images": false}
 			}`,
 		},
@@ -37,7 +37,7 @@ func TestAuthorizedSourcesInput(t *testing.T) {
 			name:   "an image whose variables aren't resolved has no source",
 			images: []Image{{Ref: "$CI_REGISTRY_IMAGE/app:1", Job: "build"}},
 			want: `{
-				"images": [{"ref": "$CI_REGISTRY_IMAGE/app:1", "job": "build", "file": "", "line": 0, "resolved": false, "source": "", "official": false}],
+				"images": [{"ref": "$CI_REGISTRY_IMAGE/app:1", "job": "build", "file": "", "line": 0, "resolved": false, "source": "", "tag": "", "digest": "", "official": false}],
 				"config": {"trusted_urls": [], "trust_docker_hub_official_images": false}
 			}`,
 		},
