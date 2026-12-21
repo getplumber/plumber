@@ -85,7 +85,7 @@ func groupOf(p *model.Project) projectGroup {
 }
 
 func dotSegment(ref string) bool {
-	if strings.Contains(ref, "%2e") {
+	if strings.Contains(ref, "%2e") || strings.Contains(ref, "%2f") || strings.Contains(ref, "%5c") || strings.Contains(ref, `\`) {
 		return true
 	}
 	for segment := range strings.SplitSeq(ref, "/") {
