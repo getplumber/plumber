@@ -18,7 +18,8 @@ type pinnedInclude struct {
 	Ref      string `json:"ref"`
 	File     string `json:"file"`
 	Line     int    `json:"line"`
-	Collides bool   `json:"collides"`
+	Branch   bool   `json:"branch"`
+	Tag      bool   `json:"tag"`
 }
 
 func CollidingRefs(cfg configgitlab.CollidingRefs) check.Check {
@@ -34,7 +35,7 @@ func collidingRefsOf(doc *document.Document) collidingRefsInput {
 			continue
 		}
 		in.Includes = append(in.Includes, pinnedInclude{
-			Location: inc.Location, Ref: inc.Ref, File: cmp.Or(inc.File, doc.CI.Path), Line: inc.Line, Collides: inc.Collides,
+			Location: inc.Location, Ref: inc.Ref, File: cmp.Or(inc.File, doc.CI.Path), Line: inc.Line, Branch: inc.Branch, Tag: inc.Tag,
 		})
 	}
 	return in

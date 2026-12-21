@@ -18,7 +18,8 @@ type Included struct {
 	Ref      string
 	File     string
 	Line     int
-	Collides bool
+	Branch   bool
+	Tag      bool
 }
 
 func Kind(includeType string) string {
@@ -32,9 +33,6 @@ func NewIncluded(kind, location, ref string) Included {
 	path := location
 	if kind == "component" {
 		path = componentPath(location)
-		if _, version, ok := strings.CutLast(location, "@"); ok {
-			ref = version
-		}
 	}
 	names := []string{path}
 	add := func(n string) {
@@ -63,7 +61,6 @@ func (s Source) Included() []Included {
 	for _, n := range s.entries() {
 		for _, inc := range included(n) {
 			inc.File = s.File
-			inc.Line = cmp.Or(inc.Line, n.Line)
 			out = append(out, inc)
 		}
 	}
@@ -83,10 +80,12 @@ func (inc Included) Entry(own []Included) (file string, line int) {
 
 func included(n *yaml.Node) []Included {
 	if n.Kind == yaml.ScalarNode {
+		inc := NewIncluded("local", n.Value, "")
 		if strings.HasPrefix(n.Value, "https://") || strings.HasPrefix(n.Value, "http://") {
-			return []Included{NewIncluded("remote", n.Value, "")}
+			inc = NewIncluded("remote", n.Value, "")
 		}
-		return []Included{NewIncluded("local", n.Value, "")}
+		inc.Line = n.Line
+		return []Included{inc}
 	}
 	for _, kind := range []string{"local", "remote", "template", "component"} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {

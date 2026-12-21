@@ -124,7 +124,7 @@ func TestResolve(t *testing.T) {
 				Includes: []model.Include{
 					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", Own: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
 						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
-					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Collides: true, File: "https://h/g/lib/-/blob/s/t.yml",
+					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, File: "https://h/g/lib/-/blob/s/t.yml",
 						Origin: model.Origin{Kind: "project", Location: "/t.yml"}, Data: []byte("{}\n")},
 				},
 			},
@@ -132,7 +132,7 @@ func TestResolve(t *testing.T) {
 				entry(model.NewIncluded("local", "/ci/a.yml", ""), "ci.yml", 1),
 				func() model.Included {
 					inc := entry(model.NewIncluded("project", "/t.yml", "v1"), "ci/a.yml", 3)
-					inc.Collides = true
+					inc.Branch, inc.Tag = true, true
 					return inc
 				}(),
 			}},

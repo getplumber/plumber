@@ -39,21 +39,21 @@ func TestNewIncluded(t *testing.T) {
 	}{
 		{
 			name: "a component, without its host and version", kind: "component", location: "gitlab.com/components/sast/sast@1.2",
-			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}, Ref: "1.2"}},
+			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}}},
 		},
 		{
 			name: "a component on the server's host", kind: "component", location: "$CI_SERVER_FQDN/g/c/scan@~latest",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}, Ref: "~latest"}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}}},
 		},
 		{
 			name: "a component on the server's host name", kind: "component", location: "$CI_SERVER_HOST/g/c/scan@1",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}, Ref: "1"}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}}},
 		},
 		{
 			name: "a component on a host with a port and no dot", kind: "component", location: "gitlab-internal:8443/components/sast/sast@1",
 			want: want{included: Included{
 				Kind: "component", Location: "gitlab-internal:8443/components/sast/sast@1", Path: "components/sast/sast",
-				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"}, Ref: "1",
+				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"},
 			}},
 		},
 		{

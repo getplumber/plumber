@@ -10,10 +10,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
-func TestReaderPin(t *testing.T) {
+func TestPinOf(t *testing.T) {
 	t.Parallel()
-	srv, _ := server(t, projectRoutes())
-	r := testReader(t, srv, &bytes.Buffer{})
 	type want struct {
 		pin pin
 		ok  bool
@@ -23,8 +21,8 @@ func TestReaderPin(t *testing.T) {
 		include model.Include
 		want    want
 	}{
-		{name: "a component's version", include: model.Include{Type: "component", Location: "gitlab.com/c/scan/scan@v1"}, want: want{pin: pin{"c/scan", "v1"}, ok: true}},
-		{name: "a component on another host", include: model.Include{Type: "component", Location: "other.example/c/scan/scan@v1"}},
+		{name: "a component's version", include: model.Include{Type: "component", Project: "c/scan", Ref: "v1"}, want: want{pin: pin{"c/scan", "v1"}, ok: true}},
+		{name: "a component the reader doesn't read", include: model.Include{Type: "component", Location: "other.example/c/scan/scan@v1"}},
 		{name: "a project file's ref", include: model.Include{Type: "file", Project: "g/lib", Ref: "main"}, want: want{pin: pin{"g/lib", "main"}, ok: true}},
 		{name: "a project file with no ref", include: model.Include{Type: "file", Project: "g/lib"}},
 		{name: "latest", include: model.Include{Type: "file", Project: "g/lib", Ref: "latest"}},
@@ -36,7 +34,7 @@ func TestReaderPin(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p, ok := r.pin(tt.include)
+			p, ok := pinOf(tt.include)
 			assert.Equal(t, tt.want, want{pin: p, ok: ok})
 		})
 	}
@@ -90,7 +88,7 @@ func TestReaderCollisions(t *testing.T) {
 			r.collisions(t.Context(), tt.includes)
 			collides := make([]bool, len(tt.includes))
 			for i, inc := range tt.includes {
-				collides[i] = inc.Collides
+				collides[i] = inc.Branch && inc.Tag
 			}
 			assert.Equal(t, tt.want.collides, collides)
 			assert.ElementsMatch(t, tt.want.requests, got.get()[before:])

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"regexp"
-	"slices"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/sync/errgroup"
@@ -21,18 +20,12 @@ type pin struct {
 	project, ref string
 }
 
-func (r *reader) pin(inc model.Include) (pin, bool) {
-	var p pin
-	switch inc.Type {
-	case componentType:
-		src, err := componentSource(r.s.Host, inc.Location)
-		if err != nil {
-			return pin{}, false
-		}
-		p = pin{src.project, src.ref}
-	case "file":
-		p = pin{inc.Project, inc.Ref}
-	}
+type refKinds struct {
+	branch, tag bool
+}
+
+func pinOf(inc model.Include) (pin, bool) {
+	p := pin{inc.Project, inc.Ref}
 	switch {
 	case p.project == "", p.ref == "", p.ref == "latest", p.ref == "HEAD", commitSHA.MatchString(p.ref):
 		return pin{}, false
@@ -41,49 +34,58 @@ func (r *reader) pin(inc model.Include) (pin, bool) {
 }
 
 func (r *reader) collisions(ctx context.Context, includes []model.Include) {
+	index := map[pin]int{}
 	var pins []pin
-	for _, inc := range includes {
-		if p, ok := r.pin(inc); ok && !slices.Contains(pins, p) {
+	at := make([]int, len(includes))
+	for i, inc := range includes {
+		at[i] = -1
+		p, ok := pinOf(inc)
+		if !ok {
+			continue
+		}
+		n, seen := index[p]
+		if !seen {
+			n = len(pins)
+			index[p] = n
 			pins = append(pins, p)
 		}
+		at[i] = n
 	}
-	both := make([]bool, len(pins))
+	found := make([]refKinds, len(pins))
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, p := range pins {
 		g.Go(func() error {
 			var err error
-			if both[i], err = r.collides(ctx, p); err != nil {
+			if found[i], err = r.refKinds(ctx, p); err != nil {
 				r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", config.AnalyzerGitLab, p.ref, p.project, err)
 			}
 			return nil
 		})
 	}
 	_ = g.Wait() //nolint:errcheck // no check returns an error: each one logs its own
-	for i := range includes {
-		if p, ok := r.pin(includes[i]); ok {
-			includes[i].Collides = both[slices.Index(pins, p)]
+	for i, n := range at {
+		if n >= 0 {
+			includes[i].Branch, includes[i].Tag = found[n].branch, found[n].tag
 		}
 	}
 }
 
-func (r *reader) collides(ctx context.Context, p pin) (bool, error) {
-	for _, get := range []func() error{
-		func() error {
-			_, _, err := r.s.API.Branches.GetBranch(p.project, p.ref, gitlab.WithContext(ctx))
-			return err
-		},
-		func() error {
-			_, _, err := r.s.API.Tags.GetTag(p.project, p.ref, gitlab.WithContext(ctx))
-			return err
-		},
-	} {
-		switch err := get(); {
-		case errors.Is(err, gitlab.ErrNotFound):
-			return false, nil
-		case err != nil:
-			return false, err
-		}
+func (r *reader) refKinds(ctx context.Context, p pin) (refKinds, error) {
+	branch, err := exists(r.s.API.Branches.GetBranch(p.project, p.ref, gitlab.WithContext(ctx)))
+	if !branch {
+		return refKinds{}, err
+	}
+	tag, err := exists(r.s.API.Tags.GetTag(p.project, p.ref, gitlab.WithContext(ctx)))
+	return refKinds{branch: true, tag: tag}, err
+}
+
+func exists[T any](_ T, _ *gitlab.Response, err error) (bool, error) {
+	switch {
+	case errors.Is(err, gitlab.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
 	}
 	return true, nil
 }

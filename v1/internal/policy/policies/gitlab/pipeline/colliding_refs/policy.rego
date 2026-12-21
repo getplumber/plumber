@@ -17,7 +17,8 @@ deny contains {
 	"message": $"The include `{inc.location}` pins the ref `{inc.ref}`, {_both}",
 } if {
 	some inc in input.includes
-	inc.collides
+	inc.branch
+	inc.tag
 }
 
 _both := "which resolves as both a tag and a branch in the source project."

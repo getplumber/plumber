@@ -92,7 +92,7 @@ func TestReaderNeeds(t *testing.T) {
 			require.Len(t, f.pipeline.Includes, 1)
 			assert.Equal(t, tt.want, want{
 				lints:    len(slices.DeleteFunc(slices.Clone(got.get()), func(p string) bool { return p != lintPath })),
-				collides: f.pipeline.Includes[0].Collides,
+				collides: f.pipeline.Includes[0].Branch && f.pipeline.Includes[0].Tag,
 			})
 		})
 	}
