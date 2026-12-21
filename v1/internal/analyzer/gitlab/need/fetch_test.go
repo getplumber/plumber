@@ -1,4 +1,4 @@
-package gitlab
+package need
 
 import (
 	"bytes"
@@ -105,7 +105,7 @@ func TestFetch(t *testing.T) {
 			t.Parallel()
 			var mu sync.Mutex
 			var reads []string
-			readOf := func(name string) needRead {
+			readOf := func(name string) Read {
 				return func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()
@@ -114,7 +114,7 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
-			got := fetch(t.Context(), zerolog.New(&logs), "gitlab", tt.controls, map[string]needRead{
+			got := Fetch(t.Context(), zerolog.New(&logs), "gitlab", tt.controls, map[string]Read{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
 			})
 			assert.Equal(t, tt.want.controls, checksOf(got))
