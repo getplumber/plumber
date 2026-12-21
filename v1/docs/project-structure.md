@@ -46,7 +46,6 @@ v1/
       mise/                  the mise analyzer
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
-    image/                   container image references: parsing and canonical repositories
     check/                   checks, their needs, and the controls that group them
     policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)
@@ -77,7 +76,7 @@ Rules for the code:
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
   every node, and each check builds its policy's input from it in Go. Logic two analyzers share goes in
-  `internal/analyzer/control/<control>` or a package of its own, such as `internal/image`
+  `internal/analyzer/control/<control>`, such as the image references of `container`
   ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).

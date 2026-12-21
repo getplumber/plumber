@@ -25,7 +25,7 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    setting to decide: it passes the settings under `config`, folded into the same form as the data when needed (the
    patterns of `exempt_images`). Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
    with non-nil slices, each item carrying the file and line a finding reports. Data work both providers need goes
-   in `internal/analyzer/control/<control>/` or `internal/image`, such as `container.ForbiddenTagsInput`.
+   in `internal/analyzer/control/<control>/`, such as `container.ForbiddenTagsInput`.
 4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`.
 5. **Policy.** `internal/policy/policies/<block>/<control>/<check>/policy.rego`, package named after the path. A check
    both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
