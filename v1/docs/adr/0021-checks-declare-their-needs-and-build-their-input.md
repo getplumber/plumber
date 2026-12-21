@@ -1,10 +1,15 @@
 # Checks declare their needs and build their input
 
 A check lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`,
-`variables` and `project` (its path and hosts, which cost no request), the `github` analyzer `workflows`, and `mise` its `files`. A need says whether an offline run can read
-it, and which paths of the repository it reads, if any. A check marks each need as required, or optional when it
-copes without it: GitLab's `container.forbidden_tags` reads `pipeline` and, optionally, `variables`, since the policy
-leaves out an image whose variable stays unknown.
+`variables` and `project` (its path and hosts, which cost no request), the `github` analyzer `workflows`, and `mise`
+its `files`. A need says whether an offline run can read it, and which paths of the repository it reads, if any. A
+check marks each need as required, or optional when it copes without it: GitLab's `container.forbidden_tags` reads
+`pipeline` and, optionally, `variables`, since the policy leaves out an image whose variable stays unknown.
+
+The process environment isn't a need: every run reads it, offline too, since it costs nothing and matters most when
+Plumber runs in a pipeline. `analyze` reads it once, with the workspace, and each analyzer puts it on its document as
+`Environment`, where a check's Go side reads the variables it uses. No check reads it yet; which variables a check may
+trust is decided with that check.
 
 A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's file for
 its control, such as `internal/analyzer/gitlab/container.go`. It names the needs and changes the data, never deciding

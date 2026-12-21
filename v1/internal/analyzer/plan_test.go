@@ -258,7 +258,8 @@ func TestPlanRun(t *testing.T) {
 			all[0] = github
 			fsys := fstest.MapFS{"w/a.yml": {}}
 			ws := files{fsys: fsys, paths: &paths}
-			p, err := NewPlan(t.Context(), Options{Log: zerolog.Nop(), Analyzers: all, Workspace: ws, Provider: tt.provider})
+			environment := map[string]string{"CI": "true"}
+			p, err := NewPlan(t.Context(), Options{Log: zerolog.Nop(), Analyzers: all, Workspace: ws, Provider: tt.provider, Environment: environment})
 			require.NoError(t, err)
 			paths = nil
 			ws.err = tt.err
@@ -274,6 +275,7 @@ func TestPlanRun(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, report.Report{Findings: tt.want.findings}, got)
 			assert.Equal(t, fsys, seen.Files)
+			assert.Equal(t, environment, seen.Environment)
 		})
 	}
 }

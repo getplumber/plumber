@@ -53,3 +53,24 @@ func TestAnalyzeCommandNewPlan(t *testing.T) {
 		})
 	}
 }
+
+func TestEnvironment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		pairs []string
+		want  map[string]string
+	}{
+		{name: "each pair", pairs: []string{"CI=true", "GITLAB_CI=true"}, want: map[string]string{"CI": "true", "GITLAB_CI": "true"}},
+		{name: "a value with an equals sign", pairs: []string{"FLAGS=a=b"}, want: map[string]string{"FLAGS": "a=b"}},
+		{name: "an empty value is kept", pairs: []string{"EMPTY="}, want: map[string]string{"EMPTY": ""}},
+		{name: "no name, or no equals sign, is left out", pairs: []string{"=C:", "NOVALUE"}, want: map[string]string{}},
+		{name: "none", want: map[string]string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, environment(tt.pairs))
+		})
+	}
+}

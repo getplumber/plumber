@@ -47,5 +47,6 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if in.Offline() {
 		in.Log.Info().Msgf("%s: offline, imported actions and reusable workflows aren't read", a.Name())
 	}
+	doc.Environment = in.Environment
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }

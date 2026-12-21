@@ -61,6 +61,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 		if err != nil {
 			return nil, err
 		}
+		doc.Environment = in.Environment
 		return analyzer.Evaluate(ctx, in, doc, controls)
 	}
 	r, err := newReader(ctx, in)
@@ -91,7 +92,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	doc.Project = proj
+	doc.Project, doc.Environment = proj, in.Environment
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
