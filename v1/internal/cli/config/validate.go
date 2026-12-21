@@ -10,9 +10,9 @@ import (
 )
 
 type validateCommand struct {
-	cmd  *cobra.Command
-	opts env.LoaderOptions
-	env  *env.Env
+	cmd    *cobra.Command
+	config string
+	env    *env.Env
 }
 
 func newValidateCmd() *cobra.Command {
@@ -32,7 +32,7 @@ Examples:
 		RunE: c.run,
 	}
 
-	flag.AddConfig(validateCmd.Flags(), &c.opts.Config)
+	flag.AddConfig(validateCmd.Flags(), &c.config)
 
 	c.cmd = validateCmd
 
@@ -40,7 +40,7 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	_, path, err := load(c.env, c.opts)
+	_, path, err := load(c.env, c.config)
 	if err != nil {
 		return err
 	}

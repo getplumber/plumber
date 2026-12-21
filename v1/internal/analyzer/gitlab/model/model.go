@@ -46,6 +46,7 @@ type Job struct {
 	Origin              string              `json:"origin"`
 	Include             string              `json:"include,omitempty"`
 	Overrides           []string            `json:"overrides,omitempty"`
+	InInclude           bool                `json:"in_include,omitempty"`
 	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
 	When                *Keyword            `json:"when,omitempty"`
 	Rules               []Keyword           `json:"rules,omitempty"`
@@ -274,6 +275,7 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	o, overrides := c.origin(key)
 	j.Origin, j.Include, j.Overrides = o.Kind, o.Location, overrides
+	_, j.InInclude = c.external(key.Value)
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))

@@ -11,15 +11,16 @@ import (
 )
 
 type Included struct {
-	Kind         string `json:"kind"`
-	Location     string `json:"location"`
-	Path         string `json:"path"`
-	AltPath      string `json:"alt_path,omitempty"`
-	TemplatePath string `json:"template_path,omitempty"`
-	Ref          string `json:"ref,omitempty"`
-	File         string `json:"file,omitempty"`
-	Line         int    `json:"line,omitempty"`
-	Collides     bool   `json:"collides,omitempty"`
+	Kind     string
+	Location string
+	Path     string
+	Names    []string
+	Project  string
+	Ref      string
+	File     string
+	Line     int
+	Branch   bool
+	Tag      bool
 }
 
 func Kind(includeType string) string {
@@ -30,30 +31,30 @@ func Kind(includeType string) string {
 }
 
 func NewIncluded(kind, location, ref string) Included {
-	inc := Included{Kind: kind, Location: location, Path: cleanPath(location), Ref: ref}
-	if _, version, ok := strings.CutLast(location, "@"); kind == "component" && ok {
-		inc.Ref = version
+	path := location
+	if kind == "component" {
+		path, ref = componentPath(location)
 	}
-	if alt := strings.TrimSuffix(strings.TrimSuffix(inc.Path, ".yml"), ".yaml"); alt != inc.Path {
-		inc.AltPath = alt
+	names := []string{path}
+	add := func(n string) {
+		if !slices.Contains(names, n) {
+			names = append(names, n)
+		}
 	}
+	add(strings.TrimSuffix(strings.TrimSuffix(path, ".yml"), ".yaml"))
+	add(location)
 	if name, _, ok := strings.Cut(ref, "@"); kind == "project" && ok && strings.Count(ref, "@") == 1 {
-		inc.TemplatePath = name
+		add(name)
 	}
-	return inc
+	return Included{Kind: kind, Location: location, Path: path, Names: names, Ref: ref}
 }
 
-func cleanPath(location string) string {
-	if before, _, ok := strings.CutLast(location, "@"); ok {
-		location = before
+func componentPath(location string) (path, version string) {
+	if before, after, ok := strings.CutLast(location, "@"); ok {
+		location, version = before, after
 	}
-	for _, server := range []string{"$CI_SERVER_FQDN/", "${CI_SERVER_FQDN}/", "$CI_SERVER_HOST/", "${CI_SERVER_HOST}/"} {
-		location = strings.TrimPrefix(location, server)
-	}
-	if host, rest, ok := strings.Cut(location, "/"); ok && strings.Contains(host, ".") {
-		return rest
-	}
-	return location
+	_, path, _ = strings.Cut(location, "/")
+	return path, version
 }
 
 func (s Source) Included() []Included {
@@ -61,9 +62,6 @@ func (s Source) Included() []Included {
 	for _, n := range s.entries() {
 		for _, inc := range included(n) {
 			inc.File = s.File
-			if inc.Line == 0 {
-				inc.Line = n.Line
-			}
 			out = append(out, inc)
 		}
 	}
@@ -73,7 +71,8 @@ func (s Source) Included() []Included {
 func (inc Included) Entry(own []Included) (file string, line int) {
 	path := strings.TrimPrefix(inc.Path, "/")
 	i := slices.IndexFunc(own, func(o Included) bool {
-		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path
+		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path &&
+			strings.EqualFold(o.Project, inc.Project) && o.Ref == inc.Ref
 	})
 	if i < 0 {
 		return "", 0
@@ -83,10 +82,12 @@ func (inc Included) Entry(own []Included) (file string, line int) {
 
 func included(n *yaml.Node) []Included {
 	if n.Kind == yaml.ScalarNode {
+		inc := NewIncluded("local", n.Value, "")
 		if strings.HasPrefix(n.Value, "https://") || strings.HasPrefix(n.Value, "http://") {
-			return []Included{NewIncluded("remote", n.Value, "")}
+			inc = NewIncluded("remote", n.Value, "")
 		}
-		return []Included{NewIncluded("local", n.Value, "")}
+		inc.Line = n.Line
+		return []Included{inc}
 	}
 	for _, kind := range []string{"local", "remote", "template", "component"} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
@@ -95,7 +96,8 @@ func included(n *yaml.Node) []Included {
 			return []Included{inc}
 		}
 	}
-	if yamldoc.Value(n, "project") == nil {
+	project := yamldoc.Value(n, "project")
+	if project == nil {
 		return nil
 	}
 	var ref string
@@ -112,7 +114,7 @@ func included(n *yaml.Node) []Included {
 		if f != nil && yamldoc.Resolve(f).Kind == yaml.ScalarNode {
 			f = yamldoc.Resolve(f)
 			inc := NewIncluded("project", f.Value, ref)
-			inc.Line = cmp.Or(line, f.Line)
+			inc.Project, inc.Line = project.Value, cmp.Or(line, f.Line)
 			out = append(out, inc)
 		}
 	}

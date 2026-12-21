@@ -2,29 +2,32 @@ package gitlab.pipeline.colliding_refs_test
 
 import data.gitlab.pipeline.colliding_refs as policy
 
-# regal ignore:unresolved-reference
-inputs := policy.testdata
+include(location, ref, branch, tag) := {
+	"location": location, "ref": ref, "file": ".gitlab-ci.yml", "line": 3, "branch": branch, "tag": tag,
+}
+
+raised(location, ref) := {
+	"code": "ISSUE-402",
+	"file": ".gitlab-ci.yml",
+	"line": 3,
+	"message": concat("", [
+		$"The include `{location}` pins the ref `{ref}`, ",
+		"which resolves as both a tag and a branch in the source project.",
+	]),
+}
 
 test_colliding_refs if {
-	deny := policy.deny with input as inputs
-	deny == {
+	cases := [
 		{
-			"code": "ISSUE-402",
-			"file": "ci/scan.yml",
-			"line": 3,
-			"message": concat("", [
-				"The include `gitlab.com/c/scan/scan@v1` pins the ref `v1`, ",
-				"which resolves as both a tag and a branch in the source project.",
-			]),
+			"includes": [include("gitlab.com/c/scan/scan@v1", "v1", true, true)],
+			"want": {raised("gitlab.com/c/scan/scan@v1", "v1")},
 		},
-		{
-			"code": "ISSUE-402",
-			"file": ".gitlab-ci.yml",
-			"line": 0,
-			"message": concat("", [
-				"The include `/t.yml` pins the ref `main`, ",
-				"which resolves as both a tag and a branch in the source project.",
-			]),
-		},
+		{"includes": [include("/t.yml", "main", true, true)], "want": {raised("/t.yml", "main")}},
+		{"includes": [include("/u.yml", "v2", true, false)], "want": set()},
+		{"includes": [include("/v.yml", "v3", false, false)], "want": set()},
+		{"includes": [], "want": set()},
+	]
+	every c in cases {
+		policy.deny == c.want with input as {"includes": c.includes}
 	}
 }

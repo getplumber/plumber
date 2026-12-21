@@ -3,8 +3,7 @@
 # description: |
 #   A component or project include must not pin a ref that is both a tag and
 #   a branch of its project: GitLab takes the tag today, but the branch can
-#   take its place. The analyzer asks GitLab about each such ref and marks
-#   the includes whose ref collides.
+#   take its place. The analyzer asks GitLab about each pinned ref.
 package gitlab.pipeline.colliding_refs
 
 # METADATA
@@ -13,12 +12,13 @@ package gitlab.pipeline.colliding_refs
 # description: An include pins a ref that is both a tag and a branch of its project (ISSUE-402).
 deny contains {
 	"code": "ISSUE-402",
-	"file": object.get(inc, "file", input.ci.path),
-	"line": object.get(inc, "line", 0),
+	"file": inc.file,
+	"line": inc.line,
 	"message": $"The include `{inc.location}` pins the ref `{inc.ref}`, {_both}",
 } if {
-	some inc in input.ci.includes
-	inc.collides
+	some inc in input.includes
+	inc.branch
+	inc.tag
 }
 
 _both := "which resolves as both a tag and a branch in the source project."

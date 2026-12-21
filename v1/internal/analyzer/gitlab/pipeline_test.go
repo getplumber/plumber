@@ -72,8 +72,8 @@ func includeErr(err error) string {
 func TestReadPipeline(t *testing.T) {
 	t.Parallel()
 	type include struct {
-		typ, file, data, err string
-		own                  bool
+		typ, file, data, err, pin string
+		own                       bool
 	}
 	type want struct {
 		path      string
@@ -101,13 +101,13 @@ func TestReadPipeline(t *testing.T) {
 						{typ: "local", file: "ci/a.yml", data: "a: {}\n", own: true},
 						{typ: "local", file: "ci/a.yml", data: "a: {}\n", own: true},
 						{typ: "local", file: "ci/gone.yml", err: "open g/p/ci/gone.yml: file does not exist", own: true},
-						{typ: "file", file: srv + "/o/lib/-/blob/def/t.yml", data: "t: {}\n"},
+						{typ: "file", file: srv + "/o/lib/-/blob/def/t.yml", data: "t: {}\n", pin: "o/lib@v1"},
 						{typ: "local", file: srv + "/o/lib/-/blob/def/n%20x.yml", data: "n: {}\n"},
 						{typ: "remote", file: srv + "/remote.yml", data: "r: {}\n"},
 						{typ: "template", file: srv + "/tpl/SAST.gitlab-ci.yml", data: "sast: {}\n"},
 						{typ: "remote", file: srv + "/missing.yml", err: "read " + srv + "/missing.yml: 404 Not Found"},
-						{typ: "component", file: "gitlab.com/c/sast/sast@1.0", data: "s: {}\n"},
-						{typ: "component", file: "gitlab.com/c/dep/main@2.0", data: "d: {}\n"},
+						{typ: "component", file: "gitlab.com/c/sast/sast@1.0", data: "s: {}\n", pin: "c/sast@1.0"},
+						{typ: "component", file: "gitlab.com/c/dep/main@2.0", data: "d: {}\n", pin: "c/dep@2.0"},
 						{typ: "component", err: "component gitlab.com/c/sast/sast@~latest: version ~latest isn't read"},
 						{typ: "component", err: "component gitlab.example.com/c/sast/sast@1.0 isn't on gitlab.com"},
 						{typ: "component", err: "component sast has no project, name and version"},
@@ -206,7 +206,11 @@ func TestReadPipeline(t *testing.T) {
 			}
 			var includes []include
 			for _, inc := range p.Includes {
-				includes = append(includes, include{typ: inc.Type, file: inc.File, data: string(inc.Data), err: includeErr(inc.Err), own: inc.Own})
+				var pin string
+				if inc.Project != "" {
+					pin = inc.Project + "@" + inc.Ref
+				}
+				includes = append(includes, include{typ: inc.Type, file: inc.File, data: string(inc.Data), err: includeErr(inc.Err), pin: pin, own: inc.Own})
 			}
 			assert.Equal(t, want.includes, includes)
 			root, err := fs.ReadFile(p.Files, p.ConfigPath)
@@ -282,6 +286,14 @@ func TestIncludeOrigins(t *testing.T) {
 			name: "a nested include with no include to pull it in is its own origin",
 			list: []gitlab.Include{{Type: "remote", Location: "https://x/a.yml", ContextProject: "o/gone", ContextSHA: "s"}},
 			want: want{origins: []model.Origin{{Kind: "remote", Location: "https://x/a.yml"}}},
+		},
+		{
+			name: "an include with no context project, after a template with no blob, is its own origin",
+			list: []gitlab.Include{
+				{Type: "template", Location: "Jobs/SAST.gitlab-ci.yml"},
+				{Type: "remote", Location: "https://x/a.yml"},
+			},
+			want: want{origins: []model.Origin{{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml"}, {Kind: "remote", Location: "https://x/a.yml"}}},
 		},
 	}
 	for _, tt := range tests {

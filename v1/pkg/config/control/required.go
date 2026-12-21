@@ -7,6 +7,23 @@ import (
 	"strings"
 )
 
+type Required struct {
+	Required string `json:"required,omitzero"`
+
+	RequiredGroups [][]string `json:"required_groups,omitzero"`
+}
+
+func (r Required) Resolved() [][]string {
+	groups, err := RequiredGroups(r.Required, r.RequiredGroups)
+	switch {
+	case err != nil:
+		return [][]string{{r.Required}}
+	case groups == nil:
+		return [][]string{}
+	}
+	return groups
+}
+
 var errBothRequired = errors.New("required and required_groups are both set: keep one")
 
 func RequiredGroups(required string, groups [][]string) ([][]string, error) {

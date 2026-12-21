@@ -1,0 +1,43 @@
+package pipeline
+
+import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+)
+
+type requiredInput struct {
+	File     string            `json:"file"`
+	Includes []requiredInclude `json:"includes"`
+	Jobs     []originJob       `json:"jobs"`
+	Config   requiredSettings  `json:"config"`
+}
+
+type requiredInclude struct {
+	Location string   `json:"location"`
+	Names    []string `json:"names"`
+}
+
+type requiredSettings struct {
+	RequiredGroups [][]string `json:"required_groups"`
+}
+
+func requiredOf(doc *document.Document, components bool, req control.Required) requiredInput {
+	in := requiredInput{
+		File:     doc.CI.Path,
+		Includes: []requiredInclude{},
+		Jobs:     []originJob{},
+		Config:   requiredSettings{RequiredGroups: req.Resolved()},
+	}
+	for _, inc := range doc.CI.Includes {
+		if (inc.Kind == "component") != components {
+			continue
+		}
+		in.Includes = append(in.Includes, requiredInclude{Location: inc.Location, Names: inc.Names})
+	}
+	for _, job := range doc.CI.Jobs {
+		if job.Include != "" {
+			in.Jobs = append(in.Jobs, originOf(job))
+		}
+	}
+	return in
+}

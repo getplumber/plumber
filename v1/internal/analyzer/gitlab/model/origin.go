@@ -14,6 +14,7 @@ type Origin struct {
 	Kind     string
 	Location string
 	Project  string
+	Ref      string
 }
 
 var overridingKeys = []string{
@@ -41,9 +42,17 @@ func (c *Config) origin(key *yaml.Node) (o Origin, overrides []string) {
 }
 
 func (c *Config) included(name string) (file string, known bool) {
+	return c.includedFrom(name, map[string]bool{})
+}
+
+func (c *Config) includedFrom(name string, seen map[string]bool) (file string, known bool) {
 	if f, ok := c.external(name); ok {
 		return f, true
 	}
+	if seen[name] {
+		return "", true
+	}
+	seen[name] = true
 	bases, resolved := c.resolve(c.value(c.top(name), "extends"))
 	if !resolved {
 		return "", false
@@ -52,8 +61,8 @@ func (c *Config) included(name string) (file string, known bool) {
 		if len(c.defs[base]) == 0 {
 			return "", false
 		}
-		if f, ok := c.external(base); ok {
-			return f, true
+		if f, known := c.includedFrom(base, seen); !known || f != "" {
+			return f, known
 		}
 	}
 	return "", true

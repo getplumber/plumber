@@ -1,4 +1,0 @@
-config:
-  verdicts:
-    - {status: unauthorized, job: deploy, file: .gitlab-ci.yml, line: 4, runner: shared, message: "Job `deploy` asks for the runner label `shared`, which satisfies no authorized runner."}
-    - {status: unknowable, job: release, file: ci/release.yml, line: 9, runner: $POOL, message: "Job `release` asks for the runner label `$POOL`, whose expressions decide whether it is an authorized runner."}

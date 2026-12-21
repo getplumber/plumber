@@ -18,6 +18,6 @@ deny contains {
 	"job": job.name,
 	"message": $"Job `{job.name}` is defined in the project CI configuration, not in an included template or component.",
 } if {
-	some job in input.ci.jobs
+	some job in input.jobs
 	job.origin == "hardcoded"
 }

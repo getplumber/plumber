@@ -1,7 +1,0 @@
-ci:
-  path: .gitlab-ci.yml
-  includes:
-    - {kind: component, location: gitlab.com/c/scan/scan@v1, path: c/scan/scan, ref: v1, file: ci/scan.yml, line: 3, collides: true}
-    - {kind: project, location: /t.yml, path: /t.yml, ref: main, collides: true}
-    - {kind: project, location: /u.yml, path: /u.yml, ref: v2, file: .gitlab-ci.yml, line: 7}
-    - {kind: template, location: Jobs/SAST.gitlab-ci.yml, path: Jobs/SAST.gitlab-ci.yml}

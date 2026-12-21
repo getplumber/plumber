@@ -6,7 +6,7 @@
 #   the keys of a job a required component brings.
 package gitlab.pipeline.required_components
 
-import data.lib.required
+import data.gitlab.lib.required
 
 # METADATA
 # title: Required component missing
@@ -14,30 +14,19 @@ import data.lib.required
 # description: The pipeline includes none of the groups of required components (ISSUE-408).
 deny contains {
 	"code": "ISSUE-408",
-	"file": input.ci.path,
+	"file": input.file,
 	"line": 0,
 	"message": $"The pipeline includes none of the required components: it misses {missing}.",
 } if {
-	missing := required.missing(object.get(input.config, "required_groups", []), required.names(_includes))
+	missing := required.missing(input.config.required_groups, input.includes)
 }
 
 deny contains {
 	"code": "ISSUE-409",
-	"file": job.file,
-	"line": job.line,
-	"job": job.name,
-	"message": $"Job `{job.name}` redefines {keys} of the required component `{name}`.",
+	"file": r.job.file,
+	"line": r.job.line,
+	"job": r.job.name,
+	"message": $"Job `{r.job.name}` redefines {r.keys} of the required component `{r.name}`.",
 } if {
-	some name in required.listed(object.get(input.config, "required_groups", []))
-	some inc in _includes
-	name in required.names([inc])
-	some job in input.ci.jobs
-	job.include == inc.location
-	object.get(job, "overrides", []) != []
-	keys := concat(", ", [$"`{k}`" | some k in job.overrides])
-}
-
-_includes contains inc if {
-	some inc in input.ci.includes
-	inc.kind == "component"
+	some r in required.redefined(input.config.required_groups, input.includes, input.jobs)
 }

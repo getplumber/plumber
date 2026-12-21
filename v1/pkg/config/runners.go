@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/getplumber/plumber/v1/internal/glob"
+	"mvdan.cc/sh/v3/pattern"
 )
 
 const (
@@ -94,7 +94,7 @@ func checkCapability(c Capability) error {
 				if !printable(p, maxPatternBytes) {
 					return fmt.Errorf("recognizer %d: %s: pattern %q is 1 to %d bytes with no control character", i, field, p, maxPatternBytes)
 				}
-				if _, err := glob.Compile(p); err != nil {
+				if err := checkGlob(p); err != nil {
 					return fmt.Errorf("recognizer %d: %s: pattern %q isn't a valid glob: %w", i, field, p, err)
 				}
 			}
@@ -153,17 +153,26 @@ func (c runnerCheck) validatePatterns(gitlab bool) error {
 			return fmt.Errorf("authorized_runners[%d]: set labels, group or both", i)
 		}
 		for _, p := range append(slices.Clone(e.Labels), e.Group) {
-			if _, err := glob.Compile(p); err != nil {
+			if err := checkGlob(p); err != nil {
 				return fmt.Errorf("authorized_runners[%d]: pattern %q isn't a valid glob: %w", i, p, err)
 			}
 		}
 	}
 	for _, p := range c.ForbiddenLabels {
-		if _, err := glob.Compile(p); err != nil {
+		if err := checkGlob(p); err != nil {
 			return fmt.Errorf("forbidden_labels: pattern %q isn't a valid glob: %w", p, err)
 		}
 	}
 	return nil
+}
+
+func checkGlob(glob string) error {
+	expr, err := pattern.Regexp(glob, pattern.EntireString)
+	if err != nil {
+		return err
+	}
+	_, err = regexp.Compile(expr)
+	return err
 }
 
 func lookup(settings map[string]any, name string) any {

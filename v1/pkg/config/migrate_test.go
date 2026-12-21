@@ -213,6 +213,21 @@ github:
 `},
 		},
 		{
+			name: "an overlay that turns the built-in list off and lists nothing trusts nothing",
+			input: `extends: plumber:default
+gitlab:
+  controls:
+    containerImageMustComeFromAuthorizedSources:
+      includePlumberDefaults: false
+`,
+			want: want{yaml: `version: "3.0"
+gitlab:
+  container:
+    authorized_sources:
+      trusted_urls: []
+`},
+		},
+		{
 			name: "allowlist key alone in an overlay",
 			input: `extends: plumber:default
 gitlab:

@@ -11,18 +11,19 @@ import (
 )
 
 type Function struct {
-	Step string `json:"step,omitempty"`
-	Ref  string `json:"ref"`
-	Kind string `json:"kind"`
-	File string `json:"file"`
-	Line int    `json:"line"`
+	Ref        string `json:"ref"`
+	Kind       string `json:"kind"`
+	File       string `json:"file"`
+	Line       int    `json:"line"`
+	Unresolved bool   `json:"unresolved,omitempty"`
 }
 
 func (c *Config) functions(chain []ref) []Function {
 	for _, r := range chain {
-		run, resolved := c.resolve(c.value(r, "run"))
+		written := c.value(r, "run")
+		run, resolved := c.resolve(written)
 		if !resolved {
-			return nil
+			return []Function{unresolved(written)}
 		}
 		if run.node != nil {
 			return c.steps(run)
@@ -38,24 +39,38 @@ func (c *Config) steps(run ref) []Function {
 	var out []Function
 	for _, item := range run.node.Content {
 		step, resolved := c.resolve(ref{item, run.file})
-		if !resolved || step.node == nil || step.node.Kind != yaml.MappingNode {
+		if !resolved {
+			out = append(out, unresolved(ref{item, run.file}))
 			continue
 		}
-		fn := c.value(step, "func")
-		if empty(fn.node) {
-			fn = c.value(step, "step")
+		if step.node == nil || step.node.Kind != yaml.MappingNode {
+			continue
 		}
-		if fn, _ = c.resolve(fn); empty(fn.node) {
+		written := c.value(step, "func")
+		if empty(written.node) {
+			written = c.value(step, "step")
+		}
+		fn, resolved := c.resolve(written)
+		if !resolved {
+			out = append(out, unresolved(written))
+			continue
+		}
+		if empty(fn.node) {
 			continue
 		}
 		f := Function{File: fn.file, Line: fn.node.Line}
-		if name := yamldoc.Value(step.node, "name"); name != nil && name.Kind == yaml.ScalarNode {
-			f.Step = name.Value
-		}
 		f.Ref, f.Kind = functionRef(fn.node)
 		out = append(out, f)
 	}
 	return out
+}
+
+func unresolved(r ref) Function {
+	keys := make([]string, 0, len(r.node.Content))
+	for _, key := range r.node.Content {
+		keys = append(keys, yamldoc.Resolve(key).Value)
+	}
+	return Function{Ref: "!reference [" + strings.Join(keys, ", ") + "]", Kind: Remote, File: r.file, Line: r.node.Line, Unresolved: true}
 }
 
 func empty(n *yaml.Node) bool {
@@ -69,13 +84,13 @@ func functionRef(n *yaml.Node) (ref, kind string) {
 	var v any
 	_ = n.Decode(&v) //nolint:errcheck // a node that doesn't decode renders as null, and stays untrusted
 	if ref, ok := structured(v); ok {
-		return ref, remote
+		return ref, Remote
 	}
 	rendered, err := json.Marshal(v)
 	if err != nil {
-		return fmt.Sprint(v), remote
+		return fmt.Sprint(v), Remote
 	}
-	return string(rendered), remote
+	return string(rendered), Remote
 }
 
 func structured(v any) (string, bool) {
@@ -140,7 +155,7 @@ func hostPath(url string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(s, "/"), ".git")
 }
 
-const remote = "remote"
+const Remote = "remote"
 
 func classify(ref string) string {
 	switch {
@@ -149,5 +164,5 @@ func classify(ref string) string {
 	case strings.HasPrefix(ref, "builtin://"):
 		return "builtin"
 	}
-	return remote
+	return Remote
 }

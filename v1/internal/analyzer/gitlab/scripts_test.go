@@ -1,0 +1,95 @@
+package gitlab
+
+import (
+	"bytes"
+	"encoding/json/v2"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+)
+
+func ciOf(t *testing.T, main string) *model.Config {
+	t.Helper()
+	c, err := model.Build(model.Decode(ConfigPath, []byte(main)), nil)
+	require.NoError(t, err)
+	return c
+}
+
+func messages(t *testing.T, logs *bytes.Buffer) []string {
+	t.Helper()
+	var out []string
+	for line := range strings.Lines(logs.String()) {
+		var entry struct {
+			Message string `json:"message"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(line), &entry))
+		out = append(out, entry.Message)
+	}
+	return out
+}
+
+func TestReadScripts(t *testing.T) {
+	t.Parallel()
+	files := fstest.MapFS{
+		"a.sh":    {Data: []byte("# c\nvault kv get x\n")},
+		"full.sh": {Data: bytes.Repeat([]byte("x"), maxScriptBytes)},
+		"big.sh":  {Data: bytes.Repeat([]byte("x"), maxScriptBytes+1)},
+	}
+	type want struct {
+		scripts map[string][]string
+		logs    []string
+	}
+	tests := []struct {
+		name string
+		ci   string
+		want want
+	}{
+		{name: "read", ci: "a:\n  script: ./a.sh\n", want: want{scripts: map[string][]string{"a.sh": {"vault kv get x"}}}},
+		{name: "at the size limit", ci: "a:\n  script: ./full.sh\n", want: want{scripts: map[string][]string{"full.sh": {strings.Repeat("x", maxScriptBytes)}}}},
+		{
+			name: "missing and too big",
+			ci:   "a:\n  script: [./big.sh, ./b.sh]\n",
+			want: want{scripts: map[string][]string{}, logs: []string{
+				"gitlab: the script b.sh isn't read: open b.sh: file does not exist",
+				"gitlab: the script big.sh is over 256 KiB and isn't read",
+			}},
+		},
+		{name: "no script", ci: "a:\n  script: make\n", want: want{scripts: map[string][]string{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			got := readScripts(zerolog.New(&logs).Level(zerolog.DebugLevel), files, ciOf(t, tt.ci))
+			assert.Equal(t, tt.want, want{scripts: got, logs: messages(t, &logs)})
+		})
+	}
+}
+
+func TestScriptPaths(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		paths []string
+	}
+	tests := []struct {
+		name string
+		ci   string
+		want want
+	}{
+		{name: "each path once, in every job", ci: "a:\n  script: [\"./b.sh && ./a.sh\", ./a.sh]\nb:\n  script: bash ci/c.sh\n", want: want{[]string{"a.sh", "b.sh", "ci/c.sh"}}},
+		{name: "a trigger job runs no script", ci: "a:\n  trigger: g/p\n  script: ./a.sh\n"},
+		{name: "no job", ci: "variables: {}\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{paths: scriptPaths(ciOf(t, tt.ci))})
+		})
+	}
+}

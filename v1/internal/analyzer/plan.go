@@ -2,51 +2,89 @@ package analyzer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/rs/zerolog"
+
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/provider"
+	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/workspace"
 )
 
 type step struct {
 	analyzer Analyzer
-	controls []policy.Control
+	controls []check.Control
 }
 
 type Plan struct {
-	steps []step
+	input     Input
+	workspace workspace.Workspace
+	steps     []step
 }
 
-func NewPlan(all []Analyzer, in Input, only, skip []string) (*Plan, error) {
-	candidates := make([]step, 0, len(all))
-	for _, a := range all {
+type Options struct {
+	Log         zerolog.Logger
+	Analyzers   []Analyzer
+	Workspace   workspace.Workspace
+	Provider    provider.Provider
+	Environment map[string]string
+	Only        []string
+	Skip        []string
+}
+
+func NewPlan(ctx context.Context, o Options) (*Plan, error) {
+	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment}, workspace: o.Workspace}
+	if err := p.build(ctx, o); err != nil {
+		return nil, errors.Join(err, p.Close())
+	}
+	return p, nil
+}
+
+func (p *Plan) build(ctx context.Context, o Options) error {
+	in := &p.input
+	if in.Offline() {
+		files, err := p.workspace.Files(ctx, nil)
+		if err != nil {
+			return err
+		}
+		in.Files = files
+	}
+	candidates := make([]step, 0, len(o.Analyzers))
+	for _, a := range o.Analyzers {
 		candidates = append(candidates, step{analyzer: a, controls: a.Controls()})
 	}
-	if err := checkNames(candidates, slices.Concat(only, skip)); err != nil {
-		return nil, err
+	if err := checkNames(candidates, slices.Concat(o.Only, o.Skip)); err != nil {
+		return err
 	}
 	var applicable, steps []step
 	for _, candidate := range candidates {
-		if !applies(candidate.analyzer, in) {
+		if !applies(candidate.analyzer, *in) {
 			continue
 		}
 		applicable = append(applicable, candidate)
-		if s := choose(candidate, in, only, skip); len(s.controls) > 0 {
+		if s := choose(candidate, *in, o.Only, o.Skip); len(s.controls) > 0 {
 			steps = append(steps, s)
 		}
 	}
-	if missing := slices.DeleteFunc(slices.Clone(only), func(n string) bool { return named(applicable, skip, n, anyControl) }); len(missing) > 0 {
-		return nil, fmt.Errorf("controls that no analyzer of this run has: %s", strings.Join(missing, ", "))
+	if in.Offline() && len(applicable) == 0 {
+		return fmt.Errorf("nothing to analyze in %s: no file of %s", p.workspace, describe(o.Analyzers))
 	}
-	off := slices.DeleteFunc(slices.Clone(only), func(n string) bool {
-		return !named(applicable, skip, n, turnedOff) || named(steps, nil, n, anyControl)
+	if missing := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool { return named(applicable, o.Skip, n, anyControl) }); len(missing) > 0 {
+		return fmt.Errorf("controls that no analyzer of this run has: %s", strings.Join(missing, ", "))
+	}
+	off := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool {
+		return !named(applicable, o.Skip, n, turnedOff) || named(steps, nil, n, anyControl)
 	})
 	if len(off) > 0 {
-		return nil, fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
+		return fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
 	}
-	return &Plan{steps: steps}, nil
+	p.steps = steps
+	return nil
 }
 
 func choose(candidate step, in Input, only, skip []string) step {
@@ -54,34 +92,48 @@ func choose(candidate step, in Input, only, skip []string) step {
 	s := step{analyzer: a}
 	var unread []string
 	for _, c := range candidate.controls {
-		switch {
-		case turnedOff(c) || !selected(only, skip, a.Name(), c.Name):
-		case in.Offline() && slices.ContainsFunc(c.Needs, onlineOnly):
-			unread = append(unread, c.Name)
-		case in.Offline():
-			c.Needs = slices.DeleteFunc(slices.Clone(c.Needs), func(n policy.Need) bool { return !n.Offline })
-			s.controls = append(s.controls, c)
-		default:
+		if turnedOff(c) || !selected(only, skip, a.Name(), c.Name) {
+			continue
+		}
+		if in.Offline() {
+			var dropped []string
+			c, dropped = offline(c)
+			unread = append(unread, dropped...)
+		}
+		if len(c.Checks) > 0 {
 			s.controls = append(s.controls, c)
 		}
 	}
 	if len(unread) > 0 {
-		in.Log.Info().Msgf("%s: offline, the provider isn't read, so these controls don't run: %s", a.Name(), strings.Join(unread, ", "))
+		in.Log.Info().Msgf("%s: offline, the provider isn't read, so these checks don't run: %s", a.Name(), strings.Join(unread, ", "))
 	}
 	return s
 }
 
-func onlineOnly(n policy.Need) bool {
+func offline(c check.Control) (kept check.Control, dropped []string) {
+	var checks []check.Check
+	for _, ck := range c.Checks {
+		if slices.ContainsFunc(ck.Needs, onlineOnly) {
+			dropped = append(dropped, c.Name+"."+ck.Name)
+			continue
+		}
+		checks = append(checks, ck)
+	}
+	c.Checks = checks
+	return c, dropped
+}
+
+func onlineOnly(n check.Need) bool {
 	return !n.Optional && !n.Offline
 }
 
-func anyControl(policy.Control) bool { return true }
+func anyControl(check.Control) bool { return true }
 
-func turnedOff(c policy.Control) bool { return len(c.Checks) == 0 }
+func turnedOff(c check.Control) bool { return len(c.Checks) == 0 }
 
-func named(steps []step, skip []string, name string, keep func(policy.Control) bool) bool {
+func named(steps []step, skip []string, name string, keep func(check.Control) bool) bool {
 	return slices.ContainsFunc(steps, func(s step) bool {
-		return slices.ContainsFunc(s.controls, func(c policy.Control) bool {
+		return slices.ContainsFunc(s.controls, func(c check.Control) bool {
 			return matches(name, s.analyzer.Name(), c.Name) && selected(nil, skip, s.analyzer.Name(), c.Name) && keep(c)
 		})
 	})
@@ -137,38 +189,43 @@ func (p *Plan) Analyzers() []string {
 func (p *Plan) paths() []string {
 	var paths []string
 	for _, s := range p.steps {
-		for _, c := range s.controls {
-			for _, n := range c.Needs {
-				paths = append(paths, n.Paths...)
-			}
+		for _, n := range check.Needs(s.controls...) {
+			paths = append(paths, n.Paths...)
 		}
 	}
 	slices.Sort(paths)
 	return slices.Compact(paths)
 }
 
-func (p *Plan) Run(ctx context.Context, in Input) ([]finding.Finding, error) {
-	out := []finding.Finding{}
+func (p *Plan) Run(ctx context.Context) (report.Report, error) {
+	r := report.Report{Findings: []finding.Finding{}}
 	if p.Empty() {
-		return out, nil
+		return r, nil
 	}
-	if !in.Offline() {
-		files, err := in.Provider.Files(ctx, p.paths())
-		if err != nil {
-			return nil, err
-		}
-		in.Files = files
+	in := p.input
+	files, err := p.workspace.Files(ctx, p.paths())
+	if err != nil {
+		return report.Report{}, err
 	}
+	in.Files = files
 	for _, s := range p.steps {
 		found, err := s.analyzer.Run(ctx, in, s.controls)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", s.analyzer.Name(), err)
+			return report.Report{}, fmt.Errorf("%s: %w", s.analyzer.Name(), err)
 		}
 		for i := range found {
 			found[i].Analyzer = s.analyzer.Name()
 		}
-		out = append(out, found...)
+		r.Findings = append(r.Findings, found...)
 	}
-	finding.Sort(out)
-	return out, nil
+	finding.Sort(r.Findings)
+	return r, nil
+}
+
+func (p *Plan) Close() error {
+	var errs []error
+	if p.input.Provider != nil {
+		errs = append(errs, p.input.Provider.Close())
+	}
+	return errors.Join(append(errs, p.workspace.Close())...)
 }

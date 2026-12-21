@@ -64,6 +64,9 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 			continue
 		}
 		out[i].File, out[i].Own = file, inc.Blob != "" && file != inc.Blob
+		if src.component {
+			out[i].Project, out[i].Ref = src.project, src.ref
+		}
 		g.Go(func() error {
 			out[i].Data, out[i].Err = r.fetch(ctx, src)
 			return nil
@@ -81,20 +84,23 @@ func extra(inc gitlab.Include, key string) string {
 }
 
 func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
-	type at struct{ project, sha string }
+	type at struct {
+		project, sha string
+		ok           bool
+	}
 	from := make([]at, len(list))
 	for i, inc := range list {
 		if project, sha, _, err := splitBlob(base, inc.Blob); err == nil {
-			from[i] = at{project, sha}
+			from[i] = at{project, sha, true}
 		}
 	}
 	parent := func(i int) int {
 		inc := list[i]
-		if strings.EqualFold(inc.ContextProject, self) {
+		if inc.ContextProject == "" || strings.EqualFold(inc.ContextProject, self) {
 			return -1
 		}
 		return slices.IndexFunc(from, func(f at) bool {
-			return strings.EqualFold(f.project, inc.ContextProject) && f.sha == inc.ContextSHA
+			return f.ok && strings.EqualFold(f.project, inc.ContextProject) && f.sha == inc.ContextSHA
 		})
 	}
 	out := make([]model.Origin, len(list))
@@ -107,7 +113,10 @@ func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
 			}
 			top = p
 		}
-		out[i] = model.Origin{Kind: model.Kind(list[top].Type), Location: list[top].Location, Project: extra(list[top], "project")}
+		out[i] = model.Origin{
+			Kind: model.Kind(list[top].Type), Location: list[top].Location,
+			Project: extra(list[top], "project"), Ref: extra(list[top], "ref"),
+		}
 	}
 	return out
 }

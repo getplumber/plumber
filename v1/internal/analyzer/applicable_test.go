@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestApplicable(t *testing.T) {
+func TestApplies(t *testing.T) {
 	t.Parallel()
 	all := []Analyzer{
 		fake{name: "github", provider: "github", markers: []string{"/.github/workflows/"}},
@@ -28,8 +28,10 @@ func TestApplicable(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got []string
-			for _, a := range Applicable(all, tt.in) {
-				got = append(got, a.Name())
+			for _, a := range all {
+				if applies(a, tt.in) {
+					got = append(got, a.Name())
+				}
 			}
 			assert.Equal(t, tt.want, got)
 		})
@@ -55,7 +57,7 @@ func TestDescribe(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Describe(tt.all))
+			assert.Equal(t, tt.want, describe(tt.all))
 		})
 	}
 }

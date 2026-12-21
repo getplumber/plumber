@@ -60,8 +60,8 @@ func TestCheckCapabilities(t *testing.T) {
 		},
 		{
 			name: "a pattern that isn't a glob",
-			yaml: "capabilities:\n  - name: x\n    recognizers: [{gitlab_keywords: [\"[a\"]}]\n",
-			want: want{`capabilities: "x": recognizer 0: gitlab_keywords: pattern "[a" isn't a valid glob: unclosed character class`},
+			yaml: "capabilities:\n  - name: x\n    recognizers: [{gitlab_keywords: [\"[z-a]\"]}]\n",
+			want: want{`capabilities: "x": recognizer 0: gitlab_keywords: pattern "[z-a]" isn't a valid glob: invalid range: z-a`},
 		},
 		{name: "a built-in scope", yaml: gl + "      enabled: true\n      applies_to: {capabilities: [secret_detection]}\n      forbidden_labels: [shared]\n"},
 		{name: "a declared scope", yaml: "capabilities:\n  - name: deploy\n    recognizers: [{commands: [\"helm *\"]}]\n" + gl + "      applies_to: {capabilities: [deploy]}\n"},
@@ -80,13 +80,13 @@ func TestCheckCapabilities(t *testing.T) {
 		{name: "an empty entry", yaml: gl + "      authorized_runners: [{}]\n", want: want{"gitlab.pipeline.authorized_runners: authorized_runners[0]: set labels, group or both"}},
 		{
 			name: "a label that isn't a glob",
-			yaml: gl + "      authorized_runners: [{labels: [\"[a\"]}]\n",
-			want: want{`gitlab.pipeline.authorized_runners: authorized_runners[0]: pattern "[a" isn't a valid glob: unclosed character class`},
+			yaml: gl + "      authorized_runners: [{labels: [\"[z-a]\"]}]\n",
+			want: want{`gitlab.pipeline.authorized_runners: authorized_runners[0]: pattern "[z-a]" isn't a valid glob: invalid range: z-a`},
 		},
 		{
 			name: "a forbidden label that isn't a glob",
 			yaml: gl + "      forbidden_labels: [\"a\\\\\"]\n",
-			want: want{`gitlab.pipeline.authorized_runners: forbidden_labels: pattern "a\\" isn't a valid glob: trailing backslash`},
+			want: want{`gitlab.pipeline.authorized_runners: forbidden_labels: pattern "a\\" isn't a valid glob: \ at end of pattern`},
 		},
 		{
 			name: "on with no rule",
@@ -103,6 +103,36 @@ func TestCheckCapabilities(t *testing.T) {
 			require.NoError(t, yaml.Unmarshal([]byte(tt.yaml), &settings))
 			got := want{}
 			if err := checkCapabilities(settings); err != nil {
+				got.error = err.Error()
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestCheckGlob(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error string
+	}
+	tests := []struct {
+		glob string
+		want want
+	}{
+		{glob: "*corp-[a-cx-z]?"},
+		{glob: "[ab"},
+		{glob: "[]a]"},
+		{glob: `[\]]`},
+		{glob: "[[:alpha:]]"},
+		{glob: "${RUNNER_TAG}"},
+		{glob: "[z-a]", want: want{"invalid range: z-a"}},
+		{glob: `a\`, want: want{`\ at end of pattern`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.glob, func(t *testing.T) {
+			t.Parallel()
+			got := want{}
+			if err := checkGlob(tt.glob); err != nil {
 				got.error = err.Error()
 			}
 			assert.Equal(t, tt.want, got)
@@ -136,25 +166,24 @@ func TestLookup(t *testing.T) {
 func TestDecodeSetting(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		error string
+		error assert.ErrorAssertionFunc
+		value []string
 	}
 	tests := []struct {
 		name  string
 		value any
 		want  want
 	}{
-		{name: "nil"},
-		{name: "a value that doesn't encode", value: func() {}, want: want{"json: cannot marshal from Go func()"}},
+		{name: "nil", want: want{error: assert.NoError}},
+		{name: "a value", value: []any{"a"}, want: want{error: assert.NoError, value: []string{"a"}}},
+		{name: "a value that doesn't encode", value: func() {}, want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var out []string
-			got := want{}
-			if err := decodeSetting(tt.value, &out); err != nil {
-				got.error = err.Error()
-			}
-			assert.Equal(t, tt.want, got)
+			tt.want.error(t, decodeSetting(tt.value, &out))
+			assert.Equal(t, tt.want.value, out)
 		})
 	}
 }
