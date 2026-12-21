@@ -1,7 +1,6 @@
 package gitlab
 
 import (
-	"maps"
 	"slices"
 	"strings"
 
@@ -24,9 +23,8 @@ type serviceJob struct {
 }
 
 type service struct {
-	Ref  string `json:"ref"`
-	File string `json:"file"`
-	Line int    `json:"line"`
+	model.Image
+
 	Name string `json:"name"`
 	Tag  string `json:"tag"`
 }
@@ -58,7 +56,7 @@ func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDo
 		}
 		for _, s := range job.Services {
 			ref := container.ParseReference(strings.ToLower(s.Ref))
-			sj.Services = append(sj.Services, service{Ref: s.Ref, File: s.File, Line: s.Line, Name: ref.Name, Tag: ref.Tag})
+			sj.Services = append(sj.Services, service{Image: s, Name: ref.Name, Tag: ref.Tag})
 		}
 		in.Jobs = append(in.Jobs, sj)
 	}
@@ -66,15 +64,9 @@ func dockerInDockerOf(doc *Document, cfg configgitlab.DockerInDocker) dockerInDo
 }
 
 func lookup(ci *model.Config, job model.Job, name string) *writtenVariable {
-	for _, scope := range []struct {
-		vars map[string]model.Variable
-		job  string
-	}{{job.Variables, job.Name}, {ci.Variables, ""}} {
-		for _, key := range slices.Sorted(maps.Keys(scope.vars)) {
-			if strings.EqualFold(key, name) {
-				v := scope.vars[key]
-				return &writtenVariable{Name: key, Value: v.Value, Job: scope.job, File: v.File, Line: v.Line}
-			}
+	for _, v := range slices.Concat(written(ci, job.Variables, job.Name), written(ci, ci.Variables, "")) {
+		if v.Key == name {
+			return &v
 		}
 	}
 	return nil

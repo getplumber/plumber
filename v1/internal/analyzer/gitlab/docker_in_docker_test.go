@@ -49,8 +49,8 @@ func TestDockerInDockerOf(t *testing.T) {
 				"jobs": [{
 					"name": "dind",
 					"services": [{"ref": "registry.example.com/mirror/Docker:24-DIND", "file": "ci/a.yml", "line": 2, "name": "registry.example.com/mirror/docker", "tag": "24-dind"}],
-					"tls_certdir": {"name": "docker_tls_certdir", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4},
-					"docker_host": {"name": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2}
+					"tls_certdir": {"name": "docker_tls_certdir", "key": "DOCKER_TLS_CERTDIR", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4, "own": false},
+					"docker_host": {"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}
 				}],
 				"config": {"detect_insecure_daemon": true}
 			}`,
@@ -79,8 +79,8 @@ func TestLookup(t *testing.T) {
 		job  model.Job
 		want *writtenVariable
 	}{
-		{name: "the job's, in any case", job: model.Job{Name: "a", Variables: map[string]model.Variable{"docker_host": {Value: "job"}}}, want: &writtenVariable{Name: "docker_host", Value: "job", Job: "a"}},
-		{name: "the root's when the job has none", job: model.Job{Name: "b"}, want: &writtenVariable{Name: "DOCKER_HOST", Value: "root"}},
+		{name: "the job's, in any case", job: model.Job{Name: "a", Variables: map[string]model.Variable{"docker_host": {Value: "job"}}}, want: &writtenVariable{Name: "docker_host", Key: "DOCKER_HOST", Value: "job", Job: "a"}},
+		{name: "the root's when the job has none", job: model.Job{Name: "b"}, want: &writtenVariable{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "root"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

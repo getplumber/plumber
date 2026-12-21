@@ -11,20 +11,22 @@ import (
 func TestWrittenVariables(t *testing.T) {
 	t.Parallel()
 	ci := &model.Config{
-		Variables: map[string]model.Variable{"ROOT": {Value: "r", File: ".gitlab-ci.yml", Line: 2}},
+		ProjectFiles: []string{".gitlab-ci.yml"},
+		Variables:    map[string]model.Variable{"ROOT": {Value: "r", File: ".gitlab-ci.yml", Line: 2}},
 		Jobs: []model.Job{
-			{Name: "build", Variables: map[string]model.Variable{"B": {Value: "b", File: "ci/a.yml", Line: 4}}},
+			{Name: "build", Variables: map[string]model.Variable{"b": {Value: "b", File: "ci/a.yml", Line: 4}}},
 			{Name: "test"},
 		},
 	}
 	assert.Equal(t, []writtenVariable{
-		{Name: "ROOT", Value: "r", File: ".gitlab-ci.yml", Line: 2},
-		{Name: "B", Value: "b", Job: "build", File: "ci/a.yml", Line: 4},
+		{Name: "ROOT", Key: "ROOT", Value: "r", File: ".gitlab-ci.yml", Line: 2, Own: true},
+		{Name: "b", Key: "B", Value: "b", Job: "build", File: "ci/a.yml", Line: 4},
 	}, writtenVariables(ci))
 }
 
 func TestWritten(t *testing.T) {
 	t.Parallel()
+	ci := &model.Config{ProjectFiles: []string{"ci/own.yml"}}
 	tests := []struct {
 		name string
 		vars map[string]model.Variable
@@ -32,21 +34,18 @@ func TestWritten(t *testing.T) {
 	}{
 		{name: "none", want: []writtenVariable{}},
 		{
-			name: "sorted by name",
-			vars: map[string]model.Variable{"B": {Value: "2"}, "A": {Value: "1"}},
-			want: []writtenVariable{{Name: "A", Value: "1", Job: "build"}, {Name: "B", Value: "2", Job: "build"}},
+			name: "sorted by name, keyed in upper case, own when a project file sets it",
+			vars: map[string]model.Variable{"b": {Value: "2", File: "t.yml"}, "A": {Value: "1", File: "ci/own.yml"}},
+			want: []writtenVariable{
+				{Name: "A", Key: "A", Value: "1", Job: "build", File: "ci/own.yml", Own: true},
+				{Name: "b", Key: "B", Value: "2", Job: "build", File: "t.yml"},
+			},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, written(tt.vars, "build"))
+			assert.Equal(t, tt.want, written(ci, tt.vars, "build"))
 		})
 	}
-}
-
-func TestUpperAll(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, []string{}, upperAll(nil))
-	assert.Equal(t, []string{"CI_DEBUG_TRACE", "A"}, upperAll([]string{"ci_Debug_trace", "A"}))
 }

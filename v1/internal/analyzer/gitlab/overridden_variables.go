@@ -1,21 +1,13 @@
 package gitlab
 
 import (
-	"slices"
-
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type overriddenVariablesInput struct {
-	Variables []ownedVariable            `json:"variables"`
+	Variables []writtenVariable          `json:"variables"`
 	Config    overriddenVariablesSetting `json:"config"`
-}
-
-type ownedVariable struct {
-	writtenVariable
-
-	Own bool `json:"own"`
 }
 
 type overriddenVariablesSetting struct {
@@ -29,12 +21,8 @@ func overriddenVariables(cfg configgitlab.OverriddenVariables) check.Check {
 }
 
 func overriddenVariablesOf(doc *Document, cfg configgitlab.OverriddenVariables) overriddenVariablesInput {
-	in := overriddenVariablesInput{
-		Variables: []ownedVariable{},
+	return overriddenVariablesInput{
+		Variables: writtenVariables(doc.CI),
 		Config:    overriddenVariablesSetting{Variables: append([]string{}, cfg.Variables...)},
 	}
-	for _, v := range writtenVariables(doc.CI) {
-		in.Variables = append(in.Variables, ownedVariable{writtenVariable: v, Own: slices.Contains(doc.CI.ProjectFiles, v.File)})
-	}
-	return in
 }

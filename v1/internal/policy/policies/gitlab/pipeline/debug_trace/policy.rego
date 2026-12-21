@@ -12,30 +12,26 @@ package gitlab.pipeline.debug_trace
 # title: Debug trace on
 # entrypoint: true
 # description: A job or the root `variables:` keyword turns on a forbidden debug variable (ISSUE-203).
-deny contains {
-	"code": "ISSUE-203",
-	"file": v.file,
-	"line": v.line,
-	"job": v.job,
-	"message": sprintf("Job `%s` sets the debug variable `%s` to %q.", [v.job, v.name, v.value]),
-} if {
+deny contains object.union(
+	{
+		"code": "ISSUE-203",
+		"file": v.file,
+		"line": v.line,
+		"message": sprintf("%s sets the debug variable `%s` to %q.", [_subject(v.job), v.name, v.value]),
+	},
+	_job(v.job),
+) if {
 	some v in input.variables
-	v.job != ""
 	_on(v)
 }
 
-deny contains {
-	"code": "ISSUE-203",
-	"file": v.file,
-	"line": v.line,
-	"message": sprintf("%s sets the debug variable `%s` to %q.", [_root, v.name, v.value]),
-} if {
-	some v in input.variables
-	v.job == ""
-	_on(v)
-}
+_subject(job) := $"Job `{job}`" if job != ""
 
-_root := "The root `variables:` keyword of the CI configuration"
+else := "The root `variables:` keyword of the CI configuration"
+
+_job(job) := {"job": job} if job != ""
+
+else := {}
 
 _on(v) if {
 	v.key in input.config.forbidden_variables

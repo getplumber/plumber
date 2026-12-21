@@ -11,30 +11,26 @@ package gitlab.pipeline.overridden_variables
 # title: Controlled variable overridden
 # entrypoint: true
 # description: The project's CI files set a variable the configuration controls (ISSUE-205).
-deny contains {
-	"code": "ISSUE-205",
-	"file": v.file,
-	"line": v.line,
-	"job": v.job,
-	"message": sprintf("Job `%s` overrides the controlled variable `%s` with %q.", [v.job, v.name, v.value]),
-} if {
+deny contains object.union(
+	{
+		"code": "ISSUE-205",
+		"file": v.file,
+		"line": v.line,
+		"message": sprintf("%s overrides the controlled variable `%s` with %q.", [_subject(v.job), v.name, v.value]),
+	},
+	_job(v.job),
+) if {
 	some v in input.variables
-	v.job != ""
 	_controlled(v)
 }
 
-deny contains {
-	"code": "ISSUE-205",
-	"file": v.file,
-	"line": v.line,
-	"message": sprintf("%s overrides the controlled variable `%s` with %q.", [_root, v.name, v.value]),
-} if {
-	some v in input.variables
-	v.job == ""
-	_controlled(v)
-}
+_subject(job) := $"Job `{job}`" if job != ""
 
-_root := "The root `variables:` keyword of the CI configuration"
+else := "The root `variables:` keyword of the CI configuration"
+
+_job(job) := {"job": job} if job != ""
+
+else := {}
 
 _controlled(v) if {
 	v.own

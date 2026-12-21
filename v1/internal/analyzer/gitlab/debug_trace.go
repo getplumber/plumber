@@ -8,14 +8,8 @@ import (
 )
 
 type debugTraceInput struct {
-	Variables []debugVariable    `json:"variables"`
+	Variables []writtenVariable  `json:"variables"`
 	Config    debugTraceSettings `json:"config"`
-}
-
-type debugVariable struct {
-	writtenVariable
-
-	Key string `json:"key"`
 }
 
 type debugTraceSettings struct {
@@ -29,12 +23,9 @@ func debugTrace(cfg configgitlab.DebugTrace) check.Check {
 }
 
 func debugTraceOf(doc *Document, cfg configgitlab.DebugTrace) debugTraceInput {
-	in := debugTraceInput{
-		Variables: []debugVariable{},
-		Config:    debugTraceSettings{ForbiddenVariables: upperAll(cfg.ForbiddenVariables)},
+	forbidden := make([]string, 0, len(cfg.ForbiddenVariables))
+	for _, name := range cfg.ForbiddenVariables {
+		forbidden = append(forbidden, strings.ToUpper(name))
 	}
-	for _, v := range writtenVariables(doc.CI) {
-		in.Variables = append(in.Variables, debugVariable{writtenVariable: v, Key: strings.ToUpper(v.Name)})
-	}
-	return in
+	return debugTraceInput{Variables: writtenVariables(doc.CI), Config: debugTraceSettings{ForbiddenVariables: forbidden}}
 }

@@ -42,8 +42,8 @@ func TestDebugTraceOf(t *testing.T) {
 			cfg: configgitlab.DebugTrace{ForbiddenVariables: []string{"ci_debug_trace"}},
 			want: `{
 				"variables": [
-					{"name": "CI_DEBUG_SERVICES", "key": "CI_DEBUG_SERVICES", "value": "true", "job": "", "file": ".gitlab-ci.yml", "line": 2},
-					{"name": "ci_debug_trace", "key": "CI_DEBUG_TRACE", "value": " Yes ", "job": "on", "file": "ci/a.yml", "line": 7}
+					{"name": "CI_DEBUG_SERVICES", "key": "CI_DEBUG_SERVICES", "value": "true", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false},
+					{"name": "ci_debug_trace", "key": "CI_DEBUG_TRACE", "value": " Yes ", "job": "on", "file": "ci/a.yml", "line": 7, "own": false}
 				],
 				"config": {"forbidden_variables": ["CI_DEBUG_TRACE"]}
 			}`,

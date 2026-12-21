@@ -43,8 +43,8 @@ func TestOverriddenVariablesOf(t *testing.T) {
 			cfg: configgitlab.OverriddenVariables{Variables: []string{"SAST_DISABLED"}},
 			want: `{
 				"variables": [
-					{"name": "SAST_DISABLED", "value": "true", "job": "", "file": "https://gitlab.com/t/-/raw/main/t.yml", "line": 3, "own": false},
-					{"name": "SAST_DISABLED", "value": "true", "job": "own", "file": "ci/own.yml", "line": 3, "own": true}
+					{"name": "SAST_DISABLED", "key": "SAST_DISABLED", "value": "true", "job": "", "file": "https://gitlab.com/t/-/raw/main/t.yml", "line": 3, "own": false},
+					{"name": "SAST_DISABLED", "key": "SAST_DISABLED", "value": "true", "job": "own", "file": "ci/own.yml", "line": 3, "own": true}
 				],
 				"config": {"variables": ["SAST_DISABLED"]}
 			}`,
