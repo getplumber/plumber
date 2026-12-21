@@ -17,12 +17,8 @@ Read what the task needs:
 
 ## Code style
 
-- Write current, idiomatic Go for the version in `go.mod`. Before you write or change Go, run the use-modern-go
-  skill and follow the whole output, even where nearby code is older:
-  `sh .agents/skills/use-modern-go/scripts/run-tool.sh list --file-path <file.go>` (from the repository root).
-- For the rest, follow the [Google Go Style Guide](https://google.github.io/styleguide/go/guide), its
-  [Decisions](https://google.github.io/styleguide/go/decisions) and
-  [Best Practices](https://google.github.io/styleguide/go/best-practices). The skill wins where they disagree.
+- Before you write, change or review Go, run the go-style skill. It orders the guides, names the patterns, and gives the
+  test shape.
 - No comments in Go or Rego, doc comments included. [ADR 0001](docs/adr/0001-no-comments-in-code.md) says where each
   kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
   delete-comment skill.
