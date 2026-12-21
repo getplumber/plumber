@@ -114,7 +114,7 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
-			got := Fetch(t.Context(), zerolog.New(&logs), "gitlab", tt.controls, map[string]Read{
+			got := Fetch(t.Context(), zerolog.New(&logs), tt.controls, map[string]Read{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
 			})
 			assert.Equal(t, tt.want.controls, checksOf(got))

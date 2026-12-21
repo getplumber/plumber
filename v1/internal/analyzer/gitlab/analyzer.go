@@ -70,7 +70,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 		return nil, err
 	}
 	var f fetched
-	controls = need.Fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
+	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f))
 	if len(controls) == 0 {
 		return []finding.Finding{}, nil
 	}
