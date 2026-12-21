@@ -32,8 +32,8 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    `container.ForbiddenTags(c.ForbiddenTags)`.
 5. **Policy.** `internal/policy/policies/<block>/<control>/<check>/policy.rego`, package named after the path. A check
    both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
-   `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one provider share go
-   in `policies/<block>/lib/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
+   `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one control share go
+   in `policies/<block>/<control>/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
    `entrypoint: true`, and returns `{code, file, line, message}`. Rules hold every decision: matching the
    settings, exemptions, what is left out. Data work found here, like parsing or folding a name, goes back to step 3.
 6. **Tests.** `policy_test.rego` beside it is table-driven, like Go: a `cases` object keyed by name, and
