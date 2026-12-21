@@ -15,8 +15,8 @@ type fetched struct {
 	project   *model.Project
 }
 
-func (r *reader) needs(f *fetched) map[string]needRead {
-	return map[string]needRead{
+func (r *reader) needs(f *fetched) map[string]need.Read {
+	return map[string]need.Read{
 		need.Pipeline.Name: func(ctx context.Context) error {
 			f.pipeline = r.readPipeline(ctx)
 			return nil
