@@ -40,7 +40,7 @@ same count in its warning. Until the "not run" list and exit 3 exist (step 10, P
 Each run sends as few requests as it can and sends independent ones in parallel: the project and the commit, then the
 lint call, the CI file and the variables at once, then the included files. The `gitlab` analyzer sends these reads
 itself, through the session of the provider, and reads the variables only when a selected control needs them
-([ADR 0021](0021-controls-declare-their-needs.md)). client-go's own rate limiter is off, since
+([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)). client-go's own rate limiter is off, since
 it spaces requests a second apart on gitlab.com. GitLab's 429 and `Retry-After` still slow the run down when needed.
 At `--log-level debug`, the run logs how many requests it sent. The git traffic of a sparse clone isn't counted, and
 the `gitlab` analyzer no longer needs one.

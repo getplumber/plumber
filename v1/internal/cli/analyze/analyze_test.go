@@ -18,7 +18,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/output"
+	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
@@ -266,36 +268,51 @@ func TestNewCmd(t *testing.T) {
 	}
 }
 
-type fakeProvider struct {
+type fakeProvider struct{}
+
+func (fakeProvider) String() string { return "github.com/o/r" }
+
+func (fakeProvider) Name() string { return "github" }
+
+func (fakeProvider) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+
+func (fakeProvider) Close() error { return nil }
+
+type fakeWorkspace struct {
 	files    fs.FS
 	err      error
 	closeErr error
 	paths    []string
 }
 
-func (*fakeProvider) Name() string { return "github" }
-
-func (f *fakeProvider) Files(_ context.Context, paths []string) (fs.FS, error) {
+func (f *fakeWorkspace) Files(_ context.Context, paths []string) (fs.FS, error) {
 	f.paths = paths
 	return f.files, f.err
 }
 
-func (f *fakeProvider) Close() error { return f.closeErr }
+func (f *fakeWorkspace) Close() error { return f.closeErr }
+
+func (*fakeWorkspace) String() string { return "workspace" }
 
 const emptyReport = "{\n  \"findings\": []\n}\n"
 
 var twoFindings = []finding.Finding{{Code: "ISSUE-103", Line: 3}, {Code: "ISSUE-103", Line: 7}}
 
-func newTestCommand(t *testing.T, p *fakeProvider, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
+func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
 	t.Helper()
 	stdout, logs = &bytes.Buffer{}, &bytes.Buffer{}
 	logger := zerolog.New(logs).Level(zerolog.InfoLevel)
 	c = &analyzeCommand{log: &logger, opts: analyzeOptions{Output: outFile}}
-	if p == nil {
-		p = &fakeProvider{}
+	if ws == nil {
+		ws = &fakeWorkspace{}
 	}
-	c.input = analyzer.Input{Log: logger, Provider: p}
-	plan, err := analyzer.NewPlan(registry.Build(config.Default()), c.input, []string{"github.container"}, nil)
+	plan, err := analyzer.NewPlan(t.Context(), analyzer.Options{
+		Log:       logger,
+		Analyzers: registry.Build(config.Default()),
+		Workspace: ws,
+		Provider:  fakeProvider{},
+		Only:      []string{"github.container"},
+	})
 	require.NoError(t, err)
 	c.plan = plan
 	cmd = &cobra.Command{}
@@ -335,38 +352,38 @@ func TestAnalyzeCommandExecute(t *testing.T) {
 		logs     string
 	}
 	tests := []struct {
-		name     string
-		exitCode int
-		provider *fakeProvider
-		want     want
+		name      string
+		exitCode  int
+		workspace *fakeWorkspace
+		want      want
 	}{
-		{name: "the analysis works", provider: &fakeProvider{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success}},
+		{name: "the analysis works", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success}},
 		{
-			name:     "an error is logged and exits 2",
-			provider: &fakeProvider{err: errors.New("failed")},
-			want:     want{exitCode: output.Failure, logs: `{"level":"error","message":"failed"}` + "\n"},
+			name:      "an error is logged and exits 2",
+			workspace: &fakeWorkspace{err: errors.New("failed")},
+			want:      want{exitCode: output.Failure, logs: `{"level":"error","message":"failed"}` + "\n"},
 		},
 		{
-			name:     "an error keeps a code already set",
-			exitCode: 4,
-			provider: &fakeProvider{err: errors.New("failed")},
-			want:     want{exitCode: 4, logs: `{"level":"error","message":"failed"}` + "\n"},
+			name:      "an error keeps a code already set",
+			exitCode:  4,
+			workspace: &fakeWorkspace{err: errors.New("failed")},
+			want:      want{exitCode: 4, logs: `{"level":"error","message":"failed"}` + "\n"},
 		},
 		{
-			name:     "the provider can't be closed",
-			provider: &fakeProvider{files: workflows("jobs: {}\n"), closeErr: errors.New("busy")},
-			want:     want{exitCode: output.Failure, logs: `{"level":"error","message":"busy"}` + "\n"},
+			name:      "the workspace can't be closed",
+			workspace: &fakeWorkspace{files: workflows("jobs: {}\n"), closeErr: errors.New("busy")},
+			want:      want{exitCode: output.Failure, logs: `{"level":"error","message":"busy"}` + "\n"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, cmd, _, logs := newTestCommand(t, tt.provider, "")
+			c, cmd, _, logs := newTestCommand(t, tt.workspace, "")
 			c.exitCode = tt.exitCode
 			c.execute(cmd, nil)
 			assert.Equal(t, tt.want.exitCode, c.exitCode)
 			assert.Equal(t, tt.want.logs, logs.String())
-			assert.Equal(t, []string{"/.github/workflows/*"}, tt.provider.paths)
+			assert.Equal(t, []string{"/.github/workflows/*"}, tt.workspace.paths)
 		})
 	}
 }
@@ -380,14 +397,14 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 		exitCode int
 	}
 	tests := []struct {
-		name     string
-		provider *fakeProvider
-		output   string
-		want     want
+		name      string
+		workspace *fakeWorkspace
+		output    string
+		want      want
 	}{
 		{
-			name:     "findings on stdout, logged, exit 1",
-			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
+			name:      "findings on stdout, logged, exit 1",
+			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			want: want{
 				error:    assert.NoError,
 				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github"`, `"line": 3`},
@@ -395,24 +412,24 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 				exitCode: output.IssuesFound,
 			},
 		},
-		{name: "no finding", provider: &fakeProvider{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{emptyReport}}},
-		{name: "the files can't be read", provider: &fakeProvider{err: errors.New("failed")}, want: want{error: equalError("failed")}},
+		{name: "no finding", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{emptyReport}}},
+		{name: "the files can't be read", workspace: &fakeWorkspace{err: errors.New("failed")}, want: want{error: equalError("failed")}},
 		{
-			name:     "the analysis fails",
-			provider: &fakeProvider{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
-			want:     want{error: errorContains("github: read .github/workflows")},
+			name:      "the analysis fails",
+			workspace: &fakeWorkspace{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
+			want:      want{error: errorContains("github: read .github/workflows")},
 		},
 		{
-			name:     "the report can't be written",
-			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
-			output:   "/nonexistent/dir/report.json",
-			want:     want{error: errorContains("write the report")},
+			name:      "the report can't be written",
+			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
+			output:    "/nonexistent/dir/report.json",
+			want:      want{error: errorContains("write the report")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, cmd, stdout, logs := newTestCommand(t, tt.provider, tt.output)
+			c, cmd, stdout, logs := newTestCommand(t, tt.workspace, tt.output)
 			tt.want.error(t, c.runAndPrint(cmd))
 			if len(tt.want.stdout) == 0 {
 				assert.Empty(t, stdout.String())
@@ -450,7 +467,7 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 				outFile = filepath.Join(t.TempDir(), "report.json")
 			}
 			c, _, stdout, _ := newTestCommand(t, nil, outFile)
-			tt.want.error(t, c.print(stdout, nil))
+			tt.want.error(t, c.print(stdout, report.Report{}))
 			assert.Equal(t, tt.want.stdout, stdout.String())
 			if tt.output == "file" {
 				data, err := os.ReadFile(outFile)

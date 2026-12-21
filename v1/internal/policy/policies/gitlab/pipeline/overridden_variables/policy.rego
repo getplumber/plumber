@@ -3,8 +3,8 @@
 # description: |
 #   A controlled variable, such as SAST_DISABLED, belongs in the CI/CD settings.
 #   A job or the root `variables:` keyword must not set it in one of the
-#   project's own CI files. A value that an included template or component
-#   ships is left out.
+#   project's own CI files, which Go marks as own. A value that an included
+#   template or component ships is left out.
 package gitlab.pipeline.overridden_variables
 
 # METADATA
@@ -15,27 +15,28 @@ deny contains {
 	"code": "ISSUE-205",
 	"file": v.file,
 	"line": v.line,
-	"job": job.name,
-	"message": sprintf("Job `%s` overrides the controlled variable `%s` with %q.", [job.name, name, v.value]),
+	"job": v.job,
+	"message": sprintf("Job `%s` overrides the controlled variable `%s` with %q.", [v.job, v.name, v.value]),
 } if {
-	some job in input.ci.jobs
-	some name, v in object.get(job, "variables", {})
-	_controlled(name, v.file)
+	some v in input.variables
+	v.job != ""
+	_controlled(v)
 }
 
 deny contains {
 	"code": "ISSUE-205",
 	"file": v.file,
 	"line": v.line,
-	"message": sprintf("%s overrides the controlled variable `%s` with %q.", [_root, name, v.value]),
+	"message": sprintf("%s overrides the controlled variable `%s` with %q.", [_root, v.name, v.value]),
 } if {
-	some name, v in object.get(input.ci, "variables", {})
-	_controlled(name, v.file)
+	some v in input.variables
+	v.job == ""
+	_controlled(v)
 }
 
 _root := "The root `variables:` keyword of the CI configuration"
 
-_controlled(name, file) if {
-	name in object.get(input.config, "variables", [])
-	file in object.get(input.ci, "project_files", [])
+_controlled(v) if {
+	v.own
+	v.name in input.config.variables
 }

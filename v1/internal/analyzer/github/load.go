@@ -12,8 +12,9 @@ import (
 const WorkflowsDir = ".github/workflows"
 
 type Document struct {
-	Workflows []*model.Workflow `json:"workflows"`
-	invalid   []string
+	Workflows   []*model.Workflow `json:"workflows"`
+	Environment map[string]string `json:"-"`
+	invalid     []string
 }
 
 func (d *Document) Problems() []string {

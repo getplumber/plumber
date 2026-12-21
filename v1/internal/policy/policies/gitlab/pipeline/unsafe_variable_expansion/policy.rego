@@ -15,17 +15,16 @@ deny contains {
 	"code": "ISSUE-204",
 	"file": script.file,
 	"line": script.line + _offset(script.text, name),
-	"job": job.name,
-	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [job.name, name, trim_space(script.text)]),
+	"job": script.job,
+	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [script.job, name, trim_space(script.text)]),
 } if {
-	some job in input.ci.jobs
-	some script in object.get(job, "scripts", [])
+	some script in input.scripts
 	text := trim_space(script.text)
 	text != ""
 	not startswith(text, "#")
 	_reparses(text)
 	not _allowed(script.text)
-	some name in object.get(input.config, "dangerous_variables", [])
+	some name in input.config.dangerous_variables
 	_uses(script.text, name)
 }
 
@@ -46,7 +45,7 @@ _reparses(text) if {
 _uses(text, name) if regex.match($`\$(\{{name}}|{name}($|[^a-zA-Z0-9_]))`, text)
 
 _allowed(text) if {
-	some pattern in object.get(input.config, "allowed_patterns", [])
+	some pattern in input.config.allowed_patterns
 	regex.match(pattern, text)
 }
 

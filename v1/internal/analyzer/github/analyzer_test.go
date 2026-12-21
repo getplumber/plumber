@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io/fs"
 	"testing"
 	"testing/fstest"
 
@@ -13,14 +12,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return nil }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
@@ -29,7 +33,7 @@ func TestAnalyzerNames(t *testing.T) {
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
 	assert.Empty(t, a.Flags())
-	assert.Equal(t, controls(config.Default().Github), a.Controls())
+	assert.Equal(t, describe(controls(config.Default().Github)), describe(a.Controls()))
 }
 
 func TestAnalyzerMarkers(t *testing.T) {
@@ -116,6 +120,31 @@ func TestAnalyzerRun(t *testing.T) {
 			if tt.provider != "" {
 				require.NotContains(t, logs.String(), "offline")
 			}
+		})
+	}
+}
+
+func TestAnalyzerRunEnvironment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		environment map[string]string
+	}{
+		{name: "a check reads the environment from its document", environment: map[string]string{"CI": "true"}},
+		{name: "no environment"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got map[string]string
+			read := check.New("forbidden_tags", "github.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *Document) (any, error) {
+				got = doc.Environment
+				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
+			})
+			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs: {}\n")}}, Environment: tt.environment}
+			_, err := New(config.Default().Github).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
+			require.NoError(t, err)
+			assert.Equal(t, tt.environment, got)
 		})
 	}
 }

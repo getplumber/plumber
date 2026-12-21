@@ -32,32 +32,38 @@ func configVariable(name string) bool {
 	return strings.HasPrefix(name, "GIT_CONFIG")
 }
 
+type Remote struct {
+	URL    string
+	Commit string
+	Auth   Auth
+}
+
 type Clone struct {
 	dir  string
 	root *os.Root
 }
 
-func SparseClone(ctx context.Context, url, commit string, auth Auth, paths []string) (*Clone, error) {
+func SparseClone(ctx context.Context, remote Remote, paths []string) (*Clone, error) {
 	dir, err := os.MkdirTemp("", "plumber-clone-")
 	if err != nil {
-		return nil, fmt.Errorf("clone %s: %w", url, err)
+		return nil, fmt.Errorf("clone %s: %w", remote.URL, err)
 	}
-	env := environ(configVariable, auth.env()...)
+	env := environ(configVariable, remote.Auth.env()...)
 	steps := [][]string{
 		{"init", "-q"},
-		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", url, commit},
+		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", remote.URL, remote.Commit},
 		append([]string{"sparse-checkout", "set", "--no-cone", "--"}, paths...),
 		{"checkout", "-q", "FETCH_HEAD"},
 	}
 	for _, step := range steps {
 		if _, err = run(ctx, dir, env, []string{dir}, step...); err != nil {
-			err = fmt.Errorf("clone %s at %s: git %s: %w", url, commit, step[0], err)
+			err = fmt.Errorf("clone %s at %s: git %s: %w", remote.URL, remote.Commit, step[0], err)
 			return nil, errors.Join(err, os.RemoveAll(dir))
 		}
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("clone %s: %w", url, err), os.RemoveAll(dir))
+		return nil, errors.Join(fmt.Errorf("clone %s: %w", remote.URL, err), os.RemoveAll(dir))
 	}
 	return &Clone{dir: dir, root: root}, nil
 }

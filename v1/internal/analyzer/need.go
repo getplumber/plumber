@@ -8,12 +8,14 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/rs/zerolog"
+
+	"github.com/getplumber/plumber/v1/internal/check"
 )
 
 type Read func(ctx context.Context) error
 
-func Fetch(ctx context.Context, in Input, analyzer string, controls []policy.Control, reads map[string]Read) []policy.Control {
+func Fetch(ctx context.Context, log zerolog.Logger, analyzer string, controls []check.Control, reads map[string]Read) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(name string, err error) {
@@ -22,7 +24,7 @@ func Fetch(ctx context.Context, in Input, analyzer string, controls []policy.Con
 		failed[name] = err
 	}
 	var wg sync.WaitGroup
-	for _, n := range needed(controls) {
+	for _, n := range check.Needs(controls...) {
 		read, ok := reads[n.Name]
 		switch {
 		case ok:
@@ -37,32 +39,26 @@ func Fetch(ctx context.Context, in Input, analyzer string, controls []policy.Con
 	}
 	wg.Wait()
 	skipped := map[string][]string{}
-	kept := slices.DeleteFunc(slices.Clone(controls), func(c policy.Control) bool {
-		i := slices.IndexFunc(c.Needs, func(n policy.Need) bool { return !n.Optional && failed[n.Name] != nil })
-		if i < 0 {
-			return false
+	kept := []check.Control{}
+	for _, c := range controls {
+		c.Checks = slices.DeleteFunc(slices.Clone(c.Checks), func(ck check.Check) bool {
+			i := slices.IndexFunc(ck.Needs, func(n check.Need) bool { return !n.Optional && failed[n.Name] != nil })
+			if i < 0 {
+				return false
+			}
+			skipped[ck.Needs[i].Name] = append(skipped[ck.Needs[i].Name], c.Name+"."+ck.Name)
+			return true
+		})
+		if len(c.Checks) > 0 {
+			kept = append(kept, c)
 		}
-		skipped[c.Needs[i].Name] = append(skipped[c.Needs[i].Name], c.Name)
-		return true
-	})
+	}
 	for _, name := range slices.Sorted(maps.Keys(failed)) {
-		if controls := skipped[name]; len(controls) > 0 {
-			in.Log.Warn().Msgf("%s: %s isn't read (%v), so these controls don't run: %s", analyzer, name, failed[name], strings.Join(controls, ", "))
+		if checks := skipped[name]; len(checks) > 0 {
+			log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", analyzer, name, failed[name], strings.Join(checks, ", "))
 		} else {
-			in.Log.Warn().Msgf("%s: %s isn't read: %v", analyzer, name, failed[name])
+			log.Warn().Msgf("%s: %s isn't read: %v", analyzer, name, failed[name])
 		}
 	}
 	return kept
-}
-
-func needed(controls []policy.Control) []policy.Need {
-	var needs []policy.Need
-	for _, c := range controls {
-		for _, n := range c.Needs {
-			if !slices.ContainsFunc(needs, func(m policy.Need) bool { return m.Name == n.Name }) {
-				needs = append(needs, n)
-			}
-		}
-	}
-	return needs
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,7 +14,6 @@ import (
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
 	"github.com/rs/zerolog"
 
-	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
@@ -30,8 +28,6 @@ type Client struct {
 	Token     string
 	Transport http.RoundTripper
 	CloneURL  string
-
-	clone *git.Clone
 }
 
 func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
@@ -95,39 +91,6 @@ func status(err error) int {
 
 func (*Client) Name() string {
 	return provider.GitHub
-}
-
-func (c *Client) cloneURL() string {
-	return cmp.Or(c.CloneURL, "https://"+c.host+"/"+c.owner+"/"+c.repo+".git")
-}
-
-func (c *Client) Files(ctx context.Context, paths []string) (fs.FS, error) {
-	tok, err := c.token()
-	if err != nil {
-		return nil, err
-	}
-	rest, err := ghapi.NewRESTClient(c.options(tok))
-	if err != nil {
-		return nil, err
-	}
-	sha, err := c.resolve(ctx, rest)
-	if err != nil {
-		return nil, err
-	}
-	start := time.Now()
-	c.clone, err = git.SparseClone(ctx, c.cloneURL(), sha, git.Auth{User: "x-access-token", Token: tok}, paths)
-	if err != nil {
-		return nil, fmt.Errorf("read %s/%s: %w", c.owner, c.repo, err)
-	}
-	c.log.Debug().Str("target", c.String()).Str("commit", sha).Dur("took", time.Since(start)).Msg("cloned")
-	return c.clone.FS(), nil
-}
-
-func (c *Client) Close() error {
-	if c.clone == nil {
-		return nil
-	}
-	return c.clone.Close()
 }
 
 func (c *Client) options(tok string) ghapi.ClientOptions {

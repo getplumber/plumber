@@ -130,7 +130,7 @@ func TestSparseClone(t *testing.T) {
 			t.Setenv("GIT_CONFIG_COUNT", "1")
 			t.Setenv("GIT_CONFIG_KEY_0", "core.sparseCheckout")
 			t.Setenv("GIT_CONFIG_VALUE_0", "false")
-			c, err := SparseClone(t.Context(), url, sha, Auth{User: "u", Token: "t"}, tt.paths)
+			c, err := SparseClone(t.Context(), Remote{URL: url, Commit: sha, Auth: Auth{User: "u", Token: "t"}}, tt.paths)
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, c.Close()) })
 			assert.Equal(t, tt.want, files(t, c.Dir()))
@@ -144,7 +144,7 @@ func TestSparseCloneFails(t *testing.T) {
 	url, _ := remote(t)
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
-	_, err := SparseClone(t.Context(), url, "0123456789abcdef0123456789abcdef01234567", Auth{}, []string{"/x"})
+	_, err := SparseClone(t.Context(), Remote{URL: url, Commit: "0123456789abcdef0123456789abcdef01234567"}, []string{"/x"})
 	require.ErrorContains(t, err, "at 0123456789abcdef0123456789abcdef01234567: git fetch: exit status 128")
 	left, err := os.ReadDir(tmp)
 	require.NoError(t, err)
@@ -153,6 +153,6 @@ func TestSparseCloneFails(t *testing.T) {
 
 func TestSparseCloneWithoutTempDir(t *testing.T) {
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
-	_, err := SparseClone(t.Context(), "file:///nowhere", "abc", Auth{}, nil)
+	_, err := SparseClone(t.Context(), Remote{URL: "file:///nowhere", Commit: "abc"}, nil)
 	require.ErrorContains(t, err, "clone file:///nowhere:")
 }
