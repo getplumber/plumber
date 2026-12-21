@@ -2,28 +2,68 @@ package gitlab.pipeline.debug_trace_test
 
 import data.gitlab.pipeline.debug_trace as policy
 
-# regal ignore:unresolved-reference
-inputs := policy.testdata
-
-test_debug_trace if {
-	deny := policy.deny with input as inputs.debug
-	{[f.code, object.get(f, "job", ""), f.file, f.line] | some f in deny} == {
-		["ISSUE-203", "", ".gitlab-ci.yml", 2],
-		["ISSUE-203", "on", ".gitlab-ci.yml", 7],
-		["ISSUE-203", "one", "ci/a.yml", 3],
-	}
+var(job, name, value) := {
+	"name": name,
+	"key": upper(name),
+	"value": value,
+	"job": job,
+	"file": ".gitlab-ci.yml",
+	"line": 3,
 }
 
-test_messages if {
-	deny := policy.deny with input as inputs.debug
-	{f.message | some f in deny} == {
-		"The root `variables:` keyword of the CI configuration sets the debug variable `CI_DEBUG_SERVICES` to \"true\".",
-		"Job `on` sets the debug variable `ci_debug_trace` to \" Yes \".",
-		"Job `one` sets the debug variable `CI_DEBUG_TRACE` to \"1\".",
-	}
+root := "The root `variables:` keyword of the CI configuration"
+
+forbidden := {"forbidden_variables": ["CI_DEBUG_TRACE", "CI_DEBUG_SERVICES"]}
+
+cases := {
+	"a job sets a forbidden variable to true": {
+		"config": forbidden,
+		"variables": [var("build", "CI_DEBUG_TRACE", "true")],
+		"want": {"Job `build` sets the debug variable `CI_DEBUG_TRACE` to \"true\"."},
+	},
+	"names compare case-insensitively, values trimmed and in any case": {
+		"config": forbidden,
+		"variables": [var("build", "ci_debug_trace", " Yes ")],
+		"want": {"Job `build` sets the debug variable `ci_debug_trace` to \" Yes \"."},
+	},
+	"1 turns it on": {
+		"config": forbidden,
+		"variables": [var("build", "CI_DEBUG_SERVICES", "1")],
+		"want": {"Job `build` sets the debug variable `CI_DEBUG_SERVICES` to \"1\"."},
+	},
+	"the root variables keyword": {
+		"config": forbidden,
+		"variables": [var("", "CI_DEBUG_SERVICES", "true")],
+		"want": {$"{root} sets the debug variable `CI_DEBUG_SERVICES` to \"true\"."},
+	},
+	"false leaves it off": {
+		"config": forbidden,
+		"variables": [var("build", "CI_DEBUG_TRACE", "false")],
+		"want": set(),
+	},
+	"a variable the configuration doesn't forbid": {
+		"config": forbidden,
+		"variables": [var("build", "OTHER", "true"), var("", "OTHER", "true")],
+		"want": set(),
+	},
+	"no forbidden variable": {
+		"config": {"forbidden_variables": []},
+		"variables": [var("build", "CI_DEBUG_TRACE", "true")],
+		"want": set(),
+	},
 }
 
-test_no_forbidden_variables if {
-	deny := policy.deny with input as inputs.debug with input.config as {}
-	deny == set()
+test_deny[name] if {
+	some name, tc in cases
+	found := policy.deny with input as {"config": tc.config, "variables": tc.variables}
+	{f.message | some f in found} == tc.want
+}
+
+test_finding_fields if {
+	set := [var("build", "CI_DEBUG_TRACE", "true"), var("", "CI_DEBUG_TRACE", "1")]
+	found := policy.deny with input as {"config": forbidden, "variables": set}
+	{[f.code, object.get(f, "job", ""), f.file, f.line] | some f in found} == {
+		["ISSUE-203", "build", ".gitlab-ci.yml", 3],
+		["ISSUE-203", "", ".gitlab-ci.yml", 3],
+	}
 }

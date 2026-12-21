@@ -90,9 +90,9 @@ func locateFunctions(j *Job, at []Function) {
 
 func locateVariables(vars, at map[string]Variable, file string, line int) {
 	for name, v := range vars {
-		v.File, v.Line = file, line
+		v.File, v.Line, v.Unlocated = file, line, true
 		if l, ok := at[name]; ok {
-			v.File, v.Line = l.File, l.Line
+			v.File, v.Line, v.Unlocated = l.File, l.Line, false
 		}
 		vars[name] = v
 	}

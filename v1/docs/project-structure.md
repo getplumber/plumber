@@ -35,17 +35,23 @@ v1/
     git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
     jsonkey/                 JSON key names of the Go types
     yamldoc/                 decodes YAML with the line of every node
-    provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests; on GitLab, the
-                             resolved pipeline, the included files and the CI/CD variables, with a request counter
+    provider/github/ gitlab/ the forge's API: resolves the ref, holds the token, gives what the clone needs; on GitLab,
+                             a session and a request counter
+    workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
     analyzer/                the analyzers' contract, and the plan that picks them, runs them and merges their findings
-      github/                the github analyzer: loads the workflows; model/ holds the typed document
+      github/                the github analyzer: loads the workflows; model/ holds the parsed workflows, document/
+                             what a check reads, need/ the needs its checks read, and control/<control>/ one file
+                             per check with its Go
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
-                             files offline; model/ holds the typed document
+                             files offline; model/, document/, need/ and control/<control>/ as for github
       mise/                  the mise analyzer
+      control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
-    policy/                  runs a list of controls in one OPA evaluation
+    check/                   checks, their needs, and the controls that group them
+    policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
+    report/                  what a run returns: its findings, then its score
     score/                   the score and its gates (8)
     output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (12)
     publish/                 score push, platform push, MR comment, badge
@@ -70,8 +76,11 @@ Rules for the code:
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
-  every node, and its policies read that document. Logic two analyzers share goes in `policies/lib`
-  ([ADR 0017](adr/0017-analyze-runs-analyzers.md)).
+  every node, and each check builds its policy's input from it in Go, in a package per control under its analyzer,
+  such as `internal/analyzer/gitlab/control/pipeline`. The document lives in the analyzer's `document` and the
+  needs in its `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
+  `internal/analyzer/control/<control>`, such as the image references of `container`
+  ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 
@@ -122,18 +131,19 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
 `opa check --strict`. A rule turned off names one rule and says why.
 
 - A check's package is its analyzer, then its control and check: `github.container.forbidden_tags` is in
-  `github/container/forbidden_tags/`. Shared functions are in `lib/<topic>/`, and the entrypoint is `plumber`.
-- An analyzer makes one evaluation, of `data.plumber.deny`, on `{analyzer, document, controls}`. `plumber.rego`
-  runs the policy of each check, with the check's settings as `input.config`, and adds the control's name to the
-  findings. Each analyzer's `controls.go` builds the list of controls
-  ([ADR 0009](adr/0009-the-policy-engine-has-its-own-model.md)).
+  `github/container/forbidden_tags/`. A check both providers have has a policy in each, with its own `deny` rules,
+  codes and messages. The decisions both copies share go in `lib/<control>/`, such as `lib.container.forbidden`;
+  a library function only compares, and never parses or folds data.
+- The policy is the source of truth: it reads the data its Go side shapes and the settings under `input.config`, and
+  decides every finding. Go only changes the data: picking nodes, resolving variables, parsing references, folding
+  names. Each check is one evaluation of `data.<package>.deny`, and Go adds the control's name to the
+  findings ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A policy returns the code, file, line and message of a finding. Go adds the severity and sorts.
 - Every rule that raises a finding has a title, a description and `entrypoint: true` as metadata.
 - There is no input schema: it would be one more copy of the model to keep in sync.
 
-Policies are tested in Rego, at 100% coverage. Each has a `_test.rego` next to it, which reads small analyzer
-documents from `testdata/inputs.yaml`, with at least one case that raises the finding and one that doesn't. Go
-tests only check the wiring.
+Policies are tested in Rego, at 100% coverage. Each has a `_test.rego` next to it, which builds small check inputs,
+with at least one case that raises the finding and one that doesn't. The Go side of a check has its own Go tests.
 
 CI installs opa at the version of the OPA library in go.mod, so the tests run on the evaluator the CLI embeds.
 Brew may install a newer one: CI is the reference.
@@ -208,7 +218,7 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
     - the resolved pipeline: the lint API at the analyzed commit, the file of each job, CI/CD variables, offline
       `include:local` and `--ci-file` ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
       separate static and resolve step. The connection stays in `internal/provider/gitlab`, the reads are needs of the
-      `gitlab` analyzer ([ADR 0021](adr/0021-controls-declare-their-needs.md)), and `pkg/gitlab` waits for the
+      `gitlab` analyzer ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)), and `pkg/gitlab` waits for the
       platform move at step 16.
     - the policies, one control per PR.
     - settings: the controls of the `gitlab` analyzer that read the settings, and their policies.

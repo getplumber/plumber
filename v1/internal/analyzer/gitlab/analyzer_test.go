@@ -16,17 +16,23 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return nil }
 
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
@@ -39,7 +45,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(configgitlab.Default())
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
-	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
+	assert.Equal(t, describe(controls(configgitlab.Default())), describe(a.Controls()))
 }
 
 func TestAnalyzerFlags(t *testing.T) {
@@ -225,7 +231,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			var doc *Document
+			var doc *document.Document
 			var err error
 			if tt.pipeline == nil {
 				doc, err = a.local(in)
@@ -237,7 +243,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			findings, err := analyzer.Evaluate(t.Context(), in, a.Name(), doc, controls(configgitlab.Default()))
+			findings, err := analyzer.Evaluate(t.Context(), in, doc, controls(configgitlab.Default()))
 			require.NoError(t, err)
 			var found []string
 			for _, f := range findings {
@@ -274,7 +280,7 @@ func TestAnalyzerRun(t *testing.T) {
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	containerOn := controls(configgitlab.Default())
-	pipelineOnly := []policy.Control{containerOn[0].Reads(pipeline)}
+	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
 		findings []string
@@ -286,7 +292,7 @@ func TestAnalyzerRun(t *testing.T) {
 		routes   map[string]route
 		files    fs.FS
 		provider provider.Provider
-		controls []policy.Control
+		controls []check.Control
 		want     want
 	}{
 		{
@@ -322,7 +328,7 @@ func TestAnalyzerRun(t *testing.T) {
 				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
 				rootPath:    {body: functionsCI},
 			},
-			controls: []policy.Control{containerOn[1]},
+			controls: []check.Control{containerOn[1]},
 			want: want{
 				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
 				requests: slices.Concat(session, pipelineReads),
@@ -388,4 +394,29 @@ func (u unreadableInclude) ReadFile(name string) ([]byte, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
 	}
 	return u.MapFS.ReadFile(name)
+}
+
+func TestAnalyzerRunEnvironment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		environment map[string]string
+	}{
+		{name: "a check reads the environment from its document", environment: map[string]string{"CI": "true"}},
+		{name: "no environment"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got map[string]string
+			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+				got = doc.Environment
+				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
+			})
+			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: x\n")}}, Environment: tt.environment}
+			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
+			require.NoError(t, err)
+			assert.Equal(t, tt.environment, got)
+		})
+	}
 }
