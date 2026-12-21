@@ -33,16 +33,6 @@ func ctl(name string, needs ...check.Need) check.Control {
 	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
 }
 
-func checksOf(controls []check.Control) []string {
-	var out []string
-	for _, c := range controls {
-		for _, ck := range c.Checks {
-			out = append(out, c.Name+"."+ck.Name)
-		}
-	}
-	return out
-}
-
 type files struct {
 	fsys   fs.FS
 	err    error
