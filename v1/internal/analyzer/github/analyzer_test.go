@@ -13,7 +13,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -138,7 +138,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "github.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *model.Document) (any, error) {
+			read := check.New("forbidden_tags", "github.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})

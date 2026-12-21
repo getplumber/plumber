@@ -1,8 +1,10 @@
-package model
+package document
+
+import "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 
 type Document struct {
-	CI          *Config           `json:"ci"`
-	Project     *Project          `json:"project,omitempty"`
+	CI          *model.Config     `json:"ci"`
+	Project     *model.Project    `json:"project,omitempty"`
 	Environment map[string]string `json:"-"`
 }
 

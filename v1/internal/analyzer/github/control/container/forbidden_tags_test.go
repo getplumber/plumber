@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -20,7 +21,7 @@ func TestForbiddenTags(t *testing.T) {
 	assert.Equal(t, "forbidden_tags", ck.Name)
 	assert.Equal(t, "github.container.forbidden_tags", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows}, ck.Needs)
-	doc := &model.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "build", Container: &model.Image{Ref: "node", Line: 4}}}}}}
+	doc := &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "build", Container: &model.Image{Ref: "node", Line: 4}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	data, err := json.Marshal(got)

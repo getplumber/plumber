@@ -3,6 +3,7 @@ package functions
 import (
 	"strings"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -37,12 +38,12 @@ type projectGroup struct {
 }
 
 func AuthorizedSources(cfg configgitlab.FunctionAuthorizedSources) check.Check {
-	return check.New("authorized_sources", "gitlab.functions.authorized_sources", cfg, func(doc *model.Document) (any, error) {
+	return check.New("authorized_sources", "gitlab.functions.authorized_sources", cfg, func(doc *document.Document) (any, error) {
 		return functionSourcesOf(doc, cfg), nil
 	}).Reads(need.Pipeline, check.Optional(need.Project))
 }
 
-func functionSourcesOf(doc *model.Document, cfg configgitlab.FunctionAuthorizedSources) functionSourcesInput {
+func functionSourcesOf(doc *document.Document, cfg configgitlab.FunctionAuthorizedSources) functionSourcesInput {
 	in := functionSourcesInput{
 		Functions: []sourcedFunction{},
 		Project:   groupOf(doc.Project),
