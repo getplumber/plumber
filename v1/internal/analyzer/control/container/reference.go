@@ -25,41 +25,32 @@ const dockerHub = "docker.io"
 
 var hubAliases = []string{"index.docker.io", "registry-1.docker.io", "registry.hub.docker.com"}
 
-func canonicalRepository(name string) string {
-	repo := name
-	host, rest, ok := strings.Cut(repo, "/")
+func splitRegistry(name string) (registry, rest string) {
+	host, after, ok := strings.Cut(name, "/")
 	switch {
-	case ok && slices.Contains(hubAliases, host):
-		repo = dockerHub + "/" + rest
 	case !ok || !registryHost(host):
-		repo = dockerHub + "/" + repo
+		return dockerHub, name
+	case slices.Contains(hubAliases, host):
+		return dockerHub, after
 	}
-	if rest, ok := strings.CutPrefix(repo, dockerHub+"/"); ok && !strings.Contains(rest, "/") {
-		return dockerHub + "/library/" + rest
-	}
-	return repo
+	return host, after
 }
 
-func imageSource(ref string) (source string, official bool) {
-	registry, rest := dockerHub, ref
-	if host, after, ok := strings.Cut(ref, "/"); ok && registryHost(host) {
-		registry, rest = host, after
-		if slices.Contains(hubAliases, host) {
-			registry = dockerHub
-		}
+func official(registry, rest string) bool {
+	return registry == dockerHub && !strings.Contains(rest, "/")
+}
+
+func canonicalRepository(name string) string {
+	registry, rest := splitRegistry(name)
+	if official(registry, rest) {
+		rest = "library/" + rest
 	}
-	r := parseReference(rest)
-	source = registry + "/" + r.Name
-	switch {
-	case r.Tag != "":
-		source += ":" + r.Tag
-	case r.Digest == "":
-		source += ":latest"
-	}
-	if r.Digest != "" {
-		source += "@" + r.Digest
-	}
-	return source, registry == dockerHub && !strings.Contains(r.Name, "/")
+	return registry + "/" + rest
+}
+
+func imageSource(ref string) (source string, isOfficial bool) {
+	registry, rest := splitRegistry(ref)
+	return registry + "/" + rest, official(registry, rest)
 }
 
 func canonicalPattern(pattern string) string {

@@ -11,7 +11,6 @@ import (
 )
 
 type Function struct {
-	Step string `json:"step,omitempty"`
 	Ref  string `json:"ref"`
 	Kind string `json:"kind"`
 	File string `json:"file"`
@@ -49,9 +48,6 @@ func (c *Config) steps(run ref) []Function {
 			continue
 		}
 		f := Function{File: fn.file, Line: fn.node.Line}
-		if name := yamldoc.Value(step.node, "name"); name != nil && name.Kind == yaml.ScalarNode {
-			f.Step = name.Value
-		}
 		f.Ref, f.Kind = functionRef(fn.node)
 		out = append(out, f)
 	}

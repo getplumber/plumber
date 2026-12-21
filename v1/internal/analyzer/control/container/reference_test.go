@@ -62,12 +62,12 @@ func TestImageSource(t *testing.T) {
 		ref  string
 		want want
 	}{
-		{name: "official image, untagged", ref: "node", want: want{source: "docker.io/node:latest", official: true}},
+		{name: "official image, untagged: no tag is added", ref: "node", want: want{source: "docker.io/node", official: true}},
 		{name: "Docker Hub namespace", ref: "acme/app:1", want: want{source: "docker.io/acme/app:1"}},
 		{name: "Docker Hub alias", ref: "index.docker.io/acme/app:1", want: want{source: "docker.io/acme/app:1"}},
 		{name: "library isn't added", ref: "docker.io/library/node:22", want: want{source: "docker.io/library/node:22"}},
 		{name: "registry with a port", ref: "localhost:5000/team/app:1", want: want{source: "localhost:5000/team/app:1"}},
-		{name: "localhost", ref: "localhost/app", want: want{source: "localhost/app:latest"}},
+		{name: "localhost", ref: "localhost/app", want: want{source: "localhost/app"}},
 		{name: "digest", ref: "node@sha256:ab", want: want{source: "docker.io/node@sha256:ab", official: true}},
 		{name: "tag and digest", ref: "node:22@sha256:ab", want: want{source: "docker.io/node:22@sha256:ab", official: true}},
 	}
