@@ -1,4 +1,4 @@
-package image
+package container
 
 import (
 	"testing"
@@ -6,30 +6,30 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestParse(t *testing.T) {
+func TestParseReference(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name string
 		ref  string
-		want Reference
+		want reference
 	}{
-		{name: "tag", ref: "node:22", want: Reference{Name: "node", Tag: "22"}},
-		{name: "digest", ref: "node@sha256:ab", want: Reference{Name: "node", Digest: "sha256:ab"}},
-		{name: "tag and digest", ref: "node:22@sha256:ab", want: Reference{Name: "node:22", Digest: "sha256:ab"}},
-		{name: "registry port", ref: "localhost:5000/app", want: Reference{Name: "localhost:5000/app"}},
-		{name: "registry port and tag", ref: "localhost:5000/app:1", want: Reference{Name: "localhost:5000/app", Tag: "1"}},
-		{name: "untagged", ref: "node", want: Reference{Name: "node"}},
-		{name: "two at signs", ref: "a@b@c:1", want: Reference{Name: "a@b@c", Tag: "1"}},
+		{name: "tag", ref: "node:22", want: reference{Name: "node", Tag: "22"}},
+		{name: "digest", ref: "node@sha256:ab", want: reference{Name: "node", Digest: "sha256:ab"}},
+		{name: "tag and digest", ref: "node:22@sha256:ab", want: reference{Name: "node:22", Digest: "sha256:ab"}},
+		{name: "registry port", ref: "localhost:5000/app", want: reference{Name: "localhost:5000/app"}},
+		{name: "registry port and tag", ref: "localhost:5000/app:1", want: reference{Name: "localhost:5000/app", Tag: "1"}},
+		{name: "untagged", ref: "node", want: reference{Name: "node"}},
+		{name: "two at signs", ref: "a@b@c:1", want: reference{Name: "a@b@c", Tag: "1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Parse(tt.ref))
+			assert.Equal(t, tt.want, parseReference(tt.ref))
 		})
 	}
 }
 
-func TestRepository(t *testing.T) {
+func TestCanonicalRepository(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name  string
@@ -46,12 +46,12 @@ func TestRepository(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Repository(tt.image))
+			assert.Equal(t, tt.want, canonicalRepository(tt.image))
 		})
 	}
 }
 
-func TestSource(t *testing.T) {
+func TestImageSource(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		source   string
@@ -74,13 +74,13 @@ func TestSource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source, official := Source(tt.ref)
+			source, official := imageSource(tt.ref)
 			assert.Equal(t, tt.want, want{source: source, official: official})
 		})
 	}
 }
 
-func TestPattern(t *testing.T) {
+func TestCanonicalPattern(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name    string
@@ -94,7 +94,7 @@ func TestPattern(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, Pattern(tt.pattern))
+			assert.Equal(t, tt.want, canonicalPattern(tt.pattern))
 		})
 	}
 }

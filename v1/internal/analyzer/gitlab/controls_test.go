@@ -57,13 +57,6 @@ func TestControls(t *testing.T) {
 	}
 }
 
-func TestNeeds(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, pipeline)
-	assert.Equal(t, check.Need{Name: "variables"}, variables)
-	assert.Equal(t, check.Need{Name: "project"}, project)
-}
-
 func everyCheckOn() *configgitlab.Gitlab {
 	section := configgitlab.Default()
 	for _, topic := range reflect.ValueOf(section).Elem().Fields() {

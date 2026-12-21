@@ -1,7 +1,5 @@
 package container
 
-import "github.com/getplumber/plumber/v1/internal/image"
-
 type Image struct {
 	Ref      string `json:"ref"`
 	Job      string `json:"job"`
@@ -41,13 +39,13 @@ func ForbiddenTagsInput(images []Image, s ForbiddenTagsSettings) any {
 	for _, img := range images {
 		tagged := taggedImage{Image: img}
 		if img.Resolved {
-			ref := image.Parse(img.Ref)
-			tagged.Tag, tagged.Digest, tagged.Repository = ref.Tag, ref.Digest, image.Repository(ref.Name)
+			ref := parseReference(img.Ref)
+			tagged.Tag, tagged.Digest, tagged.Repository = ref.Tag, ref.Digest, canonicalRepository(ref.Name)
 		}
 		in.Images = append(in.Images, tagged)
 	}
 	for _, pattern := range s.ExemptImages {
-		in.Config.ExemptImages = append(in.Config.ExemptImages, image.Pattern(pattern))
+		in.Config.ExemptImages = append(in.Config.ExemptImages, canonicalPattern(pattern))
 	}
 	return in
 }
