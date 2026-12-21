@@ -39,10 +39,10 @@ v1/
                              a session and a request counter
     workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
     analyzer/                the analyzers' contract, and the plan that picks them, runs them and merges their findings
-      github/                the github analyzer: loads the workflows, one file per control with its checks' Go;
-                             model/ holds the typed document
+      github/                the github analyzer: loads the workflows; model/ holds the typed document, need/ the
+                             needs its checks read, and <control>/ one file per check with its Go
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
-                             files offline, one file per control with its checks' Go; model/ holds the typed document
+                             files offline; model/, need/ and <control>/ as for github
       mise/                  the mise analyzer
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
@@ -75,7 +75,9 @@ Rules for the code:
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
-  every node, and each check builds its policy's input from it in Go. Logic two analyzers share goes in
+  every node, and each check builds its policy's input from it in Go, in a package per control under its analyzer,
+  such as `internal/analyzer/gitlab/pipeline`. The document lives in the analyzer's `model` and the needs in its
+  `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
   `internal/analyzer/control/<control>`, such as the image references of `container`
   ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error

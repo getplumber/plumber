@@ -6,8 +6,8 @@ it, and which paths of the repository it reads, if any. A check marks each need 
 copes without it: GitLab's `container.forbidden_tags` reads `pipeline` and, optionally, `variables`, since the policy
 leaves out an image whose variable stays unknown.
 
-A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's file for
-its control, such as `internal/analyzer/gitlab/container.go`. It names the needs and changes the data, never deciding
+A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's package for
+its control, one file per check, such as `internal/analyzer/gitlab/container/forbidden_tags.go`. It names the needs and changes the data, never deciding
 anything: it picks the image each job runs with its file and line, resolves variables, splits each reference into
 name, tag and digest, and folds names into a canonical form, on both sides: the repository of an image and the
 patterns of `exempt_images`. An image it can't resolve stays in, marked `resolved: false`. The input holds that data,

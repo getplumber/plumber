@@ -79,7 +79,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
-func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+func (a Analyzer) local(in analyzer.Input) (*model.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
 	if unread > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
@@ -87,7 +87,7 @@ func (a Analyzer) local(in analyzer.Input) (*Document, error) {
 	return doc, err
 }
 
-func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
+func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*model.Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
 		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)

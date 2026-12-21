@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -28,7 +29,7 @@ func (Analyzer) Provider() string {
 }
 
 func (Analyzer) Markers() []string {
-	return []string{"/" + WorkflowsDir + "/"}
+	return []string{"/" + model.WorkflowsDir + "/"}
 }
 
 func (Analyzer) Flags() []analyzer.Flag {
