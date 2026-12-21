@@ -9,6 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 func TestRequiredOf(t *testing.T) {
@@ -16,9 +17,9 @@ func TestRequiredOf(t *testing.T) {
 	ci := &model.Config{
 		Path: ".gitlab-ci.yml",
 		Includes: []model.Included{
-			{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", AltPath: "Jobs/SAST.gitlab-ci"},
-			{Kind: "project", Location: "/go.yml", Path: "/go.yml", AltPath: "/go", TemplatePath: "templates/go/go"},
-			{Kind: "component", Location: "gitlab.com/c/sast/sast@1", Path: "c/sast/sast"},
+			model.NewIncluded("template", "Jobs/SAST.gitlab-ci.yml", ""),
+			model.NewIncluded("project", "/go.yml", "templates/go/go@1"),
+			model.NewIncluded("component", "gitlab.com/c/sast/sast@1", ""),
 		},
 		Jobs: []model.Job{
 			{Name: "go-build", File: ".gitlab-ci.yml", Line: 4, Origin: "project", Include: "/go.yml", Overrides: []string{"script"}},
@@ -28,13 +29,12 @@ func TestRequiredOf(t *testing.T) {
 	tests := []struct {
 		name       string
 		components bool
-		expr       string
-		groups     [][]string
+		req        control.Required
 		want       string
 	}{
 		{
-			name:   "the templates and project files, with every name they answer to",
-			groups: [][]string{{"templates/go/go"}},
+			name: "the templates and project files, with every name they answer to",
+			req:  control.Required{RequiredGroups: [][]string{{"templates/go/go"}}},
 			want: `{
 				"file": ".gitlab-ci.yml",
 				"includes": [
@@ -48,7 +48,7 @@ func TestRequiredOf(t *testing.T) {
 		{
 			name:       "the components, with the groups of an expression",
 			components: true,
-			expr:       "c/sast/sast AND c/go/go",
+			req:        control.Required{Required: "c/sast/sast AND c/go/go"},
 			want: `{
 				"file": ".gitlab-ci.yml",
 				"includes": [{"location": "gitlab.com/c/sast/sast@1", "names": ["c/sast/sast", "gitlab.com/c/sast/sast@1"]}],
@@ -60,30 +60,9 @@ func TestRequiredOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			data, err := json.Marshal(requiredOf(&document.Document{CI: ci}, tt.components, tt.expr, tt.groups))
+			data, err := json.Marshal(requiredOf(&document.Document{CI: ci}, tt.components, tt.req))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
-		})
-	}
-}
-
-func TestRequiredGroups(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		expr   string
-		groups [][]string
-		want   [][]string
-	}{
-		{name: "the groups as written", groups: [][]string{{"a"}, {"b", "c"}}, want: [][]string{{"a"}, {"b", "c"}}},
-		{name: "an expression", expr: "a OR (b AND c)", want: [][]string{{"a"}, {"b", "c"}}},
-		{name: "nothing required", want: [][]string{}},
-		{name: "an expression that doesn't parse fails closed", expr: "a AND", want: [][]string{{"a AND"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, requiredGroups(tt.expr, tt.groups))
 		})
 	}
 }

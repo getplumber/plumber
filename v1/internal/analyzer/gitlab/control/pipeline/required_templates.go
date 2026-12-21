@@ -9,6 +9,6 @@ import (
 
 func RequiredTemplates(cfg configgitlab.RequiredTemplates) check.Check {
 	return check.New("required_templates", "gitlab.pipeline.required_templates", cfg, func(doc *document.Document) (any, error) {
-		return requiredOf(doc, false, cfg.Required, cfg.RequiredGroups), nil
+		return requiredOf(doc, false, cfg.Required), nil
 	}).Reads(need.Pipeline)
 }

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -9,11 +10,10 @@ import (
 )
 
 type Included struct {
-	Kind         string `json:"kind"`
-	Location     string `json:"location"`
-	Path         string `json:"path"`
-	AltPath      string `json:"alt_path,omitempty"`
-	TemplatePath string `json:"template_path,omitempty"`
+	Kind     string
+	Location string
+	Path     string
+	Names    []string
 }
 
 func Kind(includeType string) string {
@@ -24,14 +24,19 @@ func Kind(includeType string) string {
 }
 
 func NewIncluded(kind, location, ref string) Included {
-	inc := Included{Kind: kind, Location: location, Path: cleanPath(location)}
-	if alt := strings.TrimSuffix(strings.TrimSuffix(inc.Path, ".yml"), ".yaml"); alt != inc.Path {
-		inc.AltPath = alt
+	path := cleanPath(location)
+	names := []string{path}
+	add := func(n string) {
+		if !slices.Contains(names, n) {
+			names = append(names, n)
+		}
 	}
+	add(strings.TrimSuffix(strings.TrimSuffix(path, ".yml"), ".yaml"))
+	add(location)
 	if name, _, ok := strings.Cut(ref, "@"); kind == "project" && ok && strings.Count(ref, "@") == 1 {
-		inc.TemplatePath = name
+		add(name)
 	}
-	return inc
+	return Included{Kind: kind, Location: location, Path: path, Names: names}
 }
 
 func cleanPath(location string) string {

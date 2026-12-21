@@ -39,31 +39,31 @@ func TestNewIncluded(t *testing.T) {
 	}{
 		{
 			name: "a component, without its host and version", kind: "component", location: "gitlab.com/components/sast/sast@1.2",
-			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast"}},
+			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}}},
 		},
 		{
 			name: "a component on the server's host", kind: "component", location: "$CI_SERVER_FQDN/g/c/scan@~latest",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan"}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}}},
 		},
 		{
 			name: "a component on the server's host name", kind: "component", location: "$CI_SERVER_HOST/g/c/scan@1",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan"}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}}},
 		},
 		{
 			name: "a template, also without its extension", kind: "template", location: "Jobs/SAST.gitlab-ci.yml",
-			want: want{included: Included{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", AltPath: "Jobs/SAST.gitlab-ci"}},
+			want: want{included: Included{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", Names: []string{"Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"}}},
 		},
 		{
 			name: "a project file on a template ref", kind: "project", location: "/go.yaml", ref: "templates/go/go@0.1.0",
-			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", AltPath: "/go", TemplatePath: "templates/go/go"}},
+			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", Names: []string{"/go.yaml", "/go", "templates/go/go"}}},
 		},
 		{
 			name: "a project file on a ref with no template", kind: "project", location: "/a.json", ref: "main",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json"}},
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}}},
 		},
 		{
 			name: "a ref with two @ isn't a template ref", kind: "project", location: "/a.json", ref: "a@b@c",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json"}},
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}}},
 		},
 	}
 	for _, tt := range tests {

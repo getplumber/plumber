@@ -8,12 +8,29 @@ package lib.required
 # METADATA
 # title: Missing names
 # description: |
-#   The names each group still misses, as text for a message, when no group
-#   is met: one group's names joined with and, the groups with or. Undefined
-#   when a group is met or there is no group.
-missing(groups, present) := concat(", or ", [_missing(group, present) | some group in groups]) if {
+#   The names each group still misses among the names of the includes, as
+#   text for a message, when no group is met: one group's names joined with
+#   and, the groups with or. Undefined when a group is met or there is no
+#   group.
+missing(groups, includes) := concat(", or ", [_missing(group, present) | some group in groups]) if {
 	groups != []
+	present := {n | some inc in includes; some n in inc.names}
 	not _met(groups, present)
+}
+
+# METADATA
+# title: Redefined jobs
+# description: |
+#   Each job the project redefines in an include that a group names: the
+#   name, the job, and its redefined keys as text for a message.
+redefined(groups, includes, jobs) := {{"name": name, "job": job, "keys": keys} |
+	some name in listed(groups)
+	some inc in includes
+	name in inc.names
+	some job in jobs
+	job.include == inc.location
+	job.overrides != []
+	keys := concat(", ", [$"`{k}`" | some k in job.overrides])
 }
 
 # METADATA

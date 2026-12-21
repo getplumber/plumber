@@ -18,21 +18,15 @@ deny contains {
 	"line": 0,
 	"message": $"The pipeline includes none of the required templates: it misses {missing}.",
 } if {
-	missing := required.missing(input.config.required_groups, {n | some inc in input.includes; some n in inc.names})
+	missing := required.missing(input.config.required_groups, input.includes)
 }
 
 deny contains {
 	"code": "ISSUE-406",
-	"file": job.file,
-	"line": job.line,
-	"job": job.name,
-	"message": $"Job `{job.name}` redefines {keys} of the required template `{name}`.",
+	"file": r.job.file,
+	"line": r.job.line,
+	"job": r.job.name,
+	"message": $"Job `{r.job.name}` redefines {r.keys} of the required template `{r.name}`.",
 } if {
-	some name in required.listed(input.config.required_groups)
-	some inc in input.includes
-	name in inc.names
-	some job in input.jobs
-	job.include == inc.location
-	job.overrides != []
-	keys := concat(", ", [$"`{k}`" | some k in job.overrides])
+	some r in required.redefined(input.config.required_groups, input.includes, input.jobs)
 }

@@ -47,3 +47,28 @@ func TestRequiredGroups(t *testing.T) {
 		})
 	}
 }
+
+func TestRequiredResolved(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		required Required
+		want     [][]string
+	}{
+		{name: "the groups as written", required: Required{RequiredGroups: [][]string{{"a"}, {"b", "c"}}}, want: [][]string{{"a"}, {"b", "c"}}},
+		{name: "an expression", required: Required{Required: "a OR (b AND c)"}, want: [][]string{{"a"}, {"b", "c"}}},
+		{name: "nothing required", want: [][]string{}},
+		{name: "an expression that doesn't parse fails closed", required: Required{Required: "a AND"}, want: [][]string{{"a AND"}}},
+		{
+			name:     "both set fails closed",
+			required: Required{Required: "a", RequiredGroups: [][]string{{"b"}}},
+			want:     [][]string{{"a"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.required.Resolved())
+		})
+	}
+}

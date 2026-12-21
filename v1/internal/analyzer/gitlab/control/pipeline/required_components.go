@@ -9,6 +9,6 @@ import (
 
 func RequiredComponents(cfg configgitlab.RequiredComponents) check.Check {
 	return check.New("required_components", "gitlab.pipeline.required_components", cfg, func(doc *document.Document) (any, error) {
-		return requiredOf(doc, true, cfg.Required, cfg.RequiredGroups), nil
+		return requiredOf(doc, true, cfg.Required), nil
 	}).Reads(need.Pipeline)
 }
