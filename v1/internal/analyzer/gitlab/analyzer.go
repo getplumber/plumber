@@ -56,29 +56,35 @@ func (a Analyzer) file() string {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+	var doc *Document
+	var err error
 	if in.Offline() {
-		doc, err := a.local(in)
-		if err != nil {
-			return nil, err
-		}
-		doc.Environment = in.Environment
-		return analyzer.Evaluate(ctx, in, doc, controls)
+		doc, err = a.local(in)
+	} else {
+		doc, controls, err = a.remote(ctx, in, controls)
 	}
-	r, err := newReader(ctx, in)
 	if err != nil {
 		return nil, err
+	}
+	if doc == nil {
+		return []finding.Finding{}, nil
+	}
+	doc.Environment = in.Environment
+	return analyzer.Evaluate(ctx, in, doc, controls)
+}
+
+func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*Document, []check.Control, error) {
+	r, err := newReader(ctx, in)
+	if err != nil {
+		return nil, nil, err
 	}
 	var f fetched
 	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
 	if len(controls) == 0 {
-		return []finding.Finding{}, nil
+		return nil, nil, nil
 	}
 	doc, err := f.document(in, a.Name())
-	if err != nil {
-		return nil, err
-	}
-	doc.Environment = in.Environment
-	return analyzer.Evaluate(ctx, in, doc, controls)
+	return doc, controls, err
 }
 
 func (a Analyzer) local(in analyzer.Input) (*Document, error) {

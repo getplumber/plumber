@@ -16,6 +16,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 type forge string
@@ -136,7 +137,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "github.container.forbidden_tags", enabled{}, func(doc *Document) (any, error) {
+			read := check.New("forbidden_tags", "github.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})
@@ -147,7 +148,3 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		})
 	}
 }
-
-type enabled struct{}
-
-func (enabled) IsEnabled() bool { return true }
