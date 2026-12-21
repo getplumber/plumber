@@ -17,16 +17,18 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return nil }
 
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
@@ -39,7 +41,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(configgitlab.Default())
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
-	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
+	assert.Equal(t, describe(controls(configgitlab.Default())), describe(a.Controls()))
 }
 
 func TestAnalyzerFlags(t *testing.T) {
@@ -229,7 +231,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			findings, err := analyzer.Evaluate(t.Context(), in, a.Name(), doc, controls(configgitlab.Default()))
+			findings, err := analyzer.Evaluate(t.Context(), in, doc, controls(configgitlab.Default()))
 			require.NoError(t, err)
 			var found []string
 			for _, f := range findings {
@@ -266,7 +268,7 @@ func TestAnalyzerRun(t *testing.T) {
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	containerOn := controls(configgitlab.Default())
-	pipelineOnly := []policy.Control{containerOn[0].Reads(pipeline)}
+	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(pipeline)}}}
 	type want struct {
 		error    string
 		findings []string
@@ -278,7 +280,7 @@ func TestAnalyzerRun(t *testing.T) {
 		routes   map[string]route
 		files    fs.FS
 		provider provider.Provider
-		controls []policy.Control
+		controls []check.Control
 		want     want
 	}{
 		{

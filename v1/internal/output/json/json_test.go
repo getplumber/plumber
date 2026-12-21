@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func TestWrite(t *testing.T) {
@@ -52,7 +53,7 @@ func TestWrite(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var b bytes.Buffer
-			tt.want.error(t, Write(&b, tt.findings))
+			tt.want.error(t, Write(&b, report.Report{Findings: tt.findings}))
 			assert.Equal(t, tt.want.output, b.String())
 		})
 	}
@@ -86,7 +87,7 @@ func TestWriteFile(t *testing.T) {
 			if path == "file" {
 				path = filepath.Join(t.TempDir(), "report.json")
 			}
-			err := WriteFile(path, nil)
+			err := WriteFile(path, report.Report{})
 			tt.want.error(t, err)
 			if err != nil {
 				return

@@ -34,45 +34,38 @@ func errorHasPrefix(prefix string) assert.ErrorAssertionFunc {
 	}
 }
 
-type fields map[string]any
-
-func (fields) IsEnabled() bool { return true }
-
 func TestEval(t *testing.T) {
 	t.Parallel()
-	const control = "container"
-	controls := []Control{{Name: control, Checks: []Check{
-		{Name: "forbidden_tags", Config: fields{"tags": []string{"latest"}, "must_be_pinned_by_digest": true}},
-	}}}
+	node := map[string]any{
+		"ref": "node:latest", "job": "build", "file": ".github/workflows/ci.yml", "line": 9,
+		"tag": "latest", "digest": "", "repository": "docker.io/library/node", "resolved": true,
+	}
+	settings := func(images ...any) map[string]any {
+		return map[string]any{"images": images, "config": map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true, "exempt_images": []string{}}}
+	}
 	type want struct {
 		findings []finding.Finding
 		error    assert.ErrorAssertionFunc
 	}
 	tests := []struct {
 		name  string
-		input Input
+		pkg   string
+		input any
 		want  want
 	}{
 		{
-			name: "github forbidden tag",
-			input: Input{
-				Analyzer: "github", Document: map[string]any{
-					"workflows": []any{map[string]any{
-						"path": ".github/workflows/ci.yml",
-						"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
-					}},
-				},
-				Controls: controls,
-			},
+			name:  "findings with the severity of their code",
+			pkg:   "github.container.forbidden_tags",
+			input: settings(node),
 			want: want{
 				findings: []finding.Finding{
 					{
-						Code: "ISSUE-102", Control: control, Severity: "medium",
+						Code: "ISSUE-102", Severity: "medium",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
 					},
 					{
-						Code: "ISSUE-103", Control: control, Severity: "high",
+						Code: "ISSUE-103", Severity: "high",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses image `node:latest` without a digest.",
 					},
@@ -81,72 +74,28 @@ func TestEval(t *testing.T) {
 			},
 		},
 		{
-			name: "gitlab",
-			input: Input{
-				Analyzer: "gitlab", Document: map[string]any{
-					"ci": map[string]any{
-						"path": ".gitlab-ci.yml",
-						"jobs": []any{map[string]any{
-							"name": "build", "line": 2, "inherit_default_image": true,
-							"image": map[string]any{"ref": "node:22", "line": 3},
-						}},
-					},
-				},
-				Controls: controls,
-			},
-			want: want{
-				findings: []finding.Finding{{
-					Code: "ISSUE-103", Control: control, Severity: "high",
-					File: ".gitlab-ci.yml", Line: 3, Job: "build", Image: "node:22", Tag: "22",
-					Message: "Job `build` uses image `node:22` without a digest.",
-				}},
-				error: assert.NoError,
-			},
+			name:  "no finding",
+			pkg:   "github.container.forbidden_tags",
+			input: settings(),
+			want:  want{findings: []finding.Finding{}, error: assert.NoError},
 		},
 		{
-			name: "empty document",
-			input: Input{
-				Analyzer: "github", Document: map[string]any{"workflows": []any{}},
-				Controls: controls,
-			},
-			want: want{findings: []finding.Finding{}, error: assert.NoError},
+			name:  "no such policy",
+			pkg:   "github.container.missing",
+			input: settings(),
+			want:  want{error: errorContains("data.github.container.missing.deny returned no deny set")},
 		},
 		{
-			name: "github document, gitlab analyzer",
-			input: Input{
-				Analyzer: "gitlab", Document: map[string]any{"workflows": []any{map[string]any{
-					"path": ".github/workflows/ci.yml",
-					"jobs": []any{map[string]any{"id": "build", "line": 7, "container": map[string]any{"ref": "node:latest", "line": 9}}},
-				}}},
-				Controls: controls,
-			},
-			want: want{findings: []finding.Finding{}, error: assert.NoError},
-		},
-		{
-			name:  "no document",
-			input: Input{Controls: controls},
-			want:  want{error: errorContains("no document to evaluate")},
-		},
-		{
-			name:  "nil controls",
-			input: Input{Analyzer: "github", Document: map[string]any{}},
-			want:  want{error: errorContains("no control to run")},
-		},
-		{
-			name:  "empty controls",
-			input: Input{Analyzer: "github", Document: map[string]any{}, Controls: []Control{}},
-			want:  want{error: errorContains("no control to run")},
-		},
-		{
-			name:  "document not encodable",
-			input: Input{Analyzer: "github", Document: func() {}, Controls: controls},
-			want:  want{error: errorContains("evaluate data.plumber.deny")},
+			name:  "input not encodable",
+			pkg:   "github.container.forbidden_tags",
+			input: func() {},
+			want:  want{error: errorContains("evaluate data.github.container.forbidden_tags.deny")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Eval(t.Context(), tt.input)
+			got, err := Eval(t.Context(), tt.pkg, tt.input)
 			tt.want.error(t, err)
 			if err != nil {
 				return
@@ -168,11 +117,10 @@ func TestCompile(t *testing.T) {
 		want want
 	}{
 		{
-			name: "policies without tests or testdata",
+			name: "policies without their tests",
 			fsys: fstest.MapFS{
-				"policies/a/b.rego":          {Data: []byte("package a.b\n\ndeny := set()\n")},
-				"policies/a/b_test.rego":     {Data: []byte("not rego")},
-				"policies/a/testdata/x.rego": {Data: []byte("not rego")},
+				"policies/a/b.rego":      {Data: []byte("package a.b\n\ndeny := set()\n")},
+				"policies/a/b_test.rego": {Data: []byte("not rego")},
 			},
 			want: want{modules: []string{"policies/a/b.rego"}, error: assert.NoError},
 		},
@@ -244,7 +192,7 @@ func TestFindings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := findings(tt.rs)
+			got, err := findings("data.p.deny", tt.rs)
 			tt.want.error(t, err)
 			if err != nil {
 				return
@@ -286,24 +234,30 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 	t.Parallel()
 	c, err := compiler()
 	require.NoError(t, err)
-	codes := map[string][]string{}
-	for _, topic := range config.NewCatalog("").Controls {
-		for _, issue := range topic.Issues {
-			for _, analyzer := range issue.Analyzers {
-				dir := strings.ReplaceAll(analyzer, "-", "/")
-				name := path.Join("policies", dir, topic.Name, issue.Setting, "policy.rego")
-				codes[name] = append(codes[name], issue.Code)
-			}
-		}
-	}
 	var policies int
 	for name, module := range c.Modules {
 		if path.Base(name) != "policy.rego" {
 			continue
 		}
 		policies++
-		assert.Contains(t, codes, name, "a policy whose setting has no issue in the catalog")
-		assert.ElementsMatch(t, codes[name], raisedCodes(c, module), "the codes of the catalog and of %s", name)
+		parts := strings.Split(path.Dir(name), "/")
+		require.Len(t, parts, 4, "%s isn't policies/<analyzer>/<control>/<check>/policy.rego", name)
+		assert.ElementsMatch(t, catalogCodes(parts[1], parts[2], parts[3]), raisedCodes(c, module), "the codes of the catalog and of %s", name)
 	}
 	assert.Positive(t, policies)
+}
+
+func catalogCodes(analyzer, control, check string) []string {
+	var codes []string
+	for _, topic := range config.NewCatalog("").Controls {
+		if topic.Name != control {
+			continue
+		}
+		for _, issue := range topic.Issues {
+			if issue.Setting == check && slices.Contains(issue.Analyzers, analyzer) && !slices.Contains(codes, issue.Code) {
+				codes = append(codes, issue.Code)
+			}
+		}
+	}
+	return codes
 }

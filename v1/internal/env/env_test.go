@@ -72,10 +72,10 @@ func TestLoad(t *testing.T) {
 	}
 	tests := []struct {
 		name        string
-		opts        LoaderOptions
+		file        string
 		env         map[string]string
 		args        []string
-		first       *LoaderOptions
+		first       string
 		cwd         string
 		defaultFile string
 		want        want
@@ -86,10 +86,10 @@ func TestLoad(t *testing.T) {
 			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
 			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
-		{name: "named file", opts: LoaderOptions{Config: off}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off}},
-		{name: "file without extension", opts: LoaderOptions{Config: noExt}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: noExt}},
-		{name: "keys in another case", opts: LoaderOptions{Config: upper}, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: upper}},
-		{name: "v0 empty controls", opts: LoaderOptions{Config: emptyControls}, want: want{error: "read controls.yaml: this is a v0 configuration"}},
+		{name: "named file", file: off, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off}},
+		{name: "file without extension", file: noExt, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: noExt}},
+		{name: "keys in another case", file: upper, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: upper}},
+		{name: "v0 empty controls", file: emptyControls, want: want{error: "read controls.yaml: this is a v0 configuration"}},
 		{name: "no path, no default file", want: want{change: func(*config.Config) {}}},
 		{
 			name:        "no path, default file",
@@ -105,36 +105,36 @@ func TestLoad(t *testing.T) {
 		{name: "no path, other extensions ignored", cwd: "other", want: want{change: func(*config.Config) {}}},
 		{
 			name: "PLUMBER_VERSION leaves the file alone",
-			opts: LoaderOptions{Config: off},
+			file: off,
 			env:  map[string]string{"PLUMBER_VERSION": "2.0", "PLUMBER_GITHUB": "x"},
 			want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off},
 		},
-		{name: "a second load forgets the first file", first: &LoaderOptions{Config: off}, want: want{change: func(*config.Config) {}}},
+		{name: "a second load forgets the first file", first: off, want: want{change: func(*config.Config) {}}},
 		{name: "no path, invalid default file", defaultFile: "version: \"2.0\"\n", want: want{error: "/.plumber.yaml: this is a v0 configuration"}},
-		{name: "missing named file", opts: LoaderOptions{Config: "missing.yaml"}, want: want{is: fs.ErrNotExist, error: "read the configuration: open missing.yaml"}},
-		{name: "empty file", opts: LoaderOptions{Config: empty}, want: want{error: `read empty.yaml: version is missing (want "3.0")`}},
-		{name: "broken YAML", opts: LoaderOptions{Config: broken}, want: want{error: "read broken.yaml: parse the configuration: yaml: line "}},
-		{name: "not a mapping", opts: LoaderOptions{Config: list}, want: want{error: "read list.yaml: parse the configuration: "}},
-		{name: "directory", opts: LoaderOptions{Config: "sub"}, want: want{error: "read the configuration: "}},
-		{name: "unknown key", opts: LoaderOptions{Config: unknown}, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
-		{name: "value of the wrong type", opts: LoaderOptions{Config: wrongType}, want: want{error: "read type.yaml: decode the configuration: "}},
+		{name: "missing named file", file: "missing.yaml", want: want{is: fs.ErrNotExist, error: "read the configuration: open missing.yaml"}},
+		{name: "empty file", file: empty, want: want{error: `read empty.yaml: version is missing (want "3.0")`}},
+		{name: "broken YAML", file: broken, want: want{error: "read broken.yaml: parse the configuration: yaml: line "}},
+		{name: "not a mapping", file: list, want: want{error: "read list.yaml: parse the configuration: "}},
+		{name: "directory", file: "sub", want: want{error: "read the configuration: "}},
+		{name: "unknown key", file: unknown, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
+		{name: "value of the wrong type", file: wrongType, want: want{error: "read type.yaml: decode the configuration: "}},
 		{name: "nothing set", want: want{change: func(*config.Config) {}}},
-		{name: "file only", opts: LoaderOptions{Config: static}, want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }, file: static}},
+		{name: "file only", file: static, want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }, file: static}},
 		{
 			name: "variable ignored",
-			opts: LoaderOptions{Config: letter},
+			file: letter,
 			env:  map[string]string{"PLUMBER_ANALYZE_MIN_SCORE": "C"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(71)) }, file: letter},
 		},
 		{
 			name: "flag over the file",
-			opts: LoaderOptions{Config: static},
+			file: static,
 			args: []string{"--min-score", "40"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(40)) }, file: static},
 		},
 		{
 			name: "empty flag",
-			opts: LoaderOptions{Config: letter},
+			file: letter,
 			args: []string{"--min-score", ""},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(71)) }, file: letter},
 		},
@@ -145,15 +145,15 @@ func TestLoad(t *testing.T) {
 		},
 		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
 		{name: "grade flag", args: []string{"--min-score", "B"}, want: want{error: `--min-score: "B" is a grade: give points, B starts at 71`}},
-		{name: "bad file value", opts: LoaderOptions{Config: badScore}, want: want{error: `read bad.yaml: decode the configuration: `}},
+		{name: "bad file value", file: badScore, want: want{error: `read bad.yaml: decode the configuration: `}},
 		{
 			name: "flag over a bad file value",
-			opts: LoaderOptions{Config: badScore},
+			file: badScore,
 			args: []string{"--min-score", "80"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(80)) }, file: badScore},
 		},
-		{name: "bad flag and bad file value", opts: LoaderOptions{Config: badScore}, args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
-		{name: "flag and a bad file key", opts: LoaderOptions{Config: wrongType}, args: []string{"--min-score", "80"}, want: want{error: "read type.yaml: decode the configuration: "}},
+		{name: "bad flag and bad file value", file: badScore, args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
+		{name: "flag and a bad file key", file: wrongType, args: []string{"--min-score", "80"}, want: want{error: "read type.yaml: decode the configuration: "}},
 		{
 			name: "unlisted variable",
 			env:  map[string]string{"PLUMBER_GITHUB_CONTAINER_ENABLED": "false", "PLUMBER_GITHUB.CONTAINER.ENABLED": "false"},
@@ -172,11 +172,11 @@ func TestLoad(t *testing.T) {
 			}
 			e, flags := newBound(t)
 			require.NoError(t, flags.Parse(tt.args))
-			if tt.first != nil {
-				_, _, err := e.Load(*tt.first)
+			if tt.first != "" {
+				_, _, err := e.Load(tt.first)
 				require.NoError(t, err)
 			}
-			got, path, err := e.Load(tt.opts)
+			got, path, err := e.Load(tt.file)
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
 				if tt.want.is != nil {
@@ -241,7 +241,7 @@ func TestInFile(t *testing.T) {
 	path := filepath.Join(dir, "p.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("version: \"3.0\"\nGitLab:\n  container:\n    enabled: false\n"), 0o600))
 	e := New()
-	_, _, err := e.Load(LoaderOptions{Config: path})
+	_, _, err := e.Load(path)
 	require.NoError(t, err)
 	assert.True(t, e.InFile("gitlab"))
 	assert.False(t, e.InFile("github"))

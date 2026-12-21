@@ -1,9 +1,18 @@
 package registry
 
 import (
+	"io/fs"
+	"maps"
+	"os"
+	"path"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -61,4 +70,46 @@ func TestFlags(t *testing.T) {
 		Usage:       "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)",
 		OfflineOnly: "a remote run reads the CI file the GitLab project names",
 	}}, got)
+}
+
+func turnOn(v reflect.Value) {
+	if v.Kind() == reflect.Pointer && !v.IsNil() {
+		turnOn(v.Elem())
+		return
+	}
+	if v.Kind() != reflect.Struct {
+		return
+	}
+	if f := v.FieldByName("Enabled"); f.IsValid() && f.Kind() == reflect.Bool {
+		f.SetBool(true)
+	}
+	for _, field := range v.Fields() {
+		if field.CanSet() {
+			turnOn(field)
+		}
+	}
+}
+
+func TestBuildMatchesPolicies(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	turnOn(reflect.ValueOf(cfg))
+	used := map[string]bool{}
+	for _, a := range Build(cfg) {
+		for _, c := range a.Controls() {
+			for _, ck := range c.Checks {
+				used[ck.Policy] = true
+			}
+		}
+	}
+	root := filepath.Join("..", "..", "policy", "policies")
+	var policies []string
+	require.NoError(t, fs.WalkDir(os.DirFS(root), ".", func(p string, _ fs.DirEntry, err error) error {
+		if err == nil && path.Base(p) == "policy.rego" {
+			policies = append(policies, strings.ReplaceAll(path.Dir(p), "/", "."))
+		}
+		return err
+	}))
+	require.NotEmpty(t, policies)
+	assert.ElementsMatch(t, policies, slices.Collect(maps.Keys(used)), "each check has a policy, and each policy a check")
 }

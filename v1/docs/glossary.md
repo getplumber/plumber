@@ -35,15 +35,21 @@ for every analyzer that has it, or after its block of `.plumber.yaml`, such as `
 _Avoid_: rule, policy (for this meaning), CTRL id, controller
 
 **Check**:
-One verification inside a control, such as `container.forbidden_tags`, with its own `enabled` and settings.
+One verification inside a control, such as `container.forbidden_tags`, with its own `enabled` and settings. It names
+the needs it reads and builds its policy's input from them.
 _Avoid_: sub-control, rule
+
+**Check input**:
+What a check gives its policy: the data it reads, shaped in Go, and its settings under `config`. One
+per check and run.
+_Avoid_: document (for this meaning), context
 
 **ISSUE code**:
 The stable identifier of one kind of finding, such as `ISSUE-102`. It never changes meaning.
 _Avoid_: error code, rule id
 
 **Policy**:
-The Rego code of a check.
+The Rego code of a check, and the source of truth for it: it decides which inputs raise which ISSUE code.
 _Avoid_: rule (for the code)
 
 **mise**:
@@ -57,6 +63,11 @@ The kind of forge a repository lives on: GitHub or GitLab. An analyzer goes thro
 repository's API. An offline run has none.
 _Avoid_: platform (for this meaning), forge, analyzer
 
+**Workspace**:
+The files a run reads: the working directory of an offline run, or a sparse clone of the repository at the commit of
+a remote run.
+_Avoid_: local provider, offline provider, checkout
+
 **Analyzer**:
 The checks of one block of `.plumber.yaml`, under the same name: `github`, `gitlab`, `mise`. A run executes a list of
 analyzers and merges their findings into one report and one Plumber Score. The `github` and `gitlab` analyzers run
@@ -64,12 +75,12 @@ only on their provider; `mise` runs on both. An analyzer that needs a request se
 _Avoid_: provider (for this meaning), scanner, github-actions, gitlab-ci, gitlab-settings
 
 **Need**:
-A piece of data a control reads, such as the resolved pipeline or the project's variables. Each analyzer has its own
-set. A run fetches each need of its controls once, whatever the number of controls that read it.
+A piece of data a check reads, such as the resolved pipeline or the project's variables. Each analyzer has its own
+set. A run fetches each need of its checks once, whatever the number of checks that read it.
 _Avoid_: dependency, requirement, collector
 
 **Document**:
-What one analyzer builds from the needs of a run, and its policies read. One per analyzer and run.
+What one analyzer builds from the needs of a run, and its checks read. One per analyzer and run.
 _Avoid_: judgment object, context, input (for this meaning)
 
 **GitHub**:

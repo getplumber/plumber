@@ -15,10 +15,6 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
-type LoaderOptions struct {
-	Config string
-}
-
 type Env struct {
 	v     *viper.Viper
 	flags map[string]*pflag.Flag
@@ -34,8 +30,8 @@ func (e *Env) BindFlag(key string, f *pflag.Flag) {
 	e.flags[key] = f
 }
 
-func (e *Env) Load(opts LoaderOptions) (*config.Config, string, error) {
-	path, err := e.Find(opts.Config)
+func (e *Env) Load(file string) (*config.Config, string, error) {
+	path, err := e.Find(file)
 	if err != nil {
 		return nil, "", err
 	}

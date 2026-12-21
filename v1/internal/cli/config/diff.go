@@ -26,9 +26,9 @@ const (
 var marshalerType = reflect.TypeFor[json.Marshaler]()
 
 type diffCommand struct {
-	cmd  *cobra.Command
-	opts env.LoaderOptions
-	env  *env.Env
+	cmd    *cobra.Command
+	config string
+	env    *env.Env
 }
 
 type change struct {
@@ -57,7 +57,7 @@ Examples:
 		RunE: c.run,
 	}
 
-	flag.AddConfig(diffCmd.Flags(), &c.opts.Config)
+	flag.AddConfig(diffCmd.Flags(), &c.config)
 
 	c.cmd = diffCmd
 
@@ -65,7 +65,7 @@ Examples:
 }
 
 func (c *diffCommand) run(cmd *cobra.Command, _ []string) error {
-	cfg, path, err := load(c.env, c.opts)
+	cfg, path, err := load(c.env, c.config)
 	if err != nil {
 		return err
 	}
