@@ -125,7 +125,7 @@ func safeRelative(p string) bool {
 		!strings.Contains(p, "..") && !strings.ContainsAny(p, "$\"'`")
 }
 
-func segmentWrapperPath(fields []string) (string, bool) {
+func wrapperPath(fields []string) (string, bool) {
 	for len(fields) > 0 && isAssignment(fields[0]) {
 		fields = fields[1:]
 	}
@@ -133,13 +133,12 @@ func segmentWrapperPath(fields []string) (string, bool) {
 		return "", false
 	}
 	candidate := fields[0]
-	switch candidate {
-	case "sh", "bash", "source", ".":
-		launched, ok := launchedScript(fields[1:])
-		if !ok {
+	if shell(candidate) || candidate == "source" || candidate == "." {
+		operand, inline, ok := shellArgs(fields[1:])
+		if !ok || inline {
 			return "", false
 		}
-		candidate = launched
+		candidate = operand
 	}
 	if !strings.HasSuffix(candidate, ".sh") && !strings.HasSuffix(candidate, ".bash") {
 		return "", false
@@ -150,7 +149,15 @@ func segmentWrapperPath(fields []string) (string, bool) {
 	return strings.TrimPrefix(candidate, "./"), true
 }
 
-func launchedScript(args []string) (string, bool) {
+func shell(word string) bool {
+	switch path.Base(word) {
+	case "sh", "bash":
+		return true
+	}
+	return false
+}
+
+func shellArgs(args []string) (operand string, inline, ok bool) {
 	i := 0
 	for i < len(args) {
 		f := args[i]
@@ -158,25 +165,23 @@ func launchedScript(args []string) (string, bool) {
 			i++
 			break
 		}
-		if f == "-o" || f == "+o" {
+		if f == "+o" {
 			i += 2
 			continue
 		}
 		if !strings.HasPrefix(f, "-") {
 			break
 		}
-		if strings.ContainsRune(f[1:], 'c') {
-			return "", false
-		}
+		inline = inline || !strings.HasPrefix(f, "--") && strings.ContainsRune(f[1:], 'c')
 		i++
 		if strings.HasSuffix(f, "o") {
 			i++
 		}
 	}
 	if i >= len(args) {
-		return "", false
+		return "", inline, false
 	}
-	return args[i], true
+	return args[i], inline, true
 }
 
 func isAssignment(word string) bool {
