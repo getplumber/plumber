@@ -60,12 +60,16 @@ func TestFunctionSourcesOf(t *testing.T) {
 				remote("$CI_REGISTRY/acme/greet:1"),
 				remote("registry.gitlab.com/acme/../other/greet:1"),
 				remote("registry.gitlab.com/acme/%2E%2E/other/greet:1"),
+				remote("gitlab.com/acme/..%2Fother/greet@v1"),
+				remote(`gitlab.com/acme/..\\other/greet@v1`),
 			},
 			want: `{
 				"functions": [
 					{"ref": "$CI_REGISTRY/acme/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "$ci_registry/acme/greet:1", "variable": true, "dot_segment": false},
 					{"ref": "registry.gitlab.com/acme/../other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.gitlab.com/acme/../other/greet:1", "variable": false, "dot_segment": true},
-					{"ref": "registry.gitlab.com/acme/%2E%2E/other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.gitlab.com/acme/%2e%2e/other/greet:1", "variable": false, "dot_segment": true}
+					{"ref": "registry.gitlab.com/acme/%2E%2E/other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.gitlab.com/acme/%2e%2e/other/greet:1", "variable": false, "dot_segment": true},
+					{"ref": "gitlab.com/acme/..%2Fother/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "gitlab.com/acme/..%2fother/greet@v1", "variable": false, "dot_segment": true},
+					{"ref": "gitlab.com/acme/..\\\\other/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "gitlab.com/acme/..\\\\other/greet@v1", "variable": false, "dot_segment": true}
 				],
 				"project": {"group": "", "hosts": []},
 				"config": {"trusted_functions": [], "trust_same_group_functions": false}
