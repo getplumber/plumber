@@ -13,7 +13,7 @@ import (
 
 type migrateCommand struct {
 	cmd    *cobra.Command
-	opts   env.LoaderOptions
+	config string
 	env    *env.Env
 	output string
 	force  bool
@@ -36,7 +36,7 @@ Examples:
 		RunE: c.run,
 	}
 
-	flag.AddConfig(migrateCmd.Flags(), &c.opts.Config)
+	flag.AddConfig(migrateCmd.Flags(), &c.config)
 	migrateCmd.Flags().StringVarP(&c.output, "output", "o", "", "Path of the file to write (default: stdout)")
 	migrateCmd.Flags().BoolVarP(&c.force, "force", "f", false, "Overwrite the file if it exists")
 
@@ -46,7 +46,7 @@ Examples:
 }
 
 func (c *migrateCommand) run(cmd *cobra.Command, _ []string) error {
-	path, err := c.env.Find(c.opts.Config)
+	path, err := c.env.Find(c.config)
 	if err != nil {
 		return err
 	}

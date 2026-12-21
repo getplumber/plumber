@@ -16,6 +16,8 @@ type Variable struct {
 	Raw   bool   `json:"-"`
 	File  string `json:"file,omitempty"`
 	Line  int    `json:"line,omitempty"`
+
+	Unlocated bool `json:"-"`
 }
 
 var predefined = map[string]Variable{"CI_TEMPLATE_REGISTRY_HOST": {Value: "registry.gitlab.com"}}

@@ -22,6 +22,7 @@ sequenceDiagram
     participant A as cli/analyze
     participant C as pkg/config
     participant PF as preflight
+    participant W as workspace
     participant P as provider/github or gitlab
     participant Z as analyzers
     participant K as policy
@@ -35,15 +36,19 @@ sequenceDiagram
     C-->>A: config or validation error
     A->>PF: Check(target, options, config)
     PF-->>A: ok or what is missing
-    A->>P: Files(the paths of the analyzers)
-    P-->>A: the files at the resolved commit
+    A->>W: Files(the paths of the needs)
+    W->>P: Remote()
+    P-->>W: the resolved commit and the token
+    W-->>A: the files at that commit
     A->>Z: Run(files, provider, controls)
     Z->>P: Resolve(imports)
     opt an enabled check needs settings
         Z->>P: Settings(project)
     end
-    Z->>K: Evaluate(document, controls)
-    K-->>Z: findings
+    loop each check
+        Z->>K: Eval(its policy, its input)
+        K-->>Z: findings
+    end
     Z-->>A: the findings of every analyzer, merged
     A->>S: Score(findings, profile)
     S-->>A: score and attack paths

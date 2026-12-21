@@ -6,16 +6,6 @@
 package lib.required
 
 # METADATA
-# title: Names of includes
-# description: Every name an include answers to, its path, alternate path, location or template path.
-names(includes) := {n |
-	some inc in includes
-	some key in ["path", "alt_path", "location", "template_path"]
-	n := object.get(inc, key, "")
-	n != ""
-}
-
-# METADATA
 # title: Missing names
 # description: |
 #   The names each group still misses, as text for a message, when no group

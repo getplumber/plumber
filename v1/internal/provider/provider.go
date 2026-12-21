@@ -2,7 +2,9 @@ package provider
 
 import (
 	"context"
-	"io/fs"
+	"fmt"
+
+	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 const (
@@ -11,7 +13,8 @@ const (
 )
 
 type Provider interface {
+	fmt.Stringer
 	Name() string
-	Files(ctx context.Context, paths []string) (fs.FS, error)
+	Remote(ctx context.Context) (git.Remote, error)
 	Close() error
 }

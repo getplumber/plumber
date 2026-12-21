@@ -2,33 +2,48 @@ package gitlab.pipeline.required_components_test
 
 import data.gitlab.pipeline.required_components as policy
 
-# regal ignore:unresolved-reference
-inputs := policy.testdata
+includes := [
+	{"location": "$CI_SERVER_FQDN/c/go/go@2", "names": ["c/go/go", "$CI_SERVER_FQDN/c/go/go@2"]},
+	{"location": "x/sast", "names": ["x/sast"]},
+]
 
-test_met_and_overridden if {
-	deny := policy.deny with input as inputs
-		with input.config.required_groups as [["c/go/go", "c/sast/sast"]]
-	deny == {{
-		"code": "ISSUE-409",
-		"file": ".gitlab-ci.yml",
-		"line": 4,
-		"job": "go-build",
-		"message": "Job `go-build` redefines `script`, `stage` of the required component `c/go/go`.",
-	}}
+job(name, file, line, overrides) := {
+	"name": name, "file": file, "line": line,
+	"origin": "x", "include": includes[0].location, "overrides": overrides,
 }
 
-test_missing if {
-	deny := policy.deny with input as inputs
-		with input.config.required_groups as [["a", "c/sast/sast"], ["Jobs/SAST.gitlab-ci"]]
-	deny == {{
-		"code": "ISSUE-408",
-		"file": ".gitlab-ci.yml",
-		"line": 0,
-		"message": "The pipeline includes none of the required components: it misses `a`, or `Jobs/SAST.gitlab-ci`.",
-	}}
+jobs := [job("go-build", ".gitlab-ci.yml", 4, ["script", "stage"]), job("go-test", "https://h/go.yml", 9, [])]
+
+overridden := {
+	"code": "ISSUE-409",
+	"file": ".gitlab-ci.yml",
+	"line": 4,
+	"job": "go-build",
+	"message": "Job `go-build` redefines `script`, `stage` of the required component `c/go/go`.",
 }
 
-test_no_requirement if {
-	deny := policy.deny with input as inputs with input.config as {}
-	deny == set()
+cases := {
+	"a group met, with a job redefined": {"groups": [["c/go/go", "x/sast"]], "want": {overridden}},
+	"a group met, with no job redefined": {"groups": [["x/sast"]], "want": set()},
+	"no group met": {
+		"groups": [["a", "x/sast"], ["b"]],
+		"want": {{
+			"code": "ISSUE-408",
+			"file": ".gitlab-ci.yml",
+			"line": 0,
+			"message": "The pipeline includes none of the required components: it misses `a`, or `b`.",
+		}},
+	},
+	"no requirement": {"groups": [], "want": set()},
+}
+
+test_deny[name] if {
+	some name, tc in cases
+	found := policy.deny with input as {
+		"file": ".gitlab-ci.yml",
+		"includes": includes,
+		"jobs": jobs,
+		"config": {"required_groups": tc.groups},
+	}
+	found == tc.want
 }

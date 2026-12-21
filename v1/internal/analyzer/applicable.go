@@ -1,13 +1,6 @@
 package analyzer
 
-import (
-	"slices"
-	"strings"
-)
-
-func Applicable(all []Analyzer, in Input) []Analyzer {
-	return slices.DeleteFunc(slices.Clone(all), func(a Analyzer) bool { return !applies(a, in) })
-}
+import "strings"
 
 func applies(a Analyzer, in Input) bool {
 	if in.Offline() {
@@ -16,7 +9,7 @@ func applies(a Analyzer, in Input) bool {
 	return a.Provider() == "" || a.Provider() == in.Provider.Name()
 }
 
-func Describe(all []Analyzer) string {
+func describe(all []Analyzer) string {
 	var parts []string
 	for _, a := range all {
 		markers := a.Markers()

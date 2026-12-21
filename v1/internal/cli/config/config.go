@@ -26,8 +26,8 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 
 var errNoConfig = errors.New("no " + plumberconfig.DefaultFile + " in the working directory or its parents: name a file with -c")
 
-func load(e *env.Env, opts env.LoaderOptions) (*plumberconfig.Config, string, error) {
-	cfg, path, err := e.Load(opts)
+func load(e *env.Env, file string) (*plumberconfig.Config, string, error) {
+	cfg, path, err := e.Load(file)
 	if err != nil {
 		return nil, "", err
 	}

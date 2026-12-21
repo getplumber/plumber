@@ -14,11 +14,11 @@ import data.lib.required
 # description: The pipeline includes none of the groups of required templates (ISSUE-405).
 deny contains {
 	"code": "ISSUE-405",
-	"file": input.ci.path,
+	"file": input.file,
 	"line": 0,
 	"message": $"The pipeline includes none of the required templates: it misses {missing}.",
 } if {
-	missing := required.missing(object.get(input.config, "required_groups", []), required.names(_includes))
+	missing := required.missing(input.config.required_groups, {n | some inc in input.includes; some n in inc.names})
 }
 
 deny contains {
@@ -28,16 +28,11 @@ deny contains {
 	"job": job.name,
 	"message": $"Job `{job.name}` redefines {keys} of the required template `{name}`.",
 } if {
-	some name in required.listed(object.get(input.config, "required_groups", []))
-	some inc in _includes
-	name in required.names([inc])
-	some job in input.ci.jobs
+	some name in required.listed(input.config.required_groups)
+	some inc in input.includes
+	name in inc.names
+	some job in input.jobs
 	job.include == inc.location
-	object.get(job, "overrides", []) != []
+	job.overrides != []
 	keys := concat(", ", [$"`{k}`" | some k in job.overrides])
-}
-
-_includes contains inc if {
-	some inc in input.ci.includes
-	inc.kind != "component"
 }
