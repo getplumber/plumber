@@ -9,8 +9,12 @@ image(source, official) := {
 	"line": 3,
 	"resolved": true,
 	"source": source,
+	"tag": "1",
+	"digest": "",
 	"official": official,
 }
+
+untagged(source) := object.union(image(source, true), {"tag": ""})
 
 trusting := {
 	"trusted_urls": ["docker.io/library/*", "registry.example.com/team/*"],
@@ -44,6 +48,16 @@ cases := {
 		"config": untrusting,
 		"images": [object.union(image("", false), {"ref": "$CI_REGISTRY/app:1", "resolved": false})],
 		"want": set(),
+	},
+	"an untagged image is matched with latest": {
+		"config": {"trusted_urls": ["docker.io/alpine:latest"], "trust_docker_hub_official_images": false},
+		"images": [untagged("docker.io/alpine")],
+		"want": set(),
+	},
+	"an untagged image is reported with latest": {
+		"config": {"trusted_urls": [], "trust_docker_hub_official_images": false},
+		"images": [untagged("docker.io/alpine")],
+		"want": {"docker.io/alpine:latest"},
 	},
 	"no pattern": {
 		"config": {"trusted_urls": [], "trust_docker_hub_official_images": false},

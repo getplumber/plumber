@@ -14,6 +14,8 @@ type sourcedImage struct {
 	Image
 
 	Source   string `json:"source"`
+	Tag      string `json:"tag"`
+	Digest   string `json:"digest"`
 	Official bool   `json:"official"`
 }
 
@@ -28,7 +30,9 @@ func AuthorizedSourcesInput(images []Image, s AuthorizedSourcesSettings) any {
 	for _, img := range images {
 		sourced := sourcedImage{Image: img}
 		if img.Resolved {
+			ref := parseReference(img.Ref)
 			sourced.Source, sourced.Official = imageSource(img.Ref)
+			sourced.Tag, sourced.Digest = ref.Tag, ref.Digest
 		}
 		in.Images = append(in.Images, sourced)
 	}
