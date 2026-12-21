@@ -3,7 +3,7 @@
 # description: |
 #   Checks a requirement written as groups, the shape the required checks
 #   share: the outer list is an OR, each group an AND of names.
-package lib.required
+package gitlab.lib.required
 
 # METADATA
 # title: Missing names

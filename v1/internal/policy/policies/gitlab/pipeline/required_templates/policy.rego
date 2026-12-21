@@ -6,7 +6,7 @@
 #   the keys of a job a required template brings.
 package gitlab.pipeline.required_templates
 
-import data.lib.required
+import data.gitlab.lib.required
 
 # METADATA
 # title: Required template missing
