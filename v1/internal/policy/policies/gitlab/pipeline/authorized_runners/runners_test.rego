@@ -25,7 +25,7 @@ corp := settings([["corp", "linux"]], ["*-gpu"], false)
 
 hosted := settings([], [], true)
 
-unusable := {"source": "[z-a]", "prefix": "", "suffix": "", "literal": false, "variable": false}
+unusable := {"prefix": "", "suffix": "", "literal": false, "variable": false}
 
 verdicts := {
 	"authorized": {"config": corp, "tags": ["corp", "linux", "x"], "want": set()},
@@ -163,7 +163,7 @@ test_hosted_runners_are_those_of_gitlab_com[host] if {
 }
 
 escaped := {
-	"source": `corp\*`, "regex": `(?s)^corp\*$`,
+	"regex": `(?s)^corp\*$`,
 	"prefix": "corp", "suffix": "", "literal": false, "variable": false,
 }
 
@@ -186,7 +186,7 @@ possible := [
 
 test_possible[title] if {
 	some [text, forbidden, want] in possible
-	title := $"{text} {forbidden.source}"
+	title := $"{text} {forbidden}"
 	config := object.union(settings([], [], false), {"forbidden_labels": [forbidden]})
 	found := policy.deny with input as job_of("", config, [text])
 	{f.code | some f in found} == want

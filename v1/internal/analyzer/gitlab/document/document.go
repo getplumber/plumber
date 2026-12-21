@@ -6,7 +6,6 @@ type Document struct {
 	CI          *model.Config       `json:"ci"`
 	Project     *model.Project      `json:"project,omitempty"`
 	Scripts     map[string][]string `json:"-"`
-	Host        string              `json:"-"`
 	Environment map[string]string   `json:"-"`
 }
 

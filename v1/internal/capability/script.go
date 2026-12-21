@@ -5,13 +5,11 @@ import (
 	"strings"
 )
 
-func Lines(entries []string) []string {
+func Lines(text string) []string {
 	var out []string
-	for _, e := range entries {
-		for l := range strings.SplitSeq(e, "\n") {
-			if l = strings.TrimSpace(stripComment(l)); l != "" {
-				out = append(out, l)
-			}
+	for l := range strings.SplitSeq(text, "\n") {
+		if l = strings.TrimSpace(stripComment(l)); l != "" {
+			out = append(out, l)
 		}
 	}
 	return out
@@ -218,22 +216,4 @@ func isAssignment(word string) bool {
 
 func isNameRune(r rune) bool {
 	return r == '_' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9'
-}
-
-var dockerHubAliases = map[string]bool{"index.docker.io": true, "registry-1.docker.io": true, "registry.hub.docker.com": true}
-
-func ImageKey(ref string) string {
-	registry, name := "docker.io", ref
-	if i := strings.IndexByte(ref, '/'); i > 0 {
-		if host := ref[:i]; strings.ContainsAny(host, ".:") || host == "localhost" {
-			registry, name = host, ref[i+1:]
-		}
-	}
-	if dockerHubAliases[registry] {
-		registry = "docker.io"
-	}
-	if i := strings.IndexAny(name, ":@"); i >= 0 {
-		name = name[:i]
-	}
-	return registry + "/" + name
 }

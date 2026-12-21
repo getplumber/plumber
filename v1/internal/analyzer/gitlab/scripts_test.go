@@ -11,7 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/check"
 )
 
 func ciOf(t *testing.T, main string) *model.Config {
@@ -32,6 +35,30 @@ func messages(t *testing.T, logs *bytes.Buffer) []string {
 		out = append(out, entry.Message)
 	}
 	return out
+}
+
+func TestFillScripts(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		scripts map[string][]string
+	}
+	tests := []struct {
+		name  string
+		needs []check.Need
+		want  want
+	}{
+		{name: "a check needs them", needs: []check.Need{need.Pipeline, need.Scripts}, want: want{scripts: map[string][]string{"a.sh": {"vault kv get x"}}}},
+		{name: "no check needs them", needs: []check.Need{need.Pipeline}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc := &document.Document{CI: ciOf(t, "a:\n  script: ./a.sh\n")}
+			files := fstest.MapFS{"a.sh": {Data: []byte("vault kv get x\n")}}
+			fillScripts(zerolog.Nop(), []check.Control{{Checks: []check.Check{{Needs: tt.needs}}}}, files, doc)
+			assert.Equal(t, tt.want, want{scripts: doc.Scripts})
+		})
+	}
 }
 
 func TestReadScripts(t *testing.T) {

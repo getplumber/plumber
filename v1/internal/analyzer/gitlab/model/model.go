@@ -28,7 +28,6 @@ type Config struct {
 	files   map[*yaml.Node]string
 	defs    map[string][]string
 	origins map[string]Origin
-	located *Config
 }
 
 type Job struct {
@@ -50,6 +49,11 @@ type Job struct {
 	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
 	When                *Keyword            `json:"when,omitempty"`
 	Rules               []Keyword           `json:"rules,omitempty"`
+	Project             string              `json:"-"`
+	Tags                []Keyword           `json:"-"`
+	Keywords            []string            `json:"-"`
+	Reports             []string            `json:"-"`
+	Matrix              []map[string]string `json:"-"`
 }
 
 type Source struct {
@@ -243,6 +247,16 @@ func (c *Config) defaultImage() *Image {
 	return img
 }
 
+func (c *Config) JobImage(job Job) *Image {
+	if job.Image != nil && job.Image.Ref != "" {
+		return job.Image
+	}
+	if job.InheritDefaultImage && !job.Unresolved && c.Default != nil && c.Default.Ref != "" {
+		return c.Default
+	}
+	return nil
+}
+
 func (c *Config) eachJob(yield func(key *yaml.Node)) {
 	for i := 0; i < len(c.root.Content); i += 2 {
 		key, node := c.root.Content[i], c.root.Content[i+1]
@@ -274,11 +288,13 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	o, overrides := c.origin(key)
-	j.Origin, j.Include, j.Overrides = o.Kind, o.Location, overrides
+	j.Origin, j.Include, j.Project, j.Overrides = o.Kind, o.Location, o.Project, overrides
 	_, j.InInclude = c.external(key.Value)
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))
+	j.Tags = c.tags(chain, inherit)
+	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j
 }
 
@@ -317,7 +333,7 @@ func (c *Config) items(r ref, depth int, yield func(ref)) {
 	case !resolved || r.node == nil || depth > maxReferences:
 	case r.node.Kind == yaml.SequenceNode:
 		for _, n := range r.node.Content {
-			c.items(ref{n, r.file}, depth+1, yield)
+			c.items(ref{yamldoc.Resolve(n), r.file}, depth+1, yield)
 		}
 	default:
 		yield(r)

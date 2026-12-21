@@ -20,7 +20,6 @@ func TestFetchedDocument(t *testing.T) {
 	type want struct {
 		error   assert.ErrorAssertionFunc
 		project *model.Project
-		scripts map[string][]string
 	}
 	tests := []struct {
 		name    string
@@ -38,11 +37,6 @@ func TestFetchedDocument(t *testing.T) {
 			want:    want{error: assert.NoError},
 		},
 		{
-			name:    "the scripts the jobs run",
-			fetched: fetched{pipeline: resolved("build:\n  script: ./gone.sh\n"), scripts: true},
-			want:    want{error: assert.NoError, scripts: map[string][]string{}},
-		},
-		{
 			name:    "a pipeline that doesn't parse",
 			fetched: fetched{pipeline: resolved("[")},
 			want:    want{error: assert.Error},
@@ -58,7 +52,6 @@ func TestFetchedDocument(t *testing.T) {
 			}
 			require.NotNil(t, doc)
 			assert.Equal(t, tt.want.project, doc.Project)
-			assert.Equal(t, tt.want.scripts, doc.Scripts)
 		})
 	}
 }
@@ -75,7 +68,6 @@ func TestReaderNeeds(t *testing.T) {
 	type want struct {
 		lints    int
 		collides bool
-		scripts  bool
 	}
 	tests := []struct {
 		name  string
@@ -84,7 +76,7 @@ func TestReaderNeeds(t *testing.T) {
 	}{
 		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.Refs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the refs alone read the pipeline first", reads: []string{need.Refs.Name}, want: want{lints: 1, collides: true}},
-		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1, scripts: true}},
+		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1}},
 		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
 	}
 	for _, tt := range tests {
@@ -102,7 +94,6 @@ func TestReaderNeeds(t *testing.T) {
 			assert.Equal(t, tt.want, want{
 				lints:    len(slices.DeleteFunc(slices.Clone(got.get()), func(p string) bool { return p != lintPath })),
 				collides: f.pipeline.Includes[0].Branch && f.pipeline.Includes[0].Tag,
-				scripts:  f.scripts,
 			})
 		})
 	}

@@ -12,16 +12,17 @@ regex_of(source) := concat("", [
 
 glob_of(source) := {"source": source, "regex": regex_of(source)}
 
-pattern(source) := object.union(glob_of(source), {
+pattern(source) := {
+	"regex": regex_of(source),
 	"prefix": parts[0],
 	"suffix": parts[count(parts) - 1],
 	"literal": count(parts) == 1,
 	"variable": regex.match(variable, source),
-}) if {
+} if {
 	parts := split(source, "*")
 }
 
-tag(text) := {"text": text, "variable": false, "values": [text], "prefix": text, "suffix": text} if {
+tag(text) := {"text": text, "variable": false, "prefix": text, "suffix": text} if {
 	not regex.match(variable, text)
 } else := {
 	"text": text,

@@ -14,7 +14,6 @@ type fetched struct {
 	pipeline  *model.Pipeline
 	variables map[string]model.Variable
 	project   *model.Project
-	scripts   bool
 }
 
 func (r *reader) needs(f *fetched) map[string]need.Read {
@@ -42,7 +41,6 @@ func (r *reader) needs(f *fetched) map[string]need.Read {
 		},
 		need.Scripts.Name: func(ctx context.Context) error {
 			pipeline(ctx)
-			f.scripts = true
 			return nil
 		},
 	}
@@ -54,8 +52,5 @@ func (f *fetched) document(in analyzer.Input, name string) (*document.Document, 
 		return nil, err
 	}
 	doc.Project = f.project
-	if f.scripts {
-		doc.Scripts = readScripts(in.Log, f.pipeline.Files, doc.CI)
-	}
 	return doc, nil
 }

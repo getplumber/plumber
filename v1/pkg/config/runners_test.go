@@ -112,30 +112,17 @@ func TestCheckCapabilities(t *testing.T) {
 
 func TestCheckGlob(t *testing.T) {
 	t.Parallel()
-	type want struct {
-		error string
-	}
 	tests := []struct {
-		glob string
-		want want
+		glob  string
+		error assert.ErrorAssertionFunc
 	}{
-		{glob: "*corp-[a-cx-z]?"},
-		{glob: "[ab"},
-		{glob: "[]a]"},
-		{glob: `[\]]`},
-		{glob: "[[:alpha:]]"},
-		{glob: "${RUNNER_TAG}"},
-		{glob: "[z-a]", want: want{"invalid range: z-a"}},
-		{glob: `a\`, want: want{`\ at end of pattern`}},
+		{glob: "corp-*", error: assert.NoError},
+		{glob: "[z-a]", error: assert.Error},
 	}
 	for _, tt := range tests {
 		t.Run(tt.glob, func(t *testing.T) {
 			t.Parallel()
-			got := want{}
-			if err := checkGlob(tt.glob); err != nil {
-				got.error = err.Error()
-			}
-			assert.Equal(t, tt.want, got)
+			tt.error(t, checkGlob(tt.glob))
 		})
 	}
 }

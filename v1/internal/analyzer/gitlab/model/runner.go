@@ -12,56 +12,6 @@ import (
 
 const maxMatrixJobs = 200
 
-type Runs struct {
-	Project  string
-	Tags     []Keyword
-	Keywords []string
-	Reports  []string
-	Matrix   []map[string]string
-}
-
-func (c *Config) Runs(name string) Runs {
-	r := c.runs(name)
-	if c.located == nil {
-		return r
-	}
-	l := c.located.runs(name)
-	r.Project = l.Project
-	file, line := c.located.where(name)
-	for i, t := range r.Tags {
-		r.Tags[i].File, r.Tags[i].Line = file, line
-		if k := slices.IndexFunc(l.Tags, func(m Keyword) bool { return m.Value == t.Value }); k >= 0 {
-			r.Tags[i].File, r.Tags[i].Line = l.Tags[k].File, l.Tags[k].Line
-		}
-	}
-	return r
-}
-
-func (c *Config) where(name string) (file string, line int) {
-	i, ok := c.keys[name]
-	if !ok {
-		return c.Path, 0
-	}
-	key := c.root.Content[i]
-	return c.files[key], key.Line
-}
-
-func (c *Config) runs(name string) Runs {
-	i, ok := c.keys[name]
-	if !ok {
-		return Runs{}
-	}
-	chain, _ := c.chain(name, nil)
-	o, _ := c.origin(c.root.Content[i])
-	return Runs{
-		Project:  o.Project,
-		Tags:     c.tags(chain, inheritOf(chain)),
-		Keywords: keywords(chain),
-		Reports:  c.reports(chain),
-		Matrix:   c.matrix(chain),
-	}
-}
-
 func (c *Config) tags(chain []ref, inherit *yaml.Node) []Keyword {
 	r := c.first(chain, "tags")
 	if r.node == nil && inheritsDefault(inherit, "tags") {
@@ -120,50 +70,41 @@ func (c *Config) matrix(chain []ref) []map[string]string {
 		return nil
 	}
 	var out []map[string]string
-	for _, e := range entries.node.Content {
-		e = yamldoc.Resolve(e)
-		if e.Kind != yaml.MappingNode {
-			continue
+	c.items(entries, 0, func(entry ref) {
+		if len(out) > maxMatrixJobs || entry.node.Kind != yaml.MappingNode {
+			return
 		}
-		jobs := []map[string]string{{}}
-		vars := map[string][]string{}
-		yamldoc.Pairs(e, func(k, v *yaml.Node) {
-			vars[k.Value] = scalarValues(v)
-		})
-		for _, name := range slices.Sorted(maps.Keys(vars)) {
-			values := vars[name]
-			if len(values) == 0 {
-				continue
-			}
-			if len(out)+len(jobs)*len(values) > maxMatrixJobs {
-				return nil
-			}
-			next := make([]map[string]string, 0, len(jobs)*len(values))
-			for _, j := range jobs {
-				for _, v := range values {
-					combo := maps.Clone(j)
-					combo[name] = v
-					next = append(next, combo)
-				}
-			}
-			jobs = next
-		}
-		out = append(out, jobs...)
+		out = append(out, c.combinations(entry)...)
+	})
+	if len(out) > maxMatrixJobs {
+		return nil
 	}
 	return out
 }
 
-func scalarValues(n *yaml.Node) []string {
-	n = yamldoc.Resolve(n)
-	if n.Kind == yaml.ScalarNode && !yamldoc.IsNull(n) {
-		return []string{n.Value}
+func (c *Config) combinations(entry ref) []map[string]string {
+	vars := map[string][]string{}
+	yamldoc.Pairs(entry.node, func(k, _ *yaml.Node) {
+		c.items(c.value(entry, k.Value), 0, func(v ref) {
+			if v.node.Kind == yaml.ScalarNode && !yamldoc.IsNull(v.node) {
+				vars[k.Value] = append(vars[k.Value], v.node.Value)
+			}
+		})
+	})
+	jobs := []map[string]string{{}}
+	for _, name := range slices.Sorted(maps.Keys(vars)) {
+		next := make([]map[string]string, 0, len(jobs))
+		for _, j := range jobs {
+			for _, v := range vars[name] {
+				if len(next) > maxMatrixJobs {
+					return next
+				}
+				combo := maps.Clone(j)
+				combo[name] = v
+				next = append(next, combo)
+			}
+		}
+		jobs = next
 	}
-	if n.Kind != yaml.SequenceNode {
-		return nil
-	}
-	var out []string
-	for _, item := range n.Content {
-		out = append(out, scalarValues(item)...)
-	}
-	return out
+	return jobs
 }

@@ -11,7 +11,7 @@ import (
 func jobImages(ci *model.Config) []shared.Image {
 	var images []shared.Image
 	for _, job := range ci.Jobs {
-		img := jobImage(ci, job)
+		img := ci.JobImage(job)
 		if job.Trigger || img == nil {
 			continue
 		}
@@ -24,14 +24,4 @@ func jobImages(ci *model.Config) []shared.Image {
 		})
 	}
 	return images
-}
-
-func jobImage(ci *model.Config, job model.Job) *model.Image {
-	if job.Image != nil && job.Image.Ref != "" {
-		return job.Image
-	}
-	if job.InheritDefaultImage && !job.Unresolved && ci.Default != nil && ci.Default.Ref != "" {
-		return ci.Default
-	}
-	return nil
 }

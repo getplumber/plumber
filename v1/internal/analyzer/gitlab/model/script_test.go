@@ -37,6 +37,11 @@ func TestConfigScripts(t *testing.T) {
 			want: want{scripts: []Script{at("one", 2), at("two", 2), at("three", 6), at("four", 9)}},
 		},
 		{
+			name: "an alias in the list",
+			yaml: ".s: &s [a, b]\nbuild:\n  script: [*s, echo c]\n",
+			want: want{scripts: []Script{at("a", 1), at("b", 1), at("echo c", 3)}},
+		},
+		{
 			name: "a reference to a job the file doesn't have",
 			yaml: "build:\n  script:\n    - !reference [.missing, script]\n    - x\n",
 			want: want{scripts: []Script{at("x", 4)}},

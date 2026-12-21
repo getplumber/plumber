@@ -131,7 +131,7 @@ func TestResolve(t *testing.T) {
 				assert.Equal(t, tt.want.files, c.ProjectFiles)
 				assert.Equal(t, tt.want.vars, c.Variables)
 			}
-			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			var problems []string
 			for _, p := range c.Problems {
 				problems = append(problems, p.String())

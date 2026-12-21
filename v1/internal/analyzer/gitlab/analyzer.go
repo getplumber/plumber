@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
@@ -91,7 +90,7 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 	if err != nil {
 		return nil, nil, err
 	}
-	doc.Host = r.s.Host
+	fillScripts(in.Log, controls, f.pipeline.Files, doc)
 	return doc, controls, nil
 }
 
@@ -103,19 +102,15 @@ func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.
 	if err != nil {
 		return nil, err
 	}
-	if a.settings.Pipeline.AuthorizedRunners.ForbidGithubOrGitlabHostedRunners && runs(controls, "authorized_runners") {
-		in.Log.Warn().Msgf("%s: offline, the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", a.Name())
+	for _, c := range controls {
+		for _, ck := range c.Checks {
+			if ck.OfflineNotice != "" {
+				in.Log.Warn().Msgf("%s: offline, %s", a.Name(), ck.OfflineNotice)
+			}
+		}
 	}
-	if slices.ContainsFunc(check.Needs(controls...), func(n check.Need) bool { return n.Name == need.Scripts.Name }) {
-		doc.Scripts = readScripts(in.Log, in.Files, doc.CI)
-	}
+	fillScripts(in.Log, controls, in.Files, doc)
 	return doc, nil
-}
-
-func runs(controls []check.Control, name string) bool {
-	return slices.ContainsFunc(controls, func(c check.Control) bool {
-		return slices.ContainsFunc(c.Checks, func(ck check.Check) bool { return ck.Name == name })
-	})
 }
 
 func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {

@@ -8,7 +8,7 @@ package gitlab.pipeline.authorized_runners
 #   of their fields decides which comes first. The scripts a job runs are
 #   searched last, with the patterns of commands. A recognizer that names no
 #   tool gives the pattern that matched.
-_capabilities[job.name] := found[0] if {
+_capabilities := {job.name: found[0] |
 	some job in input.jobs
 	found := [{"name": rule.name, "tool": _tool(recognizer.tool, pattern.source)} |
 		some rule in input.config.capabilities
@@ -18,6 +18,8 @@ _capabilities[job.name] := found[0] if {
 		some pattern in recognizer[field.patterns]
 		_recognizes(pattern.regex, job, field.subjects)
 	]
+} if {
+	not input.config.applies_to.all_jobs
 }
 
 _fields := [

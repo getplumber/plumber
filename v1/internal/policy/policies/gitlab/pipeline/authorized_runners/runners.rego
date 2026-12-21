@@ -48,7 +48,6 @@ _hosted_forbidden if {
 }
 
 _hosted_label := {
-	"source": "saas-*",
 	"regex": "^saas-",
 	"prefix": "saas-",
 	"suffix": "",
@@ -62,7 +61,7 @@ _possibly_hosted(tags) if every tag in tags { _possibly_matches(tag, _hosted_lab
 
 _authorized(tags) if {
 	some entry in input.config.authorized_runners
-	_usable(entry.labels)
+	entry.labels != []
 	every pattern in entry.labels {
 		some tag in tags
 		_matches(tag, pattern)
@@ -71,17 +70,10 @@ _authorized(tags) if {
 
 _possibly_authorized(tags) if {
 	some entry in input.config.authorized_runners
-	_usable(entry.labels)
+	entry.labels != []
 	every pattern in entry.labels {
 		some tag in tags
 		_possibly_matches(tag, pattern)
-	}
-}
-
-_usable(labels) if {
-	labels != []
-	every pattern in labels {
-		pattern.regex
 	}
 }
 
@@ -115,19 +107,14 @@ _matches(tag, pattern) if {
 _could_match(tag, pattern) if {
 	_open(tag.variable, pattern.variable)
 	pattern.regex
-	pattern.literal
-	startswith(pattern.source, tag.prefix)
-	endswith(pattern.source, tag.suffix)
-	count(pattern.source) >= count(tag.prefix) + count(tag.suffix)
-}
-
-_could_match(tag, pattern) if {
-	_open(tag.variable, pattern.variable)
-	pattern.regex
-	not pattern.literal
 	_one_starts_other(tag.prefix, pattern.prefix)
 	_one_ends_other(tag.suffix, pattern.suffix)
+	_fits(tag, pattern)
 }
+
+_fits(_, pattern) if not pattern.literal
+
+_fits(tag, pattern) if count(pattern.prefix) >= count(tag.prefix) + count(tag.suffix)
 
 _open(true, false)
 

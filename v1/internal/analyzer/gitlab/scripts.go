@@ -7,11 +7,20 @@ import (
 	"github.com/rs/zerolog"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/capability"
+	"github.com/getplumber/plumber/v1/internal/check"
 )
 
 const maxScriptBytes = 256 << 10
+
+func fillScripts(log zerolog.Logger, controls []check.Control, files fs.FS, doc *document.Document) {
+	if slices.ContainsFunc(check.Needs(controls...), func(n check.Need) bool { return n.Name == need.Scripts.Name }) {
+		doc.Scripts = readScripts(log, files, doc.CI)
+	}
+}
 
 func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][]string {
 	paths := scriptPaths(ci)
@@ -34,7 +43,7 @@ func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][
 		case len(data[i]) > maxScriptBytes:
 			log.Debug().Msgf("gitlab: the script %s is over %d KiB and isn't read", path, maxScriptBytes>>10)
 		default:
-			out[path] = capability.Lines([]string{string(data[i])})
+			out[path] = capability.Lines(string(data[i]))
 		}
 	}
 	return out

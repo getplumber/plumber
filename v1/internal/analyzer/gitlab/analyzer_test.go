@@ -479,28 +479,6 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 	}
 }
 
-func TestRuns(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		runs bool
-	}
-	tests := []struct {
-		name     string
-		controls []check.Control
-		want     want
-	}{
-		{name: "in the second control", controls: []check.Control{{Name: "container"}, {Name: "pipeline", Checks: []check.Check{{Name: "a"}, {Name: "b"}}}}, want: want{runs: true}},
-		{name: "left out", controls: []check.Control{{Name: "b", Checks: []check.Check{{Name: "a"}}}}},
-		{name: "no control"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{runs: runs(tt.controls, "b")})
-		})
-	}
-}
-
 type unreadableInclude struct{ fstest.MapFS }
 
 func (u unreadableInclude) ReadFile(name string) ([]byte, error) {

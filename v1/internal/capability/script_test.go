@@ -13,30 +13,30 @@ func TestLines(t *testing.T) {
 		lines []string
 	}
 	tests := []struct {
-		name    string
-		entries []string
-		want    want
+		name string
+		text string
+		want want
 	}{
-		{name: "a comment line", entries: []string{"# old: make build && gitleaks detect\n"}},
-		{name: "an indented comment line", entries: []string{"echo start\n  # old: make build && gitleaks detect\necho end\n"}, want: want{lines: []string{"echo start", "echo end"}}},
-		{name: "a trailing comment", entries: []string{"echo done # gitleaks detect"}, want: want{lines: []string{"echo done"}}},
-		{name: "a # in quotes", entries: []string{`echo "a # b" && gitleaks detect`}, want: want{lines: []string{`echo "a # b" && gitleaks detect`}}},
-		{name: "a # inside a word", entries: []string{"echo foo#bar && gitleaks detect"}, want: want{lines: []string{"echo foo#bar && gitleaks detect"}}},
-		{name: "$#", entries: []string{"echo $# && gitleaks detect"}, want: want{lines: []string{"echo $# && gitleaks detect"}}},
-		{name: "a comment after a quote", entries: []string{"echo 'x' # c\ngitleaks detect"}, want: want{lines: []string{"echo 'x'", "gitleaks detect"}}},
-		{name: "a comment after ;", entries: []string{"echo a;# c\ngitleaks detect"}, want: want{lines: []string{"echo a;", "gitleaks detect"}}},
-		{name: "CRLF", entries: []string{"set -e\r\n./scripts/scan.sh\r\n"}, want: want{lines: []string{"set -e", "./scripts/scan.sh"}}},
-		{name: "blank entries", entries: []string{"make build", "  ", "gitleaks detect"}, want: want{lines: []string{"make build", "gitleaks detect"}}},
+		{name: "a comment line", text: "# old: make build && gitleaks detect\n"},
+		{name: "an indented comment line", text: "echo start\n  # old: make build && gitleaks detect\necho end\n", want: want{lines: []string{"echo start", "echo end"}}},
+		{name: "a trailing comment", text: "echo done # gitleaks detect", want: want{lines: []string{"echo done"}}},
+		{name: "a # in quotes", text: `echo "a # b" && gitleaks detect`, want: want{lines: []string{`echo "a # b" && gitleaks detect`}}},
+		{name: "a # inside a word", text: "echo foo#bar && gitleaks detect", want: want{lines: []string{"echo foo#bar && gitleaks detect"}}},
+		{name: "$#", text: "echo $# && gitleaks detect", want: want{lines: []string{"echo $# && gitleaks detect"}}},
+		{name: "a comment after a quote", text: "echo 'x' # c\ngitleaks detect", want: want{lines: []string{"echo 'x'", "gitleaks detect"}}},
+		{name: "a comment after ;", text: "echo a;# c\ngitleaks detect", want: want{lines: []string{"echo a;", "gitleaks detect"}}},
+		{name: "CRLF", text: "set -e\r\n./scripts/scan.sh\r\n", want: want{lines: []string{"set -e", "./scripts/scan.sh"}}},
+		{name: "blank lines", text: "make build\n  \ngitleaks detect", want: want{lines: []string{"make build", "gitleaks detect"}}},
 		{
-			name:    "an unterminated quote ends with its line",
-			entries: []string{`echo "unterminated # quote` + "\ngitleaks detect # x"},
-			want:    want{lines: []string{`echo "unterminated # quote`, "gitleaks detect"}},
+			name: "an unterminated quote ends with its line",
+			text: `echo "unterminated # quote` + "\ngitleaks detect # x",
+			want: want{lines: []string{`echo "unterminated # quote`, "gitleaks detect"}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{lines: Lines(tt.entries)})
+			assert.Equal(t, tt.want, want{lines: Lines(tt.text)})
 		})
 	}
 }
@@ -138,31 +138,6 @@ func TestWrapperPaths(t *testing.T) {
 		t.Run(tt.entry, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, want{paths: WrapperPaths(tt.entry)})
-		})
-	}
-}
-
-func TestImageKey(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		key string
-	}
-	tests := []struct {
-		ref  string
-		want want
-	}{
-		{"zricethezav/gitleaks:$TAG", want{"docker.io/zricethezav/gitleaks"}},
-		{"alpine", want{"docker.io/alpine"}},
-		{"docker.io/zricethezav/gitleaks:v8", want{"docker.io/zricethezav/gitleaks"}},
-		{"index.docker.io/zricethezav/gitleaks", want{"docker.io/zricethezav/gitleaks"}},
-		{"ghcr.io/gitleaks/gitleaks@sha256:abc", want{"ghcr.io/gitleaks/gitleaks"}},
-		{"localhost:5000/scan", want{"localhost:5000/scan"}},
-		{"localhost/scan", want{"localhost/scan"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.ref, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{key: ImageKey(tt.ref)})
 		})
 	}
 }

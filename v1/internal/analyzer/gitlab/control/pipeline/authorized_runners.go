@@ -6,8 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"mvdan.cc/sh/v3/pattern"
-
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
@@ -55,7 +54,7 @@ type runnerRequest struct {
 type runnerTag struct {
 	Text     string   `json:"text"`
 	Variable bool     `json:"variable"`
-	Values   []string `json:"values"`
+	Values   []string `json:"values,omitempty"`
 	Prefix   string   `json:"prefix"`
 	Suffix   string   `json:"suffix"`
 }
@@ -83,8 +82,7 @@ type globPattern struct {
 }
 
 type labelPattern struct {
-	globPattern
-
+	Regex    string `json:"regex,omitempty"`
 	Prefix   string `json:"prefix"`
 	Suffix   string `json:"suffix"`
 	Literal  bool   `json:"literal"`
@@ -108,21 +106,27 @@ type recognizerRule struct {
 }
 
 func AuthorizedRunners(cfg configgitlab.AuthorizedRunners, declared []config.Capability) check.Check {
-	needs := []check.Need{need.Pipeline}
+	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	if !cfg.AppliesTo.AllJobs {
 		needs = append(needs, need.Scripts)
 	}
-	return check.New("authorized_runners", "gitlab.pipeline.authorized_runners", cfg, func(doc *document.Document) (any, error) {
+	ck := check.New("authorized_runners", "gitlab.pipeline.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersOf(doc, cfg, declared), nil
 	}).Reads(needs...)
+	if cfg.ForbidGithubOrGitlabHostedRunners {
+		ck = ck.WarnsOffline("the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners")
+	}
+	return ck
 }
 
 func authorizedRunnersOf(doc *document.Document, cfg configgitlab.AuthorizedRunners, declared []config.Capability) authorizedRunnersInput {
 	in := authorizedRunnersInput{
-		Host:    strings.ToLower(doc.Host),
 		Jobs:    []runnerJob{},
 		Scripts: doc.Scripts,
 		Config:  runnerSettings(cfg, declared),
+	}
+	if doc.Project != nil {
+		in.Host = doc.Project.Host
 	}
 	if in.Scripts == nil {
 		in.Scripts = map[string][]string{}
@@ -179,20 +183,14 @@ func globPatterns(globs []string) []globPattern {
 }
 
 func globPatternOf(glob string) globPattern {
-	expr, err := pattern.Regexp(glob, pattern.EntireString)
-	if err == nil {
-		_, err = regexp.Compile(expr)
-	}
-	if err != nil {
-		return globPattern{Source: glob}
-	}
+	expr, _ := capability.Regexp(glob) //nolint:errcheck // pkg/config refuses a pattern that isn't a glob, and the policy leaves out one without a regex
 	return globPattern{Source: glob, Regex: expr}
 }
 
 func labelPatterns(globs []string) []labelPattern {
 	out := []labelPattern{}
 	for _, glob := range globs {
-		p := labelPattern{globPattern: globPatternOf(glob), Variable: tagVariable.MatchString(glob)}
+		p := labelPattern{Regex: globPatternOf(glob).Regex, Variable: tagVariable.MatchString(glob)}
 		p.Prefix, p.Suffix, p.Literal = literalEnds(glob)
 		out = append(out, p)
 	}
@@ -213,32 +211,27 @@ func literalEnds(glob string) (prefix, suffix string, literal bool) {
 }
 
 func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
-	runs := ci.Runs(job.Name)
 	out := runnerJob{
 		Name: job.Name, File: job.File, Line: job.Line, Trigger: job.Trigger,
-		Requests: runnerRequests(runs),
+		Requests: runnerRequests(job),
 		Images:   []string{}, Templates: []string{}, Components: []string{}, Projects: []string{},
-		Reports:  append([]string{}, runs.Reports...),
-		Keywords: append([]string{}, runs.Keywords...),
+		Reports:  append([]string{}, job.Reports...),
+		Keywords: append([]string{}, job.Keywords...),
 		Commands: []string{}, Scripts: []string{},
 	}
-	if len(runs.Tags) > 0 {
-		out.File, out.Line = runs.Tags[0].File, runs.Tags[0].Line
+	if len(job.Tags) > 0 {
+		out.File, out.Line = job.Tags[0].File, job.Tags[0].Line
 	}
 	for _, s := range job.Scripts {
-		out.Commands = append(out.Commands, capability.Lines([]string{s.Text})...)
+		out.Commands = append(out.Commands, capability.Lines(s.Text)...)
 		out.Scripts = append(out.Scripts, capability.WrapperPaths(s.Text)...)
 	}
-	img := job.Image
-	if img == nil && job.InheritDefaultImage {
-		img = ci.Default
-	}
-	if img != nil {
-		out.Images = append(out.Images, capability.ImageKey(img.Ref))
+	if img := ci.JobImage(job); img != nil {
+		out.Images = append(out.Images, container.RepositoryKey(img.Ref))
 	}
 	for _, line := range out.Commands {
 		if ref, ok := capability.ContainerRunImage(line); ok {
-			out.Images = append(out.Images, capability.ImageKey(ref))
+			out.Images = append(out.Images, container.RepositoryKey(ref))
 		}
 	}
 	switch job.Origin {
@@ -248,19 +241,19 @@ func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 		location, _, _ := strings.CutLast(job.Include, "@")
 		out.Components = append(out.Components, location)
 	case "project":
-		if runs.Project != "" {
-			out.Projects = append(out.Projects, runs.Project)
+		if job.Project != "" {
+			out.Projects = append(out.Projects, job.Project)
 		}
 	}
 	return out
 }
 
-func runnerRequests(runs model.Runs) []runnerRequest {
-	tags := make([]string, len(runs.Tags))
-	for i, t := range runs.Tags {
+func runnerRequests(job model.Job) []runnerRequest {
+	tags := make([]string, len(job.Tags))
+	for i, t := range job.Tags {
 		tags[i] = t.Value
 	}
-	if combos := combinations(tags, runs.Matrix); combos != nil {
+	if combos := combinations(tags, job.Matrix); combos != nil {
 		return combos
 	}
 	return []runnerRequest{{Tags: runnerTags(tags), Matrix: map[string]string{}}}
@@ -303,7 +296,7 @@ func expand(tags []string, combo map[string]string) (values []string, used map[s
 func runnerTags(tags []string) []runnerTag {
 	out := []runnerTag{}
 	for _, text := range tags {
-		tag := runnerTag{Text: text, Values: []string{text}, Prefix: text, Suffix: text}
+		tag := runnerTag{Text: text, Prefix: text, Suffix: text}
 		if locs := tagVariable.FindAllStringIndex(text, -1); len(locs) > 0 {
 			tag.Variable = true
 			tag.Values = []string{tagVariable.ReplaceAllLiteralString(text, ""), tagVariable.ReplaceAllLiteralString(text, "\x00\x00")}

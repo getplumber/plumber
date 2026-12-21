@@ -19,11 +19,12 @@ func Optional(n Need) Need {
 }
 
 type Check struct {
-	Name    string
-	Policy  string
-	Needs   []Need
-	enabled bool
-	input   func(doc any) (any, error)
+	Name          string
+	Policy        string
+	Needs         []Need
+	OfflineNotice string
+	enabled       bool
+	input         func(doc any) (any, error)
 }
 
 func New[D any](name, policy string, config Config, input func(doc D) (any, error)) Check {
@@ -43,6 +44,11 @@ func New[D any](name, policy string, config Config, input func(doc D) (any, erro
 
 func (c Check) Reads(needs ...Need) Check {
 	c.Needs = needs
+	return c
+}
+
+func (c Check) WarnsOffline(msg string) Check {
+	c.OfflineNotice = msg
 	return c
 }
 

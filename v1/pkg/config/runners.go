@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode"
 
-	"mvdan.cc/sh/v3/pattern"
+	"github.com/getplumber/plumber/v1/internal/capability"
 )
 
 const (
@@ -167,11 +167,7 @@ func (c runnerCheck) validatePatterns(gitlab bool) error {
 }
 
 func checkGlob(glob string) error {
-	expr, err := pattern.Regexp(glob, pattern.EntireString)
-	if err != nil {
-		return err
-	}
-	_, err = regexp.Compile(expr)
+	_, err := capability.Regexp(glob)
 	return err
 }
 

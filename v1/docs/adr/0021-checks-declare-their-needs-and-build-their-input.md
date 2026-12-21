@@ -53,7 +53,8 @@ A required need that can't be read leaves its checks out, and the other checks r
 
 - offline, the plan leaves out a check with a required need that only the provider gives, and logs it. A check it
   keeps runs without its optional needs that only the provider gives: the analyzer reads the workspace alone and
-  sends no request;
+  sends no request. When that makes a setting of the check useless, the check says so with `WarnsOffline`, and the
+  analyzer logs it;
 - online, a read that fails logs a warning that names the checks it leaves out. Until the "not run" list and exit 3
   exist (#802, step 9), the run's exit code doesn't change.
 

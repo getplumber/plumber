@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -45,6 +46,14 @@ func deepExtends() string {
 
 func job(name string, line int, img *Image) Job {
 	return Job{Name: name, File: ".gitlab-ci.yml", Line: line, Image: img, InheritDefaultImage: true}
+}
+
+func withoutKeywords(jobs []Job) []Job {
+	out := slices.Clone(jobs)
+	for i := range out {
+		out[i].Keywords = nil
+	}
+	return out
 }
 
 func TestParse(t *testing.T) {
@@ -262,7 +271,7 @@ all:
 				c.Jobs[i].Scripts, c.Jobs[i].Origin = nil, ""
 			}
 			assert.Equal(t, tt.want.dflt, c.Default)
-			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			assert.Equal(t, tt.want.problems, c.Problems)
 		})
 	}
@@ -381,7 +390,7 @@ func TestConfigJob(t *testing.T) {
 				}
 			})
 			got := c.job(key)
-			got.Origin = ""
+			got.Origin, got.Keywords = "", nil
 			assert.Equal(t, tt.want.job, got)
 		})
 	}
@@ -806,12 +815,38 @@ func TestBuild(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.dflt, c.Default)
 			assert.Equal(t, tt.want.files, c.ProjectFiles)
-			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			var problems []string
 			for _, p := range c.Problems {
 				problems = append(problems, p.String())
 			}
 			assert.Equal(t, tt.want.problems, problems)
+		})
+	}
+}
+
+func TestConfigJobImage(t *testing.T) {
+	t.Parallel()
+	own := &Image{Ref: "node:22"}
+	def := &Image{Ref: "ruby:3"}
+	tests := []struct {
+		name string
+		ci   *Config
+		job  Job
+		want *Image
+	}{
+		{name: "its own", ci: &Config{Default: def}, job: Job{Image: own, InheritDefaultImage: true}, want: own},
+		{name: "the default", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true}, want: def},
+		{name: "an empty default", ci: &Config{Default: &Image{}}, job: Job{InheritDefaultImage: true}},
+		{name: "an empty image takes the default", ci: &Config{Default: def}, job: Job{Image: &Image{}, InheritDefaultImage: true}, want: def},
+		{name: "a chain that isn't resolved", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true, Unresolved: true}},
+		{name: "the default isn't inherited", ci: &Config{Default: def}},
+		{name: "none", ci: &Config{}, job: Job{InheritDefaultImage: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.ci.JobImage(tt.job))
 		})
 	}
 }

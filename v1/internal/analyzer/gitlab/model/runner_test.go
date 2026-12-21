@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -9,11 +10,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestConfigRuns(t *testing.T) {
+func TestConfigRunner(t *testing.T) {
 	t.Parallel()
 	const file = ".gitlab-ci.yml"
 	type want struct {
-		runs Runs
+		project  string
+		tags     []Keyword
+		keywords []string
+		reports  []string
+		matrix   []map[string]string
 	}
 	tests := []struct {
 		name     string
@@ -23,66 +28,98 @@ func TestConfigRuns(t *testing.T) {
 		job      string
 		want     want
 	}{
-		{name: "an unknown job", yaml: "a:\n  script: x\n", job: "b"},
 		{
 			name: "own tags, trimmed and once",
 			yaml: "a:\n  tags: [corp, \" corp \", \"\", ~, {x: 1}, linux]\n  script: x\n",
 			job:  "a",
-			want: want{Runs{Tags: []Keyword{{"corp", file, 2}, {"linux", file, 2}}, Keywords: []string{"script", "tags"}}},
+			want: want{tags: []Keyword{{"corp", file, 2}, {"linux", file, 2}}, keywords: []string{"script", "tags"}},
 		},
 		{
 			name: "default tags",
 			yaml: "default:\n  tags:\n    - shared\na:\n  script: x\n",
 			job:  "a",
-			want: want{Runs{Tags: []Keyword{{"shared", file, 3}}, Keywords: []string{"script"}}},
+			want: want{tags: []Keyword{{"shared", file, 3}}, keywords: []string{"script"}},
 		},
 		{
 			name: "no default tags when the job doesn't inherit them",
 			yaml: "default:\n  tags: [shared]\na:\n  inherit:\n    default: [image]\n  script: x\n",
 			job:  "a",
-			want: want{Runs{Keywords: []string{"inherit", "script"}}},
+			want: want{keywords: []string{"inherit", "script"}},
 		},
 		{
 			name: "tags, keywords and reports through extends",
 			yaml: ".base:\n  tags: [corp]\n  secrets: {}\n  artifacts:\n    reports:\n      sast: x.json\na:\n  extends: .base\n  artifacts:\n    reports:\n      dotenv: e\n      sast: y\n",
 			job:  "a",
-			want: want{Runs{
-				Tags:     []Keyword{{"corp", file, 2}},
-				Keywords: []string{"artifacts", "extends", "secrets", "tags"},
-				Reports:  []string{"dotenv", "sast"},
-			}},
+			want: want{
+				tags:     []Keyword{{"corp", file, 2}},
+				keywords: []string{"artifacts", "extends", "secrets", "tags"},
+				reports:  []string{"dotenv", "sast"},
+			},
 		},
 		{
 			name: "a reference",
 			yaml: ".r:\n  tags: [corp]\n  reports: {junit: j}\na:\n  tags: !reference [.r, tags]\n  artifacts:\n    reports: !reference [.r, reports]\n",
 			job:  "a",
-			want: want{Runs{Tags: []Keyword{{"corp", file, 2}}, Keywords: []string{"artifacts", "tags"}, Reports: []string{"junit"}}},
+			want: want{tags: []Keyword{{"corp", file, 2}}, keywords: []string{"artifacts", "tags"}, reports: []string{"junit"}},
 		},
 		{
 			name: "references that don't resolve",
 			yaml: "a:\n  artifacts: !reference [.x, y]\nb:\n  artifacts:\n    reports: !reference [.x, y]\n  parallel: !reference [.x, y]\n",
 			job:  "b",
-			want: want{Runs{Keywords: []string{"artifacts", "parallel"}}},
+			want: want{keywords: []string{"artifacts", "parallel"}},
 		},
 		{
 			name: "matrix combinations",
 			yaml: "a:\n  parallel:\n    matrix:\n      - OS: [amd, arm]\n        N: 1\n        E: ~\n      - OS: [[x]]\n      - x\n",
 			job:  "a",
-			want: want{Runs{Keywords: []string{"parallel"}, Matrix: []map[string]string{{"N": "1", "OS": "amd"}, {"N": "1", "OS": "arm"}, {"OS": "x"}}}},
+			want: want{keywords: []string{"parallel"}, matrix: []map[string]string{{"N": "1", "OS": "amd"}, {"N": "1", "OS": "arm"}, {"OS": "x"}}},
+		},
+		{
+			name: "aliases in the tags and the matrix",
+			yaml: ".t: &tag corp\n.o: &os [amd, arm]\na:\n  tags: [*tag, $R]\n  parallel:\n    matrix:\n      - OS: [*os, x86]\n",
+			job:  "a",
+			want: want{
+				tags: []Keyword{{"corp", file, 1}, {"$R", file, 4}}, keywords: []string{"parallel", "tags"},
+				matrix: []map[string]string{{"OS": "amd"}, {"OS": "arm"}, {"OS": "x86"}},
+			},
+		},
+		{
+			name: "references in the matrix",
+			yaml: ".m:\n  os: [amd, arm]\n  entry: {OS: x86}\na:\n  parallel:\n    matrix:\n      - OS: !reference [.m, os]\n      - !reference [.m, entry]\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}, matrix: []map[string]string{{"OS": "amd"}, {"OS": "arm"}, {"OS": "x86"}}},
+		},
+		{
+			name: "a matrix that isn't a list",
+			yaml: "a:\n  parallel:\n    matrix: {OS: amd}\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}},
+		},
+		{
+			name: "a matrix of 200 jobs",
+			yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + list(199) + "]\n      - B: 1\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}, matrix: append(each("A", 199), map[string]string{"B": "1"})},
+		},
+		{
+			name: "entries that make more than 200 jobs together",
+			yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + list(199) + "]\n      - B: [1, 2]\n",
+			job:  "a",
+			want: want{keywords: []string{"parallel"}},
 		},
 		{
 			name: "a matrix of more than 200 jobs",
 			yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + list(15) + "]\n        B: [" + list(15) + "]\n",
 			job:  "a",
-			want: want{Runs{Keywords: []string{"parallel"}}},
+			want: want{keywords: []string{"parallel"}},
 		},
-		{name: "a parallel count", yaml: "a:\n  parallel: 3\n", job: "a", want: want{Runs{Keywords: []string{"parallel"}}}},
+		{name: "a parallel count", yaml: "a:\n  parallel: 3\n", job: "a", want: want{keywords: []string{"parallel"}}},
 		{
 			name:     "an included project",
 			yaml:     "include:\n  - project: sec/ci\n    file: ci.yml\n",
 			included: "scan:\n  script: x\n",
 			job:      "scan",
-			want:     want{Runs{Project: "sec/ci", Keywords: []string{"script"}}},
+			want:     want{project: "sec/ci", keywords: []string{"script"}},
 		},
 		{
 			name:     "resolved, the project and tags of the sources",
@@ -90,21 +127,21 @@ func TestConfigRuns(t *testing.T) {
 			included: "scan:\n  tags: [shared]\n  script: x\n",
 			merged:   "scan:\n  script: x\n  tags: [shared]\n",
 			job:      "scan",
-			want:     want{Runs{Project: "sec/ci", Tags: []Keyword{{"shared", "ci.yml", 2}}, Keywords: []string{"script", "tags"}}},
+			want:     want{project: "sec/ci", tags: []Keyword{{"shared", "ci.yml", 2}}, keywords: []string{"script", "tags"}},
 		},
 		{
 			name:   "resolved, a tag the sources don't have",
 			yaml:   "deploy:\n  extends: .x\n  tags: [corp]\n",
 			merged: "deploy:\n  tags: [corp, extra]\n",
 			job:    "deploy",
-			want:   want{Runs{Tags: []Keyword{{"corp", file, 3}, {"extra", file, 1}}, Keywords: []string{"tags"}}},
+			want:   want{tags: []Keyword{{"corp", file, 3}, {"extra", file, 1}}, keywords: []string{"tags"}},
 		},
 		{
 			name:   "resolved, a job the sources don't have",
 			yaml:   "a:\n  script: x\n",
 			merged: "ghost:\n  tags: [x]\n",
 			job:    "ghost",
-			want:   want{Runs{Tags: []Keyword{{"x", file, 0}}, Keywords: []string{"tags"}}},
+			want:   want{tags: []Keyword{{"x", file, 0}}, keywords: []string{"tags"}},
 		},
 	}
 	for _, tt := range tests {
@@ -121,7 +158,10 @@ func TestConfigRuns(t *testing.T) {
 				c, err = Resolve(Decode(file, []byte(tt.yaml)), includes, []byte(tt.merged))
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, want{runs: c.Runs(tt.job)})
+			i := slices.IndexFunc(c.Jobs, func(j Job) bool { return j.Name == tt.job })
+			require.GreaterOrEqual(t, i, 0)
+			j := c.Jobs[i]
+			assert.Equal(t, tt.want, want{project: j.Project, tags: j.Tags, keywords: j.Keywords, reports: j.Reports, matrix: j.Matrix})
 		})
 	}
 }
@@ -132,4 +172,12 @@ func list(n int) string {
 		items[i] = strconv.Itoa(i)
 	}
 	return strings.Join(items, ", ")
+}
+
+func each(name string, n int) []map[string]string {
+	out := make([]map[string]string, n)
+	for i := range out {
+		out[i] = map[string]string{name: strconv.Itoa(i)}
+	}
+	return out
 }
