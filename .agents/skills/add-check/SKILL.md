@@ -18,7 +18,7 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
    ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.
 2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `workflows`…). Mark one
-   `check.Optional` when the check copes without it. A new need is declared in the analyzer's `controls.go`, and its read in a file of its own, such as `gitlab/variables.go`.
+   `check.Optional` when the check copes without it. A new need goes in the analyzer's `needs.go`: its declaration, the read that fills the document, and the field it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.
 3. **Input.** In the analyzer's file for the control, such as `internal/analyzer/gitlab/container.go`, write the check:
    `check.New(name, policyPackage, cfg, func(doc *Document) (any, error) {…}).Reads(needs…)`. The func does every piece of
    data work: picking nodes, resolving variables, parsing references, folding names, applying defaults. It never reads a

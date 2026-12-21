@@ -67,31 +67,15 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	var p *model.Pipeline
-	var vars map[string]model.Variable
-	var proj *model.Project
-	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, map[string]analyzer.Read{
-		pipeline.Name: func(ctx context.Context) error {
-			p = r.readPipeline(ctx)
-			return nil
-		},
-		variables.Name: func(ctx context.Context) error {
-			vars = r.variables(ctx)
-			return nil
-		},
-		project.Name: func(context.Context) error {
-			proj = new(r.describe())
-			return nil
-		},
-	})
+	var f fetched
+	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, r.needs(&f))
 	if len(controls) == 0 {
 		return []finding.Finding{}, nil
 	}
-	doc, err := read(in, a.Name(), p, vars)
+	doc, err := f.document(in, a.Name())
 	if err != nil {
 		return nil, err
 	}
-	doc.Project = proj
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 

@@ -5,12 +5,6 @@ import (
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
-var (
-	pipeline  = check.Need{Name: "pipeline", Offline: true}
-	variables = check.Need{Name: "variables"}
-	project   = check.Need{Name: "project"}
-)
-
 func controls(s *configgitlab.Gitlab) []check.Control {
 	c, f := s.Container, s.Functions
 	return []check.Control{
