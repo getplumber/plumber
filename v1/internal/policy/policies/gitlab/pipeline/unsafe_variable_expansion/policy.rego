@@ -3,8 +3,9 @@
 # description: |
 #   A script line that hands its text back to a shell (eval, sh -c, envsubst
 #   piped to a shell, xargs sh, source or a dot) must not expand a variable
-#   that a merge request author or a branch name controls. A line that matches
-#   an allowed pattern is left out.
+#   that a merge request author or a branch name controls. Comment and blank
+#   lines of a block are left out first. A block that matches an allowed
+#   pattern is left out.
 package gitlab.pipeline.unsafe_variable_expansion
 
 # METADATA
@@ -16,16 +17,14 @@ deny contains {
 	"file": script.file,
 	"line": script.line + _offset(script.text, name),
 	"job": script.job,
-	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [script.job, name, text]),
+	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [script.job, name, trim_space(script.text)]),
 } if {
 	some script in input.scripts
-	text := trim_space(script.text)
-	text != ""
-	not startswith(text, "#")
-	_reparses(text)
+	code := _code(script.text)
+	_reparses(code)
 	not _allowed(script.text)
 	some name in input.config.dangerous_variables
-	_uses(script.text, name)
+	_uses(code, name)
 }
 
 _reparse_patterns := [
@@ -49,4 +48,12 @@ _allowed(text) if {
 	regex.match(pattern, text)
 }
 
-_offset(text, name) := min({i | some i, line in split(text, "\n"); _uses(line, name)})
+_code(text) := concat("\n", [line | some line in split(text, "\n"); _command(line)])
+
+_command(line) if {
+	text := trim_space(line)
+	text != ""
+	not startswith(text, "#")
+}
+
+_offset(text, name) := min({i | some i, line in split(text, "\n"); _command(line); _uses(line, name)})
