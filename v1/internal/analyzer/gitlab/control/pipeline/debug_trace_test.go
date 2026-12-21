@@ -20,7 +20,7 @@ func TestDebugTrace(t *testing.T) {
 	ck := DebugTrace(cfg)
 	assert.Equal(t, "debug_trace", ck.Name)
 	assert.Equal(t, "gitlab.pipeline.debug_trace", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

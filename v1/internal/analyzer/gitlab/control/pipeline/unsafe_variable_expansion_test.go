@@ -20,7 +20,7 @@ func TestUnsafeVariableExpansion(t *testing.T) {
 	ck := UnsafeVariableExpansion(cfg)
 	assert.Equal(t, "unsafe_variable_expansion", ck.Name)
 	assert.Equal(t, "gitlab.pipeline.unsafe_variable_expansion", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

@@ -20,7 +20,7 @@ func TestOverriddenVariables(t *testing.T) {
 	ck := OverriddenVariables(cfg)
 	assert.Equal(t, "overridden_variables", ck.Name)
 	assert.Equal(t, "gitlab.pipeline.overridden_variables", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
