@@ -47,7 +47,7 @@ func TestFunctionSourcesOf(t *testing.T) {
 			project:   project,
 			cfg:       configgitlab.FunctionAuthorizedSources{TrustedFunctions: []string{"Registry.Example.com/trusted/*"}, TrustSameGroupFunctions: true},
 			want: `{
-				"functions": [{"ref": "Registry.Example.com/trusted/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.example.com/trusted/greet:1", "variable": false, "dot_segment": false}],
+				"functions": [{"ref": "Registry.Example.com/trusted/greet:1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "registry.example.com/trusted/greet:1", "variable": false, "dot_segment": false}],
 				"project": {"group": "acme", "hosts": ["gitlab.com", "registry.gitlab.com"]},
 				"config": {"trusted_functions": ["registry.example.com/trusted/*"], "trust_same_group_functions": true}
 			}`,
@@ -62,14 +62,16 @@ func TestFunctionSourcesOf(t *testing.T) {
 				remote("registry.gitlab.com/acme/%2E%2E/other/greet:1"),
 				remote("gitlab.com/acme/..%2Fother/greet@v1"),
 				remote(`gitlab.com/acme/..\\evil/greet@v1`),
+				{Ref: "!reference [.gone, func]", Kind: model.Remote, File: "ci.yml", Line: 4, Unresolved: true},
 			},
 			want: `{
 				"functions": [
-					{"ref": "$CI_REGISTRY/acme/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "$ci_registry/acme/greet:1", "variable": true, "dot_segment": false},
-					{"ref": "registry.gitlab.com/acme/../other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.gitlab.com/acme/../other/greet:1", "variable": false, "dot_segment": true},
-					{"ref": "registry.gitlab.com/acme/%2E%2E/other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "registry.gitlab.com/acme/%2e%2e/other/greet:1", "variable": false, "dot_segment": true},
-					{"ref": "gitlab.com/acme/..%2Fother/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "gitlab.com/acme/..%2fother/greet@v1", "variable": false, "dot_segment": true},
-					{"ref": "gitlab.com/acme/..\\\\evil/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "canonical": "gitlab.com/acme/..\\\\evil/greet@v1", "variable": false, "dot_segment": true}
+					{"ref": "$CI_REGISTRY/acme/greet:1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "$ci_registry/acme/greet:1", "variable": true, "dot_segment": false},
+					{"ref": "registry.gitlab.com/acme/../other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "registry.gitlab.com/acme/../other/greet:1", "variable": false, "dot_segment": true},
+					{"ref": "registry.gitlab.com/acme/%2E%2E/other/greet:1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "registry.gitlab.com/acme/%2e%2e/other/greet:1", "variable": false, "dot_segment": true},
+					{"ref": "gitlab.com/acme/..%2Fother/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "gitlab.com/acme/..%2fother/greet@v1", "variable": false, "dot_segment": true},
+					{"ref": "gitlab.com/acme/..\\\\evil/greet@v1", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "canonical": "gitlab.com/acme/..\\\\evil/greet@v1", "variable": false, "dot_segment": true},
+					{"ref": "!reference [.gone, func]", "job": "build", "file": "ci.yml", "line": 4, "resolved": false, "canonical": "!reference [.gone, func]", "variable": false, "dot_segment": false}
 				],
 				"project": {"group": "", "hosts": []},
 				"config": {"trusted_functions": [], "trust_same_group_functions": false}
