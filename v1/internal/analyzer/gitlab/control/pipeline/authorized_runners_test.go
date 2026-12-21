@@ -91,13 +91,22 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 				CI: ciOf(t, "bridge:\n  trigger: g/p\nbuild:\n  tags: [corp]\n  script: ./a.sh\n"),
 			},
 			want: `{"host": "gitlab.com", "scripts": {"a.sh": ["make"]}, "config": ` + settings + `, "jobs": [
-				{"name": "bridge", "file": ".gitlab-ci.yml", "line": 1, "trigger": true, "requests": [{"tags": [], "matrix": {}}],
+				{"name": "bridge", "file": ".gitlab-ci.yml", "line": 1, "trigger": true, "tags_resolved": true, "requests": [{"tags": [], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 					"gitlab_report_types": [], "gitlab_keywords": ["trigger"], "commands": [], "scripts": []},
-				{"name": "build", "file": ".gitlab-ci.yml", "line": 4, "trigger": false,
+				{"name": "build", "file": ".gitlab-ci.yml", "line": 4, "trigger": false, "tags_resolved": true,
 					"requests": [{"tags": [{"text": "corp", "variable": false, "prefix": "corp", "suffix": "corp"}], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 					"gitlab_report_types": [], "gitlab_keywords": ["script", "tags"], "commands": ["./a.sh"], "scripts": ["a.sh"]}
+			]}`,
+		},
+		{
+			name: "a job no file says where it comes from: the CI file",
+			doc:  &document.Document{CI: &model.Config{Path: "ci.yml", Jobs: []model.Job{{Name: "build"}}}},
+			want: `{"host": "", "scripts": {}, "config": ` + settings + `, "jobs": [
+				{"name": "build", "file": "ci.yml", "line": 0, "trigger": false, "tags_resolved": true, "requests": [{"tags": [], "matrix": {}}],
+					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
+					"gitlab_report_types": [], "gitlab_keywords": [], "commands": [], "scripts": []}
 			]}`,
 		},
 		{name: "no job", doc: &document.Document{CI: &model.Config{}}, want: `{"host": "", "jobs": [], "scripts": {}, "config": ` + settings + `}`},
@@ -296,6 +305,7 @@ func TestLabelPatterns(t *testing.T) {
 	type want struct {
 		prefix, suffix    string
 		literal, variable bool
+		github            bool
 	}
 	tests := []struct {
 		glob string
@@ -308,6 +318,7 @@ func TestLabelPatterns(t *testing.T) {
 		{"$Q*", want{prefix: "$Q", variable: true}},
 		{"${RUNNER}", want{prefix: "${RUNNER}", suffix: "${RUNNER}", literal: true, variable: true}},
 		{"%RUNNER%", want{prefix: "%RUNNER%", suffix: "%RUNNER%", literal: true, variable: true}},
+		{"${{ matrix.os }}", want{prefix: "${{ matrix.os }}", suffix: "${{ matrix.os }}", literal: true, github: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.glob, func(t *testing.T) {
@@ -315,7 +326,7 @@ func TestLabelPatterns(t *testing.T) {
 			got := labelPatterns([]string{tt.glob})
 			require.Len(t, got, 1)
 			assert.Equal(t, globPatternOf(tt.glob).Regex, got[0].Regex)
-			assert.Equal(t, tt.want, want{prefix: got[0].Prefix, suffix: got[0].Suffix, literal: got[0].Literal, variable: got[0].Variable})
+			assert.Equal(t, tt.want, want{prefix: got[0].Prefix, suffix: got[0].Suffix, literal: got[0].Literal, variable: got[0].Variable, github: got[0].Github})
 		})
 	}
 }

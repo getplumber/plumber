@@ -4,7 +4,8 @@
 #   A job in scope, by default one that reads secrets, must ask for an
 #   authorized runner: its tags satisfy an entry of authorized_runners, none
 #   is a forbidden label, and no GitLab.com hosted runner can pick it up when
-#   those are forbidden. A trigger job runs on no runner. Each combination of
+#   those are forbidden. A trigger job runs on no runner, and a job whose tags
+#   can't be read in full is left out. Each combination of
 #   a parallel:matrix that sets the tags is judged on its own.
 package gitlab.pipeline.authorized_runners
 
@@ -34,11 +35,13 @@ deny contains _finding("ISSUE-512", job, request, reason) if {
 
 _in_scope(job) if {
 	not job.trigger
+	job.tags_resolved
 	input.config.applies_to.all_jobs
 }
 
 _in_scope(job) if {
 	not job.trigger
+	job.tags_resolved
 	_capabilities[job.name]
 }
 

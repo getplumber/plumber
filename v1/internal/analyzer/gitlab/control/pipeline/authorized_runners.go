@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -35,6 +36,7 @@ type runnerJob struct {
 	File       string          `json:"file"`
 	Line       int             `json:"line"`
 	Trigger    bool            `json:"trigger"`
+	Resolved   bool            `json:"tags_resolved"`
 	Requests   []runnerRequest `json:"requests"`
 	Images     []string        `json:"images"`
 	Templates  []string        `json:"gitlab_include_template"`
@@ -87,6 +89,7 @@ type labelPattern struct {
 	Suffix   string `json:"suffix"`
 	Literal  bool   `json:"literal"`
 	Variable bool   `json:"variable"`
+	Github   bool   `json:"github_expression"`
 }
 
 type capabilityRule struct {
@@ -190,7 +193,7 @@ func globPatternOf(glob string) globPattern {
 func labelPatterns(globs []string) []labelPattern {
 	out := []labelPattern{}
 	for _, glob := range globs {
-		p := labelPattern{Regex: globPatternOf(glob).Regex, Variable: tagVariable.MatchString(glob)}
+		p := labelPattern{Regex: globPatternOf(glob).Regex, Variable: tagVariable.MatchString(glob), Github: strings.Contains(glob, "${{")}
 		p.Prefix, p.Suffix, p.Literal = literalEnds(glob)
 		out = append(out, p)
 	}
@@ -212,7 +215,7 @@ func literalEnds(glob string) (prefix, suffix string, literal bool) {
 
 func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 	out := runnerJob{
-		Name: job.Name, File: job.File, Line: job.Line, Trigger: job.Trigger,
+		Name: job.Name, File: cmp.Or(job.File, ci.Path), Line: job.Line, Trigger: job.Trigger, Resolved: !job.UnresolvedTags,
 		Requests: runnerRequests(job),
 		Images:   []string{}, Templates: []string{}, Components: []string{}, Projects: []string{},
 		Reports:  append([]string{}, job.Reports...),

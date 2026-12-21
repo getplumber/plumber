@@ -1,6 +1,7 @@
 package gitlab
 
 import (
+	"errors"
 	"io/fs"
 	"slices"
 
@@ -38,10 +39,12 @@ func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][
 	out := map[string][]string{}
 	for i, path := range paths {
 		switch {
-		case errs[i] != nil:
+		case errors.Is(errs[i], fs.ErrNotExist):
 			log.Debug().Msgf("gitlab: the script %s isn't read: %v", path, errs[i])
+		case errs[i] != nil:
+			log.Warn().Msgf("gitlab: the script %s isn't read, so what it runs isn't checked: %v", path, errs[i])
 		case len(data[i]) > maxScriptBytes:
-			log.Debug().Msgf("gitlab: the script %s is over %d KiB and isn't read", path, maxScriptBytes>>10)
+			log.Warn().Msgf("gitlab: the script %s is over %d KiB, so what it runs isn't checked", path, maxScriptBytes>>10)
 		default:
 			out[path] = capability.Lines(string(data[i]))
 		}

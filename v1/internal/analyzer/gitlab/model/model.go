@@ -54,6 +54,7 @@ type Job struct {
 	Rules               []Keyword           `json:"rules,omitempty"`
 	Project             string              `json:"-"`
 	Tags                []Keyword           `json:"-"`
+	UnresolvedTags      bool                `json:"-"`
 	Keywords            []string            `json:"-"`
 	Reports             []string            `json:"-"`
 	Matrix              []map[string]string `json:"-"`
@@ -275,7 +276,7 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 
 func (c *Config) job(key *yaml.Node) Job {
 	j := Job{Name: key.Value, File: c.files[key], Line: key.Line}
-	chain, complete := c.chain(key.Value)
+	chain, gap := c.chain(key.Value)
 	for _, r := range slices.Backward(chain) {
 		vars := c.variables(c.value(r, "variables"))
 		if len(vars) > 0 && j.Variables == nil {
@@ -283,7 +284,7 @@ func (c *Config) job(key *yaml.Node) Job {
 		}
 		maps.Copy(j.Variables, vars)
 	}
-	j.Image, j.Unresolved = c.chainImage(chain, complete)
+	j.Image, j.Unresolved = c.chainImage(chain, gap < 0)
 	j.Functions = c.functions(chain)
 	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
 	inherit := inheritOf(chain)
@@ -296,7 +297,7 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))
-	j.Tags = c.tags(chain, inherit)
+	j.Tags, j.UnresolvedTags = c.tags(chain, gap, inherit)
 	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j
 }
@@ -340,30 +341,38 @@ const (
 	tooManyItems       = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
 )
 
-func (c *Config) items(r ref, yield func(ref)) {
-	left := maxItems
-	c.each(r, 0, &left, yield)
-	c.overrun(r, left)
+type reading struct {
+	left    int
+	partial bool
 }
 
-func (c *Config) each(r ref, depth int, left *int, yield func(ref)) {
+func (c *Config) items(r ref, yield func(ref)) (whole bool) {
+	rd := &reading{left: maxItems}
+	c.each(r, 0, rd, yield)
+	c.overrun(r, rd.left)
+	return !rd.partial
+}
+
+func (c *Config) each(r ref, depth int, rd *reading, yield func(ref)) {
 	if r.node == nil {
 		return
 	}
-	*left--
+	rd.left--
 	c.left--
-	if c.over(*left) {
+	if c.over(rd.left) {
+		rd.partial = true
 		return
 	}
 	r, resolved := c.resolve(r)
 	switch {
-	case !resolved || r.node == nil || depth > maxReferences:
+	case !resolved || depth > maxReferences:
+		rd.partial = true
 	case r.node.Kind == yaml.SequenceNode:
 		for _, n := range r.node.Content {
-			if c.over(*left) {
+			if c.over(rd.left) {
 				return
 			}
-			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, left, yield)
+			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, rd, yield)
 		}
 	default:
 		yield(r)
@@ -413,29 +422,34 @@ type visit struct {
 	depth int
 }
 
-func (c *Config) chain(name string) (refs []ref, complete bool) {
+func (c *Config) chain(name string) (refs []ref, gap int) {
 	return c.bases(name, nil, map[visit]bool{})
 }
 
-func (c *Config) bases(name string, seen []string, read map[visit]bool) (refs []ref, complete bool) {
+func (c *Config) bases(name string, seen []string, read map[visit]bool) (refs []ref, gap int) {
 	r := c.top(name)
 	if r.node == nil || r.node.Kind != yaml.MappingNode || slices.Contains(seen, name) || len(seen) > maxExtends {
-		return nil, false
+		return nil, 0
 	}
 	v := visit{name, len(seen)}
 	if read[v] {
-		return nil, true
+		return nil, -1
 	}
 	read[v] = true
 	seen = append(seen, name)
 	bases, resolved := c.resolve(c.value(r, "extends"))
-	refs, complete = []ref{r}, resolved
-	for _, base := range slices.Backward(extends(bases.node)) {
-		more, ok := c.bases(base, seen, read)
-		refs = append(refs, more...)
-		complete = complete && ok
+	refs, gap = []ref{r}, -1
+	if !resolved {
+		gap = len(refs)
 	}
-	return refs, complete
+	for _, base := range slices.Backward(extends(bases.node)) {
+		more, at := c.bases(base, seen, read)
+		if gap < 0 && at >= 0 {
+			gap = len(refs) + at
+		}
+		refs = append(refs, more...)
+	}
+	return refs, gap
 }
 
 func extends(node *yaml.Node) []string {

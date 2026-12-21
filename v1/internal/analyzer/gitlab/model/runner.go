@@ -12,13 +12,17 @@ import (
 
 const maxMatrixJobs = 200
 
-func (c *Config) tags(chain []ref, inherit *yaml.Node) []Keyword {
-	r := c.first(chain, "tags")
-	if r.node == nil && inheritsDefault(inherit, "tags") {
+func (c *Config) tags(chain []ref, gap int, inherit *yaml.Node) (out []Keyword, unresolved bool) {
+	at := slices.IndexFunc(chain, func(r ref) bool { return c.value(r, "tags").node != nil })
+	unresolved = gap >= 0 && (at < 0 || at >= gap)
+	var r ref
+	switch {
+	case at >= 0:
+		r = c.value(chain[at], "tags")
+	case inheritsDefault(inherit, "tags"):
 		r = c.value(c.top("default"), "tags")
 	}
-	var out []Keyword
-	c.items(r, func(t ref) {
+	whole := c.items(r, func(t ref) {
 		if t.node.Kind != yaml.ScalarNode || yamldoc.IsNull(t.node) {
 			return
 		}
@@ -27,7 +31,7 @@ func (c *Config) tags(chain []ref, inherit *yaml.Node) []Keyword {
 			out = append(out, Keyword{Value: v, File: t.file, Line: t.node.Line})
 		}
 	})
-	return out
+	return out, unresolved || !whole
 }
 
 func keywords(chain []ref) []string {
@@ -70,24 +74,24 @@ func (c *Config) matrix(chain []ref) []map[string]string {
 		return nil
 	}
 	var out []map[string]string
-	left := maxItems
-	c.each(entries, 0, &left, func(entry ref) {
+	rd := &reading{left: maxItems}
+	c.each(entries, 0, rd, func(entry ref) {
 		if len(out) > maxMatrixJobs || entry.node.Kind != yaml.MappingNode {
 			return
 		}
-		out = append(out, c.combinations(entry, &left)...)
+		out = append(out, c.combinations(entry, rd)...)
 	})
-	c.overrun(entries, left)
-	if c.over(left) || len(out) > maxMatrixJobs {
+	c.overrun(entries, rd.left)
+	if c.over(rd.left) || len(out) > maxMatrixJobs {
 		return nil
 	}
 	return out
 }
 
-func (c *Config) combinations(entry ref, left *int) []map[string]string {
+func (c *Config) combinations(entry ref, rd *reading) []map[string]string {
 	vars := map[string][]string{}
 	yamldoc.Pairs(entry.node, func(k, _ *yaml.Node) {
-		c.each(c.value(entry, k.Value), 0, left, func(v ref) {
+		c.each(c.value(entry, k.Value), 0, rd, func(v ref) {
 			if v.node.Kind == yaml.ScalarNode && !yamldoc.IsNull(v.node) {
 				vars[k.Value] = append(vars[k.Value], v.node.Value)
 			}

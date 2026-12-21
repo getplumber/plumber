@@ -80,10 +80,20 @@ verdicts := {
 		"tags": ["${RUNNER}"],
 		"want": set(),
 	},
-	"a variable pattern authorizes no other variable": {
+	"a variable pattern could authorize another variable": {
 		"config": settings([["$RUNNER"]], [], false),
 		"tags": ["$OTHER"],
-		"want": {["ISSUE-511", satisfies_none]},
+		"want": {["ISSUE-512", variables_decide]},
+	},
+	"a variable could hold a forbidden label that is a variable": {
+		"config": settings([], ["$SHARED_POOL"], false),
+		"tags": ["$POOL"],
+		"want": {["ISSUE-512", "and `$POOL` could hold a forbidden label"]},
+	},
+	"a pattern with a GitHub expression only matches it as written": {
+		"config": settings([], ["${{ matrix.os }}"], false),
+		"tags": ["$POOL"],
+		"want": set(),
 	},
 	"a wildcard authorizes any variable": {"config": settings([["*"]], [], false), "tags": ["$X"], "want": set()},
 	"a wildcard doesn't match the text of a variable": {
@@ -178,7 +188,7 @@ possible := [
 	["runner-$X-prod", pattern("runner-prod"), set()],
 	["pool-$P", pattern("corp"), set()],
 	["$P", pattern("corp"), {"ISSUE-512"}],
-	["$P", pattern("$Q*"), set()],
+	["$P", pattern("$Q*"), {"ISSUE-512"}],
 	["$P", escaped, {"ISSUE-512"}],
 	["a$P-b$Q-c", pattern("a1-b2-c"), {"ISSUE-512"}],
 	["a$P-b$Q-c", pattern("a1-b2-d"), set()],

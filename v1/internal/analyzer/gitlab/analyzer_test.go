@@ -397,7 +397,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		goneRaw   = "/api/v4/projects/g%2Fp/repository/files/ci%2Fgone%2Esh/raw?ref=abc"
 		hosted    = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
 		none      = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
-		unknown   = "gitlab: offline, the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
+		unknown   = "warn: gitlab: offline, the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
 	)
 	routes := map[string]route{
 		projectPath: {body: `{"id": 1, "default_branch": "main"}`},
@@ -435,20 +435,20 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			want: want{
 				findings: []string{hosted},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, deployRaw, goneRaw},
-				logs:     []string{"gitlab: the script ci/gone.sh isn't read: open g/p/ci/gone.sh: file does not exist"},
+				logs:     []string{"debug: gitlab: the script ci/gone.sh isn't read: open g/p/ci/gone.sh: file does not exist"},
 			},
 		},
 		{
 			name:     "an offline run reads the scripts from the workspace",
 			files:    files,
 			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp},
-			want:     want{findings: []string{none}, logs: []string{"gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+			want:     want{findings: []string{none}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run doesn't know the host, and says so",
 			files:    files,
 			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
-			want:     want{logs: []string{unknown, "gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+			want:     want{logs: []string{unknown, "debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "a CI/CD variable names the image that gives the capability",
@@ -458,6 +458,15 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 				findings: []string{"ISSUE-511 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
 			},
+		},
+		{
+			name:     "offline, tags the run can't read leave the job out",
+			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [{project: g/lib, file: a.yml}]\nbase:\n  extends: .included\nlocal:\n  extends: .included\n  tags: [mine]\nref:\n  tags: !reference [.included, tags]\nnone:\n  script: x\n")}},
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			want: want{findings: []string{
+				"ISSUE-511 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
+				"ISSUE-511 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
+			}, logs: []string{"warn: gitlab: offline, 1 include of .gitlab-ci.yml isn't in the repository and isn't read"}},
 		},
 		{
 			name:     "every job in scope: no script is read",

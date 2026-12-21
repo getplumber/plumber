@@ -18,6 +18,7 @@ pattern(source) := {
 	"suffix": parts[count(parts) - 1],
 	"literal": count(parts) == 1,
 	"variable": regex.match(variable, source),
+	"github_expression": contains(source, "${{"),
 } if {
 	parts := split(source, "*")
 }
@@ -38,7 +39,7 @@ request(texts, matrix) := {"tags": [tag(text) | some text in texts], "matrix": m
 
 job(name, requests, fields) := object.union(
 	{
-		"name": name, "file": ".gitlab-ci.yml", "line": 4, "trigger": false, "requests": requests,
+		"name": name, "file": ".gitlab-ci.yml", "line": 4, "trigger": false, "tags_resolved": true, "requests": requests,
 		"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 		"gitlab_report_types": [], "gitlab_keywords": [], "commands": [], "scripts": [],
 	},
@@ -113,6 +114,16 @@ messages := {
 	"a trigger job, every job in scope": {
 		"jobs": [job("bridge", [request([], {})], {"trigger": true})],
 		"config": settings([["corp"]], [], false),
+		"want": set(),
+	},
+	"tags that can't be read, every job in scope": {
+		"jobs": [job("build", [request([], {})], {"tags_resolved": false})],
+		"config": settings([["corp"]], [], false),
+		"want": set(),
+	},
+	"tags that can't be read, in a job that has the capability": {
+		"jobs": [job("build", [request(["$X"], {})], object.union(reads_secrets, {"tags_resolved": false}))],
+		"config": corp_secrets,
 		"want": set(),
 	},
 	"a trigger job that has the capability": {

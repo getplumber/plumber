@@ -96,7 +96,7 @@ func TestParse(t *testing.T) {
 			name: "extends deeper than GitLab follows",
 			yaml: deepExtends(),
 			want: want{
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true}},
+				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
 				error: assert.NoError,
 			},
 		},
@@ -200,9 +200,9 @@ func TestParse(t *testing.T) {
 			yaml: "build:\n  extends: .included\nloop:\n  extends: loop\nlist:\n  extends: [.a, 1, [x]]\n.a:\n  image: a:1\n",
 			want: want{
 				jobs: []Job{
-					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true},
-					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true},
-					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
+					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
+					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
 				},
 				error: assert.NoError,
 			},
@@ -383,7 +383,7 @@ func TestConfigJob(t *testing.T) {
 		{
 			name: "extends a job the file doesn't have",
 			yaml: "build:\n  extends: .included\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
 		},
 		{
 			name: "image that references a job the file doesn't have",
@@ -589,8 +589,8 @@ func TestConfigServices(t *testing.T) {
 func TestConfigChain(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		ids      []string
-		complete bool
+		ids []string
+		gap int
 	}
 	tests := []struct {
 		name string
@@ -598,33 +598,39 @@ func TestConfigChain(t *testing.T) {
 		job  string
 		want want
 	}{
-		{name: "no extends", yaml: "build:\n  id: build\n", job: "build", want: want{ids: []string{"build"}, complete: true}},
+		{name: "no extends", yaml: "build:\n  id: build\n", job: "build", want: want{ids: []string{"build"}, gap: -1}},
 		{
 			name: "one base",
 			yaml: ".a:\n  id: .a\nbuild:\n  id: build\n  extends: .a\n",
 			job:  "build",
-			want: want{ids: []string{"build", ".a"}, complete: true},
+			want: want{ids: []string{"build", ".a"}, gap: -1},
 		},
 		{
 			name: "the last base of a list comes first, each with its own bases",
 			yaml: ".a:\n  id: .a\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
 			job:  "build",
-			want: want{ids: []string{"build", ".b", ".c", ".a"}, complete: true},
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, gap: -1},
 		},
-		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}}},
-		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}}},
-		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}}},
+		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}, gap: 1}},
+		{
+			name: "the base the file doesn't have is between two others",
+			yaml: ".a:\n  id: .a\n.b:\n  id: .b\nbuild:\n  id: build\n  extends: [.a, .x, .b]\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".b", ".a"}, gap: 2},
+		},
+		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}, gap: 1}},
+		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}, gap: 1}},
 		{
 			name: "a base two others extend is read once, where it comes first",
 			yaml: ".a:\n  id: .a\n  extends: .c\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
 			job:  "build",
-			want: want{ids: []string{"build", ".b", ".c", ".a"}, complete: true},
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, gap: -1},
 		},
 		{
 			name: "a base repeated at each level",
 			yaml: repeatedExtends(),
 			job:  "build",
-			want: want{ids: []string{"build", ".j8", ".j7", ".j6", ".j5", ".j4", ".j3", ".j2", ".j1", ".j0"}, complete: true},
+			want: want{ids: []string{"build", ".j8", ".j7", ".j6", ".j5", ".j4", ".j3", ".j2", ".j1", ".j0"}, gap: -1},
 		},
 		{name: "job the file doesn't have", yaml: "build:\n  id: build\n", job: "nope"},
 		{name: "job that is no mapping", yaml: "build: [x]\n", job: "build"},
@@ -632,19 +638,18 @@ func TestConfigChain(t *testing.T) {
 			name: "deeper than maxExtends",
 			yaml: deepExtends(),
 			job:  "build",
-			want: want{ids: []string{"build", ".ja", ".jb", ".jc", ".jd", ".je", ".jf", ".jg", ".jh", ".ji", ".jj", ".jk"}},
+			want: want{ids: []string{"build", ".ja", ".jb", ".jc", ".jd", ".je", ".jf", ".jg", ".jh", ".ji", ".jj", ".jk"}, gap: 12},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			refs, complete := config(t, tt.yaml).chain(tt.job)
+			refs, gap := config(t, tt.yaml).chain(tt.job)
 			var got []string
 			for _, r := range refs {
 				got = append(got, yamldoc.Value(r.node, "id").Value)
 			}
-			assert.Equal(t, tt.want.ids, got)
-			assert.Equal(t, tt.want.complete, complete)
+			assert.Equal(t, tt.want, want{ids: got, gap: gap})
 		})
 	}
 }

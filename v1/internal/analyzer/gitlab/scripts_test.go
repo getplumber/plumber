@@ -3,6 +3,7 @@ package gitlab
 import (
 	"bytes"
 	"encoding/json/v2"
+	"errors"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -29,10 +30,11 @@ func messages(t *testing.T, logs *bytes.Buffer) []string {
 	var out []string
 	for line := range strings.Lines(logs.String()) {
 		var entry struct {
+			Level   string `json:"level"`
 			Message string `json:"message"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(line), &entry))
-		out = append(out, entry.Message)
+		out = append(out, entry.Level+": "+entry.Message)
 	}
 	return out
 }
@@ -61,13 +63,22 @@ func TestFillScripts(t *testing.T) {
 	}
 }
 
+type refusing struct{ fstest.MapFS }
+
+func (r refusing) ReadFile(name string) ([]byte, error) {
+	if name == "refused.sh" {
+		return nil, errors.New("403 Forbidden")
+	}
+	return r.MapFS.ReadFile(name)
+}
+
 func TestReadScripts(t *testing.T) {
 	t.Parallel()
-	files := fstest.MapFS{
+	files := refusing{fstest.MapFS{
 		"a.sh":    {Data: []byte("# c\nvault kv get x\n")},
 		"full.sh": {Data: bytes.Repeat([]byte("x"), maxScriptBytes)},
 		"big.sh":  {Data: bytes.Repeat([]byte("x"), maxScriptBytes+1)},
-	}
+	}}
 	type want struct {
 		scripts map[string][]string
 		logs    []string
@@ -83,9 +94,14 @@ func TestReadScripts(t *testing.T) {
 			name: "missing and too big",
 			ci:   "a:\n  script: [./big.sh, ./b.sh]\n",
 			want: want{scripts: map[string][]string{}, logs: []string{
-				"gitlab: the script b.sh isn't read: open b.sh: file does not exist",
-				"gitlab: the script big.sh is over 256 KiB and isn't read",
+				"debug: gitlab: the script b.sh isn't read: open b.sh: file does not exist",
+				"warn: gitlab: the script big.sh is over 256 KiB, so what it runs isn't checked",
 			}},
+		},
+		{
+			name: "a script the provider refuses, once for every job that runs it",
+			ci:   "a:\n  script: ./refused.sh\nb:\n  script: ./refused.sh\n",
+			want: want{scripts: map[string][]string{}, logs: []string{"warn: gitlab: the script refused.sh isn't read, so what it runs isn't checked: 403 Forbidden"}},
 		},
 		{name: "no script", ci: "a:\n  script: make\n", want: want{scripts: map[string][]string{}}},
 	}

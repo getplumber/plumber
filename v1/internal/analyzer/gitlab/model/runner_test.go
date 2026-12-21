@@ -16,6 +16,7 @@ func TestConfigRunner(t *testing.T) {
 	type want struct {
 		project  string
 		tags     []Keyword
+		unread   bool
 		keywords []string
 		reports  []string
 		matrix   []map[string]string
@@ -73,6 +74,54 @@ func TestConfigRunner(t *testing.T) {
 			yaml: "a:\n  parallel:\n    matrix:\n      - OS: [amd, arm]\n        N: 1\n        E: ~\n      - OS: [[x]]\n      - x\n",
 			job:  "a",
 			want: want{keywords: []string{"parallel"}, matrix: []map[string]string{{"N": "1", "OS": "amd"}, {"N": "1", "OS": "arm"}, {"OS": "x"}}},
+		},
+		{
+			name: "no tags, and a base the file doesn't have",
+			yaml: "a:\n  extends: .x\n",
+			job:  "a",
+			want: want{unread: true, keywords: []string{"extends"}},
+		},
+		{
+			name: "own tags, and a base the file doesn't have",
+			yaml: "a:\n  extends: .x\n  tags: [corp]\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 3}}, keywords: []string{"extends", "tags"}},
+		},
+		{
+			name: "no own tag, and a base the file doesn't have",
+			yaml: "a:\n  extends: .x\n  tags: []\n",
+			job:  "a",
+			want: want{keywords: []string{"extends", "tags"}},
+		},
+		{
+			name: "the tags of a base that wins over the one the file doesn't have",
+			yaml: ".b:\n  tags: [corp]\na:\n  extends: [.x, .b]\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 2}}, keywords: []string{"extends", "tags"}},
+		},
+		{
+			name: "the tags of a base the missing one could win over",
+			yaml: ".b:\n  tags: [corp]\na:\n  extends: [.b, .x]\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 2}}, unread: true, keywords: []string{"extends", "tags"}},
+		},
+		{
+			name: "default tags that a missing base could replace",
+			yaml: "default:\n  tags: [corp]\na:\n  extends: .x\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 2}}, unread: true, keywords: []string{"extends"}},
+		},
+		{
+			name: "a reference among the tags that doesn't resolve",
+			yaml: "a:\n  tags: [corp, !reference [.x, tags]]\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 2}}, unread: true, keywords: []string{"tags"}},
+		},
+		{
+			name: "tags over the limit of items",
+			yaml: nested(byAlias, "corp") + "a:\n  tags: *l8\n",
+			job:  "a",
+			want: want{tags: []Keyword{{"corp", file, 1}}, unread: true, keywords: []string{"tags"}},
 		},
 		{
 			name: "aliases in the tags and the matrix",
@@ -173,7 +222,7 @@ func TestConfigRunner(t *testing.T) {
 			i := slices.IndexFunc(c.Jobs, func(j Job) bool { return j.Name == tt.job })
 			require.GreaterOrEqual(t, i, 0)
 			j := c.Jobs[i]
-			assert.Equal(t, tt.want, want{project: j.Project, tags: j.Tags, keywords: j.Keywords, reports: j.Reports, matrix: j.Matrix})
+			assert.Equal(t, tt.want, want{project: j.Project, tags: j.Tags, unread: j.UnresolvedTags, keywords: j.Keywords, reports: j.Reports, matrix: j.Matrix})
 		})
 	}
 }

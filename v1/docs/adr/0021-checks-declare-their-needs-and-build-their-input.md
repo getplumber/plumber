@@ -47,7 +47,9 @@ Capabilities and runner labels are globs that a policy matches, and Go gives it 
 which `mvdan.cc/sh/v3/pattern` writes and `regex.match` compares. `glob.match` would read them differently from the
 old CLI: it takes `{a,b}` as alternatives, so `${RUNNER_TAG}` doesn't match itself, and it refuses `[a-cx-z]`. Go also
 gives what a tag or a pattern is made of, such as the fixed text around a variable, and the policy decides whether a
-tag matches, could match or doesn't. `pkg/config` refuses a pattern the library can't translate.
+tag matches, could match or doesn't. Inside `[...]`, Go first escapes the characters that the old CLI reads as
+plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
+nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
 
 A required need that can't be read leaves its checks out, and the other checks run:
 

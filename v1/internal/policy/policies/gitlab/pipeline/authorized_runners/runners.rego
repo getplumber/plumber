@@ -103,9 +103,11 @@ _matches(tag, pattern) if {
 # title: The tag could match the pattern
 # description: |
 #   Some value of the tag's variables could make it match: the fixed text
-#   around the variables fits the start and the end of the pattern.
+#   around the variables fits the start and the end of the pattern. A pattern
+#   with a GitHub expression only matches a tag as written.
 _could_match(tag, pattern) if {
-	_open(tag.variable, pattern.variable)
+	tag.variable
+	not pattern.github_expression
 	pattern.regex
 	_one_starts_other(tag.prefix, pattern.prefix)
 	_one_ends_other(tag.suffix, pattern.suffix)
