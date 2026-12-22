@@ -225,15 +225,14 @@ func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 	if len(job.Tags) > 0 {
 		out.File, out.Line = job.Tags[0].File, job.Tags[0].Line
 	}
-	for _, s := range job.Scripts {
-		out.Commands = append(out.Commands, capability.Lines(s.Text)...)
-		out.Scripts = append(out.Scripts, capability.WrapperPaths(s.Text)...)
-	}
 	if img := ci.JobImage(job); img != nil {
 		out.Images = append(out.Images, container.RepositoryKey(img.Ref))
 	}
-	for _, line := range out.Commands {
-		if ref, ok := capability.ContainerRunImage(line); ok {
+	for _, s := range job.Scripts {
+		script := capability.Read(s.Text)
+		out.Commands = append(out.Commands, script.Commands...)
+		out.Scripts = append(out.Scripts, script.Paths...)
+		for _, ref := range script.Images {
 			out.Images = append(out.Images, container.RepositoryKey(ref))
 		}
 	}

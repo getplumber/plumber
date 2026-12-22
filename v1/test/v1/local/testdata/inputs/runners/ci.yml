@@ -22,3 +22,32 @@ sign:
 build:
   tags: [shared-gpu]
   script: make
+publish-if:
+  tags: [shared]
+  script: if [ -f runners/publish.sh ]; then ./runners/publish.sh; fi
+publish-not:
+  tags: [shared]
+  script: "! ./runners/publish.sh"
+publish-output:
+  tags: [shared]
+  script: OUT=$(./runners/publish.sh)
+publish-heredoc:
+  tags: [shared]
+  script:
+    - |
+      cat <<EOF | sh
+      ./runners/publish.sh
+      EOF
+notes:
+  tags: [shared]
+  script:
+    - |
+      cat <<EOF > notes.txt
+      ./runners/publish.sh
+      EOF
+read-token:
+  tags: [shared]
+  script:
+    - |
+      vault \
+        kv get -field=token secret/publish

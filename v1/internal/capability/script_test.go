@@ -36,7 +36,7 @@ func TestLines(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{lines: Lines(tt.text)})
+			assert.Equal(t, tt.want, want{lines: lines(tt.text)})
 		})
 	}
 }
@@ -71,73 +71,8 @@ func TestContainerRunImage(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.line, func(t *testing.T) {
 			t.Parallel()
-			image, ok := ContainerRunImage(tt.line)
+			image, ok := containerRunImage(strings.Fields(tt.line))
 			assert.Equal(t, tt.want, want{image: image, ok: ok})
-		})
-	}
-}
-
-func TestWrapperPaths(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		paths []string
-	}
-	tests := []struct {
-		entry string
-		want  want
-	}{
-		{"./scripts/scan.sh", want{[]string{"scripts/scan.sh"}}},
-		{"sh scripts/scan.sh --fast", want{[]string{"scripts/scan.sh"}}},
-		{"bash ./ci/secrets.bash", want{[]string{"ci/secrets.bash"}}},
-		{"source tools/env.sh", want{[]string{"tools/env.sh"}}},
-		{". ./tools/env.sh", want{[]string{"tools/env.sh"}}},
-		{"FOO=1 ./scripts/scan.sh", want{[]string{"scripts/scan.sh"}}},
-		{"FOO=1", want{}},
-		{"=x ./a.sh", want{}},
-		{"F-O=1 ./a.sh", want{}},
-		{"/usr/local/bin/scan.sh", want{}},
-		{"../outside/scan.sh", want{}},
-		{"gitleaks detect", want{}},
-		{"sh -c \"gitleaks detect\"", want{}},
-		{"python scripts/scan.py", want{}},
-		{"bash -x ci/scan.sh", want{[]string{"ci/scan.sh"}}},
-		{"sh -e ci/scan.sh", want{[]string{"ci/scan.sh"}}},
-		{"sh -eu scan.sh", want{[]string{"scan.sh"}}},
-		{"bash -euo pipefail scan.sh", want{[]string{"scan.sh"}}},
-		{"bash -o pipefail scan.sh", want{[]string{"scan.sh"}}},
-		{"bash -- scan.sh", want{[]string{"scan.sh"}}},
-		{"bash -c \"./scan.sh\"", want{}},
-		{"sh -x -c \"gitleaks detect\"", want{}},
-		{"bash -x", want{}},
-		{"bash -o", want{}},
-		{"cd ci && ./scan.sh", want{[]string{"ci/scan.sh"}}},
-		{"make prep && ./scripts/scan.sh", want{[]string{"scripts/scan.sh"}}},
-		{"make prep || ./scripts/scan.sh", want{[]string{"scripts/scan.sh"}}},
-		{"echo 'a;b' | ./scripts/scan.sh", want{[]string{"scripts/scan.sh"}}},
-		{"./scripts/scan.sh;", want{[]string{"scripts/scan.sh"}}},
-		{"cd /opt && ./scan.sh", want{}},
-		{"cd .. && ./scan.sh", want{}},
-		{"cd $DIR && ./scan.sh", want{}},
-		{"cd a b && ./scan.sh", want{}},
-		{"set -e\n./scripts/scan.sh\n", want{[]string{"scripts/scan.sh"}}},
-		{"set -e\r\n./scripts/scan.sh\r\n", want{[]string{"scripts/scan.sh"}}},
-		{"cd ci\n./scan.sh\n", want{[]string{"ci/scan.sh"}}},
-		{"# ./scripts/scan.sh", want{}},
-		{"#./scripts/scan.sh", want{}},
-		{"set -e\n# ./scripts/scan.sh\n", want{}},
-		{"echo hi # ./scripts/scan.sh", want{}},
-		{"# old\n./scripts/scan.sh\n", want{[]string{"scripts/scan.sh"}}},
-		{"./ci/setup.sh\n./ci/scan.sh\n", want{[]string{"ci/setup.sh", "ci/scan.sh"}}},
-		{"./a.sh && cd ci && ./b.sh; sh c.sh", want{[]string{"a.sh", "ci/b.sh", "ci/c.sh"}}},
-		{"./a.sh && cd /opt && ./b.sh", want{[]string{"a.sh"}}},
-		{strings.Repeat("cd a && ", 16) + "./x.sh", want{[]string{strings.Repeat("a/", 16) + "x.sh"}}},
-		{strings.Repeat("cd a && ", 17) + "./x.sh", want{}},
-		{"cd " + strings.Repeat("a", 1024) + " && ./x.sh", want{}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.entry, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{paths: WrapperPaths(tt.entry)})
 		})
 	}
 }

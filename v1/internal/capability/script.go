@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-func Lines(text string) []string {
+func lines(text string) []string {
 	var out []string
 	for l := range strings.SplitSeq(text, "\n") {
 		if l = strings.TrimSpace(stripComment(l)); l != "" {
@@ -77,8 +77,7 @@ var containerRunBoolFlags = map[string]bool{
 	"--": true,
 }
 
-func ContainerRunImage(line string) (string, bool) {
-	fields := strings.Fields(line)
+func containerRunImage(fields []string) (string, bool) {
 	for i := 0; i+1 < len(fields); i++ {
 		switch path.Base(strings.TrimLeft(fields[i], `"'`)) {
 		case "docker", "podman", "nerdctl":
@@ -121,33 +120,12 @@ const (
 	maxCdDirBytes = 1024
 )
 
-func WrapperPaths(entry string) []string {
-	var out []string
-	dir := ""
-	cds := 0
-	for _, seg := range splitSegments(entry) {
-		fields := strings.Fields(seg)
-		if len(fields) > 0 && fields[0] == "cd" {
-			cds++
-			if len(fields) != 2 || !safeRelative(fields[1]) || cds > maxCdSegments || len(dir)+1+len(fields[1]) > maxCdDirBytes {
-				return out
-			}
-			dir = path.Join(dir, fields[1])
-			continue
-		}
-		if rel, ok := segmentWrapperPath(fields); ok {
-			out = append(out, path.Join(dir, rel))
-		}
-	}
-	return out
-}
-
 func safeRelative(p string) bool {
 	return !strings.HasPrefix(p, "/") && !strings.HasPrefix(p, "~") && !strings.HasPrefix(p, "-") &&
 		!strings.Contains(p, "..") && !strings.ContainsAny(p, "$\"'`")
 }
 
-func segmentWrapperPath(fields []string) (string, bool) {
+func wrapperPath(fields []string) (string, bool) {
 	for len(fields) > 0 && isAssignment(fields[0]) {
 		fields = fields[1:]
 	}
@@ -155,13 +133,12 @@ func segmentWrapperPath(fields []string) (string, bool) {
 		return "", false
 	}
 	candidate := fields[0]
-	switch candidate {
-	case "sh", "bash", "source", ".":
-		launched, ok := launchedScript(fields[1:])
-		if !ok {
+	if shell(candidate) || candidate == "source" || candidate == "." {
+		operand, inline, ok := shellArgs(fields[1:])
+		if !ok || inline {
 			return "", false
 		}
-		candidate = launched
+		candidate = operand
 	}
 	if !strings.HasSuffix(candidate, ".sh") && !strings.HasSuffix(candidate, ".bash") {
 		return "", false
@@ -172,7 +149,15 @@ func segmentWrapperPath(fields []string) (string, bool) {
 	return strings.TrimPrefix(candidate, "./"), true
 }
 
-func launchedScript(args []string) (string, bool) {
+func shell(word string) bool {
+	switch path.Base(word) {
+	case "sh", "bash":
+		return true
+	}
+	return false
+}
+
+func shellArgs(args []string) (operand string, inline, ok bool) {
 	i := 0
 	for i < len(args) {
 		f := args[i]
@@ -180,25 +165,23 @@ func launchedScript(args []string) (string, bool) {
 			i++
 			break
 		}
-		if f == "-o" || f == "+o" {
+		if f == "+o" {
 			i += 2
 			continue
 		}
 		if !strings.HasPrefix(f, "-") {
 			break
 		}
-		if strings.ContainsRune(f[1:], 'c') {
-			return "", false
-		}
+		inline = inline || !strings.HasPrefix(f, "--") && strings.ContainsRune(f[1:], 'c')
 		i++
 		if strings.HasSuffix(f, "o") {
 			i++
 		}
 	}
 	if i >= len(args) {
-		return "", false
+		return "", inline, false
 	}
-	return args[i], true
+	return args[i], inline, true
 }
 
 func isAssignment(word string) bool {

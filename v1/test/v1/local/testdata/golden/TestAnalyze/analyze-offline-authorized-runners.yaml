@@ -32,9 +32,69 @@ stdout: |
         "line": 14,
         "job": "publish",
         "message": "Job `publish` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 26,
+        "job": "publish-if",
+        "message": "Job `publish-if` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 29,
+        "job": "publish-not",
+        "message": "Job `publish-not` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 32,
+        "job": "publish-output",
+        "message": "Job `publish-output` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 35,
+        "job": "publish-heredoc",
+        "message": "Job `publish-heredoc` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 42,
+        "job": "notes",
+        "message": "Job `notes` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "gitlab",
+        "control": "pipeline",
+        "severity": "high",
+        "file": "runners/ci.yml",
+        "line": 49,
+        "job": "read-token",
+        "message": "Job `read-token` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
       }
     ]
   }
 stderr: |
   INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
-  WRN found 3 findings
+  WRN found 9 findings

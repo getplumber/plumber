@@ -46,7 +46,7 @@ func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][
 		case len(data[i]) > maxScriptBytes:
 			log.Warn().Msgf("gitlab: the script %s is over %d KiB, so what it runs isn't checked", path, maxScriptBytes>>10)
 		default:
-			out[path] = capability.Lines(string(data[i]))
+			out[path] = capability.Read(string(data[i])).Commands
 		}
 	}
 	return out
@@ -59,7 +59,7 @@ func scriptPaths(ci *model.Config) []string {
 			continue
 		}
 		for _, s := range job.Scripts {
-			out = append(out, capability.WrapperPaths(s.Text)...)
+			out = append(out, capability.Read(s.Text).Paths...)
 		}
 	}
 	slices.Sort(out)
