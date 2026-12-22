@@ -152,6 +152,26 @@ func TestCheckoutPinnedShaNeedsEveryHeadCheckoutPinned(t *testing.T) {
 	if !checkoutPinnedSha(Job{Uses: []Action{upper}}) {
 		t.Error("an Actions/Checkout head.sha checkout read as not pinned")
 	}
+	via := func(refs ...string) Action {
+		sources := make([]RefSource, len(refs))
+		for i, r := range refs {
+			sources[i] = RefSource{Ref: r}
+		}
+		return Action{Uses: "actions/checkout@v5", With: map[string]any{"ref": "${{ needs.ctx.outputs.sha }}"}, RefSources: sources}
+	}
+	const headSha = "github.event.pull_request.head.sha"
+	if !checkoutPinnedSha(Job{Uses: []Action{via(headSha)}}) {
+		t.Error("a job output holding head.sha read as not pinned")
+	}
+	if checkoutPinnedSha(Job{Uses: []Action{via(headSha, UnresolvedSource)}}) {
+		t.Error("a job output that may hold something else read as pinned")
+	}
+	if checkoutPinnedSha(Job{Uses: []Action{checkoutHeadSha, via("github.event.pull_request.head.ref")}}) {
+		t.Error("a head.sha checkout and a job output holding head.ref read as pinned")
+	}
+	if checkoutPinnedSha(Job{Uses: []Action{via("github.sha")}}) {
+		t.Error("a job output holding the base commit read as pinned")
+	}
 }
 
 // issuesOrLabel is a job on issues and on a labeled pull_request_target,

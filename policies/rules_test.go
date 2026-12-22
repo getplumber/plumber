@@ -204,6 +204,10 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 	cases := []struct {
 		fixture      string
 		expectedHits []string
+		// line and ref are the finding's: its checkout step's line and the
+		// fork-controlled ref. Checked when set.
+		line int
+		ref  string
 	}{
 		// pull_request_target exploits are owned by ISSUE-804
 		// (pull-request-target-with-head-checkout). ISSUE-802 must
@@ -267,6 +271,58 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 			fixture:      "violation_author_association_negation.yml",
 			expectedHits: []string{"violation_author_association_negation/handler"},
 		},
+		// #747: the fork commit reaches the checkout through step and job
+		// outputs.
+		{
+			fixture:      "violation_job_output.yml",
+			expectedHits: []string{"violation_job_output/test"},
+			line:         26,
+			ref:          "github.event.workflow_run.head_sha",
+		},
+		{
+			fixture:      "violation_job_output_second_checkout.yml",
+			expectedHits: []string{"violation_job_output_second_checkout/test"},
+			line:         18,
+			ref:          "github.event.workflow_run.head_sha",
+		},
+		{
+			fixture:      "violation_job_output_env.yml",
+			expectedHits: []string{"violation_job_output_env/test"},
+		},
+		{
+			fixture:      "violation_job_output_or_chain.yml",
+			expectedHits: []string{"violation_job_output_or_chain/test"},
+		},
+		{
+			fixture:      "violation_job_output_chained.yml",
+			expectedHits: []string{"violation_job_output_chained/test"},
+		},
+		{
+			fixture:      "violation_step_output.yml",
+			expectedHits: []string{"violation_step_output/test"},
+		},
+		// #747: an output that never holds the fork commit, and a job
+		// guarded to upstream pushes.
+		{
+			fixture:      "clean_job_output_base_sha.yml",
+			expectedHits: nil,
+		},
+		{
+			fixture:      "clean_job_output_compared.yml",
+			expectedHits: nil,
+		},
+		{
+			fixture:      "clean_job_output_same_env_name.yml",
+			expectedHits: nil,
+		},
+		{
+			fixture:      "clean_job_output_push_guard.yml",
+			expectedHits: nil,
+		},
+		{
+			fixture:      "clean_job_output_source_push_guard.yml",
+			expectedHits: nil,
+		},
 	}
 
 	engine := opaengine.New()
@@ -306,6 +362,9 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 					continue
 				}
 				hits = append(hits, f.Job)
+				if tc.line != 0 && (f.Line != tc.line || f.Subject != tc.ref) {
+					t.Errorf("%s: finding on line %d for %q, want line %d for %q", tc.fixture, f.Line, f.Subject, tc.line, tc.ref)
+				}
 			}
 			sort.Strings(hits)
 			expected := append([]string(nil), tc.expectedHits...)
@@ -6075,6 +6134,10 @@ func TestIssue415_PullRequestTargetWithHeadCheckout(t *testing.T) {
 	}{
 		{"violation_head_sha.yml", []string{"violation_head_sha/preview"}},
 		{"violation_head_ref.yml", []string{"violation_head_ref/preview"}},
+		{"violation_job_output.yml", []string{"violation_job_output/preview"}},
+		{"violation_job_output_env.yml", []string{"violation_job_output_env/preview"}},
+		{"clean_job_output_base_sha.yml", nil},
+		{"downgraded_job_output_source_guard.yml", []string{"downgraded_job_output_source_guard/preview"}},
 		{"clean_no_ref.yml", nil},
 		{"clean_pull_request.yml", nil},
 		{"downgraded_fork_guard.yml", []string{"downgraded_fork_guard/preview"}},
@@ -6096,6 +6159,14 @@ func TestIssue804_ForkGuardDowngradesNeverSuppresses(t *testing.T) {
 	checkout := ir.Action{Uses: "actions/checkout@v4", With: map[string]any{"ref": "${{ github.event.pull_request.head.sha }}"}}
 	guardedCheckout := checkout
 	guardedCheckout.If = guard
+	headSource := func(conditions ...string) ir.RefSource {
+		return ir.RefSource{Ref: "github.event.pull_request.head.sha", Conditions: conditions}
+	}
+	viaOutput := func(sources ...ir.RefSource) ir.Job {
+		return ir.Job{Name: "preview", Triggers: []string{"pull_request_target"}, Uses: []ir.Action{{
+			Uses: "actions/checkout@v4", With: map[string]any{"ref": "${{ needs.ctx.outputs.sha }}"}, RefSources: sources,
+		}}}
+	}
 	cases := []struct {
 		name    string
 		job     ir.Job
@@ -6109,6 +6180,11 @@ func TestIssue804_ForkGuardDowngradesNeverSuppresses(t *testing.T) {
 		// the checkout runs: the fork code already executed unguarded.
 		{"unrelated step if", ir.Job{Name: "preview", Triggers: []string{"pull_request_target"}, Conditions: []string{guard}, Uses: []ir.Action{checkout}}, false},
 		{"no guard", ir.Job{Name: "preview", Triggers: []string{"pull_request_target"}, Uses: []ir.Action{checkout}}, false},
+		// A ref read from an output (#747): the guard counts where the
+		// output is set, when every PR head the ref can hold is under one.
+		{"guarded source", viaOutput(headSource(guard)), true},
+		{"one source of two guarded", viaOutput(headSource(guard), headSource()), false},
+		{"unguarded source", viaOutput(headSource()), false},
 	}
 	for _, c := range cases {
 		findings, err := evaluateStrict(engine, context.Background(), &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, Jobs: []ir.Job{c.job}}, nil)

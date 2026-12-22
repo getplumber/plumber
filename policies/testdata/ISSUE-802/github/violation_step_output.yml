@@ -1,0 +1,16 @@
+# The fork commit reaches the checkout through an output of the same job (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      HEAD: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - id: ctx
+        run: echo "sha=${HEAD}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ctx.outputs.sha }}

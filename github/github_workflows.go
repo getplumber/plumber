@@ -1331,13 +1331,18 @@ func parseGitHubWorkflowJobs(data []byte, namespace, originFile string) ([]ir.Jo
 		locations:            scanGitHubJobLocations(data),
 	}
 
-	jobs := make([]ir.Job, 0, len(wf.Jobs))
+	sections := make(map[string]map[string]any, len(wf.Jobs))
 	for jobName, v := range wf.Jobs {
-		section, ok := ghCastStringMap(v)
-		if !ok {
-			continue
+		if section, ok := ghCastStringMap(v); ok {
+			sections[jobName] = section
 		}
-		jobs = append(jobs, buildJob(jobName, section, wfCtx, namespace, originFile))
+	}
+	sources := outputSources{workflowEnv: wfCtx.env, jobs: sections, steps: map[string]*outputStep{}}
+	jobs := make([]ir.Job, 0, len(sections))
+	for jobName, section := range sections {
+		job := buildJob(jobName, section, wfCtx, namespace, originFile)
+		sources.annotate(jobName, job.Uses)
+		jobs = append(jobs, job)
 	}
 	return jobs, nil
 }
@@ -1540,7 +1545,7 @@ func extractGitHubUses(v any) []ir.Action {
 		if !ok || uses == "" {
 			continue
 		}
-		action := ir.Action{Uses: uses}
+		action := ir.Action{Uses: uses, Env: normalizeGitHubEnv(stepMap["env"])}
 		if name, ok := stepMap["name"].(string); ok {
 			action.Name = name
 		}
