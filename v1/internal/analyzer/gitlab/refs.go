@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/sync/errgroup"
@@ -24,7 +25,7 @@ type refKinds struct {
 	branch, tag bool
 }
 
-func pinOf(inc model.Include) (pin, bool) {
+func pinOf(inc *model.Include) (pin, bool) {
 	p := pin{inc.Project, inc.Ref}
 	switch {
 	case p.project == "", p.ref == "", p.ref == "latest", p.ref == "HEAD", commitSHA.MatchString(p.ref):
@@ -34,41 +35,42 @@ func pinOf(inc model.Include) (pin, bool) {
 }
 
 func (r *reader) collisions(ctx context.Context, includes []model.Include) {
-	index := map[pin]int{}
-	var pins []pin
-	at := make([]int, len(includes))
-	for i, inc := range includes {
-		at[i] = -1
-		p, ok := pinOf(inc)
-		if !ok {
-			continue
+	found := readEach(includes, pinOf, func(p pin) refKinds {
+		kinds, err := r.refKinds(ctx, p)
+		if err != nil {
+			r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", config.AnalyzerGitLab, p.ref, p.project, err)
 		}
-		n, seen := index[p]
-		if !seen {
-			n = len(pins)
-			index[p] = n
-			pins = append(pins, p)
+		return kinds
+	})
+	for i := range includes {
+		if p, ok := pinOf(&includes[i]); ok {
+			includes[i].Branch, includes[i].Tag = found[p].branch, found[p].tag
 		}
-		at[i] = n
 	}
-	found := make([]refKinds, len(pins))
+}
+
+func readEach[K comparable, V any](includes []model.Include, keyOf func(*model.Include) (K, bool), read func(K) V) map[K]V {
+	keys := map[K]bool{}
+	for i := range includes {
+		if k, ok := keyOf(&includes[i]); ok {
+			keys[k] = true
+		}
+	}
+	found := make(map[K]V, len(keys))
+	var mu sync.Mutex
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
-	for i, p := range pins {
+	for k := range keys {
 		g.Go(func() error {
-			var err error
-			if found[i], err = r.refKinds(ctx, p); err != nil {
-				r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", config.AnalyzerGitLab, p.ref, p.project, err)
-			}
+			v := read(k)
+			mu.Lock()
+			found[k] = v
+			mu.Unlock()
 			return nil
 		})
 	}
-	_ = g.Wait() //nolint:errcheck // no check returns an error: each one logs its own
-	for i, n := range at {
-		if n >= 0 {
-			includes[i].Branch, includes[i].Tag = found[n].branch, found[n].tag
-		}
-	}
+	_ = g.Wait() //nolint:errcheck // no read returns an error: each one logs its own
+	return found
 }
 
 func (r *reader) refKinds(ctx context.Context, p pin) (refKinds, error) {

@@ -30,6 +30,7 @@ stdout: |
     ]
   }
 stderr: |
-  INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+  INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs
   WRN gitlab: offline, 4 includes of gitlab/remote.yml aren't in the repository and aren't read
+  WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
   WRN found 2 findings

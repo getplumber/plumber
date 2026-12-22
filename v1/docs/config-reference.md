@@ -678,7 +678,7 @@ The versions of the templates and components the pipeline includes.
 
 #### `gitlab.includes.outdated`
 
-Verifies that included CI/CD components and templates use the latest available version.
+Verifies that included CI/CD components and templates use the latest available version. A component's latest version is the newest of the last 50 versions in the CI/CD catalog that still has the component. A file of another project pinned with a `ref` like `templates/go@1.2.0` has as latest the newest tag starting with `templates/go@`. Other includes have no latest version. A ref that isn't a version number, a forbidden version, and a partial version such as `1` or `1.2` that the latest one starts with aren't flagged. The check reads GitLab, so it doesn't run offline.
 
 | Key | Type | Description |
 |---|---|---|
@@ -686,7 +686,7 @@ Verifies that included CI/CD components and templates use the latest available v
 
 #### `gitlab.includes.forbidden_versions`
 
-Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference.
+Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. Offline, it's `CI_DEFAULT_BRANCH`, which GitLab CI sets. Without it, only the patterns count, and the run says so.
 
 | Key | Type | Description |
 |---|---|---|

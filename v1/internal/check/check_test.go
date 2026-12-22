@@ -69,20 +69,27 @@ func TestCheckWarnsOffline(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		notice string
+		unless string
 	}
 	tests := []struct {
 		name  string
 		check func(Check) Check
 		want  want
 	}{
-		{name: "a notice", check: func(c Check) Check { return c.WarnsOffline("the host isn't known") }, want: want{notice: "the host isn't known"}},
+		{name: "a notice", check: func(c Check) Check { return c.WarnsOffline("the host isn't known", "") }, want: want{notice: "the host isn't known"}},
+		{
+			name:  "a notice a variable silences",
+			check: func(c Check) Check { return c.WarnsOffline("the branch isn't known", "CI_DEFAULT_BRANCH") },
+			want:  want{notice: "the branch isn't known", unless: "CI_DEFAULT_BRANCH"},
+		},
 		{name: "none", check: func(c Check) Check { return c }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := New("x", "p", &tagsConfig{}, func(*document) (any, error) { return struct{}{}, nil })
-			assert.Equal(t, tt.want, want{notice: tt.check(c).OfflineNotice})
+			got := tt.check(c)
+			assert.Equal(t, tt.want, want{notice: got.OfflineNotice, unless: got.OfflineUnless})
 			assert.Empty(t, c.OfflineNotice)
 		})
 	}

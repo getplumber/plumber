@@ -217,8 +217,6 @@ differences:
     reason: 'This is a trigger job, which runs no container: the old CLI checks an image for it, v1 skips trigger jobs.'
   - key: 'ISSUE-205'
     reason: 'v1 reads the root `variables:` of the project''s own included files too, here .gitlab/ci/_common.gitlab-ci.yml, which sets DEPENDENCY_SCANNING_DISABLED. The old CLI reads only .gitlab-ci.yml.'
-  - key: 'ISSUE-403'
-    reason: 'v1 has no ISSUE-403 check yet.'
   - key: 'ISSUE-410 "gitlab-advanced-sast"'
     reason: 'The project replaces the rules of the sast component''s job with a `!reference` block that has a `when: never` rule. The old CLI doesn''t see that the job comes from the component, so it doesn''t see the override.'
   - key: 'ISSUE-412 ".docker"'

@@ -11,6 +11,8 @@ import (
 )
 
 type Included struct {
+	RefFacts
+
 	Kind     string
 	Location string
 	Path     string
@@ -19,8 +21,19 @@ type Included struct {
 	Ref      string
 	File     string
 	Line     int
-	Branch   bool
-	Tag      bool
+}
+
+type RefFacts struct {
+	Branch bool
+	Tag    bool
+	Latest string
+}
+
+func PinnedVersion(ref string) (name, version string, ok bool) {
+	if strings.Count(ref, "@") != 1 {
+		return "", "", false
+	}
+	return strings.Cut(ref, "@")
 }
 
 func Kind(includeType string) string {
@@ -43,7 +56,7 @@ func NewIncluded(kind, location, ref string) Included {
 	}
 	add(strings.TrimSuffix(strings.TrimSuffix(path, ".yml"), ".yaml"))
 	add(location)
-	if name, _, ok := strings.Cut(ref, "@"); kind == "project" && ok && strings.Count(ref, "@") == 1 {
+	if name, _, ok := PinnedVersion(ref); kind == "project" && ok {
 		add(name)
 	}
 	return Included{Kind: kind, Location: location, Path: path, Names: names, Ref: ref}
@@ -72,12 +85,16 @@ func (inc Included) Entry(own []Included) (file string, line int) {
 	path := strings.TrimPrefix(inc.Path, "/")
 	i := slices.IndexFunc(own, func(o Included) bool {
 		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path &&
-			strings.EqualFold(o.Project, inc.Project) && o.Ref == inc.Ref
+			strings.EqualFold(o.Project, inc.Project) && sameRef(o.Ref, inc.Ref)
 	})
 	if i < 0 {
 		return "", 0
 	}
 	return own[i].File, own[i].Line
+}
+
+func sameRef(written, resolved string) bool {
+	return written == resolved || written == "" && resolved == "HEAD" || strings.Contains(written, "$")
 }
 
 func included(n *yaml.Node) []Included {
