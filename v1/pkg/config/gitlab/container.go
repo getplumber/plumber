@@ -25,8 +25,6 @@ type ContainerAuthorizedSources struct {
 	TrustedURLs []string `json:"trusted_urls,omitzero"`
 
 	TrustDockerHubOfficialImages bool `json:"trust_docker_hub_official_images"`
-
-	IncludePlumberDefaults bool `json:"include_plumber_defaults"`
 }
 
 func defaultContainer() Container {
@@ -45,8 +43,7 @@ func defaultContainer() Container {
 			MustBePinnedByDigest: true,
 		},
 		AuthorizedSources: ContainerAuthorizedSources{
-			Enabled:                true,
-			IncludePlumberDefaults: true,
+			Enabled: true,
 			TrustedURLs: []string{
 				"docker.io/library/*",
 				"docker.io/docker:*",

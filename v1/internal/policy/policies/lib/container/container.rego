@@ -25,3 +25,11 @@ exempt(repository, tag, config) if {
 	some pattern in config.exempt_images
 	glob.match(pattern, null, repository)
 }
+
+# METADATA
+# title: Tag an image runs
+# description: An image with neither tag nor digest runs latest, the tag Docker pulls.
+tag(image) := "latest" if {
+	image.tag == ""
+	image.digest == ""
+} else := image.tag

@@ -13,6 +13,6 @@ var (
 func controls(s *configgitlab.Gitlab) []check.Control {
 	c := s.Container
 	return []check.Control{
-		check.NewControl("container", c, forbiddenTags(c.ForbiddenTags)),
+		check.NewControl("container", c, forbiddenTags(c.ForbiddenTags), authorizedSources(c.AuthorizedSources)),
 	}
 }

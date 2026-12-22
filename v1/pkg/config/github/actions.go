@@ -29,8 +29,6 @@ type AuthorizedSources struct {
 	MinimumStars int `json:"minimum_stars"`
 
 	TrustedGitHubActions []string `json:"trusted_github_actions,omitzero"`
-
-	IncludePlumberDefaults bool `json:"include_plumber_defaults"`
 }
 
 type Archived struct {
@@ -60,7 +58,6 @@ func defaultActions() Actions {
 			Enabled:                    true,
 			TrustGitHubOfficialActions: true,
 			TrustSameOrgActions:        true,
-			IncludePlumberDefaults:     true,
 			MinimumStars:               20000,
 			TrustedGitHubActions: []string{
 				"aws-actions/*",

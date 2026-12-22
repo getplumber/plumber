@@ -31,6 +31,28 @@ func TestForbiddenTags(t *testing.T) {
 	}`, string(data))
 }
 
+func TestAuthorizedSources(t *testing.T) {
+	t.Parallel()
+	cfg := configgitlab.ContainerAuthorizedSources{
+		Enabled:                      true,
+		TrustedURLs:                  []string{"docker.io/library/*"},
+		TrustDockerHubOfficialImages: true,
+	}
+	ck := authorizedSources(cfg)
+	assert.Equal(t, "authorized_sources", ck.Name)
+	assert.Equal(t, "gitlab.container.authorized_sources", ck.Policy)
+	assert.Equal(t, []check.Need{pipeline, check.Optional(variables)}, ck.Needs)
+	doc := &Document{CI: &model.Config{Path: ".gitlab-ci.yml", Jobs: []model.Job{{Name: "build", Image: &model.Image{Ref: "node", Line: 2}}}}}
+	got, err := ck.Input(doc)
+	require.NoError(t, err)
+	data, err := json.Marshal(got)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{
+		"config": {"trusted_urls": ["docker.io/library/*"], "trust_docker_hub_official_images": true},
+		"images": [{"ref": "node", "job": "build", "file": ".gitlab-ci.yml", "line": 2, "resolved": true, "source": "docker.io/node", "tag": "", "digest": "", "official": true}]
+	}`, string(data))
+}
+
 func TestJobImages(t *testing.T) {
 	t.Parallel()
 	def := &model.Image{Ref: "ruby:3", File: "defaults.yml", Line: 1}

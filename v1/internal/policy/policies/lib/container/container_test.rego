@@ -32,3 +32,14 @@ test_exempt[name] if {
 	got := count({1 | container.exempt(tc.repository, tc.tag, config)}) == 1
 	got == tc.want
 }
+
+tag_cases := {
+	"a tag": {"image": {"tag": "22", "digest": ""}, "want": "22"},
+	"a digest": {"image": {"tag": "", "digest": "sha256:ab"}, "want": ""},
+	"neither runs latest": {"image": {"tag": "", "digest": ""}, "want": "latest"},
+}
+
+test_tag[name] if {
+	some name, tc in tag_cases
+	container.tag(tc.image) == tc.want
+}

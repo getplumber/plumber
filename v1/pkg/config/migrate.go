@@ -43,9 +43,20 @@ var (
 )
 
 type migration struct {
-	sources map[string]string
-	claimed map[string]bool
-	unknown []string
+	sources  map[string]string
+	claimed  map[string]bool
+	includes map[string]any
+	unknown  []string
+}
+
+type allowlist struct {
+	path, list string
+	defaults   func(*Config) any
+}
+
+var allowlists = []allowlist{
+	{path: "github.actions.authorized_sources", list: "trusted_github_actions", defaults: func(c *Config) any { return c.Github.Actions.AuthorizedSources }},
+	{path: "gitlab.container.authorized_sources", list: "trusted_urls", defaults: func(c *Config) any { return c.Gitlab.Container.AuthorizedSources }},
 }
 
 func Migrate(data []byte) (Migration, error) {
@@ -63,7 +74,7 @@ func Migrate(data []byte) (Migration, error) {
 	if gitlab, ok := v0["gitlab"].(map[string]any); ok && v0[v0Controls] != nil && gitlab[v0Controls] != nil {
 		return Migration{}, errBothControls
 	}
-	m := &migration{sources: map[string]string{versionKey: versionKey}, claimed: map[string]bool{}}
+	m := &migration{sources: map[string]string{versionKey: versionKey}, claimed: map[string]bool{}, includes: map[string]any{}}
 	out := map[string]any{versionKey: Version}
 	err = m.walk(v0, configSchema(), "", "", out)
 	if err != nil {
@@ -73,7 +84,7 @@ func Migrate(data []byte) (Migration, error) {
 		slices.Sort(m.unknown)
 		return Migration{}, &UnknownKeysError{Keys: m.unknown}
 	}
-	keepV0Meaning(out, v0)
+	keepV0Meaning(out, v0, m.includes)
 	encoded, err := encode(out)
 	if err != nil {
 		return Migration{}, err
@@ -153,6 +164,10 @@ func (m *migration) walk(v0 map[string]any, s *schema, from, to string, out map[
 			continue
 		}
 		name := v1Key(key)
+		if name == includeDefaults && slices.ContainsFunc(allowlists, func(a allowlist) bool { return a.path == to }) {
+			m.includes[to] = v0[key]
+			continue
+		}
 		child, ok := s.keys[name]
 		if !ok {
 			m.unknown = append(m.unknown, keyFrom)
@@ -284,34 +299,78 @@ func stringKeys(value any, path string) error {
 	return nil
 }
 
-func keepV0Meaning(out, v0 map[string]any) {
+func keepV0Meaning(out, v0, includes map[string]any) {
 	_, overlay := v0["extends"]
 	enableMise(out, !overlay)
-	if !overlay {
-		excludePlumberDefaults(out, configSchema(), reflect.ValueOf(Default()))
+	def := Default()
+	for _, a := range allowlists {
+		path := strings.Split(a.path, ".")
+		alone := overlay && includes[a.path] == false
+		section := sectionAt(out, path, alone)
+		if section == nil {
+			continue
+		}
+		defaults := fieldsOf(reflect.ValueOf(a.defaults(def)))
+		list, ok := section[a.list].([]any)
+		switch {
+		case !overlay:
+			emptyMissing(section, defaults)
+		case alone && !ok:
+			section[a.list] = []any{}
+		case ok && !alone:
+			section[a.list] = union(defaults[a.list], list)
+		}
+		pruneEmpty(out, path)
 	}
 }
 
-func excludePlumberDefaults(out map[string]any, s *schema, def reflect.Value) {
-	if s == nil {
+func sectionAt(out map[string]any, path []string, create bool) map[string]any {
+	for _, key := range path {
+		next, ok := out[key].(map[string]any)
+		if !ok && !create {
+			return nil
+		}
+		if !ok {
+			next = map[string]any{}
+			out[key] = next
+		}
+		out = next
+	}
+	return out
+}
+
+func pruneEmpty(out map[string]any, path []string) {
+	child, ok := out[path[0]].(map[string]any)
+	if !ok {
 		return
 	}
-	def = reflect.Indirect(def)
+	if len(path) > 1 {
+		pruneEmpty(child, path[1:])
+	}
+	if len(child) == 0 {
+		delete(out, path[0])
+	}
+}
+
+func fieldsOf(def reflect.Value) map[string]reflect.Value {
 	fields := map[string]reflect.Value{}
-	if def.Kind() == reflect.Struct {
-		for key, f := range jsonkey.Fields(def.Type()) {
-			fields[key] = def.FieldByIndex(f.Index)
+	for key, f := range jsonkey.Fields(def.Type()) {
+		fields[key] = def.FieldByIndex(f.Index)
+	}
+	return fields
+}
+
+func union(defaults reflect.Value, list []any) []any {
+	out := make([]any, 0, defaults.Len()+len(list))
+	for i := range defaults.Len() {
+		out = append(out, defaults.Index(i).Interface())
+	}
+	for _, item := range list {
+		if !slices.Contains(out, item) {
+			out = append(out, item)
 		}
 	}
-	if _, ok := s.keys[includeDefaults]; ok {
-		out[includeDefaults] = false
-		emptyMissing(out, fields)
-	}
-	for key, value := range out {
-		if section, ok := value.(map[string]any); ok {
-			excludePlumberDefaults(section, s.keys[key], fields[key])
-		}
-	}
+	return out
 }
 
 func emptyMissing(out map[string]any, defaults map[string]reflect.Value) {

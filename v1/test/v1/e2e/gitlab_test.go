@@ -4,6 +4,21 @@ package e2e
 
 import "testing"
 
+func TestGitLabIssue101(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "authorized-sources-only",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-101", "--controls", "container", "--config", "authorized-sources-only.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"authorized-sources-only.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{

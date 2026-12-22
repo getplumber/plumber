@@ -21,13 +21,14 @@ deny contains {
 	"line": image.line,
 	"job": image.job,
 	"image": image.ref,
-	"tag": _tag(image),
-	"message": sprintf("Job `%s` uses the forbidden tag `%s` of image `%s`.", [image.job, _tag(image), image.ref]),
+	"tag": tag,
+	"message": sprintf("Job `%s` uses the forbidden tag `%s` of image `%s`.", [image.job, tag, image.ref]),
 } if {
 	some image in input.images
 	image.resolved
-	container.forbidden(_tag(image), input.config.tags)
-	not container.exempt(image.repository, _tag(image), input.config)
+	tag := container.tag(image)
+	container.forbidden(tag, input.config.tags)
+	not container.exempt(image.repository, tag, input.config)
 }
 
 # METADATA
@@ -38,17 +39,13 @@ deny contains {
 	"line": image.line,
 	"job": image.job,
 	"image": image.ref,
-	"tag": _tag(image),
+	"tag": tag,
 	"message": sprintf("Job `%s` uses image `%s` without a digest.", [image.job, image.ref]),
 } if {
 	input.config.must_be_pinned_by_digest
 	some image in input.images
 	image.resolved
 	image.digest == ""
-	not container.exempt(image.repository, _tag(image), input.config)
+	tag := container.tag(image)
+	not container.exempt(image.repository, tag, input.config)
 }
-
-_tag(image) := "latest" if {
-	image.tag == ""
-	image.digest == ""
-} else := image.tag

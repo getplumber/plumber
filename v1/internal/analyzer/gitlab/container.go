@@ -21,6 +21,16 @@ func forbiddenTags(cfg configgitlab.ForbiddenTags) check.Check {
 	}).Reads(pipeline, check.Optional(variables))
 }
 
+func authorizedSources(cfg configgitlab.ContainerAuthorizedSources) check.Check {
+	settings := container.AuthorizedSourcesSettings{
+		TrustedURLs:                  cfg.TrustedURLs,
+		TrustDockerHubOfficialImages: cfg.TrustDockerHubOfficialImages,
+	}
+	return check.New("authorized_sources", "gitlab.container.authorized_sources", cfg, func(doc *Document) (any, error) {
+		return container.AuthorizedSourcesInput(jobImages(doc.CI), settings), nil
+	}).Reads(pipeline, check.Optional(variables))
+}
+
 func jobImages(ci *model.Config) []container.Image {
 	var images []container.Image
 	for _, job := range ci.Jobs {

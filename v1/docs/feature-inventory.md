@@ -131,7 +131,7 @@ The JSON report changes:
 | `gitlab.ci_file` (new) | add | The CI file of an offline run, as `--ci-file`. |
 | `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
 | `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
-| `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources. |
+| `includePlumberDefaults` | remove | A list in `.plumber.yaml` is the whole list ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` writes the built-in list and the file's together where v0 joined them. |
 | `<provider>.auth.requireAuth` | remove | Parsed and never read. |
 | top-level `controls` and `engine` | turn into an error | v0 converts the first and ignores the second, with a warning. `config migrate` handles both. |
 | `releaseWorkflowsMustNotRestoreUntrustedCache`, `pipelineMustNotLeakSecretsInConfig` | remove with v1 | A renamed control and a removed one, which v0 warns about. |
@@ -150,11 +150,11 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 | none (`analyze` is new) | `analyze`: `min_score` |
 
 Every check keeps the `enabled` field of its v0 control, and every control has one of its own, on by
-default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`,
-`includePlumberDefaults` → `include_plumber_defaults`), with one rename the tracer made:
-`containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`. A file without `extends` gets
-`include_plumber_defaults: false` on its allowlists, because v0 used that file's list alone. The lists and
-the `trust_*` switches it leaves out are written empty and off, which is how v0 read them there.
+default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`), with one rename the
+tracer made: `containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`. `includePlumberDefaults` goes.
+In a file with `extends`, where v0 added the built-in allowlist to the file's (the key's default), the migrated
+list holds the built-in entries first, then the file's. A file without `extends` keeps its own list, which is the
+one v0 used, and the lists and `trust_*` switches it leaves out are written empty and off, as v0 read them there.
 
 A file at `version: "3.0"` that still has v0 keys, or with an empty `version`, is migrated like any v0 file.
 

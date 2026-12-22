@@ -247,7 +247,6 @@ files:
             - qltysh/*
             - flatpak/*
             - peter-evans/*
-          include_plumber_defaults: true
         archived:
           enabled: true
         missing_refs:
@@ -405,7 +404,6 @@ files:
             - redhat/*
             - opensuse/*
           trust_docker_hub_official_images: true
-          include_plumber_defaults: true
       protection:
         enabled: true
         branches:

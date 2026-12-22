@@ -14,12 +14,13 @@ patterns of `exempt_images`. An image it can't resolve stays in, marked `resolve
 and the check's settings under `config`.
 
 The policy decides: which tags are forbidden, which repositories are exempt, that an exemption only covers a forbidden
-tag, and that an unresolved image is left out. Policies stay grouped by analyzer, then control:
+tag, that an image with neither tag nor digest runs `latest`, which sources are trusted, and that an unresolved image
+is left out. Policies stay grouped by analyzer, then control:
 `policies/github/container/forbidden_tags/` and `policies/gitlab/container/forbidden_tags/` each hold their `deny`
-rules, codes and messages, so a reader sees all a forge raises in one file. The decision both share, what is forbidden
-and what is exempt, is written once in `policies/lib/container/`, so a fix can't reach one forge only. v0's library
-was hard to read because it did data work in Rego; this one only compares. Go shares the data work, in
-`internal/image` and `internal/analyzer/control/<control>`.
+rules, codes and messages, so a reader sees all a forge raises in one file. The decisions both share, what is
+forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, so a fix can't
+reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go
+shares the data work, in `internal/analyzer/control/<control>`.
 
 A check, its needs and the control that groups them live in `internal/check`. `internal/policy` only compiles and
 evaluates Rego: the files a run clones and whether a need works offline aren't its business. Each check is evaluated on its own input, by the package its `Policy` names,

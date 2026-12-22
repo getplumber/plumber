@@ -14,7 +14,6 @@ files:
           trust_same_org_actions: false
           trusted_github_actions:
             - my-org/*
-          include_plumber_defaults: false
     gitlab:
       container:
         forbidden_tags:

@@ -67,10 +67,10 @@ cases := {
 		"images": [object.union(node("latest"), {"resolved": false})],
 		"want": set(),
 	},
-	"an untagged image isn't checked for its tag": {
+	"an untagged image runs latest": {
 		"config": pinned,
 		"images": [image("node", "", "", "docker.io/library/node")],
-		"want": {["ISSUE-103", ""]},
+		"want": {["ISSUE-102", "latest"], ["ISSUE-103", "latest"]},
 	},
 	"no image": {
 		"config": pinned,

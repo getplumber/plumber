@@ -39,7 +39,10 @@ func TestControls(t *testing.T) {
 		{
 			name:    "default",
 			section: configgitlab.Default(),
-			want:    []string{"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables"},
+			want: []string{
+				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
+				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
+			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},
 	}
