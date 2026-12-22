@@ -1,8 +1,10 @@
 package model
 
 import (
+	"cmp"
 	"fmt"
 	"io/fs"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 )
@@ -53,7 +55,8 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		locateVariables(j.Variables, l.Variables, j.File, j.Line)
 		locateScripts(j, l.Scripts)
 		locateServices(j, l.Services)
-		j.Origin, j.Include, j.Overrides, j.InInclude = l.Origin, l.Include, l.Overrides, l.InInclude
+		j.Origin, j.Include, j.Project, j.Overrides, j.InInclude = l.Origin, l.Include, l.Project, l.Overrides, l.InInclude
+		locateTags(j, l.Tags, located.Path)
 		locateKeyword(j.AllowFailure, l.AllowFailure, j)
 		locateKeyword(j.When, l.When, j)
 		for i := range j.Rules {
@@ -68,6 +71,9 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 	locateVariables(c.Variables, located.Variables, "", 0)
 	c.ProjectFiles = located.ProjectFiles
 	c.Problems = located.Problems
+	for _, msg := range c.reached {
+		c.Problems = append(c.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + msg})
+	}
 	return c, nil
 }
 
@@ -100,6 +106,16 @@ func locateKeyword(k, at *Keyword, j *Job) {
 	k.File, k.Line = j.File, j.Line
 	if at != nil && at.Value == k.Value {
 		k.File, k.Line = at.File, at.Line
+	}
+}
+
+func locateTags(j *Job, at []Keyword, path string) {
+	for i := range j.Tags {
+		t := &j.Tags[i]
+		t.File, t.Line = cmp.Or(j.File, path), j.Line
+		if k := slices.IndexFunc(at, func(l Keyword) bool { return l.Value == t.Value }); k >= 0 {
+			t.File, t.Line = at[k].File, at[k].Line
+		}
 	}
 }
 

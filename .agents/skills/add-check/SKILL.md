@@ -17,22 +17,23 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
    turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
    ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.
-2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `workflows`…). Mark one
+2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `scripts`, `workflows`…). Mark one
    `check.Optional` when the check copes without it. A new need is declared in the analyzer's `need` package, and its read goes in the analyzer's `needs.go`, with the field of `document.Document` it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.
 3. **Input.** In the analyzer's package for the control, one file per check, such as
    `internal/analyzer/gitlab/control/container/forbidden_tags.go`, write an exported constructor:
    `check.New(name, policyPackage, cfg, func(doc *document.Document) (any, error) {…}).Reads(need.X…)`. The func does every piece of
    data work: picking nodes, resolving variables, parsing references, folding names, applying defaults. It never reads a
    setting to decide: it passes the settings under `config`, folded into the same form as the data when needed (the
-   patterns of `exempt_images`). Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
+   patterns of `exempt_images`). A glob the policy can't give to `glob.match` as the old CLI reads it goes with its
+   regular expression, as in `gitlab/control/pipeline/authorized_runners.go`. Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
    with non-nil slices, each item carrying the file and line a finding reports. Data work both providers need goes
    in `internal/analyzer/control/<control>/`, such as `container.ForbiddenTagsInput`.
 4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`, such as
    `container.ForbiddenTags(c.ForbiddenTags)`.
 5. **Policy.** `internal/policy/policies/<block>/<control>/<check>/policy.rego`, package named after the path. A check
    both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
-   `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one provider share go
-   in `policies/<block>/lib/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
+   `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one control share go
+   in `policies/<block>/<control>/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
    `entrypoint: true`, and returns `{code, file, line, message}`. Rules hold every decision: matching the
    settings, exemptions, what is left out. Data work found here, like parsing or folding a name, goes back to step 3.
 6. **Tests.** `policy_test.rego` beside it is table-driven, like Go: a `cases` object keyed by name, and

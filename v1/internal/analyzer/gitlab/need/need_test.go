@@ -13,4 +13,6 @@ func TestNeeds(t *testing.T) {
 	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, Pipeline)
 	assert.Equal(t, check.Need{Name: "variables"}, Variables)
 	assert.Equal(t, check.Need{Name: "project"}, Project)
+	assert.Equal(t, check.Need{Name: "refs"}, Refs)
+	assert.Equal(t, check.Need{Name: "scripts", Offline: true}, Scripts)
 }

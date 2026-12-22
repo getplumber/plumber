@@ -18,11 +18,12 @@ import (
 )
 
 type Analyzer struct {
-	settings *configgitlab.Gitlab
+	settings     *configgitlab.Gitlab
+	capabilities []config.Capability
 }
 
-func New(settings *configgitlab.Gitlab) Analyzer {
-	return Analyzer{settings: settings}
+func New(settings *configgitlab.Gitlab, capabilities []config.Capability) Analyzer {
+	return Analyzer{settings: settings, capabilities: capabilities}
 }
 
 func (Analyzer) Name() string {
@@ -47,7 +48,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 }
 
 func (a Analyzer) Controls() []check.Control {
-	return controls(a.settings)
+	return controls(a.settings, a.capabilities)
 }
 
 func (a Analyzer) file() string {
@@ -61,7 +62,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	var doc *document.Document
 	var err error
 	if in.Offline() {
-		doc, err = a.local(in)
+		doc, err = a.local(in, controls)
 	} else {
 		doc, controls, err = a.remote(ctx, in, controls)
 	}
@@ -86,15 +87,30 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 		return nil, nil, nil
 	}
 	doc, err := f.document(in, a.Name())
-	return doc, controls, err
+	if err != nil {
+		return nil, nil, err
+	}
+	fillScripts(in.Log, controls, f.pipeline.Files, doc)
+	return doc, controls, nil
 }
 
-func (a Analyzer) local(in analyzer.Input) (*document.Document, error) {
+func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
 	if unread > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
 	}
-	return doc, err
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range controls {
+		for _, ck := range c.Checks {
+			if ck.OfflineNotice != "" {
+				in.Log.Warn().Msgf("%s: offline, %s", a.Name(), ck.OfflineNotice)
+			}
+		}
+	}
+	fillScripts(in.Log, controls, in.Files, doc)
+	return doc, nil
 }
 
 func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {

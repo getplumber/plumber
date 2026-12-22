@@ -28,6 +28,9 @@ type Config struct {
 	files   map[*yaml.Node]string
 	defs    map[string][]string
 	origins map[string]Origin
+
+	left    int
+	reached []string
 }
 
 type Job struct {
@@ -49,6 +52,12 @@ type Job struct {
 	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
 	When                *Keyword            `json:"when,omitempty"`
 	Rules               []Keyword           `json:"rules,omitempty"`
+	Project             string              `json:"-"`
+	Tags                []Keyword           `json:"-"`
+	UnresolvedTags      bool                `json:"-"`
+	Keywords            []string            `json:"-"`
+	Reports             []string            `json:"-"`
+	Matrix              []map[string]string `json:"-"`
 }
 
 type Source struct {
@@ -118,7 +127,7 @@ func merge(main Source, includes []Source) (*Config, error) {
 	}
 	c := &Config{
 		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
-		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
+		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{}, left: maxConfigItems,
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
 	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
@@ -242,6 +251,16 @@ func (c *Config) defaultImage() *Image {
 	return img
 }
 
+func (c *Config) JobImage(job Job) *Image {
+	if job.Image != nil && job.Image.Ref != "" {
+		return job.Image
+	}
+	if job.InheritDefaultImage && !job.Unresolved && c.Default != nil && c.Default.Ref != "" {
+		return c.Default
+	}
+	return nil
+}
+
 func (c *Config) eachJob(yield func(key *yaml.Node)) {
 	for i := 0; i < len(c.root.Content); i += 2 {
 		key, node := c.root.Content[i], c.root.Content[i+1]
@@ -257,7 +276,7 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 
 func (c *Config) job(key *yaml.Node) Job {
 	j := Job{Name: key.Value, File: c.files[key], Line: key.Line}
-	chain, complete := c.chain(key.Value, nil)
+	chain, gap := c.chain(key.Value)
 	for _, r := range slices.Backward(chain) {
 		vars := c.variables(c.value(r, "variables"))
 		if len(vars) > 0 && j.Variables == nil {
@@ -265,23 +284,29 @@ func (c *Config) job(key *yaml.Node) Job {
 		}
 		maps.Copy(j.Variables, vars)
 	}
-	j.Image, j.Unresolved = c.chainImage(chain, complete)
+	j.Image, j.Unresolved = c.chainImage(chain, gap < 0)
 	j.Functions = c.functions(chain)
 	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
-	var inherit *yaml.Node
-	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
-		inherit = yamldoc.Value(chain[i].node, "inherit")
-	}
+	inherit := inheritOf(chain)
 	j.InheritDefaultImage = inheritsDefault(inherit, "image")
 	j.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	o, overrides := c.origin(key)
-	j.Origin, j.Include, j.Overrides = o.Kind, o.Location, overrides
+	j.Origin, j.Include, j.Project, j.Overrides = o.Kind, o.Location, o.Project, overrides
 	_, j.InInclude = c.external(key.Value)
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))
+	j.Tags, j.UnresolvedTags = c.tags(chain, gap, inherit)
+	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j
+}
+
+func inheritOf(chain []ref) *yaml.Node {
+	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
+		return yamldoc.Value(chain[i].node, "inherit")
+	}
+	return nil
 }
 
 func (c *Config) first(chain []ref, key string) ref {
@@ -306,22 +331,72 @@ func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
 	return c.top(key)
 }
 
-func (c *Config) items(r ref, depth int, yield func(ref)) {
+const (
+	maxItems       = 10000
+	maxConfigItems = 200000
+)
+
+const (
+	tooManyConfigItems = "the configuration has more than 200000 list items once its aliases and references are followed, so the lists after this one aren't read"
+	tooManyItems       = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
+)
+
+type reading struct {
+	left    int
+	partial bool
+}
+
+func (c *Config) items(r ref, yield func(ref)) (whole bool) {
+	rd := &reading{left: maxItems}
+	c.each(r, 0, rd, yield)
+	c.overrun(r, rd.left)
+	return !rd.partial
+}
+
+func (c *Config) each(r ref, depth int, rd *reading, yield func(ref)) {
+	if r.node == nil {
+		return
+	}
+	rd.left--
+	c.left--
+	if c.over(rd.left) {
+		rd.partial = true
+		return
+	}
 	r, resolved := c.resolve(r)
 	switch {
-	case !resolved || r.node == nil || depth > maxReferences:
+	case !resolved || depth > maxReferences:
+		rd.partial = true
 	case r.node.Kind == yaml.SequenceNode:
 		for _, n := range r.node.Content {
-			c.items(ref{n, r.file}, depth+1, yield)
+			if c.over(rd.left) {
+				return
+			}
+			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, rd, yield)
 		}
 	default:
 		yield(r)
 	}
 }
 
+func (c *Config) over(left int) bool { return left < 0 || c.left < 0 }
+
+func (c *Config) overrun(r ref, left int) {
+	switch {
+	case c.left < 0 && !slices.Contains(c.reached, tooManyConfigItems):
+		c.reached = append(c.reached, tooManyConfigItems)
+		c.problem(r, tooManyConfigItems)
+	case left < 0:
+		if !slices.Contains(c.reached, tooManyItems) {
+			c.reached = append(c.reached, tooManyItems)
+		}
+		c.problem(r, tooManyItems)
+	}
+}
+
 func (c *Config) services(r ref) []Image {
 	var out []Image
-	c.items(r, 0, func(r ref) {
+	c.items(r, func(r ref) {
 		if img, _ := c.image(r); img != nil {
 			out = append(out, *img)
 		}
@@ -342,20 +417,39 @@ func (c *Config) chainImage(chain []ref, complete bool) (img *Image, unresolved 
 
 const maxExtends = 11
 
-func (c *Config) chain(name string, seen []string) (refs []ref, complete bool) {
+type visit struct {
+	name  string
+	depth int
+}
+
+func (c *Config) chain(name string) (refs []ref, gap int) {
+	return c.bases(name, nil, map[visit]bool{})
+}
+
+func (c *Config) bases(name string, seen []string, read map[visit]bool) (refs []ref, gap int) {
 	r := c.top(name)
 	if r.node == nil || r.node.Kind != yaml.MappingNode || slices.Contains(seen, name) || len(seen) > maxExtends {
-		return nil, false
+		return nil, 0
 	}
+	v := visit{name, len(seen)}
+	if read[v] {
+		return nil, -1
+	}
+	read[v] = true
 	seen = append(seen, name)
 	bases, resolved := c.resolve(c.value(r, "extends"))
-	refs, complete = []ref{r}, resolved
-	for _, base := range slices.Backward(extends(bases.node)) {
-		more, ok := c.chain(base, seen)
-		refs = append(refs, more...)
-		complete = complete && ok
+	refs, gap = []ref{r}, -1
+	if !resolved {
+		gap = len(refs)
 	}
-	return refs, complete
+	for _, base := range slices.Backward(extends(bases.node)) {
+		more, at := c.bases(base, seen, read)
+		if gap < 0 && at >= 0 {
+			gap = len(refs) + at
+		}
+		refs = append(refs, more...)
+	}
+	return refs, gap
 }
 
 func extends(node *yaml.Node) []string {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
@@ -32,7 +31,10 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 	if err := checkMiseEnabled(settings); err != nil {
 		return err
 	}
-	return checkRequired(settings)
+	if err := checkRequired(settings); err != nil {
+		return err
+	}
+	return checkCapabilities(settings)
 }
 
 func isV0Version(value any) bool {
@@ -94,13 +96,9 @@ var requiredChecks = []string{
 
 func checkRequired(settings map[string]any) error {
 	for _, name := range requiredChecks {
-		check := settings
-		for key := range strings.SplitSeq(name, ".") {
-			if next, ok := check[key].(map[string]any); ok {
-				check = next
-			} else {
-				check = nil
-			}
+		check, ok := lookup(settings, name).(map[string]any)
+		if !ok {
+			continue
 		}
 		required, ok := check["required"].(string)
 		if !ok {

@@ -7,4 +7,5 @@ var (
 	Variables = check.Need{Name: "variables"}
 	Project   = check.Need{Name: "project"}
 	Refs      = check.Need{Name: "refs"}
+	Scripts   = check.Need{Name: "scripts", Offline: true}
 )

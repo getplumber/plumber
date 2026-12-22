@@ -38,7 +38,7 @@ func TestLoad(t *testing.T) {
 			want: want{
 				jobs: []model.Job{
 					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded},
-					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}},
 				},
 				includes: []model.Included{entry(model.NewIncluded("local", "a.yml", ""), ".gitlab-ci.yml", 1), entry(model.NewIncluded("local", "b.yml", ""), ".gitlab-ci.yml", 1)},
 				unread:   1,
@@ -91,10 +91,10 @@ func TestResolve(t *testing.T) {
 			},
 			vars: map[string]model.Variable{"R": {Value: "r"}},
 			want: want{jobs: []model.Job{
-				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded},
+				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}},
 				{
 					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
-					InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true,
+					InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true, Keywords: []string{"image"},
 				},
 			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
@@ -112,7 +112,7 @@ func TestResolve(t *testing.T) {
 			},
 			want: want{jobs: []model.Job{{
 				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"}, InInclude: true,
-				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}},
+				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}}, Keywords: []string{"script", "stage"},
 			}}, includes: []model.Included{entry(model.NewIncluded("component", "gitlab.com/g/c/scan@1", ""), "ci.yml", 2)}},
 		},
 		{

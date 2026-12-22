@@ -1,6 +1,8 @@
 package model
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,8 +45,27 @@ func deepExtends() string {
 	return b.String()
 }
 
+func repeatedExtends() string {
+	var b strings.Builder
+	b.WriteString(".j0:\n  id: .j0\n")
+	for i := range 8 {
+		base := fmt.Sprintf(".j%d", i)
+		fmt.Fprintf(&b, ".j%d:\n  id: .j%d\n  extends: [%s]\n", i+1, i+1, strings.Join(slices.Repeat([]string{base}, 9), ", "))
+	}
+	b.WriteString("build:\n  id: build\n  extends: .j8\n")
+	return b.String()
+}
+
 func job(name string, line int, img *Image) Job {
 	return Job{Name: name, File: ".gitlab-ci.yml", Line: line, Image: img, InheritDefaultImage: true}
+}
+
+func withoutKeywords(jobs []Job) []Job {
+	out := slices.Clone(jobs)
+	for i := range out {
+		out[i].Keywords = nil
+	}
+	return out
 }
 
 func TestParse(t *testing.T) {
@@ -75,7 +96,7 @@ func TestParse(t *testing.T) {
 			name: "extends deeper than GitLab follows",
 			yaml: deepExtends(),
 			want: want{
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true}},
+				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
 				error: assert.NoError,
 			},
 		},
@@ -179,9 +200,9 @@ func TestParse(t *testing.T) {
 			yaml: "build:\n  extends: .included\nloop:\n  extends: loop\nlist:\n  extends: [.a, 1, [x]]\n.a:\n  image: a:1\n",
 			want: want{
 				jobs: []Job{
-					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true},
-					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true},
-					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true},
+					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
+					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
+					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
 				},
 				error: assert.NoError,
 			},
@@ -262,7 +283,7 @@ all:
 				c.Jobs[i].Scripts, c.Jobs[i].Origin = nil, ""
 			}
 			assert.Equal(t, tt.want.dflt, c.Default)
-			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			assert.Equal(t, tt.want.problems, c.Problems)
 		})
 	}
@@ -362,7 +383,7 @@ func TestConfigJob(t *testing.T) {
 		{
 			name: "extends a job the file doesn't have",
 			yaml: "build:\n  extends: .included\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
 		},
 		{
 			name: "image that references a job the file doesn't have",
@@ -381,7 +402,7 @@ func TestConfigJob(t *testing.T) {
 				}
 			})
 			got := c.job(key)
-			got.Origin = ""
+			got.Origin, got.Keywords = "", nil
 			assert.Equal(t, tt.want.job, got)
 		})
 	}
@@ -411,12 +432,115 @@ func TestConfigKeyword(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			chain, _ := c.chain("build", nil)
+			chain, _ := c.chain("build")
 			var got string
 			if r := c.keyword(chain, node(t, tt.inherit), "services"); r.node != nil {
 				got = r.node.Content[0].Value
 			}
 			assert.Equal(t, tt.want.value, got)
+		})
+	}
+}
+
+func nested(item func(level int) string, leaf string) string {
+	const levels, width = 8, 9
+	var b strings.Builder
+	b.WriteString(".l0: &l0 [" + leaf + "]\n")
+	for i := range levels {
+		fmt.Fprintf(&b, ".l%d: &l%d [%s]\n", i+1, i+1, strings.Join(slices.Repeat([]string{item(i)}, width), ", "))
+	}
+	return b.String()
+}
+
+func byAlias(level int) string { return fmt.Sprintf("*l%d", level) }
+
+func byReference(level int) string { return fmt.Sprintf("!reference [.l%d]", level) }
+
+func TestConfigItems(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		items    int
+		problems []Problem
+	}
+	list := func(n int) string { return "x: [" + strings.Repeat("a, ", n) + "]\n" }
+	tooMany := func(line int) []Problem {
+		return []Problem{{File: ".gitlab-ci.yml", Line: line, Message: tooManyItems}}
+	}
+	tests := []struct {
+		name string
+		yaml string
+		used int
+		want want
+	}{
+		{name: "none", yaml: "y: 1\n"},
+		{name: "none, with nothing left for the configuration", yaml: "y: 1\n", used: maxConfigItems},
+		{name: "a scalar, with nothing left for the configuration", yaml: "x: a\n", used: maxConfigItems, want: want{problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: tooManyConfigItems}}}},
+		{name: "a scalar", yaml: "x: a\n", want: want{items: 1}},
+		{name: "at the limit, the list itself counted", yaml: list(maxItems - 1), want: want{items: maxItems - 1}},
+		{name: "one over the limit", yaml: list(maxItems), want: want{items: maxItems - 1, problems: tooMany(1)}},
+		{name: "nested aliases", yaml: nested(byAlias, "a") + "x: *l8\n", want: want{items: 4703, problems: tooMany(9)}},
+		{name: "nested references", yaml: nested(byReference, "a") + "x: !reference [.l8]\n", want: want{items: 4703, problems: tooMany(10)}},
+		{name: "nested aliases of empty lists", yaml: nested(byAlias, "") + "x: *l8\n", want: want{problems: tooMany(9)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := config(t, tt.yaml)
+			c.left -= tt.used
+			var got want
+			c.items(c.top("x"), func(ref) { got.items++ })
+			got.problems = c.Problems
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func sharedList(jobs int) string {
+	var b strings.Builder
+	b.WriteString(nested(byAlias, "a"))
+	for i := range jobs {
+		fmt.Fprintf(&b, "j%d: {script: *l8, parallel: {matrix: [{A: 1}]}}\n", i)
+	}
+	return b.String()
+}
+
+func TestConfigItemsOfEveryJob(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		jobs     int
+		first    int
+		last     int
+		matrices int
+		problems []string
+	}
+	list := ".gitlab-ci.yml: line 9: " + tooManyItems
+	tests := []struct {
+		name string
+		jobs int
+		want want
+	}{
+		{name: "under the limit of the configuration", jobs: 10, want: want{jobs: 10, first: 4703, last: 4703, matrices: 10, problems: []string{list}}},
+		{
+			name: "over it: every job stays, and one problem says so",
+			jobs: 50,
+			want: want{jobs: 50, first: 4703, matrices: 19, problems: []string{list, ".gitlab-ci.yml: line 9: " + tooManyConfigItems}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte(sharedList(tt.jobs)))
+			require.NoError(t, err)
+			got := want{jobs: len(c.Jobs), first: len(c.Jobs[0].Scripts), last: len(c.Jobs[len(c.Jobs)-1].Scripts)}
+			for _, j := range c.Jobs {
+				if j.Matrix != nil {
+					got.matrices++
+				}
+			}
+			for _, p := range c.Problems {
+				got.problems = append(got.problems, p.String())
+			}
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
@@ -451,7 +575,7 @@ func TestConfigServices(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			chain, _ := c.chain("build", nil)
+			chain, _ := c.chain("build")
 			assert.Equal(t, tt.want.services, c.services(c.keyword(chain, nil, "services")))
 			var problems []string
 			for _, p := range c.Problems {
@@ -465,8 +589,8 @@ func TestConfigServices(t *testing.T) {
 func TestConfigChain(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		ids      []string
-		complete bool
+		ids []string
+		gap int
 	}
 	tests := []struct {
 		name string
@@ -474,41 +598,58 @@ func TestConfigChain(t *testing.T) {
 		job  string
 		want want
 	}{
-		{name: "no extends", yaml: "build:\n  id: build\n", job: "build", want: want{ids: []string{"build"}, complete: true}},
+		{name: "no extends", yaml: "build:\n  id: build\n", job: "build", want: want{ids: []string{"build"}, gap: -1}},
 		{
 			name: "one base",
 			yaml: ".a:\n  id: .a\nbuild:\n  id: build\n  extends: .a\n",
 			job:  "build",
-			want: want{ids: []string{"build", ".a"}, complete: true},
+			want: want{ids: []string{"build", ".a"}, gap: -1},
 		},
 		{
 			name: "the last base of a list comes first, each with its own bases",
 			yaml: ".a:\n  id: .a\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
 			job:  "build",
-			want: want{ids: []string{"build", ".b", ".c", ".a"}, complete: true},
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, gap: -1},
 		},
-		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}}},
-		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}}},
-		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}}},
+		{name: "base the file doesn't have", yaml: "build:\n  id: build\n  extends: .included\n", job: "build", want: want{ids: []string{"build"}, gap: 1}},
+		{
+			name: "the base the file doesn't have is between two others",
+			yaml: ".a:\n  id: .a\n.b:\n  id: .b\nbuild:\n  id: build\n  extends: [.a, .x, .b]\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".b", ".a"}, gap: 2},
+		},
+		{name: "extends itself", yaml: "loop:\n  id: loop\n  extends: loop\n", job: "loop", want: want{ids: []string{"loop"}, gap: 1}},
+		{name: "extends a reference that doesn't resolve", yaml: "build:\n  id: build\n  extends: !reference [.x, extends]\n", job: "build", want: want{ids: []string{"build"}, gap: 1}},
+		{
+			name: "a base two others extend is read once, where it comes first",
+			yaml: ".a:\n  id: .a\n  extends: .c\n.b:\n  id: .b\n  extends: .c\n.c:\n  id: .c\nbuild:\n  id: build\n  extends: [.a, .b]\n",
+			job:  "build",
+			want: want{ids: []string{"build", ".b", ".c", ".a"}, gap: -1},
+		},
+		{
+			name: "a base repeated at each level",
+			yaml: repeatedExtends(),
+			job:  "build",
+			want: want{ids: []string{"build", ".j8", ".j7", ".j6", ".j5", ".j4", ".j3", ".j2", ".j1", ".j0"}, gap: -1},
+		},
 		{name: "job the file doesn't have", yaml: "build:\n  id: build\n", job: "nope"},
 		{name: "job that is no mapping", yaml: "build: [x]\n", job: "build"},
 		{
 			name: "deeper than maxExtends",
 			yaml: deepExtends(),
 			job:  "build",
-			want: want{ids: []string{"build", ".ja", ".jb", ".jc", ".jd", ".je", ".jf", ".jg", ".jh", ".ji", ".jj", ".jk"}},
+			want: want{ids: []string{"build", ".ja", ".jb", ".jc", ".jd", ".je", ".jf", ".jg", ".jh", ".ji", ".jj", ".jk"}, gap: 12},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			refs, complete := config(t, tt.yaml).chain(tt.job, nil)
+			refs, gap := config(t, tt.yaml).chain(tt.job)
 			var got []string
 			for _, r := range refs {
 				got = append(got, yamldoc.Value(r.node, "id").Value)
 			}
-			assert.Equal(t, tt.want.ids, got)
-			assert.Equal(t, tt.want.complete, complete)
+			assert.Equal(t, tt.want, want{ids: got, gap: gap})
 		})
 	}
 }
@@ -806,12 +947,38 @@ func TestBuild(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.dflt, c.Default)
 			assert.Equal(t, tt.want.files, c.ProjectFiles)
-			assert.Equal(t, tt.want.jobs, c.Jobs)
+			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			var problems []string
 			for _, p := range c.Problems {
 				problems = append(problems, p.String())
 			}
 			assert.Equal(t, tt.want.problems, problems)
+		})
+	}
+}
+
+func TestConfigJobImage(t *testing.T) {
+	t.Parallel()
+	own := &Image{Ref: "node:22"}
+	def := &Image{Ref: "ruby:3"}
+	tests := []struct {
+		name string
+		ci   *Config
+		job  Job
+		want *Image
+	}{
+		{name: "its own", ci: &Config{Default: def}, job: Job{Image: own, InheritDefaultImage: true}, want: own},
+		{name: "the default", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true}, want: def},
+		{name: "an empty default", ci: &Config{Default: &Image{}}, job: Job{InheritDefaultImage: true}},
+		{name: "an empty image takes the default", ci: &Config{Default: def}, job: Job{Image: &Image{}, InheritDefaultImage: true}, want: def},
+		{name: "a chain that isn't resolved", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true, Unresolved: true}},
+		{name: "the default isn't inherited", ci: &Config{Default: def}},
+		{name: "none", ci: &Config{}, job: Job{InheritDefaultImage: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.ci.JobImage(tt.job))
 		})
 	}
 }

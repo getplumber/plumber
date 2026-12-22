@@ -80,6 +80,31 @@ func TestImageSource(t *testing.T) {
 	}
 }
 
+func TestRepositoryKey(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		key string
+	}
+	tests := []struct {
+		ref  string
+		want want
+	}{
+		{"zricethezav/gitleaks:$TAG", want{"docker.io/zricethezav/gitleaks"}},
+		{"alpine", want{"docker.io/alpine"}},
+		{"docker.io/zricethezav/gitleaks:v8", want{"docker.io/zricethezav/gitleaks"}},
+		{"index.docker.io/zricethezav/gitleaks", want{"docker.io/zricethezav/gitleaks"}},
+		{"ghcr.io/gitleaks/gitleaks@sha256:abc", want{"ghcr.io/gitleaks/gitleaks"}},
+		{"localhost:5000/scan", want{"localhost:5000/scan"}},
+		{"localhost/scan", want{"localhost/scan"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.ref, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{key: RepositoryKey(tt.ref)})
+		})
+	}
+}
+
 func TestCanonicalPattern(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

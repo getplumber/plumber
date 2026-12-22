@@ -76,6 +76,7 @@ func TestReaderNeeds(t *testing.T) {
 	}{
 		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.Refs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the refs alone read the pipeline first", reads: []string{need.Refs.Name}, want: want{lints: 1, collides: true}},
+		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1}},
 		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
 	}
 	for _, tt := range tests {

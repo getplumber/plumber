@@ -6,7 +6,7 @@
 #   the keys of a job a required component brings.
 package gitlab.pipeline.required_components
 
-import data.gitlab.lib.required
+import data.gitlab.pipeline.required
 
 # METADATA
 # title: Required component missing

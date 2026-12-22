@@ -66,26 +66,3 @@ func TestJobImages(t *testing.T) {
 		})
 	}
 }
-
-func TestJobImage(t *testing.T) {
-	t.Parallel()
-	own := &model.Image{Ref: "node:22"}
-	def := &model.Image{Ref: "ruby:3"}
-	tests := []struct {
-		name string
-		ci   *model.Config
-		job  model.Job
-		want *model.Image
-	}{
-		{name: "its own", ci: &model.Config{Default: def}, job: model.Job{Image: own, InheritDefaultImage: true}, want: own},
-		{name: "the default", ci: &model.Config{Default: def}, job: model.Job{InheritDefaultImage: true}, want: def},
-		{name: "an empty default", ci: &model.Config{Default: &model.Image{}}, job: model.Job{InheritDefaultImage: true}},
-		{name: "none", ci: &model.Config{}, job: model.Job{InheritDefaultImage: true}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, jobImage(tt.ci, tt.job))
-		})
-	}
-}

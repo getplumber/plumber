@@ -39,6 +39,10 @@ func (r *reader) needs(f *fetched) map[string]need.Read {
 			f.project = new(r.describe())
 			return nil
 		},
+		need.Scripts.Name: func(ctx context.Context) error {
+			pipeline(ctx)
+			return nil
+		},
 	}
 }
 

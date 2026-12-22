@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -37,15 +38,15 @@ func (forge) Close() error                               { return nil }
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
 	s.CIFile = file
-	return New(s)
+	return New(s, nil)
 }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
-	a := New(configgitlab.Default())
+	a := New(configgitlab.Default(), nil)
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
-	assert.Equal(t, describe(controls(configgitlab.Default())), describe(a.Controls()))
+	assert.Equal(t, describe(controls(configgitlab.Default(), nil)), describe(a.Controls()))
 }
 
 func TestAnalyzerFlags(t *testing.T) {
@@ -234,7 +235,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			var doc *document.Document
 			var err error
 			if tt.pipeline == nil {
-				doc, err = a.local(in)
+				doc, err = a.local(in, nil)
 			} else {
 				doc, err = read(in, a.Name(), tt.pipeline, tt.vars)
 			}
@@ -243,7 +244,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			findings, err := analyzer.Evaluate(t.Context(), in, doc, controls(configgitlab.Default()))
+			findings, err := analyzer.Evaluate(t.Context(), in, doc, controls(configgitlab.Default(), nil))
 			require.NoError(t, err)
 			var found []string
 			for _, f := range findings {
@@ -279,7 +280,7 @@ func TestAnalyzerRun(t *testing.T) {
 	}
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
-	containerOn := controls(configgitlab.Default())
+	containerOn := controls(configgitlab.Default(), nil)
 	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
@@ -365,7 +366,7 @@ func TestAnalyzerRun(t *testing.T) {
 			case tt.provider != nil:
 				in.Provider = tt.provider
 			}
-			findings, err := New(configgitlab.Default()).Run(t.Context(), in, tt.controls)
+			findings, err := New(configgitlab.Default(), nil).Run(t.Context(), in, tt.controls)
 			assert.ElementsMatch(t, tt.want.requests, got.get())
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)
@@ -383,6 +384,129 @@ func TestAnalyzerRun(t *testing.T) {
 			} else {
 				assert.Contains(t, logs.String(), tt.want.logs)
 			}
+		})
+	}
+}
+
+func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
+	t.Parallel()
+	const (
+		ci        = "deploy:\n  script: ./ci/deploy.sh\nbuild:\n  script: ./ci/gone.sh\n"
+		script    = "# deploys\nvault kv get secret/app\n"
+		deployRaw = "/api/v4/projects/g%2Fp/repository/files/ci%2Fdeploy%2Esh/raw?ref=abc"
+		goneRaw   = "/api/v4/projects/g%2Fp/repository/files/ci%2Fgone%2Esh/raw?ref=abc"
+		hosted    = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
+		none      = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
+		unknown   = "warn: gitlab: offline, the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
+	)
+	routes := map[string]route{
+		projectPath: {body: `{"id": 1, "default_branch": "main"}`},
+		commitPath:  {body: `{"id": "abc"}`},
+		lintPath:    {body: `{"valid": true, "errors": [], "merged_yaml": "deploy:\n  script: ./ci/deploy.sh\nbuild:\n  script: ./ci/gone.sh\n", "includes": []}`},
+		rootPath:    {body: ci},
+		deployRaw:   {body: script},
+	}
+	files := fstest.MapFS{".gitlab-ci.yml": {Data: []byte(ci)}, "ci/deploy.sh": {Data: []byte(script)}}
+	corp := []configgitlab.AuthorizedRunner{{Labels: []string{"corp"}}}
+	type want struct {
+		findings []string
+		requests []string
+		logs     []string
+	}
+	const (
+		scanCI  = "scan:\n  image: $SCANNER_IMAGE\n"
+		scanner = `[{"key": "SCANNER_IMAGE", "value": "zricethezav/gitleaks:v8", "environment_scope": "*"}]`
+	)
+	scanned := maps.Clone(routes)
+	scanned[lintPath] = route{body: `{"valid": true, "errors": [], "merged_yaml": "scan:\n  image: $SCANNER_IMAGE\n", "includes": []}`}
+	scanned[rootPath] = route{body: scanCI}
+	scanned[projectPath] = route{body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 40}}}`}
+	scanned[projectVars] = route{body: scanner}
+	tests := []struct {
+		name     string
+		routes   map[string]route
+		files    fs.FS
+		settings configgitlab.AuthorizedRunners
+		want     want
+	}{
+		{
+			name:     "a remote run knows the host and reads each script through the API",
+			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			want: want{
+				findings: []string{hosted},
+				requests: []string{projectPath, commitPath, lintPath, rootPath, deployRaw, goneRaw},
+				logs:     []string{"debug: gitlab: the script ci/gone.sh isn't read: open g/p/ci/gone.sh: file does not exist"},
+			},
+		},
+		{
+			name:     "an offline run reads the scripts from the workspace",
+			files:    files,
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp},
+			want:     want{findings: []string{none}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+		},
+		{
+			name:     "an offline run doesn't know the host, and says so",
+			files:    files,
+			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			want:     want{logs: []string{unknown, "debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+		},
+		{
+			name:     "a CI/CD variable names the image that gives the capability",
+			routes:   scanned,
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{Capabilities: []string{"secret_detection"}}},
+			want: want{
+				findings: []string{"ISSUE-511 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
+				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
+			},
+		},
+		{
+			name:     "offline, tags the run can't read leave the job out",
+			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [{project: g/lib, file: a.yml}]\nbase:\n  extends: .included\nlocal:\n  extends: .included\n  tags: [mine]\nref:\n  tags: !reference [.included, tags]\nnone:\n  script: x\n")}},
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			want: want{findings: []string{
+				"ISSUE-511 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
+				"ISSUE-511 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
+			}, logs: []string{"warn: gitlab: offline, 1 include of .gitlab-ci.yml isn't in the repository and isn't read"}},
+		},
+		{
+			name:     "every job in scope: no script is read",
+			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			want: want{
+				findings: []string{
+					"ISSUE-511 build Job `build` asks for no runner tag, which satisfies no authorized runner.",
+					"ISSUE-511 deploy Job `deploy` asks for no runner tag, which satisfies no authorized runner.",
+				},
+				requests: []string{projectPath, commitPath, lintPath, rootPath},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if tt.routes == nil {
+				tt.routes = routes
+			}
+			srv, got := server(t, tt.routes)
+			var logs bytes.Buffer
+			in := testInput(t, srv, &bytes.Buffer{})
+			if tt.files != nil {
+				in = analyzer.Input{Files: tt.files}
+			}
+			in.Log = zerolog.New(&logs)
+			section := &configgitlab.Gitlab{}
+			section.Pipeline.Enabled = true
+			section.Pipeline.AuthorizedRunners = tt.settings
+			section.Pipeline.AuthorizedRunners.Enabled = true
+			a := New(section, nil)
+			findings, err := a.Run(t.Context(), in, a.Controls())
+			require.NoError(t, err)
+			var found []string
+			for _, f := range findings {
+				found = append(found, f.Code+" "+f.Job+" "+f.Message)
+			}
+			assert.ElementsMatch(t, tt.want.findings, found)
+			assert.ElementsMatch(t, tt.want.requests, got.get())
+			assert.Equal(t, tt.want.logs, messages(t, &logs))
 		})
 	}
 }

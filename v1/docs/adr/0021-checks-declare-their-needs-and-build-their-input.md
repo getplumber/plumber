@@ -1,7 +1,8 @@
 # Checks declare their needs and build their input
 
 A check lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`,
-`variables` and `project` (its path and hosts, which cost no request), the `github` analyzer `workflows`, and `mise`
+`variables`, `project` (its path and hosts, which cost no request), `refs` and `scripts` (the shell scripts of the
+repository that the jobs run), the `github` analyzer `workflows`, and `mise`
 its `files`. A need says whether an offline run can read it, and which paths of the repository it reads, if any. A
 check marks each need as required, or optional when it copes without it: GitLab's `container.forbidden_tags` reads
 `pipeline` and, optionally, `variables`, since the policy leaves out an image whose variable stays unknown.
@@ -42,11 +43,20 @@ the workspace what the clone needs. The reads are in the analyzer, as functions 
 `internal/provider/gitlab` gives a `Session`, and `internal/analyzer/gitlab` reads the lint result, the files, the
 includes and the variables through it.
 
+Capabilities and runner labels are globs that a policy matches, and Go gives it each one with its regular expression,
+which `mvdan.cc/sh/v3/pattern` writes and `regex.match` compares. `glob.match` would read them differently from the
+old CLI: it takes `{a,b}` as alternatives, so `${RUNNER_TAG}` doesn't match itself, and it refuses `[a-cx-z]`. Go also
+gives what a tag or a pattern is made of, such as the fixed text around a variable, and the policy decides whether a
+tag matches, could match or doesn't. Inside `[...]`, Go first escapes the characters that the old CLI reads as
+plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
+nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
+
 A required need that can't be read leaves its checks out, and the other checks run:
 
 - offline, the plan leaves out a check with a required need that only the provider gives, and logs it. A check it
   keeps runs without its optional needs that only the provider gives: the analyzer reads the workspace alone and
-  sends no request;
+  sends no request. When that makes a setting of the check useless, the check says so with `WarnsOffline`, and the
+  analyzer logs it;
 - online, a read that fails logs a warning that names the checks it leaves out. Until the "not run" list and exit 3
   exist (#802, step 9), the run's exit code doesn't change.
 

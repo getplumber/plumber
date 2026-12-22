@@ -36,6 +36,14 @@ func splitRegistry(name string) (registry, rest string) {
 	return host, after
 }
 
+func RepositoryKey(ref string) string {
+	registry, rest := splitRegistry(ref)
+	if i := strings.IndexAny(rest, ":@"); i >= 0 {
+		rest = rest[:i]
+	}
+	return registry + "/" + rest
+}
+
 func official(registry, rest string) bool {
 	return registry == dockerHub && !strings.Contains(rest, "/")
 }

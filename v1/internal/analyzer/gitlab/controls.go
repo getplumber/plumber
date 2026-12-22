@@ -5,10 +5,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/functions"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/pipeline"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/pkg/config"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
-func controls(s *configgitlab.Gitlab) []check.Control {
+func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.Control {
 	c, f, p := s.Container, s.Functions, s.Pipeline
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags), container.AuthorizedSources(c.AuthorizedSources)),
@@ -24,6 +25,7 @@ func controls(s *configgitlab.Gitlab) []check.Control {
 			pipeline.WeakenedSecurityJobs(p.WeakenedSecurityJobs),
 			pipeline.RequiredTemplates(p.RequiredTemplates),
 			pipeline.RequiredComponents(p.RequiredComponents),
+			pipeline.AuthorizedRunners(p.AuthorizedRunners, capabilities),
 		),
 	}
 }

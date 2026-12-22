@@ -1,6 +1,6 @@
-package gitlab.lib.required_test
+package gitlab.pipeline.required_test
 
-import data.gitlab.lib.required
+import data.gitlab.pipeline.required
 
 includes := [
 	{"location": "Jobs/SAST.gitlab-ci.yml", "names": ["Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"]},

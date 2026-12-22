@@ -47,6 +47,8 @@ v1/
       mise/                  the mise analyzer
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
+    capability/              reads the shell of a CI script: its lines, the images it runs and the repository scripts
+                             it calls; and turns a glob into a regular expression
     check/                   checks, their needs, and the controls that group them
     policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)

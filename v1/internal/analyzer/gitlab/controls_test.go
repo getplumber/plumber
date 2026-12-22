@@ -57,7 +57,7 @@ func TestControls(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := controls(tt.section)
+			got := controls(tt.section, nil)
 			assert.Equal(t, "container", got[0].Name)
 			assert.Equal(t, tt.want, describe(got))
 		})
@@ -97,7 +97,7 @@ func TestControlsFollowEnabled(t *testing.T) {
 		off  string
 		want want
 	}
-	all := controls(everyCheckOn())
+	all := controls(everyCheckOn(), nil)
 	without := func(off func(name string) bool) want {
 		return want{checks: slices.DeleteFunc(checkNames(all), off)}
 	}
@@ -121,7 +121,7 @@ func TestControlsFollowEnabled(t *testing.T) {
 			t.Parallel()
 			section := everyCheckOn()
 			require.NoError(t, json.Unmarshal([]byte(tt.off), section))
-			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section)))
+			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section, nil)))
 		})
 	}
 }

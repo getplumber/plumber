@@ -1,0 +1,24 @@
+deploy:
+  tags: [shared-gpu]
+  secrets:
+    TOKEN:
+      vault: prod/token@ops
+  script: echo deploy
+release:
+  tags: [$POOL]
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  script: echo release
+publish:
+  tags: [shared]
+  script: ./runners/publish.sh
+sign:
+  tags: [corp-linux]
+  secrets:
+    KEY:
+      vault: prod/key@ops
+  script: echo sign
+build:
+  tags: [shared-gpu]
+  script: make

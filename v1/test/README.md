@@ -61,6 +61,7 @@ Some of these could get a row later:
 | Needs a remote include, component or template | GitLab 403, 404, 406, 409, 414 |
 | Needs a CI/CD variable on the fixture project | GitLab 201, 202 |
 | Needs GitLab Premium approval rules | GitLab 502, 504 |
+| No fixture job asks for its runner through a variable. `analyze-offline-authorized-runners` in `local` raises it | GitLab 512 |
 | Never raised on GitHub: the GitHub parser doesn't fill `job.Services` (a CLI bug, fix it on `main`) | GitHub 412, 413 |
 
 ## Known quirks of the old CLI
