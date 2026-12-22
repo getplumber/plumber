@@ -1,0 +1,5 @@
+version: "3.0"
+gitlab:
+  variables:
+    protected:
+      enabled: true

@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config unknown-runner.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-512",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 4,
+        "message": "Job `build` asks for the runner label `$RUNNER_POOL`, whose expressions decide whether it is an authorized runner.",
+        "severity": "high"
+      }
+    ]
+  }

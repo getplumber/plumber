@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-409 --controls pipeline --config overridden-component.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-409",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "scan",
+        "line": 5,
+        "message": "Job `scan` redefines `script` of the required component `getplumber/examples/plumber-cli-e2e/scan`.",
+        "severity": "medium"
+      }
+    ]
+  }

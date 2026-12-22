@@ -8,8 +8,9 @@ expand includes or CI/CD variables. The rest of ADR 0007 still holds offline and
 The pipeline comes from `GET /projects/:id/ci/lint` at the analyzed commit. It needs only read access to the code and a
 token, so a run works on a public project the user isn't a member of. The old CLI used the `ciConfig`
 GraphQL query, which needs the Developer role and which GitLab deprecated in 18.1, and it sent one more query per
-include. GitLab is read through REST only: the project call that resolves the target already gives the custom CI file
-path and the token's access level, and GraphQL would add a second API for nothing.
+include. GitLab is read through REST: the project call that resolves the target already gives the custom CI file
+path and the token's access level. GraphQL serves only what REST doesn't have: the versions of a CI/CD catalog
+component and the security policy project.
 
 The merged YAML has no lines, and the lint response lists the includes but not which jobs each one brought. So the
 run also reads every included file once, in parallel, through the API: the files API for files of a project (local,
@@ -35,7 +36,7 @@ and the check skips it as before.
 `include:local` files, nested ones included. It sends no request, so includes from other projects, templates,
 components and URLs aren't read. One warning counts them, and a run whose includes are all on disk says nothing. When
 the lint call fails online, the run falls back to the same reading of the project's files through the API, with the
-same count in its warning. Until the "not run" list and exit 3 exist (step 10, PR 8), that run exits 0 or 1.
+same count in its warning. That run exits 3, unless the lint call failed because GitLab finds the pipeline invalid.
 
 Each run sends as few requests as it can and sends independent ones in parallel: the project and the commit, then the
 lint call, the CI file and the variables at once, then the included files. The `gitlab` analyzer sends these reads

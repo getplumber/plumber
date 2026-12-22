@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-404 --controls includes --config forbidden-version.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-404",
+        "control": "includes",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 4,
+        "message": "The include `templates/build.yml` uses the forbidden version `issue-404`.",
+        "severity": "medium"
+      }
+    ]
+  }

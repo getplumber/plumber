@@ -20,7 +20,7 @@ report: |
       ],
       "enabled": false,
       "metrics": {
-        "branches": 22,
+        "branches": 28,
         "branchesToProtect": 1,
         "nonCompliantBranches": 0,
         "projectsCorrectlyProtected": 1,

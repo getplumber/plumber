@@ -38,15 +38,19 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
 
 ## Running the e2e suites
 
-- The rows of v1 need read access and nothing more, except GitLab rows 501, 503, 505, 506 and 601. Those also read the
-  project's settings, like v0's rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab). They need
-  Administration read on the GitHub fixture, and on GitLab the `read_api` scope and the Maintainer role. With less, they
-  report the settings as unknown and their goldens differ.
+- The rows of v1 need read access and nothing more, except GitLab rows 201, 202, 501, 503, 505, 506 and 601. Those
+  also read the project's settings, like v0's rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab). They
+  need Administration read on the GitHub fixture, and on GitLab the `read_api` scope and the Maintainer role. With
+  less, they report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
 - Keep `issue-402-ref` on the GitLab fixture as both a branch and a tag. The `issue-402` branch includes
   `templates/build.yml` from the fixture itself at that ref, so the row raises ISSUE-402 without reading another
   repository.
+- Keep the tags `issue-403@1.0.0` and `issue-403@1.1.0` on the GitLab fixture: the row pins the first, and the second is
+  the latest. Keep the CI/CD variable `E2E_FAKE_VARIABLE` too, neither protected nor masked. Its value isn't a secret.
+- A new branch on the GitLab fixture changes the `branches` count in v0's goldens 501, 503, 505 and 506.
+- GitLab 510 has no row of its own: rows 501 and 505 raise it, because no rule protects the tags.
 - Rows run one at a time, because gitlab.com throttles two analyses at once. A throttled row is retried up to 3 times, a
   minute apart. GitHub's hourly limit fails it at once. A full GitHub run takes about 120 API requests.
 - The daily run of monorepo#651 doesn't exist: GitHub only schedules workflows of the default branch.
@@ -59,11 +63,8 @@ Some of these could get a row later:
 |---|---|
 | Benched in `configuration/registry.go`: the control never runs | GitHub 208, 210-215, 303, 305, 306, 308, 418-422, 704, 706, 708, 709, 711, 712, 901-905 |
 | Needs a remote action (its metadata, source or upstream refs), often `actions/checkout` | GitHub 307, 310, 402, 701, 702, 703, 705, 707, 713, 716, 802, 804 |
-| Needs a remote include, component or template | GitLab 403, 404, 406, 409, 414. `analyze-offline-forbidden-versions` and `analyze-offline-untrusted-components` in `local` raise 404 and 414 |
-| Needs a CI/CD variable on the fixture project | GitLab 201, 202 |
 | Needs GitLab Premium approval rules | GitLab 502, 504 |
 | The message has the number of members, which changes with the team | GitLab 507 |
-| No fixture job asks for its runner through a variable. `analyze-offline-authorized-runners` in `local` raises it | GitLab 512 |
 | Never raised on GitHub: the GitHub parser doesn't fill `job.Services` (a CLI bug, fix it on `main`) | GitHub 412, 413 |
 
 ## Known quirks of the old CLI

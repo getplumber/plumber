@@ -229,6 +229,8 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
     findings the platform reads.
 11. GitHub: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
     environments, workflow states and default token permissions in settings controls of the `github` analyzer.
+
+    Then the `mise` analyzer (monorepo#1054): the checks of the old CLI, offline and on both providers.
 12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.

@@ -1,0 +1,9 @@
+version: "3.0"
+gitlab:
+  pipeline:
+    authorized_runners:
+      enabled: true
+      applies_to:
+        all_jobs: true
+      authorized_runners:
+        - labels: [corp-*]

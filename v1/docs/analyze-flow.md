@@ -223,7 +223,8 @@ The reason is "missing right" for a refused call or a role too low for the read,
 status, and the error itself otherwise. An offline run reads no setting: its settings checks are in the offline "not
 run" line, and its exit code doesn't change. Once `plumber doctor` exists, the list ends with a line that points at it.
 
-`plumber doctor` takes the same target, `--provider` and `.plumber.yaml` as `analyze` and checks the whole setup, one line per item:
+`plumber doctor` comes after v1 ships (monorepo#1053). It takes the same target, `--provider` and `.plumber.yaml` as
+`analyze` and checks the whole setup, one line per item:
 
 1. the configuration loads and is valid;
 2. a token is set for the host;
