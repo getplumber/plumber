@@ -51,6 +51,9 @@ tag matches, could match or doesn't. Inside `[...]`, Go first escapes the charac
 plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
 nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
 
+The forbidden versions of GitLab includes stay with `glob.match`, since the old CLI matched them with it: `{main,master}`
+there means main or master. Each kind of pattern is read the way the old CLI read it.
+
 Go still splits a job's scripts into lines by hand, as the old CLI does, and adds what the shell parser of the same
 module, `mvdan.cc/sh/v3/syntax`, finds: the commands, the scripts they run and the images of `docker run`. The split
 alone misses a script run inside `if`, after `!` or in `$(...)`, and a command split over lines with `\`. The parser

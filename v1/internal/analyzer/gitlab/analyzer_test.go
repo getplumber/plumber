@@ -293,6 +293,7 @@ func TestAnalyzerRun(t *testing.T) {
 		routes   map[string]route
 		files    fs.FS
 		provider provider.Provider
+		env      map[string]string
 		controls []check.Control
 		want     want
 	}{
@@ -350,8 +351,15 @@ func TestAnalyzerRun(t *testing.T) {
 		{
 			name:     "offline: the working directory, and no request",
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b:latest\n")}},
+			env:      map[string]string{"CI_DEFAULT_BRANCH": "main"},
 			controls: containerOn,
 			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
+		},
+		{
+			name:     "offline with no CI_DEFAULT_BRANCH: the notice of the default branch",
+			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: make\n")}},
+			controls: containerOn,
+			want:     want{logs: "gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH"},
 		},
 	}
 	for _, tt := range tests {
@@ -362,7 +370,7 @@ func TestAnalyzerRun(t *testing.T) {
 			in := testInput(t, srv, &logs)
 			switch {
 			case tt.files != nil:
-				in = analyzer.Input{Log: zerolog.New(&logs), Files: tt.files}
+				in = analyzer.Input{Log: zerolog.New(&logs), Files: tt.files, Environment: tt.env}
 			case tt.provider != nil:
 				in.Provider = tt.provider
 			}

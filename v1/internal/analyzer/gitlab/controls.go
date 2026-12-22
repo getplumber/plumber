@@ -3,6 +3,7 @@ package gitlab
 import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/functions"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/includes"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/pipeline"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -10,10 +11,11 @@ import (
 )
 
 func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.Control {
-	c, f, p := s.Container, s.Functions, s.Pipeline
+	c, f, i, p := s.Container, s.Functions, s.Includes, s.Pipeline
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags), container.AuthorizedSources(c.AuthorizedSources)),
 		check.NewControl("functions", f, functions.AuthorizedSources(f.AuthorizedSources)),
+		check.NewControl("includes", i, includes.Outdated(i.Outdated, i.ForbiddenVersions), includes.ForbiddenVersions(i.ForbiddenVersions)),
 		check.NewControl("pipeline", p,
 			pipeline.CollidingRefs(p.CollidingRefs),
 			pipeline.DebugTrace(p.DebugTrace),

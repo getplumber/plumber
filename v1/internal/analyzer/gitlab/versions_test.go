@@ -1,0 +1,166 @@
+package gitlab
+
+import (
+	"bytes"
+	"maps"
+	"net/http"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+)
+
+func TestLookupOf(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		lookup lookup
+		ok     bool
+	}
+	tests := []struct {
+		name    string
+		include model.Include
+		want    want
+	}{
+		{name: "a component", include: model.Include{Type: "component", Project: "c/scan", Ref: "1.0"}, want: want{lookup: lookup{project: "c/scan"}, ok: true}},
+		{name: "a component the reader doesn't read", include: model.Include{Type: "component", Location: "other.example/c/scan/scan@1.0"}},
+		{name: "a project file pinned name@version", include: model.Include{Type: "file", Project: "g/lib", Ref: "lib@1.0"}, want: want{lookup: lookup{project: "g/lib", prefix: "lib@"}, ok: true}},
+		{name: "a project file pinned to a branch", include: model.Include{Type: "file", Project: "g/lib", Ref: "main"}},
+		{name: "a project file with two @", include: model.Include{Type: "file", Project: "g/lib", Ref: "a@b@1"}},
+		{name: "a template", include: model.Include{Type: "template", Project: "g/lib", Location: "Jobs/SAST.gitlab-ci.yml"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			l, ok := lookupOf(&tt.include)
+			assert.Equal(t, tt.want, want{lookup: l, ok: ok})
+		})
+	}
+}
+
+func TestReaderLatestVersions(t *testing.T) {
+	t.Parallel()
+	const tags = "/api/v4/projects/g%2Flib/repository/tags"
+	const catalog = `{"data": {"ciCatalogResource": {"versions": {"nodes": [
+		{"name": "1.10.0", "components": {"nodes": [{"name": "build"}]}},
+		{"name": "1.9.0", "components": {"nodes": [{"name": "build"}, {"name": "scan"}]}},
+		{"name": "1.2.0", "components": {"nodes": [{"name": "scan"}]}}
+	]}}}}`
+	type want struct {
+		latest   []string
+		requests []string
+		logs     string
+	}
+	tests := []struct {
+		name     string
+		routes   map[string]route
+		includes []model.Include
+		want     want
+	}{
+		{
+			name: "each project asked once",
+			routes: map[string]route{
+				"/api/graphql":                          {body: catalog},
+				tags + "?per_page=100&search=%5Elib%40": {body: `[{"name": "lib@1.2.0"}, {"name": "lib@1.10.0"}, {"name": "lib@"}, {"name": "other"}]`},
+			},
+			includes: []model.Include{
+				{Type: "component", Location: "gitlab.com/c/ci/scan@1.2.0", Project: "c/ci", Ref: "1.2.0"},
+				{Type: "component", Location: "gitlab.com/c/ci/build@1.9.0", Project: "c/ci", Ref: "1.9.0"},
+				{Type: "file", Project: "g/lib", Ref: "lib@1.2.0"},
+				{Type: "file", Project: "g/lib", Ref: "lib@1.0.0"},
+				{Type: "file", Project: "g/lib", Ref: "main"},
+			},
+			want: want{
+				latest:   []string{"1.9.0", "1.10.0", "1.10.0", "1.10.0", ""},
+				requests: []string{"/api/graphql", tags + "?per_page=100&search=%5Elib%40"},
+			},
+		},
+		{
+			name:     "a project not in the catalog",
+			routes:   map[string]route{"/api/graphql": {body: `{"data": {"ciCatalogResource": null}}`}},
+			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			want:     want{latest: []string{""}, requests: []string{"/api/graphql"}},
+		},
+		{
+			name:     "a failed catalog query",
+			routes:   map[string]route{"/api/graphql": {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
+			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			want: want{
+				latest: []string{""}, requests: []string{"/api/graphql"},
+				logs: "gitlab: the versions of c/ci aren't read, so its includes aren't checked for a newer one",
+			},
+		},
+		{
+			name: "a tag listing that fails on its second page",
+			routes: map[string]route{
+				tags + "?per_page=100&search=%5Elib%40": {
+					body:   `[{"name": "lib@1.5.0"}]`,
+					header: map[string]string{"X-Next-Page": "2", "Link": "<http://x/api/v4/projects/g%2Flib/repository/tags?page=2&per_page=100&search=%5Elib%40>; rel=\"next\""},
+				},
+				tags + "?page=2&per_page=100&search=%5Elib%40": {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+			},
+			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "lib@1.0.0"}},
+			want: want{
+				latest:   []string{""},
+				requests: []string{tags + "?per_page=100&search=%5Elib%40", tags + "?page=2&per_page=100&search=%5Elib%40"},
+				logs:     "gitlab: the versions of g/lib aren't read",
+			},
+		},
+		{
+			name:     "a failed tag listing",
+			routes:   map[string]route{tags + "?per_page=100&search=%5Elib%40": {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}},
+			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "lib@1.0"}},
+			want: want{
+				latest: []string{""}, requests: []string{tags + "?per_page=100&search=%5Elib%40"},
+				logs: "gitlab: the versions of g/lib aren't read",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			routes := projectRoutes()
+			maps.Copy(routes, tt.routes)
+			srv, got := server(t, routes)
+			var logs bytes.Buffer
+			r := testReader(t, srv, &logs)
+			before := len(got.get())
+			r.latestVersions(t.Context(), tt.includes)
+			latest := make([]string, len(tt.includes))
+			for i, inc := range tt.includes {
+				latest[i] = inc.Latest
+			}
+			assert.Equal(t, tt.want.latest, latest)
+			assert.ElementsMatch(t, tt.want.requests, got.get()[before:])
+			if tt.want.logs == "" {
+				assert.Empty(t, logs.String())
+			} else {
+				assert.Contains(t, logs.String(), tt.want.logs)
+			}
+		})
+	}
+}
+
+func TestNewest(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		newest string
+	}
+	tests := []struct {
+		name     string
+		versions []string
+		want     want
+	}{
+		{name: "by version, not by text", versions: []string{"1.2.0", "1.10.0", "1.9.3"}, want: want{newest: "1.10.0"}},
+		{name: "with a v prefix", versions: []string{"v2.0.0", "v10.0.0"}, want: want{newest: "v10.0.0"}},
+		{name: "a release candidate is older", versions: []string{"2.0.0-rc1", "2.0.0"}, want: want{newest: "2.0.0"}},
+		{name: "text that isn't a version", versions: []string{"alpha", "beta"}, want: want{newest: "beta"}},
+		{name: "none"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{newest: newest(tt.versions)})
+		})
+	}
+}

@@ -43,5 +43,5 @@ func (r *reader) describe() model.Project {
 	if prefix := strings.TrimSpace(r.s.Project.ContainerRegistryImagePrefix); prefix != "" {
 		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
 	}
-	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry}
+	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry, DefaultBranch: r.s.Project.DefaultBranch}
 }

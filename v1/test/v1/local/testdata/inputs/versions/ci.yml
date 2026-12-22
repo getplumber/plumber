@@ -1,0 +1,15 @@
+include:
+  - project: g/lib
+    ref: main
+    file: /build.yml
+  - project: g/lib
+    ref: develop
+    file: /test.yml
+  - project: g/lib
+    ref: lib@1.0.0
+    file: /lint.yml
+  - component: gitlab.com/c/ci/scan@~latest
+  - component: gitlab.com/c/ci/deploy@2.1.0
+
+build:
+  script: make

@@ -146,12 +146,12 @@ func TestReaderDescribe(t *testing.T) {
 		{
 			name:    "the registry of the host",
 			project: `{"id": 1, "default_branch": "main", "path_with_namespace": "g/p"}`,
-			want:    want{project: model.Project{Path: "g/p", Host: "gitlab.com", RegistryHost: "registry.gitlab.com"}},
+			want:    want{project: model.Project{Path: "g/p", Host: "gitlab.com", RegistryHost: "registry.gitlab.com", DefaultBranch: "main"}},
 		},
 		{
 			name:    "the registry the project names",
 			project: `{"id": 1, "default_branch": "main", "path_with_namespace": "G/p", "container_registry_image_prefix": " Registry.Example.com/g/p "}`,
-			want:    want{project: model.Project{Path: "G/p", Host: "gitlab.com", RegistryHost: "registry.example.com"}},
+			want:    want{project: model.Project{Path: "G/p", Host: "gitlab.com", RegistryHost: "registry.example.com", DefaultBranch: "main"}},
 		},
 	}
 	for _, tt := range tests {

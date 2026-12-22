@@ -130,7 +130,8 @@ func TestSourceIncluded(t *testing.T) {
 func TestIncludedEntry(t *testing.T) {
 	t.Parallel()
 	own := Decode("ci.yml", []byte("include:\n  - local: a.yml\n  - project: g/p\n    ref: main\n    file: /t.yml\n"+
-		"  - project: g/q\n    ref: v1\n    file: /t.yml\n  - component: h/c/scan@1\n  - component: h/c/scan@2\n")).Included()
+		"  - project: g/q\n    ref: v1\n    file: /t.yml\n  - component: h/c/scan@1\n  - component: h/c/scan@2\n"+
+		"  - project: g/r\n    file: /t.yml\n  - project: g/s\n    ref: $LIB_REF\n    file: /t.yml\n")).Included()
 	of := func(project string, inc Included) Included {
 		inc.Project = project
 		return inc
@@ -148,6 +149,9 @@ func TestIncludedEntry(t *testing.T) {
 		{name: "the same file of another project and ref", included: of("g/q", NewIncluded("project", "/t.yml", "v1")), want: want{file: "ci.yml", line: 7}},
 		{name: "a component by its version", included: NewIncluded("component", "h/c/scan@2", ""), want: want{file: "ci.yml", line: 10}},
 		{name: "a local include", included: NewIncluded("local", "/a.yml", ""), want: want{file: "ci.yml", line: 2}},
+		{name: "a project include with no ref, which GitLab reads at HEAD", included: of("g/r", NewIncluded("project", "/t.yml", "HEAD")), want: want{file: "ci.yml", line: 12}},
+		{name: "a project include with a variable ref", included: of("g/s", NewIncluded("project", "/t.yml", "v2")), want: want{file: "ci.yml", line: 14}},
+		{name: "the same file at another ref", included: of("g/q", NewIncluded("project", "/t.yml", "v9"))},
 		{name: "an include no file of the project writes", included: NewIncluded("template", "T.yml", "")},
 	}
 	for _, tt := range tests {
@@ -155,6 +159,30 @@ func TestIncludedEntry(t *testing.T) {
 			t.Parallel()
 			file, line := tt.included.Entry(own)
 			assert.Equal(t, tt.want, want{file: file, line: line})
+		})
+	}
+}
+
+func TestPinnedVersion(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name, version string
+		ok            bool
+	}
+	tests := []struct {
+		name string
+		ref  string
+		want want
+	}{
+		{name: "a name and a version", ref: "templates/go@1.2.0", want: want{name: "templates/go", version: "1.2.0", ok: true}},
+		{name: "a branch", ref: "main"},
+		{name: "two @", ref: "a@b@1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			name, version, ok := PinnedVersion(tt.ref)
+			assert.Equal(t, tt.want, want{name: name, version: version, ok: ok})
 		})
 	}
 }

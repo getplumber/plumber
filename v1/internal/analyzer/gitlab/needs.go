@@ -31,6 +31,11 @@ func (r *reader) needs(f *fetched) map[string]need.Read {
 			r.collisions(ctx, f.pipeline.Includes)
 			return nil
 		},
+		need.Versions.Name: func(ctx context.Context) error {
+			pipeline(ctx)
+			r.latestVersions(ctx, f.pipeline.Includes)
+			return nil
+		},
 		need.Variables.Name: func(ctx context.Context) error {
 			f.variables = r.variables(ctx)
 			return nil

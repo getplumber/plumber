@@ -61,13 +61,16 @@ func TestReaderNeeds(t *testing.T) {
 	const lib = "/api/v4/projects/g%2Flib/repository/"
 	routes := projectRoutes()
 	routes[lintPath] = route{body: `{"valid": true, "errors": [], "merged_yaml": "build: {}\n", "includes": [
-		{"type": "file", "location": "/t.yml", "extra": {"project": "g/lib", "ref": "both"}, "context_project": "g/p"}
+		{"type": "file", "location": "/t.yml", "extra": {"project": "g/lib", "ref": "both"}, "context_project": "g/p"},
+		{"type": "file", "location": "/u.yml", "extra": {"project": "g/lib", "ref": "lib@1.0"}, "context_project": "g/p"}
 	]}`}
+	routes["/api/v4/projects/g%2Flib/repository/tags?per_page=100&search=%5Elib%40"] = route{body: `[{"name": "lib@1.2"}]`}
 	routes[lib+"branches/both"] = route{body: `{"name": "both"}`}
 	routes[lib+"tags/both"] = route{body: `{"name": "both"}`}
 	type want struct {
 		lints    int
 		collides bool
+		latest   string
 	}
 	tests := []struct {
 		name  string
@@ -78,6 +81,8 @@ func TestReaderNeeds(t *testing.T) {
 		{name: "the refs alone read the pipeline first", reads: []string{need.Refs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1}},
 		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
+		{name: "the refs and the versions read together", reads: []string{need.Refs.Name, need.Versions.Name}, want: want{lints: 1, collides: true, latest: "1.2"}},
+		{name: "the versions alone read the pipeline first", reads: []string{need.Versions.Name}, want: want{lints: 1, latest: "1.2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,10 +95,11 @@ func TestReaderNeeds(t *testing.T) {
 				wg.Go(func() { assert.NoError(t, reads[name](t.Context())) })
 			}
 			wg.Wait()
-			require.Len(t, f.pipeline.Includes, 1)
+			require.Len(t, f.pipeline.Includes, 2)
 			assert.Equal(t, tt.want, want{
 				lints:    len(slices.DeleteFunc(slices.Clone(got.get()), func(p string) bool { return p != lintPath })),
 				collides: f.pipeline.Includes[0].Branch && f.pipeline.Includes[0].Tag,
+				latest:   f.pipeline.Includes[1].Latest,
 			})
 		})
 	}

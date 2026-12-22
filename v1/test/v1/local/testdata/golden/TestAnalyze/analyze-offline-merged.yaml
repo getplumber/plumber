@@ -54,6 +54,7 @@ stdout: |
     ]
   }
 stderr: |
-  INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+  INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs
   INF github: offline, imported actions and reusable workflows aren't read
+  WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
   WRN found 4 findings

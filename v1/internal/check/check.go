@@ -23,6 +23,7 @@ type Check struct {
 	Policy        string
 	Needs         []Need
 	OfflineNotice string
+	OfflineUnless string
 	enabled       bool
 	input         func(doc any) (any, error)
 }
@@ -47,8 +48,8 @@ func (c Check) Reads(needs ...Need) Check {
 	return c
 }
 
-func (c Check) WarnsOffline(msg string) Check {
-	c.OfflineNotice = msg
+func (c Check) WarnsOffline(msg, unlessSet string) Check {
+	c.OfflineNotice, c.OfflineUnless = msg, unlessSet
 	return c
 }
 

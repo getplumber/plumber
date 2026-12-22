@@ -1,0 +1,41 @@
+command: plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.includes
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-404",
+        "analyzer": "gitlab",
+        "control": "includes",
+        "severity": "medium",
+        "file": "versions/ci.yml",
+        "line": 3,
+        "job": "",
+        "message": "The include `/build.yml` uses the forbidden version `main`."
+      },
+      {
+        "code": "ISSUE-404",
+        "analyzer": "gitlab",
+        "control": "includes",
+        "severity": "medium",
+        "file": "versions/ci.yml",
+        "line": 6,
+        "job": "",
+        "message": "The include `/test.yml` uses the forbidden version `develop`."
+      },
+      {
+        "code": "ISSUE-404",
+        "analyzer": "gitlab",
+        "control": "includes",
+        "severity": "medium",
+        "file": "versions/ci.yml",
+        "line": 11,
+        "job": "",
+        "message": "The include `gitlab.com/c/ci/scan` uses the forbidden version `~latest`."
+      }
+    ]
+  }
+stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated
+  WRN gitlab: offline, 5 includes of versions/ci.yml aren't in the repository and aren't read
+  WRN found 3 findings
