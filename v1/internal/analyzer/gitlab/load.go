@@ -116,12 +116,8 @@ func (r *localReader) paths(local string) []string {
 	switch {
 	case local == "":
 		return nil
-	case strings.ContainsAny(local, "*?["):
-		matches, err := fs.Glob(r.fsys, local)
-		if err != nil {
-			return nil
-		}
-		return matches
+	case strings.Contains(local, "*"):
+		return glob(r.fsys, local)
 	}
 	return []string{local}
 }

@@ -13,8 +13,9 @@ stdout: |
     https://github.example.com/owner/repo
     git@gitlab.example.com:group/project.git
   Without a target, analyze reads the origin remote of the git clone in the
-  working directory, at its HEAD commit. The ref is a branch, a tag or a commit
-  SHA. It defaults to the default branch, or to HEAD when there is no target.
+  working directory, at its HEAD commit, which must be pushed. It never analyzes the
+  files on disk. The ref is a branch, a tag or a commit SHA. It defaults to the
+  default branch, or to HEAD when there is no target.
 
   The provider is GitHub or GitLab. It comes from --provider, or else from the
   host: github.com, *.ghe.com and gitlab.com, then a host with github or gitlab

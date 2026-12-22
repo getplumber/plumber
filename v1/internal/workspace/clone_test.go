@@ -122,6 +122,7 @@ func TestCloneFiles(t *testing.T) {
 			}))
 			assert.Equal(t, tt.want.files, files)
 			assert.Contains(t, logs.String(), tt.want.log)
+			assert.Contains(t, logs.String(), "analyzing "+tt.source.String()+" at commit "+remote.Commit[:8]+`"`)
 		})
 	}
 }
