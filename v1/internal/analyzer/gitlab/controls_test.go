@@ -43,6 +43,7 @@ func TestControls(t *testing.T) {
 				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
 				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
 				"functions.authorized_sources: gitlab.functions.authorized_sources, reads pipeline, project",
+				"pipeline.colliding_refs: gitlab.pipeline.colliding_refs, reads pipeline, refs",
 				"pipeline.debug_trace: gitlab.pipeline.debug_trace, reads pipeline",
 				"pipeline.unsafe_variable_expansion: gitlab.pipeline.unsafe_variable_expansion, reads pipeline",
 				"pipeline.overridden_variables: gitlab.pipeline.overridden_variables, reads pipeline",

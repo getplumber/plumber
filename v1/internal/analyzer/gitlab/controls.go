@@ -14,6 +14,7 @@ func controls(s *configgitlab.Gitlab) []check.Control {
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags), container.AuthorizedSources(c.AuthorizedSources)),
 		check.NewControl("functions", f, functions.AuthorizedSources(f.AuthorizedSources)),
 		check.NewControl("pipeline", p,
+			pipeline.CollidingRefs(p.CollidingRefs),
 			pipeline.DebugTrace(p.DebugTrace),
 			pipeline.UnsafeVariableExpansion(p.UnsafeVariableExpansion),
 			pipeline.OverriddenVariables(p.OverriddenVariables),

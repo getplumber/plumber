@@ -1,0 +1,664 @@
+command: plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-402 --controls externalRefsMustNotCollide -o report.json
+exit: 1
+report: |
+  {
+    "analyzeBranch": "issue-402",
+    "analyzedCiConfig": {
+      "content": "---\nbuild:\n  image: alpine@sha256:4bcff63911fcb4448bd4fdacec207030997caf25e9bea4045fa6c8c44de311d1\n  script:\n  - echo build\n",
+      "merged": true,
+      "path": ".gitlab-ci.yml"
+    },
+    "branchProtectionResult": {
+      "category": "Access and Authorization",
+      "controlName": "branchMustBeProtected",
+      "data": [],
+      "enabled": false,
+      "metrics": {
+        "branches": 0,
+        "branchesToProtect": 0,
+        "nonCompliantBranches": 0,
+        "projectsCorrectlyProtected": 0,
+        "totalProtectedBranches": 0,
+        "unprotectedBranches": 0
+      },
+      "name": "Branch must be protected",
+      "status": "skipped",
+      "version": "0.2.0"
+    },
+    "ciConfigSource": "remote",
+    "ciMissing": false,
+    "ciValid": true,
+    "cicdVariablesMaskedResult": {
+      "category": "CI/CD Variables",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "cicdVariablesMustBeMasked",
+      "issues": [],
+      "metrics": {
+        "totalVariablesChecked": 0,
+        "unmaskedFound": 0
+      },
+      "name": "CI/CD variables must be masked",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "cicdVariablesProtectedResult": {
+      "category": "CI/CD Variables",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "cicdVariablesMustBeProtected",
+      "issues": [],
+      "metrics": {
+        "totalVariablesChecked": 0,
+        "unprotectedFound": 0
+      },
+      "name": "CI/CD variables must be protected",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "cliVersion": "dev",
+    "componentAuthorizedSourcesResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "componentMustComeFromAuthorizedSources",
+      "issues": [],
+      "metrics": {
+        "authorized": 0,
+        "total": 0,
+        "unauthorized": 0
+      },
+      "name": "Components must come from authorized sources",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "configFileSha256": "",
+    "debugTraceResult": {
+      "category": "CI/CD Variables",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotEnableDebugTrace",
+      "issues": [],
+      "metrics": {
+        "forbiddenFound": 0,
+        "totalVariablesChecked": 0
+      },
+      "name": "Pipeline must not enable debug trace",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "defaultBranch": "main",
+    "dockerInDockerResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotUseDockerInDocker",
+      "issues": [],
+      "metrics": {
+        "dindServicesFound": 0,
+        "insecureDaemonFound": 0,
+        "totalJobsChecked": 1
+      },
+      "name": "Pipeline must not use Docker-in-Docker",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "forbiddenVersionsIncludesResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "includesMustNotUseForbiddenVersions",
+      "issues": [],
+      "metrics": {
+        "total": 1,
+        "usingAuthorizedVersion": 1,
+        "usingForbiddenVersion": 0
+      },
+      "name": "Includes must not use forbidden versions",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "functionAuthorizedSourcesResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "functionMustComeFromAuthorizedSources",
+      "issues": [],
+      "metrics": {
+        "authorized": 0,
+        "deprecated": 0,
+        "total": 0,
+        "unauthorized": 0
+      },
+      "name": "Functions must come from authorized sources",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "hardcodedJobsResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotIncludeHardcodedJobs",
+      "issues": [],
+      "metrics": {
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "hardcodedJobs": 0,
+        "total": 1
+      },
+      "name": "Pipeline must not include hardcoded jobs",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "headCommitSha": "058b9f61329d6bca05c1c8b7a980b591a9ef4d47",
+    "imageAuthorizedSourcesResult": {
+      "category": "CI/CD Container Images",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "containerImageMustComeFromAuthorizedSources",
+      "issues": [],
+      "metrics": {
+        "authorized": 1,
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "total": 1,
+        "unauthorized": 0,
+        "unresolvedRefs": 0
+      },
+      "name": "Container images must come from authorized sources",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "imageForbiddenTagsResult": {
+      "category": "CI/CD Container Images",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "containerImageMustNotUseForbiddenTags",
+      "issues": [],
+      "metrics": {
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "notPinnedByDigest": 0,
+        "pinnedByDigest": 1,
+        "total": 1,
+        "unresolvedRefs": 0,
+        "usingForbiddenTags": 0
+      },
+      "mustBePinnedByDigest": true,
+      "name": "Container images must not use forbidden reference",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.4.0"
+    },
+    "includeRefConfusionResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "externalRefsMustNotCollide",
+      "issues": [
+        {
+          "baseSeverity": "medium",
+          "code": "ISSUE-402",
+          "componentName": "",
+          "docUrl": "https://getplumber.io/docs/cli/issues/ISSUE-402",
+          "explanation": "A new version of `templates/build.yml@issue-402-ref` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+          "fingerprint": "be61a2e1aa4e9685",
+          "gitlabIncludeLocation": "templates/build.yml",
+          "gitlabIncludeType": "project",
+          "identity": {
+            "fields": [
+              {
+                "key": "code",
+                "value": "ISSUE-402"
+              },
+              {
+                "key": "file",
+                "value": ".gitlab-ci.yml"
+              },
+              {
+                "key": "job",
+                "value": ""
+              },
+              {
+                "key": "uses",
+                "value": ""
+              },
+              {
+                "key": "includePath",
+                "value": "templates/build.yml"
+              },
+              {
+                "key": "step",
+                "value": ""
+              }
+            ],
+            "subjectFromMessage": false,
+            "version": 8
+          },
+          "includePath": "templates/build.yml",
+          "nested": false,
+          "originHash": 4667544188052914420,
+          "pathIds": [
+            "e0666f98f766625c"
+          ],
+          "role": "Entry of path e0666f98f766625c",
+          "severity": "low",
+          "title": "Reference collides with both a tag and a branch",
+          "url": "https://gitlab.com/getplumber/examples/plumber-cli-e2e/-/blob/058b9f61329d6bca05c1c8b7a980b591a9ef4d47/.gitlab-ci.yml#L5",
+          "version": "issue-402-ref"
+        }
+      ],
+      "metrics": {
+        "ambiguousRefs": 1,
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "total": 1
+      },
+      "name": "Includes must not use ambiguous tag/branch refs",
+      "skipped": false,
+      "status": "failed",
+      "version": "0.1.0"
+    },
+    "jobVariablesOverrideResult": {
+      "category": "CI/CD Variables",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotOverrideJobVariables",
+      "issues": [],
+      "metrics": {
+        "overriddenFound": 0,
+        "totalVariablesChecked": 0
+      },
+      "name": "Pipeline must not override job variables",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "minPoints": 100,
+    "mrApprovalRulesCoverAllBranchesResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "mergeRequestApprovalRulesMustCoverAllProtectedBranches",
+      "issues": [],
+      "metrics": {
+        "allProtectedBranchesRuleMissing": 0
+      },
+      "name": "MR approval rules must cover all protected branches",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "mrApprovalRulesMinApprovalsResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "mergeRequestApprovalRulesMustRequireMinimumApprovals",
+      "issues": [],
+      "metrics": {
+        "rulesBelowMinimum": 0
+      },
+      "name": "MR approval rules must require a minimum number of approvals",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "mrApprovalSettingsResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "mergeRequestApprovalSettingsMustBeCompliant",
+      "issues": [],
+      "metrics": {
+        "hasNonCompliantSettings": 0
+      },
+      "name": "MR approval settings must be compliant",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "mrSettingsResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "mergeRequestSettingsMustBeCompliant",
+      "issues": [],
+      "metrics": {
+        "hasNonCompliantSettings": 0
+      },
+      "name": "MR settings must be compliant",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "outdatedIncludesResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "includesMustBeUpToDate",
+      "issues": [],
+      "metrics": {
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "originOutdated": 0,
+        "total": 1
+      },
+      "name": "Includes must be up to date",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "passed": false,
+    "pathBlocks": [
+      {
+        "branches": [
+          {
+            "job": "job `build`",
+            "reach": "secrets Plumber could not list"
+          }
+        ],
+        "claimsNote": "Plumber could not read: secrets Plumber could not list",
+        "entry": "templates/build.yml@issue-402-ref (mutable external include)",
+        "entrySubject": "templates/build.yml@issue-402-ref",
+        "findings": [
+          {
+            "code": "ISSUE-402",
+            "details": [
+              {
+                "location": ".gitlab-ci.yml:5",
+                "message": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
+                "severity": "low",
+                "url": "https://gitlab.com/getplumber/examples/plumber-cli-e2e/-/blob/058b9f61329d6bca05c1c8b7a980b591a9ef4d47/.gitlab-ci.yml#L5"
+              }
+            ],
+            "location": ".gitlab-ci.yml:5",
+            "title": "Reference collides with both a tag and a branch"
+          }
+        ],
+        "fix": "pin the include on a commit SHA",
+        "id": "e0666f98f766625c",
+        "loss": 3,
+        "reachUnverified": "Plumber could not list the secrets",
+        "reachesShort": "unlisted secrets",
+        "runsIn": "job build",
+        "so": "if this include is compromised, an attacker can read the secrets Plumber could not list",
+        "tier": "low"
+      }
+    ],
+    "pipelineImageMetrics": {
+      "total": 1
+    },
+    "pipelineOriginMetrics": {
+      "jobHardcoded": 0,
+      "jobTotal": 1,
+      "originComponent": 0,
+      "originGitLabCatalog": 0,
+      "originLocal": 0,
+      "originOutdated": 0,
+      "originProject": 1,
+      "originRemote": 0,
+      "originTemplate": 0,
+      "originTotal": 2
+    },
+    "plumberScore": {
+      "bestFix": {
+        "anchorHash": "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35",
+        "code": "ISSUE-402",
+        "job": "build",
+        "newLetter": "A",
+        "newPoints": 100,
+        "pathId": "e0666f98f766625c",
+        "pointsGained": 3,
+        "sentence": "Fixing the path through `templates/build.yml@issue-402-ref` (pin the include on a commit SHA) recovers 3 points and keeps the score at A.",
+        "subject": "templates/build.yml@issue-402-ref"
+      },
+      "codeLosses": [],
+      "counts": {
+        "critical": 0,
+        "high": 0,
+        "low": 1,
+        "medium": 0
+      },
+      "criticalMalusApplied": false,
+      "finalPoints": 97,
+      "losses": [],
+      "pathCounts": {
+        "low": 1
+      },
+      "pathLosses": [
+        {
+          "cap": 29,
+          "cappedLoss": 3,
+          "count": 1,
+          "pathIds": [
+            "e0666f98f766625c"
+          ],
+          "tier": "low",
+          "weight": 3
+        }
+      ],
+      "paths": [
+        {
+          "anchorCode": "ISSUE-402",
+          "anchorCodes": [
+            "ISSUE-402"
+          ],
+          "anchorHash": "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35",
+          "anchorHashes": [
+            "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35"
+          ],
+          "baseTier": "low",
+          "branches": [
+            {
+              "job": "build",
+              "jobs": [
+                "build"
+              ],
+              "modifiers": [],
+              "reach": {
+                "allSecrets": false,
+                "executes": true,
+                "impacts": null,
+                "secrets": [],
+                "tokenWrite": []
+              },
+              "state": "proven",
+              "tier": "low"
+            }
+          ],
+          "claims": [
+            {
+              "kind": "entry",
+              "state": "proven",
+              "subject": "templates/build.yml@issue-402-ref"
+            },
+            {
+              "kind": "secret",
+              "source": "unlisted",
+              "state": "unknown",
+              "subject": "secrets Plumber could not list"
+            }
+          ],
+          "entry": {
+            "evidence": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
+            "file": ".gitlab-ci.yml",
+            "kind": "mutable_dependency",
+            "line": 5,
+            "state": "proven",
+            "subject": "templates/build.yml@issue-402-ref"
+          },
+          "entryKind": "mutable_dependency",
+          "exposure": "public",
+          "findingIds": [
+            "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35"
+          ],
+          "gateHashes": [],
+          "id": "e0666f98f766625c",
+          "jobs": [
+            "build"
+          ],
+          "loss": 3,
+          "modifiers": [],
+          "reach": {
+            "allSecrets": false,
+            "executes": true,
+            "impacts": null,
+            "secrets": [],
+            "tokenWrite": []
+          },
+          "reachKind": "execution",
+          "reachKinds": [
+            "execution"
+          ],
+          "sentence": "A new version of `templates/build.yml@issue-402-ref` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+          "state": "proven",
+          "tier": "low"
+        }
+      ],
+      "profileId": "scoring-v4",
+      "rawPoints": 97,
+      "rawPointsUnclamped": 97,
+      "score": "A",
+      "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
+    },
+    "projectId": 88292493,
+    "projectMemberQuotaResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "numberOfProjectMembersMustRespectQuota",
+      "issues": [],
+      "metrics": {},
+      "name": "Number of project members must respect a quota",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "projectPath": "getplumber/examples/plumber-cli-e2e",
+    "requiredComponentsResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustIncludeComponent",
+      "issues": [],
+      "metrics": {
+        "anySatisfiedGroup": false,
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "satisfiedGroups": 0,
+        "totalGroups": 0
+      },
+      "name": "Pipeline must include required components",
+      "overriddenIssues": [],
+      "requirementGroups": [],
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.2.0"
+    },
+    "requiredTemplatesResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustIncludeTemplate",
+      "issues": [],
+      "metrics": {
+        "anySatisfiedGroup": false,
+        "ciInvalid": 0,
+        "ciMissing": 0,
+        "satisfiedGroups": 0,
+        "totalGroups": 0
+      },
+      "name": "Pipeline must include required templates",
+      "overriddenIssues": [],
+      "requirementGroups": [],
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.2.0"
+    },
+    "securityJobsWeakenedResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "securityJobsMustNotBeWeakened",
+      "issues": [],
+      "metrics": {
+        "securityJobsFound": 0,
+        "weakenedJobs": 0
+      },
+      "name": "Security jobs must not be weakened",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "securityPolicyProjectResult": {
+      "category": "Security Source",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "projectMustHaveSecurityPolicySource",
+      "issues": [],
+      "metrics": {
+        "projectWithoutExpectedSecurityPolicy": 0
+      },
+      "name": "Project must have a security policy source",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "tagProtectionResult": {
+      "category": "Access and Authorization",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "tagMustBeProtected",
+      "issues": [],
+      "metrics": {
+        "tagRules": 0,
+        "tagsChecked": 0,
+        "unprotectedTagPatterns": 0
+      },
+      "name": "Tag must be protected",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "unverifiedScriptsResult": {
+      "category": "Pipeline Composition",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotExecuteUnverifiedScripts",
+      "issues": [],
+      "metrics": {
+        "jobsChecked": 1,
+        "totalScriptLinesChecked": 1,
+        "unverifiedScriptsFound": 0
+      },
+      "name": "Pipeline must not execute unverified scripts",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    },
+    "variableInjectionResult": {
+      "category": "CI/CD Variables",
+      "ciMissing": false,
+      "ciValid": true,
+      "controlName": "pipelineMustNotUseUnsafeVariableExpansion",
+      "issues": [],
+      "metrics": {
+        "jobsChecked": 1,
+        "totalScriptLinesChecked": 1,
+        "unsafeExpansionsFound": 0
+      },
+      "name": "Pipeline must not use unsafe variable expansion",
+      "skipped": true,
+      "status": "skipped",
+      "version": "0.1.0"
+    }
+  }

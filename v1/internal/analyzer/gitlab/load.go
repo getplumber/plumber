@@ -133,11 +133,14 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	}
 	root := model.Decode(p.ConfigPath, main)
 	inputs := root.Inputs()
+	own := root.Included()
 	var includes []model.Source
 	components := map[int]string{}
 	included := []model.Included{}
 	for _, inc := range p.Includes {
-		included = append(included, model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref))
+		entry := model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref)
+		entry.Branch, entry.Tag = inc.Branch, inc.Tag
+		included = append(included, entry)
 		if inc.Err != nil {
 			continue
 		}
@@ -145,14 +148,20 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		src.Own, src.Origin = inc.Own, inc.Origin
 		if src.Own {
 			maps.Copy(inputs, src.Inputs())
+			own = append(own, src.Included()...)
 		}
-		if inc.Type == "component" {
+		if inc.Type == componentType {
 			components[len(includes)] = included[len(included)-1].Path
 		}
 		includes = append(includes, src)
 	}
 	for i, path := range components {
 		includes[i].Interpolate(inputs[path])
+	}
+	for i, inc := range p.Includes {
+		origin := model.NewIncluded(inc.Origin.Kind, inc.Origin.Location, inc.Origin.Ref)
+		origin.Project = inc.Origin.Project
+		included[i].File, included[i].Line = origin.Entry(own)
 	}
 	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {

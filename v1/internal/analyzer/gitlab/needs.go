@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"context"
+	"sync"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
@@ -16,9 +17,18 @@ type fetched struct {
 }
 
 func (r *reader) needs(f *fetched) map[string]need.Read {
+	var once sync.Once
+	pipeline := func(ctx context.Context) {
+		once.Do(func() { f.pipeline = r.readPipeline(ctx) })
+	}
 	return map[string]need.Read{
 		need.Pipeline.Name: func(ctx context.Context) error {
-			f.pipeline = r.readPipeline(ctx)
+			pipeline(ctx)
+			return nil
+		},
+		need.Refs.Name: func(ctx context.Context) error {
+			pipeline(ctx)
+			r.collisions(ctx, f.pipeline.Includes)
 			return nil
 		},
 		need.Variables.Name: func(ctx context.Context) error {

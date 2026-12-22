@@ -57,17 +57,16 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
-		var ref string
-		if r, ok := inc.Extra["ref"].(string); ok {
-			ref = r
-		}
-		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Ref: ref, Origin: origins[i]}
+		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Origin: origins[i]}
 		src, file, err := r.source(inc)
 		if err != nil {
 			out[i].Err = err
 			continue
 		}
 		out[i].File, out[i].Own = file, inc.Blob != "" && file != inc.Blob
+		if src.component {
+			out[i].Project, out[i].Ref = src.project, src.ref
+		}
 		g.Go(func() error {
 			out[i].Data, out[i].Err = r.fetch(ctx, src)
 			return nil
@@ -75,6 +74,13 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 	}
 	_ = g.Wait() //nolint:errcheck // no read returns an error: each include keeps its own
 	return out
+}
+
+func extra(inc gitlab.Include, key string) string {
+	if v, ok := inc.Extra[key].(string); ok {
+		return v
+	}
+	return ""
 }
 
 func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
@@ -107,7 +113,10 @@ func includeOrigins(list []gitlab.Include, self, base string) []model.Origin {
 			}
 			top = p
 		}
-		out[i] = model.Origin{Kind: model.Kind(list[top].Type), Location: list[top].Location}
+		out[i] = model.Origin{
+			Kind: model.Kind(list[top].Type), Location: list[top].Location,
+			Project: extra(list[top], "project"), Ref: extra(list[top], "ref"),
+		}
 	}
 	return out
 }
@@ -128,7 +137,7 @@ func (r *reader) source(inc gitlab.Include) (src source, file string, err error)
 	case "remote", "template":
 		u := cmp.Or(inc.Raw, inc.Location)
 		return source{url: u}, u, nil
-	case "component":
+	case componentType:
 		src, err := componentSource(r.s.Host, inc.Location)
 		return src, inc.Location, err
 	}

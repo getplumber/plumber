@@ -39,21 +39,21 @@ func TestNewIncluded(t *testing.T) {
 	}{
 		{
 			name: "a component, without its host and version", kind: "component", location: "gitlab.com/components/sast/sast@1.2",
-			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}}},
+			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}, Ref: "1.2"}},
 		},
 		{
 			name: "a component on the server's host", kind: "component", location: "$CI_SERVER_FQDN/g/c/scan@~latest",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}, Ref: "~latest"}},
 		},
 		{
 			name: "a component on the server's host name", kind: "component", location: "$CI_SERVER_HOST/g/c/scan@1",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}}},
+			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}, Ref: "1"}},
 		},
 		{
 			name: "a component on a host with a port and no dot", kind: "component", location: "gitlab-internal:8443/components/sast/sast@1",
 			want: want{included: Included{
 				Kind: "component", Location: "gitlab-internal:8443/components/sast/sast@1", Path: "components/sast/sast",
-				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"},
+				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"}, Ref: "1",
 			}},
 		},
 		{
@@ -66,15 +66,15 @@ func TestNewIncluded(t *testing.T) {
 		},
 		{
 			name: "a project file on a template ref", kind: "project", location: "/go.yaml", ref: "templates/go/go@0.1.0",
-			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", Names: []string{"/go.yaml", "/go", "templates/go/go"}}},
+			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", Names: []string{"/go.yaml", "/go", "templates/go/go"}, Ref: "templates/go/go@0.1.0"}},
 		},
 		{
 			name: "a project file on a ref with no template", kind: "project", location: "/a.json", ref: "main",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}}},
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}, Ref: "main"}},
 		},
 		{
 			name: "a ref with two @ isn't a template ref", kind: "project", location: "/a.json", ref: "a@b@c",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}}},
+			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}, Ref: "a@b@c"}},
 		},
 	}
 	for _, tt := range tests {
@@ -87,6 +87,13 @@ func TestNewIncluded(t *testing.T) {
 
 func TestSourceIncluded(t *testing.T) {
 	t.Parallel()
+	at := func(inc Included, line int) Included {
+		inc.File, inc.Line = "ci.yml", line
+		if inc.Kind == "project" {
+			inc.Project = "g/p"
+		}
+		return inc
+	}
 	type want struct {
 		included []Included
 	}
@@ -96,19 +103,19 @@ func TestSourceIncluded(t *testing.T) {
 		want want
 	}{
 		{name: "no include", yaml: "build: {}\n"},
-		{name: "one local path", yaml: "include: ci/a.yml\n", want: want{included: []Included{NewIncluded("local", "ci/a.yml", "")}}},
+		{name: "one local path", yaml: "include: ci/a.yml\n", want: want{included: []Included{at(NewIncluded("local", "ci/a.yml", ""), 1)}}},
 		{
 			name: "a list of every kind",
 			yaml: "include:\n  - https://x/r.yml\n  - local: b.yml\n  - remote: http://x/s.yml\n  - template: T.yml\n  - component: c@1\n" +
 				"  - project: g/p\n    ref: t/x@1\n    file: [x.yml, [y]]\n  - project: g/p\n    file: z.yml\n  - project: g/p\n  - {}\n",
 			want: want{included: []Included{
-				NewIncluded("remote", "https://x/r.yml", ""),
-				NewIncluded("local", "b.yml", ""),
-				NewIncluded("remote", "http://x/s.yml", ""),
-				NewIncluded("template", "T.yml", ""),
-				NewIncluded("component", "c@1", ""),
-				NewIncluded("project", "x.yml", "t/x@1"),
-				NewIncluded("project", "z.yml", ""),
+				at(NewIncluded("remote", "https://x/r.yml", ""), 2),
+				at(NewIncluded("local", "b.yml", ""), 3),
+				at(NewIncluded("remote", "http://x/s.yml", ""), 4),
+				at(NewIncluded("template", "T.yml", ""), 5),
+				at(NewIncluded("component", "c@1", ""), 6),
+				at(NewIncluded("project", "x.yml", "t/x@1"), 8),
+				at(NewIncluded("project", "z.yml", ""), 11),
 			}},
 		},
 	}
@@ -116,6 +123,38 @@ func TestSourceIncluded(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.included, Decode("ci.yml", []byte(tt.yaml)).Included())
+		})
+	}
+}
+
+func TestIncludedEntry(t *testing.T) {
+	t.Parallel()
+	own := Decode("ci.yml", []byte("include:\n  - local: a.yml\n  - project: g/p\n    ref: main\n    file: /t.yml\n"+
+		"  - project: g/q\n    ref: v1\n    file: /t.yml\n  - component: h/c/scan@1\n  - component: h/c/scan@2\n")).Included()
+	of := func(project string, inc Included) Included {
+		inc.Project = project
+		return inc
+	}
+	type want struct {
+		file string
+		line int
+	}
+	tests := []struct {
+		name     string
+		included Included
+		want     want
+	}{
+		{name: "an include the project's files write", included: of("G/P", NewIncluded("project", "t.yml", "main")), want: want{file: "ci.yml", line: 4}},
+		{name: "the same file of another project and ref", included: of("g/q", NewIncluded("project", "/t.yml", "v1")), want: want{file: "ci.yml", line: 7}},
+		{name: "a component by its version", included: NewIncluded("component", "h/c/scan@2", ""), want: want{file: "ci.yml", line: 10}},
+		{name: "a local include", included: NewIncluded("local", "/a.yml", ""), want: want{file: "ci.yml", line: 2}},
+		{name: "an include no file of the project writes", included: NewIncluded("template", "T.yml", "")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			file, line := tt.included.Entry(own)
+			assert.Equal(t, tt.want, want{file: file, line: line})
 		})
 	}
 }

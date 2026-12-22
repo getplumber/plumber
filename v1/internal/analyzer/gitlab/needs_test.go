@@ -1,6 +1,9 @@
 package gitlab
 
 import (
+	"bytes"
+	"slices"
+	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -9,6 +12,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 )
 
 func TestFetchedDocument(t *testing.T) {
@@ -48,6 +52,48 @@ func TestFetchedDocument(t *testing.T) {
 			}
 			require.NotNil(t, doc)
 			assert.Equal(t, tt.want.project, doc.Project)
+		})
+	}
+}
+
+func TestReaderNeeds(t *testing.T) {
+	t.Parallel()
+	const lib = "/api/v4/projects/g%2Flib/repository/"
+	routes := projectRoutes()
+	routes[lintPath] = route{body: `{"valid": true, "errors": [], "merged_yaml": "build: {}\n", "includes": [
+		{"type": "file", "location": "/t.yml", "extra": {"project": "g/lib", "ref": "both"}, "context_project": "g/p"}
+	]}`}
+	routes[lib+"branches/both"] = route{body: `{"name": "both"}`}
+	routes[lib+"tags/both"] = route{body: `{"name": "both"}`}
+	type want struct {
+		lints    int
+		collides bool
+	}
+	tests := []struct {
+		name  string
+		reads []string
+		want  want
+	}{
+		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.Refs.Name}, want: want{lints: 1, collides: true}},
+		{name: "the refs alone read the pipeline first", reads: []string{need.Refs.Name}, want: want{lints: 1, collides: true}},
+		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, got := server(t, routes)
+			var f fetched
+			reads := testReader(t, srv, &bytes.Buffer{}).needs(&f)
+			var wg sync.WaitGroup
+			for _, name := range tt.reads {
+				wg.Go(func() { assert.NoError(t, reads[name](t.Context())) })
+			}
+			wg.Wait()
+			require.Len(t, f.pipeline.Includes, 1)
+			assert.Equal(t, tt.want, want{
+				lints:    len(slices.DeleteFunc(slices.Clone(got.get()), func(p string) bool { return p != lintPath })),
+				collides: f.pipeline.Includes[0].Branch && f.pipeline.Includes[0].Tag,
+			})
 		})
 	}
 }

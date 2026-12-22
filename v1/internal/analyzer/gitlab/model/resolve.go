@@ -25,7 +25,10 @@ type Include struct {
 	Type     string
 	Location string
 	File     string
+	Project  string
 	Ref      string
+	Branch   bool
+	Tag      bool
 	Own      bool
 	Origin   Origin
 	Data     []byte
