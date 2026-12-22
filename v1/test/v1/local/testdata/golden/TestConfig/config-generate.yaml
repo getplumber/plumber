@@ -289,6 +289,7 @@ files:
         invalid_workflows:
           enabled: true
     gitlab:
+      ci_file: ""
       container:
         enabled: true
         forbidden_tags:

@@ -1,0 +1,34 @@
+command: plumber analyze --offline --ci-file gitlab/remote.yml
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab-ci",
+        "control": "container",
+        "severity": "medium",
+        "file": "gitlab/jobs.yml",
+        "line": 2,
+        "job": "lint",
+        "image": "golangci/golangci-lint:latest",
+        "tag": "latest",
+        "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab-ci",
+        "control": "container",
+        "severity": "high",
+        "file": "gitlab/jobs.yml",
+        "line": 2,
+        "job": "lint",
+        "image": "golangci/golangci-lint:latest",
+        "tag": "latest",
+        "message": "Job `lint` uses image `golangci/golangci-lint:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  WRN gitlab-ci: offline, 4 includes of gitlab/remote.yml aren't in the repository and aren't read
+  WRN found 2 findings

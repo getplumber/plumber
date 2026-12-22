@@ -65,6 +65,7 @@ func TestNewCmd(t *testing.T) {
 	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
 	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  container:\n    enabled: true\n")
 	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
+	ciFile := writeFile(t, filepath.Join(conf, "ci-file.yaml"), "version: \"3.0\"\ngitlab:\n  ci_file: ci/main.yml\n")
 	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n")
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
@@ -73,6 +74,8 @@ func TestNewCmd(t *testing.T) {
 	writeFile(t, filepath.Join(work, "both", ".github", "workflows", "ci.yml"), "jobs:\n  build:\n    container: node:22\n")
 	writeFile(t, filepath.Join(work, "both", ".gitlab-ci.yml"), "build:\n  image: alpine@sha256:0\n")
 	writeFile(t, filepath.Join(work, "clean", ".gitlab-ci.yml"), "build:\n  image: alpine@sha256:0\n")
+	writeFile(t, filepath.Join(work, "custom", "ci", "main.yml"), "include: ci/jobs.yml\n")
+	writeFile(t, filepath.Join(work, "custom", "ci", "jobs.yml"), "build:\n  image: alpine:latest\n")
 	require.NoError(t, os.Mkdir(filepath.Join(work, "empty"), 0o750))
 	type want struct {
 		error assert.ErrorAssertionFunc
@@ -197,7 +200,30 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, one analyzer",
 			cwd:  "both",
 			args: []string{"--offline", "--controls", "gitlab.container"},
-			want: want{error: assert.NoError, logs: "gitlab-ci: offline", out: "\"findings\": []"},
+			want: want{error: assert.NoError, logs: "analyzers: gitlab-ci", out: "\"findings\": []"},
+		},
+		{
+			name: "--ci-file with a target",
+			args: []string{"g/p", "--provider", "gitlab", "--ci-file", "ci/main.yml"},
+			want: want{error: equalError("--ci-file works with --offline only: a remote run reads the CI file the GitLab project names")},
+		},
+		{
+			name: "offline, --ci-file and its include:local",
+			cwd:  "custom",
+			args: []string{"--offline", "--ci-file", "ci/main.yml"},
+			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
+		},
+		{
+			name: "offline, gitlab.ci_file",
+			cwd:  "custom",
+			args: []string{"--offline", "-c", ciFile},
+			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
+		},
+		{
+			name: "offline, the CI file named isn't there",
+			cwd:  "empty",
+			args: []string{"--offline", "--ci-file", "ci/main.yml"},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no .github/workflows, ci/main.yml or mise config")},
 		},
 		{
 			name: "offline, every control turned off in the configuration",

@@ -1,0 +1,6 @@
+include:
+  - local: gitlab/jobs.yml
+  - project: group/templates
+    file: [build.yml, test.yml]
+  - template: Jobs/SAST.gitlab-ci.yml
+  - component: gitlab.com/components/sast/sast@3.4.0

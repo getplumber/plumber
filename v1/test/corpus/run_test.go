@@ -6,12 +6,15 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+var requestsSent = regexp.MustCompile(`\d+ API requests sent`)
 
 type corpusCase struct {
 	name   string
@@ -51,6 +54,9 @@ func analyze(t *testing.T, provider string, c cli, tt corpusCase, readKeys repor
 	stdout, stderr, code := runRetrying(t, sb, provider, c.bin, c.args(tt))
 	elapsed := time.Since(start).Round(time.Second)
 	t.Logf("%s: %s exited %d in %s", c.name, c.call(tt), code, elapsed)
+	if sent := requestsSent.FindString(stderr); sent != "" {
+		t.Logf("%s: %s", c.name, sent)
+	}
 	if code != 0 && code != 1 {
 		t.Fatalf("%s: %s exited %d\nstdout:\n%s\nstderr:\n%s", c.name, c.call(tt), code, stdout, stderr)
 	}

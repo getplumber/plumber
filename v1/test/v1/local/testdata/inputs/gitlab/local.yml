@@ -1,0 +1,4 @@
+include:
+  - local: gitlab/jobs.yml
+build:
+  image: alpine@sha256:0123

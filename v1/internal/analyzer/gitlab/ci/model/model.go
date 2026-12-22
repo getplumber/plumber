@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 
@@ -14,26 +15,63 @@ import (
 )
 
 type Config struct {
-	Path     string            `json:"path"`
-	Default  *Image            `json:"default,omitempty"`
-	Jobs     []Job             `json:"jobs"`
-	Problems []yamldoc.Problem `json:"-"`
+	Path     string    `json:"path"`
+	Default  *Image    `json:"default,omitempty"`
+	Jobs     []Job     `json:"jobs"`
+	Problems []Problem `json:"-"`
 
-	root *yaml.Node
+	root      *yaml.Node
+	keys      map[string]int
+	files     map[*yaml.Node]string
+	variables map[string]Variable
 }
 
 type Job struct {
 	Name                string `json:"name"`
+	File                string `json:"file"`
 	Line                int    `json:"line"`
 	Image               *Image `json:"image,omitempty"`
 	InheritDefaultImage bool   `json:"inherit_default_image"`
 	Trigger             bool   `json:"trigger,omitempty"`
 	Unresolved          bool   `json:"unresolved,omitempty"`
+
+	variables map[string]Variable
+}
+
+type Source struct {
+	File string
+
+	root *yaml.Node
+	err  error
+}
+
+func Decode(file string, data []byte) Source {
+	root, _, err := root(data)
+	return Source{File: file, root: root, err: err}
+}
+
+type Problem struct {
+	yamldoc.Problem
+
+	File string
+}
+
+func (p Problem) String() string {
+	if p.Line == 0 {
+		return p.File + ": " + p.Message
+	}
+	return p.File + ": " + p.Problem.String()
 }
 
 type Image struct {
 	Ref  string `json:"ref"`
+	File string `json:"file"`
 	Line int    `json:"line"`
+}
+
+type ref struct {
+	node *yaml.Node
+	file string
 }
 
 var globalKeywords = []string{
@@ -41,37 +79,81 @@ var globalKeywords = []string{
 	"services", "spec", "stages", "variables", "workflow",
 }
 
-func Parse(path string, data []byte) (*Config, error) {
-	c := &Config{Path: path, Jobs: []Job{}}
-	doc, ok, err := root(data)
-	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+func Build(main Source, includes []Source) (*Config, error) {
+	c, err := merge(main, includes)
+	if err != nil || c.root == nil {
+		return c, err
 	}
-	if !ok {
-		return c, nil
-	}
-	if doc.Kind != yaml.MappingNode {
-		c.problem(doc, "a CI configuration is a mapping")
-		return c, nil
-	}
-	c.root = doc
-	if d := yamldoc.Value(doc, "default"); d != nil {
-		c.Default, _ = c.image(yamldoc.Value(d, "image"))
-	}
-	if c.Default == nil {
-		c.Default, _ = c.image(yamldoc.Value(doc, "image"))
-	}
-	yamldoc.Pairs(doc, func(key, node *yaml.Node) {
-		if slices.Contains(globalKeywords, key.Value) || strings.HasPrefix(key.Value, ".") {
-			return
-		}
-		if node.Kind != yaml.MappingNode {
-			c.problem(node, fmt.Sprintf("job %s is a mapping", key.Value))
-			return
-		}
+	c.Default = c.defaultImage()
+	c.variables = variables(c.top("variables").node)
+	c.eachJob(func(key *yaml.Node) {
 		c.Jobs = append(c.Jobs, c.job(key))
 	})
 	return c, nil
+}
+
+func merge(main Source, includes []Source) (*Config, error) {
+	if main.err != nil {
+		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
+	}
+	c := &Config{Path: main.File, Jobs: []Job{}, keys: map[string]int{}, files: map[*yaml.Node]string{}}
+	for _, src := range slices.Concat(includes, []Source{main}) {
+		switch {
+		case src.err != nil:
+			c.Problems = append(c.Problems, Problem{File: src.File, Message: src.err.Error()})
+		case src.root == nil:
+		case src.root.Kind != yaml.MappingNode:
+			c.problem(ref{src.root, src.File}, "a CI configuration is a mapping")
+		default:
+			c.add(src.root, src.File)
+		}
+	}
+	return c, nil
+}
+
+func (c *Config) add(doc *yaml.Node, file string) {
+	if c.root == nil {
+		c.root = &yaml.Node{Kind: yaml.MappingNode, Tag: doc.Tag, Line: doc.Line, Column: doc.Column}
+	}
+	yamldoc.Pairs(doc, func(k, v *yaml.Node) {
+		c.files[k], c.files[v] = file, file
+		i, ok := c.keys[k.Value]
+		if !ok {
+			c.keys[k.Value] = len(c.root.Content)
+			c.root.Content = append(c.root.Content, k, v)
+			return
+		}
+		c.root.Content[i], c.root.Content[i+1] = k, c.deepMerge(c.root.Content[i+1], v, file)
+	})
+}
+
+func (c *Config) deepMerge(base, over *yaml.Node, file string) *yaml.Node {
+	if base.Kind != yaml.MappingNode || over.Kind != yaml.MappingNode {
+		return over
+	}
+	out := &yaml.Node{Kind: yaml.MappingNode, Tag: over.Tag, Line: over.Line, Column: over.Column}
+	c.files[out] = file
+	baseFile := c.files[base]
+	at := map[string]int{}
+	yamldoc.Pairs(base, func(k, v *yaml.Node) {
+		for _, n := range []*yaml.Node{k, v} {
+			if _, ok := c.files[n]; !ok {
+				c.files[n] = baseFile
+			}
+		}
+		at[k.Value] = len(out.Content)
+		out.Content = append(out.Content, k, v)
+	})
+	yamldoc.Pairs(over, func(k, v *yaml.Node) {
+		c.files[k], c.files[v] = file, file
+		i, ok := at[k.Value]
+		if !ok {
+			out.Content = append(out.Content, k, v)
+			return
+		}
+		out.Content[i], out.Content[i+1] = k, c.deepMerge(out.Content[i+1], v, file)
+	})
+	return out
 }
 
 func root(data []byte) (node *yaml.Node, ok bool, err error) {
@@ -98,49 +180,92 @@ func root(data []byte) (node *yaml.Node, ok bool, err error) {
 	}
 }
 
+func (c *Config) top(name string) ref {
+	i, ok := c.keys[name]
+	if !ok || yamldoc.IsNull(c.root.Content[i+1]) {
+		return ref{file: c.Path}
+	}
+	v := c.root.Content[i+1]
+	return ref{v, c.files[v]}
+}
+
+func (c *Config) value(r ref, key string) ref {
+	if r.node == nil {
+		return ref{file: r.file}
+	}
+	v := yamldoc.Value(r.node, key)
+	if f, ok := c.files[v]; ok {
+		return ref{v, f}
+	}
+	return ref{v, r.file}
+}
+
+func (c *Config) defaultImage() *Image {
+	if img, _ := c.image(c.value(c.top("default"), "image")); img != nil {
+		return img
+	}
+	img, _ := c.image(c.top("image"))
+	return img
+}
+
+func (c *Config) eachJob(yield func(key *yaml.Node)) {
+	for i := 0; i < len(c.root.Content); i += 2 {
+		key, node := c.root.Content[i], c.root.Content[i+1]
+		switch {
+		case slices.Contains(globalKeywords, key.Value) || strings.HasPrefix(key.Value, "."):
+		case node.Kind != yaml.MappingNode:
+			c.problem(ref{node, c.files[node]}, fmt.Sprintf("job %s is a mapping", key.Value))
+		default:
+			yield(key)
+		}
+	}
+}
+
 func (c *Config) job(key *yaml.Node) Job {
-	j := Job{Name: key.Value, Line: key.Line, InheritDefaultImage: true}
+	j := Job{Name: key.Value, File: c.files[key], Line: key.Line, InheritDefaultImage: true}
 	chain, complete := c.chain(key.Value, nil)
-	j.Unresolved = !complete
-	for _, node := range chain {
-		img, resolved := c.image(yamldoc.Value(node, "image"))
-		j.Unresolved = j.Unresolved || !resolved
-		if img != nil || !resolved {
-			j.Image = img
-			break
+	for _, r := range slices.Backward(chain) {
+		vars := variables(yamldoc.Value(r.node, "variables"))
+		if len(vars) > 0 && j.variables == nil {
+			j.variables = map[string]Variable{}
 		}
+		maps.Copy(j.variables, vars)
 	}
-	for _, node := range chain {
-		if yamldoc.Value(node, "trigger") != nil {
-			j.Trigger = true
-			break
-		}
-	}
-	for _, node := range chain {
-		if inherit := yamldoc.Value(node, "inherit"); inherit != nil {
-			j.InheritDefaultImage = inheritsDefaultImage(inherit)
-			break
-		}
+	j.Image, j.Unresolved = c.chainImage(chain, complete)
+	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
+	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
+		j.InheritDefaultImage = inheritsDefaultImage(yamldoc.Value(chain[i].node, "inherit"))
 	}
 	return j
 }
 
+func (c *Config) chainImage(chain []ref, complete bool) (img *Image, unresolved bool) {
+	unresolved = !complete
+	for _, r := range chain {
+		img, resolved := c.image(c.value(r, "image"))
+		if img != nil || !resolved {
+			return img, unresolved || !resolved
+		}
+	}
+	return nil, unresolved
+}
+
 const maxExtends = 11
 
-func (c *Config) chain(name string, seen []string) (nodes []*yaml.Node, complete bool) {
-	node := yamldoc.Value(c.root, name)
-	if node == nil || node.Kind != yaml.MappingNode || slices.Contains(seen, name) || len(seen) > maxExtends {
+func (c *Config) chain(name string, seen []string) (refs []ref, complete bool) {
+	r := c.top(name)
+	if r.node == nil || r.node.Kind != yaml.MappingNode || slices.Contains(seen, name) || len(seen) > maxExtends {
 		return nil, false
 	}
 	seen = append(seen, name)
-	bases, resolved := c.resolve(yamldoc.Value(node, "extends"))
-	nodes, complete = []*yaml.Node{node}, resolved
-	for _, base := range slices.Backward(extends(bases)) {
+	bases, resolved := c.resolve(c.value(r, "extends"))
+	refs, complete = []ref{r}, resolved
+	for _, base := range slices.Backward(extends(bases.node)) {
 		more, ok := c.chain(base, seen)
-		nodes = append(nodes, more...)
+		refs = append(refs, more...)
 		complete = complete && ok
 	}
-	return nodes, complete
+	return refs, complete
 }
 
 func extends(node *yaml.Node) []string {
@@ -173,41 +298,46 @@ func inheritsDefaultImage(inherit *yaml.Node) bool {
 	}
 }
 
-func (c *Config) image(node *yaml.Node) (img *Image, resolved bool) {
-	node, resolved = c.resolve(node)
-	if resolved && node != nil && node.Kind == yaml.MappingNode {
-		node, resolved = c.resolve(yamldoc.Value(node, "name"))
+func (c *Config) image(r ref) (img *Image, resolved bool) {
+	r, resolved = c.resolve(r)
+	if resolved && r.node != nil && r.node.Kind == yaml.MappingNode {
+		r, resolved = c.resolve(c.value(r, "name"))
 	}
-	if node == nil || !resolved {
+	if r.node == nil || !resolved {
 		return nil, resolved
 	}
-	if node.Kind != yaml.ScalarNode {
-		c.problem(node, "an image is a string")
+	if r.node.Kind != yaml.ScalarNode {
+		c.problem(r, "an image is a string")
 		return nil, true
 	}
-	return &Image{Ref: node.Value, Line: node.Line}, true
+	return &Image{Ref: r.node.Value, File: r.file, Line: r.node.Line}, true
 }
 
 const maxReferences = 10
 
-func (c *Config) resolve(node *yaml.Node) (target *yaml.Node, resolved bool) {
+func (c *Config) resolve(r ref) (ref, bool) {
 	for range maxReferences {
-		if node == nil || node.Tag != "!reference" || node.Kind != yaml.SequenceNode {
-			return node, true
+		if r.node == nil || r.node.Tag != "!reference" || r.node.Kind != yaml.SequenceNode {
+			return r, true
 		}
-		target = c.root
-		for _, key := range node.Content {
-			if target = yamldoc.Value(target, yamldoc.Resolve(key).Value); target == nil {
-				return nil, false
+		target := ref{c.root, c.Path}
+		for _, key := range r.node.Content {
+			if name := yamldoc.Resolve(key).Value; target.node == c.root {
+				target = c.top(name)
+			} else {
+				target = c.value(target, name)
+			}
+			if target.node == nil {
+				return ref{}, false
 			}
 		}
-		node = target
+		r = target
 	}
-	return nil, false
+	return ref{}, false
 }
 
-func (c *Config) problem(node *yaml.Node, msg string) {
-	if p := (yamldoc.Problem{Line: node.Line, Message: msg}); !slices.Contains(c.Problems, p) {
+func (c *Config) problem(r ref, msg string) {
+	if p := (Problem{File: r.file, Line: r.node.Line, Message: msg}); !slices.Contains(c.Problems, p) {
 		c.Problems = append(c.Problems, p)
 	}
 }

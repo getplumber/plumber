@@ -57,6 +57,22 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{".github", ".gitlab-ci.yml"},
 		},
 		{
+			name:   "analyze-offline-include-local",
+			args:   []string{"analyze", "--offline", "--ci-file", "gitlab/local.yml"},
+			inputs: []string{"gitlab"},
+		},
+		{
+			name:   "analyze-offline-include-warning",
+			args:   []string{"analyze", "--offline", "--ci-file", "gitlab/remote.yml"},
+			inputs: []string{"gitlab"},
+		},
+		{
+			name:   "analyze-offline-ci-file-from-config",
+			args:   []string{"analyze", "--offline", "-c", "ci-file.plumber.yaml"},
+			inputs: []string{"gitlab", "ci-file.plumber.yaml"},
+		},
+		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
+		{
 			name:   "analyze-config-off",
 			args:   []string{"analyze", "--provider", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "container"},
 			inputs: []string{"overlay.plumber.yaml"},

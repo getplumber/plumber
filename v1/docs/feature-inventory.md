@@ -17,7 +17,7 @@ Built:
 | `analyze [target]` runs every analyzer of the repository's provider and merges their findings into one report: `github-actions` and `mise` on GitHub, `gitlab-ci` and `mise` on GitLab. Each finding names its analyzer | One provider per run, which checks mise as one of its controls |
 | The target is a path, a URL or a git remote, and its host gives the provider: github.com, `*.ghe.com`, gitlab.com, or a host with `github` or `gitlab` in its name. Otherwise `--provider` or a `.plumber.yaml` with one provider's block says it | `--provider`, `--project`, `--gitlab-url` and `--github-url` |
 | Without a target, `analyze` reads the `origin` remote and the `HEAD` commit of the clone in the working directory, and reads that commit from the provider. A remote run reads its files through a sparse clone, so it needs the `git` binary | A local run reads the files on disk |
-| `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml` without its includes | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
+| `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml`, or the file `--ci-file` names, and its `include:local` files, and warns once when other includes aren't read | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
 | Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. `--controls container` runs it in every analyzer that has it, and `--controls github.container` in one. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
@@ -77,6 +77,7 @@ they are.
 | Provider | `--provider` | | | `github` or `gitlab`, when the host doesn't say it. A github.com, `*.ghe.com` or gitlab.com host wins, and a `--provider` that contradicts it is an error. `PLUMBER_ANALYZE_PROVIDER` is ignored. |
 | Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
 | Offline run | `--offline` | | | Reads the working directory, with no provider. It takes no target, no `--ref` and no `--provider`. The rules are in [analyze-flow.md](analyze-flow.md#analyzers). |
+| GitLab CI file | `--ci-file` | `gitlab.ci_file` | | The CI file of an offline run. Without `--offline` the flag is a usage error and the key is ignored: a remote run reads the project's CI configuration path. Replaces `--ci-config-path`. |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
 | Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
@@ -127,6 +128,7 @@ The JSON report changes:
 | Key | Decision | Why |
 |---|---|---|
 | `analyze` (new) | add | `min_score`, the option above that has a key. |
+| `gitlab.ci_file` (new) | add | The CI file of an offline run, as `--ci-file`. |
 | `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
 | `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
 | `include_plumber_defaults` | keep | Only on the two checks with an allowlist of sources. |
