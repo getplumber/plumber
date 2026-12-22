@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -188,19 +189,19 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, nothing to analyze",
 			cwd:  "empty",
 			args: []string{"--offline"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no .github/workflows, .gitlab-ci.yml or mise config")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows), gitlab (.gitlab-ci.yml) or mise (mise.toml, ...)")},
 		},
 		{
 			name: "offline, findings of every analyzer merged",
 			cwd:  "both",
 			args: []string{"--offline"},
-			want: want{error: plumberError(output.IssuesFound), logs: "found 1 finding", out: `"analyzer": "github-actions"`},
+			want: want{error: plumberError(output.IssuesFound), logs: "found 1 finding", out: `"analyzer": "github"`},
 		},
 		{
 			name: "offline, one analyzer",
 			cwd:  "both",
 			args: []string{"--offline", "--controls", "gitlab.container"},
-			want: want{error: assert.NoError, logs: "analyzers: gitlab-ci", out: "\"findings\": []"},
+			want: want{error: assert.NoError, logs: "analyzers: gitlab", out: "\"findings\": []"},
 		},
 		{
 			name: "--ci-file with a target",
@@ -223,7 +224,7 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, the CI file named isn't there",
 			cwd:  "empty",
 			args: []string{"--offline", "--ci-file", "ci/main.yml"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no .github/workflows, ci/main.yml or mise config")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows), gitlab (ci/main.yml) or mise (mise.toml, ...)")},
 		},
 		{
 			name: "offline, every control turned off in the configuration",
@@ -294,7 +295,7 @@ func newTestCommand(t *testing.T, p *fakeProvider, outFile string) (c *analyzeCo
 		p = &fakeProvider{}
 	}
 	c.input = analyzer.Input{Log: logger, Provider: p}
-	plan, err := analyzer.NewPlan(Analyzers(), c.input, config.Default(), []string{"github.container"}, nil)
+	plan, err := analyzer.NewPlan(registry.Build(config.Default()), c.input, []string{"github.container"}, nil)
 	require.NoError(t, err)
 	c.plan = plan
 	cmd = &cobra.Command{}
@@ -389,7 +390,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 			provider: &fakeProvider{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			want: want{
 				error:    assert.NoError,
-				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github-actions"`, `"line": 3`},
+				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github"`, `"line": 3`},
 				logs:     "found 1 finding",
 				exitCode: output.IssuesFound,
 			},
@@ -399,7 +400,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 		{
 			name:     "the analysis fails",
 			provider: &fakeProvider{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
-			want:     want{error: errorContains("github-actions: read .github/workflows")},
+			want:     want{error: errorContains("github: read .github/workflows")},
 		},
 		{
 			name:     "the report can't be written",
@@ -504,13 +505,4 @@ func TestFindingsMessage(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "found 1 finding", findingsMessage(1))
 	assert.Equal(t, "found 2 findings", findingsMessage(2))
-}
-
-func TestAnalyzers(t *testing.T) {
-	t.Parallel()
-	var names []string
-	for _, a := range Analyzers() {
-		names = append(names, a.Name())
-	}
-	assert.Equal(t, []string{"github-actions", "gitlab-ci", "mise"}, names)
 }

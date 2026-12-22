@@ -1,4 +1,4 @@
-package ci
+package gitlab
 
 import (
 	"errors"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/ci/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 const ConfigPath = ".gitlab-ci.yml"

@@ -37,11 +37,12 @@ v1/
     yamldoc/                 decodes YAML with the line of every node
     provider/github/ gitlab/ resolves the ref, reads the files through a sparse clone, sends requests; on GitLab, the
                              resolved pipeline, the included files and the CI/CD variables, with a request counter
-    analyzer/                the analyzers' contract, and the plan that runs them and merges their findings
-      github/actions/        the github-actions analyzer: loads the workflows; model/ holds the typed document
-      gitlab/ci/             the gitlab-ci analyzer: reads the resolved pipeline, or the CI file and its include:local
+    analyzer/                the analyzers' contract, and the plan that picks them, runs them and merges their findings
+      github/                the github analyzer: loads the workflows; model/ holds the typed document
+      gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/ holds the typed document
       mise/                  the mise analyzer
+      registry/              builds every analyzer from the configuration, and lists their flags
     policy/                  runs a list of controls in one OPA evaluation
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
@@ -120,8 +121,8 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
 [Regal](https://github.com/open-policy-agent/regal) enforces it with every rule on, next to `opa fmt` and
 `opa check --strict`. A rule turned off names one rule and says why.
 
-- A check's package is its analyzer, then its control and check: `github.actions.container.forbidden_tags` is in
-  `github/actions/container/forbidden_tags/`. Shared functions are in `lib/<topic>/`, and the entrypoint is `plumber`.
+- A check's package is its analyzer, then its control and check: `github.container.forbidden_tags` is in
+  `github/container/forbidden_tags/`. Shared functions are in `lib/<topic>/`, and the entrypoint is `plumber`.
 - An analyzer makes one evaluation, of `data.plumber.deny`, on `{analyzer, document, controls}`. `plumber.rego`
   runs the policy of each check, with the check's settings as `input.config`, and adds the control's name to the
   findings. Each analyzer's `controls.go` builds the list of controls
@@ -198,7 +199,7 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
 
 8. `analyze` inputs: `--ref` (branch, tag or commit), `--min-score` with its `analyze:` key, the target, preflight,
    and the usage errors raised before any request. There is no `--sanity`. Then the analyzers (monorepo#999): one
-   command runs the `github-actions`, `gitlab-ci` and `mise` analyzers, finds the provider from the host,
+   command runs the `github`, `gitlab` and `mise` analyzers, finds the provider from the host,
    `--provider` or the configuration file, reads a remote repository through a sparse clone, and has `--offline`.
    The design is [analyze-flow.md](analyze-flow.md).
 9. Reference harness: `v1/test/corpus`, first with the old binary on both sides, to prove that its reports don't
@@ -209,12 +210,12 @@ Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the 
       separate static and resolve step. The client stays in `internal/provider/gitlab`, and `pkg/gitlab` waits for
       the platform move at step 16.
     - the policies, one control per PR.
-    - settings: the `gitlab-settings` analyzer and its policies.
+    - settings: the controls of the `gitlab` analyzer that read the settings, and their policies.
 
     Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
     findings the platform reads.
 11. GitHub: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
-    environments, workflow states and default token permissions in the `github-settings` analyzer.
+    environments, workflow states and default token permissions in settings controls of the `github` analyzer.
 12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.

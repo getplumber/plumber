@@ -63,7 +63,7 @@ func TestNewCatalog(t *testing.T) {
 	issue := got.Controls[0].Issues[0]
 	assert.Equal(t, "ISSUE-102", issue.Code)
 	assert.Equal(t, "forbidden_tags", issue.Setting)
-	assert.Equal(t, []string{"github-actions", "gitlab-ci"}, issue.Analyzers)
+	assert.Equal(t, []string{"github", "gitlab"}, issue.Analyzers)
 	assert.Equal(t, "https://getplumber.io/docs/cli/issues/ISSUE-102", issue.DocURL)
 	assert.Equal(t, "entry", issue.Role)
 	assert.Equal(t, "mutable_dependency", issue.EntryKind)
@@ -75,7 +75,7 @@ func TestNewCatalogReturnsNewValues(t *testing.T) {
 	got.Controls[0].Issues[0].Analyzers[0] = "changed"
 	got.Controls[0].Issues[0].Severity = "changed"
 	want := NewCatalog("").Controls[0].Issues[0]
-	assert.Equal(t, "github-actions", want.Analyzers[0])
+	assert.Equal(t, "github", want.Analyzers[0])
 	assert.Equal(t, "medium", want.Severity)
 }
 
@@ -89,8 +89,8 @@ func TestIssuesMatchSettings(t *testing.T) {
 		analyzer string
 		typ      reflect.Type
 	}{
-		{analyzer: "github-actions", typ: reflect.TypeFor[github.Github]()},
-		{analyzer: "gitlab-ci", typ: reflect.TypeFor[gitlab.Gitlab]()},
+		{analyzer: "github", typ: reflect.TypeFor[github.Github]()},
+		{analyzer: "gitlab", typ: reflect.TypeFor[gitlab.Gitlab]()},
 	}
 	for _, section := range sections {
 		for topic := range section.typ.Fields() {
@@ -310,5 +310,5 @@ func TestLookupIssueReturnsNewValues(t *testing.T) {
 	assert.True(t, ok)
 	got.Analyzers[0] = "changed"
 	want, _ := LookupIssue("ISSUE-102")
-	assert.Equal(t, "github-actions", want.Analyzers[0])
+	assert.Equal(t, "github", want.Analyzers[0])
 }

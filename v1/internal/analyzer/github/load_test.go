@@ -1,4 +1,4 @@
-package actions
+package github
 
 import (
 	"io/fs"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/actions/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 

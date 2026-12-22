@@ -2,10 +2,10 @@ command: plumber explain container
 exit: 0
 stdout: |
   container: Where the jobs' container images come from and how they are referenced.
-  Analyzers: github-actions, gitlab-ci
+  Analyzers: github, gitlab
 
   ISSUE-101  high  Untrusted image source
-    Setting:      authorized_sources (gitlab-ci)
+    Setting:      authorized_sources (gitlab)
     Description:  A container image is pulled from a registry that is not
                   listed in the authorized sources. Using untrusted
                   registries increases supply chain attack risk.
@@ -16,7 +16,7 @@ stdout: |
     Docs:         https://getplumber.io/docs/cli/issues/ISSUE-101
   ────────────────────────────────────────────────────────────
   ISSUE-102  medium  Forbidden container image tag
-    Setting:      forbidden_tags (github-actions, gitlab-ci)
+    Setting:      forbidden_tags (github, gitlab)
     Description:  A container image in the pipeline uses a tag that is
                   forbidden by the configuration (e.g., 'latest', 'dev').
                   Mutable tags make builds non-reproducible because the
@@ -29,7 +29,7 @@ stdout: |
     Docs:         https://getplumber.io/docs/cli/issues/ISSUE-102
   ────────────────────────────────────────────────────────────
   ISSUE-103  high  Container image is not pinned by digest
-    Setting:      forbidden_tags (github-actions, gitlab-ci)
+    Setting:      forbidden_tags (github, gitlab)
     Description:  A container image in the pipeline is not pinned by its
                   SHA256 digest. Without digest pinning, a tag can be
                   reassigned to a different image, introducing supply chain
