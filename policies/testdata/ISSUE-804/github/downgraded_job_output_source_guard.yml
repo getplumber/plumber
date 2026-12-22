@@ -1,0 +1,21 @@
+# The output is set for same-repository pull requests only (#747): the finding
+# stays, marked forkGuard.
+on: pull_request_target
+jobs:
+  context:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.ctx.outputs.sha }}
+    steps:
+      - id: ctx
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+  preview:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.sha }}

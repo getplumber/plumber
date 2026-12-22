@@ -2226,6 +2226,11 @@ need them and are safe without an untrusted checkout. The finding fires
 only on the exploitable combination, and abstains when a job-level `if:`
 restricts execution to same-repository pull requests.
 
+A ref passed through step or job outputs (`needs.context.outputs.sha`)
+counts too, when the workflow shows that the output holds the fork's
+commit: set from a `run:` step's `$GITHUB_OUTPUT` or directly in the
+job's `outputs:`.
+
 ```yaml
 # ❌ before — workflow_run checks out the PR head from a chained workflow
 on:

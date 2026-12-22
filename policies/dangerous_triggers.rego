@@ -149,10 +149,7 @@ _upstream_evidence(job) := evs[0] if {
 # finding's subject (#572), the first one when several check it out.
 _untrusted_checkout_line(job) := location.first({object.get(action, "line", 0) |
 	some action in job.uses
-	actions.matches(action.uses, "actions/checkout")
-	ref := action.with.ref
-	is_string(ref)
-	trim_space(trim_suffix(trim_prefix(ref, "${{"), "}}")) == _untrusted_ref_subject(job)
+	_untrusted_ref_subject(job) in _untrusted_refs(action)
 })
 
 # _trusted_trigger: a workflow_run trigger whose upstream workflows
@@ -203,29 +200,43 @@ _path_names(origin, u) if endswith(origin, concat("", ["/", u]))
 # _untrusted_ref_subject: the fork-controlled ref the job checks out,
 # "${{ }}" removed, the smallest one when several checkouts match.
 _untrusted_ref_subject(job) := s if {
-	s := min({trim_space(trim_suffix(trim_prefix(ref, "${{"), "}}")) |
-		some action in job.uses
-		actions.matches(action.uses, "actions/checkout")
-		ref := action.with.ref
-		is_string(ref)
-		some p in untrusted_ref_patterns
-		regex.match(p, ref)
-	})
+	s := min({ref | some action in job.uses; some ref in _untrusted_refs(action)})
 } else := ""
 
 # A job checks out untrusted code when an actions/checkout step pins
 # its `ref:` to a fork / PR-controlled value.
 _checks_out_untrusted_code(job) if {
 	some action in job.uses
+	count(_untrusted_refs(action)) > 0
+}
+
+# _untrusted_refs: the fork-controlled refs an actions/checkout step can
+# check out: its `ref:` as written, "${{ }}" removed, else what the step or
+# job output it reads holds (refSources, #747). An output set under a guard
+# is empty when the guard does not hold, so its source is left out.
+_untrusted_refs(action) := {_unwrapped(ref)} if {
 	actions.matches(action.uses, "actions/checkout")
 	ref := action.with.ref
 	is_string(ref)
+	_untrusted_ref(ref)
+} else := {source.ref |
+	actions.matches(action.uses, "actions/checkout")
+	some source in object.get(action, "refSources", [])
+	_untrusted_ref(source.ref)
+	not _guarded(object.get(source, "conditions", []))
+}
+
+_untrusted_ref(ref) if {
 	some p in untrusted_ref_patterns
 	regex.match(p, ref)
 }
 
-_has_guard(job) if {
-	some cond in job.conditions
+_unwrapped(ref) := trim_space(trim_suffix(trim_prefix(ref, "${{"), "}}"))
+
+_has_guard(job) if _guarded(job.conditions)
+
+_guarded(conditions) if {
+	some cond in conditions
 	some p in guard_patterns
 	regex.match(p, cond)
 }

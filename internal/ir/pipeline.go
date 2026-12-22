@@ -436,7 +436,7 @@ type Job struct {
 	// read services into Services, so they are kept here. A
 	// collector-side record, never part of the rules' input.
 	ServicePasswords []string `json:"-"`
-	Scripts   []string `json:"scripts,omitempty"`
+	Scripts          []string `json:"scripts,omitempty"`
 	// ScriptBlocks names the source block ("before_script", "script",
 	// "after_script") for each entry of Scripts, in the same order.
 	// Lets script-scanning policies surface where the offending line
@@ -887,6 +887,11 @@ type Action struct {
 	// boolean false, where the runner passes the text `no`. A key of With
 	// missing here has no known text. Only the nested resolution reads it.
 	WithText map[string]string `json:"-"`
+	// RefSources are, on an actions/checkout step whose `ref:` reads a step
+	// or job output, where that output's value comes from, sorted: the
+	// collector follows it through the workflow file (#747). Empty on every
+	// other step.
+	RefSources []RefSource `json:"refSources,omitempty"`
 	// Name is the step's `name:` from the workflow YAML, when the author
 	// provided one. It is the only stable discriminator between two steps in
 	// the same job that reference the same action: the line number tells them
@@ -932,6 +937,22 @@ type Action struct {
 	// own steps (test/2026-12-18-lockfile-local-actions, #707).
 	LockfileUnlisted bool `json:"lockfileUnlisted,omitempty"`
 }
+
+// RefSource is one place a checkout's ref comes from through step and job
+// outputs.
+type RefSource struct {
+	// Ref is the reference the value starts from
+	// ("github.event.workflow_run.head_sha"), an output the collector cannot
+	// follow as written, or UnresolvedSource.
+	Ref string `json:"ref"`
+	// Conditions are the `if:` of the jobs and of the steps that set the
+	// outputs on the way: when one does not hold, the output is empty.
+	Conditions []string `json:"conditions,omitempty"`
+}
+
+// UnresolvedSource is the Ref of a value the collector cannot read, such as
+// a command substitution.
+const UnresolvedSource = "unresolved"
 
 // WorkflowLockfile is the content of .github/workflows/actions.lock that
 // lockfile coverage reads. References are kept the way Plumber compares

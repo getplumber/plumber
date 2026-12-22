@@ -1,0 +1,35 @@
+# The context job runs only after an upstream push: on a fork's run it is
+# skipped and its output is empty (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  context:
+    if: github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.ctx.outputs.REPO }}
+      sha: ${{ steps.ctx.outputs.SHA }}
+    steps:
+      - id: ctx
+        env:
+          REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "REPO=$REPO" >> "$GITHUB_OUTPUT"
+          echo "SHA=$SHA" >> "$GITHUB_OUTPUT"
+  test:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ needs.context.outputs.repository }}
+          ref: ${{ needs.context.outputs.sha }}
+          persist-credentials: false
+      - run: npm ci && npm test
+        env:
+          API_KEY: ${{ secrets.API_KEY }}

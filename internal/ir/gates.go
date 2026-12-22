@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/getplumber/plumber/internal/expr"
@@ -476,7 +477,8 @@ func appendUnique(base, add []string) []string {
 // that checks out the pull request or workflow_run head pins it to the
 // head commit SHA, and there is at least one: what runs is then the
 // commit the event named, never one pushed after it. One checkout of the
-// head by branch name makes the job not pinned.
+// head by branch name makes the job not pinned, and so does one through an
+// output that can hold anything else than the head commit (RefSources).
 func checkoutPinnedSha(job Job) bool {
 	pinned := false
 	for _, a := range job.Uses {
@@ -484,11 +486,23 @@ func checkoutPinnedSha(job Job) bool {
 			continue
 		}
 		ref, ok := a.With["ref"].(string)
-		if !ok || !IsPRHeadRef(ref) {
+		if !ok {
 			continue
 		}
-		if !IsPRHeadShaRef(ref) {
-			return false
+		refs := []string{ref}
+		if !IsPRHeadRef(ref) {
+			refs = nil
+			for _, s := range a.RefSources {
+				refs = append(refs, s.Ref)
+			}
+		}
+		if !slices.ContainsFunc(refs, IsPRHeadRef) {
+			continue
+		}
+		for _, r := range refs {
+			if !IsPRHeadShaRef(r) {
+				return false
+			}
 		}
 		pinned = true
 	}
