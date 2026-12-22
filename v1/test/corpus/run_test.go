@@ -18,41 +18,52 @@ type corpusCase struct {
 	repo   string
 	tag    string
 	commit string
+	slow   bool
 }
+
+const slowEnv = "PLUMBER_CORPUS_SLOW"
 
 func runCorpus(t *testing.T, provider string, tt corpusCase) {
 	t.Helper()
+	if tt.slow && os.Getenv(slowEnv) == "" {
+		t.Skipf("%s is slow: set %s=1 to run it", tt.repo, slowEnv)
+	}
 	path := filepath.Join("testdata", "expected", provider, tt.name+".yaml")
 	want, err := readExpected(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkPin(t, tt)
-	ref := analyze(t, provider, reference, tt)
-	cand := analyze(t, provider, candidate, tt)
-	if msg := want.check(diffLeaves(ref, cand)); msg != "" {
-		t.Errorf("the %s and %s reports of %s don't match %s:\n%s", reference.name, candidate.name, tt.repo, path, msg)
+	p := pairs[provider]
+	keys := p.keys(t, tt)
+	ref, refTime := analyze(t, provider, p.reference, tt, keys)
+	cand, candTime := analyze(t, provider, p.candidate, tt, keys)
+	t.Logf("wall time: %s %s, %s %s", p.reference.name, refTime, p.candidate.name, candTime)
+	if msg := want.check(diffLeaves(ref, cand), p); msg != "" {
+		t.Errorf("the %s and %s reports of %s don't match %s:\n%s", p.reference.name, p.candidate.name, tt.repo, path, msg)
 	}
 }
 
-func analyze(t *testing.T, provider string, c cli, tt corpusCase) map[string]string {
+func analyze(t *testing.T, provider string, c cli, tt corpusCase, readKeys reportKeys) (map[string]string, time.Duration) {
 	t.Helper()
 	sb := newSandbox(t, token(t, provider))
 	start := time.Now()
 	stdout, stderr, code := runRetrying(t, sb, provider, c.bin, c.args(tt))
-	t.Logf("%s: %s exited %d in %s", c.name, c.call(tt), code, time.Since(start).Round(time.Second))
+	elapsed := time.Since(start).Round(time.Second)
+	t.Logf("%s: %s exited %d in %s", c.name, c.call(tt), code, elapsed)
 	if code != 0 && code != 1 {
 		t.Fatalf("%s: %s exited %d\nstdout:\n%s\nstderr:\n%s", c.name, c.call(tt), code, stdout, stderr)
 	}
-	leaves, err := readReport(filepath.Join(sb.work, reportFile))
+	data, err := os.ReadFile(filepath.Join(sb.work, reportFile))
+	if err != nil {
+		t.Fatalf("%s: read the report: %v", c.name, err)
+	}
+	keys, err := readKeys(sb, c, data)
 	if err != nil {
 		t.Fatalf("%s: %v", c.name, err)
 	}
-	for k, v := range leaves {
-		leaves[k] = sb.normalize(v)
-	}
-	leaves["exit"] = strconv.Itoa(code)
-	return leaves
+	keys["exit"] = strconv.Itoa(code)
+	return keys, elapsed
 }
 
 type providerToken struct {

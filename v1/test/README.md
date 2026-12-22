@@ -8,7 +8,7 @@ The suites build `plumber`, run it as a user would and compare the result with a
 |---|---|---|
 | `v0/local`, `v1/local` | Inputs that make no backend request: help, usage errors, `config`, `explain`, … | nothing |
 | `v0/e2e`, `v1/e2e` | One test per ISSUE code, against the provider's fixture repository | a token |
-| `corpus` | Ten real projects, each analyzed with two binaries whose reports are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
+| `corpus` | Ten real projects, each analyzed with the old CLI and a second binary whose results are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
 
 ## Adding a local row
 

@@ -16,7 +16,7 @@ type expected struct {
 }
 
 type accepted struct {
-	Path   string `yaml:"path"`
+	Key    string `yaml:"key"`
 	Reason string `yaml:"reason"`
 }
 
@@ -43,30 +43,30 @@ func readExpected(path string) (*expected, error) {
 	seen := map[string]bool{}
 	for _, a := range e.Differences {
 		switch {
-		case a.Path == "":
-			return nil, fmt.Errorf("%s: a difference has no path", path)
+		case a.Key == "":
+			return nil, fmt.Errorf("%s: a difference has no key", path)
 		case strings.TrimSpace(a.Reason) == "":
-			return nil, fmt.Errorf("%s: %s has no reason", path, a.Path)
-		case seen[a.Path]:
-			return nil, fmt.Errorf("%s: %s is listed twice", path, a.Path)
+			return nil, fmt.Errorf("%s: %s has no reason", path, a.Key)
+		case seen[a.Key]:
+			return nil, fmt.Errorf("%s: %s is listed twice", path, a.Key)
 		}
-		seen[a.Path] = true
+		seen[a.Key] = true
 	}
 	return &e, nil
 }
 
-func (e *expected) check(diffs []difference) string {
+func (e *expected) check(diffs []difference, p pair) string {
 	listed := map[string]bool{}
 	for _, a := range e.Differences {
-		listed[a.Path] = true
+		listed[a.Key] = true
 	}
 	var unexpected []string
 	for _, d := range diffs {
-		if listed[d.path] {
-			delete(listed, d.path)
+		if listed[d.key] {
+			delete(listed, d.key)
 			continue
 		}
-		unexpected = append(unexpected, d.String())
+		unexpected = append(unexpected, d.format(p))
 	}
 	var msgs []string
 	if n := len(unexpected); n > 0 {
@@ -77,8 +77,8 @@ func (e *expected) check(diffs []difference) string {
 		}
 	}
 	for _, a := range e.Differences {
-		if listed[a.Path] {
-			msgs = append(msgs, "listed but no longer different: "+a.Path)
+		if listed[a.Key] {
+			msgs = append(msgs, "listed but no longer different: "+a.Key)
 		}
 	}
 	return strings.Join(msgs, "\n")
