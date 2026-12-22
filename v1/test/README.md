@@ -38,7 +38,7 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
 
 ## Running the e2e suites
 
-- The rows of v1 need read access and nothing more, except GitLab rows 501, 503, 505 and 506. Those also read the
+- The rows of v1 need read access and nothing more, except GitLab rows 501, 503, 505, 506 and 601. Those also read the
   project's settings, like v0's rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab). They need
   Administration read on the GitHub fixture, and on GitLab the `read_api` scope and the Maintainer role. With less, they
   report the settings as unknown and their goldens differ.
@@ -62,6 +62,7 @@ Some of these could get a row later:
 | Needs a remote include, component or template | GitLab 403, 404, 406, 409, 414. `analyze-offline-forbidden-versions` and `analyze-offline-untrusted-components` in `local` raise 404 and 414 |
 | Needs a CI/CD variable on the fixture project | GitLab 201, 202 |
 | Needs GitLab Premium approval rules | GitLab 502, 504 |
+| The message has the number of members, which changes with the team | GitLab 507 |
 | No fixture job asks for its runner through a variable. `analyze-offline-authorized-runners` in `local` raises it | GitLab 512 |
 | Never raised on GitHub: the GitHub parser doesn't fill `job.Services` (a CLI bug, fix it on `main`) | GitHub 412, 413 |
 

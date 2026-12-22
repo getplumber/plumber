@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-601 --controls project --config security-policy-source.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-601",
+        "control": "project",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "No GitLab security policy project is linked to this project (expected path `getplumber/examples/plumber-cli-e2e-policies`), or the token can't read it.",
+        "severity": "critical"
+      }
+    ]
+  }

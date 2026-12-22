@@ -80,31 +80,28 @@ func (r *reader) releases(ctx context.Context, l lookup) ([]release, error) {
 }
 
 func (r *reader) catalog(ctx context.Context, project string) ([]release, error) {
-	var resp struct {
-		Data struct {
-			Resource *struct {
-				Versions struct {
-					Nodes []struct {
-						Name       string `json:"name"`
-						Components struct {
-							Nodes []struct {
-								Name string `json:"name"`
-							} `json:"nodes"`
-						} `json:"components"`
-					} `json:"nodes"`
-				} `json:"versions"`
-			} `json:"ciCatalogResource"`
-		} `json:"data"`
+	var data struct {
+		Resource *struct {
+			Versions struct {
+				Nodes []struct {
+					Name       string `json:"name"`
+					Components struct {
+						Nodes []struct {
+							Name string `json:"name"`
+						} `json:"nodes"`
+					} `json:"components"`
+				} `json:"nodes"`
+			} `json:"versions"`
+		} `json:"ciCatalogResource"`
 	}
-	query := gitlab.GraphQLQuery{Query: catalogQuery, Variables: map[string]any{"fullPath": project}}
-	if _, err := r.s.API.GraphQL.Do(query, &resp, gitlab.WithContext(ctx)); err != nil {
+	if err := r.graphql(ctx, catalogQuery, project, &data); err != nil {
 		return nil, err
 	}
-	if resp.Data.Resource == nil {
+	if data.Resource == nil {
 		return nil, nil
 	}
 	var out []release
-	for _, v := range resp.Data.Resource.Versions.Nodes {
+	for _, v := range data.Resource.Versions.Nodes {
 		rel := release{version: v.Name}
 		for _, c := range v.Components.Nodes {
 			rel.components = append(rel.components, c.Name)

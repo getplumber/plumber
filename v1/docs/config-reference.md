@@ -523,7 +523,10 @@ The members of the project and its security policy project.
 
 #### `gitlab.project.member_quota`
 
-Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of members, stay within the configured bounds.
+Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of
+members, stay within the configured bounds, which are inclusive (ISSUE-507). Members inherited from a group count, each
+person once, at their highest role. Access-token bots, blocked or banned users and memberships waiting for approval
+don't count. When the token can't list the members, or there are over 2000 of them, the check doesn't run.
 
 | Key | Type | Description |
 |---|---|---|
@@ -539,7 +542,10 @@ Verifies that the number of project members with the Owner, Maintainer and Devel
 
 #### `gitlab.project.security_policy_source`
 
-Verifies that the project directly links the expected GitLab security policy project.
+Verifies that the project links the expected GitLab security policy project (ISSUE-601). With no expected project, any
+linked one passes. A link inherited from a group isn't seen. GitLab gives the same empty answer when nothing is linked
+and when the token can't read the policy project, so below the Developer role an empty answer means that the check
+doesn't run. Security policies need GitLab Ultimate.
 
 | Key | Type | Description |
 |---|---|---|

@@ -1,0 +1,6 @@
+version: "3.0"
+gitlab:
+  project:
+    security_policy_source:
+      enabled: true
+      expected_project_path: getplumber/examples/plumber-cli-e2e-policies

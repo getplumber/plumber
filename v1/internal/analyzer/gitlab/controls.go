@@ -7,6 +7,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/includes"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/mergerequest"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/pipeline"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -15,7 +16,7 @@ import (
 )
 
 func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.Control {
-	c, m, f, i, p, v, pr, mr := s.Container, s.Components, s.Functions, s.Includes, s.Pipeline, s.Variables, s.Protection, s.MergeRequest
+	c, m, f, i, p, v, pr, mr, pj := s.Container, s.Components, s.Functions, s.Includes, s.Pipeline, s.Variables, s.Protection, s.MergeRequest, s.Project
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags), container.AuthorizedSources(c.AuthorizedSources)),
 		check.NewControl("components", m, components.AuthorizedSources(m.AuthorizedSources)),
@@ -41,6 +42,7 @@ func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.
 			mergerequest.ApprovalSettings(mr.ApprovalSettings),
 			mergerequest.MergeSettings(mr.MergeSettings),
 		),
+		check.NewControl("project", pj, project.MemberQuota(pj.MemberQuota), project.SecurityPolicySource(pj.SecurityPolicySource)),
 		check.NewControl("variables", v, variables.Protected(v.Protected), variables.Masked(v.Masked)),
 	}
 }

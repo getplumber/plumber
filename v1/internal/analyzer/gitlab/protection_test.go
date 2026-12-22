@@ -185,7 +185,11 @@ func pages(path string, n int, item func(page, i int) string) map[string]route {
 			items[i] = item(page, i)
 		}
 		key := strings.Replace(path, "page=1&", fmt.Sprintf("page=%d&", page), 1)
-		routes[key] = route{body: "[" + strings.Join(items, ",") + "]", header: map[string]string{"X-Next-Page": strconv.Itoa(page + 1)}}
+		header := map[string]string{}
+		if page < n {
+			header["X-Next-Page"] = strconv.Itoa(page + 1)
+		}
+		routes[key] = route{body: "[" + strings.Join(items, ",") + "]", header: header}
 	}
 	return routes
 }

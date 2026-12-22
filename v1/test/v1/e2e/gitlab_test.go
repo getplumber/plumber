@@ -292,3 +292,18 @@ func TestGitLabIssue511(t *testing.T) {
 		})
 	}
 }
+
+func TestGitLabIssue601(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "security-policy-source",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-601", "--controls", "project", "--config", "security-policy-source.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"security-policy-source.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}

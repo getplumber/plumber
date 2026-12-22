@@ -19,6 +19,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/mergerequest"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
@@ -314,6 +315,10 @@ func TestAnalyzerRun(t *testing.T) {
 		requests []string
 		logs     string
 	}
+	projectOn := []check.Control{{Name: "project", Checks: []check.Check{
+		project.MemberQuota(configgitlab.MemberQuota{Enabled: true, OwnerMax: new(1)}),
+		project.SecurityPolicySource(configgitlab.SecurityPolicySource{Enabled: true}),
+	}}}
 	mergeRequestOn := []check.Control{{Name: "merge_request", Checks: []check.Check{
 		mergerequest.MinimumApprovals(configgitlab.MinimumApprovals{Enabled: true, MinimumRequiredApprovals: 1}),
 		mergerequest.ApprovalCoverage(configgitlab.ApprovalCoverage{Enabled: true}),
@@ -480,6 +485,38 @@ func TestAnalyzerRun(t *testing.T) {
 					{Subject: "gitlab.merge_request.approval_settings", Reason: "missing right", NotRun: true},
 					{Subject: "gitlab.merge_request.merge_settings", Reason: "missing right", NotRun: true},
 					{Subject: "gitlab.merge_request.minimum_approvals", Reason: "missing right", NotRun: true},
+				},
+			},
+		},
+		{
+			name: "project: too many owners, and no security policy project",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 30}}}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				membersPath: {body: `[{"username": "a", "access_level": 50}, {"username": "b", "access_level": 50}]`},
+				graphqlPath: {body: `{"data": {"project": {"securityPolicyProject": null}}}`},
+			},
+			controls: projectOn,
+			want: want{
+				findings: []string{"ISSUE-507  :0 ", "ISSUE-601  :0 "},
+				requests: append(slices.Clone(session), membersPath, graphqlPath),
+			},
+		},
+		{
+			name: "project: nothing readable, so no check runs",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				membersPath: refused,
+				graphqlPath: {body: `{"data": {"project": {"securityPolicyProject": null}}}`},
+			},
+			controls: projectOn,
+			want: want{
+				requests: append(slices.Clone(session), membersPath, graphqlPath),
+				logs:     "gitlab: security policy project isn't read (GitLab doesn't show the project's security policy project to this token)",
+				degraded: []report.Degradation{
+					{Subject: "gitlab.project.member_quota", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.security_policy_source", Reason: "missing right", NotRun: true},
 				},
 			},
 		},
