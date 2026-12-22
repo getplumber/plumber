@@ -218,11 +218,15 @@ func TestClientSession(t *testing.T) {
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			client := testClient(srv, &logs, tt.ref)
-			s, err := client.session(t.Context())
+			s, err := client.Session(t.Context())
 			tt.want.error(t, err)
 			if err == nil {
-				assert.Equal(t, tt.want.sha, s.sha)
-				again, err := client.session(t.Context())
+				assert.Equal(t, tt.want.sha, s.SHA)
+				assert.Equal(t, 1, int(s.Project.ID))
+				assert.Equal(t, []string{"gitlab.com", "g/p", srv.URL}, []string{s.Host, s.Path, s.URL})
+				assert.NotNil(t, s.API)
+				assert.NotNil(t, s.HTTP)
+				again, err := client.Session(t.Context())
 				require.NoError(t, err)
 				assert.Same(t, s, again)
 			}
@@ -266,38 +270,9 @@ func TestClientToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setToken(t, tt.env)
-			got, err := (&Client{Token: tt.own}).token()
+			got, err := (&Client{Token: tt.own}).readToken()
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.token, got)
-		})
-	}
-}
-
-func TestClientClose(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		log string
-	}
-	tests := []struct {
-		name    string
-		session bool
-		want    want
-	}{
-		{name: "after a session", session: true, want: want{log: "gitlab.com/g/p: 2 API requests sent"}},
-		{name: "no request", want: want{log: "gitlab.com/g/p: 0 API requests sent"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			srv, _ := server(t, projectRoutes("", "abc"))
-			var logs bytes.Buffer
-			c := testClient(srv, &logs, "")
-			if tt.session {
-				_, err := c.session(t.Context())
-				require.NoError(t, err)
-			}
-			require.NoError(t, c.Close())
-			assert.Contains(t, logs.String(), `"level":"debug","message":"`+tt.want.log+`"`)
 		})
 	}
 }

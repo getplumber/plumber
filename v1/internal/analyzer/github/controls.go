@@ -1,15 +1,15 @@
 package github
 
 import (
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/check"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func controls(s *configgithub.Github) []policy.Control {
+var workflows = check.Need{Name: "workflows", Paths: []string{"/" + WorkflowsDir + "/*"}, Offline: true}
+
+func controls(s *configgithub.Github) []check.Control {
 	c := s.Container
-	return []policy.Control{
-		policy.NewControl("container", c,
-			policy.Check{Name: "forbidden_tags", Config: c.ForbiddenTags},
-		),
+	return []check.Control{
+		check.NewControl("container", c, forbiddenTags(c.ForbiddenTags)),
 	}
 }

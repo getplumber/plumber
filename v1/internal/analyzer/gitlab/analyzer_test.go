@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/http"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -15,26 +17,18 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
-
-type gitlabForge struct {
-	forge
-
-	pipeline *model.Pipeline
-	err      error
-}
-
-func (g gitlabForge) Pipeline(context.Context) (*model.Pipeline, error) {
-	return g.pipeline, g.err
-}
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return nil }
 
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
@@ -47,8 +41,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(configgitlab.Default())
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
-	assert.Empty(t, a.Paths())
-	assert.Equal(t, controls(configgitlab.Default()), a.Controls())
+	assert.Equal(t, describe(controls(configgitlab.Default())), describe(a.Controls()))
 }
 
 func TestAnalyzerFlags(t *testing.T) {
@@ -94,11 +87,10 @@ func resolved(merged string, includes ...model.Include) *model.Pipeline {
 		Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: ci/a.yml\nown:\n  image: $REG/own:1\n")}},
 		Merged:     []byte(merged),
 		Includes:   includes,
-		Variables:  map[string]model.Variable{"REG": {Value: "r.example.com"}},
 	}
 }
 
-func TestAnalyzerRun(t *testing.T) {
+func TestAnalyzerDocument(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error    string
@@ -110,16 +102,18 @@ func TestAnalyzerRun(t *testing.T) {
 		name     string
 		file     string
 		files    fs.FS
-		provider provider.Provider
+		pipeline *model.Pipeline
+		vars     map[string]model.Variable
 		want     want
 	}{
 		{
 			name: "resolved pipeline: an included job points at its file, variables expanded",
-			provider: gitlabForge{forge: "gitlab", pipeline: resolved(
+			vars: map[string]model.Variable{"REG": {Value: "r.example.com"}},
+			pipeline: resolved(
 				"own:\n  image: r.example.com/own:1\nlint:\n  image: l:latest\ngone:\n  image: g:1\n",
 				model.Include{Type: "local", Location: "ci/a.yml", File: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")},
 				model.Include{Type: "remote", Location: "https://x/g.yml", Err: errors.New("read https://x/g.yml: 404 Not Found")},
-			)},
+			),
 			want: want{
 				findings: []string{
 					"ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
@@ -132,12 +126,12 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "a finding points at the file of the line that fails: the image's, or the default's",
-			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: base.yml\nown:\n  extends: .base\nbare:\n  script: [x]\n")}},
 				Merged:     []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\nown:\n  extends: .base\n  image: b:latest\nbare:\n  script: [x]\n"),
 				Includes:   []model.Include{{Type: "local", File: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}},
-			}},
+			},
 			want: want{findings: []string{
 				"ISSUE-102 own base.yml:4 b:latest", "ISSUE-103 own base.yml:4 b:latest",
 				"ISSUE-102 bare base.yml:2 d:latest", "ISSUE-103 bare base.yml:2 d:latest",
@@ -145,14 +139,14 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "lint fails: the files of the repository, and a warning",
-			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: "ci/main.yml",
 				Files: fstest.MapFS{
 					"ci/main.yml": {Data: []byte("include:\n  - local: ci/a.yml\n  - template: Jobs/SAST.gitlab-ci.yml\n")},
 					"ci/a.yml":    {Data: []byte("lint:\n  image: l:latest\n")},
 				},
 				LintError: errors.New("the lint API failed: 403 Forbidden"),
-			}},
+			},
 			want: want{
 				findings: []string{"ISSUE-102 lint ci/a.yml:2 l:latest", "ISSUE-103 lint ci/a.yml:2 l:latest"},
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
@@ -161,31 +155,25 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name: "lint fails, every include in the repository",
-			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b@sha256:0\n")}},
 				LintError:  errors.New("x"),
-			}},
+			},
 			want: want{logs: []string{"so the run reads .gitlab-ci.yml and its include:local files\n"}},
 		},
 		{
-			name:     "the pipeline can't be read",
-			provider: gitlabForge{forge: "gitlab", err: errors.New("project g/p not found")},
-			want:     want{error: "project g/p not found"},
-		},
-		{name: "a provider with no resolved pipeline", provider: forge("gitlab"), want: want{error: "gitlab gives no resolved pipeline"}},
-		{
 			name: "invalid resolved pipeline",
-			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: [\n"),
-			}},
+			},
 			want: want{error: "the resolved pipeline: parse .gitlab-ci.yml"},
 		},
 		{
 			name: "main file unreadable",
-			provider: gitlabForge{forge: "gitlab", pipeline: &model.Pipeline{
+			pipeline: &model.Pipeline{
 				ConfigPath: ".gitlab-ci.yml", Files: unreadable{}, Merged: []byte("a: {}\n"),
-			}},
+			},
 			want: want{error: "read .gitlab-ci.yml: open .gitlab-ci.yml: permission denied"},
 		},
 		{
@@ -229,13 +217,22 @@ func TestAnalyzerRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files, Provider: tt.provider}
-			findings, err := withFile(tt.file).Run(t.Context(), in, controls(configgitlab.Default()))
+			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
+			a := withFile(tt.file)
+			var doc *Document
+			var err error
+			if tt.pipeline == nil {
+				doc, err = a.local(in)
+			} else {
+				doc, err = read(in, a.Name(), tt.pipeline, tt.vars)
+			}
 			if tt.want.error != "" {
 				require.ErrorContains(t, err, tt.want.error)
-			} else {
-				require.NoError(t, err)
+				return
 			}
+			require.NoError(t, err)
+			findings, err := analyzer.Evaluate(t.Context(), in, doc, controls(configgitlab.Default()))
+			require.NoError(t, err)
 			var found []string
 			for _, f := range findings {
 				found = append(found, fmt.Sprintf("%s %s %s:%d %s", f.Code, f.Job, f.File, f.Line, f.Image))
@@ -246,6 +243,114 @@ func TestAnalyzerRun(t *testing.T) {
 			}
 			for _, l := range tt.want.noLogs {
 				assert.NotContains(t, logs.String(), l)
+			}
+		})
+	}
+}
+
+func TestAnalyzerRun(t *testing.T) {
+	t.Parallel()
+	const (
+		ci   = "build:\n  image: $REG/b:latest\n"
+		lint = `{"valid": true, "errors": [], "merged_yaml": "build:\n  image: $REG/b:latest\n", "includes": []}`
+		vars = `[{"key": "REG", "value": "r.example.com", "variable_type": "env_var", "environment_scope": "*"}]`
+	)
+	maintainer := route{body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 40}}}`}
+	routes := func(varsRoute route) map[string]route {
+		return map[string]route{
+			projectPath: maintainer,
+			commitPath:  {body: `{"id": "abc"}`},
+			lintPath:    {body: lint},
+			rootPath:    {body: ci},
+			projectVars: varsRoute,
+		}
+	}
+	session := []string{projectPath, commitPath}
+	pipelineReads := []string{lintPath, rootPath}
+	containerOn := controls(configgitlab.Default())
+	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(pipeline)}}}
+	type want struct {
+		error    string
+		findings []string
+		requests []string
+		logs     string
+	}
+	tests := []struct {
+		name     string
+		routes   map[string]route
+		files    fs.FS
+		provider provider.Provider
+		controls []check.Control
+		want     want
+	}{
+		{
+			name:     "the pipeline and the variables, each read once",
+			routes:   routes(route{body: vars}),
+			controls: containerOn,
+			want: want{
+				findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 r.example.com/b:latest", "ISSUE-103 build .gitlab-ci.yml:2 r.example.com/b:latest"},
+				requests: slices.Concat(session, pipelineReads, []string{projectVars}),
+			},
+		},
+		{
+			name:     "no control reads the variables: no request for them",
+			routes:   routes(route{body: vars}),
+			controls: pipelineOnly,
+			want:     want{requests: slices.Concat(session, pipelineReads)},
+		},
+		{
+			name:     "the variables are refused: the control runs, and the image isn't expanded",
+			routes:   routes(route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}),
+			controls: containerOn,
+			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
+		},
+		{
+			name:     "the project can't be read: the run fails",
+			controls: containerOn,
+			want:     want{error: "project g/p not found, or the token can't read it", requests: []string{projectPath}},
+		},
+		{
+			name:     "a provider that isn't GitLab",
+			provider: forge("github"),
+			controls: containerOn,
+			want:     want{error: "github gives no GitLab session"},
+		},
+		{
+			name:     "offline: the working directory, and no request",
+			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b:latest\n")}},
+			controls: containerOn,
+			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, got := server(t, tt.routes)
+			var logs bytes.Buffer
+			in := testInput(t, srv, &logs)
+			switch {
+			case tt.files != nil:
+				in = analyzer.Input{Log: zerolog.New(&logs), Files: tt.files}
+			case tt.provider != nil:
+				in.Provider = tt.provider
+			}
+			findings, err := New(configgitlab.Default()).Run(t.Context(), in, tt.controls)
+			assert.ElementsMatch(t, tt.want.requests, got.get())
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			var found []string
+			for _, f := range findings {
+				found = append(found, fmt.Sprintf("%s %s %s:%d %s", f.Code, f.Job, f.File, f.Line, f.Image))
+			}
+			assert.ElementsMatch(t, tt.want.findings, found)
+			assert.ElementsMatch(t, tt.want.requests, got.get())
+			if tt.want.logs == "" {
+				assert.NotContains(t, logs.String(), `"level":"warn"`)
+			} else {
+				assert.Contains(t, logs.String(), tt.want.logs)
 			}
 		})
 	}

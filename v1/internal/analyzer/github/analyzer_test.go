@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"io/fs"
 	"testing"
 	"testing/fstest"
 
@@ -13,14 +12,16 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type forge string
 
-func (f forge) Name() string                                 { return string(f) }
-func (forge) Files(context.Context, []string) (fs.FS, error) { return fstest.MapFS{}, nil }
-func (forge) Close() error                                   { return nil }
+func (f forge) String() string                           { return "example.com/" + string(f) }
+func (f forge) Name() string                             { return string(f) }
+func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
+func (forge) Close() error                               { return nil }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
@@ -28,9 +29,8 @@ func TestAnalyzerNames(t *testing.T) {
 	assert.Equal(t, "github", a.Name())
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
-	assert.Equal(t, []string{"/.github/workflows/*"}, a.Paths())
 	assert.Empty(t, a.Flags())
-	assert.Equal(t, controls(config.Default().Github), a.Controls())
+	assert.Equal(t, describe(controls(config.Default().Github)), describe(a.Controls()))
 }
 
 func TestAnalyzerMarkers(t *testing.T) {

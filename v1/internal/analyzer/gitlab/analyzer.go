@@ -8,8 +8,8 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -21,10 +21,6 @@ type Analyzer struct {
 
 func New(settings *configgitlab.Gitlab) Analyzer {
 	return Analyzer{settings: settings}
-}
-
-type pipelineReader interface {
-	Pipeline(ctx context.Context) (*model.Pipeline, error)
 }
 
 func (Analyzer) Name() string {
@@ -39,10 +35,6 @@ func (a Analyzer) Markers() []string {
 	return []string{"/" + a.file()}
 }
 
-func (Analyzer) Paths() []string {
-	return nil
-}
-
 func (Analyzer) Flags() []analyzer.Flag {
 	return []analyzer.Flag{{
 		Name:        "ci-file",
@@ -52,7 +44,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 	}}
 }
 
-func (a Analyzer) Controls() []policy.Control {
+func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings)
 }
 
@@ -63,33 +55,52 @@ func (a Analyzer) file() string {
 	return strings.TrimPrefix(path.Clean("/"+a.settings.CIFile), "/")
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []policy.Control) ([]finding.Finding, error) {
-	doc, err := a.load(ctx, in)
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+	if in.Offline() {
+		doc, err := a.local(in)
+		if err != nil {
+			return nil, err
+		}
+		return analyzer.Evaluate(ctx, in, doc, controls)
+	}
+	r, err := newReader(ctx, in)
 	if err != nil {
 		return nil, err
 	}
-	return analyzer.Evaluate(ctx, in, a.Name(), doc, controls)
+	var p *model.Pipeline
+	var vars map[string]model.Variable
+	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, map[string]analyzer.Read{
+		pipeline.Name: func(ctx context.Context) error {
+			p = r.readPipeline(ctx)
+			return nil
+		},
+		variables.Name: func(ctx context.Context) error {
+			vars = r.variables(ctx)
+			return nil
+		},
+	})
+	if len(controls) == 0 {
+		return []finding.Finding{}, nil
+	}
+	doc, err := read(in, a.Name(), p, vars)
+	if err != nil {
+		return nil, err
+	}
+	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
-func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error) {
-	if in.Offline() {
-		doc, unread, err := Load(in.Files, a.file())
-		if unread > 0 {
-			in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
-		}
-		return doc, err
+func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+	doc, unread, err := Load(in.Files, a.file())
+	if unread > 0 {
+		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
 	}
-	r, ok := in.Provider.(pipelineReader)
-	if !ok {
-		return nil, fmt.Errorf("%s gives no resolved pipeline", in.Provider.Name())
-	}
-	p, err := r.Pipeline(ctx)
-	if err != nil {
-		return nil, err
-	}
+	return doc, err
+}
+
+func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
-		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", a.Name(), p.LintError, p.ConfigPath)
+		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)
 		if unread > 0 {
 			msg += ", and " + unreadIncludes(unread, p.ConfigPath)
 		}
@@ -98,10 +109,10 @@ func (a Analyzer) load(ctx context.Context, in analyzer.Input) (*Document, error
 	}
 	for _, inc := range p.Includes {
 		if inc.Err != nil {
-			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", a.Name(), inc.Type, inc.Location, p.ConfigPath, inc.Err)
+			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", name, inc.Type, inc.Location, p.ConfigPath, inc.Err)
 		}
 	}
-	return Resolve(p)
+	return Resolve(p, vars)
 }
 
 func unreadIncludes(n int, file string) string {

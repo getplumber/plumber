@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
@@ -17,8 +17,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(config.Default().Mise)
 	assert.Equal(t, "mise", a.Name())
 	assert.Empty(t, a.Provider())
-	assert.Contains(t, a.Paths(), "mise.toml")
-	assert.Equal(t, a.Paths(), a.Markers())
+	assert.Contains(t, a.Markers(), "mise.toml")
 	assert.Empty(t, a.Flags())
 }
 
@@ -26,7 +25,7 @@ func TestAnalyzerControls(t *testing.T) {
 	t.Parallel()
 	cfg := config.Default()
 	cfg.Mise.Enabled = true
-	assert.Equal(t, []policy.Control{{Name: "mise"}}, New(cfg.Mise).Controls())
+	assert.Equal(t, []check.Control{{Name: "mise"}}, New(cfg.Mise).Controls())
 }
 
 func TestAnalyzerMarkers(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
@@ -26,11 +26,7 @@ func (Analyzer) Provider() string {
 	return ""
 }
 
-func (a Analyzer) Markers() []string {
-	return a.Paths()
-}
-
-func (Analyzer) Paths() []string {
+func (Analyzer) Markers() []string {
 	return []string{
 		"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
 		"mise.lock", ".mise.lock", "mise.*.lock", ".mise.*.lock", ".tool-versions",
@@ -42,10 +38,10 @@ func (Analyzer) Flags() []analyzer.Flag {
 	return nil
 }
 
-func (a Analyzer) Controls() []policy.Control {
-	return []policy.Control{policy.NewControl("mise", a.settings)}
+func (a Analyzer) Controls() []check.Control {
+	return []check.Control{check.NewControl("mise", a.settings)}
 }
 
-func (Analyzer) Run(context.Context, analyzer.Input, []policy.Control) ([]finding.Finding, error) {
+func (Analyzer) Run(context.Context, analyzer.Input, []check.Control) ([]finding.Finding, error) {
 	return []finding.Finding{}, nil
 }

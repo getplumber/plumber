@@ -22,6 +22,7 @@ sequenceDiagram
     participant A as cli/analyze
     participant C as pkg/config
     participant PF as preflight
+    participant W as workspace
     participant P as provider/github or gitlab
     participant Z as analyzers
     participant K as policy
@@ -35,15 +36,19 @@ sequenceDiagram
     C-->>A: config or validation error
     A->>PF: Check(target, options, config)
     PF-->>A: ok or what is missing
-    A->>P: Files(the paths of the analyzers)
-    P-->>A: the files at the resolved commit
+    A->>W: Files(the paths of the needs)
+    W->>P: Remote()
+    P-->>W: the resolved commit and the token
+    W-->>A: the files at that commit
     A->>Z: Run(files, provider, controls)
     Z->>P: Resolve(imports)
     opt an enabled check needs settings
         Z->>P: Settings(project)
     end
-    Z->>K: Evaluate(document, controls)
-    K-->>Z: findings
+    loop each check
+        Z->>K: Eval(its policy, its input)
+        K-->>Z: findings
+    end
     Z-->>A: the findings of every analyzer, merged
     A->>S: Score(findings, profile)
     S-->>A: score and attack paths
@@ -148,8 +153,8 @@ the findings of all the analyzers are merged into one report and one score.
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
 provider, and a directory with none of them is an error that exits 2 and names each analyzer with its first file. It needs no token, sends no request and skips the
-preflight, so imports and settings aren't read: the settings controls don't run, and each analyzer logs what it
-didn't read. A target, `--ref`
+preflight, so imports and settings aren't read: a control that needs what only the provider gives doesn't run, and
+each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
 key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a

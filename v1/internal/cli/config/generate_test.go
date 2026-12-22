@@ -120,7 +120,7 @@ func TestEncode(t *testing.T) {
 				keys = append(keys, pair[0].Value)
 			}
 			assert.Equal(t, tt.want, keys)
-			cfg, _, err := env.New().Load(env.LoaderOptions{Config: writeFile(t, string(data))})
+			cfg, _, err := env.New().Load(writeFile(t, string(data)))
 			require.NoError(t, err)
 			changes, err := diff(plumberconfig.Default(), cfg)
 			require.NoError(t, err)

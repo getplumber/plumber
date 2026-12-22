@@ -2,57 +2,98 @@ package gitlab.container.forbidden_tags_test
 
 import data.gitlab.container.forbidden_tags as policy
 
-# The inputs of testdata/inputs.yaml, which opa test loads as data next to
-# the policy.
-# regal ignore:unresolved-reference
-inputs := policy.testdata
-
-summary(deny) := {[f.code, f.job, f.line, f.image, f.tag] | some f in deny}
-
-test_job_forbidden_tag if {
-	deny := policy.deny with input as inputs.job_forbidden_tag
-	summary(deny) == {
-		["ISSUE-102", "build", 3, "node:latest", "latest"],
-		["ISSUE-103", "build", 3, "node:latest", "latest"],
-	}
+image(ref, tag, digest, repository) := {
+	"ref": ref,
+	"job": "build",
+	"file": "ci.yml",
+	"line": 3,
+	"tag": tag,
+	"digest": digest,
+	"repository": repository,
+	"resolved": true,
 }
 
-test_default_image if {
-	deny := policy.deny with input as inputs.default_image
-	summary(deny) == {["ISSUE-103", "build", 2, "ruby:3", "3"]}
+node(tag) := image($"node:{tag}", tag, "", "docker.io/library/node")
+
+pinned := {
+	"tags": ["latest", "dev*"],
+	"must_be_pinned_by_digest": true,
+	"exempt_images": ["docker.io/library/debian", "ghcr.io/acme/*"],
 }
 
-test_default_not_taken if {
-	deny := policy.deny with input as inputs.default_not_taken
-	summary(deny) == set()
+unpinned := object.union(pinned, {"must_be_pinned_by_digest": false})
+
+cases := {
+	"a forbidden tag, and no digest": {
+		"config": pinned,
+		"images": [node("latest")],
+		"want": {["ISSUE-102", "latest"], ["ISSUE-103", "latest"]},
+	},
+	"a tag that matches a glob": {
+		"config": pinned,
+		"images": [node("dev-1")],
+		"want": {["ISSUE-102", "dev-1"], ["ISSUE-103", "dev-1"]},
+	},
+	"an allowed tag, and no digest": {
+		"config": pinned,
+		"images": [node("22")],
+		"want": {["ISSUE-103", "22"]},
+	},
+	"a digest": {
+		"config": pinned,
+		"images": [image("node@sha256:ab", "", "sha256:ab", "docker.io/library/node")],
+		"want": set(),
+	},
+	"no digest required": {
+		"config": unpinned,
+		"images": [node("latest")],
+		"want": {["ISSUE-102", "latest"]},
+	},
+	"an exempt repository on a forbidden tag": {
+		"config": pinned,
+		"images": [
+			image("debian:latest", "latest", "", "docker.io/library/debian"),
+			image("ghcr.io/acme/tool:dev", "dev", "", "ghcr.io/acme/tool"),
+		],
+		"want": set(),
+	},
+	"an exempt repository on an allowed tag": {
+		"config": pinned,
+		"images": [image("debian:12", "12", "", "docker.io/library/debian")],
+		"want": {["ISSUE-103", "12"]},
+	},
+	"an image whose variables aren't resolved": {
+		"config": pinned,
+		"images": [object.union(node("latest"), {"resolved": false})],
+		"want": set(),
+	},
+	"an untagged image isn't checked for its tag": {
+		"config": pinned,
+		"images": [image("node", "", "", "docker.io/library/node")],
+		"want": {["ISSUE-103", ""]},
+	},
+	"no image": {
+		"config": pinned,
+		"images": [],
+		"want": set(),
+	},
 }
 
-test_unresolved_with_image if {
-	deny := policy.deny with input as inputs.unresolved_with_image
-	summary(deny) == {["ISSUE-103", "build", 3, "node:22", "22"]}
+test_deny[name] if {
+	some name, tc in cases
+	found := policy.deny with input as {"config": tc.config, "images": tc.images}
+	{[f.code, f.tag] | some f in found} == tc.want
 }
 
-test_untagged if {
-	deny := policy.deny with input as inputs.untagged
-	summary(deny) == {["ISSUE-103", "build", 3, "node", ""]}
-}
-
-test_variable if {
-	deny := policy.deny with input as inputs.variable
-	summary(deny) == set()
-}
-
-test_no_image if {
-	deny := policy.deny with input as inputs.no_image
-	summary(deny) == set()
-}
-
-test_file_of_the_image if {
-	deny := policy.deny with input as inputs.files
-	{[f.job, f.file] | some f in deny} == {
-		["own", "b.yml"],
-		["default", "base.yml"],
-		["job-file", "a.yml"],
-		["gone", ".gitlab-ci.yml"],
-	}
+test_finding_fields if {
+	found := policy.deny with input as {"config": unpinned, "images": [node("latest")]}
+	found == {{
+		"code": "ISSUE-102",
+		"file": "ci.yml",
+		"line": 3,
+		"job": "build",
+		"image": "node:latest",
+		"tag": "latest",
+		"message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
+	}}
 }
