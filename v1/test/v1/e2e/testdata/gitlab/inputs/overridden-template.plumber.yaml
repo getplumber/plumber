@@ -1,0 +1,7 @@
+version: "3.0"
+gitlab:
+  pipeline:
+    required_templates:
+      enabled: true
+      required_groups:
+        - ["templates/build"]

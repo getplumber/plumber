@@ -27,15 +27,15 @@ type Project struct {
 type Include struct {
 	RefFacts
 
-	Type     string
-	Location string
-	File     string
-	Project  string
-	Ref      string
-	Own      bool
-	Origin   Origin
-	Data     []byte
-	Err      error
+	Type      string
+	Location  string
+	File      string
+	Project   string
+	Ref       string
+	InProject bool
+	Origin    Origin
+	Data      []byte
+	Err       error
 }
 
 func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {

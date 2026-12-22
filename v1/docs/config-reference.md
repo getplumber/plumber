@@ -651,7 +651,7 @@ On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it
 
 #### `gitlab.pipeline.hardcoded_jobs`
 
-Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include. On GitLab, a job in a file the project includes from itself, at the same commit, is defined in the CI configuration. A job that redefines or extends a job of an included template, component or file comes from that include. Hidden jobs (`.name`) are left out.
+Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include. On GitLab, a job in a file included with `include:local` is defined in the CI configuration, and a job in a file of the same project included with `project:` or `component:` is not. A job that redefines or extends a job of an included template, component or file comes from that include. Hidden jobs (`.name`) are left out.
 
 | Key | Type | Description |
 |---|---|---|
@@ -659,7 +659,7 @@ Flags pipeline jobs defined directly in the CI configuration instead of sourced 
 
 #### `gitlab.pipeline.overridden_variables`
 
-Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings. It reads the project's own CI files: the CI file and the files it includes from the same project at the same commit. A value that an included template or component sets isn't flagged.
+Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings. It reads the project's own CI files: the CI file and its `include:local` files. A value that any other include sets isn't flagged.
 
 | Key | Type | Description |
 |---|---|---|
@@ -678,7 +678,7 @@ Detects CI variables expanded in a shell re-interpretation context such as eval 
 
 #### `gitlab.pipeline.required_components`
 
-Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden. A component is named by its path without the host or the version, such as `components/sast/sast`. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
+Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden. A component is named by its path without the host or the version, such as `components/sast/sast`. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -688,7 +688,7 @@ Verifies that every CI/CD component required by the configuration is included in
 
 #### `gitlab.pipeline.required_templates`
 
-Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
+Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
 
 | Key | Type | Description |
 |---|---|---|

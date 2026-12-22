@@ -47,6 +47,36 @@ func TestGitLabIssue103(t *testing.T) {
 	}
 }
 
+func TestGitLabIssue201(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "protected-variables",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-501", "--controls", "variables", "--config", "protected-variables.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"protected-variables.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue202(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "masked-variables",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-501", "--controls", "variables", "--config", "masked-variables.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"masked-variables.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue203(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -118,6 +148,35 @@ func TestGitLabIssue402(t *testing.T) {
 	}
 }
 
+func TestGitLabIssue403(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-403", "--controls", "includes", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue404(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "forbidden-version",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-404", "--controls", "includes", "--config", "forbidden-version.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"forbidden-version.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue405(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -133,12 +192,42 @@ func TestGitLabIssue405(t *testing.T) {
 	}
 }
 
+func TestGitLabIssue406(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "overridden-template",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-406", "--controls", "pipeline", "--config", "overridden-template.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"overridden-template.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue408(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "required-component",
 			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-408", "--controls", "pipeline", "--config", "required-component.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"required-component.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue409(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "overridden-component",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-409", "--controls", "pipeline", "--config", "overridden-component.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"overridden-component.plumber.yaml"},
 		},
 	}
 	for _, tt := range tests {
@@ -195,6 +284,21 @@ func TestGitLabIssue413(t *testing.T) {
 		{
 			name: "default",
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-413", "--controls", "pipeline", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue414(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "untrusted-component",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-414", "--controls", "components", "--config", "untrusted-component.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"untrusted-component.plumber.yaml"},
 		},
 	}
 	for _, tt := range tests {
@@ -284,6 +388,21 @@ func TestGitLabIssue511(t *testing.T) {
 			name:   "authorized-runners",
 			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-401", "--controls", "pipeline", "--config", "authorized-runners.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"authorized-runners.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue512(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "unknown-runner",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-512", "--controls", "pipeline", "--config", "unknown-runner.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"unknown-runner.plumber.yaml"},
 		},
 	}
 	for _, tt := range tests {

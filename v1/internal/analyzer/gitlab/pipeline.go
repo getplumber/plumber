@@ -65,7 +65,7 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 			out[i].Err = err
 			continue
 		}
-		out[i].File, out[i].Own = file, inc.Blob != "" && file != inc.Blob
+		out[i].File, out[i].InProject = file, inc.Blob != "" && file != inc.Blob
 		if src.component {
 			out[i].Project, out[i].Ref = src.project, src.ref
 		}

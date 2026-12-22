@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-403 --controls includes -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-403",
+        "control": "includes",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 4,
+        "message": "The include `templates/build.yml` uses version `1.0.0` while the latest is `1.1.0`.",
+        "severity": "low"
+      }
+    ]
+  }

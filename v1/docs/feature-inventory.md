@@ -36,7 +36,8 @@ Planned:
 | Change | Step |
 |---|---|
 | A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 10, 11 |
-| `plumber doctor` checks the setup and the rights of the token, check by check | after 10, 11 |
+| The `mise` analyzer runs the checks of the old CLI, offline and on both providers (monorepo#1054) | right after 11 |
+| `plumber doctor` checks the setup and the rights of the token, check by check (monorepo#1053) | after v1 ships |
 | Three scores, Static, Depth and Settings, with no gate of their own | 10 to 12 |
 | The checks of zizmor and poutine | 15 |
 

@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-406 --controls pipeline --config overridden-template.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-406",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "build",
+        "line": 7,
+        "message": "Job `build` redefines `script` of the required template `templates/build`.",
+        "severity": "medium"
+      }
+    ]
+  }

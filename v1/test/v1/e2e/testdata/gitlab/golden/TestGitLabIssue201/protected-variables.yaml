@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls variables --config protected-variables.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-201",
+        "control": "variables",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "The CI/CD settings variable `E2E_FAKE_VARIABLE` is not protected and reaches pipelines on unprotected branches.",
+        "severity": "medium"
+      }
+    ]
+  }

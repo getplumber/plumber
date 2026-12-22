@@ -116,13 +116,29 @@ func TestResolve(t *testing.T) {
 			}}, includes: []model.Included{entry(model.NewIncluded("component", "gitlab.com/g/c/scan@1", ""), "ci.yml", 2)}},
 		},
 		{
+			name: "a file of the same project included as a project file: its job is overridden",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  project: g/p\n  ref: v1\n  file: /t.yml\nx:\n  stage: s\n")}},
+				Merged:     []byte("x:\n  stage: s\n  script: [x]\n"),
+				Includes: []model.Include{{
+					Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", File: "t.yml", InProject: true,
+					Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("x:\n  script: [x]\n"),
+				}},
+			},
+			want: want{jobs: []model.Job{{
+				Name: "x", File: "ci.yml", Line: 5, InheritDefaultImage: true, Origin: "project", Include: "/t.yml", Project: "g/p", Overrides: []string{"stage"}, InInclude: true,
+				Scripts: []model.Script{{Text: "x", File: "t.yml", Line: 2}}, Keywords: []string{"script", "stage"},
+			}}, includes: []model.Included{entry(model.NewIncluded("project", "/t.yml", "v1"), "ci.yml", 3)}},
+		},
+		{
 			name: "an include pinned in a project file, with its entry and its collision",
 			pipeline: &model.Pipeline{
 				ConfigPath: "ci.yml",
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include: ci/a.yml\n")}},
 				Merged:     []byte("{}\n"),
 				Includes: []model.Include{
-					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", Own: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
+					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", InProject: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
 						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
 					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, File: "https://h/g/lib/-/blob/s/t.yml",
 						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/lib", Ref: "v1"}, Data: []byte("{}\n")},

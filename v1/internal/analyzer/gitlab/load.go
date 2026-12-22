@@ -145,8 +145,8 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 			continue
 		}
 		src := model.Decode(inc.File, inc.Data)
-		src.Own, src.Origin = inc.Own, inc.Origin
-		if src.Own {
+		src.Own, src.Origin = inc.InProject && inc.Type == "local", inc.Origin
+		if inc.InProject {
 			maps.Copy(inputs, src.Inputs())
 			own = append(own, src.Included()...)
 		}
