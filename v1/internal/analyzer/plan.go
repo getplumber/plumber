@@ -28,16 +28,17 @@ type Plan struct {
 }
 
 type Options struct {
-	Log       zerolog.Logger
-	Analyzers []Analyzer
-	Workspace workspace.Workspace
-	Provider  provider.Provider
-	Only      []string
-	Skip      []string
+	Log         zerolog.Logger
+	Analyzers   []Analyzer
+	Workspace   workspace.Workspace
+	Provider    provider.Provider
+	Environment map[string]string
+	Only        []string
+	Skip        []string
 }
 
 func NewPlan(ctx context.Context, o Options) (*Plan, error) {
-	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider}, workspace: o.Workspace}
+	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment}, workspace: o.Workspace}
 	if err := p.build(ctx, o); err != nil {
 		return nil, errors.Join(err, p.Close())
 	}

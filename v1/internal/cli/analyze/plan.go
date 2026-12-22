@@ -2,6 +2,8 @@ package analyze
 
 import (
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -11,7 +13,7 @@ import (
 )
 
 func (c *analyzeCommand) newPlan(cmd *cobra.Command, args []string, analyzers []analyzer.Analyzer) (*analyzer.Plan, error) {
-	o := analyzer.Options{Log: *c.log, Analyzers: analyzers, Only: c.opts.Controls, Skip: c.opts.SkipControls}
+	o := analyzer.Options{Log: *c.log, Analyzers: analyzers, Environment: environment(os.Environ()), Only: c.opts.Controls, Skip: c.opts.SkipControls}
 	if c.opts.Offline {
 		ws, err := c.offlineWorkspace(cmd, args)
 		if err != nil {
@@ -26,6 +28,16 @@ func (c *analyzeCommand) newPlan(cmd *cobra.Command, args []string, analyzers []
 	}
 	o.Provider, o.Workspace = p, workspace.NewClone(*c.log, p)
 	return analyzer.NewPlan(cmd.Context(), o)
+}
+
+func environment(pairs []string) map[string]string {
+	out := make(map[string]string, len(pairs))
+	for _, pair := range pairs {
+		if name, value, ok := strings.Cut(pair, "="); ok && name != "" {
+			out[name] = value
+		}
+	}
+	return out
 }
 
 func (c *analyzeCommand) offlineWorkspace(cmd *cobra.Command, args []string) (workspace.Workspace, error) {

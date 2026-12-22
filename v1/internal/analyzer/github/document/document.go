@@ -7,8 +7,9 @@ import (
 )
 
 type Document struct {
-	Workflows []*model.Workflow `json:"workflows"`
-	Invalid   []string          `json:"-"`
+	Workflows   []*model.Workflow `json:"workflows"`
+	Invalid     []string          `json:"-"`
+	Environment map[string]string `json:"-"`
 }
 
 func (d *Document) Problems() []string {

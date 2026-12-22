@@ -16,12 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
@@ -392,4 +394,29 @@ func (u unreadableInclude) ReadFile(name string) ([]byte, error) {
 		return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrPermission}
 	}
 	return u.MapFS.ReadFile(name)
+}
+
+func TestAnalyzerRunEnvironment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		environment map[string]string
+	}{
+		{name: "a check reads the environment from its document", environment: map[string]string{"CI": "true"}},
+		{name: "no environment"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got map[string]string
+			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+				got = doc.Environment
+				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
+			})
+			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: x\n")}}, Environment: tt.environment}
+			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
+			require.NoError(t, err)
+			assert.Equal(t, tt.environment, got)
+		})
+	}
 }

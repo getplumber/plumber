@@ -14,9 +14,10 @@ import (
 )
 
 type Input struct {
-	Log      zerolog.Logger
-	Files    fs.FS
-	Provider provider.Provider
+	Log         zerolog.Logger
+	Files       fs.FS
+	Provider    provider.Provider
+	Environment map[string]string
 }
 
 func (in Input) Offline() bool {
