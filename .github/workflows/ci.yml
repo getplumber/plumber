@@ -130,7 +130,7 @@ jobs:
       # so only the packages whose inputs changed are re-analyzed. The
       # action itself is pinned to a commit in actions.lock.
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9.3.0
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.15.0
 
