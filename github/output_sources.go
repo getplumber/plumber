@@ -167,15 +167,17 @@ func (w sourceWalk) ofRef(ref string, scope valueScope) []ir.RefSource {
 }
 
 // ofStepOutput is the sources of what the run step id of job writes to
-// $GITHUB_OUTPUT under name. ok is false when no such write is found.
+// $GITHUB_OUTPUT under name, and of the lines that can set any output. ok
+// is false when nothing is written under name.
 func (w sourceWalk) ofStepOutput(id, name, job string) (sources []ir.RefSource, ok bool) {
 	step := w.readStep(id, job)
 	if step == nil {
 		return nil, false
 	}
 	for _, o := range step.script.outputs {
-		if strings.EqualFold(o.name, name) {
-			ok = true
+		named := strings.EqualFold(o.name, name)
+		if named || o.name == "" {
+			ok = ok || named
 			sources = append(sources, w.ofPieces(o.value, step.scope)...)
 		}
 	}

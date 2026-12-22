@@ -1,0 +1,20 @@
+# The job checks out its own code first, then the fork's commit (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - run: echo done
+  test:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.sha }}

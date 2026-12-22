@@ -204,6 +204,10 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 	cases := []struct {
 		fixture      string
 		expectedHits []string
+		// line and ref are the finding's: its checkout step's line and the
+		// fork-controlled ref. Checked when set.
+		line int
+		ref  string
 	}{
 		// pull_request_target exploits are owned by ISSUE-804
 		// (pull-request-target-with-head-checkout). ISSUE-802 must
@@ -272,6 +276,14 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 		{
 			fixture:      "violation_job_output.yml",
 			expectedHits: []string{"violation_job_output/test"},
+			line:         26,
+			ref:          "github.event.workflow_run.head_sha",
+		},
+		{
+			fixture:      "violation_job_output_second_checkout.yml",
+			expectedHits: []string{"violation_job_output_second_checkout/test"},
+			line:         18,
+			ref:          "github.event.workflow_run.head_sha",
 		},
 		{
 			fixture:      "violation_job_output_env.yml",
@@ -350,6 +362,9 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 					continue
 				}
 				hits = append(hits, f.Job)
+				if tc.line != 0 && (f.Line != tc.line || f.Subject != tc.ref) {
+					t.Errorf("%s: finding on line %d for %q, want line %d for %q", tc.fixture, f.Line, f.Subject, tc.line, tc.ref)
+				}
 			}
 			sort.Strings(hits)
 			expected := append([]string(nil), tc.expectedHits...)

@@ -29,7 +29,8 @@ type shellAssignment struct {
 	conditional bool
 }
 
-// shellOutput is one `name=value` a script writes to $GITHUB_OUTPUT.
+// shellOutput is one `name=value` a script writes to $GITHUB_OUTPUT. name
+// is empty for a line only the run knows, which can set any output.
 type shellOutput struct {
 	name  string
 	value []shellPiece
@@ -184,11 +185,25 @@ func (r *scriptReader) call(c *syntax.CallExpr, input []shellPiece, ctx shellCon
 			args = args[1:]
 		}
 		r.written = append(r.written, printed(args)...)
-	case "cat", "tee":
+	case "cat":
+		if len(input) == 0 || slices.ContainsFunc(args, isFileArgument) {
+			r.written = append(r.written, unknownLine...)
+		}
+		r.written = append(r.written, input...)
+	case "tee":
 		r.written = append(r.written, input...)
 	default:
-		r.written = append(r.written, shellPiece{}, shellPiece{literal: "\n"})
+		r.written = append(r.written, unknownLine...)
 	}
+}
+
+// unknownLine is what a command whose output only the run knows prints.
+var unknownLine = []shellPiece{{}, {literal: "\n"}}
+
+// isFileArgument reports whether an argument of cat is a file: neither an
+// option nor `-`, its standard input.
+func isFileArgument(arg []shellPiece) bool {
+	return !strings.HasPrefix(literalText(arg), "-")
 }
 
 func (r *scriptReader) assign(list []*syntax.Assign, ctx shellContext) {
@@ -387,6 +402,10 @@ func outputsOf(written []shellPiece) []shellOutput {
 	for i := 0; i < len(lines); i++ {
 		line := lines[i]
 		if len(line) == 0 {
+			continue
+		}
+		if line[0].literal == "" {
+			out = append(out, shellOutput{value: []shellPiece{{}}})
 			continue
 		}
 		at := strings.IndexByte(line[0].literal, '=')
