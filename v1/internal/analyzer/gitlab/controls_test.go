@@ -42,6 +42,7 @@ func TestControls(t *testing.T) {
 			want: []string{
 				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
 				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
+				"components.authorized_sources: gitlab.components.authorized_sources, reads pipeline, project",
 				"functions.authorized_sources: gitlab.functions.authorized_sources, reads pipeline, project",
 				"includes.outdated: gitlab.includes.outdated, reads pipeline, versions",
 				"includes.forbidden_versions: gitlab.includes.forbidden_versions, reads pipeline, project",

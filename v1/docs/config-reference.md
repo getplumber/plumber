@@ -610,7 +610,7 @@ Detects security jobs weakened by allow_failure, a rules override, or when: manu
 
 Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
 
-On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is ISSUE-512 when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
+On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is ISSUE-512 when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run without `CI_SERVER_FQDN` doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
 
 | Key | Type | Description |
 |---|---|---|
@@ -686,7 +686,7 @@ Verifies that included CI/CD components and templates use the latest available v
 
 #### `gitlab.includes.forbidden_versions`
 
-Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. Offline, it's `CI_DEFAULT_BRANCH`, which GitLab CI sets. Without it, only the patterns count, and the run says so.
+Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. An offline run without `CI_DEFAULT_BRANCH` doesn't know it, so only the patterns count, and it says so.
 
 | Key | Type | Description |
 |---|---|---|
@@ -704,7 +704,7 @@ Where the CI/CD components come from.
 
 #### `gitlab.components.authorized_sources`
 
-Verifies that every CI/CD component the pipeline includes comes from a trusted source: an allowlisted pattern, the project's own root namespace, or the same GitLab instance.
+Verifies that every CI/CD component the pipeline includes comes from a trusted source: an allowlisted pattern, the project's own root namespace, the same GitLab instance, or GitLab's official namespaces. In a source or a pattern, `$CI_SERVER_FQDN`, `$CI_SERVER_HOST`, `$CI_SERVER_URL`, `$CI_PROJECT_PATH`, `$CI_PROJECT_NAMESPACE` and `$CI_PROJECT_ROOT_NAMESPACE` read as the project's values. A source that still holds a variable, or has a `.` or `..` segment, is never trusted. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so only the patterns and the official namespaces count, and it says so.
 
 | Key | Type | Description |
 |---|---|---|
@@ -730,7 +730,7 @@ Verifies that every CI/CD function referenced by a job's `run:` steps comes from
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `trusted_functions` | list of strings | Lists function sources that are always allowed; each entry is matched as literal text against the func: reference and supports wildcards. |
-| `trust_same_group_functions` | bool | Trusts function references under the project's top-level group, on the GitLab instance's host or its container registry. An offline run doesn't know the project, so it trusts no group. |
+| `trust_same_group_functions` | bool | Trusts function references under the project's top-level group, on the GitLab instance's host or its container registry. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so it trusts no group. |
 
 ## `mise`
 

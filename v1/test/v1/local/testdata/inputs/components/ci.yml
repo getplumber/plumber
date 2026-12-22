@@ -1,0 +1,10 @@
+include:
+  - component: $CI_SERVER_FQDN/acme/ci/build@1.0.0
+  - component: git.acme.io/platform/ci/deploy@2.0.0
+  - component: gitlab.com/components/sast/sast@3.0.0
+  - component: gitlab.com/getplumber/ci/lint@1.0.0
+  - component: gitlab.com/someone/ci/scan@1.0.0
+  - component: git.acme.io/acme/../evil/run@1.0.0
+
+build:
+  script: make

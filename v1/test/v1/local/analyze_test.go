@@ -82,6 +82,12 @@ func TestAnalyze(t *testing.T) {
 			env:    []string{"CI_DEFAULT_BRANCH=develop"},
 			inputs: []string{"versions"},
 		},
+		{
+			name:   "analyze-offline-untrusted-components",
+			args:   []string{"analyze", "--offline", "--ci-file", "components/ci.yml", "--controls", "gitlab.components"},
+			env:    []string{"CI_SERVER_FQDN=git.acme.io", "CI_PROJECT_PATH=acme/app"},
+			inputs: []string{"components"},
+		},
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",

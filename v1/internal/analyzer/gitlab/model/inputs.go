@@ -18,7 +18,7 @@ func (s Source) Inputs() map[string]map[string]string {
 		if n.Kind != yaml.MappingNode || component == nil || component.Kind != yaml.ScalarNode {
 			continue
 		}
-		path := NewIncluded("component", component.Value, "").Path
+		path := NewIncluded(ComponentKind, component.Value, "").Path
 		out[path] = scalars(yamldoc.Value(n, "inputs"), func(v *yaml.Node) *yaml.Node { return v })
 	}
 	return out
