@@ -274,6 +274,10 @@ func TestIssue414_DangerousTriggers(t *testing.T) {
 			expectedHits: []string{"violation_job_output/test"},
 		},
 		{
+			fixture:      "violation_job_output_env.yml",
+			expectedHits: []string{"violation_job_output_env/test"},
+		},
+		{
 			fixture:      "violation_job_output_or_chain.yml",
 			expectedHits: []string{"violation_job_output_or_chain/test"},
 		},
@@ -6116,6 +6120,7 @@ func TestIssue415_PullRequestTargetWithHeadCheckout(t *testing.T) {
 		{"violation_head_sha.yml", []string{"violation_head_sha/preview"}},
 		{"violation_head_ref.yml", []string{"violation_head_ref/preview"}},
 		{"violation_job_output.yml", []string{"violation_job_output/preview"}},
+		{"violation_job_output_env.yml", []string{"violation_job_output_env/preview"}},
 		{"clean_job_output_base_sha.yml", nil},
 		{"downgraded_job_output_source_guard.yml", []string{"downgraded_job_output_source_guard/preview"}},
 		{"clean_no_ref.yml", nil},

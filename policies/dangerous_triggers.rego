@@ -211,9 +211,10 @@ _checks_out_untrusted_code(job) if {
 }
 
 # _untrusted_refs: the fork-controlled refs an actions/checkout step can
-# check out: its `ref:` as written, "${{ }}" removed, else what the step or
-# job output it reads holds (refSources, #747). An output set under a guard
-# is empty when the guard does not hold, so its source is left out.
+# check out: its `ref:` as written, "${{ }}" removed, else what the step
+# output, job output or env variable it reads holds (refSources, #747). An
+# output set under a guard is empty when the guard does not hold, so its
+# source is left out.
 _untrusted_refs(action) := {_unwrapped(ref)} if {
 	actions.matches(action.uses, "actions/checkout")
 	ref := action.with.ref

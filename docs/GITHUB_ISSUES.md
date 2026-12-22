@@ -2229,7 +2229,8 @@ restricts execution to same-repository pull requests.
 A ref passed through step or job outputs (`needs.context.outputs.sha`)
 counts too, when the workflow shows that the output holds the fork's
 commit: set from a `run:` step's `$GITHUB_OUTPUT` or directly in the
-job's `outputs:`.
+job's `outputs:`. So does a ref read from an `env:` block
+(`env.REF`) that holds the fork's commit or such an output.
 
 ```yaml
 # ❌ before — workflow_run checks out the PR head from a chained workflow

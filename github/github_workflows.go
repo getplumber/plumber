@@ -1545,7 +1545,7 @@ func extractGitHubUses(v any) []ir.Action {
 		if !ok || uses == "" {
 			continue
 		}
-		action := ir.Action{Uses: uses}
+		action := ir.Action{Uses: uses, Env: normalizeGitHubEnv(stepMap["env"])}
 		if name, ok := stepMap["name"].(string); ok {
 			action.Name = name
 		}

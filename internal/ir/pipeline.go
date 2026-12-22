@@ -887,10 +887,13 @@ type Action struct {
 	// boolean false, where the runner passes the text `no`. A key of With
 	// missing here has no known text. Only the nested resolution reads it.
 	WithText map[string]string `json:"-"`
+	// Env is the step's own `env:` block, which its with: values can read.
+	// Only the collector reads it.
+	Env map[string]string `json:"-"`
 	// RefSources are, on an actions/checkout step whose `ref:` reads a step
-	// or job output, where that output's value comes from, sorted: the
-	// collector follows it through the workflow file (#747). Empty on every
-	// other step.
+	// or job output or an env variable, where its value comes from, sorted:
+	// the collector follows it through the workflow file (#747). Empty on
+	// every other step.
 	RefSources []RefSource `json:"refSources,omitempty"`
 	// Name is the step's `name:` from the workflow YAML, when the author
 	// provided one. It is the only stable discriminator between two steps in

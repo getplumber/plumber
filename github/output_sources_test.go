@@ -37,6 +37,16 @@ func TestRefSources(t *testing.T) {
 		{"variable set from itself", "${{ " + head + " }}", "SHA=${SHA:0:7}\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
 		{"variable given a default", "${{ " + head + " }}", "SHA=${SHA:-main}\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
 		{"variable set in a branch", "${{ " + head + " }}", "if x; then\n  SHA=main\nfi\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable always replaced", "${{ " + head + " }}", "SHA=main\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", nil},
+		{"variable set in a case", "${{ " + head + " }}", "case \"$X\" in a) SHA=main ;; esac\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set in a for loop", "${{ " + head + " }}", "for v in $X; do SHA=main; done\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set by a for loop", "${{ " + head + " }}", "for SHA in main; do x; done\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set in a while loop", "${{ " + head + " }}", "while x; do SHA=main; done\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set in a subshell", "${{ " + head + " }}", "( SHA=main )\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set in a function", "${{ " + head + " }}", "f() { SHA=main; }\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set after &&", "${{ " + head + " }}", "x && SHA=main\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set after ||", "${{ " + head + " }}", "x || SHA=main\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"variable set in a pipeline", "${{ " + head + " }}", "x | SHA=main\necho \"sha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
 		{"both branches on one line", "${{ " + head + " }}", "if x; then s=$JOB_SHA; else s=$SHA; fi\necho \"sha=$s\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch", head}},
 		{"printf of two outputs, the first", "${{ " + head + " }}", "printf 'sha=%s\\nhead=%s\\n' \"$JOB_SHA\" \"$SHA\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch"}},
 		{"printf of two outputs, the second", "${{ " + head + " }}", "printf 'head=%s\\nsha=%s\\n' \"$JOB_SHA\" \"$SHA\" >> $GITHUB_OUTPUT", []string{head}},
@@ -137,6 +147,50 @@ jobs:
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if got := checkoutSources(t, c.workflow); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("RefSources = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+// TestRefSourcesFromEnv covers a ref read from the env context, which a
+// step sees from its own env block outwards.
+func TestRefSourcesFromEnv(t *testing.T) {
+	const head = "github.event.workflow_run.head_sha"
+	cases := []struct {
+		name string
+		// workflow, job and step are the REF of each env block, "" for none.
+		workflow, job, step string
+		want                []string
+	}{
+		{"job env holds an output", "", "${{ needs.ctx.outputs.sha }}", "", []string{head}},
+		{"step env holds an output", "", "", "${{ needs.ctx.outputs.sha }}", []string{head}},
+		{"workflow env holds the head", "${{ " + head + " }}", "", "", []string{head}},
+		{"step env hides the job's", "", "${{ needs.ctx.outputs.sha }}", "${{ github.sha }}", []string{"github.sha"}},
+		{"step env reads the job's", "", "${{ needs.ctx.outputs.sha }}", "${{ env.REF }}", []string{head}},
+		{"literal", "", "main", "", nil},
+		{"set nowhere in the file", "", "", "", []string{"env.REF"}},
+	}
+	env := func(indent, value string) string {
+		if value == "" {
+			return ""
+		}
+		return indent + "env: {REF: \"" + value + "\"}\n"
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			workflow := "on: workflow_run\n" + env("", c.workflow) + `jobs:
+  ctx:
+    outputs:
+      sha: ${{ ` + head + ` }}
+  test:
+    needs: ctx
+` + env("    ", c.job) + `    steps:
+      - uses: actions/checkout@v4
+` + env("        ", c.step) + `        with:
+          ref: ${{ env.REF }}
+`
+			if got := checkoutSources(t, workflow); !reflect.DeepEqual(got, c.want) {
 				t.Errorf("RefSources = %v, want %v", got, c.want)
 			}
 		})

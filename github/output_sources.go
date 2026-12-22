@@ -74,18 +74,21 @@ type sourceWalk struct {
 func unresolvedSource() []ir.RefSource { return []ir.RefSource{{Ref: ir.UnresolvedSource}} }
 
 // annotate sets RefSources on each checkout step of uses, the steps of
-// job, whose ref reads a step or job output.
+// job, whose ref reads a step or job output or an env variable.
 func (s outputSources) annotate(job string, uses []ir.Action) {
 	for i := range uses {
 		if ir.ActionName(uses[i].Uses) != "actions/checkout" {
 			continue
 		}
 		ref, ok := uses[i].With["ref"].(string)
-		if !ok || !readsOutput(ref) {
+		if !ok || !readsOutputOrEnv(ref) {
 			continue
 		}
 		w := sourceWalk{outputSources: s, done: map[string][]ir.RefSource{}}
-		uses[i].RefSources = w.ofText(ref, s.jobScope(job))
+		scope := s.jobScope(job)
+		scope.id += " checkout"
+		scope.envs = append([]map[string]string{uses[i].Env}, scope.envs...)
+		uses[i].RefSources = w.ofText(ref, scope)
 	}
 }
 
@@ -93,11 +96,11 @@ func (s outputSources) jobScope(job string) valueScope {
 	return valueScope{job: job, id: job, envs: []map[string]string{normalizeGitHubEnv(s.jobs[job]["env"]), s.workflowEnv}}
 }
 
-func readsOutput(text string) bool {
+func readsOutputOrEnv(text string) bool {
 	for _, e := range expressionText.FindAllString(text, -1) {
 		refs, _ := expr.ValueRefs(e)
 		for _, r := range refs {
-			if needsOutputRef.MatchString(r) || stepOutputRef.MatchString(r) {
+			if needsOutputRef.MatchString(r) || stepOutputRef.MatchString(r) || envRef.MatchString(r) {
 				return true
 			}
 		}
