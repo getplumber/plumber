@@ -18,6 +18,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
@@ -301,7 +302,9 @@ func TestAnalyzerRun(t *testing.T) {
 	}
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
-	containerOn := controls(configgitlab.Default(), nil)
+	noSettings := configgitlab.Default()
+	noSettings.Protection.Enabled = false
+	containerOn := controls(noSettings, nil)
 	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
@@ -311,13 +314,15 @@ func TestAnalyzerRun(t *testing.T) {
 		logs     string
 	}
 	tests := []struct {
-		name     string
-		routes   map[string]route
-		files    fs.FS
-		provider provider.Provider
-		env      map[string]string
-		controls []check.Control
-		want     want
+		name        string
+		routes      map[string]route
+		files       fs.FS
+		provider    provider.Provider
+		env         map[string]string
+		controls    []check.Control
+		patterns    []string
+		tagPatterns []string
+		want        want
 	}{
 		{
 			name:     "the pipeline and the variables, each read once",
@@ -396,6 +401,48 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 		},
 		{
+			name: "protection: an unprotected default branch, a loose release branch, tags open to Developers",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Erelease%2F": {body: `[{"name": "release/1"}]`},
+				"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain":       {body: `[{"name": "main"}]`},
+				protectedBranchesPath: {body: `[{"name": "release/*", "allow_force_push": true, "push_access_levels": [{"access_level": 40}], "merge_access_levels": [{"access_level": 40}]}]`},
+				protectedTagsPath:     {body: `[{"name": "*", "create_access_levels": [{"access_level": 30}]}]`},
+				"/api/v4/projects/1/repository/tags?order_by=updated&page=1&per_page=100&sort=desc": {body: `[{"name": "v1"}]`},
+			},
+			patterns:    []string{"release/*"},
+			tagPatterns: []string{"v*"},
+			controls: []check.Control{{Name: "protection", Checks: []check.Check{
+				protection.Branches(configgitlab.ProtectedBranches{Enabled: true, NamePatterns: []string{"release/*"}, DefaultMustBeProtected: true, MinPushAccessLevel: 40}),
+				protection.Tags(configgitlab.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
+			}}},
+			want: want{
+				findings: []string{"ISSUE-501  :0 ", "ISSUE-505  :0 ", "ISSUE-510  :0 "},
+				requests: append(slices.Clone(session),
+					"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Erelease%2F", "/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain",
+					protectedBranchesPath, protectedTagsPath,
+					"/api/v4/projects/1/repository/tags?order_by=updated&page=1&per_page=100&sort=desc"),
+			},
+		},
+		{
+			name: "protection: refused protected branches, so the branch check doesn't run",
+			routes: map[string]route{
+				projectPath:           {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:            {body: `{"id": "abc"}`},
+				protectedBranchesPath: refused,
+				"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain": {body: `[{"name": "main"}]`},
+			},
+			controls: []check.Control{{Name: "protection", Checks: []check.Check{
+				protection.Branches(configgitlab.ProtectedBranches{Enabled: true, DefaultMustBeProtected: true}),
+			}}},
+			want: want{
+				requests: append(slices.Clone(session), protectedBranchesPath, "/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain"),
+				logs:     "gitlab: protected branches isn't read (GET ",
+				degraded: []report.Degradation{{Subject: "gitlab.protection.branches", Reason: "missing right", NotRun: true}},
+			},
+		},
+		{
 			name:     "the project can't be read: the run fails",
 			controls: containerOn,
 			want:     want{error: "project g/p not found, or the token can't read it", requests: []string{projectPath}},
@@ -433,7 +480,10 @@ func TestAnalyzerRun(t *testing.T) {
 				in.Provider = tt.provider
 			}
 			in.Degraded = &analyzer.Degraded{}
-			findings, err := New(configgitlab.Default(), nil).Run(t.Context(), in, tt.controls)
+			settings := configgitlab.Default()
+			settings.Protection.Branches.NamePatterns = tt.patterns
+			settings.Protection.Tags.NamePatterns = tt.tagPatterns
+			findings, err := New(settings, nil).Run(t.Context(), in, tt.controls)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.ElementsMatch(t, tt.want.requests, got.get())
 			if tt.want.error != "" {

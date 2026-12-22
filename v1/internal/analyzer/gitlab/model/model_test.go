@@ -63,7 +63,7 @@ func job(name string, line int, img *Image) Job {
 func withoutKeywords(jobs []Job) []Job {
 	out := slices.Clone(jobs)
 	for i := range out {
-		out[i].Keywords = nil
+		out[i].Keywords, out[i].Only, out[i].Conditions = nil, nil, nil
 	}
 	return out
 }

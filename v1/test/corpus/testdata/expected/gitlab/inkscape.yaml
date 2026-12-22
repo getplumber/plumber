@@ -257,5 +257,3 @@ differences:
     reason: 'The old CLI points at the line of the job, v1 at the line of its image.'
   - key: 'ISSUE-103 "translations:weekly" .gitlab-ci.yml:495'
     reason: 'The old CLI points at the line of the job, v1 at the line of its image.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'

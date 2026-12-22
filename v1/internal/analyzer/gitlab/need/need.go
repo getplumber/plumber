@@ -10,4 +10,8 @@ var (
 	Scripts           = check.Need{Name: "scripts", Offline: true}
 	Versions          = check.Need{Name: "versions"}
 	SettingsVariables = check.Need{Name: "variable list"}
+	ProtectedBranches = check.Need{Name: "protected branches"}
+	Branches          = check.Need{Name: "branches"}
+	ProtectedTags     = check.Need{Name: "protected tags"}
+	Tags              = check.Need{Name: "tag list"}
 )

@@ -125,7 +125,5 @@ differences:
     reason: 'The old CLI checks hidden jobs, which GitLab never runs and v1 skips.'
   - key: 'ISSUE-413 ".use-docker-in-docker"'
     reason: 'The old CLI checks hidden jobs, which GitLab never runs and v1 skips.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'
   - key: 'exit'
     reason: 'v1 raises no finding on this project yet, so it passes where the old CLI fails.'

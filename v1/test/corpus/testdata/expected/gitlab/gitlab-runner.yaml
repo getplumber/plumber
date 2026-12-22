@@ -225,5 +225,3 @@ differences:
     reason: 'The old CLI checks hidden jobs, which GitLab never runs and v1 skips.'
   - key: 'ISSUE-412 ".verify-resources"'
     reason: 'The old CLI checks hidden jobs, which GitLab never runs and v1 skips.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'
