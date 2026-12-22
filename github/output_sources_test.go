@@ -50,6 +50,8 @@ func TestRefSources(t *testing.T) {
 		{"both branches on one line", "${{ " + head + " }}", "if x; then s=$JOB_SHA; else s=$SHA; fi\necho \"sha=$s\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch", head}},
 		{"printf of two outputs, the first", "${{ " + head + " }}", "printf 'sha=%s\\nhead=%s\\n' \"$JOB_SHA\" \"$SHA\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch"}},
 		{"printf of two outputs, the second", "${{ " + head + " }}", "printf 'head=%s\\nsha=%s\\n' \"$JOB_SHA\" \"$SHA\" >> $GITHUB_OUTPUT", []string{head}},
+		{"printf repeating its format", "${{ " + head + " }}", "printf 'sha=%s\\n' \"$JOB_SHA\" \"$SHA\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch", head}},
+		{"printf after --", "${{ " + head + " }}", "printf -- 'sha=%s\\n' \"$SHA\" >> $GITHUB_OUTPUT", []string{head}},
 		{"echo -e of two outputs", "${{ " + head + " }}", "echo -e \"head=$JOB_SHA\\nsha=$SHA\" >> $GITHUB_OUTPUT", []string{head}},
 		{"log line", "${{ " + head + " }}", "echo \"head sha=$SHA\"\necho \"sha=$SHA\"\necho \"sha=$JOB_SHA\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch"}},
 		{"comment", "${{ " + head + " }}", "# echo \"sha=$SHA\" >> $GITHUB_OUTPUT\necho \"sha=$JOB_SHA\" >> $GITHUB_OUTPUT", []string{"github.event.workflow_run.head_branch"}},
