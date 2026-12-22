@@ -1,6 +1,17 @@
 package document
 
-import "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+import (
+	"strings"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+)
+
+const (
+	HostVariable          = "CI_SERVER_FQDN"
+	ProjectVariable       = "CI_PROJECT_PATH"
+	DefaultBranchVariable = "CI_DEFAULT_BRANCH"
+	registryVariable      = "CI_REGISTRY"
+)
 
 type Document struct {
 	CI          *model.Config       `json:"ci"`
@@ -15,4 +26,20 @@ func (d *Document) Problems() []string {
 		out = append(out, p.String())
 	}
 	return out
+}
+
+func OfflineProject(env map[string]string) *model.Project {
+	p := model.Project{
+		Path:          env[ProjectVariable],
+		Host:          strings.ToLower(env[HostVariable]),
+		RegistryHost:  strings.ToLower(env[registryVariable]),
+		DefaultBranch: env[DefaultBranchVariable],
+	}
+	if p == (model.Project{}) {
+		return nil
+	}
+	if p.RegistryHost == "" && p.Host != "" {
+		p.RegistryHost = "registry." + p.Host
+	}
+	return &p
 }

@@ -36,3 +36,34 @@ func TestDocumentProblems(t *testing.T) {
 		})
 	}
 }
+
+func TestOfflineProject(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		project *model.Project
+	}
+	tests := []struct {
+		name string
+		env  map[string]string
+		want want
+	}{
+		{
+			name: "the CI variables",
+			env:  map[string]string{"CI_SERVER_FQDN": "Git.Acme.io", "CI_PROJECT_PATH": "acme/app", "CI_DEFAULT_BRANCH": "main"},
+			want: want{project: &model.Project{Path: "acme/app", Host: "git.acme.io", RegistryHost: "registry.git.acme.io", DefaultBranch: "main"}},
+		},
+		{
+			name: "the registry GitLab names",
+			env:  map[string]string{"CI_SERVER_FQDN": "git.acme.io", "CI_REGISTRY": "Images.Acme.io:5050"},
+			want: want{project: &model.Project{Host: "git.acme.io", RegistryHost: "images.acme.io:5050"}},
+		},
+		{name: "the default branch alone", env: map[string]string{"CI_DEFAULT_BRANCH": "trunk"}, want: want{project: &model.Project{DefaultBranch: "trunk"}}},
+		{name: "no CI variable", env: map[string]string{"HOME": "/root"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{project: OfflineProject(tt.env)})
+		})
+	}
+}

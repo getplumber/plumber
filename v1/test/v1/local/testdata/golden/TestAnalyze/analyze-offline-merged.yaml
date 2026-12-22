@@ -56,5 +56,6 @@ stdout: |
 stderr: |
   INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs
   INF github: offline, imported actions and reusable workflows aren't read
+  WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
   WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
   WRN found 4 findings

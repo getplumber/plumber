@@ -39,6 +39,7 @@ func TestAuthorizedRunners(t *testing.T) {
 	type want struct {
 		needs  []check.Need
 		notice string
+		unless []string
 	}
 	tests := []struct {
 		name string
@@ -56,7 +57,8 @@ func TestAuthorizedRunners(t *testing.T) {
 			cfg:  configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				needs:  []check.Need{need.Pipeline, check.Optional(need.Project)},
-				notice: "the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners",
+				notice: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners",
+				unless: []string{"CI_SERVER_FQDN"},
 			},
 		},
 	}
@@ -66,7 +68,7 @@ func TestAuthorizedRunners(t *testing.T) {
 			ck := AuthorizedRunners(tt.cfg, nil)
 			assert.Equal(t, "authorized_runners", ck.Name)
 			assert.Equal(t, "gitlab.pipeline.authorized_runners", ck.Policy)
-			assert.Equal(t, tt.want, want{needs: ck.Needs, notice: ck.OfflineNotice})
+			assert.Equal(t, tt.want, want{needs: ck.Needs, notice: ck.OfflineNotice, unless: ck.OfflineUnless})
 			doc := &document.Document{CI: &model.Config{}}
 			got, err := ck.Input(doc)
 			require.NoError(t, err)

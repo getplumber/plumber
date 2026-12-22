@@ -18,7 +18,7 @@ func TestForbiddenVersions(t *testing.T) {
 	type want struct {
 		needs  []check.Need
 		notice string
-		unless string
+		unless []string
 	}
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	tests := []struct {
@@ -32,7 +32,7 @@ func TestForbiddenVersions(t *testing.T) {
 			want: want{
 				needs:  needs,
 				notice: "the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version",
-				unless: "CI_DEFAULT_BRANCH",
+				unless: []string{"CI_DEFAULT_BRANCH"},
 			},
 		},
 		{name: "the default branch allowed never warns", want: want{needs: needs}},
@@ -66,16 +66,11 @@ func TestForbiddenVersionsOf(t *testing.T) {
 	}{
 		{
 			name: "the project's default branch",
-			doc:  &document.Document{CI: ci, Project: &model.Project{DefaultBranch: "develop"}, Environment: map[string]string{"CI_DEFAULT_BRANCH": "trunk"}},
+			doc:  &document.Document{CI: ci, Project: &model.Project{DefaultBranch: "develop"}},
 			want: want{input: forbiddenVersionsInput{Includes: includes, DefaultBranch: "develop", Config: settings}},
 		},
 		{
-			name: "offline, CI_DEFAULT_BRANCH",
-			doc:  &document.Document{CI: ci, Environment: map[string]string{"CI_DEFAULT_BRANCH": "trunk"}},
-			want: want{input: forbiddenVersionsInput{Includes: includes, DefaultBranch: "trunk", Config: settings}},
-		},
-		{
-			name: "offline, no default branch",
+			name: "no project",
 			doc:  &document.Document{CI: ci},
 			want: want{input: forbiddenVersionsInput{Includes: includes, Config: settings}},
 		},

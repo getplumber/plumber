@@ -7,8 +7,6 @@ import (
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
-const defaultBranchVariable = "CI_DEFAULT_BRANCH"
-
 type forbiddenVersionsInput struct {
 	Includes      []versionedInclude        `json:"includes"`
 	DefaultBranch string                    `json:"default_branch"`
@@ -25,13 +23,13 @@ func ForbiddenVersions(cfg configgitlab.ForbiddenVersions) check.Check {
 		return forbiddenVersionsOf(doc, cfg), nil
 	}).Reads(need.Pipeline, check.Optional(need.Project))
 	if cfg.DefaultBranchIsForbiddenVersion {
-		ck = ck.WarnsOffline("the default branch isn't known without "+defaultBranchVariable+", so default_branch_is_forbidden_version adds no version", defaultBranchVariable)
+		ck = ck.WarnsOffline("the default branch isn't known without "+document.DefaultBranchVariable+", so default_branch_is_forbidden_version adds no version", document.DefaultBranchVariable)
 	}
 	return ck
 }
 
 func forbiddenVersionsOf(doc *document.Document, cfg configgitlab.ForbiddenVersions) forbiddenVersionsInput {
-	branch := doc.Environment[defaultBranchVariable]
+	branch := ""
 	if doc.Project != nil {
 		branch = doc.Project.DefaultBranch
 	}

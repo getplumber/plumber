@@ -117,7 +117,7 @@ func AuthorizedRunners(cfg configgitlab.AuthorizedRunners, declared []config.Cap
 		return authorizedRunnersOf(doc, cfg, declared), nil
 	}).Reads(needs...)
 	if cfg.ForbidGithubOrGitlabHostedRunners {
-		ck = ck.WarnsOffline("the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", "")
+		ck = ck.WarnsOffline("the GitLab host isn't known without "+document.HostVariable+", so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", document.HostVariable)
 	}
 	return ck
 }

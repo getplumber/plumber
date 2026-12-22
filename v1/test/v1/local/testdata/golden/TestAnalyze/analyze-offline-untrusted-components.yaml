@@ -1,0 +1,30 @@
+command: plumber analyze --offline --ci-file components/ci.yml --controls gitlab.components
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-414",
+        "analyzer": "gitlab",
+        "control": "components",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 6,
+        "job": "",
+        "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
+      },
+      {
+        "code": "ISSUE-414",
+        "analyzer": "gitlab",
+        "control": "components",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 7,
+        "job": "",
+        "message": "The component `git.acme.io/acme/../evil/run` comes from an untrusted source."
+      }
+    ]
+  }
+stderr: |
+  WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
+  WRN found 2 findings

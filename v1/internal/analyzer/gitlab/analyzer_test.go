@@ -213,7 +213,10 @@ func TestAnalyzerDocument(t *testing.T) {
 			files: fstest.MapFS{"ci/main.yml": {Data: []byte("include:\n  - project: g/lib\n    file: [a.yml, b.yml]\n" +
 				"  - remote: https://x/r.yml\n  - component: gitlab.com/c/x@1\n  - local: gone.yml\n  - local: $DIR/x.yml\n" +
 				"  - https://x/s.yml\n  - local: none/*.yml\nbuild:\n  image: b@sha256:0\n")}},
-			want: want{logs: []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"}},
+			want: want{
+				findings: []string{"ISSUE-414  ci/main.yml:5 "},
+				logs:     []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"},
+			},
 		},
 		{
 			name:  "offline: CI file unreadable",
@@ -330,7 +333,7 @@ func TestAnalyzerRun(t *testing.T) {
 				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
 				rootPath:    {body: functionsCI},
 			},
-			controls: []check.Control{containerOn[1]},
+			controls: []check.Control{containerOn[2]},
 			want: want{
 				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
 				requests: slices.Concat(session, pipelineReads),
@@ -351,7 +354,7 @@ func TestAnalyzerRun(t *testing.T) {
 		{
 			name:     "offline: the working directory, and no request",
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b:latest\n")}},
-			env:      map[string]string{"CI_DEFAULT_BRANCH": "main"},
+			env:      map[string]string{"CI_DEFAULT_BRANCH": "main", "CI_SERVER_FQDN": "gitlab.com", "CI_PROJECT_PATH": "g/p"},
 			controls: containerOn,
 			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
 		},
@@ -405,7 +408,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		goneRaw   = "/api/v4/projects/g%2Fp/repository/files/ci%2Fgone%2Esh/raw?ref=abc"
 		hosted    = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
 		none      = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
-		unknown   = "warn: gitlab: offline, the GitLab host isn't known, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
+		unknown   = "warn: gitlab: offline, the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
 	)
 	routes := map[string]route{
 		projectPath: {body: `{"id": 1, "default_branch": "main"}`},
@@ -434,6 +437,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		name     string
 		routes   map[string]route
 		files    fs.FS
+		env      map[string]string
 		settings configgitlab.AuthorizedRunners
 		want     want
 	}{
@@ -457,6 +461,13 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			files:    files,
 			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want:     want{logs: []string{unknown, "debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+		},
+		{
+			name:     "an offline run in GitLab CI knows the host",
+			files:    files,
+			env:      map[string]string{"CI_SERVER_FQDN": "gitlab.com"},
+			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			want:     want{findings: []string{hosted}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "a CI/CD variable names the image that gives the capability",
@@ -498,7 +509,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			var logs bytes.Buffer
 			in := testInput(t, srv, &bytes.Buffer{})
 			if tt.files != nil {
-				in = analyzer.Input{Files: tt.files}
+				in = analyzer.Input{Files: tt.files, Environment: tt.env}
 			}
 			in.Log = zerolog.New(&logs)
 			section := &configgitlab.Gitlab{}

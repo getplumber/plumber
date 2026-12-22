@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
@@ -102,9 +103,10 @@ func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.
 	if err != nil {
 		return nil, err
 	}
+	doc.Project = document.OfflineProject(in.Environment)
 	for _, c := range controls {
 		for _, ck := range c.Checks {
-			if ck.OfflineNotice != "" && (ck.OfflineUnless == "" || in.Environment[ck.OfflineUnless] == "") {
+			if ck.OfflineNotice != "" && (len(ck.OfflineUnless) == 0 || slices.ContainsFunc(ck.OfflineUnless, func(v string) bool { return in.Environment[v] == "" })) {
 				in.Log.Warn().Msgf("%s: offline, %s", a.Name(), ck.OfflineNotice)
 			}
 		}

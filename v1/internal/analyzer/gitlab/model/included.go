@@ -10,6 +10,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
+const ComponentKind = "component"
+
 type Included struct {
 	RefFacts
 
@@ -45,7 +47,7 @@ func Kind(includeType string) string {
 
 func NewIncluded(kind, location, ref string) Included {
 	path := location
-	if kind == "component" {
+	if kind == ComponentKind {
 		path, ref = componentPath(location)
 	}
 	names := []string{path}
@@ -81,6 +83,14 @@ func (s Source) Included() []Included {
 	return out
 }
 
+func (inc Included) Source() string {
+	if inc.Kind == ComponentKind {
+		source, _, _ := strings.CutLast(inc.Location, "@")
+		return source
+	}
+	return inc.Location
+}
+
 func (inc Included) Entry(own []Included) (file string, line int) {
 	path := strings.TrimPrefix(inc.Path, "/")
 	i := slices.IndexFunc(own, func(o Included) bool {
@@ -106,7 +116,7 @@ func included(n *yaml.Node) []Included {
 		inc.Line = n.Line
 		return []Included{inc}
 	}
-	for _, kind := range []string{"local", "remote", "template", "component"} {
+	for _, kind := range []string{"local", "remote", "template", ComponentKind} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
 			inc := NewIncluded(kind, v.Value, "")
 			inc.Line = v.Line

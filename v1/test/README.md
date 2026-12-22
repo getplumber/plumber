@@ -58,7 +58,7 @@ Some of these could get a row later:
 |---|---|
 | Benched in `configuration/registry.go`: the control never runs | GitHub 208, 210-215, 303, 305, 306, 308, 418-422, 704, 706, 708, 709, 711, 712, 901-905 |
 | Needs a remote action (its metadata, source or upstream refs), often `actions/checkout` | GitHub 307, 310, 402, 701, 702, 703, 705, 707, 713, 716, 802, 804 |
-| Needs a remote include, component or template | GitLab 403, 404, 406, 409, 414. `analyze-offline-forbidden-versions` in `local` raises 404 |
+| Needs a remote include, component or template | GitLab 403, 404, 406, 409, 414. `analyze-offline-forbidden-versions` and `analyze-offline-untrusted-components` in `local` raise 404 and 414 |
 | Needs a CI/CD variable on the fixture project | GitLab 201, 202 |
 | Needs GitLab Premium approval rules | GitLab 502, 504 |
 | No fixture job asks for its runner through a variable. `analyze-offline-authorized-runners` in `local` raises it | GitLab 512 |
