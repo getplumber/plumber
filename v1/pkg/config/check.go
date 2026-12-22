@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 const (
@@ -36,6 +37,9 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 		return err
 	}
 	if err := checkChoices(settings); err != nil {
+		return err
+	}
+	if err := checkMemberQuota(settings); err != nil {
 		return err
 	}
 	return checkCapabilities(settings)
@@ -133,6 +137,34 @@ func checkChoices(settings map[string]any) error {
 		value, ok := lookup(settings, c.key).(string)
 		if ok && !slices.Contains(c.values, value) {
 			return fmt.Errorf("%s: unknown value %q (want one of %s)", c.key, value, strings.Join(c.values, ", "))
+		}
+	}
+	return nil
+}
+
+const memberQuotaKey = "gitlab.project.member_quota"
+
+func checkMemberQuota(settings map[string]any) error {
+	var q gitlab.MemberQuota
+	if err := decodeSetting(lookup(settings, memberQuotaKey), &q); err != nil {
+		return fmt.Errorf("%s: %w", memberQuotaKey, err)
+	}
+	for _, b := range []struct {
+		role      string
+		low, high *int
+	}{
+		{role: "owner", low: q.OwnerMin, high: q.OwnerMax},
+		{role: "maintainer", low: q.MaintainerMin, high: q.MaintainerMax},
+		{role: "developer", low: q.DeveloperMin, high: q.DeveloperMax},
+		{role: "total", low: q.TotalMin, high: q.TotalMax},
+	} {
+		switch {
+		case b.low != nil && *b.low < 0:
+			return fmt.Errorf("%s.%s_min: must be at least 0 (got %d)", memberQuotaKey, b.role, *b.low)
+		case b.high != nil && *b.high < 0:
+			return fmt.Errorf("%s.%s_max: must be at least 0 (got %d)", memberQuotaKey, b.role, *b.high)
+		case b.low != nil && b.high != nil && *b.low > *b.high:
+			return fmt.Errorf("%s: %s_min (%d) exceeds %s_max (%d)", memberQuotaKey, b.role, *b.low, b.role, *b.high)
 		}
 	}
 	return nil

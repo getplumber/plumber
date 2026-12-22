@@ -150,3 +150,36 @@ func TestCheckChoices(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckMemberQuota(t *testing.T) {
+	t.Parallel()
+	const quota = "gitlab:\n  project:\n    member_quota: "
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "nothing set", yaml: "gitlab: {}\n"},
+		{name: "one bound", yaml: quota + "{owner_max: 3}\n"},
+		{name: "equal bounds, and zero", yaml: quota + "{owner_min: 2, owner_max: 2, developer_max: 0}\n"},
+		{name: "a null bound asserts nothing", yaml: quota + "{owner_min: 2, owner_max: null}\n"},
+		{name: "a negative minimum", yaml: quota + "{total_min: -1}\n", want: "gitlab.project.member_quota.total_min: must be at least 0 (got -1)"},
+		{name: "a negative maximum", yaml: quota + "{developer_max: -2}\n", want: "gitlab.project.member_quota.developer_max: must be at least 0 (got -2)"},
+		{name: "a minimum above the maximum", yaml: quota + "{maintainer_min: 5, maintainer_max: 2}\n", want: "gitlab.project.member_quota: maintainer_min (5) exceeds maintainer_max (2)"},
+		{name: "a bound that isn't a whole number", yaml: quota + "{owner_max: 1.5}\n", want: "gitlab.project.member_quota: the value has the wrong shape"},
+		{name: "not a block", yaml: quota + "[1]\n", want: "gitlab.project.member_quota: the value has the wrong shape"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			settings := parseYAML(t, tt.yaml)
+			require.NoError(t, checkKeys(settings))
+			err := checkMemberQuota(settings)
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+}

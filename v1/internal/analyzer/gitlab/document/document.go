@@ -27,6 +27,8 @@ type Document struct {
 	ApprovalRules    []model.ApprovalRule    `json:"-"`
 	ApprovalSettings *model.ApprovalSettings `json:"-"`
 	MergeSettings    *model.MergeSettings    `json:"-"`
+	Members          model.MemberCounts      `json:"-"`
+	PolicyProject    model.PolicyProject     `json:"-"`
 }
 
 func (d *Document) Problems() []string {

@@ -17,4 +17,6 @@ var (
 	ApprovalRules     = check.Need{Name: "approval rules"}
 	ApprovalSettings  = check.Need{Name: "approval settings"}
 	MergeSettings     = check.Need{Name: "merge settings"}
+	Members           = check.Need{Name: "members"}
+	PolicyProject     = check.Need{Name: "security policy project"}
 )

@@ -63,7 +63,7 @@ func TestReaderLatestVersions(t *testing.T) {
 		{
 			name: "each project asked once",
 			routes: map[string]route{
-				"/api/graphql":                          {body: catalog},
+				graphqlPath:                             {body: catalog},
 				tags + "?per_page=100&search=%5Elib%40": {body: `[{"name": "lib@1.2.0"}, {"name": "lib@1.10.0"}, {"name": "lib@"}, {"name": "other"}]`},
 			},
 			includes: []model.Include{
@@ -75,22 +75,31 @@ func TestReaderLatestVersions(t *testing.T) {
 			},
 			want: want{
 				latest:   []string{"1.9.0", "1.10.0", "1.10.0", "1.10.0", ""},
-				requests: []string{"/api/graphql", tags + "?per_page=100&search=%5Elib%40"},
+				requests: []string{graphqlPath, tags + "?per_page=100&search=%5Elib%40"},
 			},
 		},
 		{
 			name:     "a project not in the catalog",
-			routes:   map[string]route{"/api/graphql": {body: `{"data": {"ciCatalogResource": null}}`}},
+			routes:   map[string]route{graphqlPath: {body: `{"data": {"ciCatalogResource": null}}`}},
 			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
-			want:     want{latest: []string{""}, requests: []string{"/api/graphql"}},
+			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
 		},
 		{
 			name:     "a failed catalog query",
-			routes:   map[string]route{"/api/graphql": {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
+			routes:   map[string]route{graphqlPath: {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
 			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
 			want: want{
-				latest: []string{""}, requests: []string{"/api/graphql"},
+				latest: []string{""}, requests: []string{graphqlPath},
 				logs: "gitlab: the versions of c/ci aren't read, so its includes aren't checked for a newer one", degraded: []report.Degradation{{Subject: "the versions of c/ci", Reason: "call failed (400)"}},
+			},
+		},
+		{
+			name:     "a catalog query refused in a 200 answer",
+			routes:   map[string]route{graphqlPath: {body: `{"errors": [{"message": "too complex"}]}`}},
+			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			want: want{
+				latest: []string{""}, requests: []string{graphqlPath},
+				logs: "gitlab: the versions of c/ci aren't read", degraded: []report.Degradation{{Subject: "the versions of c/ci", Reason: "GraphQL query refused: too complex"}},
 			},
 		},
 		{

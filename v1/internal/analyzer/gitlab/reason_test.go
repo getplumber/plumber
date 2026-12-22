@@ -40,3 +40,23 @@ func TestReason(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingRightErrorError(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		message string
+	}
+	tests := []struct {
+		name string
+		err  error
+		want want
+	}{
+		{name: "its text", err: errMissingRight, want: want{message: "the token needs the Maintainer role"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{message: tt.err.Error()})
+		})
+	}
+}
