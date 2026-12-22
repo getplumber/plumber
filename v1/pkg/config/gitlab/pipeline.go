@@ -96,18 +96,12 @@ type UnsafeVariableExpansion struct {
 
 type RequiredComponents struct {
 	control.Toggle
-
-	Required string `json:"required,omitzero"`
-
-	RequiredGroups [][]string `json:"required_groups,omitzero"`
+	control.Required
 }
 
 type RequiredTemplates struct {
 	control.Toggle
-
-	Required string `json:"required,omitzero"`
-
-	RequiredGroups [][]string `json:"required_groups,omitzero"`
+	control.Required
 }
 
 func defaultPipeline() Pipeline {
@@ -175,10 +169,10 @@ func defaultPipeline() Pipeline {
 			AllowedPatterns: []string{},
 		},
 		RequiredComponents: RequiredComponents{
-			RequiredGroups: [][]string{},
+			Required: control.Required{RequiredGroups: [][]string{}},
 		},
 		RequiredTemplates: RequiredTemplates{
-			RequiredGroups: [][]string{},
+			Required: control.Required{RequiredGroups: [][]string{}},
 		},
 	}
 }

@@ -1,0 +1,54 @@
+package model
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestConfigOrigin(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		origin    Origin
+		overrides []string
+	}
+	sast := Origin{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml"}
+	tests := []struct {
+		name     string
+		main     string
+		included string
+		want     want
+	}{
+		{name: "a job of the project's own files", main: "build: {}\n", want: want{origin: Origin{Kind: Hardcoded}}},
+		{name: "a job of an include", included: "build: {}\n", want: want{origin: sast}},
+		{
+			name:     "the project's own files redefine keys of an included job, at any depth",
+			included: "build:\n  script: [a]\n  variables:\n    A: a\n",
+			main:     "build:\n  variables:\n    B: b\n  rules:\n    - when: never\n  extends: .x\n.x: {}\n",
+			want:     want{origin: sast, overrides: []string{"rules", "when"}},
+		},
+		{name: "a job extending an included job", included: ".sast: {}\n", main: "build:\n  extends: [.own, .sast]\n.own: {}\n", want: want{origin: sast}},
+		{
+			name:     "a job extending an included job through a job of the project",
+			included: ".sast: {}\n",
+			main:     "build:\n  extends: .own\n.own:\n  extends: .sast\n",
+			want:     want{origin: sast},
+		},
+		{name: "a job extending a job of the project", main: "build:\n  extends: .own\n.own: {}\n", want: want{origin: Origin{Kind: Hardcoded}}},
+		{name: "a job extending a job no file has", main: "build:\n  extends: .gone\n", want: want{}},
+		{name: "a job whose extends can't be resolved", main: "build:\n  extends: !reference [.gone, x]\n", want: want{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			inc := Decode("https://h/o/t/-/blob/s/sast.yml", []byte(tt.included))
+			inc.Origin = sast
+			c, err := Build(Decode(".gitlab-ci.yml", []byte(tt.main)), []Source{inc})
+			require.NoError(t, err)
+			require.Len(t, c.Jobs, 1)
+			got := c.Jobs[0]
+			assert.Equal(t, tt.want, want{origin: Origin{Kind: got.Origin, Location: got.Include}, overrides: got.Overrides})
+		})
+	}
+}

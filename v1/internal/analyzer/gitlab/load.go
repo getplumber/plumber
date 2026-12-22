@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 
@@ -21,9 +23,13 @@ func Load(fsys fs.FS, path string) (doc *document.Document, unread int, err erro
 	r := &localReader{fsys: fsys, files: map[string]*localFile{}}
 	main := r.parse(model.Decode(path, data))
 	r.readAll(main)
-	c, err := model.Build(main.src, r.follow(main, map[string]bool{path: true}))
+	includes := r.follow(main, map[string]bool{path: true})
+	c, err := model.Build(main.src, includes)
 	if err != nil {
 		return nil, 0, err
+	}
+	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
+		c.Includes = append(c.Includes, src.Included()...)
 	}
 	c.Expand(nil)
 	return &document.Document{CI: c}, r.unread, nil
@@ -125,18 +131,34 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("read %s: %w", p.ConfigPath, err)
 	}
+	root := model.Decode(p.ConfigPath, main)
+	inputs := root.Inputs()
 	var includes []model.Source
+	components := map[int]string{}
+	included := []model.Included{}
 	for _, inc := range p.Includes {
-		if inc.Err == nil {
-			src := model.Decode(inc.File, inc.Data)
-			src.Own = inc.Own
-			includes = append(includes, src)
+		included = append(included, model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref))
+		if inc.Err != nil {
+			continue
 		}
+		src := model.Decode(inc.File, inc.Data)
+		src.Own, src.Origin = inc.Own, inc.Origin
+		if src.Own {
+			maps.Copy(inputs, src.Inputs())
+		}
+		if inc.Type == "component" {
+			components[len(includes)] = included[len(included)-1].Path
+		}
+		includes = append(includes, src)
 	}
-	c, err := model.Resolve(model.Decode(p.ConfigPath, main), includes, p.Merged)
+	for i, path := range components {
+		includes[i].Interpolate(inputs[path])
+	}
+	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {
 		return nil, err
 	}
+	c.Includes = included
 	c.Expand(vars)
 	return &document.Document{CI: c}, nil
 }

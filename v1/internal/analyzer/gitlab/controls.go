@@ -19,6 +19,10 @@ func controls(s *configgitlab.Gitlab) []check.Control {
 			pipeline.OverriddenVariables(p.OverriddenVariables),
 			pipeline.UnverifiedScripts(p.UnverifiedScripts),
 			pipeline.DockerInDocker(p.DockerInDocker),
+			pipeline.HardcodedJobs(p.HardcodedJobs),
+			pipeline.WeakenedSecurityJobs(p.WeakenedSecurityJobs),
+			pipeline.RequiredTemplates(p.RequiredTemplates),
+			pipeline.RequiredComponents(p.RequiredComponents),
 		),
 	}
 }

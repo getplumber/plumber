@@ -48,6 +48,7 @@ func TestControls(t *testing.T) {
 				"pipeline.overridden_variables: gitlab.pipeline.overridden_variables, reads pipeline",
 				"pipeline.unverified_scripts: gitlab.pipeline.unverified_scripts, reads pipeline",
 				"pipeline.docker_in_docker: gitlab.pipeline.docker_in_docker, reads pipeline, variables",
+				"pipeline.weakened_security_jobs: gitlab.pipeline.weakened_security_jobs, reads pipeline",
 			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},

@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-405 --controls pipeline --config required-template.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-405",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 0,
+        "message": "The pipeline includes none of the required templates: it misses `templates/go/go`.",
+        "severity": "high"
+      }
+    ]
+  }

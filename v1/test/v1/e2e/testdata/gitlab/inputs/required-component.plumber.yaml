@@ -1,0 +1,7 @@
+version: "3.0"
+gitlab:
+  pipeline:
+    required_components:
+      enabled: true
+      required_groups:
+        - ["components/sast/sast"]

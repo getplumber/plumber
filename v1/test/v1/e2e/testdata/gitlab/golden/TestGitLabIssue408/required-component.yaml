@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls pipeline --config required-component.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-408",
+        "control": "pipeline",
+        "file": ".gitlab-ci.yml",
+        "job": "",
+        "line": 0,
+        "message": "The pipeline includes none of the required components: it misses `components/sast/sast`.",
+        "severity": "high"
+      }
+    ]
+  }

@@ -19,12 +19,15 @@ type Config struct {
 	ProjectFiles []string            `json:"project_files"`
 	Default      *Image              `json:"default,omitempty"`
 	Variables    map[string]Variable `json:"variables,omitempty"`
+	Includes     []Included          `json:"includes"`
 	Jobs         []Job               `json:"jobs"`
 	Problems     []Problem           `json:"-"`
 
-	root  *yaml.Node
-	keys  map[string]int
-	files map[*yaml.Node]string
+	root    *yaml.Node
+	keys    map[string]int
+	files   map[*yaml.Node]string
+	defs    map[string][]string
+	origins map[string]Origin
 }
 
 type Job struct {
@@ -39,19 +42,28 @@ type Job struct {
 	Variables           map[string]Variable `json:"variables,omitempty"`
 	Scripts             []Script            `json:"scripts,omitempty"`
 	Services            []Image             `json:"services,omitempty"`
+	Origin              string              `json:"origin"`
+	Include             string              `json:"include,omitempty"`
+	Overrides           []string            `json:"overrides,omitempty"`
+	InInclude           bool                `json:"in_include,omitempty"`
+	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
+	When                *Keyword            `json:"when,omitempty"`
+	Rules               []Keyword           `json:"rules,omitempty"`
 }
 
 type Source struct {
-	File string
-	Own  bool
+	File   string
+	Own    bool
+	Origin Origin
 
 	root *yaml.Node
+	spec *yaml.Node
 	err  error
 }
 
 func Decode(file string, data []byte) Source {
-	root, _, err := root(data)
-	return Source{File: file, root: root, err: err}
+	root, spec, err := root(data)
+	return Source{File: file, root: root, spec: spec, err: err}
 }
 
 type Problem struct {
@@ -79,7 +91,7 @@ type ref struct {
 }
 
 var globalKeywords = []string{
-	"after_script", "before_script", "cache", "default", "image", "include",
+	afterScript, beforeScript, "cache", "default", "image", "include",
 	"services", "spec", "stages", "variables", "workflow",
 }
 
@@ -104,10 +116,18 @@ func merge(main Source, includes []Source) (*Config, error) {
 	if main.err != nil {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
-	c := &Config{Path: main.File, ProjectFiles: []string{main.File}, Jobs: []Job{}, keys: map[string]int{}, files: map[*yaml.Node]string{}}
-	for _, src := range slices.Concat(includes, []Source{main}) {
+	c := &Config{
+		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
+		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
+	}
+	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
+	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
+	for _, src := range slices.Concat(external, own, []Source{main}) {
 		if src.Own && !slices.Contains(c.ProjectFiles, src.File) {
 			c.ProjectFiles = append(c.ProjectFiles, src.File)
+		}
+		if !src.Own && src.File != main.File {
+			c.origins[src.File] = src.Origin
 		}
 		switch {
 		case src.err != nil:
@@ -128,6 +148,9 @@ func (c *Config) add(doc *yaml.Node, file string) {
 	}
 	yamldoc.Pairs(doc, func(k, v *yaml.Node) {
 		c.files[k], c.files[v] = file, file
+		if !slices.Contains(c.defs[k.Value], file) {
+			c.defs[k.Value] = append(c.defs[k.Value], file)
+		}
 		i, ok := c.keys[k.Value]
 		if !ok {
 			c.keys[k.Value] = len(c.root.Content)
@@ -167,7 +190,7 @@ func (c *Config) deepMerge(base, over *yaml.Node, file string) *yaml.Node {
 	return out
 }
 
-func root(data []byte) (node *yaml.Node, ok bool, err error) {
+func root(data []byte) (node, spec *yaml.Node, err error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var docs []*yaml.Node
 	for len(docs) < 2 {
@@ -177,17 +200,17 @@ func root(data []byte) (node *yaml.Node, ok bool, err error) {
 			break
 		}
 		if err != nil {
-			return nil, false, err
+			return nil, nil, err
 		}
 		docs = append(docs, yamldoc.Resolve(doc.Content[0]))
 	}
 	switch {
 	case len(docs) == 0:
-		return nil, false, nil
+		return nil, nil, nil
 	case len(docs) == 2 && yamldoc.Value(docs[0], "spec") != nil:
-		return docs[1], true, nil
+		return docs[1], yamldoc.Value(docs[0], "spec"), nil
 	default:
-		return docs[0], true, nil
+		return docs[0], nil, nil
 	}
 }
 
@@ -252,14 +275,27 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.InheritDefaultImage = inheritsDefault(inherit, "image")
 	j.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
+	o, overrides := c.origin(key)
+	j.Origin, j.Include, j.Overrides = o.Kind, o.Location, overrides
+	_, j.InInclude = c.external(key.Value)
+	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
+	j.When = c.setting(c.first(chain, "when"))
+	j.Rules = c.rules(c.first(chain, "rules"))
 	return j
 }
 
-func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
+func (c *Config) first(chain []ref, key string) ref {
 	for _, r := range chain {
 		if v := c.value(r, key); v.node != nil {
 			return v
 		}
+	}
+	return ref{}
+}
+
+func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
+	if v := c.first(chain, key); v.node != nil {
+		return v
 	}
 	if !inheritsDefault(inherit, key) {
 		return ref{}

@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 const (
@@ -26,7 +29,10 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 	if err := checkVersion(settings); err != nil {
 		return err
 	}
-	return checkMiseEnabled(settings)
+	if err := checkMiseEnabled(settings); err != nil {
+		return err
+	}
+	return checkRequired(settings)
 }
 
 func isV0Version(value any) bool {
@@ -75,6 +81,37 @@ func checkMiseEnabled(settings map[string]any) error {
 		}
 		if _, ok := check["enabled"]; !ok {
 			return fmt.Errorf("mise.%s: enabled is missing (want true or false)", key)
+		}
+	}
+	return nil
+}
+
+var requiredChecks = []string{
+	"github.workflow.required_actions",
+	"gitlab.pipeline.required_components",
+	"gitlab.pipeline.required_templates",
+}
+
+func checkRequired(settings map[string]any) error {
+	for _, name := range requiredChecks {
+		check := settings
+		for key := range strings.SplitSeq(name, ".") {
+			if next, ok := check[key].(map[string]any); ok {
+				check = next
+			} else {
+				check = nil
+			}
+		}
+		required, ok := check["required"].(string)
+		if !ok {
+			continue
+		}
+		var groups [][]string
+		if list, ok := check["required_groups"].([]any); ok {
+			groups = make([][]string, len(list))
+		}
+		if _, err := control.RequiredGroups(required, groups); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
 	return nil
