@@ -529,7 +529,8 @@ Verifies that the project directly links the expected GitLab security policy pro
 
 ### `gitlab.variables`
 
-The CI/CD variables set in the project settings.
+The CI/CD variables set in the project settings, read with the Maintainer role. With a lower role, or offline, its
+checks don't run. The checks judge the project's own variables, not those of its groups, and never read a value.
 
 | Key | Type | Description |
 |---|---|---|
@@ -545,7 +546,8 @@ Verifies that CI/CD settings variables are marked protected so they are not expo
 
 #### `gitlab.variables.masked`
 
-Verifies that CI/CD settings variables are masked so their values do not print in job logs.
+Verifies that CI/CD settings variables are masked so their values do not print in job logs. File variables are left
+out.
 
 | Key | Type | Description |
 |---|---|---|

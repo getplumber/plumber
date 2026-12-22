@@ -83,7 +83,8 @@ The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
 on GitLab.
 
 Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
-input is wrong or the analysis fails.
+input is wrong or the analysis fails, 3 when a check didn't run or a read
+failed, whatever the findings.
 
 Examples:
   plumber analyze owner/repo --provider github
@@ -180,7 +181,8 @@ func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
 		return err
 	}
 	c.printStats(r.Findings)
-	c.setExitCodeIfIssuesFound(r.Findings)
+	c.printDegraded(r.Degraded)
+	c.exitCode = exitCode(r)
 	return nil
 }
 
@@ -197,15 +199,53 @@ func (c *analyzeCommand) printStats(findings []finding.Finding) {
 	}
 }
 
-func (c *analyzeCommand) setExitCodeIfIssuesFound(findings []finding.Finding) {
-	if len(findings) > 0 {
-		c.exitCode = output.IssuesFound
+func exitCode(r report.Report) int {
+	switch {
+	case len(r.Degraded) > 0:
+		return output.Degraded
+	case len(r.Findings) > 0:
+		return output.IssuesFound
+	}
+	return output.Success
+}
+
+func (c *analyzeCommand) printDegraded(degraded []report.Degradation) {
+	if len(degraded) > 0 {
+		c.log.Warn().Msg(degradedMessage(degraded))
 	}
 }
 
-func findingsMessage(n int) string {
-	if n == 1 {
-		return "found 1 finding"
+func degradedMessage(degraded []report.Degradation) string {
+	notRun := 0
+	width := 0
+	for _, d := range degraded {
+		if d.NotRun {
+			notRun++
+		}
+		width = max(width, len(d.Subject))
 	}
-	return fmt.Sprintf("found %d findings", n)
+	var parts []string
+	if notRun > 0 {
+		parts = append(parts, plural(notRun, "check", "checks")+" not run")
+	}
+	if failed := len(degraded) - notRun; failed > 0 {
+		parts = append(parts, plural(failed, "read", "reads")+" failed")
+	}
+	var b strings.Builder
+	b.WriteString("degraded: " + strings.Join(parts, ", "))
+	for _, d := range degraded {
+		fmt.Fprintf(&b, "\n  %-*s  %s", width, d.Subject, d.Reason)
+	}
+	return b.String()
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+func findingsMessage(n int) string {
+	return "found " + plural(n, "finding", "findings")
 }

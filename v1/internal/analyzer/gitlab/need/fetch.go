@@ -16,7 +16,7 @@ import (
 
 type Read func(ctx context.Context) error
 
-func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, reads map[string]Read) []check.Control {
+func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, reads map[string]Read, notRun func(name string, err error)) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(name string, err error) {
@@ -48,6 +48,7 @@ func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, re
 				return false
 			}
 			skipped[ck.Needs[i].Name] = append(skipped[ck.Needs[i].Name], c.Name+"."+ck.Name)
+			notRun(c.Name+"."+ck.Name, failed[ck.Needs[i].Name])
 			return true
 		})
 		if len(c.Checks) > 0 {

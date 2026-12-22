@@ -498,22 +498,25 @@ func TestAnalyzeCommandPrintStats(t *testing.T) {
 	}
 }
 
-func TestAnalyzeCommandSetExitCodeIfIssuesFound(t *testing.T) {
+func TestExitCode(t *testing.T) {
 	t.Parallel()
+	degraded := []report.Degradation{{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true}}
+	type want struct {
+		code int
+	}
 	tests := []struct {
-		name     string
-		findings []finding.Finding
-		want     int
+		name   string
+		report report.Report
+		want   want
 	}{
-		{name: "no finding", want: output.Success},
-		{name: "findings", findings: twoFindings, want: output.IssuesFound},
+		{name: "no finding", want: want{code: output.Success}},
+		{name: "findings", report: report.Report{Findings: twoFindings}, want: want{code: output.IssuesFound}},
+		{name: "degraded outranks findings", report: report.Report{Findings: twoFindings, Degraded: degraded}, want: want{code: output.Degraded}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := &analyzeCommand{}
-			c.setExitCodeIfIssuesFound(tt.findings)
-			assert.Equal(t, tt.want, c.exitCode)
+			assert.Equal(t, tt.want, want{code: exitCode(tt.report)})
 		})
 	}
 }
@@ -522,4 +525,88 @@ func TestFindingsMessage(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, "found 1 finding", findingsMessage(1))
 	assert.Equal(t, "found 2 findings", findingsMessage(2))
+}
+
+func TestAnalyzeCommandPrintDegraded(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		logs string
+	}
+	tests := []struct {
+		name     string
+		degraded []report.Degradation
+		want     want
+	}{
+		{name: "nothing degraded, no log"},
+		{
+			name:     "the list as a warning",
+			degraded: []report.Degradation{{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true}},
+			want:     want{logs: `{"level":"warn","message":"degraded: 1 check not run\n  gitlab.variables.masked  missing right"}` + "\n"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _, _, logs := newTestCommand(t, nil, "")
+			c.printDegraded(tt.degraded)
+			assert.Equal(t, tt.want, want{logs: logs.String()})
+		})
+	}
+}
+
+func TestDegradedMessage(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		message string
+	}
+	tests := []struct {
+		name     string
+		degraded []report.Degradation
+		want     want
+	}{
+		{
+			name: "checks and reads, aligned",
+			degraded: []report.Degradation{
+				{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true},
+				{Subject: "gitlab.variables.protected", Reason: "missing right", NotRun: true},
+				{Subject: "the script b.sh", Reason: "permission denied"},
+			},
+			want: want{message: "degraded: 2 checks not run, 1 read failed\n" +
+				"  gitlab.variables.masked     missing right\n" +
+				"  gitlab.variables.protected  missing right\n" +
+				"  the script b.sh             permission denied"},
+		},
+		{
+			name:     "reads only",
+			degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "call failed (502)"}, {Subject: "the ref v1 of g/lib", Reason: "missing right"}},
+			want:     want{message: "degraded: 2 reads failed\n  the resolved pipeline  call failed (502)\n  the ref v1 of g/lib    missing right"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{message: degradedMessage(tt.degraded)})
+		})
+	}
+}
+
+func TestPlural(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		text string
+	}
+	tests := []struct {
+		name string
+		n    int
+		want want
+	}{
+		{name: "one", n: 1, want: want{text: "1 check"}},
+		{name: "many", n: 3, want: want{text: "3 checks"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{text: plural(tt.n, "check", "checks")})
+		})
+	}
 }

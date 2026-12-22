@@ -18,8 +18,9 @@ type connection interface {
 }
 
 type reader struct {
-	log zerolog.Logger
-	s   *providergitlab.Session
+	log      zerolog.Logger
+	degraded *analyzer.Degraded
+	s        *providergitlab.Session
 
 	mu    sync.Mutex
 	reads map[source]func() ([]byte, error)
@@ -34,7 +35,7 @@ func newReader(ctx context.Context, in analyzer.Input) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &reader{log: in.Log, s: s, reads: map[source]func() ([]byte, error){}}, nil
+	return &reader{log: in.Log, degraded: in.Degraded, s: s, reads: map[source]func() ([]byte, error){}}, nil
 }
 
 func (r *reader) describe() model.Project {

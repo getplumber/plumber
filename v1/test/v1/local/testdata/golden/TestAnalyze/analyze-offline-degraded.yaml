@@ -1,0 +1,11 @@
+command: plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.pipeline
+exit: 3
+stdout: |
+  {
+    "findings": []
+  }
+stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+  WRN gitlab: the script degraded/deploy.sh isn't read, so what it runs isn't checked: read <WORK>/degraded/deploy.sh: is a directory
+  WRN degraded: 1 read failed
+    the script degraded/deploy.sh  is a directory

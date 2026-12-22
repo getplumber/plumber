@@ -5,9 +5,9 @@ import (
 	"io/fs"
 	"slices"
 
-	"github.com/rs/zerolog"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
@@ -17,13 +17,13 @@ import (
 
 const maxScriptBytes = 256 << 10
 
-func fillScripts(log zerolog.Logger, controls []check.Control, files fs.FS, doc *document.Document) {
+func fillScripts(in analyzer.Input, controls []check.Control, files fs.FS, doc *document.Document) {
 	if slices.ContainsFunc(check.Needs(controls...), func(n check.Need) bool { return n.Name == need.Scripts.Name }) {
-		doc.Scripts = readScripts(log, files, doc.CI)
+		doc.Scripts = readScripts(in, files, doc.CI)
 	}
 }
 
-func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][]string {
+func readScripts(in analyzer.Input, files fs.FS, ci *model.Config) map[string][]string {
 	paths := scriptPaths(ci)
 	data := make([][]byte, len(paths))
 	errs := make([]error, len(paths))
@@ -40,11 +40,12 @@ func readScripts(log zerolog.Logger, files fs.FS, ci *model.Config) map[string][
 	for i, path := range paths {
 		switch {
 		case errors.Is(errs[i], fs.ErrNotExist):
-			log.Debug().Msgf("gitlab: the script %s isn't read: %v", path, errs[i])
+			in.Log.Debug().Msgf("gitlab: the script %s isn't read: %v", path, errs[i])
 		case errs[i] != nil:
-			log.Warn().Msgf("gitlab: the script %s isn't read, so what it runs isn't checked: %v", path, errs[i])
+			in.Log.Warn().Msgf("gitlab: the script %s isn't read, so what it runs isn't checked: %v", path, errs[i])
+			in.Degraded.NotRead("the script "+path, reason(errs[i]))
 		case len(data[i]) > maxScriptBytes:
-			log.Warn().Msgf("gitlab: the script %s is over %d KiB, so what it runs isn't checked", path, maxScriptBytes>>10)
+			in.Log.Warn().Msgf("gitlab: the script %s is over %d KiB, so what it runs isn't checked", path, maxScriptBytes>>10)
 		default:
 			out[path] = capability.Read(string(data[i])).Commands
 		}

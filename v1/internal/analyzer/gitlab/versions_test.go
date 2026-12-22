@@ -8,7 +8,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func TestLookupOf(t *testing.T) {
@@ -50,6 +52,7 @@ func TestReaderLatestVersions(t *testing.T) {
 		latest   []string
 		requests []string
 		logs     string
+		degraded []report.Degradation
 	}
 	tests := []struct {
 		name     string
@@ -87,7 +90,7 @@ func TestReaderLatestVersions(t *testing.T) {
 			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
 			want: want{
 				latest: []string{""}, requests: []string{"/api/graphql"},
-				logs: "gitlab: the versions of c/ci aren't read, so its includes aren't checked for a newer one",
+				logs: "gitlab: the versions of c/ci aren't read, so its includes aren't checked for a newer one", degraded: []report.Degradation{{Subject: "the versions of c/ci", Reason: "call failed (400)"}},
 			},
 		},
 		{
@@ -104,6 +107,7 @@ func TestReaderLatestVersions(t *testing.T) {
 				latest:   []string{""},
 				requests: []string{tags + "?per_page=100&search=%5Elib%40", tags + "?page=2&per_page=100&search=%5Elib%40"},
 				logs:     "gitlab: the versions of g/lib aren't read",
+				degraded: []report.Degradation{{Subject: "the versions of g/lib", Reason: "missing right"}},
 			},
 		},
 		{
@@ -112,7 +116,7 @@ func TestReaderLatestVersions(t *testing.T) {
 			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "lib@1.0"}},
 			want: want{
 				latest: []string{""}, requests: []string{tags + "?per_page=100&search=%5Elib%40"},
-				logs: "gitlab: the versions of g/lib aren't read",
+				logs: "gitlab: the versions of g/lib aren't read", degraded: []report.Degradation{{Subject: "the versions of g/lib", Reason: "missing right"}},
 			},
 		},
 	}
@@ -125,7 +129,9 @@ func TestReaderLatestVersions(t *testing.T) {
 			var logs bytes.Buffer
 			r := testReader(t, srv, &logs)
 			before := len(got.get())
+			r.degraded = &analyzer.Degraded{}
 			r.latestVersions(t.Context(), tt.includes)
+			assert.Equal(t, tt.want.degraded, r.degraded.List())
 			latest := make([]string, len(tt.includes))
 			for i, inc := range tt.includes {
 				latest[i] = inc.Latest

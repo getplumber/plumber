@@ -43,6 +43,7 @@ func TestFetch(t *testing.T) {
 		controls []string
 		reads    []string
 		logs     string
+		notRun   []string
 	}
 	tests := []struct {
 		name     string
@@ -68,6 +69,7 @@ func TestFetch(t *testing.T) {
 				controls: checksOf([]check.Control{container, functions}),
 				reads:    []string{"pipeline", "protections", "variables"},
 				logs:     `{"level":"warn","message":"gitlab: protections isn't read (403 Forbidden), so these checks don't run: protection.check, approvals.check"}` + "\n",
+				notRun:   []string{"protection.check: 403 Forbidden", "approvals.check: 403 Forbidden"},
 			},
 		},
 		{
@@ -83,7 +85,10 @@ func TestFetch(t *testing.T) {
 		{
 			name:     "a need with no read and no path fails",
 			controls: []check.Control{ctl("audit", check.Need{Name: "audit"})},
-			want:     want{logs: `{"level":"warn","message":"gitlab: audit isn't read (gitlab has no read for it), so these checks don't run: audit.check"}` + "\n"},
+			want: want{
+				logs:   `{"level":"warn","message":"gitlab: audit isn't read (gitlab has no read for it), so these checks don't run: audit.check"}` + "\n",
+				notRun: []string{"audit.check: gitlab has no read for it"},
+			},
 		},
 		{
 			name:     "a need with no read, such as files the plan cloned",
@@ -95,8 +100,9 @@ func TestFetch(t *testing.T) {
 			controls: []check.Control{functions},
 			failed:   map[string]error{"pipeline": errors.New("boom")},
 			want: want{
-				reads: []string{"pipeline"},
-				logs:  `{"level":"warn","message":"gitlab: pipeline isn't read (boom), so these checks don't run: functions.check"}` + "\n",
+				reads:  []string{"pipeline"},
+				logs:   `{"level":"warn","message":"gitlab: pipeline isn't read (boom), so these checks don't run: functions.check"}` + "\n",
+				notRun: []string{"functions.check: boom"},
 			},
 		},
 	}
@@ -114,12 +120,14 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
+			var notRun []string
 			got := Fetch(t.Context(), zerolog.New(&logs), tt.controls, map[string]Read{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
-			})
+			}, func(check string, err error) { notRun = append(notRun, check+": "+err.Error()) })
 			assert.Equal(t, tt.want.controls, checksOf(got))
 			assert.ElementsMatch(t, tt.want.reads, reads)
 			assert.Equal(t, tt.want.logs, logs.String())
+			assert.ElementsMatch(t, tt.want.notRun, notRun)
 		})
 	}
 }

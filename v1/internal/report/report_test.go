@@ -10,6 +10,7 @@ import (
 
 func TestReport(t *testing.T) {
 	t.Parallel()
-	r := Report{Findings: []finding.Finding{{Code: "ISSUE-102"}}}
+	r := Report{Findings: []finding.Finding{{Code: "ISSUE-102"}}, Degraded: []Degradation{{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true}}}
 	assert.Len(t, r.Findings, 1)
+	assert.Len(t, r.Degraded, 1)
 }
