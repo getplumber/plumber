@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-503 --controls merge_request --config approval-settings.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-503",
+        "control": "merge_request",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Merge request approval settings do not match the policy: committers can approve.",
+        "severity": "high"
+      }
+    ]
+  }

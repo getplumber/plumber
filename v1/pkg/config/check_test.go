@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func inFile(settings map[string]any) func(key string) bool {
@@ -100,6 +101,47 @@ func TestCheckMiseEnabled(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			err := checkMiseEnabled(tt.settings)
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+}
+
+func TestCheckChoices(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "nothing set", yaml: "gitlab: {}\n"},
+		{name: "a known merge method", yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: ff\n"},
+		{name: "a null value asserts nothing", yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: null\n"},
+		{
+			name: "an unknown merge method",
+			yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: fast-forward\n",
+			want: `gitlab.merge_request.merge_settings.merge_method: unknown value "fast-forward" (want one of merge, ff, rebase_merge)`,
+		},
+		{
+			name: "an unknown squash option",
+			yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      squash_option: sometimes\n",
+			want: `gitlab.merge_request.merge_settings.squash_option: unknown value "sometimes" (want one of never, always, default_on, default_off)`,
+		},
+		{
+			name: "an unknown behavior",
+			yaml: "gitlab:\n  merge_request:\n    approval_settings:\n      behavior_when_commit_is_added: keep-approvals\n",
+			want: `gitlab.merge_request.approval_settings.behavior_when_commit_is_added: unknown value "keep-approvals" (want one of keep_approvals, remove_approvals_by_code_owners, remove_all_approvals)`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			settings := parseYAML(t, tt.yaml)
+			require.NoError(t, checkKeys(settings))
+			err := checkChoices(settings)
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return

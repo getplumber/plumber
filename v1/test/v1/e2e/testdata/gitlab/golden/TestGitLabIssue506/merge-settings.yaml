@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-506 --controls merge_request --config merge-settings.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-506",
+        "control": "merge_request",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Merge request settings do not match the policy: Merge method is \"Merge commit\" (expected \"Fast-forward merge\").",
+        "severity": "medium"
+      }
+    ]
+  }

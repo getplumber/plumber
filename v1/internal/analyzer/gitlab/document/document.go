@@ -23,6 +23,10 @@ type Document struct {
 	Branches    []string                 `json:"-"`
 	TagRules    []model.TagRule          `json:"-"`
 	Tags        []string                 `json:"-"`
+
+	ApprovalRules    []model.ApprovalRule    `json:"-"`
+	ApprovalSettings *model.ApprovalSettings `json:"-"`
+	MergeSettings    *model.MergeSettings    `json:"-"`
 }
 
 func (d *Document) Problems() []string {

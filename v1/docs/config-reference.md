@@ -456,16 +456,23 @@ The approval rules and the merge request settings of the project.
 
 #### `gitlab.merge_request.minimum_approvals`
 
-Verifies that every merge request approval rule covering all protected branches requires at least the configured minimum number of approvals.
+Verifies that a protected branch can't be merged with fewer approvals than the configured minimum (ISSUE-502). GitLab
+requires every rule that applies, so the check looks at the rules covering all protected branches (those on all
+protected branches, or on all branches) and passes when one of them requires enough approvals. When none does, each of
+them below the minimum is a finding. A report rule such as `Coverage-Check`, or a code owner rule, only applies in some
+merge requests, so it is never enough on its own. Approval rules need GitLab Premium.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
-| `minimum_required_approvals` | int | Fewest approvals a rule covering all protected branches must require; a covering rule below this is flagged. Unset asserts nothing. |
+| `minimum_required_approvals` | int | Fewest approvals that the strictest rule covering all protected branches must require. 1 by default. |
 
 #### `gitlab.merge_request.approval_coverage`
 
-Verifies that at least one merge request approval rule applies to every protected branch, so none can be merged without a required approval.
+Verifies that at least one merge request approval rule applies to all protected branches (ISSUE-504). A rule on all
+branches counts. Rules that name branches one by one don't, even when together they cover every protected branch, and
+neither do report and code owner rules, which only apply in some merge requests.
+Approval rules need GitLab Premium: a Free project has none, so it raises this code.
 
 | Key | Type | Description |
 |---|---|---|
@@ -473,7 +480,9 @@ Verifies that at least one merge request approval rule applies to every protecte
 
 #### `gitlab.merge_request.approval_settings`
 
-Verifies that the project's merge request approval settings (author and committer approval, rule overrides, re-authentication, approval reset on new commits) meet the configured policy.
+Verifies that the project's merge request approval settings (author and committer approval, rule overrides,
+re-authentication, approval reset on new commits) meet the configured policy (ISSUE-503). A key left out or `false`
+isn't checked. Approval settings need GitLab Premium: on a Free project, GitLab reports the protections as off.
 
 | Key | Type | Description |
 |---|---|---|
@@ -482,17 +491,19 @@ Verifies that the project's merge request approval settings (author and committe
 | `prevent_approvals_by_committers` | bool | When true, expects that users who committed to a merge request cannot approve it. |
 | `prevent_editing_approval_rules_in_mr` | bool | When true, expects that approval rules cannot be overridden per merge request. |
 | `require_re_auth_to_approve` | bool | When true, expects that approving a merge request requires re-authentication. |
-| `behavior_when_commit_is_added` | string | Minimum required strictness for what happens to existing approvals when a commit is added to an open merge request; a project below the configured rung is flagged. |
+| `behavior_when_commit_is_added` | string | Least strict behavior accepted when a commit is added to an open merge request: `keep_approvals`, `remove_approvals_by_code_owners` or `remove_all_approvals`, from the least to the most strict. |
 
 #### `gitlab.merge_request.merge_settings`
 
-Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch removal, the pipeline and thread merge gates) match the configured policy.
+Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch
+removal, the pipeline and thread merge gates) match the configured policy (ISSUE-506). When GitLab doesn't show these
+settings to the token, the check doesn't run. Merged results pipelines and merge trains need GitLab Premium.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
-| `merge_method` | string | Expected merge method. Unset is not checked. |
-| `squash_option` | string | Expected squash policy. Unset is not checked. |
+| `merge_method` | string | Expected merge method: `merge`, `ff` or `rebase_merge`. Unset is not checked. |
+| `squash_option` | string | Expected squash policy: `never`, `always`, `default_on` or `default_off`. Unset is not checked. |
 | `merge_pipelines_enabled` | bool | Expected merged results pipelines setting. Unset is not checked. |
 | `merge_trains_enabled` | bool | Expected merge trains setting. Unset is not checked. |
 | `allow_merge_on_skipped_pipeline` | bool | Expected value of "allow merge when the pipeline is skipped". Unset is not checked. |

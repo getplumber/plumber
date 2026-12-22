@@ -218,6 +218,66 @@ func TestGitLabIssue415(t *testing.T) {
 	}
 }
 
+func TestGitLabIssue501(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "protected-fixture-branch",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-501", "--controls", "protection", "--config", "protected-fixture-branch.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"protected-fixture-branch.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue503(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "approval-settings",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-503", "--controls", "merge_request", "--config", "approval-settings.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"approval-settings.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue505(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "code-owner-approval",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-505", "--controls", "protection", "--config", "code-owner-approval.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"code-owner-approval.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabIssue506(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "merge-settings",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-506", "--controls", "merge_request", "--config", "merge-settings.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"merge-settings.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
 func TestGitLabIssue511(t *testing.T) {
 	tests := []e2eCase{
 		{

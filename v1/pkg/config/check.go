@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
@@ -32,6 +33,9 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 		return err
 	}
 	if err := checkRequired(settings); err != nil {
+		return err
+	}
+	if err := checkChoices(settings); err != nil {
 		return err
 	}
 	return checkCapabilities(settings)
@@ -110,6 +114,25 @@ func checkRequired(settings map[string]any) error {
 		}
 		if _, err := control.RequiredGroups(required, groups); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+var choices = []struct {
+	key    string
+	values []string
+}{
+	{key: "gitlab.merge_request.approval_settings.behavior_when_commit_is_added", values: []string{"keep_approvals", "remove_approvals_by_code_owners", "remove_all_approvals"}},
+	{key: "gitlab.merge_request.merge_settings.merge_method", values: []string{"merge", "ff", "rebase_merge"}},
+	{key: "gitlab.merge_request.merge_settings.squash_option", values: []string{"never", "always", "default_on", "default_off"}},
+}
+
+func checkChoices(settings map[string]any) error {
+	for _, c := range choices {
+		value, ok := lookup(settings, c.key).(string)
+		if ok && !slices.Contains(c.values, value) {
+			return fmt.Errorf("%s: unknown value %q (want one of %s)", c.key, value, strings.Join(c.values, ", "))
 		}
 	}
 	return nil

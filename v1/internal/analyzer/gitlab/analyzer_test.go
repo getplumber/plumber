@@ -18,6 +18,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/mergerequest"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
@@ -313,6 +314,12 @@ func TestAnalyzerRun(t *testing.T) {
 		requests []string
 		logs     string
 	}
+	mergeRequestOn := []check.Control{{Name: "merge_request", Checks: []check.Check{
+		mergerequest.MinimumApprovals(configgitlab.MinimumApprovals{Enabled: true, MinimumRequiredApprovals: 1}),
+		mergerequest.ApprovalCoverage(configgitlab.ApprovalCoverage{Enabled: true}),
+		mergerequest.ApprovalSettings(configgitlab.ApprovalSettings{Enabled: true, PreventApprovalByAuthor: new(true)}),
+		mergerequest.MergeSettings(configgitlab.MergeSettings{Enabled: true, MergeMethod: new("ff")}),
+	}}}
 	tests := []struct {
 		name        string
 		routes      map[string]route
@@ -440,6 +447,40 @@ func TestAnalyzerRun(t *testing.T) {
 				requests: append(slices.Clone(session), protectedBranchesPath, "/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain"),
 				logs:     "gitlab: protected branches isn't read (GET ",
 				degraded: []report.Degradation{{Subject: "gitlab.protection.branches", Reason: "missing right", NotRun: true}},
+			},
+		},
+		{
+			name: "merge_request: no covering rule, loose approvals, another merge method",
+			routes: map[string]route{
+				projectPath:          {body: `{"id": 1, "default_branch": "main", "merge_method": "merge"}`},
+				commitPath:           {body: `{"id": "abc"}`},
+				approvalRulesPath:    {body: `[{"name": "Release", "approvals_required": 0, "protected_branches": [{"name": "release/*"}]}]`},
+				approvalSettingsPath: {body: `{"merge_requests_author_approval": true}`},
+			},
+			controls: mergeRequestOn,
+			want: want{
+				findings: []string{"ISSUE-503  :0 ", "ISSUE-504  :0 ", "ISSUE-506  :0 "},
+				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
+			},
+		},
+		{
+			name: "merge_request: nothing readable, so no check runs",
+			routes: map[string]route{
+				projectPath:          {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:           {body: `{"id": "abc"}`},
+				approvalRulesPath:    refused,
+				approvalSettingsPath: refused,
+			},
+			controls: mergeRequestOn,
+			want: want{
+				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
+				logs:     "gitlab: merge settings isn't read (GitLab doesn't show the project's merge settings to this token)",
+				degraded: []report.Degradation{
+					{Subject: "gitlab.merge_request.approval_coverage", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.merge_request.approval_settings", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.merge_request.merge_settings", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.merge_request.minimum_approvals", Reason: "missing right", NotRun: true},
+				},
 			},
 		},
 		{

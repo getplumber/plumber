@@ -1,0 +1,27 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-505",
+        "control": "protection",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
+        "severity": "high"
+      },
+      {
+        "analyzer": "gitlab",
+        "code": "ISSUE-510",
+        "control": "protection",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Tags are not protected by a rule on all tags (`*`).",
+        "severity": "critical"
+      }
+    ]
+  }
