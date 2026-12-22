@@ -1,3 +1,10 @@
+## [0.7.40](https://github.com/getplumber/plumber/compare/v0.7.39...v0.7.40) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* **github:** follow a checkout ref through step and job outputs ([#755](https://github.com/getplumber/plumber/issues/755)) ([160897a](https://github.com/getplumber/plumber/commit/160897ad365b6aeb813af909fc838d6128de5c63))
+
 ## [0.7.39](https://github.com/getplumber/plumber/compare/v0.7.38...v0.7.39) (2026-12-18)
 
 
