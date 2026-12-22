@@ -1,0 +1,3 @@
+deploy:
+  tags: [corp-linux]
+  script: ./degraded/deploy.sh

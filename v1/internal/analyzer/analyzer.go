@@ -18,6 +18,7 @@ type Input struct {
 	Files       fs.FS
 	Provider    provider.Provider
 	Environment map[string]string
+	Degraded    *Degraded
 }
 
 func (in Input) Offline() bool {

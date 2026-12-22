@@ -7,7 +7,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func TestPinOf(t *testing.T) {
@@ -52,6 +54,7 @@ func TestReaderCollisions(t *testing.T) {
 		collides []bool
 		requests []string
 		logs     string
+		degraded []report.Degradation
 	}
 	tests := []struct {
 		name     string
@@ -75,7 +78,7 @@ func TestReaderCollisions(t *testing.T) {
 		{
 			name:     "a failed request leaves the ref unchecked",
 			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "broken"}},
-			want:     want{collides: []bool{false}, requests: []string{lib + "branches/broken"}, logs: "gitlab: the ref broken of g/lib isn't checked for a tag and a branch of the same name"},
+			want:     want{collides: []bool{false}, requests: []string{lib + "branches/broken"}, logs: "gitlab: the ref broken of g/lib isn't checked for a tag and a branch of the same name", degraded: []report.Degradation{{Subject: "the ref broken of g/lib", Reason: "missing right"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -85,7 +88,9 @@ func TestReaderCollisions(t *testing.T) {
 			var logs bytes.Buffer
 			r := testReader(t, srv, &logs)
 			before := len(got.get())
+			r.degraded = &analyzer.Degraded{}
 			r.collisions(t.Context(), tt.includes)
+			assert.Equal(t, tt.want.degraded, r.degraded.List())
 			collides := make([]bool, len(tt.includes))
 			for i, inc := range tt.includes {
 				collides[i] = inc.Branch && inc.Tag

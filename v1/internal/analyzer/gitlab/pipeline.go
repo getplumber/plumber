@@ -40,13 +40,15 @@ func ciConfigPath(p *gitlab.Project) string {
 	return strings.TrimPrefix(cmp.Or(p.CIConfigPath, ConfigPath), "/")
 }
 
+var errInvalidPipeline = errors.New("GitLab finds the pipeline invalid")
+
 func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
 	res, _, err := r.s.API.Validate.ProjectLint(r.s.Project.ID, &gitlab.ProjectLintOptions{ContentRef: new(r.s.SHA)}, gitlab.WithContext(ctx))
 	switch {
 	case err != nil:
 		return nil, fmt.Errorf("the lint API failed: %w", err)
 	case !res.Valid:
-		return nil, fmt.Errorf("GitLab finds the pipeline invalid: %s", strings.Join(res.Errors, "; "))
+		return nil, fmt.Errorf("%w: %s", errInvalidPipeline, strings.Join(res.Errors, "; "))
 	}
 	return res, nil
 }

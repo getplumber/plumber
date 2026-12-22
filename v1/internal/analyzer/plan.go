@@ -203,6 +203,7 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		return r, nil
 	}
 	in := p.input
+	in.Degraded = &Degraded{}
 	files, err := p.workspace.Files(ctx, p.paths())
 	if err != nil {
 		return report.Report{}, err
@@ -219,6 +220,7 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		r.Findings = append(r.Findings, found...)
 	}
 	finding.Sort(r.Findings)
+	r.Degraded = in.Degraded.List()
 	return r, nil
 }
 

@@ -11,6 +11,14 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
+type SettingsVariable struct {
+	Name        string `json:"name"`
+	Type        string `json:"type"`
+	Environment string `json:"environment"`
+	Protected   bool   `json:"protected"`
+	Masked      bool   `json:"masked"`
+}
+
 type Variable struct {
 	Value string `json:"value"`
 	Raw   bool   `json:"-"`

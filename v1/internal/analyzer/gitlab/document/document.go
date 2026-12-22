@@ -14,10 +14,11 @@ const (
 )
 
 type Document struct {
-	CI          *model.Config       `json:"ci"`
-	Project     *model.Project      `json:"project,omitempty"`
-	Scripts     map[string][]string `json:"-"`
-	Environment map[string]string   `json:"-"`
+	CI          *model.Config            `json:"ci"`
+	Project     *model.Project           `json:"project,omitempty"`
+	Scripts     map[string][]string      `json:"-"`
+	Environment map[string]string        `json:"-"`
+	Variables   []model.SettingsVariable `json:"-"`
 }
 
 func (d *Document) Problems() []string {

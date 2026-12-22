@@ -6,6 +6,7 @@ const (
 	Success     = 0
 	IssuesFound = 1
 	Failure     = 2
+	Degraded    = 3
 )
 
 type PlumberError struct {

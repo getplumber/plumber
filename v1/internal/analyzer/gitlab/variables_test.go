@@ -6,8 +6,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	gitlab "gitlab.com/gitlab-org/api/client-go"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func projectWith(permissions string) route {
@@ -26,7 +29,8 @@ func TestReaderVariables(t *testing.T) {
 	type want struct {
 		variables map[string]model.Variable
 		requests  []string
-		log       string
+		reason    string
+		degraded  []report.Degradation
 	}
 	tests := []struct {
 		name   string
@@ -36,12 +40,12 @@ func TestReaderVariables(t *testing.T) {
 		{
 			name:   "no membership: nothing read",
 			routes: map[string]route{projectPath: projectWith(`null`)},
-			want:   want{variables: map[string]model.Variable{}},
+			want:   want{variables: map[string]model.Variable{}, reason: "missing right"},
 		},
 		{
 			name:   "developer: nothing read",
 			routes: map[string]route{projectPath: projectWith(`{"project_access": {"access_level": 30}}`)},
-			want:   want{variables: map[string]model.Variable{}},
+			want:   want{variables: map[string]model.Variable{}, reason: "missing right"},
 		},
 		{
 			name: "project maintainer: the project's, the unusable ones left out",
@@ -87,6 +91,7 @@ func TestReaderVariables(t *testing.T) {
 			want: want{
 				variables: map[string]model.Variable{"B": {Value: "sub"}},
 				requests:  []string{topVars, subVars, projectVars},
+				reason:    "missing right",
 			},
 		},
 		{
@@ -102,12 +107,15 @@ func TestReaderVariables(t *testing.T) {
 			},
 		},
 		{
-			name: "a failed read other than a refusal is logged",
+			name: "a failed read of the project's variables",
 			routes: map[string]route{
 				projectPath: projectWith(`{"project_access": {"access_level": 40}}`),
 				projectVars: {status: http.StatusBadRequest, body: `{"message": "bad"}`},
 			},
-			want: want{variables: map[string]model.Variable{}, requests: []string{projectVars}, log: "project g/p: CI/CD variables not read"},
+			want: want{
+				variables: map[string]model.Variable{}, requests: []string{projectVars}, reason: "call failed (400)",
+				degraded: []report.Degradation{{Subject: "the CI/CD variables of project g/p", Reason: "call failed (400)"}},
+			},
 		},
 	}
 	for _, tt := range tests {
@@ -117,11 +125,48 @@ func TestReaderVariables(t *testing.T) {
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			r := testReader(t, srv, &logs)
-			assert.Equal(t, tt.want.variables, r.variables(t.Context()))
-			assert.ElementsMatch(t, append([]string{projectPath, commitPath}, tt.want.requests...), got.get())
-			if tt.want.log != "" {
-				assert.Contains(t, logs.String(), tt.want.log)
+			r.degraded = &analyzer.Degraded{}
+			project, err := r.projectVariables(t.Context())
+			why := ""
+			if err != nil {
+				why = reason(err)
 			}
+			variables := r.variables(t.Context(), func() []*gitlab.ProjectVariable { return project })
+			assert.Equal(t, tt.want.variables, variables)
+			assert.Equal(t, tt.want.reason, why)
+			assert.Equal(t, tt.want.degraded, r.degraded.List())
+			assert.ElementsMatch(t, append([]string{projectPath, commitPath}, tt.want.requests...), got.get())
+		})
+	}
+}
+
+func TestSettingsVariables(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		variables []model.SettingsVariable
+	}
+	tests := []struct {
+		name string
+		list []*gitlab.ProjectVariable
+		want want
+	}{
+		{
+			name: "the flags, never the value",
+			list: []*gitlab.ProjectVariable{
+				{Key: "TOKEN", Value: "secret", VariableType: gitlab.EnvVariableType, EnvironmentScope: "*", Protected: true},
+				{Key: "KUBECONFIG", Value: "x", VariableType: gitlab.FileVariableType, EnvironmentScope: "production", Masked: true},
+			},
+			want: want{variables: []model.SettingsVariable{
+				{Name: "TOKEN", Type: "env_var", Environment: "*", Protected: true},
+				{Name: "KUBECONFIG", Type: "file", Environment: "production", Masked: true},
+			}},
+		},
+		{name: "none", want: want{variables: []model.SettingsVariable{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{variables: settingsVariables(tt.list)})
 		})
 	}
 }

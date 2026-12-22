@@ -3,6 +3,7 @@ package gitlab
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"sync"
 
@@ -39,6 +40,7 @@ func (r *reader) collisions(ctx context.Context, includes []model.Include) {
 		kinds, err := r.refKinds(ctx, p)
 		if err != nil {
 			r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", config.AnalyzerGitLab, p.ref, p.project, err)
+			r.degraded.NotRead(fmt.Sprintf("the ref %s of %s", p.ref, p.project), reason(err))
 		}
 		return kinds
 	})

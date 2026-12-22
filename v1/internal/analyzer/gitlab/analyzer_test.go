@@ -18,12 +18,14 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
+	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
@@ -105,6 +107,7 @@ func TestAnalyzerDocument(t *testing.T) {
 		findings []string
 		logs     []string
 		noLogs   []string
+		degraded []report.Degradation
 	}
 	tests := []struct {
 		name     string
@@ -129,7 +132,8 @@ func TestAnalyzerDocument(t *testing.T) {
 					"ISSUE-103 lint ci/a.yml:4 l:latest",
 					"ISSUE-103 gone .gitlab-ci.yml:0 g:1",
 				},
-				logs: []string{"gitlab: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
+				logs:     []string{"gitlab: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
+				degraded: []report.Degradation{{Subject: "the remote include https://x/g.yml", Reason: "read https://x/g.yml: 404 Not Found"}},
 			},
 		},
 		{
@@ -159,6 +163,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				findings: []string{"ISSUE-102 lint ci/a.yml:2 l:latest", "ISSUE-103 lint ci/a.yml:2 l:latest"},
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
+				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "the lint API failed: 403 Forbidden"}},
 			},
 		},
 		{
@@ -173,7 +178,19 @@ func TestAnalyzerDocument(t *testing.T) {
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b@sha256:0\n")}},
 				LintError:  errors.New("x"),
 			},
-			want: want{logs: []string{"so the run reads .gitlab-ci.yml and its include:local files\n"}},
+			want: want{
+				logs:     []string{"so the run reads .gitlab-ci.yml and its include:local files\n"},
+				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "x"}},
+			},
+		},
+		{
+			name: "an invalid pipeline is the project's own error, not a failed read",
+			pipeline: &model.Pipeline{
+				ConfigPath: ".gitlab-ci.yml",
+				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b@sha256:0\n")}},
+				LintError:  fmt.Errorf("%w: jobs:a config should be a hash", errInvalidPipeline),
+			},
+			want: want{logs: []string{"GitLab finds the pipeline invalid: jobs:a config should be a hash"}},
 		},
 		{
 			name: "invalid resolved pipeline",
@@ -233,7 +250,7 @@ func TestAnalyzerDocument(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
+			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files, Degraded: &analyzer.Degraded{}}
 			a := withFile(tt.file)
 			var doc *document.Document
 			var err error
@@ -260,6 +277,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			for _, l := range tt.want.noLogs {
 				assert.NotContains(t, logs.String(), l)
 			}
+			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 		})
 	}
 }
@@ -287,6 +305,7 @@ func TestAnalyzerRun(t *testing.T) {
 	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
+		degraded []report.Degradation
 		findings []string
 		requests []string
 		logs     string
@@ -338,6 +357,42 @@ func TestAnalyzerRun(t *testing.T) {
 				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
 				requests: slices.Concat(session, pipelineReads),
 				logs:     "gitlab: the resolved pipeline isn't read",
+				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "missing right"}},
+			},
+		},
+		{
+			name: "variables: a Developer token can't list them, so the checks don't run",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 30}}}`},
+				commitPath:  {body: `{"id": "abc"}`},
+			},
+			controls: []check.Control{{Name: "variables", Checks: []check.Check{
+				variables.Protected(configgitlab.ProtectedVariables{Enabled: true}),
+				variables.Masked(configgitlab.MaskedVariables{Enabled: true}),
+			}}},
+			want: want{
+				requests: session,
+				logs:     "gitlab: variable list isn't read (the token needs the Maintainer role), so these checks don't run: variables.protected, variables.masked",
+				degraded: []report.Degradation{
+					{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.variables.protected", Reason: "missing right", NotRun: true},
+				},
+			},
+		},
+		{
+			name: "variables: a Maintainer token lists them once for both checks",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 40}}}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				"/api/v4/projects/1/variables?page=1&per_page=100": {body: `[{"key": "TOKEN", "value": "s", "variable_type": "env_var", "environment_scope": "*"}]`},
+			},
+			controls: []check.Control{{Name: "variables", Checks: []check.Check{
+				variables.Protected(configgitlab.ProtectedVariables{Enabled: true}),
+				variables.Masked(configgitlab.MaskedVariables{Enabled: true}),
+			}}},
+			want: want{
+				findings: []string{"ISSUE-201  :0 ", "ISSUE-202  :0 "},
+				requests: append(slices.Clone(session), "/api/v4/projects/1/variables?page=1&per_page=100"),
 			},
 		},
 		{
@@ -377,7 +432,9 @@ func TestAnalyzerRun(t *testing.T) {
 			case tt.provider != nil:
 				in.Provider = tt.provider
 			}
+			in.Degraded = &analyzer.Degraded{}
 			findings, err := New(configgitlab.Default(), nil).Run(t.Context(), in, tt.controls)
+			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.ElementsMatch(t, tt.want.requests, got.get())
 			if tt.want.error != "" {
 				require.EqualError(t, err, tt.want.error)

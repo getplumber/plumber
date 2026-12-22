@@ -12,10 +12,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func ciOf(t *testing.T, main string) *model.Config {
@@ -57,7 +59,7 @@ func TestFillScripts(t *testing.T) {
 			t.Parallel()
 			doc := &document.Document{CI: ciOf(t, "a:\n  script: ./a.sh\n")}
 			files := fstest.MapFS{"a.sh": {Data: []byte("vault kv get x\n")}}
-			fillScripts(zerolog.Nop(), []check.Control{{Checks: []check.Check{{Needs: tt.needs}}}}, files, doc)
+			fillScripts(analyzer.Input{Log: zerolog.Nop()}, []check.Control{{Checks: []check.Check{{Needs: tt.needs}}}}, files, doc)
 			assert.Equal(t, tt.want, want{scripts: doc.Scripts})
 		})
 	}
@@ -80,8 +82,9 @@ func TestReadScripts(t *testing.T) {
 		"big.sh":  {Data: bytes.Repeat([]byte("x"), maxScriptBytes+1)},
 	}}
 	type want struct {
-		scripts map[string][]string
-		logs    []string
+		scripts  map[string][]string
+		logs     []string
+		degraded []report.Degradation
 	}
 	tests := []struct {
 		name string
@@ -101,7 +104,11 @@ func TestReadScripts(t *testing.T) {
 		{
 			name: "a script the provider refuses, once for every job that runs it",
 			ci:   "a:\n  script: ./refused.sh\nb:\n  script: ./refused.sh\n",
-			want: want{scripts: map[string][]string{}, logs: []string{"warn: gitlab: the script refused.sh isn't read, so what it runs isn't checked: 403 Forbidden"}},
+			want: want{
+				scripts:  map[string][]string{},
+				logs:     []string{"warn: gitlab: the script refused.sh isn't read, so what it runs isn't checked: 403 Forbidden"},
+				degraded: []report.Degradation{{Subject: "the script refused.sh", Reason: "403 Forbidden"}},
+			},
 		},
 		{name: "no script", ci: "a:\n  script: make\n", want: want{scripts: map[string][]string{}}},
 	}
@@ -109,8 +116,9 @@ func TestReadScripts(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			got := readScripts(zerolog.New(&logs).Level(zerolog.DebugLevel), files, ciOf(t, tt.ci))
-			assert.Equal(t, tt.want, want{scripts: got, logs: messages(t, &logs)})
+			degraded := &analyzer.Degraded{}
+			got := readScripts(analyzer.Input{Log: zerolog.New(&logs).Level(zerolog.DebugLevel), Degraded: degraded}, files, ciOf(t, tt.ci))
+			assert.Equal(t, tt.want, want{scripts: got, logs: messages(t, &logs), degraded: degraded.List()})
 		})
 	}
 }

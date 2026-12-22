@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -83,7 +84,9 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 		return nil, nil, err
 	}
 	var f fetched
-	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f))
+	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f), func(check string, err error) {
+		in.Degraded.NotRun(a.Name()+"."+check, reason(err))
+	})
 	if len(controls) == 0 {
 		return nil, nil, nil
 	}
@@ -91,7 +94,9 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 	if err != nil {
 		return nil, nil, err
 	}
-	fillScripts(in.Log, controls, f.pipeline.Files, doc)
+	if f.pipeline != nil {
+		fillScripts(in, controls, f.pipeline.Files, doc)
+	}
 	return doc, controls, nil
 }
 
@@ -111,7 +116,7 @@ func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.
 			}
 		}
 	}
-	fillScripts(in.Log, controls, in.Files, doc)
+	fillScripts(in, controls, in.Files, doc)
 	return doc, nil
 }
 
@@ -123,11 +128,15 @@ func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]mod
 			msg += ", and " + unreadIncludes(unread, p.ConfigPath)
 		}
 		in.Log.Warn().Msg(msg)
+		if !errors.Is(p.LintError, errInvalidPipeline) {
+			in.Degraded.NotRead("the resolved pipeline", reason(p.LintError))
+		}
 		return doc, err
 	}
 	for _, inc := range p.Includes {
 		if inc.Err != nil {
 			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", name, inc.Type, inc.Location, p.ConfigPath, inc.Err)
+			in.Degraded.NotRead(fmt.Sprintf("the %s include %s", inc.Type, inc.Location), reason(inc.Err))
 		}
 	}
 	return Resolve(p, vars)

@@ -88,6 +88,11 @@ func TestAnalyze(t *testing.T) {
 			env:    []string{"CI_SERVER_FQDN=git.acme.io", "CI_PROJECT_PATH=acme/app"},
 			inputs: []string{"components"},
 		},
+		{
+			name:   "analyze-offline-degraded",
+			args:   []string{"analyze", "--offline", "-c", "degraded.plumber.yaml", "--controls", "gitlab.pipeline"},
+			inputs: []string{"degraded", "degraded.plumber.yaml"},
+		},
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",

@@ -193,7 +193,9 @@ access only. The run then reads each included file once, in parallel, to know wh
 on a job from an include points at that file, a relative path for the project's own files and a URL for the others.
 Images are expanded with the YAML variables and the CI/CD variables the token can read, from the project and its
 ancestor groups. When the lint call fails, the run reads the CI file and its `include:local` files through the API,
-with the offline warning. The "not run" list and exit 3 for that case come with the settings.
+with the offline warning. That fallback is a failed read when the lint call fails, not when GitLab finds the pipeline
+invalid. So are an included file the run can't read, a script that exists but can't be read, a failed ref or version
+lookup, and a CI/CD variable list that fails for another reason than a missing right: the run lists them and exits 3.
 
 At `--log-level debug`, a GitLab run logs how many API requests it sent.
 
@@ -206,18 +208,20 @@ There is no `--sanity` switch. A run reads the settings that git doesn't carry w
 - GitLab: protected branches and tags, merge request approval rules and settings, project settings and members, CI/CD
   variables, and the security policy project.
 
-The "not run" list and `plumber doctor` come with the steps that read settings. When the token lacks the right for a
-read, or the call fails, each check that needed it is "not run". The run goes on
-and ends with exit 3 (degraded). A "not run" check doesn't change the score. At the end, `analyze` prints a list on
-stderr:
+When the token lacks the right for a read, or the call fails, each check that needed it is "not run". The run goes on
+and ends with exit 3 (degraded), even when it has findings. A "not run" check doesn't change the score. At the end,
+`analyze` prints on stderr the checks that didn't run, then the reads that failed:
 
 ```
-WRN degraded: 3 checks not run
-  branch_protection.default_branch   missing right
-  branch_protection.rulesets         missing right
-  environments.protection_rules      call failed (502)
-Run "plumber doctor owner/repo" for the missing rights.
+WRN degraded: 2 checks not run, 1 read failed
+  gitlab.variables.masked     missing right
+  gitlab.variables.protected  missing right
+  the script ci/deploy.sh     permission denied
 ```
+
+The reason is "missing right" for a refused call or a role too low for the read, "call failed (502)" for another HTTP
+status, and the error itself otherwise. An offline run reads no setting: its settings checks are in the offline "not
+run" line, and its exit code doesn't change. Once `plumber doctor` exists, the list ends with a line that points at it.
 
 `plumber doctor` takes the same target, `--provider` and `.plumber.yaml` as `analyze` and checks the whole setup, one line per item:
 

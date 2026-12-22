@@ -48,6 +48,7 @@ func (r *reader) latestVersions(ctx context.Context, includes []model.Include) {
 		releases, err := r.releases(ctx, l)
 		if err != nil {
 			r.log.Warn().Msgf("%s: the versions of %s aren't read, so its includes aren't checked for a newer one: %v", config.AnalyzerGitLab, l.project, err)
+			r.degraded.NotRead("the versions of "+l.project, reason(err))
 		}
 		return releases
 	})

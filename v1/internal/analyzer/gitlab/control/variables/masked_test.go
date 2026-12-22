@@ -1,0 +1,42 @@
+package variables
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/check"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+)
+
+func TestMasked(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name, policy string
+		needs        []check.Need
+		input        any
+	}
+	tests := []struct {
+		name string
+		cfg  configgitlab.MaskedVariables
+		want want
+	}{
+		{
+			name: "it reads the variable list",
+			cfg:  configgitlab.MaskedVariables{},
+			want: want{name: "masked", policy: "gitlab.variables.masked", needs: []check.Need{need.SettingsVariables}, input: variablesInput{}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			ck := Masked(tt.cfg)
+			input, err := ck.Input(&document.Document{})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, want{name: ck.Name, policy: ck.Policy, needs: ck.Needs, input: input})
+		})
+	}
+}

@@ -42,7 +42,8 @@ stdout: |
   on GitLab.
 
   Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
-  input is wrong or the analysis fails.
+  input is wrong or the analysis fails, 3 when a check didn't run or a read
+  failed, whatever the findings.
 
   Examples:
     plumber analyze owner/repo --provider github

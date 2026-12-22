@@ -14,28 +14,23 @@ import (
 
 const perPage = 100
 
-func (r *reader) variables(ctx context.Context) map[string]model.Variable {
+func (r *reader) variables(ctx context.Context, project func() []*gitlab.ProjectVariable) map[string]model.Variable {
 	groups := r.groups()
 	lists := make([][]*gitlab.ProjectVariable, len(groups)+1)
 	var wg sync.WaitGroup
 	for i, g := range groups {
 		wg.Go(func() {
-			for _, v := range r.collect("group "+g, func(p gitlab.PaginationOptionFunc) ([]*gitlab.GroupVariable, *gitlab.Response, error) {
+			list, err := collect(func(p gitlab.PaginationOptionFunc) ([]*gitlab.GroupVariable, *gitlab.Response, error) {
 				opt := &gitlab.ListGroupVariablesOptions{Page: 1, PerPage: perPage}
 				return r.s.API.GroupVariables.ListVariables(g, opt, gitlab.WithContext(ctx), p)
-			}) {
+			})
+			r.notRead("group "+g, err)
+			for _, v := range list {
 				lists[i] = append(lists[i], (*gitlab.ProjectVariable)(v))
 			}
 		})
 	}
-	if r.access() >= gitlab.MaintainerPermissions {
-		wg.Go(func() {
-			lists[len(groups)] = r.collect("project "+r.s.Path, func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {
-				opt := &gitlab.ListProjectVariablesOptions{Page: 1, PerPage: perPage}
-				return r.s.API.ProjectVariables.ListVariables(r.s.Project.ID, opt, gitlab.WithContext(ctx), p)
-			})
-		})
-	}
+	wg.Go(func() { lists[len(groups)] = project() })
 	wg.Wait()
 	out := map[string]model.Variable{}
 	for _, list := range lists {
@@ -48,16 +43,42 @@ func (r *reader) variables(ctx context.Context) map[string]model.Variable {
 	return out
 }
 
-func (r *reader) collect[T any](owner string, list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Response, error)) []T {
+func collect[T any](list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Response, error)) ([]T, error) {
 	var out []T
 	for v, err := range gitlab.Scan2(list) {
 		if err != nil {
-			if !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
-				r.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
-			}
-			break
+			return nil, err
 		}
 		out = append(out, v)
+	}
+	return out, nil
+}
+
+func (r *reader) notRead(owner string, err error) {
+	if err != nil && !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
+		r.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
+		r.degraded.NotRead("the CI/CD variables of "+owner, reason(err))
+	}
+}
+
+func (r *reader) projectVariables(ctx context.Context) ([]*gitlab.ProjectVariable, error) {
+	if r.access() < gitlab.MaintainerPermissions {
+		return nil, errMissingRight
+	}
+	list, err := collect(func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {
+		opt := &gitlab.ListProjectVariablesOptions{Page: 1, PerPage: perPage}
+		return r.s.API.ProjectVariables.ListVariables(r.s.Project.ID, opt, gitlab.WithContext(ctx), p)
+	})
+	r.notRead("project "+r.s.Path, err)
+	return list, err
+}
+
+func settingsVariables(list []*gitlab.ProjectVariable) []model.SettingsVariable {
+	out := make([]model.SettingsVariable, 0, len(list))
+	for _, v := range list {
+		out = append(out, model.SettingsVariable{
+			Name: v.Key, Type: string(v.VariableType), Environment: v.EnvironmentScope, Protected: v.Protected, Masked: v.Masked,
+		})
 	}
 	return out
 }
