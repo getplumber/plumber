@@ -117,8 +117,10 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # The secret is a fine-grained GitLab token that reads the fixture project
-      # only: Project, Branch and Repository, Read.
+      # The secret is a fine-grained GitLab token of a Maintainer that reads the
+      # fixture project only: Project, Repository, Branch, Commit, Repository Tag,
+      # CI Config, Variable, Protected Branch, Protected Tag, Approval
+      # Configuration and Approval Rule, all Read.
       - name: Run the GitLab e2e rows
         env:
           GITLAB_TOKEN: ${{ secrets.PLUMBER_E2E_GITLAB_TOKEN }}
@@ -188,7 +190,8 @@ jobs:
       # HEAD is the PR merge commit and HEAD^1 its base. --no-renames lists both
       # sides of a move, so moving a file into v1/ still reports where it came from.
       # go.mod and go.sum take additions only: a new requirement and its go.sum
-      # lines, never a removed or changed line, so syncs from main still merge.
+      # lines, never a removed or changed one, so syncs from main still merge. A
+      # requirement can become direct: its place and "// indirect" don't count.
       - name: Check changed paths
         run: |
           outside="$(git diff --no-renames --name-only HEAD^1 HEAD \
@@ -198,8 +201,10 @@ jobs:
             echo "$outside"
             exit 1
           fi
-          removed="$(git diff --no-renames --unified=0 HEAD^1 HEAD -- go.mod go.sum \
-            | grep -E '^-' | grep -Ev '^--- ' || true)"
+          lines() { git show "$1" | sed -E 's|^[[:space:]]+||; s|[[:space:]]*// indirect$||' | LC_ALL=C sort -u; }
+          removed="$(for file in go.mod go.sum; do
+            LC_ALL=C comm -23 <(lines "HEAD^1:$file") <(lines "HEAD:$file")
+          done)"
           if [ -n "$removed" ]; then
             echo "go.mod and go.sum take additions only (rule 2 of v1/AGENTS.md). Removed or changed lines:"
             echo "$removed"
