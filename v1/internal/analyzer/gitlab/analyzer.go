@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -67,29 +69,19 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	var p *model.Pipeline
-	var vars map[string]model.Variable
-	controls = analyzer.Fetch(ctx, in.Log, a.Name(), controls, map[string]analyzer.Read{
-		pipeline.Name: func(ctx context.Context) error {
-			p = r.readPipeline(ctx)
-			return nil
-		},
-		variables.Name: func(ctx context.Context) error {
-			vars = r.variables(ctx)
-			return nil
-		},
-	})
+	var f fetched
+	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f))
 	if len(controls) == 0 {
 		return []finding.Finding{}, nil
 	}
-	doc, err := read(in, a.Name(), p, vars)
+	doc, err := f.document(in, a.Name())
 	if err != nil {
 		return nil, err
 	}
 	return analyzer.Evaluate(ctx, in, doc, controls)
 }
 
-func (a Analyzer) local(in analyzer.Input) (*Document, error) {
+func (a Analyzer) local(in analyzer.Input) (*document.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
 	if unread > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
@@ -97,7 +89,7 @@ func (a Analyzer) local(in analyzer.Input) (*Document, error) {
 	return doc, err
 }
 
-func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*Document, error) {
+func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {
 	if p.LintError != nil {
 		doc, unread, err := Load(p.Files, p.ConfigPath)
 		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)

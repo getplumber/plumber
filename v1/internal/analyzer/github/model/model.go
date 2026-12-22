@@ -11,6 +11,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
+const WorkflowsDir = ".github/workflows"
+
 type Workflow struct {
 	Path     string            `json:"path"`
 	Jobs     []Job             `json:"jobs"`

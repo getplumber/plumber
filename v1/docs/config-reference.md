@@ -720,13 +720,13 @@ Where the CI/CD functions come from.
 
 #### `gitlab.functions.authorized_sources`
 
-Verifies that every CI/CD function referenced by a job's run: steps comes from a trusted source: an allowlisted pattern or the project's own root namespace on the same GitLab instance.
+Verifies that every CI/CD function referenced by a job's `run:` steps comes from a trusted source: an allowlisted pattern or the project's own top-level group on the same GitLab instance. Local and `builtin://` functions are out of scope. A reference with a variable, or with a `.` or `..` segment, is never trusted.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `trusted_functions` | list of strings | Lists function sources that are always allowed; each entry is matched as literal text against the func: reference and supports wildcards. |
-| `trust_same_group_functions` | bool | Trusts function references hosted on the scanned GitLab instance under the project's root namespace. |
+| `trust_same_group_functions` | bool | Trusts function references under the project's top-level group, on the GitLab instance's host or its container registry. An offline run doesn't know the project, so it trusts no group. |
 
 ## `mise`
 

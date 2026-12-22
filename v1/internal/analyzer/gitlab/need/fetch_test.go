@@ -1,4 +1,4 @@
-package analyzer
+package need
 
 import (
 	"bytes"
@@ -11,7 +11,23 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
+
+func ctl(name string, needs ...check.Need) check.Control {
+	on := control.Toggle{Enabled: true}
+	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
+}
+
+func checksOf(controls []check.Control) []string {
+	var out []string
+	for _, c := range controls {
+		for _, ck := range c.Checks {
+			out = append(out, c.Name+"."+ck.Name)
+		}
+	}
+	return out
+}
 
 func TestFetch(t *testing.T) {
 	t.Parallel()
@@ -71,7 +87,7 @@ func TestFetch(t *testing.T) {
 		},
 		{
 			name:     "a need with no read, such as files the plan cloned",
-			controls: []check.Control{ctl("container", workflows)},
+			controls: []check.Control{ctl("container", check.Need{Name: "files", Paths: []string{"/ci/*"}, Offline: true})},
 			want:     want{controls: []string{"container.check"}},
 		},
 		{
@@ -89,7 +105,7 @@ func TestFetch(t *testing.T) {
 			t.Parallel()
 			var mu sync.Mutex
 			var reads []string
-			read := func(name string) Read {
+			readOf := func(name string) Read {
 				return func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()
@@ -98,9 +114,8 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
-			in := Input{Log: zerolog.New(&logs), Provider: forge("gitlab")}
-			got := Fetch(t.Context(), in.Log, "gitlab", tt.controls, map[string]Read{
-				"pipeline": read("pipeline"), "variables": read("variables"), "protections": read("protections"),
+			got := Fetch(t.Context(), zerolog.New(&logs), tt.controls, map[string]Read{
+				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
 			})
 			assert.Equal(t, tt.want.controls, checksOf(got))
 			assert.ElementsMatch(t, tt.want.reads, reads)

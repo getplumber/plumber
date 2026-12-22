@@ -69,7 +69,7 @@ func TestNewCmd(t *testing.T) {
 	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  container:\n    enabled: true\n")
 	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
 	ciFile := writeFile(t, filepath.Join(conf, "ci-file.yaml"), "version: \"3.0\"\ngitlab:\n  ci_file: ci/main.yml\n")
-	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n")
+	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n  functions:\n    enabled: false\n")
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", work)
@@ -237,7 +237,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, every control skipped",
 			cwd:  "both",
-			args: []string{"--offline", "--skip-controls", "container,mise"},
+			args: []string{"--offline", "--skip-controls", "container,functions,mise"},
 			want: want{error: equalError("no control to run")},
 		},
 		{

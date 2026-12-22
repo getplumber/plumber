@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
@@ -128,6 +129,38 @@ func TestNewReader(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.sha, r.s.SHA)
+		})
+	}
+}
+
+func TestReaderDescribe(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		project model.Project
+	}
+	tests := []struct {
+		name    string
+		project string
+		want    want
+	}{
+		{
+			name:    "the registry of the host",
+			project: `{"id": 1, "default_branch": "main", "path_with_namespace": "g/p"}`,
+			want:    want{project: model.Project{Path: "g/p", Host: "gitlab.com", RegistryHost: "registry.gitlab.com"}},
+		},
+		{
+			name:    "the registry the project names",
+			project: `{"id": 1, "default_branch": "main", "path_with_namespace": "G/p", "container_registry_image_prefix": " Registry.Example.com/g/p "}`,
+			want:    want{project: model.Project{Path: "G/p", Host: "gitlab.com", RegistryHost: "registry.example.com"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			routes := projectRoutes()
+			routes[projectPath] = route{body: tt.project}
+			srv, _ := server(t, routes)
+			assert.Equal(t, tt.want.project, testReader(t, srv, &bytes.Buffer{}).describe())
 		})
 	}
 }

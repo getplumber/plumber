@@ -42,6 +42,7 @@ func TestControls(t *testing.T) {
 			want: []string{
 				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
 				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
+				"functions.authorized_sources: gitlab.functions.authorized_sources, reads pipeline, project",
 			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},
@@ -54,12 +55,6 @@ func TestControls(t *testing.T) {
 			assert.Equal(t, tt.want, describe(got))
 		})
 	}
-}
-
-func TestNeeds(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, pipeline)
-	assert.Equal(t, check.Need{Name: "variables"}, variables)
 }
 
 func everyCheckOn() *configgitlab.Gitlab {

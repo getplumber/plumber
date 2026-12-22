@@ -3,11 +3,13 @@ package gitlab
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/rs/zerolog"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
@@ -33,4 +35,13 @@ func newReader(ctx context.Context, in analyzer.Input) (*reader, error) {
 		return nil, err
 	}
 	return &reader{log: in.Log, s: s, reads: map[source]func() ([]byte, error){}}, nil
+}
+
+func (r *reader) describe() model.Project {
+	host := strings.ToLower(r.s.Host)
+	registry := "registry." + host
+	if prefix := strings.TrimSpace(r.s.Project.ContainerRegistryImagePrefix); prefix != "" {
+		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
+	}
+	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry}
 }

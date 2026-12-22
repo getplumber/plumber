@@ -16,7 +16,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -90,6 +92,9 @@ func resolved(merged string, includes ...model.Include) *model.Pipeline {
 	}
 }
 
+const functionsCI = "build:\n  image: b@sha256:0\n  run:\n    - func: registry.gitlab.com/acme/tools/greet:1\n" +
+	"    - func: ./local\n    - func: registry.gitlab.com/other/greet:1\n"
+
 func TestAnalyzerDocument(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -152,6 +157,11 @@ func TestAnalyzerDocument(t *testing.T) {
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
 			},
+		},
+		{
+			name:  "functions offline: no project, so no group to trust",
+			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte(functionsCI)}},
+			want:  want{findings: []string{"ISSUE-415 build .gitlab-ci.yml:4 ", "ISSUE-415 build .gitlab-ci.yml:6 "}},
 		},
 		{
 			name: "lint fails, every include in the repository",
@@ -219,7 +229,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(zerolog.ConsoleWriter{Out: &logs, NoColor: true, PartsExclude: []string{zerolog.TimestampFieldName}}), Files: tt.files}
 			a := withFile(tt.file)
-			var doc *Document
+			var doc *document.Document
 			var err error
 			if tt.pipeline == nil {
 				doc, err = a.local(in)
@@ -268,7 +278,7 @@ func TestAnalyzerRun(t *testing.T) {
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	containerOn := controls(configgitlab.Default())
-	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(pipeline)}}}
+	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
 		findings []string
@@ -307,6 +317,21 @@ func TestAnalyzerRun(t *testing.T) {
 			routes:   routes(route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}),
 			controls: containerOn,
 			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
+		},
+		{
+			name: "functions: the project's own group is trusted, even when lint fails, and no variables are read",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main", "path_with_namespace": "acme/app"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+				rootPath:    {body: functionsCI},
+			},
+			controls: []check.Control{containerOn[1]},
+			want: want{
+				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
+				requests: slices.Concat(session, pipelineReads),
+				logs:     "gitlab: the resolved pipeline isn't read",
+			},
 		},
 		{
 			name:     "the project can't be read: the run fails",

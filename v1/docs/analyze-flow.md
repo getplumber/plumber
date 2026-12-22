@@ -158,7 +158,8 @@ each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
 key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a
-template, a component or a URL), one warning counts them. `--ci-file` without `--offline` is a usage error, and the key
+template, a component or a URL), one warning counts them. It doesn't know the project either, so
+`trust_same_group_functions` trusts no group. `--ci-file` without `--offline` is a usage error, and the key
 is ignored, since a remote run reads the CI file the project names.
 
 ## Source and static analysis
