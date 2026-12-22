@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -11,12 +10,6 @@ import (
 type unsafeExpansionInput struct {
 	Scripts []jobScript             `json:"scripts"`
 	Config  unsafeExpansionSettings `json:"config"`
-}
-
-type jobScript struct {
-	model.Script
-
-	Job string `json:"job"`
 }
 
 type unsafeExpansionSettings struct {
@@ -31,17 +24,11 @@ func UnsafeVariableExpansion(cfg configgitlab.UnsafeVariableExpansion) check.Che
 }
 
 func unsafeExpansionOf(doc *document.Document, cfg configgitlab.UnsafeVariableExpansion) unsafeExpansionInput {
-	in := unsafeExpansionInput{
-		Scripts: []jobScript{},
+	return unsafeExpansionInput{
+		Scripts: jobScripts(doc.CI),
 		Config: unsafeExpansionSettings{
 			DangerousVariables: append([]string{}, cfg.DangerousVariables...),
 			AllowedPatterns:    append([]string{}, cfg.AllowedPatterns...),
 		},
 	}
-	for _, job := range doc.CI.Jobs {
-		for _, s := range job.Scripts {
-			in.Scripts = append(in.Scripts, jobScript{Script: s, Job: job.Name})
-		}
-	}
-	return in
 }

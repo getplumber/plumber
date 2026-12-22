@@ -46,6 +46,7 @@ func TestControls(t *testing.T) {
 				"pipeline.debug_trace: gitlab.pipeline.debug_trace, reads pipeline",
 				"pipeline.unsafe_variable_expansion: gitlab.pipeline.unsafe_variable_expansion, reads pipeline",
 				"pipeline.overridden_variables: gitlab.pipeline.overridden_variables, reads pipeline",
+				"pipeline.unverified_scripts: gitlab.pipeline.unverified_scripts, reads pipeline",
 				"pipeline.docker_in_docker: gitlab.pipeline.docker_in_docker, reads pipeline, variables",
 			},
 		},

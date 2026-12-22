@@ -17,6 +17,7 @@ func controls(s *configgitlab.Gitlab) []check.Control {
 			pipeline.DebugTrace(p.DebugTrace),
 			pipeline.UnsafeVariableExpansion(p.UnsafeVariableExpansion),
 			pipeline.OverriddenVariables(p.OverriddenVariables),
+			pipeline.UnverifiedScripts(p.UnverifiedScripts),
 			pipeline.DockerInDocker(p.DockerInDocker),
 		),
 	}
