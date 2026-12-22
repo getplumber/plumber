@@ -83,6 +83,8 @@ path after the project is refused.
 
 Without a target, the `git` binary finds the clone from the working directory or one of its parents, linked worktrees
 included. The target is the `origin` remote, and the ref is `HEAD`. Without git installed, a target is required.
+The run reads that commit from the provider, not the files on disk, and exits 2 when the commit isn't pushed. Every
+remote run logs the repository and the commit it analyzes.
 
 The provider is found in this order, and the run exits 2 when none of them settles it:
 
@@ -157,7 +159,8 @@ preflight, so imports and settings aren't read: a control that needs what only t
 each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
 so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
-key names, and the `include:local` files it reaches. When the pipeline has other includes (another project, a
+key names, and the `include:local` files it reaches. `*` and `**` match as on
+GitLab, except that they also find files git ignores. They skip nested clones. When the pipeline has other includes (another project, a
 template, a component or a URL), one warning counts them. It knows the project only from the variables GitLab CI
 sets: `CI_SERVER_FQDN` for the host, `CI_PROJECT_PATH`, `CI_REGISTRY` and `CI_DEFAULT_BRANCH`. A check that needs one
 that isn't set says so once. `--ci-file` without `--offline` is a usage error, and the key

@@ -1,0 +1,81 @@
+command: plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.container
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "medium",
+        "file": "wildcard/jobs/build.yml",
+        "line": 2,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "high",
+        "file": "wildcard/jobs/build.yml",
+        "line": 2,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `node:latest` without a digest."
+      },
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "medium",
+        "file": "wildcard/jobs/deploy/eu/prod.yml",
+        "line": 2,
+        "job": "prod-eu",
+        "image": "debian:latest",
+        "tag": "latest",
+        "message": "Job `prod-eu` uses the forbidden tag `latest` of image `debian:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "high",
+        "file": "wildcard/jobs/deploy/eu/prod.yml",
+        "line": 2,
+        "job": "prod-eu",
+        "image": "debian:latest",
+        "tag": "latest",
+        "message": "Job `prod-eu` uses image `debian:latest` without a digest."
+      },
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "medium",
+        "file": "wildcard/jobs/deploy/prod.yml",
+        "line": 2,
+        "job": "prod",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `prod` uses the forbidden tag `latest` of image `alpine:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab",
+        "control": "container",
+        "severity": "high",
+        "file": "wildcard/jobs/deploy/prod.yml",
+        "line": 2,
+        "job": "prod",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `prod` uses image `alpine:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  WRN found 6 findings

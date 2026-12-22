@@ -1,0 +1,3 @@
+prod:
+  image: alpine:latest
+  script: [make]

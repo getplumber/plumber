@@ -62,6 +62,11 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{"gitlab"},
 		},
 		{
+			name:   "analyze-offline-include-wildcard",
+			args:   []string{"analyze", "--offline", "--ci-file", "wildcard/ci.yml", "--controls", "gitlab.container"},
+			inputs: []string{"wildcard"},
+		},
+		{
 			name:   "analyze-offline-include-warning",
 			args:   []string{"analyze", "--offline", "--ci-file", "gitlab/remote.yml"},
 			inputs: []string{"gitlab"},

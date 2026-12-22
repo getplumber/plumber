@@ -189,7 +189,7 @@ func TestClientSession(t *testing.T) {
 			name:   "no ref",
 			routes: map[string]route{projectPath: project},
 			ref:    "v1.0",
-			want:   want{requests: []string{projectPath, commitPath("v1%2E0")}, error: errorContains("project g/p has no ref v1.0")},
+			want:   want{requests: []string{projectPath, commitPath("v1%2E0")}, error: errorContains("project g/p has no ref v1.0: check that it's pushed")},
 		},
 		{
 			name:   "default branch gone",

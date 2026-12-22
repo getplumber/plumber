@@ -39,6 +39,7 @@ func (c *Clone) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.log.Info().Msgf("analyzing %s at commit %.8s", c.source, remote.Commit)
 	if len(paths) == 0 {
 		return fstest.MapFS{}, nil
 	}

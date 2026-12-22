@@ -105,7 +105,7 @@ func (s *Session) resolve(ctx context.Context, ref string) (*gitlab.Project, str
 	}
 	switch {
 	case errors.Is(commitErr, gitlab.ErrNotFound) && ref != "":
-		return nil, "", fmt.Errorf("project %s has no ref %s", s.Path, ref)
+		return nil, "", fmt.Errorf("project %s has no ref %s: check that it's pushed", s.Path, ref)
 	case errors.Is(commitErr, gitlab.ErrNotFound):
 		return nil, "", fmt.Errorf("project %s has no commit on its default branch", s.Path)
 	case commitErr != nil:

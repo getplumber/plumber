@@ -228,13 +228,13 @@ func TestClientResolve(t *testing.T) {
 			name:   "no ref",
 			ref:    "v1.0",
 			routes: map[string]route{repoPath: {body: `{"default_branch": "main"}`}},
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0")},
+			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
 		},
 		{
 			name:   "invalid ref",
 			ref:    "v1.0",
 			routes: with(resolveRoutes("", "abc"), commitsPath+"v1.0", route{status: http.StatusUnprocessableEntity, body: `{"message": "No commit found for SHA: v1.0"}`}),
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0")},
+			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
 		},
 		{
 			name:   "empty repository",

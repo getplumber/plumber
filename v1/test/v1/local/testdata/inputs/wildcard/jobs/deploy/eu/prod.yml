@@ -1,0 +1,3 @@
+prod-eu:
+  image: debian:latest
+  script: [make]

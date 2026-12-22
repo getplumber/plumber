@@ -77,7 +77,7 @@ func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, e
 		if c.ref == "" {
 			return "", c.noDefaultCommit()
 		}
-		return "", fmt.Errorf("%s/%s has no ref %s", c.owner, c.repo, c.ref)
+		return "", fmt.Errorf("%s/%s has no ref %s: check that it's pushed", c.owner, c.repo, c.ref)
 	}
 	return "", fmt.Errorf("read %s/%s: %w", c.owner, c.repo, err)
 }
