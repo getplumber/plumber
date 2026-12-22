@@ -8,13 +8,16 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 )
 
-var errMissingRight = errors.New("the token needs the Maintainer role")
+var (
+	errMissingRight   = errors.New("the token needs the Maintainer role")
+	errHiddenSettings = errors.New("GitLab doesn't show the project's merge settings to this token")
+)
 
 func reason(err error) string {
 	if graphql, ok := errors.AsType[*gitlab.GraphQLResponseError](err); ok {
 		err = graphql.Err
 	}
-	if errors.Is(err, errMissingRight) || isForbidden(err) {
+	if errors.Is(err, errMissingRight) || errors.Is(err, errHiddenSettings) || isForbidden(err) {
 		return "missing right"
 	}
 	if resp, ok := errors.AsType[*gitlab.ErrorResponse](err); ok && resp.Response != nil {

@@ -38,9 +38,10 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
 
 ## Running the e2e suites
 
-- The rows of v1 need read access and nothing more. On v0, rows 501 and 505 (both providers) and 503, 506 and 601
-  (GitLab) also read the project's settings. They need Administration read on the GitHub fixture, and on GitLab the
-  `read_api` scope and the Maintainer role. With less, they report the settings as unknown and their goldens differ.
+- The rows of v1 need read access and nothing more, except GitLab rows 501, 503, 505 and 506. Those also read the
+  project's settings, like v0's rows 501 and 505 (both providers) and 503, 506 and 601 (GitLab). They need
+  Administration read on the GitHub fixture, and on GitLab the `read_api` scope and the Maintainer role. With less, they
+  report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
 - Keep `issue-402-ref` on the GitLab fixture as both a branch and a tag. The `issue-402` branch includes

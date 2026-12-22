@@ -22,6 +22,10 @@ type fetched struct {
 	branches  []string
 	tagRules  []model.TagRule
 	tags      []string
+
+	approvalRules    []model.ApprovalRule
+	approvalSettings *model.ApprovalSettings
+	mergeSettings    *model.MergeSettings
 }
 
 func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]need.Read {
@@ -82,6 +86,18 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]need.Read 
 			f.tags, err = r.tags(ctx, model.TagPatterns(s.Protection.Tags.NamePatterns))
 			return err
 		},
+		need.ApprovalRules.Name: func(ctx context.Context) (err error) {
+			f.approvalRules, err = r.approvalRules(ctx)
+			return err
+		},
+		need.ApprovalSettings.Name: func(ctx context.Context) (err error) {
+			f.approvalSettings, err = r.approvalSettings(ctx)
+			return err
+		},
+		need.MergeSettings.Name: func(context.Context) (err error) {
+			f.mergeSettings, err = r.mergeSettings()
+			return err
+		},
 		need.Scripts.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			return nil
@@ -103,5 +119,6 @@ func (f *fetched) document(in analyzer.Input, name string) (*document.Document, 
 func (f *fetched) settle(doc *document.Document) *document.Document {
 	doc.Project, doc.Variables = f.project, f.settings
 	doc.BranchRules, doc.Branches, doc.TagRules, doc.Tags = f.rules, f.branches, f.tagRules, f.tags
+	doc.ApprovalRules, doc.ApprovalSettings, doc.MergeSettings = f.approvalRules, f.approvalSettings, f.mergeSettings
 	return doc
 }

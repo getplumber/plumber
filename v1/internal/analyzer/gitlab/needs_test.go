@@ -122,10 +122,12 @@ func TestFetchedSettle(t *testing.T) {
 			fetched: fetched{
 				project: &model.Project{Path: "g/p"}, settings: []model.SettingsVariable{{Name: "T"}},
 				rules: []model.BranchRule{{Pattern: "main"}}, branches: []string{"main"}, tagRules: []model.TagRule{{Pattern: "**"}}, tags: []string{"v1"},
+				approvalRules: []model.ApprovalRule{{Name: "a"}}, approvalSettings: &model.ApprovalSettings{PreventApprovalByAuthor: true}, mergeSettings: &model.MergeSettings{MergeMethod: "ff"},
 			},
 			want: want{doc: &document.Document{
 				Project: &model.Project{Path: "g/p"}, Variables: []model.SettingsVariable{{Name: "T"}},
 				BranchRules: []model.BranchRule{{Pattern: "main"}}, Branches: []string{"main"}, TagRules: []model.TagRule{{Pattern: "**"}}, Tags: []string{"v1"},
+				ApprovalRules: []model.ApprovalRule{{Name: "a"}}, ApprovalSettings: &model.ApprovalSettings{PreventApprovalByAuthor: true}, MergeSettings: &model.MergeSettings{MergeMethod: "ff"},
 			}},
 		},
 		{name: "nothing read", want: want{doc: &document.Document{}}},

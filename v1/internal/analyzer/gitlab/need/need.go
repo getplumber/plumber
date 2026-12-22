@@ -14,4 +14,7 @@ var (
 	Branches          = check.Need{Name: "branches"}
 	ProtectedTags     = check.Need{Name: "protected tags"}
 	Tags              = check.Need{Name: "tag list"}
+	ApprovalRules     = check.Need{Name: "approval rules"}
+	ApprovalSettings  = check.Need{Name: "approval settings"}
+	MergeSettings     = check.Need{Name: "merge settings"}
 )

@@ -25,6 +25,7 @@ func TestReason(t *testing.T) {
 		want want
 	}{
 		{name: "no Maintainer role", err: errMissingRight, want: want{reason: "missing right"}},
+		{name: "settings GitLab leaves out", err: errHiddenSettings, want: want{reason: "missing right"}},
 		{name: "refused", err: response(http.StatusForbidden), want: want{reason: "missing right"}},
 		{name: "no token", err: response(http.StatusUnauthorized), want: want{reason: "missing right"}},
 		{name: "a server error", err: response(http.StatusBadGateway), want: want{reason: "call failed (502)"}},
