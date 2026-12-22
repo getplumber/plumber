@@ -85,8 +85,8 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
 				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
 				Includes: []model.Include{
-					{Type: "file", Location: "/x.yml", Ref: "t/x@1.0", File: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
-					{Type: "template", Location: "Gone.yml", File: "gone.yml", Err: fs.ErrNotExist},
+					{Type: "file", Location: "/x.yml", Ref: "t/x@1.0", ReportedFile: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
+					{Type: "template", Location: "Gone.yml", ReportedFile: "gone.yml", Err: fs.ErrNotExist},
 				},
 			},
 			vars: map[string]model.Variable{"R": {Value: "r"}},
@@ -105,7 +105,7 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  component: $CI_SERVER_FQDN/g/c/scan@1\n  inputs: {job_name: sast}\nsast:\n  stage: s\n")}},
 				Merged:     []byte("sast:\n  stage: s\n  script: [x]\n"),
 				Includes: []model.Include{{
-					Type: "component", Location: "gitlab.com/g/c/scan@1", File: "gitlab.com/g/c/scan@1",
+					Type: "component", Location: "gitlab.com/g/c/scan@1", ReportedFile: "gitlab.com/g/c/scan@1",
 					Origin: model.Origin{Kind: "component", Location: "gitlab.com/g/c/scan@1"},
 					Data:   []byte("spec:\n  inputs:\n    job_name: {default: scan}\n---\n\"$[[ inputs.job_name ]]\":\n  script: [x]\n"),
 				}},
@@ -122,7 +122,7 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  project: g/p\n  ref: v1\n  file: /t.yml\nx:\n  stage: s\n")}},
 				Merged:     []byte("x:\n  stage: s\n  script: [x]\n"),
 				Includes: []model.Include{{
-					Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", File: "t.yml", InProject: true,
+					Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", ReportedFile: "t.yml", InProject: true,
 					Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("x:\n  script: [x]\n"),
 				}},
 			},
@@ -138,9 +138,9 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include: ci/a.yml\n")}},
 				Merged:     []byte("{}\n"),
 				Includes: []model.Include{
-					{Type: "local", Location: "/ci/a.yml", File: "ci/a.yml", InProject: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
+					{Type: "local", Location: "/ci/a.yml", ReportedFile: "ci/a.yml", InProject: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
 						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
-					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, File: "https://h/g/lib/-/blob/s/t.yml",
+					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, ReportedFile: "https://h/g/lib/-/blob/s/t.yml",
 						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/lib", Ref: "v1"}, Data: []byte("{}\n")},
 				},
 			},
@@ -151,6 +151,24 @@ func TestResolve(t *testing.T) {
 					inc.Branch, inc.Tag = true, true
 					return inc
 				}(),
+			}},
+		},
+		{
+			name: "an include pinned in a file of the same project included as a project file",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  project: g/p\n  ref: v1\n  file: /t.yml\n")}},
+				Merged:     []byte("{}\n"),
+				Includes: []model.Include{
+					{Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", ReportedFile: "t.yml", InProject: true,
+						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("include:\n  project: g/lib\n  ref: v2\n  file: /n.yml\n")},
+					{Type: "file", Location: "/n.yml", Project: "g/lib", Ref: "v2", ReportedFile: "https://h/g/lib/-/blob/s/n.yml",
+						Origin: model.Origin{Kind: "project", Location: "/n.yml", Project: "g/lib", Ref: "v2"}, Data: []byte("{}\n")},
+				},
+			},
+			want: want{jobs: []model.Job{}, includes: []model.Included{
+				entry(model.NewIncluded("project", "/t.yml", "v1"), "ci.yml", 3),
+				entry(model.NewIncluded("project", "/n.yml", "v2"), "t.yml", 3),
 			}},
 		},
 		{

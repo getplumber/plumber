@@ -24,18 +24,22 @@ type Project struct {
 	DefaultBranch string `json:"default_branch"`
 }
 
+type LintInclude struct {
+	Type     string
+	Location string
+}
+
 type Include struct {
+	LintInclude
 	RefFacts
 
-	Type      string
-	Location  string
-	File      string
-	Project   string
-	Ref       string
-	InProject bool
-	Origin    Origin
-	Data      []byte
-	Err       error
+	Project      string
+	Ref          string
+	ReportedFile string
+	InProject    bool
+	Origin       Origin
+	Data         []byte
+	Err          error
 }
 
 func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
