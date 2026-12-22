@@ -11,20 +11,20 @@ func TestParseReference(t *testing.T) {
 	tests := []struct {
 		name string
 		ref  string
-		want reference
+		want Reference
 	}{
-		{name: "tag", ref: "node:22", want: reference{Name: "node", Tag: "22"}},
-		{name: "digest", ref: "node@sha256:ab", want: reference{Name: "node", Digest: "sha256:ab"}},
-		{name: "tag and digest", ref: "node:22@sha256:ab", want: reference{Name: "node:22", Digest: "sha256:ab"}},
-		{name: "registry port", ref: "localhost:5000/app", want: reference{Name: "localhost:5000/app"}},
-		{name: "registry port and tag", ref: "localhost:5000/app:1", want: reference{Name: "localhost:5000/app", Tag: "1"}},
-		{name: "untagged", ref: "node", want: reference{Name: "node"}},
-		{name: "two at signs", ref: "a@b@c:1", want: reference{Name: "a@b@c", Tag: "1"}},
+		{name: "tag", ref: "node:22", want: Reference{Name: "node", Tag: "22"}},
+		{name: "digest", ref: "node@sha256:ab", want: Reference{Name: "node", Digest: "sha256:ab"}},
+		{name: "tag and digest", ref: "node:22@sha256:ab", want: Reference{Name: "node:22", Digest: "sha256:ab"}},
+		{name: "registry port", ref: "localhost:5000/app", want: Reference{Name: "localhost:5000/app"}},
+		{name: "registry port and tag", ref: "localhost:5000/app:1", want: Reference{Name: "localhost:5000/app", Tag: "1"}},
+		{name: "untagged", ref: "node", want: Reference{Name: "node"}},
+		{name: "two at signs", ref: "a@b@c:1", want: Reference{Name: "a@b@c", Tag: "1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, parseReference(tt.ref))
+			assert.Equal(t, tt.want, ParseReference(tt.ref))
 		})
 	}
 }

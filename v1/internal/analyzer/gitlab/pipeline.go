@@ -61,7 +61,7 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 			out[i].Err = err
 			continue
 		}
-		out[i].File = file
+		out[i].File, out[i].Own = file, inc.Blob != "" && file != inc.Blob
 		g.Go(func() error {
 			out[i].Data, out[i].Err = r.fetch(ctx, src)
 			return nil

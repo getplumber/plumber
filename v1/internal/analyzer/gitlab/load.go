@@ -67,7 +67,9 @@ func (r *localReader) readAll(main *localFile) {
 		for i, name := range names {
 			wg.Go(func() {
 				if data, err := fs.ReadFile(r.fsys, name); err == nil {
-					next[i] = r.parse(model.Decode(name, data))
+					src := model.Decode(name, data)
+					src.Own = true
+					next[i] = r.parse(src)
 				}
 			})
 		}
@@ -126,7 +128,9 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	var includes []model.Source
 	for _, inc := range p.Includes {
 		if inc.Err == nil {
-			includes = append(includes, model.Decode(inc.File, inc.Data))
+			src := model.Decode(inc.File, inc.Data)
+			src.Own = inc.Own
+			includes = append(includes, src)
 		}
 	}
 	c, err := model.Resolve(model.Decode(p.ConfigPath, main), includes, p.Merged)

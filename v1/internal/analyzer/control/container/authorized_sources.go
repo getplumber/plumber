@@ -30,7 +30,7 @@ func AuthorizedSourcesInput(images []Image, s AuthorizedSourcesSettings) any {
 	for _, img := range images {
 		sourced := sourcedImage{Image: img}
 		if img.Resolved {
-			ref := parseReference(img.Ref)
+			ref := ParseReference(img.Ref)
 			sourced.Source, sourced.Official = imageSource(img.Ref)
 			sourced.Tag, sourced.Digest = ref.Tag, ref.Digest
 		}

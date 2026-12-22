@@ -11,6 +11,8 @@ func TestResolve(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		dflt     *Image
+		files    []string
+		vars     map[string]Variable
 		jobs     []Job
 		problems []string
 		error    string
@@ -52,6 +54,33 @@ func TestResolve(t *testing.T) {
 			}},
 		},
 		{
+			name: "variables, scripts and services from the files, the project's own files kept",
+			main: "include: c.yml\nvariables:\n  G: g\nown:\n  variables:\n    A: a\n  script: [x]\n  services: [s:1]\n",
+			includes: []Source{func() Source {
+				src := Decode("c.yml", []byte("variables:\n  H: h\n"))
+				src.Own = true
+				return src
+			}()},
+			merged: "variables:\n  G: g\n  H: h\n  GONE: x\nown:\n  variables:\n    A: a\n    B: b\n  script: [x, more]\n  services: [s:1, new:1]\n",
+			want: want{
+				files: []string{".gitlab-ci.yml", "c.yml"},
+				vars: map[string]Variable{
+					"G":    {Value: "g", File: ".gitlab-ci.yml", Line: 3},
+					"H":    {Value: "h", File: "c.yml", Line: 2},
+					"GONE": {Value: "x", Unlocated: true},
+				},
+				jobs: []Job{{
+					Name: "own", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true,
+					Variables: map[string]Variable{
+						"A": {Value: "a", File: ".gitlab-ci.yml", Line: 6},
+						"B": {Value: "b", File: ".gitlab-ci.yml", Line: 4, Unlocated: true},
+					},
+					Scripts:  []Script{{Text: "x", File: ".gitlab-ci.yml", Line: 7}, {Text: "more", File: ".gitlab-ci.yml", Line: 4}},
+					Services: []Image{{Ref: "s:1", File: ".gitlab-ci.yml", Line: 8}, {Ref: "new:1", File: ".gitlab-ci.yml", Line: 4}},
+				}},
+			},
+		},
+		{
 			name:   "default image line from the file",
 			main:   "default:\n  image: d:1\n",
 			merged: "default:\n  image: d:1\n",
@@ -77,6 +106,10 @@ func TestResolve(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.dflt, c.Default)
+			if tt.want.files != nil {
+				assert.Equal(t, tt.want.files, c.ProjectFiles)
+				assert.Equal(t, tt.want.vars, c.Variables)
+			}
 			assert.Equal(t, tt.want.jobs, c.Jobs)
 			var problems []string
 			for _, p := range c.Problems {

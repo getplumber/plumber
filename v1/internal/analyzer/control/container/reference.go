@@ -5,20 +5,20 @@ import (
 	"strings"
 )
 
-type reference struct {
+type Reference struct {
 	Name   string
 	Tag    string
 	Digest string
 }
 
-func parseReference(ref string) reference {
+func ParseReference(ref string) Reference {
 	if name, digest, ok := strings.Cut(ref, "@"); ok && !strings.Contains(digest, "@") {
-		return reference{Name: name, Digest: digest}
+		return Reference{Name: name, Digest: digest}
 	}
 	if name, tag, ok := strings.CutLast(ref, ":"); ok && !strings.Contains(tag, "/") {
-		return reference{Name: name, Tag: tag}
+		return Reference{Name: name, Tag: tag}
 	}
-	return reference{Name: ref}
+	return Reference{Name: ref}
 }
 
 const dockerHub = "docker.io"

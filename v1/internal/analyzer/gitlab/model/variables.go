@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -11,28 +12,35 @@ import (
 )
 
 type Variable struct {
-	Value string
-	Raw   bool
+	Value string `json:"value"`
+	Raw   bool   `json:"-"`
+	File  string `json:"file,omitempty"`
+	Line  int    `json:"line,omitempty"`
+
+	Unlocated bool `json:"-"`
 }
 
 var predefined = map[string]Variable{"CI_TEMPLATE_REGISTRY_HOST": {Value: "registry.gitlab.com"}}
 
-func variables(node *yaml.Node) map[string]Variable {
-	if node == nil || node.Kind != yaml.MappingNode {
+func (c *Config) variables(r ref) map[string]Variable {
+	if r.node == nil || r.node.Kind != yaml.MappingNode {
 		return nil
 	}
 	out := map[string]Variable{}
-	yamldoc.Pairs(node, func(k, v *yaml.Node) {
+	yamldoc.Pairs(r.node, func(k, v *yaml.Node) {
+		at := Variable{File: cmp.Or(c.files[k], r.file), Line: k.Line}
 		if v.Kind == yaml.MappingNode {
 			value := yamldoc.Value(v, "value")
 			expand := yamldoc.Value(v, "expand")
 			if value != nil && value.Kind == yaml.ScalarNode {
-				out[k.Value] = Variable{Value: value.Value, Raw: expand != nil && slices.Contains(yaml11False, expand.Value)}
+				at.Value, at.Raw = value.Value, expand != nil && slices.Contains(yaml11False, expand.Value)
+				out[k.Value] = at
 			}
 			return
 		}
 		if v.Kind == yaml.ScalarNode && !yamldoc.IsNull(v) {
-			out[k.Value] = Variable{Value: v.Value}
+			at.Value = v.Value
+			out[k.Value] = at
 		}
 	})
 	return out
@@ -40,8 +48,15 @@ func variables(node *yaml.Node) map[string]Variable {
 
 func (c *Config) Expand(cicd map[string]Variable) {
 	for i := range c.Jobs {
-		if img := c.Jobs[i].Image; img != nil && strings.Contains(img.Ref, "$") {
-			img.Ref = expand(img.Ref, c.lookup(cicd, c.Jobs[i].variables), 0)
+		j := &c.Jobs[i]
+		lookup := c.lookup(cicd, j.Variables)
+		if j.Image != nil && strings.Contains(j.Image.Ref, "$") {
+			j.Image.Ref = expand(j.Image.Ref, lookup, 0)
+		}
+		for k := range j.Services {
+			if s := &j.Services[k]; strings.Contains(s.Ref, "$") {
+				s.Ref = expand(s.Ref, lookup, 0)
+			}
 		}
 	}
 	if c.Default != nil && strings.Contains(c.Default.Ref, "$") {
@@ -51,7 +66,7 @@ func (c *Config) Expand(cicd map[string]Variable) {
 
 func (c *Config) lookup(cicd, job map[string]Variable) func(string) (Variable, bool) {
 	return func(name string) (Variable, bool) {
-		for _, vars := range []map[string]Variable{cicd, job, c.variables, predefined} {
+		for _, vars := range []map[string]Variable{cicd, job, c.Variables, predefined} {
 			if v, ok := vars[name]; ok {
 				return v, true
 			}

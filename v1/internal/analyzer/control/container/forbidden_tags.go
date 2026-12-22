@@ -39,7 +39,7 @@ func ForbiddenTagsInput(images []Image, s ForbiddenTagsSettings) any {
 	for _, img := range images {
 		tagged := taggedImage{Image: img}
 		if img.Resolved {
-			ref := parseReference(img.Ref)
+			ref := ParseReference(img.Ref)
 			tagged.Tag, tagged.Digest, tagged.Repository = ref.Tag, ref.Digest, canonicalRepository(ref.Name)
 		}
 		in.Images = append(in.Images, tagged)

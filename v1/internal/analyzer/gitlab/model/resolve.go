@@ -25,6 +25,7 @@ type Include struct {
 	Type     string
 	Location string
 	File     string
+	Own      bool
 	Data     []byte
 	Err      error
 }
@@ -44,8 +45,13 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		j.File, j.Line = l.File, l.Line
 		locate(j.Image, l.Image)
 		locateFunctions(j, l.Functions)
+		locateVariables(j.Variables, l.Variables, j.File, j.Line)
+		locateScripts(j, l.Scripts)
+		locateServices(j, l.Services)
 	}
 	locate(c.Default, located.Default)
+	locateVariables(c.Variables, located.Variables, "", 0)
+	c.ProjectFiles = located.ProjectFiles
 	c.Problems = located.Problems
 	return c, nil
 }
@@ -55,11 +61,9 @@ func (c *Config) locations() map[string]Job {
 	if c.root == nil {
 		return at
 	}
-	c.Default = c.defaultImage()
+	c.globals()
 	c.eachJob(func(key *yaml.Node) {
-		chain, complete := c.chain(key.Value, nil)
-		img, _ := c.chainImage(chain, complete)
-		at[key.Value] = Job{File: c.files[key], Line: key.Line, Image: img, Functions: c.functions(chain)}
+		at[key.Value] = c.job(key)
 	})
 	return at
 }
@@ -80,6 +84,36 @@ func locateFunctions(j *Job, at []Function) {
 		f.File, f.Line = j.File, j.Line
 		if i < len(at) && at[i].Ref == f.Ref {
 			f.File, f.Line = at[i].File, at[i].Line
+		}
+	}
+}
+
+func locateVariables(vars, at map[string]Variable, file string, line int) {
+	for name, v := range vars {
+		v.File, v.Line, v.Unlocated = file, line, true
+		if l, ok := at[name]; ok {
+			v.File, v.Line, v.Unlocated = l.File, l.Line, false
+		}
+		vars[name] = v
+	}
+}
+
+func locateScripts(j *Job, at []Script) {
+	for i := range j.Scripts {
+		s := &j.Scripts[i]
+		s.File, s.Line = j.File, j.Line
+		if i < len(at) && at[i].Text == s.Text {
+			s.File, s.Line = at[i].File, at[i].Line
+		}
+	}
+}
+
+func locateServices(j *Job, at []Image) {
+	for i := range j.Services {
+		s := &j.Services[i]
+		s.File, s.Line = j.File, j.Line
+		if i < len(at) && at[i].Ref == s.Ref {
+			s.File, s.Line = at[i].File, at[i].Line
 		}
 	}
 }
