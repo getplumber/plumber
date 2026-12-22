@@ -271,5 +271,3 @@ differences:
     reason: 'The old CLI gives no line when the image of the job comes from `extends` or the top-level `image`, v1 points at that image.'
   - key: 'ISSUE-103 "semgrep-sast"'
     reason: 'The old CLI leaves out this template job, whose rules turn it off on this project (`SAST_EXCLUDED_ANALYZERS`, or an analyzer that isn''t enabled). v1 checks every job of the resolved pipeline and doesn''t evaluate rules.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'

@@ -48,3 +48,57 @@ func TestConfigKeywords(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigConditions(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		conditions []Condition
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "no rules", yaml: "build: {}\n"},
+		{
+			name: "each rule's if and when, from the job it extends",
+			yaml: ".t:\n  rules:\n    - if: $CI_COMMIT_TAG\n    - when: never\nbuild:\n  extends: .t\n",
+			want: want{conditions: []Condition{{If: "$CI_COMMIT_TAG"}, {When: "never"}}},
+		},
+		{name: "a rule that isn't a mapping", yaml: "build:\n  rules: [x]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte(tt.yaml))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, want{conditions: c.Jobs[len(c.Jobs)-1].Conditions})
+		})
+	}
+}
+
+func TestConfigOnly(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		only []string
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none", yaml: "build: {}\n"},
+		{name: "a list", yaml: "build:\n  only: [tags, main]\n", want: want{only: []string{"tags", "main"}}},
+		{name: "refs of a mapping", yaml: "build:\n  only:\n    refs: [tags]\n    variables: [$X]\n", want: want{only: []string{"tags"}}},
+		{name: "a reference to nothing", yaml: "build:\n  only: !reference [.gone, only]\n"},
+		{name: "an item that isn't a name", yaml: "build:\n  only: [{a: b}]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte(tt.yaml))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, want{only: c.Jobs[len(c.Jobs)-1].Only})
+		})
+	}
+}

@@ -237,7 +237,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, every control skipped",
 			cwd:  "both",
-			args: []string{"--offline", "--skip-controls", "container,components,functions,includes,pipeline,mise"},
+			args: []string{"--offline", "--skip-controls", "container,components,functions,includes,pipeline,mise,protection"},
 			want: want{error: equalError("no control to run")},
 		},
 		{

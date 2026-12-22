@@ -11,8 +11,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 func TestFetchedDocument(t *testing.T) {
@@ -89,7 +91,7 @@ func TestReaderNeeds(t *testing.T) {
 			t.Parallel()
 			srv, got := server(t, routes)
 			var f fetched
-			reads := testReader(t, srv, &bytes.Buffer{}).needs(&f)
+			reads := testReader(t, srv, &bytes.Buffer{}).needs(&f, configgitlab.Default())
 			var wg sync.WaitGroup
 			for _, name := range tt.reads {
 				wg.Go(func() { assert.NoError(t, reads[name](t.Context())) })
@@ -101,6 +103,37 @@ func TestReaderNeeds(t *testing.T) {
 				collides: f.pipeline.Includes[0].Branch && f.pipeline.Includes[0].Tag,
 				latest:   f.pipeline.Includes[1].Latest,
 			})
+		})
+	}
+}
+
+func TestFetchedSettle(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		doc *document.Document
+	}
+	tests := []struct {
+		name    string
+		fetched fetched
+		want    want
+	}{
+		{
+			name: "every setting read goes on the document",
+			fetched: fetched{
+				project: &model.Project{Path: "g/p"}, settings: []model.SettingsVariable{{Name: "T"}},
+				rules: []model.BranchRule{{Pattern: "main"}}, branches: []string{"main"}, tagRules: []model.TagRule{{Pattern: "**"}}, tags: []string{"v1"},
+			},
+			want: want{doc: &document.Document{
+				Project: &model.Project{Path: "g/p"}, Variables: []model.SettingsVariable{{Name: "T"}},
+				BranchRules: []model.BranchRule{{Pattern: "main"}}, Branches: []string{"main"}, TagRules: []model.TagRule{{Pattern: "**"}}, Tags: []string{"v1"},
+			}},
+		},
+		{name: "nothing read", want: want{doc: &document.Document{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{doc: tt.fetched.settle(&document.Document{})})
 		})
 	}
 }

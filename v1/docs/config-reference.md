@@ -415,7 +415,12 @@ The protection of branches and tags in the project settings.
 
 #### `gitlab.protection.branches`
 
-Verifies that the analyzed branch is protected and that the protection settings are compliant: direct pushes and force pushes blocked, access levels tight enough, and code owner approval enforced where required.
+Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
+that the protection GitLab applies to each meets the settings below (ISSUE-505, its reasons in the message). When
+several protected-branch rules match a branch, GitLab applies the most permissive mix: force push if one rule allows
+it, the lowest push and merge levels, and code owner approval if one rule requires it. That mix is what the check
+judges. A rule name is a GitLab wildcard, so its `*` also matches `/`. When the token can't read the branches or their
+rules, the check doesn't run.
 
 | Key | Type | Description |
 |---|---|---|
@@ -424,12 +429,16 @@ Verifies that the analyzed branch is protected and that the protection settings 
 | `default_must_be_protected` | bool | When true, also requires the project's default branch to be protected, in addition to the name_patterns list. |
 | `allow_force_push` | bool | When false, force push must be disabled on protected branches. |
 | `code_owner_approval_required` | bool | When true, code owner approval is required. |
-| `min_merge_access_level` | int | Minimum access level required to merge (0 = No one, 30 = Developer, 40 = Maintainer). |
-| `min_push_access_level` | int | Minimum access level required to push (0 = No one, 30 = Developer, 40 = Maintainer). |
+| `min_merge_access_level` | int | Minimum access level required to merge (0 = No one, 30 = Developer, 40 = Maintainer). With 0, any level other than No one is flagged. |
+| `min_push_access_level` | int | Minimum access level required to push (0 = No one, 30 = Developer, 40 = Maintainer). With 0, any level other than No one is flagged. |
 
 #### `gitlab.protection.tags`
 
-Verifies that release tag patterns in use (configured ones and those workflows trigger on) are protected: tag updates and deletions blocked and tag creation restricted.
+Verifies that the tags in use are protected (ISSUE-510): tag updates and deletions blocked, which every GitLab
+protected tag does, and tag creation restricted to Maintainers. Tags are in use when the project has some, or when a
+job runs on tags (`only: [tags]`, or a rule on `$CI_COMMIT_TAG` that isn't `when: never`). With `name_patterns`, the
+check reads the 1000 most recently updated tags. When the token can't read the tags or their rules, or the project has
+1000 protected tags or more, the check doesn't run.
 
 | Key | Type | Description |
 |---|---|---|

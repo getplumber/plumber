@@ -10,6 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type fetched struct {
@@ -17,9 +18,13 @@ type fetched struct {
 	variables map[string]model.Variable
 	settings  []model.SettingsVariable
 	project   *model.Project
+	rules     []model.BranchRule
+	branches  []string
+	tagRules  []model.TagRule
+	tags      []string
 }
 
-func (r *reader) needs(f *fetched) map[string]need.Read {
+func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]need.Read {
 	var once, listed sync.Once
 	pipeline := func(ctx context.Context) {
 		once.Do(func() { f.pipeline = r.readPipeline(ctx) })
@@ -61,6 +66,22 @@ func (r *reader) needs(f *fetched) map[string]need.Read {
 			f.project = new(r.describe())
 			return nil
 		},
+		need.ProtectedBranches.Name: func(ctx context.Context) (err error) {
+			f.rules, err = r.protectedBranches(ctx)
+			return err
+		},
+		need.Branches.Name: func(ctx context.Context) (err error) {
+			f.branches, err = r.branches(ctx, s.Protection.Branches.NamePatterns)
+			return err
+		},
+		need.ProtectedTags.Name: func(ctx context.Context) (err error) {
+			f.tagRules, err = r.protectedTags(ctx)
+			return err
+		},
+		need.Tags.Name: func(ctx context.Context) (err error) {
+			f.tags, err = r.tags(ctx, model.TagPatterns(s.Protection.Tags.NamePatterns))
+			return err
+		},
 		need.Scripts.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			return nil
@@ -70,13 +91,17 @@ func (r *reader) needs(f *fetched) map[string]need.Read {
 
 func (f *fetched) document(in analyzer.Input, name string) (*document.Document, error) {
 	if f.pipeline == nil {
-		return &document.Document{CI: &model.Config{}, Project: f.project, Variables: f.settings}, nil
+		return f.settle(&document.Document{CI: &model.Config{}}), nil
 	}
 	doc, err := read(in, name, f.pipeline, f.variables)
 	if err != nil {
 		return nil, err
 	}
-	doc.Project = f.project
-	doc.Variables = f.settings
-	return doc, nil
+	return f.settle(doc), nil
+}
+
+func (f *fetched) settle(doc *document.Document) *document.Document {
+	doc.Project, doc.Variables = f.project, f.settings
+	doc.BranchRules, doc.Branches, doc.TagRules, doc.Tags = f.rules, f.branches, f.tagRules, f.tags
+	return doc
 }

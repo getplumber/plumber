@@ -58,6 +58,8 @@ type Job struct {
 	Keywords            []string            `json:"-"`
 	Reports             []string            `json:"-"`
 	Matrix              []map[string]string `json:"-"`
+	Only                []string            `json:"-"`
+	Conditions          []Condition         `json:"-"`
 }
 
 type Source struct {
@@ -297,6 +299,7 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	j.Rules = c.rules(c.first(chain, "rules"))
+	j.Conditions, j.Only = c.conditions(c.first(chain, "rules")), c.only(c.first(chain, "only"))
 	j.Tags, j.UnresolvedTags = c.tags(chain, gap, inherit)
 	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j

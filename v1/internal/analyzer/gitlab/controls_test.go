@@ -53,6 +53,8 @@ func TestControls(t *testing.T) {
 				"pipeline.unverified_scripts: gitlab.pipeline.unverified_scripts, reads pipeline",
 				"pipeline.docker_in_docker: gitlab.pipeline.docker_in_docker, reads pipeline, variables",
 				"pipeline.weakened_security_jobs: gitlab.pipeline.weakened_security_jobs, reads pipeline",
+				"protection.branches: gitlab.protection.branches, reads branches, protected branches, project",
+				"protection.tags: gitlab.protection.tags, reads protected tags, tag list, pipeline",
 			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},

@@ -19,6 +19,10 @@ type Document struct {
 	Scripts     map[string][]string      `json:"-"`
 	Environment map[string]string        `json:"-"`
 	Variables   []model.SettingsVariable `json:"-"`
+	BranchRules []model.BranchRule       `json:"-"`
+	Branches    []string                 `json:"-"`
+	TagRules    []model.TagRule          `json:"-"`
+	Tags        []string                 `json:"-"`
 }
 
 func (d *Document) Problems() []string {

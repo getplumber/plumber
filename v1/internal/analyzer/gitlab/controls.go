@@ -6,6 +6,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/functions"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/includes"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/pipeline"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -13,7 +14,7 @@ import (
 )
 
 func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.Control {
-	c, m, f, i, p, v := s.Container, s.Components, s.Functions, s.Includes, s.Pipeline, s.Variables
+	c, m, f, i, p, v, pr := s.Container, s.Components, s.Functions, s.Includes, s.Pipeline, s.Variables, s.Protection
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags), container.AuthorizedSources(c.AuthorizedSources)),
 		check.NewControl("components", m, components.AuthorizedSources(m.AuthorizedSources)),
@@ -32,6 +33,7 @@ func controls(s *configgitlab.Gitlab, capabilities []config.Capability) []check.
 			pipeline.RequiredComponents(p.RequiredComponents),
 			pipeline.AuthorizedRunners(p.AuthorizedRunners, capabilities),
 		),
+		check.NewControl("protection", pr, protection.Branches(pr.Branches), protection.Tags(pr.Tags)),
 		check.NewControl("variables", v, variables.Protected(v.Protected), variables.Masked(v.Masked)),
 	}
 }
