@@ -83,6 +83,9 @@ Rules for the code:
   needs in its `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
   `internal/analyzer/control/<control>`, such as the image references of `container`
   ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
+- A model keeps the names and nesting of what it reads: the official GitHub, GitLab or mise schema for a file, and the
+  API's own names for an answer, such as the includes of GitLab's lint API. It holds only what the checks read. A
+  field that Plumber works out itself never takes a schema name with another meaning.
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 

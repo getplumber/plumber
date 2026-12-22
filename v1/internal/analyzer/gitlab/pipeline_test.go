@@ -210,7 +210,7 @@ func TestReadPipeline(t *testing.T) {
 				if inc.Project != "" {
 					pin = inc.Project + "@" + inc.Ref
 				}
-				includes = append(includes, include{typ: inc.Type, file: inc.File, data: string(inc.Data), err: includeErr(inc.Err), pin: pin, own: inc.InProject})
+				includes = append(includes, include{typ: inc.Type, file: inc.ReportedFile, data: string(inc.Data), err: includeErr(inc.Err), pin: pin, own: inc.InProject})
 			}
 			assert.Equal(t, want.includes, includes)
 			root, err := fs.ReadFile(p.Files, p.ConfigPath)

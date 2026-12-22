@@ -125,7 +125,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			vars: map[string]model.Variable{"REG": {Value: "r.example.com"}},
 			pipeline: resolved(
 				"own:\n  image: r.example.com/own:1\nlint:\n  image: l:latest\ngone:\n  image: g:1\n",
-				model.Include{Type: "local", Location: "ci/a.yml", File: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")},
+				model.Include{Type: "local", Location: "ci/a.yml", ReportedFile: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")},
 				model.Include{Type: "remote", Location: "https://x/g.yml", Err: errors.New("read https://x/g.yml: 404 Not Found")},
 			),
 			want: want{
@@ -145,7 +145,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: base.yml\nown:\n  extends: .base\nbare:\n  script: [x]\n")}},
 				Merged:     []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\nown:\n  extends: .base\n  image: b:latest\nbare:\n  script: [x]\n"),
-				Includes:   []model.Include{{Type: "local", File: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}},
+				Includes:   []model.Include{{Type: "local", ReportedFile: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}},
 			},
 			want: want{findings: []string{
 				"ISSUE-102 own base.yml:4 b:latest", "ISSUE-103 own base.yml:4 b:latest",
