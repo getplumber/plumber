@@ -44,6 +44,7 @@ var controlPaths = map[string]map[string][2]string{
 		"githubActionMustComeFromAuthorizedSources":       {"actions", "authorized_sources"},
 		"actionsMustNotBeArchived":                        {"actions", "archived"},
 		"actionRefsMustExistUpstream":                     {"actions", "missing_refs"},
+		"workflowLockfileMustListReferences":              {"actions", "lockfile_missing_refs"},
 		"actionsMustNotCarryKnownCVEs":                    {"actions", "known_cves"},
 		"actionsMustNotExecuteMutableRemoteCode":          {"actions", "mutable_remote_code"},
 		"checkoutMustNotPersistCredentials":               {"secrets", "persisted_credentials"},

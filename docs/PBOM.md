@@ -148,6 +148,8 @@ Top-level keys are emitted in this order (human-readable flow: context → aggre
 
 ### `containerImages[]` Array
 
+On GitLab, hidden jobs (a name starting with `.`) are templates that never run: they are not listed in `jobs`, and an image only they name is not listed at all.
+
 Each entry represents a Docker/OCI image used in a pipeline job. On GitHub, that covers a job's `container:` image and the images its `uses: docker://…` steps run, including the ones a composite action pulls in (flagged `nested`).
 
 | Field | Type | Description |
@@ -276,6 +278,8 @@ Each entry in `overriddenJobs[]`:
 ```
 
 ### `jobs[]` Array
+
+Hidden GitLab jobs (a name starting with `.`) are templates, not jobs, and are never listed.
 
 **GitLab only.** One entry per job that asks a runner for something of its own: a service image started alongside the job, a runner tag that decides which runner picks the job up, or both. Jobs that carry neither are not listed, and the whole key is omitted (never an empty array) when the run produced no pipeline model to read - an empty array would read as "this pipeline uses no service and no runner tag", which is a claim a run that never looked cannot make.
 

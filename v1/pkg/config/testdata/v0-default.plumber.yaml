@@ -1410,6 +1410,17 @@ github:
       enabled: true
 
     # ===========================================
+    # Workflow lockfile must list every reference
+    # ===========================================
+    # When .github/workflows/actions.lock lists a workflow under `workflows:`,
+    # the runner requires every remote action the workflow uses in that entry.
+    # A missing `uses:` of the workflow stops the whole run at startup; a
+    # missing action inside a `./` or `$/` composite of the repository fails
+    # that step when it runs. Reads the files only, no API call.
+    workflowLockfileMustListReferences:
+      enabled: true
+
+    # ===========================================
     # Actions must not carry known CVEs
     # ===========================================
     # Cross-references every `uses: owner/repo@ref` against the GitHub Advisory

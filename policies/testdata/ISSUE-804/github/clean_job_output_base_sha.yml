@@ -1,0 +1,19 @@
+# The output is the base commit, never the pull request head (#747).
+on: pull_request_target
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.ctx.outputs.sha }}
+    steps:
+      - id: ctx
+        env:
+          SHA: ${{ github.event.pull_request.base.sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+  preview:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.sha }}

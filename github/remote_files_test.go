@@ -2,7 +2,6 @@ package github
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -30,9 +29,7 @@ func (n blobRepo) respond(q graphQLRequest) (string, int) {
 		alias := m[1]
 		_, p, _ := strings.Cut(q.Variables[alias].(string), ":")
 		if f, ok := n.files[p]; ok {
-			b := f.blob()
-			b["byteSize"] = len(f.text)
-			repo[alias] = b
+			repo[alias] = f.blob()
 			continue
 		}
 		repo[alias] = nil
@@ -323,9 +320,6 @@ func TestRemoteFilesReadFallbacks(t *testing.T) {
 			return body, status
 		})
 		swapScannedRepoGraphQL(t, gql, nil)
-		gitBlob := func(text string) string {
-			return `{"content":"` + base64.StdEncoding.EncodeToString([]byte(text)) + `","encoding":"base64"}`
-		}
 		paths := restRecorder(t, map[string]string{
 			"/repos/o/r/git/blobs/" + gitBlobOID("real\n"):  gitBlob("real\n"),
 			"/repos/o/r/git/blobs/" + gitBlobOID(big):       gitBlob(big),

@@ -194,6 +194,7 @@ Controls (G: GitLab, H: GitHub):
 | `githubActionMustComeFromAuthorizedSources` | `actions.authorized_sources` | H |
 | `actionsMustNotBeArchived` | `actions.archived` | H |
 | `actionRefsMustExistUpstream` | `actions.missing_refs` | H |
+| `workflowLockfileMustListReferences` | `actions.lockfile_missing_refs` | H |
 | `actionsMustNotCarryKnownCVEs` | `actions.known_cves` | H |
 | `actionsMustNotExecuteMutableRemoteCode` | `actions.mutable_remote_code` | H |
 | `checkoutMustNotPersistCredentials` | `secrets.persisted_credentials` | H |

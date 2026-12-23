@@ -480,6 +480,8 @@ stdout: |
         enabled: true
       actionRefsMustExistUpstream:
         enabled: true
+      workflowLockfileMustListReferences:
+        enabled: true
       actionsMustNotCarryKnownCVEs:
         enabled: true
       actionsMustNotExecuteMutableRemoteCode:

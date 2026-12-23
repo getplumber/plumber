@@ -236,6 +236,14 @@ Verifies that a pinned action commit SHA actually exists in the action's upstrea
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
+#### `github.actions.lockfile_missing_refs`
+
+Verifies that `.github/workflows/actions.lock` lists every remote action used by each workflow it covers, since a missing one stops the run or fails the step.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
 #### `github.actions.known_cves`
 
 Verifies that the pinned version of every third-party action is free of published security advisories in the GitHub Advisory Database.

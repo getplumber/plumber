@@ -356,6 +356,13 @@ var controlsMeta = map[string]ControlMeta{
 		ID:          "CTRL-701",
 		Description: "Requires third-party GitHub Actions to be pinned to a full commit SHA instead of a mutable tag or branch reference.",
 	},
+	"workflowLockfileMustListReferences": {
+		Providers:   []string{ProviderGitHub},
+		DisplayName: "Workflow lockfile must list every reference",
+		Category:    CategoryThirdPartyActions,
+		ID:          "CTRL-718",
+		Description: "Verifies that the workflow lockfile entry of every workflow it lists names each remote action the workflow and its same-repository composite actions use; the runner refuses the run, or fails the step, otherwise.",
+	},
 	"actionsMustNotBeArchived": {
 		Providers:   []string{ProviderGitHub},
 		DisplayName: "Actions must not reference archived repositories",

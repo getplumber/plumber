@@ -1,3 +1,36 @@
+## [0.7.40](https://github.com/getplumber/plumber/compare/v0.7.39...v0.7.40) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* **github:** follow a checkout ref through step and job outputs ([#755](https://github.com/getplumber/plumber/issues/755)) ([160897a](https://github.com/getplumber/plumber/commit/160897ad365b6aeb813af909fc838d6128de5c63))
+
+## [0.7.39](https://github.com/getplumber/plumber/compare/v0.7.38...v0.7.39) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **github:** the eight High fixes from the 17/12 outreach list ([#742](https://github.com/getplumber/plumber/issues/742)) ([48d7d58](https://github.com/getplumber/plumber/commit/48d7d58ccbbfbcf49badd7c30a2be96c9f9738a0)), closes [#390](https://github.com/getplumber/plumber/issues/390) [#624](https://github.com/getplumber/plumber/issues/624) [#640](https://github.com/getplumber/plumber/issues/640) [#658](https://github.com/getplumber/plumber/issues/658) [#699](https://github.com/getplumber/plumber/issues/699) [#700](https://github.com/getplumber/plumber/issues/700) [#701](https://github.com/getplumber/plumber/issues/701) [#707](https://github.com/getplumber/plumber/issues/707) [#390](https://github.com/getplumber/plumber/issues/390) [#624](https://github.com/getplumber/plumber/issues/624) [#640](https://github.com/getplumber/plumber/issues/640) [#658](https://github.com/getplumber/plumber/issues/658) [#699](https://github.com/getplumber/plumber/issues/699) [#700](https://github.com/getplumber/plumber/issues/700) [#701](https://github.com/getplumber/plumber/issues/701) [#707](https://github.com/getplumber/plumber/issues/707)
+
+## [0.7.38](https://github.com/getplumber/plumber/compare/v0.7.37...v0.7.38) (2026-12-15)
+
+
+### 🔧 Chores
+
+* **deps:** golang.org/x/net 0.64.0 for the IDNA advisory GO-2026-7051 ([#717](https://github.com/getplumber/plumber/issues/717)) ([95baa8b](https://github.com/getplumber/plumber/commit/95baa8b755da7f090b03b81728c30ec0a4b401db))
+
+
+### ✅ Tests
+
+* **policies:** a security job stopped through its template raises ISSUE-410 ([#710](https://github.com/getplumber/plumber/issues/710)) ([abef1bf](https://github.com/getplumber/plumber/commit/abef1bfd44ed6357548c0b15123eedffc62f0fee))
+
+## [0.7.37](https://github.com/getplumber/plumber/compare/v0.7.36...v0.7.37) (2026-12-10)
+
+
+### 🐛 Bug Fixes
+
+* **gitlab:** hidden template jobs are no longer analyzed as jobs ([#706](https://github.com/getplumber/plumber/issues/706)) ([8d00a39](https://github.com/getplumber/plumber/commit/8d00a3975cc5b9c56a3bdae2e51ab45153387001))
+
 ## [0.7.36](https://github.com/getplumber/plumber/compare/v0.7.35...v0.7.36) (2026-12-10)
 
 

@@ -22,6 +22,9 @@ import (
 // brevity.
 func b64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
 
+// gitBlob is the git blobs endpoint's answer for text.
+func gitBlob(text string) string { return `{"content":"` + b64(text) + `","encoding":"base64"}` }
+
 func TestScanGitHubWorkflowsRemote_HappyPath(t *testing.T) {
 	const ciYAML = `name: CI
 on:

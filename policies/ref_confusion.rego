@@ -23,14 +23,28 @@ deny contains finding if {
 	job := input.pipeline.jobs[i]
 	action := job.uses[j]
 	action.metadata.refIsAmbiguous == true
-	finding := object.union({
+	base := {
 		"code":     "ISSUE-402",
 		"severity": "medium",
 		"message":  provenance.message(sprintf("Job `%s` references `%s`, whose ref resolves as both a tag and a branch upstream.", [job.name, action.uses]), action),
 		"job":      job.name,
 		"uses":     action.uses,
 		"line":     object.get(action, "line", 0),
-	}, provenance.fields(action))
+	}
+	finding := object.union(object.union(base, _locked_fields(job, action)), provenance.fields(action))
+}
+
+# _locked_fields: the runner refuses a step's own locked entry whose tag
+# and branch name different commits, and the job does not start (#700).
+default _locked_fields(_, _) := {}
+
+_locked_fields(job, action) := {
+	"occurrenceSeverity": "low",
+	"message":            provenance.message(sprintf("Job `%s` references `%s`, whose ref resolves as both a tag and a branch upstream: the runner refuses its entry in the workflow lockfile, so the job does not start. Keep the workflow out of the lockfile and pin the commit SHA, which gh actions-lock rewrites back to the tag.", [job.name, action.uses]), action),
+} if {
+	action.lockedByLockfile
+	count(object.get(action, "via", [])) == 0
+	action.metadata.refBranchDiffers
 }
 
 # GitLab: an `include:` (project ref: or component @version) whose ref

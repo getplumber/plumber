@@ -92,6 +92,7 @@ stdout: |
   ISSUE-714   Action fetches and runs remote code from a mutable ref (in the open)
   ISSUE-715   Action obfuscates a remote code fetch/exec
   ISSUE-716   Action source could not be verified
+  ISSUE-718   Workflow lockfile misses a reference
   ISSUE-801   Workflow has no explicit `permissions:` block
   ISSUE-802   Dangerous workflow trigger
   ISSUE-803   Excessive workflow permissions

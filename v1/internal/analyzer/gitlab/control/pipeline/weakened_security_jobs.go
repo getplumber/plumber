@@ -19,6 +19,7 @@ type securityJob struct {
 	AllowFailure *model.Keyword  `json:"allow_failure,omitempty"`
 	When         *model.Keyword  `json:"when,omitempty"`
 	Rules        []model.Keyword `json:"rules"`
+	OwnRules     bool            `json:"own_rules"`
 }
 
 type weakenedJobsSettings struct {
@@ -50,6 +51,7 @@ func weakenedJobsOf(doc *document.Document, cfg configgitlab.WeakenedSecurityJob
 			AllowFailure: job.AllowFailure,
 			When:         job.When,
 			Rules:        append([]model.Keyword{}, job.Rules...),
+			OwnRules:     job.OwnRules,
 		})
 	}
 	return in

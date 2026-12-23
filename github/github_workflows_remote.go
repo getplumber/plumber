@@ -78,9 +78,6 @@ func ScanGitHubWorkflowsRemote(host, owner, repo, ref string, enrichActionMetada
 	if tree.commit != "" {
 		pipeline.RemoteRev = tree.commit
 	}
-	if tree.hasLockfile {
-		pipeline.WorkflowLockfilePath = githubWorkflowLockfile
-	}
 
 	// Record the file count on the pipeline so the caller can use
 	// TotalProgressStepsForPipeline for the post-scan slots without
@@ -113,16 +110,10 @@ func ScanGitHubWorkflowsRemote(host, owner, repo, ref string, enrichActionMetada
 		}
 		// The tree query gave the file; one it did not give in full
 		// (truncated, binary) reads over the contents API.
-		var raw []byte
-		if text, ok := item.Object.usable(); ok {
-			raw = []byte(text)
-		} else {
-			var fetchErr error
-			raw, fetchErr = fetchFileContent(rest, owner, repo, item.Path, ref)
-			if fetchErr != nil {
-				partialErrors = append(partialErrors, fmt.Errorf("%s: %w", item.Name, fetchErr))
-				continue
-			}
+		raw, fetchErr := treeEntryText(rest, owner, repo, ref, item)
+		if fetchErr != nil {
+			partialErrors = append(partialErrors, fmt.Errorf("%s: %w", item.Name, fetchErr))
+			continue
 		}
 		// Retain the file for the JSON report's analyzed-CI-config block (#443).
 		pipeline.AnalyzedWorkflows = append(pipeline.AnalyzedWorkflows, ir.AnalyzedWorkflow{Path: item.Path, Content: string(raw)})
@@ -167,6 +158,12 @@ func ScanGitHubWorkflowsRemote(host, owner, repo, ref string, enrichActionMetada
 	readLocal := prefetchedReader(composites, contentsReader(rest, owner, repo, ref))
 	resolveNestedActions(pipeline, defs, nestedScope{projectPath: pipeline.ProjectPath, readLocal: readLocal})
 	linkReusableCallers(pipeline.Jobs, pipeline.ProjectPath)
+	if tree.lockfile != nil {
+		text, readErr := lockfileText(rest, owner, repo, *tree.lockfile)
+		if err := applyWorkflowLockfile(pipeline, githubWorkflowLockfile, text, readErr); err != nil {
+			partialErrors = append(partialErrors, err)
+		}
+	}
 
 	if enrichActionMetadata {
 		// Now that parsing is done, we know the unique action count
@@ -251,6 +248,35 @@ func isAuthTokenMissing(err error) bool {
 type remoteContentFile struct {
 	Content  string `json:"content"`
 	Encoding string `json:"encoding"`
+}
+
+// treeEntryText is the text of a file the tree query listed: the one the
+// query gave or, when it did not give it whole (truncated, binary, not
+// byte-faithful), the contents API's.
+func treeEntryText(rest *api.RESTClient, owner, repo, ref string, entry treeEntry) ([]byte, error) {
+	if text, ok := entry.Object.usable(); ok {
+		return []byte(text), nil
+	}
+	return fetchFileContent(rest, owner, repo, entry.Path, ref)
+}
+
+// lockfileText is the text of the workflow lockfile the tree query
+// listed. The lockfile lists every workflow of the repository, so it can
+// pass the contents API's 1 MiB: a text the query did not give whole is
+// read from its git blob, up to maxWorkflowLockfileBytes.
+func lockfileText(rest *api.RESTClient, owner, repo string, entry treeEntry) (string, error) {
+	b := entry.Object
+	if text, ok := b.usable(); ok {
+		return text, nil
+	}
+	if b == nil {
+		return "", fmt.Errorf("read %s: GitHub gave no blob", entry.Path)
+	}
+	if b.ByteSize > maxWorkflowLockfileBytes {
+		return "", fmt.Errorf("read %s: file exceeds %d bytes", entry.Path, maxWorkflowLockfileBytes)
+	}
+	data, err := fetchGitBlob(context.Background(), rest, owner, repo, entry.Path, b.Oid)
+	return string(data), err
 }
 
 func fetchFileContent(rest *api.RESTClient, owner, repo, filePath, ref string) ([]byte, error) {

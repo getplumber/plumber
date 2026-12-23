@@ -1,0 +1,12 @@
+# A v1 checkout persists no credential (#699, test/2026-12-18-checkout-v1-credentials,
+# run 50283183826), so with no artifact upload it is not the latent
+# ISSUE-307 (low) case either. Expected: 0 findings.
+name: Checkout v1, no artifact upload
+on: push
+
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v1
+      - run: echo "built"

@@ -1,0 +1,27 @@
+# The fork commit goes through two context jobs (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    outputs:
+      head: ${{ steps.read.outputs.head }}
+    steps:
+      - id: read
+        run: echo "head=${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
+  second:
+    needs: first
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ needs.first.outputs.head || github.sha }}
+    steps:
+      - run: echo done
+  test:
+    needs: second
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.second.outputs.sha }}

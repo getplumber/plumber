@@ -74,7 +74,8 @@ type detailedFinding struct {
 	// can run, or when no situation was available to look it up.
 	Inert string
 	// GateNote says why the finding anchors no path although its code is
-	// an entry: no outsider can make its job run
+	// an entry: no outsider can make its job run, or the download it
+	// names never runs on the job's runner
 	// (control.markGatedFindings, Data "gateNote"). Printed after the
 	// location line, like Inert. Empty otherwise.
 	GateNote string
@@ -1537,7 +1538,10 @@ func _countScriptLines(result *control.AnalysisResult) int {
 		return 0
 	}
 	total := 0
-	for _, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+	for name, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+		if gitlab.IsHiddenJob(name) {
+			continue
+		}
 		for _, key := range []string{"script", "before_script", "after_script"} {
 			switch v := _readMapKey(raw, key).(type) {
 			case string:
@@ -1578,7 +1582,9 @@ func _externalIncludeCount(result *control.AnalysisResult) int {
 // owns: pipeline-level globals plus any job whose origin is the
 // project's own .gitlab-ci.yml (originType == "project" or hardcoded).
 // Imported component / template jobs are excluded — those bindings
-// belong to upstream and the user cannot remove them.
+// belong to upstream and the user cannot remove them. Hidden jobs are
+// excluded too, although ISSUE-205 reads them: what a template gives to a
+// job that runs is already counted there, and an unused one is not checked.
 func _countProjectAuthoredVariables(result *control.AnalysisResult) int {
 	if result == nil || result.PipelineImageData == nil || result.PipelineImageData.MergedConf == nil {
 		return 0
@@ -1595,7 +1601,7 @@ func _countProjectAuthoredVariables(result *control.AnalysisResult) int {
 		// Only count jobs the user authors directly; imported
 		// component / template variables fall outside this control's
 		// scope (see ISSUE-205 rule guard).
-		if hardcoded == nil || !hardcoded[name] {
+		if hardcoded == nil || !hardcoded[name] || gitlab.IsHiddenJob(name) {
 			continue
 		}
 		v := _readMapKey(raw, "variables")
@@ -1619,7 +1625,10 @@ func _countAllVariableBindings(result *control.AnalysisResult) int {
 		return 0
 	}
 	total := 0
-	for _, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+	for name, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+		if gitlab.IsHiddenJob(name) {
+			continue
+		}
 		v := _readMapKey(raw, "variables")
 		switch m := v.(type) {
 		case map[string]interface{}:
@@ -1658,7 +1667,7 @@ func _countSecurityJobs(result *control.AnalysisResult, pc *configuration.Plumbe
 	}
 	count := 0
 	for name := range result.PipelineImageData.MergedConf.GitlabJobs {
-		if _matchesAnyGlob(name, patterns) {
+		if !gitlab.IsHiddenJob(name) && _matchesAnyGlob(name, patterns) {
 			count++
 		}
 	}
@@ -1770,7 +1779,10 @@ func _countDinDServices(result *control.AnalysisResult) int {
 		return 0
 	}
 	count := 0
-	for _, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+	for name, raw := range result.PipelineImageData.MergedConf.GitlabJobs {
+		if gitlab.IsHiddenJob(name) {
+			continue
+		}
 		v := _readMapKey(raw, "services")
 		switch s := v.(type) {
 		case []interface{}:

@@ -39,7 +39,7 @@ deny contains finding if {
 	actions.matches(action.uses, "actions/checkout")
 	ref := action.with.ref
 	is_string(ref)
-	_ref_points_at_pr_head(ref)
+	_checks_out_pr_head(action)
 	finding := object.union(object.union({
 		"code":     "ISSUE-804",
 		"severity": "critical",
@@ -60,6 +60,15 @@ _fork_guard_fields(job, action) := {"forkGuard": true} if _has_fork_guard(job, a
 _under_pull_request_target(job) if {
 	some t in job.triggers
 	t == "pull_request_target"
+}
+
+# _checks_out_pr_head: the ref as written, or what the step or job output
+# it reads holds (refSources, #747), points at the PR head.
+_checks_out_pr_head(action) if _ref_points_at_pr_head(action.with.ref)
+
+_checks_out_pr_head(action) if {
+	some source in object.get(action, "refSources", [])
+	_ref_points_at_pr_head(source.ref)
 }
 
 _ref_points_at_pr_head(ref) if {
@@ -85,8 +94,20 @@ fork_guard_patterns := [
 # code runs, so job.conditions, which flattens every step's if:, is not
 # read here.
 _has_fork_guard(job, action) if {
-	some cond in [object.get(job, "if", ""), object.get(action, "if", "")]
-	cond != ""
+	_fork_guarded([object.get(job, "if", ""), object.get(action, "if", "")])
+}
+
+# The guard can also sit where the ref is set: every PR head the ref can
+# hold comes from an output set under one (refSources, #747).
+_has_fork_guard(_, action) if {
+	not _ref_points_at_pr_head(action.with.ref)
+	every source in [s | some s in object.get(action, "refSources", []); _ref_points_at_pr_head(s.ref)] {
+		_fork_guarded(object.get(source, "conditions", []))
+	}
+}
+
+_fork_guarded(conditions) if {
+	some cond in conditions
 	some p in fork_guard_patterns
 	regex.match(p, cond)
 }

@@ -4,7 +4,8 @@
 #   A job whose name matches security_job_patterns must run on every pipeline
 #   and fail it when the scan fails: no `allow_failure: true`, no
 #   `when: manual`, and no rule with `when: never` or `when: manual` in a
-#   `rules:` block the project wrote, in its own job or over an included one.
+#   `rules:` block the project wrote, in its own job, over an included one or
+#   in a template the job extends.
 package gitlab.pipeline.weakened_security_jobs
 
 # METADATA
@@ -60,6 +61,8 @@ _on(setting) if input.config[setting]
 _rules_redefined(job) if job.origin in {"hardcoded", "local", "project"}
 
 _rules_redefined(job) if "rules" in job.overrides
+
+_rules_redefined(job) if job.own_rules
 
 _first_blocking_rule(rules) := blocking[0] if {
 	blocking := [r | some r in rules; r.value in {"never", "manual"}]

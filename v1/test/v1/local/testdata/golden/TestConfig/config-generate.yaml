@@ -251,6 +251,8 @@ files:
           enabled: true
         missing_refs:
           enabled: true
+        lockfile_missing_refs:
+          enabled: true
         known_cves:
           enabled: true
         mutable_remote_code:
