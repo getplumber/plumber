@@ -30,7 +30,7 @@ type fetched struct {
 	policyProject    model.PolicyProject
 }
 
-func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]need.Read {
+func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.Read {
 	var once, listed sync.Once
 	pipeline := func(ctx context.Context) {
 		once.Do(func() { f.pipeline = r.readPipeline(ctx) })
@@ -41,7 +41,7 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]need.Read 
 		listed.Do(func() { project, projectErr = r.projectVariables(ctx) })
 		return project
 	}
-	return map[string]need.Read{
+	return map[string]analyzer.Read{
 		need.Pipeline.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			return nil

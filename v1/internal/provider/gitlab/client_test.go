@@ -235,7 +235,7 @@ func TestClientSession(t *testing.T) {
 			} else {
 				assert.ElementsMatch(t, tt.want.requests, got.get(), "requests, the project and the commit at once")
 			}
-			assert.Equal(t, int64(len(tt.want.requests)), client.requests.Load(), "counted requests")
+			assert.Equal(t, int64(len(tt.want.requests)), client.requests.Sent(), "counted requests")
 		})
 	}
 }

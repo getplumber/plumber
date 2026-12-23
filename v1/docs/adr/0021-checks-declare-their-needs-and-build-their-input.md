@@ -68,8 +68,8 @@ A required need that can't be read leaves its checks out, and the other checks r
   keeps runs without its optional needs that only the provider gives: the analyzer reads the workspace alone and
   sends no request. When that makes a setting of the check useless, the check says so with `WarnsOffline`, and the
   analyzer logs it;
-- online, a read that fails logs a warning that names the checks it leaves out. Until the "not run" list and exit 3
-  exist (#802, step 9), the run's exit code doesn't change.
+- online, a read that fails logs a warning that names the checks it leaves out. They go in the "not run" list, and
+  the run exits 3.
 
 An optional need that can't be read logs a warning, and the check runs without it. A connection that fails is not a
 need: when the analyzer can't open the provider's session, the run fails.

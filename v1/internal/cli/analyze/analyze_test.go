@@ -106,12 +106,12 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "unknown control",
 			args: []string{"o/r", "--provider", "github", "--controls", "bogus"},
-			want: want{error: errorContains("unknown control names: bogus (valid: ")},
+			want: want{error: errorContains("unknown control names: bogus (valid: "), logs: "github.com/o/r: 0 API requests sent"},
 		},
 		{
 			name: "control of the other provider",
 			args: []string{"o/r", "--provider", "github", "--controls", "gitlab.container"},
-			want: want{error: equalError("controls that no analyzer of this run has: gitlab.container")},
+			want: want{error: equalError("controls that no analyzer of this run has: gitlab.container"), logs: "github.com/o/r: 0 API requests sent"},
 		},
 		{
 			name: "--controls with --skip-controls",
@@ -122,7 +122,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "control turned off in the configuration",
 			args: []string{"https://github.com/o/r", "--config", off, "--controls", "github.container"},
-			want: want{error: equalError("controls turned off in the configuration: github.container")},
+			want: want{error: equalError("controls turned off in the configuration: github.container"), logs: "github.com/o/r: 0 API requests sent"},
 		},
 		{name: "missing configuration named with -c", args: []string{"o/r", "-c", "missing.yaml"}, want: want{error: errorContains("missing.yaml")}},
 		{

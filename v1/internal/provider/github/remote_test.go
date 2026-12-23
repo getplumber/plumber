@@ -1,6 +1,7 @@
 package github
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -38,7 +39,7 @@ func TestClientRemote(t *testing.T) {
 			t.Setenv("GITHUB_TOKEN", "")
 			t.Setenv("GH_TOKEN", "")
 			srv, got := server(t, tt.routes)
-			c := testClient(srv, got, "", "o", "r", "")
+			c := testClient(srv, got, "", "")
 			c.Token = tt.token
 			remote, err := c.Remote(t.Context())
 			tt.want.error(t, err)
@@ -49,7 +50,32 @@ func TestClientRemote(t *testing.T) {
 
 func TestClientClose(t *testing.T) {
 	t.Parallel()
-	assert.NoError(t, (&Client{}).Close())
+	type want struct {
+		log string
+	}
+	tests := []struct {
+		name    string
+		session bool
+		want    want
+	}{
+		{name: "after a session", session: true, want: want{log: "github.com/o/r: 1 API requests sent"}},
+		{name: "no request", want: want{log: "github.com/o/r: 0 API requests sent"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, got := server(t, resolveRoutes("", "abc"))
+			var logs bytes.Buffer
+			c := testClient(srv, got, "", "")
+			c.log = zerolog.New(&logs)
+			if tt.session {
+				_, err := c.Session(t.Context())
+				require.NoError(t, err)
+			}
+			require.NoError(t, c.Close())
+			assert.Contains(t, logs.String(), `"level":"debug","message":"`+tt.want.log+`"`)
+		})
+	}
 }
 
 func TestClientCloneURL(t *testing.T) {

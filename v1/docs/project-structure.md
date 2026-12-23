@@ -35,10 +35,11 @@ v1/
     git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
     jsonkey/                 JSON key names of the Go types
     yamldoc/                 decodes YAML with the line of every node
-    provider/github/ gitlab/ the forge's API: resolves the ref, holds the token, gives what the clone needs; on GitLab,
-                             a session and a request counter
+    provider/                the contract of a forge, and the counter of its API requests
+      github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs
     workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
-    analyzer/                the analyzers' contract, and the plan that picks them, runs them and merges their findings
+    analyzer/                the analyzers' contract, the plan that picks them, runs them and merges their findings, and
+                             the reads that fill the needs of their checks
       github/                the github analyzer: loads the workflows; model/ holds the parsed workflows, document/
                              what a check reads, need/ the needs its checks read, and control/<control>/ one file
                              per check with its Go
