@@ -63,7 +63,7 @@ func TestExpandMatrixRef(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.refs, expandMatrixRef(tt.ref, tt.combos))
+			assert.Equal(t, tt.want.refs, expandMatrixRef(tt.ref, func() []map[string]string { return tt.combos }))
 		})
 	}
 }

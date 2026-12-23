@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 
 	"gopkg.in/yaml.v3"
 
@@ -24,24 +25,37 @@ type Workflow struct {
 }
 
 type Job struct {
-	ID          string            `json:"id"`
-	Line        int               `json:"line"`
-	If          string            `json:"if,omitempty"`
-	Uses        string            `json:"uses,omitempty"`
-	Permissions *Permissions      `json:"permissions,omitempty"`
-	Env         map[string]Scalar `json:"env,omitempty"`
-	Outputs     map[string]Scalar `json:"outputs,omitempty"`
-	CacheMode   *CacheMode        `json:"cache-mode,omitempty"`
-	Container   *Container        `json:"container,omitempty"`
-	Steps       []Step            `json:"steps,omitempty"`
-	With        map[string]Scalar `json:"with,omitempty"`
-	Secrets     *Secrets          `json:"secrets,omitempty"`
+	ID              string            `json:"id"`
+	Line            int               `json:"line"`
+	If              string            `json:"if,omitempty"`
+	Uses            string            `json:"uses,omitempty"`
+	Permissions     *Permissions      `json:"permissions,omitempty"`
+	Env             map[string]Scalar `json:"env,omitempty"`
+	Outputs         map[string]Scalar `json:"outputs,omitempty"`
+	CacheMode       *CacheMode        `json:"cache-mode,omitempty"`
+	ContinueOnError Scalar            `json:"continue-on-error,omitzero"`
+	Container       *Container        `json:"container,omitempty"`
+	Services        []Container       `json:"services,omitempty"`
+	Steps           []Step            `json:"steps,omitempty"`
+	With            map[string]Scalar `json:"with,omitempty"`
+	Secrets         *Secrets          `json:"secrets,omitempty"`
 }
 
 type Container struct {
-	Image    string   `json:"image"`
-	Line     int      `json:"line"`
-	Resolved []string `json:"resolved,omitempty"`
+	Image    string            `json:"image"`
+	Line     int               `json:"line"`
+	Env      map[string]Scalar `json:"env,omitempty"`
+	Resolved []string          `json:"resolved,omitempty"`
+}
+
+func (c Container) References() []string {
+	if len(c.Resolved) > 0 {
+		return c.Resolved
+	}
+	if c.Image == "" {
+		return nil
+	}
+	return []string{c.Image}
 }
 
 type Step struct {
@@ -98,10 +112,12 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 	j.With = scalars(yamldoc.Value(node, "with"))
 	j.Secrets = secrets(yamldoc.Value(node, "secrets"))
 	j.CacheMode = cacheMode(node)
-	j.Container = w.container(yamldoc.Value(node, "container"))
-	if c := j.Container; c != nil {
-		c.Resolved = expandMatrixRef(c.Image, matrixCombinations(yamldoc.Value(node, "strategy")))
+	if v := yamldoc.Value(node, "continue-on-error"); v != nil {
+		j.ContinueOnError = located(v)
 	}
+	combinations := sync.OnceValue(func() []map[string]string { return matrixCombinations(yamldoc.Value(node, "strategy")) })
+	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
+	j.Services = w.services(yamldoc.Value(node, "services"), combinations)
 	if uses := w.uses(node); uses != nil {
 		j.Uses = uses.Value
 	}
@@ -109,19 +125,36 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 	return j
 }
 
-func (w *Workflow) container(node *yaml.Node) *Container {
+func (w *Workflow) container(node *yaml.Node, combinations func() []map[string]string) *Container {
 	if node == nil {
 		return nil
 	}
+	image := node
 	if node.Kind == yaml.MappingNode {
-		node = yamldoc.Value(node, "image")
-		if node == nil {
+		image = yamldoc.Value(node, "image")
+		if image == nil {
 			return nil
 		}
 	}
-	if node.Kind != yaml.ScalarNode {
-		w.problem(node, "a container image is a string")
+	if image.Kind != yaml.ScalarNode {
+		w.problem(image, "a container image is a string")
 		return nil
 	}
-	return &Container{Image: node.Value, Line: node.Line}
+	return &Container{
+		Image: image.Value, Line: image.Line,
+		Env: scalars(yamldoc.Value(node, "env")), Resolved: expandMatrixRef(image.Value, combinations),
+	}
+}
+
+func (w *Workflow) services(node *yaml.Node, combinations func() []map[string]string) []Container {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	var out []Container
+	yamldoc.Pairs(node, func(_, value *yaml.Node) {
+		if c := w.container(value, combinations); c != nil {
+			out = append(out, *c)
+		}
+	})
+	return out
 }

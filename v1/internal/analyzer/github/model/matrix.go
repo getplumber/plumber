@@ -17,11 +17,15 @@ const maxMatrixJobs = 256
 
 var matrixValueExpr = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
 
-func expandMatrixRef(ref string, combos []map[string]string) []string {
-	if !matrixValueExpr.MatchString(ref) || len(combos) == 0 {
+func expandMatrixRef(ref string, combinations func() []map[string]string) []string {
+	if !matrixValueExpr.MatchString(ref) {
 		return nil
 	}
 	if strings.Contains(matrixValueExpr.ReplaceAllString(ref, ""), "${{") {
+		return nil
+	}
+	combos := combinations()
+	if len(combos) == 0 {
 		return nil
 	}
 	seen := map[string]bool{}

@@ -8,6 +8,8 @@
 #   included.
 package gitlab.pipeline.debug_trace
 
+import data.lib.debug_trace
+
 # METADATA
 # title: Debug trace on
 # entrypoint: true
@@ -35,5 +37,5 @@ else := {}
 
 _on(v) if {
 	v.key in input.config.forbidden_variables
-	lower(trim_space(v.value)) in {"true", "1", "yes"}
+	debug_trace.on(v.value)
 }

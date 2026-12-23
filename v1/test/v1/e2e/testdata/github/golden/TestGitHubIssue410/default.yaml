@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-410",
+        "control": "pipeline",
+        "file": ".github/workflows/security.yml",
+        "job": "trivy-scan",
+        "line": 9,
+        "message": "Security job `trivy-scan` is weakened by `continue-on-error: true`, which hides a failed scan.",
+        "severity": "critical"
+      }
+    ]
+  }

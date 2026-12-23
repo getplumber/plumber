@@ -1,4 +1,9 @@
-package gitlab.pipeline.unverified_scripts
+# METADATA
+# title: Shell scripts
+# description: |
+#   What the checks of both forges read in a shell script: whether it runs
+#   code fetched from the network, and where.
+package lib.scripts
 
 # METADATA
 # title: Unverified script
@@ -8,7 +13,7 @@ package gitlab.pipeline.unverified_scripts
 #   A fetch whose every target matches one of trusted_urls (globs, matched
 #   with and without an https:// prefix) is left out. Each kind of sink
 #   decides its own trust: a trusted fetch never covers another sink.
-_unverified(text, trusted_urls) if {
+unverified(text, trusted_urls) if {
 	visible := _visible(text)
 	_fetched_or_inline_payload(visible, text)
 	not _verified(visible)
@@ -22,7 +27,7 @@ _unverified(text, trusted_urls) if {
 # description: |
 #   The index of the first line of the script that fetches from the network
 #   or carries the inline payload, 0 when no single line does.
-_fetch_offset(text) := min(offsets) if {
+fetch_offset(text) := min(offsets) if {
 	offsets := {i | some i, line in split(text, "\n"); _fetched_or_inline_payload(_visible(line), line)}
 	offsets != set()
 } else := 0
@@ -30,7 +35,7 @@ _fetch_offset(text) := min(offsets) if {
 # METADATA
 # title: Script as quoted
 # description: The script trimmed, without a trailing backtick that would close the quote early.
-_quoted(text) := trim_suffix(trim_space(text), _backtick)
+quoted(text) := trim_suffix(trim_space(text), _backtick)
 
 _shell := `bash|sh|zsh|python[23]?|perl|ruby|dash|ksh`
 

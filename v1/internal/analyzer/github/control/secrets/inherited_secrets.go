@@ -27,19 +27,19 @@ func InheritedSecrets(cfg configgithub.InheritedSecrets) check.Check {
 
 func workflowCalls(doc *document.Document) []workflowCall {
 	out := []workflowCall{}
-	text := budget{}
+	text := document.Budget{}
 	for _, w := range doc.AllWorkflows() {
 		for _, job := range w.Jobs {
 			if job.Uses == "" || job.Secrets == nil {
 				continue
 			}
 			passed := job.Secrets.Inherit
-			if !text.spend(w.Path, job.Uses, passed.Value) {
+			if !text.Spend(w.Path, job.Uses, passed.Value) {
 				break
 			}
 			out = append(out, workflowCall{File: w.Path, Line: passed.Line, Job: job.ID, Uses: job.Uses, Secrets: passed.Value})
 		}
 	}
-	text.report(doc, "the calls")
+	text.Report(doc, "the calls")
 	return out
 }

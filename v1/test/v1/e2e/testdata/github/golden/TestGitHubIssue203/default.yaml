@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-203 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-203",
+        "control": "pipeline",
+        "file": ".github/workflows/ci.yml",
+        "job": "",
+        "line": 6,
+        "message": "The workflow sets the debug variable `ACTIONS_STEP_DEBUG` to \"true\".",
+        "severity": "critical"
+      }
+    ]
+  }

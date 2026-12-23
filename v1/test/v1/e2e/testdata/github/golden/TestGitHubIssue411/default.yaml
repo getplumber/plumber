@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-411 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-411",
+        "control": "pipeline",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 9,
+        "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
+        "severity": "high"
+      }
+    ]
+  }

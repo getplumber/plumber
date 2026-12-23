@@ -49,7 +49,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	}
 	imports := newImporter(in, doc)
 	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{need.Imports.Name: imports.run}, reason)
-	doc.Environment, doc.Degraded = in.Environment, in.Degraded
+	doc.Environment, doc.Degraded, doc.Repository = in.Environment, in.Degraded, repository(in)
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
 	chains := doc.Chains()
 	for i, f := range findings {
@@ -58,4 +58,12 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 		}
 	}
 	return findings, err
+}
+
+func repository(in analyzer.Input) string {
+	if !in.Offline() {
+		return in.Provider.String()
+	}
+	_, host, _ := strings.Cut(in.Environment["GITHUB_SERVER_URL"], "://")
+	return host + "/" + in.Environment["GITHUB_REPOSITORY"]
 }

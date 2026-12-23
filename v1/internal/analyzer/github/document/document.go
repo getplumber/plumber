@@ -38,6 +38,7 @@ type Document struct {
 	Imports     Imports           `json:"-"`
 	Invalid     []InvalidFile     `json:"-"`
 	Environment map[string]string `json:"-"`
+	Repository  string            `json:"-"`
 
 	Degraded *analyzer.Degraded `json:"-"`
 
