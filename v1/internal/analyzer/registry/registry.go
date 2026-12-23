@@ -10,7 +10,7 @@ import (
 
 func Build(cfg *config.Config) []analyzer.Analyzer {
 	return []analyzer.Analyzer{
-		github.New(cfg.Github),
+		github.New(cfg.Github, cfg.Capabilities),
 		gitlab.New(cfg.Gitlab, cfg.Capabilities),
 		mise.New(cfg.Mise),
 	}

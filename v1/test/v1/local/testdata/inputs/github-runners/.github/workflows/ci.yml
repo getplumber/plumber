@@ -1,0 +1,41 @@
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: make test
+  hosted:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./publish.sh
+        env:
+          TOKEN: ${{ secrets.TOKEN }}
+  corp:
+    runs-on: [self-hosted, Corp]
+    steps:
+      - uses: hashicorp/vault-action@v3
+  gpu:
+    runs-on:
+      - self-hosted
+      - corp
+      - big-GPU
+    steps:
+      - uses: hashicorp/vault-action@v3
+  on-demand:
+    runs-on: runs-on=${{github.run_id}}/runner=2cpu
+    permissions:
+      id-token: write
+    steps:
+      - run: ./sign.sh
+  matrix:
+    strategy:
+      matrix:
+        pool: [corp, shared]
+    runs-on:
+      group: ${{ matrix.pool }}-runners
+    steps:
+      - uses: ./deploy
+  chosen:
+    runs-on: ${{ vars.RUNNER }}
+    steps:
+      - uses: ./deploy

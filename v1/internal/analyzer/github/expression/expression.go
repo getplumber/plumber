@@ -18,6 +18,7 @@ var (
 var (
 	comparisons = []string{"==", "!=", "<", ">", "<=", ">="}
 	literals    = []string{"true", "false", "null", "NaN", "Infinity"}
+	contexts    = []string{"github", "env", "vars", "job", "jobs", "steps", "runner", "secrets", "strategy", "matrix", "needs", "inputs"}
 	predicates  = []string{"contains", "startswith", "endswith", "success", "failure", "cancelled", "always"}
 )
 
@@ -41,6 +42,10 @@ func Locate(text string) []Located {
 		from = at[0]
 	}
 	return out
+}
+
+func Pattern() *regexp.Regexp {
+	return inText
 }
 
 func ReplaceAll(text string, replace func(expression string) string) string {
@@ -81,6 +86,22 @@ func Values(expression string) (values []Value, complete bool) {
 		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)))
 	})
 	return slices.Compact(values), !p.tooDeep
+}
+
+func References(text string) []string {
+	var out []string
+	for _, e := range All(text) {
+		p := parser{tokens: token.FindAllString(Unwrap(e), -1)}
+		for t := p.next(); t != ""; t = p.next() {
+			if !name.MatchString(t) {
+				continue
+			}
+			if ref := p.member(t); strings.Contains(ref, ".") || p.peek() != "(" && containsFold(contexts, ref) {
+				out = append(out, ref)
+			}
+		}
+	}
+	return out
 }
 
 type parser struct {
@@ -231,6 +252,25 @@ func (p *parser) reference(start string) string {
 			p.skipIndex()
 			ref.WriteString("." + key)
 		case strings.HasPrefix(p.peek(), "."):
+			ref.WriteString(p.next())
+		default:
+			return ref.String()
+		}
+	}
+}
+
+func (p *parser) member(start string) string {
+	var ref strings.Builder
+	ref.WriteString(start)
+	for {
+		switch {
+		case len(p.tokens) > 2 && p.tokens[0] == "[" && strings.HasPrefix(p.tokens[1], "'") && p.tokens[2] == "]":
+			ref.WriteString("." + strings.Trim(p.tokens[1], "'"))
+			p.tokens = p.tokens[3:]
+		case len(p.tokens) > 1 && p.tokens[0] == "." && name.MatchString(p.tokens[1]):
+			ref.WriteString("." + p.tokens[1])
+			p.tokens = p.tokens[2:]
+		case strings.HasPrefix(p.peek(), ".") && p.peek() != ".":
 			ref.WriteString(p.next())
 		default:
 			return ref.String()

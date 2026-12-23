@@ -182,6 +182,10 @@ Detects security jobs weakened by allow_failure, a rules override, or when: manu
 
 Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
 
+On GitHub, a job asks for the labels of its `runs-on:`, and for its `group`. GitHub ignores the case of both, so the patterns do too. In a text such as `runs-on=${{ github.run_id }}/runner=2cpu`, where every part is `key=value`, each part is a label, and a pattern can also match the whole text. A label that holds an expression is ISSUE-512 when its value decides the verdict. A pattern can hold an expression too: `runs-on=${{ github.run_id }}` matches that label as written, whatever the spaces inside `${{ }}`. When the labels or the group read `${{ matrix.KEY }}`, each combination of the matrix is judged on its own, up to 64. A nested key (`matrix.settings.host`) or a value that is a list is ISSUE-512 when it decides the verdict. GitHub-hosted runners are the labels `ubuntu-*`, `windows-*` and `macos-*`: a job that also asks for another label, or for a group, isn't counted as hosted. A job that calls a reusable workflow is left out, and the jobs of that workflow are judged instead. The finding points at the first label, or at the group when there is no label.
+
+A job has a capability because of what it uses or runs itself, or through the composite actions it calls: the actions, the permissions of its own `permissions:` block, the expressions it reads, the commands of its scripts and its images, those of `uses: docker://` included. A secret in the workflow's `env:` counts for every job. `secrets.GITHUB_TOKEN` and the workflow's `permissions:` don't count, since every job has them. The script files a job runs aren't read. A name in `applies_to.capabilities` that no capability declares is an error.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
