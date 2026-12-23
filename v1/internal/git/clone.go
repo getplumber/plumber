@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -49,23 +51,56 @@ func SparseClone(ctx context.Context, remote Remote, paths []string) (*Clone, er
 		return nil, fmt.Errorf("clone %s: %w", remote.URL, err)
 	}
 	env := environ(configVariable, remote.Auth.env()...)
-	steps := [][]string{
-		{"init", "-q"},
-		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", remote.URL, remote.Commit},
-		append([]string{"sparse-checkout", "set", "--no-cone", "--"}, paths...),
-		{"checkout", "-q", "FETCH_HEAD"},
-	}
-	for _, step := range steps {
-		if _, err = run(ctx, dir, env, []string{dir}, step...); err != nil {
-			err = fmt.Errorf("clone %s at %s: git %s: %w", remote.URL, remote.Commit, step[0], err)
-			return nil, errors.Join(err, os.RemoveAll(dir))
+	git := func(args ...string) (string, error) {
+		out, gitErr := run(ctx, dir, env, []string{dir}, args...)
+		if gitErr != nil {
+			return "", fmt.Errorf("git %s: %w", args[0], gitErr)
 		}
+		return out, nil
+	}
+	if err = checkout(dir, git, remote, paths); err != nil {
+		err = fmt.Errorf("clone %s at %s: %w", remote.URL, remote.Commit, err)
+		return nil, errors.Join(err, os.RemoveAll(dir))
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("clone %s: %w", remote.URL, err), os.RemoveAll(dir))
 	}
 	return &Clone{dir: dir, root: root}, nil
+}
+
+func checkout(dir string, git func(args ...string) (string, error), remote Remote, paths []string) error {
+	var tree string
+	for _, step := range [][]string{
+		{"init", "-q"},
+		{"fetch", "-q", "--no-tags", "--depth", "1", "--filter=blob:none", remote.URL, remote.Commit},
+		append([]string{"sparse-checkout", "set", "--no-cone", "--"}, paths...),
+		{"ls-tree", "-r", "-z", "FETCH_HEAD"},
+	} {
+		var err error
+		if tree, err = git(step...); err != nil {
+			return err
+		}
+	}
+	patterns := strings.Join(slices.Concat(paths, symlinks(tree)), "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(dir, ".git", "info", "sparse-checkout"), []byte(patterns), 0o600); err != nil {
+		return err
+	}
+	_, err := git("checkout", "-q", "FETCH_HEAD")
+	return err
+}
+
+var patternEscaper = strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`, " ", `\ `)
+
+func symlinks(tree string) []string {
+	var patterns []string
+	for line := range strings.SplitSeq(tree, "\x00") {
+		entry, file, _ := strings.Cut(line, "\t")
+		if strings.HasPrefix(entry, "120000 ") && !strings.Contains(file, "\n") {
+			patterns = append(patterns, "/"+patternEscaper.Replace(file))
+		}
+	}
+	return patterns
 }
 
 func (c *Clone) Dir() string {

@@ -170,4 +170,4 @@ differences:
   - key: 'ISSUE-801 "validate-docs-links" .github/workflows/build_and_test.yml:267'
     reason: 'v1 has no ISSUE-801 check yet.'
   - key: 'exit'
-    reason: 'The old CLI fails the run on findings v1 doesn''t raise yet.'
+    reason: 'The token can''t read the private action vercel/gh-sts-action. v1 lists it and exits 3, and the old CLI only warns.'

@@ -86,11 +86,11 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{
 			name:  "offline says what it doesn't read",
-			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs:\n  build:\n    container: node:22\n")}},
+			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs:\n  build:\n    container: node:22\n    steps:\n      - uses: acme/a@v1\n")}},
 			want: want{
 				error:    assert.NoError,
 				findings: []string{"ISSUE-103:3:container"},
-				logs:     []string{"github: offline, imported actions and reusable workflows aren't read"},
+				logs:     []string{"github: offline, 1 import from another repository isn't read"},
 			},
 		},
 		{
@@ -146,6 +146,42 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			_, err := New(config.Default().Github).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
 			require.NoError(t, err)
 			assert.Equal(t, tt.environment, got)
+		})
+	}
+}
+
+func TestAnalyzerRunImports(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		message string
+	}
+	tests := []struct {
+		name  string
+		files fstest.MapFS
+		want  want
+	}{
+		{
+			name: "a finding in an import names the chain from the workflow",
+			files: fstest.MapFS{
+				".github/workflows/ci.yml": {Data: []byte(workflow("./ci"))},
+				"ci/action.yml":            {Data: []byte("runs:\n  using: docker\n  image: docker://alpine:3\n")},
+			},
+			want: want{message: "The action uses image `alpine:3` without a digest. Imported through `.github/workflows/ci.yml` > `./ci`."},
+		},
+		{
+			name:  "a finding in a workflow has no chain",
+			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow("docker://alpine:3"))}},
+			want:  want{message: "Job `build` uses image `alpine:3` without a digest."},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			in := analyzer.Input{Log: zerolog.Nop(), Files: tt.files}
+			findings, err := New(config.Default().Github).Run(t.Context(), in, controls(config.Default().Github))
+			require.NoError(t, err)
+			require.Len(t, findings, 1)
+			assert.Equal(t, tt.want.message, findings[0].Message)
 		})
 	}
 }

@@ -1,0 +1,7 @@
+name: outer
+runs:
+  using: composite
+  steps:
+    - run: echo
+      shell: bash
+    - uses: ./ci/inner

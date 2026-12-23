@@ -10,10 +10,11 @@ import (
 const reportFile = "report.json"
 
 type cli struct {
-	name     string
-	bin      string
-	args     func(tt corpusCase) []string
-	findings func(tt corpusCase, data []byte) ([]finding, error)
+	name        string
+	bin         string
+	listsUnread bool
+	args        func(tt corpusCase) []string
+	findings    func(tt corpusCase, data []byte) ([]finding, error)
 }
 
 func oldCLI(bin string, place placeFunc) cli {
@@ -31,8 +32,9 @@ func oldCLI(bin string, place placeFunc) cli {
 
 func v1CLI(bin string) cli {
 	return cli{
-		name: "v1",
-		bin:  bin,
+		name:        "v1",
+		listsUnread: true,
+		bin:         bin,
 		args: func(tt corpusCase) []string {
 			return []string{"analyze", tt.repo, "--ref", tt.tag, "-o", reportFile, "--log-level", "debug"}
 		},

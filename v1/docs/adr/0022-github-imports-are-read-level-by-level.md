@@ -1,0 +1,38 @@
+# GitHub imports are read level by level
+
+A workflow imports actions and reusable workflows, and those import others. GitHub has no call that returns the merged
+pipeline, as GitLab's lint does ([ADR 0019](0019-gitlab-reads-the-resolved-pipeline.md)), so the `github` analyzer
+reads the imports itself when a check needs them (the `imports` need). They have their own place in the document,
+`Imports`, next to the repository's workflows. A check about the repository's own workflows reads only those, and its
+findings don't depend on whether another check asked for the imports.
+
+The repository's own actions come from the sparse clone, or from the working directory offline. The need names
+`action.yml` and `action.yaml` with no directory, so the clone holds the ones at any depth, before the run knows which
+of them a workflow uses, and they cost no API request. It also holds the repository's symbolic links, since the runner
+follows one to an action. Own reusable workflows are already among the workflows, except one called by the
+repository's full name at another ref: that is another file, read like any import.
+
+The imports from other repositories are read level by level: what the workflows and the own actions name, then what
+those name. A level is one GraphQL query for each 50 imports, sent in parallel, with one aliased field per import.
+The field asks for the commit of the ref, `action.yml`, `action.yaml` and `Dockerfile` (or the workflow's file), so
+one request tells a missing ref from a missing file. The old CLI sent at least one request per import. Each value
+goes in a GraphQL variable, and a reference git or GitHub would refuse is left out: an import is someone else's text.
+
+A relative reference follows the runner. In a step, `./x` is a directory of the workspace, so of the analyzed
+repository, even when an imported action writes it. In a job's `uses`, `./x.yml` is in the repository of the workflow
+that calls it. `$/x` is always in the repository of the file that writes it. An own action that isn't in the
+repository isn't an error: a job can check out another repository there first.
+
+Each import is read once per run, whatever the number of jobs that use it, and a cycle stops there. So one line of an
+import gives one finding, at its URL. The analyzer adds the chain to the message after the evaluation, starting at the
+workflow, so a policy doesn't handle it. When several paths lead to an import, the message names the shortest one.
+
+The old CLI copied the steps of an action into each job that used it, and pointed its findings at the `uses:` line of
+the workflow. That repeated a finding per job, and hid the line to fix. It also skipped a step whose `if` is false for
+the inputs of that call. v1 checks the step, since the file is checked once, for every call.
+
+A run reads up to 100 nested imports, the ones another repository names. What the repository itself names isn't
+counted. An import that can't be read, or is past that limit, is a failed read: the run lists it and exits 3. So is a
+file that is a symbolic link in another repository, whose text is only the path it leads to. An action that is only a
+`Dockerfile` has nothing to check. On GitHub Enterprise Server, imports are looked up on that server alone, so its
+token never goes to github.com.

@@ -16,11 +16,12 @@ import (
 var requestsSent = regexp.MustCompile(`\d+ API requests sent`)
 
 type corpusCase struct {
-	name   string
-	repo   string
-	tag    string
-	commit string
-	slow   bool
+	name     string
+	repo     string
+	tag      string
+	commit   string
+	slow     bool
+	degraded bool
 }
 
 const slowEnv = "PLUMBER_CORPUS_SLOW"
@@ -56,7 +57,7 @@ func analyze(t *testing.T, provider string, c cli, tt corpusCase, group groupFun
 	if sent := requestsSent.FindString(stderr); sent != "" {
 		t.Logf("%s: %s", c.name, sent)
 	}
-	if code != 0 && code != 1 {
+	if code != 0 && code != 1 && (code != 3 || !tt.degraded || !c.listsUnread) {
 		t.Fatalf("%s: %s exited %d\nstdout:\n%s\nstderr:\n%s", c.name, c.call(tt), code, stdout, stderr)
 	}
 	data, err := os.ReadFile(filepath.Join(sb.work, reportFile))
