@@ -16,7 +16,7 @@ func (c *Client) Remote(ctx context.Context) (git.Remote, error) {
 }
 
 func (c *Client) Close() error {
-	c.log.Debug().Msgf("%s: %d API requests sent", c.String(), c.requests.Load())
+	c.requests.Log(c.log, c.String())
 	return nil
 }
 

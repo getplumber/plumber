@@ -1,4 +1,4 @@
-package need
+package analyzer
 
 import (
 	"context"
@@ -8,21 +8,18 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/rs/zerolog"
-
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Read func(ctx context.Context) error
 
-func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, reads map[string]Read, notRun func(name string, err error)) []check.Control {
+func Fetch(ctx context.Context, in Input, name string, controls []check.Control, reads map[string]Read, reason func(error) string) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
-	fail := func(name string, err error) {
+	fail := func(need string, err error) {
 		mu.Lock()
 		defer mu.Unlock()
-		failed[name] = err
+		failed[need] = err
 	}
 	var wg sync.WaitGroup
 	for _, n := range check.Needs(controls...) {
@@ -35,7 +32,7 @@ func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, re
 				}
 			})
 		case len(n.Paths) == 0:
-			fail(n.Name, fmt.Errorf("%s has no read for it", config.AnalyzerGitLab))
+			fail(n.Name, fmt.Errorf("%s has no read for it", name))
 		}
 	}
 	wg.Wait()
@@ -48,7 +45,7 @@ func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, re
 				return false
 			}
 			skipped[ck.Needs[i].Name] = append(skipped[ck.Needs[i].Name], c.Name+"."+ck.Name)
-			notRun(c.Name+"."+ck.Name, failed[ck.Needs[i].Name])
+			in.Degraded.NotRun(qualified(name, c.Name+"."+ck.Name), reason(failed[ck.Needs[i].Name]))
 			return true
 		})
 		if len(c.Checks) > 0 {
@@ -57,9 +54,9 @@ func Fetch(ctx context.Context, log zerolog.Logger, controls []check.Control, re
 	}
 	for _, missing := range slices.Sorted(maps.Keys(failed)) {
 		if checks := skipped[missing]; len(checks) > 0 {
-			log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", config.AnalyzerGitLab, missing, failed[missing], strings.Join(checks, ", "))
+			in.Log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", name, missing, failed[missing], strings.Join(checks, ", "))
 		} else {
-			log.Warn().Msgf("%s: %s isn't read: %v", config.AnalyzerGitLab, missing, failed[missing])
+			in.Log.Warn().Msgf("%s: %s isn't read: %v", name, missing, failed[missing])
 		}
 	}
 	return kept
