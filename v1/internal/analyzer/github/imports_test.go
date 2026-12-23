@@ -107,7 +107,7 @@ func composite(uses ...string) string {
 	return "runs:\n  using: composite\n  steps:\n    - uses: " + strings.Join(uses, "\n    - uses: ") + "\n"
 }
 
-func workflow(uses ...string) string {
+func ciWorkflow(uses ...string) string {
 	return "jobs:\n  build:\n    steps:\n      - uses: " + strings.Join(uses, "\n      - uses: ") + "\n"
 }
 
@@ -139,6 +139,7 @@ func TestImporterRun(t *testing.T) {
 		degraded []report.Degradation
 		invalid  []string
 		logs     string
+		unread   int
 		queries  int64
 	}
 	tests := []struct {
@@ -156,7 +157,7 @@ func TestImporterRun(t *testing.T) {
 		},
 		{
 			name: "one query per level, the chain starts at the workflow",
-			own:  fstest.MapFS{ci: {Data: []byte(workflow("acme/outer/sub@v1", "acme/setup@v2"))}},
+			own:  fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/outer/sub@v1", "acme/setup@v2"))}},
 			remote: remoteFiles{
 				"acme/outer@v1": {"sub/action.yml": composite("acme/inner@v3")},
 				"acme/setup@v2": {"action.yaml": node},
@@ -173,7 +174,7 @@ func TestImporterRun(t *testing.T) {
 		},
 		{
 			name: "each import is read once, and a cycle stops",
-			own:  fstest.MapFS{ci: {Data: []byte(workflow("acme/a@v1", "Acme/A@v1"))}},
+			own:  fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/a@v1", "Acme/A@v1"))}},
 			remote: remoteFiles{
 				"acme/a@v1": {"action.yml": composite("acme/b@v1")},
 				"acme/b@v1": {"action.yml": composite("acme/a@v1")},
@@ -189,7 +190,7 @@ func TestImporterRun(t *testing.T) {
 		{
 			name: "own actions are read from the repository, and what they import from GitHub",
 			own: fstest.MapFS{
-				ci:                     {Data: []byte(workflow("./ci/outer", "./missing"))},
+				ci:                     {Data: []byte(ciWorkflow("./ci/outer", "./missing"))},
 				"ci/outer/action.yml":  {Data: []byte(composite("./ci/inner", "acme/setup@v1"))},
 				"ci/inner/action.yaml": {Data: []byte(node)},
 			},
@@ -209,7 +210,7 @@ func TestImporterRun(t *testing.T) {
 			own:  fstest.MapFS{ci: {Data: []byte(call("acme/ci/.github/workflows/a.yml@v1"))}},
 			remote: remoteFiles{"acme/ci@v1": {
 				".github/workflows/a.yml": call("./.github/workflows/b.yml"),
-				".github/workflows/b.yml": workflow("acme/ci/setup@v1"),
+				".github/workflows/b.yml": ciWorkflow("acme/ci/setup@v1"),
 				"setup/action.yml":        node,
 			}},
 			want: want{
@@ -244,7 +245,7 @@ func TestImporterRun(t *testing.T) {
 		{
 			name: "own actions behind symbolic links",
 			own: fstest.MapFS{
-				ci:                       {Data: []byte(workflow("./link", "./broken"))},
+				ci:                       {Data: []byte(ciWorkflow("./link", "./broken"))},
 				"link":                   {Data: []byte("tools/build"), Mode: fs.ModeSymlink},
 				"tools/build/action.yml": {Data: []byte(node)},
 				"broken/action.yml":      {Data: []byte("../shared.yml"), Mode: fs.ModeSymlink},
@@ -252,6 +253,7 @@ func TestImporterRun(t *testing.T) {
 			want: want{
 				files:    map[string][]string{"link/action.yml": {ci, "./link"}},
 				degraded: []report.Degradation{{Subject: "the action ./broken", Reason: "broken/action.yml is a symbolic link to a file that isn't read"}},
+				unread:   1,
 			},
 		},
 		{
@@ -272,12 +274,13 @@ func TestImporterRun(t *testing.T) {
 					{Subject: "the action acme/private@v1", Reason: "not found, or the token can't read it"},
 					{Subject: "the reusable workflow acme/files/.github/workflows/none.yml@v1", Reason: "no file .github/workflows/none.yml"},
 				},
+				unread:  6,
 				queries: 1,
 			},
 		},
 		{
 			name:   "a call that fails",
-			own:    fstest.MapFS{ci: {Data: []byte(workflow("acme/a@v1", "acme/b@v1"))}},
+			own:    fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/a@v1", "acme/b@v1"))}},
 			status: http.StatusBadGateway,
 			want: want{
 				files: map[string][]string{},
@@ -285,25 +288,27 @@ func TestImporterRun(t *testing.T) {
 					{Subject: "the action acme/a@v1", Reason: "call failed (502)"},
 					{Subject: "the action acme/b@v1", Reason: "call failed (502)"},
 				},
+				unread:  2,
 				queries: 1,
 			},
 		},
 		{
 			name: "own actions of the wrong shape",
 			own: fstest.MapFS{
-				ci:               {Data: []byte(workflow("./bad", "./dir"))},
+				ci:               {Data: []byte(ciWorkflow("./bad", "./dir"))},
 				"bad/action.yml": {Data: []byte("runs: [\n")},
 				"dir/action.yml": {Mode: fs.ModeDir},
 			},
 			want: want{
 				files:    map[string][]string{},
 				degraded: []report.Degradation{{Subject: "the action ./dir", Reason: "invalid argument"}},
+				unread:   1,
 				invalid:  []string{"parse bad/action.yml: yaml: line 1: did not find expected node content"},
 			},
 		},
 		{
 			name:   "past the limit of nested imports",
-			own:    fstest.MapFS{ci: {Data: []byte(workflow("acme/wide@v1"))}},
+			own:    fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/wide@v1"))}},
 			remote: wide,
 			want: want{
 				files: func() map[string][]string {
@@ -314,19 +319,21 @@ func TestImporterRun(t *testing.T) {
 					return files
 				}(),
 				degraded: []report.Degradation{{Subject: "2 more nested imports", Reason: "a run reads 100 at most"}},
+				unread:   2,
 				queries:  3,
 			},
 		},
 		{
 			name: "offline, own actions are read and the other imports counted",
 			own: fstest.MapFS{
-				ci:              {Data: []byte(workflow("./ci", "acme/a@v1"))},
+				ci:              {Data: []byte(ciWorkflow("./ci", "acme/a@v1"))},
 				"ci/action.yml": {Data: []byte(composite("acme/b@v1"))},
 			},
 			offline: true,
 			want: want{
-				files: map[string][]string{"ci/action.yml": {ci, "./ci"}},
-				logs:  "github: offline, 2 imports from other repositories aren't read",
+				files:  map[string][]string{"ci/action.yml": {ci, "./ci"}},
+				unread: 2,
+				logs:   "github: offline, 2 imports from other repositories aren't read",
 			},
 		},
 	}
@@ -344,7 +351,12 @@ func TestImporterRun(t *testing.T) {
 			require.NoError(t, newImporter(in, doc).run(t.Context()))
 			assert.Equal(t, tt.want.files, doc.Chains())
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
-			assert.Equal(t, tt.want.invalid, doc.Invalid)
+			assert.Equal(t, tt.want.unread, doc.Imports.Unread)
+			var invalid []string
+			for _, file := range doc.Imports.Invalid {
+				invalid = append(invalid, file.String())
+			}
+			assert.Equal(t, tt.want.invalid, invalid)
 			assert.Contains(t, logs.String(), tt.want.logs)
 			assert.Equal(t, tt.want.queries, queries.Load())
 		})
@@ -371,7 +383,7 @@ func TestImporterRunFails(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			w, err := model.Parse("ci.yml", []byte(workflow("acme/a@v1")))
+			w, err := model.Parse("ci.yml", []byte(ciWorkflow("acme/a@v1")))
 			require.NoError(t, err)
 			doc, err := Load(fstest.MapFS{})
 			require.NoError(t, err)

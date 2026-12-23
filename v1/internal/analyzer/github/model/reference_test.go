@@ -49,6 +49,27 @@ func TestReferenceString(t *testing.T) {
 	}
 }
 
+func TestReferenceName(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name string
+	}
+	tests := []struct {
+		name string
+		ref  Reference
+		want want
+	}{
+		{name: "own", ref: Reference{Path: "ci/build"}, want: want{name: "./ci/build"}},
+		{name: "another repository, with no ref", ref: Reference{Owner: "acme", Repo: "ci", Path: "a", Ref: "v1"}, want: want{name: "acme/ci/a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.name, tt.ref.Name())
+		})
+	}
+}
+
 func TestReferenceKey(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -184,6 +205,28 @@ func TestIsWorkflowFile(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.workflow, IsWorkflowFile(tt.file))
+		})
+	}
+}
+
+func TestFoldName(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name string
+	}
+	tests := []struct {
+		name string
+		uses string
+		want want
+	}{
+		{name: "owner and repository", uses: "Acme/CI/Sub/Dir", want: want{name: "acme/ci/Sub/Dir"}},
+		{name: "a local path keeps its case", uses: "./CI/Sub", want: want{name: "./CI/Sub"}},
+		{name: "one segment", uses: "Acme", want: want{name: "Acme"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.name, FoldName(tt.uses))
 		})
 	}
 }

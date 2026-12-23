@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-417 --controls workflow --config required-action.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-417",
+        "control": "workflow",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "The workflows use none of the required actions and reusable workflows: they miss `getplumber/plumber-action`.",
+        "severity": "high"
+      }
+    ]
+  }

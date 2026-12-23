@@ -12,19 +12,20 @@ import (
 )
 
 type File struct {
-	Path     string            `json:"path"`
-	Chain    []string          `json:"-"`
-	Problems []yamldoc.Problem `json:"-"`
+	Path      string            `json:"path"`
+	Reference Reference         `json:"-"`
+	Chain     []string          `json:"-"`
+	Problems  []yamldoc.Problem `json:"-"`
 }
 
-func decode(path string, data []byte) (*yaml.Node, error) {
+func decode(data []byte) (*yaml.Node, error) {
 	var doc yaml.Node
 	err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc)
 	switch {
 	case errors.Is(err, io.EOF):
 		return nil, nil //nolint:nilnil // an empty file has no root, and it is valid
 	case err != nil:
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+		return nil, err
 	}
 	return yamldoc.Resolve(doc.Content[0]), nil
 }
