@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -38,16 +37,16 @@ func runCorpus(t *testing.T, provider string, tt corpusCase) {
 	}
 	checkPin(t, tt)
 	p := pairs[provider]
-	keys := p.keys(t, tt)
-	ref, refTime := analyze(t, provider, p.reference, tt, keys)
-	cand, candTime := analyze(t, provider, p.candidate, tt, keys)
+	group := p.group(t, tt)
+	ref, refTime := analyze(t, provider, p.reference, tt, group)
+	cand, candTime := analyze(t, provider, p.candidate, tt, group)
 	t.Logf("wall time: %s %s, %s %s", p.reference.name, refTime, p.candidate.name, candTime)
-	if msg := want.check(diffLeaves(ref, cand), p); msg != "" {
+	if msg := want.check(diffKeys(ref, cand), p); msg != "" {
 		t.Errorf("the %s and %s reports of %s don't match %s:\n%s", p.reference.name, p.candidate.name, tt.repo, path, msg)
 	}
 }
 
-func analyze(t *testing.T, provider string, c cli, tt corpusCase, readKeys reportKeys) (map[string]string, time.Duration) {
+func analyze(t *testing.T, provider string, c cli, tt corpusCase, group groupFunc) (map[string]int, time.Duration) {
 	t.Helper()
 	sb := newSandbox(t, token(t, provider))
 	start := time.Now()
@@ -64,11 +63,12 @@ func analyze(t *testing.T, provider string, c cli, tt corpusCase, readKeys repor
 	if err != nil {
 		t.Fatalf("%s: read the report: %v", c.name, err)
 	}
-	keys, err := readKeys(sb, c, data)
+	findings, err := c.findings(tt, data)
 	if err != nil {
 		t.Fatalf("%s: %v", c.name, err)
 	}
-	keys["exit"] = strconv.Itoa(code)
+	keys := countFindings(group(findings))
+	keys["exit"] = code
 	return keys, elapsed
 }
 

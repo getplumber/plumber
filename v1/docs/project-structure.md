@@ -182,23 +182,27 @@ moving its row to a newer tag.
 shared code. Each row checks its tag with `git ls-remote` and analyzes the project with two binaries. The old CLI is
 the reference, and takes the tag with `--branch <tag>`. The rewrite takes `--ref <tag>`.
 
-- GitLab rows run v1 as the candidate and compare findings, until step 12 settles the report. A finding on a job that
-  the project's `.gitlab-ci.yml` defines is keyed by ISSUE code, job, file and line. One on a job from an include is
-  keyed by code and job, since the old CLI points at the `include:` line. One with no job is keyed by its code. The
-  harness reads the job names from `.gitlab-ci.yml` at the pinned commit, and compares how many findings each side has
-  per key.
-- GitHub rows run the old CLI on both sides, which proves its reports are the same from one run to the next. Each
-  normalized report is flattened into JSON pointers, and the pointers are compared. Step 11 moves them to findings.
+v1 is the candidate, and the harness compares how many findings each side has per key, until step 12 settles the
+report.
+
+- On GitLab, a finding on a job that the project's `.gitlab-ci.yml` defines is keyed by ISSUE code, job, file and line.
+  One on a job from an include is keyed by code and job, since the old CLI points at the `include:` line. One with no
+  job is keyed by its code. The harness reads the job names from `.gitlab-ci.yml` at the pinned commit.
+- On GitHub, a finding in a workflow of the project is keyed by ISSUE code, job, file and line. One in an imported
+  action or in a workflow of another repository is keyed by code, file and line, and counts once: v1 raises one finding
+  per imported line, and the old CLI one per job that reaches it. A file of another repository is its URL. A finding
+  with no file is keyed by its code, and its job if it has one.
 
 The exit code is compared too. A difference fails the row unless `testdata/expected/<provider>/<row>.yaml` lists its
 key with a reason, and a listed key that no longer differs fails it too. Each row logs the wall time of both sides.
 At the switch, the last agreed reports become goldens.
 
-It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on
-a PR. Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The GitHub rows
-take about 4 minutes. The GitLab rows take about 9, nearly all of it the old CLI on gitlab-org/gitlab: v1 takes 3 to
-8 seconds a row. Until the end of the refactoring, the targets skip the gitlab-org/gitlab row, and the four others take
-2 to 3 minutes. `PLUMBER_CORPUS_SLOW=1 make -C v1 test-corpus-gitlab` runs it.
+It needs both tokens and many API requests, so it runs one row at a time, with the e2e retry rules, and never on a PR.
+Run `make -C v1 test-corpus` (or `-github`, `-gitlab`) by hand before an analyze step merges. The GitHub rows take
+about 3 minutes, v1 2 to 4 seconds a row. The GitLab rows take about 9, nearly all of it the old CLI on
+gitlab-org/gitlab: v1 takes 3 to 8 seconds a row. Until the end of the refactoring, the targets skip the
+gitlab-org/gitlab row, and the four others take 2 to 3 minutes. `PLUMBER_CORPUS_SLOW=1 make -C v1 test-corpus-gitlab`
+runs it.
 
 ## Rewrite order
 

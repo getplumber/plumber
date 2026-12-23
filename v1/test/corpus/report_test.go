@@ -3,93 +3,29 @@
 package corpus
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
-	"strings"
 )
-
-const absent = "<absent>"
-
-func parseReport(data []byte) (map[string]string, error) {
-	var report map[string]any
-	if err := json.Unmarshal(data, &report); err != nil {
-		return nil, fmt.Errorf("parse the report: %w", err)
-	}
-	delete(report, "plumberConfig")
-	leaves := map[string]string{}
-	if err := flatten(leaves, "", report); err != nil {
-		return nil, fmt.Errorf("flatten the report: %w", err)
-	}
-	return leaves, nil
-}
-
-var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
-
-func flatten(leaves map[string]string, path string, v any) error {
-	switch v := v.(type) {
-	case map[string]any:
-		if len(v) == 0 {
-			leaves[path] = "{}"
-		}
-		for k, e := range v {
-			if err := flatten(leaves, path+"/"+pointerEscaper.Replace(k), e); err != nil {
-				return err
-			}
-		}
-	case []any:
-		if len(v) == 0 {
-			leaves[path] = "[]"
-		}
-		for i, e := range v {
-			if err := flatten(leaves, path+"/"+strconv.Itoa(i), e); err != nil {
-				return err
-			}
-		}
-	default:
-		b, err := json.Marshal(v)
-		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-		leaves[path] = string(b)
-	}
-	return nil
-}
 
 type difference struct {
 	key       string
-	reference string
-	candidate string
+	reference int
+	candidate int
 }
 
 func (d difference) format(p pair) string {
-	return fmt.Sprintf("%s:\n  %s: %s\n  %s: %s", d.key, p.reference.name, d.reference, p.candidate.name, d.candidate)
+	return fmt.Sprintf("%s:\n  %s: %d\n  %s: %d", d.key, p.reference.name, d.reference, p.candidate.name, d.candidate)
 }
 
-func diffLeaves(ref, cand map[string]string) []difference {
-	paths := slices.Collect(maps.Keys(ref))
-	for p := range cand {
-		if _, ok := ref[p]; !ok {
-			paths = append(paths, p)
-		}
-	}
-	slices.Sort(paths)
+func diffKeys(ref, cand map[string]int) []difference {
+	all := maps.Clone(ref)
+	maps.Copy(all, cand)
 	var diffs []difference
-	for _, p := range paths {
-		r, rok := ref[p]
-		c, cok := cand[p]
-		if rok && cok && r == c {
-			continue
+	for _, k := range slices.Sorted(maps.Keys(all)) {
+		if ref[k] != cand[k] {
+			diffs = append(diffs, difference{key: k, reference: ref[k], candidate: cand[k]})
 		}
-		if !rok {
-			r = absent
-		}
-		if !cok {
-			c = absent
-		}
-		diffs = append(diffs, difference{key: p, reference: r, candidate: c})
 	}
 	return diffs
 }
