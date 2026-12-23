@@ -88,6 +88,12 @@ func TestAnalyze(t *testing.T) {
 			dir:  "github-runners",
 		},
 		{
+			name: "analyze-offline-github-lockfile",
+			args: []string{"analyze", "--offline", "--controls", "github.actions,github.pipeline"},
+			env:  []string{"GITHUB_REPOSITORY=b/r"},
+			dir:  "github-lockfile",
+		},
+		{
 			name:   "analyze-offline-forbidden-versions",
 			args:   []string{"analyze", "--offline", "--ci-file", "versions/ci.yml", "--controls", "gitlab.includes"},
 			env:    []string{"CI_DEFAULT_BRANCH=develop"},

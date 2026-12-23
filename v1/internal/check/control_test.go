@@ -42,6 +42,28 @@ func TestNewControl(t *testing.T) {
 	}
 }
 
+func TestReads(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		reads bool
+	}
+	tests := []struct {
+		name string
+		need Need
+		want want
+	}{
+		{name: "a need of a check, optional or not", need: Need{Name: "a"}, want: want{reads: true}},
+		{name: "another need", need: Need{Name: "b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			controls := []Control{NewControl("c", &tagsConfig{Enabled: true}, check("x", true, Need{Name: "a", Optional: true}))}
+			assert.Equal(t, tt.want.reads, Reads(controls, tt.need))
+		})
+	}
+}
+
 func TestNeeds(t *testing.T) {
 	t.Parallel()
 	a, b, optionalA := Need{Name: "a"}, Need{Name: "b"}, Need{Name: "a", Optional: true}

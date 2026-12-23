@@ -230,3 +230,52 @@ func TestFoldName(t *testing.T) {
 		})
 	}
 }
+
+func TestSplitUses(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		parts [4]string
+	}
+	tests := []struct {
+		name string
+		uses string
+		want want
+	}{
+		{name: "a directory", uses: "acme/ci/a/b@v1", want: want{parts: [4]string{"acme", "ci", "a/b", "v1"}}},
+		{name: "no ref", uses: "acme/ci", want: want{parts: [4]string{"acme", "ci", "", ""}}},
+		{name: "a ref with a slash and an @", uses: "acme/ci@a/b@1", want: want{parts: [4]string{"acme", "ci", "", "a/b@1"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			owner, repo, dir, ref := SplitUses(tt.uses)
+			got := [4]string{owner, repo, dir, ref}
+			assert.Equal(t, tt.want.parts, got)
+		})
+	}
+}
+
+func TestIsLocal(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		local bool
+	}
+	tests := []struct {
+		name string
+		uses string
+		want want
+	}{
+		{name: "another repository", uses: "acme/a@v1"},
+		{name: "no slash", uses: "acme"},
+		{name: "a path", uses: "./setup", want: want{local: true}},
+		{name: "a path from the root", uses: "/setup", want: want{local: true}},
+		{name: "a path of the same repository", uses: "$/setup", want: want{local: true}},
+		{name: "an image", uses: "docker://alpine", want: want{local: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.local, IsLocal(tt.uses))
+		})
+	}
+}

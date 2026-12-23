@@ -18,6 +18,14 @@ The field asks for the commit of the ref, `action.yml`, `action.yaml` and `Docke
 one request tells a missing ref from a missing file. The old CLI sent at least one request per import. Each value
 goes in a GraphQL variable, and a reference git or GitHub would refuse is left out: an import is someone else's text.
 
+The query also carries what the checks ask about an import: its repository's archived state and stars, the tag, branch and
+object its ref names, whether its release is immutable, and the advisories of its repository. They come at no extra
+request, and each is asked once per repository or ref, only when an enabled check reads it. GitHub can't go from a commit
+to its tags, so a commit SHA whose action has advisories needs a second query. It lists the tags from the newest, up to
+2,000 of them, and stops at the release that points at the commit. The old CLI sent one REST request for each of these
+facts. GitHub sometimes gives up on a large query, so one that fails with a server error or a timeout is sent again in
+halves, down to a single import. After three imports that fail alone, GitHub is taken as down and the rest isn't asked.
+
 A relative reference follows the runner. In a step, `./x` is a directory of the workspace, so of the analyzed
 repository, even when an imported action writes it. In a job's `uses`, `./x.yml` is in the repository of the workflow
 that calls it. `$/x` is always in the repository of the file that writes it. An own action that isn't in the

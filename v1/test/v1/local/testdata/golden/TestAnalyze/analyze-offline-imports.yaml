@@ -14,6 +14,26 @@ stdout: |
         "message": "`actions/checkout@v6` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
       },
       {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 14,
+        "job": "shared",
+        "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref. Pin it to a commit SHA."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 14,
+        "job": "shared",
+        "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
+      },
+      {
         "code": "ISSUE-102",
         "analyzer": "github",
         "control": "container",
@@ -40,5 +60,9 @@ stdout: |
     ]
   }
 stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN github: offline, 2 imports from other repositories aren't read
-  WRN found 3 findings
+  WRN found 5 findings

@@ -31,16 +31,13 @@ func (r Run) under(condition string) Run {
 }
 
 func (d *Document) Runs() map[string][]Run {
-	s := starter{runs: map[string][]Run{}, workflows: map[string]*model.Workflow{}, actions: map[string]*model.Action{}}
+	s := starter{runs: map[string][]Run{}, workflows: map[string]*model.Workflow{}, actions: d.actionsByKey()}
 	for _, w := range d.Workflows {
 		s.workflows[model.Reference{Path: w.Path}.Key()] = w
 	}
 	maps.Copy(s.workflows, d.Imports.Own)
 	for _, w := range d.Imports.Workflows {
 		s.workflows[w.Reference.Key()] = w
-	}
-	for _, a := range d.Actions() {
-		s.actions[a.Reference.Key()] = a
 	}
 	for _, w := range d.Workflows {
 		run := Run{Workflow: w, Conditions: []string{}}
