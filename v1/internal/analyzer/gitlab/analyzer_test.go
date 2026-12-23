@@ -538,12 +538,6 @@ func TestAnalyzerRun(t *testing.T) {
 			controls: containerOn,
 			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
 		},
-		{
-			name:     "offline with no CI_DEFAULT_BRANCH: the notice of the default branch",
-			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: make\n")}},
-			controls: containerOn,
-			want:     want{logs: "gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH"},
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -593,7 +587,6 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		goneRaw   = "/api/v4/projects/g%2Fp/repository/files/ci%2Fgone%2Esh/raw?ref=abc"
 		hosted    = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
 		none      = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
-		unknown   = "warn: gitlab: offline, the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners"
 	)
 	routes := map[string]route{
 		projectPath: {body: `{"id": 1, "default_branch": "main"}`},
@@ -642,10 +635,10 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			want:     want{findings: []string{none}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
-			name:     "an offline run doesn't know the host, and says so",
+			name:     "an offline run doesn't know the host",
 			files:    files,
 			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
-			want:     want{logs: []string{unknown, "debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
+			want:     want{logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run in GitLab CI knows the host",

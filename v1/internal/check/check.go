@@ -1,6 +1,9 @@
 package check
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 type Config interface {
 	IsEnabled() bool
@@ -18,14 +21,18 @@ func Optional(n Need) Need {
 	return n
 }
 
+type OfflineNotice struct {
+	Text   string
+	Unless []string
+}
+
 type Check struct {
-	Name          string
-	Policy        string
-	Needs         []Need
-	OfflineNotice string
-	OfflineUnless []string
-	enabled       bool
-	input         func(doc any) (any, error)
+	Name           string
+	Policy         string
+	Needs          []Need
+	OfflineNotices []OfflineNotice
+	enabled        bool
+	input          func(doc any) (any, error)
 }
 
 func New[D any](name, policy string, config Config, input func(doc D) (any, error)) Check {
@@ -49,7 +56,7 @@ func (c Check) Reads(needs ...Need) Check {
 }
 
 func (c Check) WarnsOffline(msg string, unlessSet ...string) Check {
-	c.OfflineNotice, c.OfflineUnless = msg, unlessSet
+	c.OfflineNotices = append(slices.Clone(c.OfflineNotices), OfflineNotice{Text: msg, Unless: unlessSet})
 	return c
 }
 

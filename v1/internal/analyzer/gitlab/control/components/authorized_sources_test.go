@@ -18,8 +18,7 @@ func TestAuthorizedSources(t *testing.T) {
 	type want struct {
 		name, policy string
 		needs        []check.Need
-		notice       string
-		unless       []string
+		notices      []check.OfflineNotice
 	}
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	notice := "the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, " +
@@ -32,7 +31,7 @@ func TestAuthorizedSources(t *testing.T) {
 		{
 			name: "a trust that needs the host warns offline unless CI_SERVER_FQDN is set",
 			cfg:  configgitlab.ComponentAuthorizedSources{TrustSameInstanceComponents: true},
-			want: want{name: "authorized_sources", policy: "gitlab.components.authorized_sources", needs: needs, notice: notice, unless: []string{"CI_SERVER_FQDN", "CI_PROJECT_PATH"}},
+			want: want{name: "authorized_sources", policy: "gitlab.components.authorized_sources", needs: needs, notices: []check.OfflineNotice{{Text: notice, Unless: []string{"CI_SERVER_FQDN", "CI_PROJECT_PATH"}}}},
 		},
 		{
 			name: "no trust that needs the host never warns",
@@ -46,7 +45,7 @@ func TestAuthorizedSources(t *testing.T) {
 			ck := AuthorizedSources(tt.cfg)
 			_, err := ck.Input(&document.Document{CI: &model.Config{}})
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, want{name: ck.Name, policy: ck.Policy, needs: ck.Needs, notice: ck.OfflineNotice, unless: ck.OfflineUnless})
+			assert.Equal(t, tt.want, want{name: ck.Name, policy: ck.Policy, needs: ck.Needs, notices: ck.OfflineNotices})
 		})
 	}
 }

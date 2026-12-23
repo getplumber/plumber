@@ -1,0 +1,6 @@
+name: tools
+runs:
+  using: composite
+  steps:
+    - uses: acme/setup@v1
+    - uses: acme/build@v2

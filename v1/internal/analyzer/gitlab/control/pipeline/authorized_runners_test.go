@@ -33,9 +33,8 @@ func included(kind, location, project string) model.Source {
 func TestAuthorizedRunners(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		needs  []check.Need
-		notice string
-		unless []string
+		needs   []check.Need
+		notices []check.OfflineNotice
 	}
 	tests := []struct {
 		name string
@@ -52,9 +51,8 @@ func TestAuthorizedRunners(t *testing.T) {
 			name: "hosted runners forbidden: the host isn't known offline",
 			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
-				needs:  []check.Need{need.Pipeline, check.Optional(need.Project)},
-				notice: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners",
-				unless: []string{"CI_SERVER_FQDN"},
+				needs:   []check.Need{need.Pipeline, check.Optional(need.Project)},
+				notices: []check.OfflineNotice{{Text: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", Unless: []string{"CI_SERVER_FQDN"}}},
 			},
 		},
 	}
@@ -64,7 +62,7 @@ func TestAuthorizedRunners(t *testing.T) {
 			ck := AuthorizedRunners(tt.cfg, nil)
 			assert.Equal(t, "authorized_runners", ck.Name)
 			assert.Equal(t, "gitlab.pipeline.authorized_runners", ck.Policy)
-			assert.Equal(t, tt.want, want{needs: ck.Needs, notice: ck.OfflineNotice, unless: ck.OfflineUnless})
+			assert.Equal(t, tt.want, want{needs: ck.Needs, notices: ck.OfflineNotices})
 			doc := &document.Document{CI: &model.Config{}}
 			got, err := ck.Input(doc)
 			require.NoError(t, err)

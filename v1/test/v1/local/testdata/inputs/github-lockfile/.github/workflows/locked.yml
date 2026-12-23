@@ -1,0 +1,15 @@
+on: push
+jobs:
+  listed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: acme/setup@v1
+      - uses: actions/checkout@v6
+      - uses: acme/build@2222222222222222222222222222222222222222
+      - uses: b/r/tools@v1
+  missing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Acme/Build@v2
+  call:
+    uses: acme/ci/.github/workflows/shared.yml@v1

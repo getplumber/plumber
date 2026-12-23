@@ -99,7 +99,7 @@ func TestAnalyzerRun(t *testing.T) {
 			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs:\n  build:\n    container: node:22\n    steps:\n      - uses: acme/a@v1\n")}},
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:container"},
+				findings: []string{"ISSUE-103:3:container", "ISSUE-701:5:actions", "ISSUE-713:5:actions"},
 				logs:     []string{"github: offline, 1 import from another repository isn't read"},
 			},
 		},

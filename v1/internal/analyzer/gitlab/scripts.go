@@ -18,7 +18,7 @@ import (
 const maxScriptBytes = 256 << 10
 
 func fillScripts(in analyzer.Input, controls []check.Control, files fs.FS, doc *document.Document) {
-	if slices.ContainsFunc(check.Needs(controls...), func(n check.Need) bool { return n.Name == need.Scripts.Name }) {
+	if check.Reads(controls, need.Scripts) {
 		doc.Scripts = readScripts(in, files, doc.CI)
 	}
 }
