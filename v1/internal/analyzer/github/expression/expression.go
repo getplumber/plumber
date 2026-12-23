@@ -10,7 +10,7 @@ import (
 const MaxDepth = 64
 
 var (
-	inText = regexp.MustCompile(`(?s)\$\{\{.*?\}\}`)
+	inText = regexp.MustCompile(`\$\{\{(?:'[^']*'|[^'])*?\}\}`)
 	token  = regexp.MustCompile(`'(?:[^']|'')*'|[A-Za-z_][\w.*-]*|\.[\w.*-]+|\d[\w.]*|&&|\|\||[=!<>]=|\S`)
 	name   = regexp.MustCompile(`^[A-Za-z_]`)
 )
@@ -49,6 +49,10 @@ func ReplaceAll(text string, replace func(expression string) string) string {
 
 func All(text string) []string {
 	return inText.FindAllString(text, -1)
+}
+
+func OneLine(text string) string {
+	return strings.Join(strings.Fields(text), " ")
 }
 
 func Unwrap(text string) string {

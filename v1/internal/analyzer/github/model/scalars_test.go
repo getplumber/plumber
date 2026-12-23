@@ -54,7 +54,7 @@ func TestSequence(t *testing.T) {
 func TestScalars(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		values map[string]string
+		values map[string]Scalar
 	}
 	tests := []struct {
 		name string
@@ -63,7 +63,10 @@ func TestScalars(t *testing.T) {
 	}{
 		{name: "none"},
 		{name: "not a mapping", yaml: "a\n"},
-		{name: "scalars only", yaml: "a: 1\nb: [c]\nd: x\n", want: want{values: map[string]string{"a": "1", "d": "x"}}},
+		{name: "scalars only", yaml: "a: 1\nb: [c]\nd: x\ne: ~\nf: '1'\ng: False\n", want: want{values: map[string]Scalar{
+			"a": {Value: "1", Line: 1, Rewritten: true}, "d": {Value: "x", Line: 3}, "e": {Value: "~", Line: 4, Rewritten: true},
+			"f": {Value: "1", Line: 5}, "g": {Value: "False", Line: 6},
+		}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -90,8 +93,30 @@ func TestLookup(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			value, found := Lookup(map[string]string{"Ref": "main"}, tt.key)
-			assert.Equal(t, tt.want, want{value: value, found: found})
+			value, found := Lookup(map[string]Scalar{"Ref": {Value: "main"}}, tt.key)
+			assert.Equal(t, tt.want, want{value: value.Value, found: found})
+		})
+	}
+}
+
+func TestScalarLineAt(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		line int
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "text kept as written", yaml: "|\n  a\n  b\n  c\n", want: want{line: 4}},
+		{name: "joined lines", yaml: ">\n  a\n  b\n  c\n", want: want{line: 2}},
+		{name: "on the key's line", yaml: "a\n", want: want{line: 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.line, located(node(t, tt.yaml)).LineAt(3))
 		})
 	}
 }

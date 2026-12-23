@@ -66,11 +66,7 @@ func (f *File) steps(node *yaml.Node, owner string) []Step {
 			Env:  scalars(yamldoc.Value(s, "env")),
 		}
 		if run := yamldoc.Value(s, "run"); run != nil {
-			step.Run, step.RunLine = scalar(run), run.Line
-			step.RunLiteral = run.Style&yaml.LiteralStyle != 0
-			if step.RunLiteral || run.Style&yaml.FoldedStyle != 0 {
-				step.RunLine++
-			}
+			step.Run = located(run)
 		}
 		if uses := f.uses(s); uses != nil {
 			step.Uses, step.Line = uses.Value, uses.Line

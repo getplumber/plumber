@@ -20,7 +20,7 @@ func traceLastStep(t *testing.T, yaml string) (sources []Source, limit string) {
 	require.NoError(t, err)
 	job := w.Jobs[len(w.Jobs)-1]
 	step := job.Steps[len(job.Steps)-1]
-	return New(w).Sources(step.With["ref"], job, step)
+	return New(w).Sources(step.With["ref"].Value, job, step)
 }
 
 func sourcesOfLastStep(t *testing.T, yaml string) []Source {

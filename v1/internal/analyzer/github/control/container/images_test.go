@@ -56,11 +56,13 @@ func TestImages(t *testing.T) {
 		{
 			name: "imports: a workflow, the image of a docker action, and the docker:// steps of a composite one",
 			imports: document.Imports{
-				Workflows: []*model.Workflow{{Path: "w.yml", Jobs: []model.Job{{ID: "b", Container: &model.Container{Image: "go:1", Line: 2}}}}},
+				Workflows: []*model.Workflow{{Path: "w.yml", Jobs: []model.Job{{
+					ID: "b", Container: &model.Container{Image: "go:1", Line: 2}, Steps: []model.Step{{Uses: "./a"}, {Uses: "./b"}, {Uses: "./c"}},
+				}}}},
 				Actions: []*model.Action{
-					{Path: "a/action.yml", Runs: model.Runs{Using: "docker", Image: "docker://alpine:3", ImageLine: 3}},
-					{Path: "b/action.yml", Runs: model.Runs{Steps: []model.Step{{Uses: "acme/a@v1", Line: 4}, {Uses: "docker://node:22", Line: 5}}}},
-					{Path: "c/action.yml", Runs: model.Runs{Using: "docker", Image: "Dockerfile", ImageLine: 3}},
+					{Path: "a/action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Using: "docker", Image: "docker://alpine:3", ImageLine: 3}},
+					{Path: "b/action.yml", Reference: model.Reference{Path: "b"}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/a@v1", Line: 4}, {Uses: "docker://node:22", Line: 5}}}},
+					{Path: "c/action.yml", Reference: model.Reference{Path: "c"}, Runs: model.Runs{Using: "docker", Image: "Dockerfile", ImageLine: 3}},
 				},
 			},
 			want: []shared.Image{

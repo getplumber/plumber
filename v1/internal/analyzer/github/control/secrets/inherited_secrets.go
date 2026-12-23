@@ -1,0 +1,45 @@
+package secrets
+
+import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
+	"github.com/getplumber/plumber/v1/internal/check"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+)
+
+type inheritedInput struct {
+	Calls []workflowCall `json:"calls"`
+}
+
+type workflowCall struct {
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Job     string `json:"job"`
+	Uses    string `json:"uses"`
+	Secrets string `json:"secrets"`
+}
+
+func InheritedSecrets(cfg configgithub.InheritedSecrets) check.Check {
+	return check.New("inherited_secrets", "github.secrets.inherited_secrets", cfg, func(doc *document.Document) (any, error) {
+		return inheritedInput{Calls: workflowCalls(doc)}, nil
+	}).Reads(need.Workflows, need.Imports)
+}
+
+func workflowCalls(doc *document.Document) []workflowCall {
+	out := []workflowCall{}
+	text := budget{}
+	for _, w := range doc.AllWorkflows() {
+		for _, job := range w.Jobs {
+			if job.Uses == "" || job.Secrets == nil {
+				continue
+			}
+			passed := job.Secrets.Inherit
+			if !text.spend(w.Path, job.Uses, passed.Value) {
+				break
+			}
+			out = append(out, workflowCall{File: w.Path, Line: passed.Line, Job: job.ID, Uses: job.Uses, Secrets: passed.Value})
+		}
+	}
+	text.report(doc, "the calls")
+	return out
+}
