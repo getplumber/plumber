@@ -26,7 +26,9 @@ type oldIssue struct {
 	URL  string `json:"url"`
 }
 
-func readOldFindings(data []byte) ([]finding, error) {
+type placeFunc func(tt corpusCase, job, page string) (id, file string)
+
+func readOldFindings(tt corpusCase, data []byte, place placeFunc) ([]finding, error) {
 	var report map[string]jsontext.Value
 	if err := json.Unmarshal(data, &report); err != nil {
 		return nil, fmt.Errorf("parse the old report: %w", err)
@@ -46,24 +48,21 @@ func readOldFindings(data []byte) ([]finding, error) {
 			if !strings.HasPrefix(is.Code, "ISSUE-") {
 				continue
 			}
-			file, line := blobLocation(is.URL)
-			findings = append(findings, finding{code: is.Code, job: is.Job, file: file, line: line})
+			page, line := splitURL(is.URL)
+			f := finding{code: is.Code}
+			f.job, f.file = place(tt, is.Job, page)
+			if f.file != "" {
+				f.line = line
+			}
+			findings = append(findings, f)
 		}
 	}
 	return findings, nil
 }
 
-func blobLocation(raw string) (file string, line int) {
+func splitURL(raw string) (page string, line int) {
 	u, err := url.Parse(raw)
-	if err != nil {
-		return "", 0
-	}
-	_, rest, ok := strings.Cut(u.Path, "/-/blob/")
-	if !ok {
-		return "", 0
-	}
-	_, file, ok = strings.Cut(rest, "/")
-	if !ok {
+	if err != nil || u.Host == "" {
 		return "", 0
 	}
 	if l, ok := strings.CutPrefix(u.Fragment, "L"); ok {
@@ -71,7 +70,26 @@ func blobLocation(raw string) (file string, line int) {
 			line = n
 		}
 	}
-	return file, line
+	return u.Scheme + "://" + u.Host + u.Path, line
+}
+
+func gitlabPlace(_ corpusCase, job, page string) (id, file string) {
+	_, blob, _ := strings.Cut(page, "/-/blob/")
+	_, file, _ = strings.Cut(blob, "/")
+	return job, file
+}
+
+func githubPlace(tt corpusCase, job, page string) (id, file string) {
+	if _, last, ok := strings.CutLast(job, "/"); ok {
+		job = last
+	}
+	if own, ok := strings.CutPrefix(page, tt.repo+"/blob/"+tt.tag+"/"); ok {
+		return job, own
+	}
+	if strings.Contains(page, "/blob/") {
+		return job, page
+	}
+	return job, ""
 }
 
 func readV1Findings(data []byte) ([]finding, error) {
@@ -105,25 +123,51 @@ func ciJobs(data []byte) (map[string]bool, error) {
 	return jobs, nil
 }
 
-func (f finding) key(own map[string]bool) string {
-	switch {
-	case f.job == "":
-		return f.code
-	case own[f.job] && f.file != "":
-		return fmt.Sprintf("%s %q %s:%d", f.code, f.job, f.file, f.line)
-	default:
-		return fmt.Sprintf("%s %q", f.code, f.job)
+func (f finding) key() string {
+	key := f.code
+	if f.job != "" {
+		key += fmt.Sprintf(" %q", f.job)
 	}
+	if f.file != "" {
+		key += fmt.Sprintf(" %s:%d", f.file, f.line)
+	}
+	return key
 }
 
-func countFindings(findings []finding, own map[string]bool) map[string]string {
+func groupIncludes(findings []finding, own map[string]bool) []finding {
+	grouped := make([]finding, 0, len(findings))
+	for _, f := range findings {
+		if !own[f.job] {
+			f.file, f.line = "", 0
+		}
+		grouped = append(grouped, f)
+	}
+	return grouped
+}
+
+const githubWorkflows = ".github/workflows/"
+
+func groupImports(findings []finding) []finding {
+	var grouped []finding
+	seen := map[finding]bool{}
+	for _, f := range findings {
+		if f.file == "" || strings.HasPrefix(f.file, githubWorkflows) {
+			grouped = append(grouped, f)
+			continue
+		}
+		f.job = ""
+		if !seen[f] {
+			seen[f] = true
+			grouped = append(grouped, f)
+		}
+	}
+	return grouped
+}
+
+func countFindings(findings []finding) map[string]int {
 	counts := map[string]int{}
 	for _, f := range findings {
-		counts[f.key(own)]++
+		counts[f.key()]++
 	}
-	keys := make(map[string]string, len(counts))
-	for k, n := range counts {
-		keys[k] = strconv.Itoa(n)
-	}
-	return keys
+	return counts
 }

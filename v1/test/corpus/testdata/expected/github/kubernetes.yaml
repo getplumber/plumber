@@ -1,1 +1,5 @@
-differences: []
+differences:
+  - key: 'ISSUE-510'
+    reason: 'v1 has no ISSUE-510 check yet.'
+  - key: 'exit'
+    reason: 'The old CLI fails the run on findings v1 doesn''t raise yet.'

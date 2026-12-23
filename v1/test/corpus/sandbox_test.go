@@ -9,9 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
-	"runtime"
-	"strings"
 	"testing"
 )
 
@@ -77,19 +74,4 @@ func (sb *sandbox) exec(ctx context.Context, bin string, args []string) (stdout,
 		return o.String(), e.String(), exitErr.ExitCode()
 	}
 	return o.String(), e.String() + err.Error(), -1
-}
-
-var (
-	timestamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?`)
-	epochMs   = regexp.MustCompile(`\b1[78]\d{11}\b`)
-)
-
-func (sb *sandbox) normalize(s string) string {
-	cache := filepath.Join(sb.home, ".cache")
-	if runtime.GOOS == "darwin" {
-		cache = filepath.Join(sb.home, "Library", "Caches")
-	}
-	s = strings.NewReplacer(cache, "<CACHE>", sb.work, "<WORK>", sb.home, "<HOME>", sb.root, "<TMP>").Replace(s)
-	s = timestamp.ReplaceAllString(s, "<TIME>")
-	return epochMs.ReplaceAllString(s, "<EPOCH>")
 }
