@@ -28,8 +28,12 @@ import gives one finding, at its URL. The analyzer adds the chain to the message
 workflow, so a policy doesn't handle it. When several paths lead to an import, the message names the shortest one.
 
 The old CLI copied the steps of an action into each job that used it, and pointed its findings at the `uses:` line of
-the workflow. That repeated a finding per job, and hid the line to fix. It also skipped a step whose `if` is false for
-the inputs of that call. v1 checks the step, since the file is checked once, for every call.
+the workflow. That repeated a finding per job, and hid the line to fix. Like v1, it skipped a step whose `if` is false for
+the inputs of that call. v1 checks a file once, so it leaves a step out only when no call can run it.
+
+Go decides that before any check, because it is about which steps run. It only reads conditions that compare inputs
+with texts. An input whose value isn't known, such as an expression or a number, which the runner rewrites, keeps the
+step. The imports that only such a step names are still read.
 
 A run reads up to 100 nested imports, the ones another repository names. What the repository itself names isn't
 counted. An import that can't be read, or is past that limit, is a failed read: the run lists it and exits 3. So is a

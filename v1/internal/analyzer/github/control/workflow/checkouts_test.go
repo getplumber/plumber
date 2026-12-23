@@ -14,7 +14,7 @@ import (
 )
 
 func checkoutStep(line int, ref string) model.Step {
-	return model.Step{Line: line, Uses: "actions/checkout@v6", With: map[string]string{"ref": ref}}
+	return model.Step{Line: line, Uses: "actions/checkout@v6", With: map[string]model.Scalar{"ref": {Value: ref}}}
 }
 
 func TestCheckoutsOf(t *testing.T) {
@@ -77,7 +77,7 @@ func TestCheckoutsOf(t *testing.T) {
 
 func TestCheckoutRef(t *testing.T) {
 	t.Parallel()
-	with := map[string]string{"Ref": "main", "path": "x"}
+	with := map[string]model.Scalar{"Ref": {Value: "main"}, "path": {Value: "x"}}
 	type want struct {
 		ref string
 	}
@@ -87,9 +87,9 @@ func TestCheckoutRef(t *testing.T) {
 		want want
 	}{
 		{name: "actions/checkout, in any case", step: model.Step{Uses: "Actions/Checkout@v6", With: with}, want: want{ref: "main"}},
-		{name: "with no ref", step: model.Step{Uses: "actions/checkout@v6", With: map[string]string{"path": "x"}}},
+		{name: "with no ref", step: model.Step{Uses: "actions/checkout@v6", With: map[string]model.Scalar{"path": {Value: "x"}}}},
 		{name: "another action", step: model.Step{Uses: "acme/checkout@v6", With: with}},
-		{name: "a script", step: model.Step{Run: "echo"}},
+		{name: "a script", step: model.Step{Run: model.Scalar{Value: "echo"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

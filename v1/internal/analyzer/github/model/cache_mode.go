@@ -13,7 +13,7 @@ type CacheMode struct {
 
 func cacheMode(node *yaml.Node) *CacheMode {
 	key, value := yamldoc.Entry(node, "cache-mode")
-	if key == nil || value.Kind != yaml.ScalarNode || value.ShortTag() != "!!str" {
+	if key == nil || value.Kind != yaml.ScalarNode || value.ShortTag() != textTag {
 		return nil
 	}
 	return &CacheMode{Value: value.Value, Line: key.Line}

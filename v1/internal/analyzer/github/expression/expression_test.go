@@ -148,6 +148,7 @@ func TestLocate(t *testing.T) {
 		want want
 	}{
 		{name: "none", text: "a\nb"},
+		{name: "braces in a text", text: "a ${{ f('}}', 'it''s}}') }} ${{ b }}", want: want{located: []Located{{Text: "${{ f('}}', 'it''s}}') }}", Line: 1}, {Text: "${{ b }}", Line: 1}}}},
 		{name: "on their lines", text: "a ${{ b }}\n\n${{ c }} ${{\n d }}\n${{ e }}", want: want{located: []Located{
 			{Text: "${{ b }}", Line: 1}, {Text: "${{ c }}", Line: 3}, {Text: "${{\n d }}", Line: 3}, {Text: "${{ e }}", Line: 5},
 		}}},
@@ -156,6 +157,26 @@ func TestLocate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.located, Locate(tt.text))
+		})
+	}
+}
+
+func TestOneLine(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		text string
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "spaces and line breaks", text: "${{  a\n\t||  b }}", want: want{text: "${{ a || b }}"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.text, OneLine(tt.text))
 		})
 	}
 }

@@ -10,8 +10,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/trace"
 )
 
-const checkoutAction = "actions/checkout"
-
 type checkout struct {
 	File       string         `json:"file"`
 	Line       int            `json:"line"`
@@ -53,11 +51,11 @@ func checkoutsOf(doc *document.Document) []checkout {
 
 func checkoutRef(step model.Step, from model.Reference) string {
 	ref, ok := model.ActionReference(step.Uses, from)
-	if !ok || model.FoldName(ref.Name()) != checkoutAction {
+	if !ok || model.FoldName(ref.Name()) != model.CheckoutAction {
 		return ""
 	}
 	value, _ := model.Lookup(step.With, "ref")
-	return value
+	return value.Value
 }
 
 func refs(written string, sources []trace.Source) []trace.Source {
