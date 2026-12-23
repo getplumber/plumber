@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/getplumber/plumber/configuration"
+	"github.com/getplumber/plumber/internal/httpcount"
 	"github.com/machinebox/graphql"
 )
 
@@ -120,5 +121,81 @@ func TestGraphQLClientPassesThroughOK(t *testing.T) {
 	}
 	if out.Project.ID != "gid://gitlab/Project/7" {
 		t.Fatalf("payload did not decode: %+v", out)
+	}
+}
+
+// hostRequests is what httpcount.Default counted for host so far.
+func hostRequests(host string) httpcount.HostStats {
+	return httpcount.Default.Snapshot().Hosts[host]
+}
+
+// The CLI's own GitLab clients, REST and GraphQL, send through
+// httpcount.DefaultTransport, so the --debug report counts GitLab requests
+// as it counts GitHub ones: per host, by status class. A retried request is
+// one request per attempt, as each attempt reaches the server.
+func TestGitLabClients_countRequests(t *testing.T) {
+	fail := 1
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v4/version":
+			_, _ = w.Write([]byte(`{"version":"0.0.0","revision":"test"}`))
+		case "/api/v4/projects/7":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"404 Project Not Found"}`))
+		case gitlabGraphQLPath:
+			if fail > 0 {
+				fail--
+				w.WriteHeader(http.StatusBadGateway)
+				return
+			}
+			_, _ = w.Write([]byte(`{"data":{}}`))
+		}
+	}))
+	defer srv.Close()
+	host := strings.TrimPrefix(srv.URL, "http://")
+
+	conf := &configuration.Configuration{
+		HTTPClientTimeout:         10 * time.Second,
+		GitlabRetryMaxRetries:     1,
+		GitlabRetryInitialBackoff: time.Millisecond,
+		GitlabRetryMaxBackoff:     time.Millisecond,
+		GitlabRetryBackoffFactor:  1,
+	}
+	rest, err := GetNewGitlabClient("glpat-000000000000", srv.URL, conf)
+	if err != nil {
+		t.Fatalf("GetNewGitlabClient: %v", err)
+	}
+	if _, _, err := rest.Version.GetVersion(); err != nil {
+		t.Fatalf("GetVersion: %v", err)
+	}
+	_, _, _ = rest.Projects.GetProject(7, nil) //nolint:dogsled // only the count matters
+	if err := GetGraphQLClient(srv.URL, conf).Run(context.Background(), graphql.NewRequest("query{__typename}"), &struct{}{}); err != nil {
+		t.Fatalf("graphql: %v", err)
+	}
+
+	want := httpcount.HostStats{Requests: 4, Status2xx: 2, Status4xx: 1, Status5xx: 1, Unmetered: 4}
+	if got := hostRequests(host); got != want {
+		t.Fatalf("counted %+v for %s, want %+v", got, host, want)
+	}
+}
+
+// A client the embedding host injects is used as it is: the host does its
+// own accounting, and the CLI's counter does not wrap it.
+func TestGitLabClients_injectedClientNotCounted(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"version":"0.0.0","revision":"test"}`))
+	}))
+	defer srv.Close()
+	conf := &configuration.Configuration{HTTPClient: srv.Client()}
+	rest, err := GetNewGitlabClient("glpat-000000000000", srv.URL, conf)
+	if err != nil {
+		t.Fatalf("GetNewGitlabClient: %v", err)
+	}
+	if _, _, err := rest.Version.GetVersion(); err != nil {
+		t.Fatalf("GetVersion: %v", err)
+	}
+	if got := hostRequests(strings.TrimPrefix(srv.URL, "http://")); got.Requests != 0 {
+		t.Fatalf("an injected client was counted: %+v", got)
 	}
 }

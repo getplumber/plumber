@@ -28,6 +28,9 @@ type RateLimit struct {
 
 // Report is everything the --debug markdown shows about one run.
 type Report struct {
+	// Forge names the forge in the title and the host row: GitHub when
+	// empty.
+	Forge       string
 	Version     string
 	Target      string
 	Host        string
@@ -46,11 +49,15 @@ func (r Report) WriteMarkdown(w io.Writer) error {
 	var b strings.Builder
 	s := r.Snapshot
 
-	b.WriteString("# Plumber GitHub request report\n\n")
+	forge := r.Forge
+	if forge == "" {
+		forge = "GitHub"
+	}
+	fmt.Fprintf(&b, "# Plumber %s request report\n\n", forge)
 	b.WriteString("| | |\n|---|---|\n")
 	fmt.Fprintf(&b, "| Plumber | %s |\n", cell(r.Version))
 	fmt.Fprintf(&b, "| Target | %s |\n", cell(r.Target))
-	fmt.Fprintf(&b, "| GitHub API host | %s |\n", cell(r.Host))
+	fmt.Fprintf(&b, "| %s API host | %s |\n", forge, cell(r.Host))
 	fmt.Fprintf(&b, "| Started | %s |\n", r.Started.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "| Duration | %s |\n", r.Finished.Sub(r.Started).Round(time.Millisecond))
 	fmt.Fprintf(&b, "| Credentials | %s |\n\n", cell(strings.Join(r.Credentials, "; ")))

@@ -1,6 +1,8 @@
 // Package httpcount counts the HTTP requests the CLI sends, per host, and
 // per rate-limit quota the responses reported. It measures what one run
-// costs against the GitHub rate limits (plumber#618).
+// costs against the GitHub rate limits (plumber#618), and counts the GitLab
+// requests of a GitLab analyze the same way. GitLab answers its quota in
+// RateLimit-* headers, not x-ratelimit-*, so its requests count as unmetered.
 //
 // Not every request costs the token's 5,000/hour: anonymous reads have
 // their own 60/hour per IP, /advisories its own bucket, and responses with

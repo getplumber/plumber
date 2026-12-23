@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/configuration"
+	"github.com/getplumber/plumber/internal/httpcount"
 	"github.com/machinebox/graphql"
 	"github.com/sirupsen/logrus"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
@@ -30,11 +31,12 @@ func GetNewGitlabClient(token string, instanceURL string, conf *configuration.Co
 
 	// Use the host-injected client when present (ADR-0021 rule J: one shared,
 	// rate-limited/cached client per provider+instance); otherwise build the
-	// default retry-wrapped client — unchanged behavior for the CLI's own runs.
+	// default retry-wrapped client, which sends through httpcount so the
+	// --debug report counts each attempt.
 	httpClient := conf.HTTPClient
 	if httpClient == nil {
 		httpClient = &http.Client{
-			Transport: WrapTransportWithRetry(http.DefaultTransport, conf),
+			Transport: WrapTransportWithRetry(httpcount.DefaultTransport, conf),
 			Timeout:   conf.HTTPClientTimeout,
 		}
 	}
@@ -68,11 +70,11 @@ func GetGraphQLClient(url string, conf *configuration.Configuration) *graphql.Cl
 	url += gitlabGraphQLPath
 
 	// Use the host-injected client when present (rule J); otherwise build the
-	// default retry-wrapped client — unchanged for the CLI's own runs.
+	// default retry-wrapped client, counted like the REST one.
 	httpClient := conf.HTTPClient
 	if httpClient == nil {
 		httpClient = &http.Client{
-			Transport: WrapTransportWithRetry(http.DefaultTransport, conf),
+			Transport: WrapTransportWithRetry(httpcount.DefaultTransport, conf),
 			Timeout:   conf.HTTPClientTimeout,
 		}
 	}
