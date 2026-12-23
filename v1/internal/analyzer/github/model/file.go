@@ -58,7 +58,14 @@ func (f *File) steps(node *yaml.Node, owner string) []Step {
 			f.problem(s, fmt.Sprintf("a step of %s is a mapping", owner))
 			continue
 		}
-		step := Step{Line: s.Line}
+		step := Step{
+			ID:   scalar(yamldoc.Value(s, "id")),
+			Line: s.Line,
+			If:   scalar(yamldoc.Value(s, "if")),
+			With: scalars(yamldoc.Value(s, "with")),
+			Run:  scalar(yamldoc.Value(s, "run")),
+			Env:  scalars(yamldoc.Value(s, "env")),
+		}
 		if uses := f.uses(s); uses != nil {
 			step.Uses, step.Line = uses.Value, uses.Line
 		}

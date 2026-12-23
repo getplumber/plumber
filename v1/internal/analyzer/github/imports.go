@@ -124,6 +124,7 @@ func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 		return
 	}
 	if imp.workflow && d.commit == s.SHA && strings.EqualFold(imp.ref.Owner, s.Owner) && strings.EqualFold(imp.ref.Repo, s.Repo) {
+		i.ownWorkflow(imp.ref)
 		return
 	}
 	address := url.URL{Scheme: "https", Host: s.Host, Path: path.Join("/", imp.ref.Owner, imp.ref.Repo, "blob", imp.ref.Ref, d.path)}
@@ -135,6 +136,17 @@ func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 	}
 	if err != nil {
 		i.notRead(imp, document.InvalidFile{Path: address.String(), Err: err}.String())
+	}
+}
+
+func (i *importer) ownWorkflow(ref model.Reference) {
+	for _, w := range i.doc.Workflows {
+		if w.Path == ref.Path {
+			if i.doc.Imports.Own == nil {
+				i.doc.Imports.Own = map[string]*model.Workflow{}
+			}
+			i.doc.Imports.Own[ref.Key()] = w
+		}
 	}
 }
 
