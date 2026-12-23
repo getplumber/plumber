@@ -33,12 +33,12 @@ func (forge) Close() error                               { return nil }
 
 func TestAnalyzerNames(t *testing.T) {
 	t.Parallel()
-	a := New(config.Default().Github)
+	a := New(config.Default().Github, nil)
 	assert.Equal(t, "github", a.Name())
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
 	assert.Empty(t, a.Flags())
-	assert.Equal(t, describe(controls(config.Default().Github)), describe(a.Controls()))
+	assert.Equal(t, describe(controls(config.Default().Github, nil)), describe(a.Controls()))
 }
 
 func TestAnalyzerMarkers(t *testing.T) {
@@ -118,7 +118,7 @@ func TestAnalyzerRun(t *testing.T) {
 			if tt.provider != "" {
 				in.Provider = tt.provider
 			}
-			findings, err := New(containerOnly()).Run(t.Context(), in, controls(containerOnly()))
+			findings, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
 			tt.want.error(t, err)
 			var found []string
 			for _, f := range findings {
@@ -153,7 +153,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs: {}\n")}}, Environment: tt.environment}
-			_, err := New(config.Default().Github).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
+			_, err := New(config.Default().Github, nil).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
 			require.NoError(t, err)
 			assert.Equal(t, tt.environment, got)
 		})
@@ -184,7 +184,7 @@ func TestAnalyzerRunDegraded(t *testing.T) {
 			workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + tt.ref + "\"}\n"
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, Degraded: &analyzer.Degraded{}}
 			settings := config.Default().Github
-			_, err := New(settings).Run(t.Context(), in, controls(settings))
+			_, err := New(settings, nil).Run(t.Context(), in, controls(settings, nil))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 		})
@@ -219,7 +219,7 @@ func TestAnalyzerRunImports(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			in := analyzer.Input{Log: zerolog.Nop(), Files: tt.files}
-			findings, err := New(containerOnly()).Run(t.Context(), in, controls(containerOnly()))
+			findings, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
 			require.NoError(t, err)
 			require.Len(t, findings, 1)
 			assert.Equal(t, tt.want.message, findings[0].Message)

@@ -5,17 +5,17 @@ import "github.com/getplumber/plumber/v1/pkg/config/control"
 type Pipeline struct {
 	control.Toggle
 
-	CollidingRefs           CollidingRefs           `json:"colliding_refs"`
-	DebugTrace              DebugTrace              `json:"debug_trace"`
-	UnverifiedScripts       UnverifiedScripts       `json:"unverified_scripts"`
-	DockerInDocker          DockerInDocker          `json:"docker_in_docker"`
-	WeakenedSecurityJobs    WeakenedSecurityJobs    `json:"weakened_security_jobs"`
-	AuthorizedRunners       AuthorizedRunners       `json:"authorized_runners"`
-	HardcodedJobs           HardcodedJobs           `json:"hardcoded_jobs"`
-	OverriddenVariables     OverriddenVariables     `json:"overridden_variables"`
-	UnsafeVariableExpansion UnsafeVariableExpansion `json:"unsafe_variable_expansion"`
-	RequiredComponents      RequiredComponents      `json:"required_components"`
-	RequiredTemplates       RequiredTemplates       `json:"required_templates"`
+	CollidingRefs           CollidingRefs             `json:"colliding_refs"`
+	DebugTrace              DebugTrace                `json:"debug_trace"`
+	UnverifiedScripts       UnverifiedScripts         `json:"unverified_scripts"`
+	DockerInDocker          DockerInDocker            `json:"docker_in_docker"`
+	WeakenedSecurityJobs    WeakenedSecurityJobs      `json:"weakened_security_jobs"`
+	AuthorizedRunners       control.AuthorizedRunners `json:"authorized_runners"`
+	HardcodedJobs           HardcodedJobs             `json:"hardcoded_jobs"`
+	OverriddenVariables     OverriddenVariables       `json:"overridden_variables"`
+	UnsafeVariableExpansion UnsafeVariableExpansion   `json:"unsafe_variable_expansion"`
+	RequiredComponents      RequiredComponents        `json:"required_components"`
+	RequiredTemplates       RequiredTemplates         `json:"required_templates"`
 }
 
 type CollidingRefs struct {
@@ -50,30 +50,6 @@ type WeakenedSecurityJobs struct {
 	RulesMustNotBeRedefined control.Toggle `json:"rules_must_not_be_redefined"`
 
 	WhenMustNotBeManual control.Toggle `json:"when_must_not_be_manual"`
-}
-
-type AuthorizedRunners struct {
-	control.Toggle
-
-	AppliesTo RunnerScope `json:"applies_to,omitzero"`
-
-	AuthorizedRunners []AuthorizedRunner `json:"authorized_runners,omitzero"`
-
-	ForbiddenLabels []string `json:"forbidden_labels,omitzero"`
-
-	ForbidGithubOrGitlabHostedRunners bool `json:"forbid_github_or_gitlab_hosted_runners"`
-}
-
-type RunnerScope struct {
-	Capabilities []string `json:"capabilities,omitzero"`
-
-	AllJobs bool `json:"all_jobs,omitzero"`
-}
-
-type AuthorizedRunner struct {
-	Labels []string `json:"labels,omitzero"`
-
-	Group string `json:"group,omitempty"`
 }
 
 type HardcodedJobs struct {

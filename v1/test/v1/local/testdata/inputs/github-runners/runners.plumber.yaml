@@ -1,0 +1,11 @@
+version: "3.0"
+github:
+  pipeline:
+    authorized_runners:
+      enabled: true
+      authorized_runners:
+        - labels: [self-hosted, corp]
+        - labels: ["runs-on=${{ github.run_id }}", "runner=*"]
+        - group: corp-*
+      forbidden_labels: ["*-gpu"]
+      forbid_github_or_gitlab_hosted_runners: true

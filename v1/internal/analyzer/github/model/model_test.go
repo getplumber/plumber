@@ -64,7 +64,7 @@ func TestParse(t *testing.T) {
 			want: want{
 				jobs: []Job{
 					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6, Run: Scalar{Value: "echo", Line: 6}}, {Uses: "docker://alpine:3", Line: 7}}},
-					{ID: "test", Line: 8},
+					{ID: "test", Line: 8, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 9}}, OneText: true}},
 				},
 				error: assert.NoError,
 			},
@@ -82,6 +82,7 @@ func TestParse(t *testing.T) {
         image: docker:${{ matrix.version }}-dind
         env:
           DOCKER_TLS_CERTDIR: ""
+        credentials: {username: me, password: x}
       db: postgres:18
       none:
         env: {}
@@ -91,9 +92,10 @@ func TestParse(t *testing.T) {
 					ID: "build", Line: 2, ContinueOnError: Scalar{Value: "true", Line: 3},
 					Services: []Container{
 						{Image: "docker:${{ matrix.version }}-dind", Line: 9, Env: map[string]Scalar{"DOCKER_TLS_CERTDIR": {Line: 11}},
-							Resolved: []string{"docker:27-dind", "docker:28-dind"},
+							Credentials: map[string]Scalar{"username": {Value: "me", Line: 12}, "password": {Value: "x", Line: 12}},
+							Resolved:    []string{"docker:27-dind", "docker:28-dind"},
 						},
-						{Image: "postgres:18", Line: 12},
+						{Image: "postgres:18", Line: 13},
 					},
 				}},
 				error: assert.NoError,
@@ -118,7 +120,9 @@ func TestParse(t *testing.T) {
 		{
 			name: "merge key",
 			yaml: "x: &base\n  container: node:20\njobs:\n  build:\n    <<: *base\n    runs-on: ubuntu-latest\n",
-			want: want{jobs: []Job{{ID: "build", Line: 4, Container: &Container{Image: "node:20", Line: 2}}}, error: assert.NoError},
+			want: want{jobs: []Job{{
+				ID: "build", Line: 4, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 6}}, OneText: true}, Container: &Container{Image: "node:20", Line: 2},
+			}}, error: assert.NoError},
 		},
 		{
 			name: "matrix container",
@@ -261,7 +265,9 @@ func TestWorkflowJob(t *testing.T) {
 		yaml string
 		want want
 	}{
-		{name: "no container, no step", yaml: "test:\n  runs-on: ubuntu-latest\n", want: want{job: Job{ID: "test", Line: 1}}},
+		{name: "no container, no step", yaml: "test:\n  runs-on: ubuntu-latest\n", want: want{job: Job{
+			ID: "test", Line: 1, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 2}}, OneText: true},
+		}}},
 		{
 			name: "container and steps",
 			yaml: "build:\n  container:\n    image: node:22\n  steps:\n    - run: echo\n    - uses: docker://alpine:3\n",
@@ -304,7 +310,7 @@ func TestWorkflowJob(t *testing.T) {
 			t.Parallel()
 			m := node(t, tt.yaml)
 			w := &Workflow{}
-			got := w.job(m.Content[0], yamldoc.Resolve(m.Content[1]))
+			got := w.job(m.Content[0], yamldoc.Resolve(m.Content[1]), labelLists{})
 			assert.Equal(t, tt.want.job, got)
 			assert.Equal(t, tt.want.problems, w.Problems)
 		})

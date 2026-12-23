@@ -603,7 +603,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		deployRaw:   {body: script},
 	}
 	files := fstest.MapFS{".gitlab-ci.yml": {Data: []byte(ci)}, "ci/deploy.sh": {Data: []byte(script)}}
-	corp := []configgitlab.AuthorizedRunner{{Labels: []string{"corp"}}}
+	corp := []control.AuthorizedRunner{{Labels: []string{"corp"}}}
 	type want struct {
 		findings []string
 		requests []string
@@ -623,12 +623,12 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		routes   map[string]route
 		files    fs.FS
 		env      map[string]string
-		settings configgitlab.AuthorizedRunners
+		settings control.AuthorizedRunners
 		want     want
 	}{
 		{
 			name:     "a remote run knows the host and reads each script through the API",
-			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				findings: []string{hosted},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, deployRaw, goneRaw},
@@ -638,26 +638,26 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		{
 			name:     "an offline run reads the scripts from the workspace",
 			files:    files,
-			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp},
+			settings: control.AuthorizedRunners{AuthorizedRunners: corp},
 			want:     want{findings: []string{none}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run doesn't know the host, and says so",
 			files:    files,
-			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want:     want{logs: []string{unknown, "debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run in GitLab CI knows the host",
 			files:    files,
 			env:      map[string]string{"CI_SERVER_FQDN": "gitlab.com"},
-			settings: configgitlab.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want:     want{findings: []string{hosted}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "a CI/CD variable names the image that gives the capability",
 			routes:   scanned,
-			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{Capabilities: []string{"secret_detection"}}},
+			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{Capabilities: []string{"secret_detection"}}},
 			want: want{
 				findings: []string{"ISSUE-511 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
@@ -666,7 +666,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		{
 			name:     "offline, tags the run can't read leave the job out",
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [{project: g/lib, file: a.yml}]\nbase:\n  extends: .included\nlocal:\n  extends: .included\n  tags: [mine]\nref:\n  tags: !reference [.included, tags]\nnone:\n  script: x\n")}},
-			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
 			want: want{findings: []string{
 				"ISSUE-511 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
 				"ISSUE-511 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
@@ -674,7 +674,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		},
 		{
 			name:     "every job in scope: no script is read",
-			settings: configgitlab.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
 			want: want{
 				findings: []string{
 					"ISSUE-511 build Job `build` asks for no runner tag, which satisfies no authorized runner.",

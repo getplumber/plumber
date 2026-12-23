@@ -15,11 +15,12 @@ import (
 )
 
 type Analyzer struct {
-	settings *configgithub.Github
+	settings     *configgithub.Github
+	capabilities []config.Capability
 }
 
-func New(settings *configgithub.Github) Analyzer {
-	return Analyzer{settings: settings}
+func New(settings *configgithub.Github, capabilities []config.Capability) Analyzer {
+	return Analyzer{settings: settings, capabilities: capabilities}
 }
 
 func (Analyzer) Name() string {
@@ -39,7 +40,7 @@ func (Analyzer) Flags() []analyzer.Flag {
 }
 
 func (a Analyzer) Controls() []check.Control {
-	return controls(a.settings)
+	return controls(a.settings, a.capabilities)
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
