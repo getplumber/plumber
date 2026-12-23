@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
@@ -153,6 +155,37 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			_, err := New(config.Default().Github).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
 			require.NoError(t, err)
 			assert.Equal(t, tt.environment, got)
+		})
+	}
+}
+
+func TestAnalyzerRunDegraded(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		degraded []report.Degradation
+	}
+	tests := []struct {
+		name string
+		ref  string
+		want want
+	}{
+		{name: "a ref followed to the end", ref: "${{ github.sha }}"},
+		{
+			name: "a ref that reaches a limit", ref: "${{ " + strings.Repeat("(", 100) + " }}",
+			want: want{degraded: []report.Degradation{{
+				Subject: "the ref of the checkout at .github/workflows/ci.yml:4", Reason: "an expression is nested more than 64 levels deep",
+			}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + tt.ref + "\"}\n"
+			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, Degraded: &analyzer.Degraded{}}
+			settings := config.Default().Github
+			_, err := New(settings).Run(t.Context(), in, controls(settings))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 		})
 	}
 }

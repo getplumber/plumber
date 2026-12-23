@@ -63,7 +63,7 @@ func TestParse(t *testing.T) {
 `,
 			want: want{
 				jobs: []Job{
-					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6}, {Uses: "docker://alpine:3", Line: 7}}},
+					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6, Run: "echo"}, {Uses: "docker://alpine:3", Line: 7}}},
 					{ID: "test", Line: 8},
 				},
 				error: assert.NoError,
@@ -145,6 +145,80 @@ func TestParse(t *testing.T) {
 	}
 }
 
+func TestParseFields(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		workflow *Workflow
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{
+			name: "what the checks read, under GitHub's names",
+			yaml: `name: CI
+on: [push]
+env: {A: a}
+cache-mode: read
+jobs:
+  build:
+    if: true
+    env: {B: b}
+    outputs: {c: d}
+    cache-mode: write
+    steps:
+      - id: s
+        if: failure()
+        uses: acme/a@v1
+        with: {ref: main}
+        env: {E: e}
+      - run: echo
+`,
+			want: want{workflow: &Workflow{
+				Path: "ci.yml", Name: "CI", On: On{"push": {}}, Env: map[string]string{"A": "a"}, CacheMode: &CacheMode{Value: "read", Line: 4},
+				Jobs: []Job{{
+					ID: "build", Line: 6, If: "true", Env: map[string]string{"B": "b"}, Outputs: map[string]string{"c": "d"},
+					CacheMode: &CacheMode{Value: "write", Line: 10},
+					Steps: []Step{
+						{ID: "s", Line: 14, If: "failure()", Uses: "acme/a@v1", With: map[string]string{"ref": "main"}, Env: map[string]string{"E": "e"}},
+						{Line: 17, Run: "echo"},
+					},
+				}},
+			}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := Parse("ci.yml", []byte(tt.yaml))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.workflow, got)
+		})
+	}
+}
+
+func TestConditions(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		conditions []string
+	}
+	tests := []struct {
+		name string
+		ifs  []string
+		want want
+	}{
+		{name: "the ones that are set", ifs: []string{"a", "", "b"}, want: want{conditions: []string{"a", "b"}}},
+		{name: "none", ifs: []string{""}, want: want{conditions: []string{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.conditions, Conditions(tt.ifs...))
+		})
+	}
+}
+
 func TestWorkflowJob(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -162,7 +236,7 @@ func TestWorkflowJob(t *testing.T) {
 			yaml: "build:\n  container:\n    image: node:22\n  steps:\n    - run: echo\n    - uses: docker://alpine:3\n",
 			want: want{job: Job{
 				ID: "build", Line: 1, Container: &Container{Image: "node:22", Line: 3},
-				Steps: []Step{{Line: 5}, {Uses: "docker://alpine:3", Line: 6}},
+				Steps: []Step{{Line: 5, Run: "echo"}, {Uses: "docker://alpine:3", Line: 6}},
 			}},
 		},
 		{

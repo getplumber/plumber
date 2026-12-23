@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
@@ -12,6 +13,7 @@ type Imports struct {
 	Actions   []*model.Action
 	Invalid   []InvalidFile
 	Unread    int
+	Own       map[string]*model.Workflow
 }
 
 type InvalidFile struct {
@@ -26,8 +28,8 @@ func (f InvalidFile) String() string {
 type Step struct {
 	model.Step
 
-	File string
-	Job  string
+	Workflow *model.Workflow
+	Job      model.Job
 }
 
 type Document struct {
@@ -35,6 +37,8 @@ type Document struct {
 	Imports     Imports           `json:"-"`
 	Invalid     []InvalidFile     `json:"-"`
 	Environment map[string]string `json:"-"`
+
+	Degraded *analyzer.Degraded `json:"-"`
 }
 
 func (d *Document) AllWorkflows() []*model.Workflow {
@@ -43,18 +47,18 @@ func (d *Document) AllWorkflows() []*model.Workflow {
 
 func (d *Document) AllSteps() []Step {
 	var out []Step
-	add := func(file, job string, steps []model.Step) {
-		for _, step := range steps {
-			out = append(out, Step{Step: step, File: file, Job: job})
+	add := func(w *model.Workflow) {
+		for _, job := range w.Jobs {
+			for _, step := range job.Steps {
+				out = append(out, Step{Step: step, Workflow: w, Job: job})
+			}
 		}
 	}
 	for _, w := range d.AllWorkflows() {
-		for _, job := range w.Jobs {
-			add(w.Path, job.ID, job.Steps)
-		}
+		add(w)
 	}
 	for _, a := range d.Imports.Actions {
-		add(a.Path, "", a.Runs.Steps)
+		add(&model.Workflow{File: a.File, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
 	}
 	return out
 }

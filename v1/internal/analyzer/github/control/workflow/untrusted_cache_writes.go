@@ -1,0 +1,111 @@
+package workflow
+
+import (
+	"cmp"
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
+	"github.com/getplumber/plumber/v1/internal/check"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+)
+
+type cacheWritesInput struct {
+	Jobs   []cacheJob          `json:"jobs"`
+	Config cacheWritesSettings `json:"config"`
+}
+
+type cacheJob struct {
+	Name      string         `json:"name"`
+	File      string         `json:"file"`
+	Workflow  string         `json:"workflow"`
+	Qualified string         `json:"qualified"`
+	CacheMode cacheModeInput `json:"cache_mode"`
+	Events    []string       `json:"events"`
+}
+
+type cacheModeInput struct {
+	Value     string   `json:"value"`
+	Possible  []string `json:"possible"`
+	Line      int      `json:"line"`
+	Inherited bool     `json:"inherited"`
+}
+
+type cacheWritesSettings struct {
+	ExemptWorkflows []string `json:"exempt_workflows"`
+	ExemptJobs      []string `json:"exempt_jobs"`
+}
+
+func UntrustedCacheWrites(cfg configgithub.UntrustedCacheWrites) check.Check {
+	return check.New("untrusted_cache_writes", "github.workflow.untrusted_cache_writes", cfg, func(doc *document.Document) (any, error) {
+		return cacheWritesInput{
+			Jobs: cacheJobs(doc),
+			Config: cacheWritesSettings{
+				ExemptWorkflows: append([]string{}, cfg.ExemptWorkflows...),
+				ExemptJobs:      append([]string{}, cfg.ExemptJobs...),
+			},
+		}, nil
+	}).Reads(need.Workflows, need.Imports)
+}
+
+func cacheJobs(doc *document.Document) []cacheJob {
+	out := []cacheJob{}
+	runs := doc.Runs()
+	for _, w := range doc.AllWorkflows() {
+		file, prefix := workflowName(w)
+		for _, job := range w.Jobs {
+			mode := cmp.Or(job.CacheMode, w.CacheMode)
+			if mode == nil {
+				continue
+			}
+			out = append(out, cacheJob{
+				Name: job.ID, File: w.Path, Workflow: file, Qualified: prefix + "/" + job.ID,
+				CacheMode: cacheModeInput{Value: mode.Value, Possible: possibleModes(mode.Value), Line: mode.Line, Inherited: job.CacheMode == nil},
+				Events:    events(runs[w.Path]),
+			})
+		}
+	}
+	return out
+}
+
+func workflowName(w *model.Workflow) (file, prefix string) {
+	if !w.Reference.Own() {
+		file = path.Base(w.Reference.Path) + "@" + w.Reference.Ref
+		return file, file
+	}
+	file = path.Base(w.Path)
+	return file, strings.TrimSuffix(file, path.Ext(file))
+}
+
+func events(runs []document.Run) []string {
+	out := []string{}
+	for _, r := range runs {
+		out = append(out, r.Events()...)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+var (
+	quoted      = regexp.MustCompile(`'((?:[^']|'')*)'`)
+	readContext = regexp.MustCompile(`\b(github|env|vars|job|jobs|steps|runner|secrets|strategy|matrix|needs|inputs)\s*[.\[]`)
+)
+
+func possibleModes(value string) []string {
+	out := []string{}
+	switch {
+	case len(expression.All(value)) == 0:
+		return append(out, strings.TrimSpace(value))
+	case readContext.MatchString(quoted.ReplaceAllString(value, "''")):
+		return out
+	}
+	for _, q := range quoted.FindAllStringSubmatch(value, -1) {
+		out = append(out, q[1])
+	}
+	return out
+}
