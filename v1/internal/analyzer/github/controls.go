@@ -6,10 +6,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/secrets"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/workflow"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/pkg/config"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func controls(s *configgithub.Github) []check.Control {
+func controls(s *configgithub.Github, capabilities []config.Capability) []check.Control {
 	c, p, x, w := s.Container, s.Pipeline, s.Secrets, s.Workflow
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags)),
@@ -18,6 +19,7 @@ func controls(s *configgithub.Github) []check.Control {
 			pipeline.UnverifiedScripts(p.UnverifiedScripts),
 			pipeline.DockerInDocker(p.DockerInDocker),
 			pipeline.WeakenedSecurityJobs(p.WeakenedSecurityJobs),
+			pipeline.AuthorizedRunners(p.AuthorizedRunners, capabilities),
 		),
 		check.NewControl("secrets", x,
 			secrets.PersistedCredentials(x.PersistedCredentials),

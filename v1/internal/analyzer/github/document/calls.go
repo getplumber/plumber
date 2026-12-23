@@ -117,33 +117,52 @@ func literal(s model.Scalar, caller *Call) (string, bool) {
 	return text, len(text) <= maxInputLen && !strings.Contains(text, "${{")
 }
 
-func (d *Document) running() map[*model.Action]map[int]bool {
-	out := map[*model.Action]map[int]bool{}
-	calls := d.Calls()
-	seen := map[*Call]bool{}
-	var next []*Call
-	follow := func(step model.Step, from model.Reference, caller *Call) {
-		if call := calls.Of(step, from, caller); call != nil && !seen[call] {
-			seen[call] = true
-			next = append(next, call)
-		}
+type Walk struct {
+	calls *Calls
+	seen  map[*Call]bool
+	next  []*Call
+}
+
+func (c *Calls) Walk() *Walk {
+	return &Walk{calls: c, seen: map[*Call]bool{}}
+}
+
+func (w *Walk) Follow(step model.Step, from model.Reference, caller *Call) {
+	if call := w.calls.Of(step, from, caller); call != nil && !w.seen[call] {
+		w.seen[call] = true
+		w.next = append(w.next, call)
 	}
-	for _, w := range d.AllWorkflows() {
-		for _, job := range w.Jobs {
-			for _, step := range job.Steps {
-				follow(step, w.Reference, nil)
+}
+
+func (w *Walk) All() iter.Seq[*Call] {
+	return func(yield func(*Call) bool) {
+		for len(w.next) > 0 {
+			call := w.next[0]
+			w.next = w.next[1:]
+			if !yield(call) {
+				return
 			}
 		}
 	}
-	for len(next) > 0 {
-		call := next[0]
-		next = next[1:]
+}
+
+func (d *Document) running() map[*model.Action]map[int]bool {
+	out := map[*model.Action]map[int]bool{}
+	walk := d.Calls().Walk()
+	for _, w := range d.AllWorkflows() {
+		for _, job := range w.Jobs {
+			for _, step := range job.Steps {
+				walk.Follow(step, w.Reference, nil)
+			}
+		}
+	}
+	for call := range walk.All() {
 		if out[call.Action] == nil {
 			out[call.Action] = map[int]bool{}
 		}
 		for i, step := range call.Steps() {
 			out[call.Action][i] = true
-			follow(step, call.Action.Reference, call)
+			walk.Follow(step, call.Action.Reference, call)
 		}
 	}
 	return out

@@ -2,10 +2,7 @@ package pipeline
 
 import (
 	"encoding/json"
-	"regexp"
 	"slices"
-	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -15,8 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/pkg/config"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
 
 const ciPath = ".gitlab-ci.yml"
@@ -43,18 +39,18 @@ func TestAuthorizedRunners(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		cfg  configgitlab.AuthorizedRunners
+		cfg  control.AuthorizedRunners
 		want want
 	}{
 		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Variables), need.Scripts}}},
 		{
 			name: "every job in scope: no script to read",
-			cfg:  configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
+			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}},
 			want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project)}},
 		},
 		{
 			name: "hosted runners forbidden: the host isn't known offline",
-			cfg:  configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
+			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				needs:  []check.Need{need.Pipeline, check.Optional(need.Project)},
 				notice: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners",
@@ -93,11 +89,11 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 				CI: ciOf(t, "bridge:\n  trigger: g/p\nbuild:\n  tags: [corp]\n  script: ./a.sh\n"),
 			},
 			want: `{"host": "gitlab.com", "scripts": {"a.sh": ["make"]}, "config": ` + settings + `, "jobs": [
-				{"name": "bridge", "file": ".gitlab-ci.yml", "line": 1, "trigger": true, "tags_resolved": true, "requests": [{"tags": [], "matrix": {}}],
+				{"name": "bridge", "file": ".gitlab-ci.yml", "line": 1, "trigger": true, "tags_resolved": true, "requests": [{"labels": [], "written": [], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 					"gitlab_report_types": [], "gitlab_keywords": ["trigger"], "commands": [], "scripts": []},
 				{"name": "build", "file": ".gitlab-ci.yml", "line": 4, "trigger": false, "tags_resolved": true,
-					"requests": [{"tags": [{"text": "corp", "variable": false, "prefix": "corp", "suffix": "corp"}], "matrix": {}}],
+					"requests": [{"labels": [{"text": "corp", "match": "corp", "variable": false, "prefix": "corp", "suffix": "corp"}], "written": [], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 					"gitlab_report_types": [], "gitlab_keywords": ["script", "tags"], "commands": ["./a.sh"], "scripts": ["a.sh"]}
 			]}`,
@@ -106,7 +102,7 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 			name: "a job no file says where it comes from: the CI file",
 			doc:  &document.Document{CI: &model.Config{Path: "ci.yml", Jobs: []model.Job{{Name: "build"}}}},
 			want: `{"host": "", "scripts": {}, "config": ` + settings + `, "jobs": [
-				{"name": "build", "file": "ci.yml", "line": 0, "trigger": false, "tags_resolved": true, "requests": [{"tags": [], "matrix": {}}],
+				{"name": "build", "file": "ci.yml", "line": 0, "trigger": false, "tags_resolved": true, "requests": [{"labels": [], "written": [], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],
 					"gitlab_report_types": [], "gitlab_keywords": [], "commands": [], "scripts": []}
 			]}`,
@@ -116,7 +112,7 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}}
+			cfg := control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}}
 			data, err := json.Marshal(authorizedRunnersOf(tt.doc, cfg, nil))
 			require.NoError(t, err)
 			var got map[string]any
@@ -127,238 +123,6 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 			data, err = json.Marshal(got)
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
-		})
-	}
-}
-
-func TestRunnerSettings(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		scope        runnerScope
-		labels       [][]string
-		forbidden    []string
-		hosted       bool
-		capabilities []string
-	}
-	deploy := config.Capability{Name: "deploy", Recognizers: []config.Recognizer{{Tool: "helm", Commands: []string{"helm *"}}}}
-	tests := []struct {
-		name     string
-		cfg      configgitlab.AuthorizedRunners
-		declared []config.Capability
-		want     want
-	}{
-		{
-			name: "the jobs that read secrets by default",
-			want: want{scope: runnerScope{Capabilities: []string{"secrets_access"}}, capabilities: []string{"secret_detection", "secrets_access"}},
-		},
-		{
-			name: "every job",
-			cfg:  configgitlab.AuthorizedRunners{AppliesTo: configgitlab.RunnerScope{AllJobs: true}},
-			want: want{scope: runnerScope{Capabilities: []string{}, AllJobs: true}, capabilities: []string{"secret_detection", "secrets_access"}},
-		},
-		{
-			name: "every setting, a declared capability first",
-			cfg: configgitlab.AuthorizedRunners{
-				AppliesTo:                         configgitlab.RunnerScope{Capabilities: []string{"deploy"}},
-				AuthorizedRunners:                 []configgitlab.AuthorizedRunner{{Labels: []string{"corp", "linux"}}, {Labels: []string{"mac"}}},
-				ForbiddenLabels:                   []string{"*-gpu"},
-				ForbidGithubOrGitlabHostedRunners: true,
-			},
-			declared: []config.Capability{deploy},
-			want: want{
-				scope:  runnerScope{Capabilities: []string{"deploy"}},
-				labels: [][]string{{"(?s)^corp$", "(?s)^linux$"}, {"(?s)^mac$"}}, forbidden: []string{"(?s)^.*-gpu$"}, hosted: true,
-				capabilities: []string{"deploy", "secret_detection", "secrets_access"},
-			},
-		},
-	}
-	regexes := func(patterns []labelPattern) []string {
-		var out []string
-		for _, p := range patterns {
-			out = append(out, p.Regex)
-		}
-		return out
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			s := runnerSettings(tt.cfg, tt.declared)
-			got := want{scope: s.AppliesTo, forbidden: regexes(s.ForbiddenLabels), hosted: s.ForbidHosted}
-			for _, entry := range s.AuthorizedRunners {
-				got.labels = append(got.labels, regexes(entry.Labels))
-			}
-			for _, c := range s.Capabilities {
-				got.capabilities = append(got.capabilities, c.Name)
-			}
-			assert.Equal(t, tt.want, got)
-		})
-	}
-}
-
-func TestCapabilityRuleOf(t *testing.T) {
-	t.Parallel()
-	one := func(source string) []globPattern {
-		return []globPattern{{Source: source, Regex: "(?s)^" + source + "$"}}
-	}
-	none := []globPattern{}
-	type want struct {
-		rule capabilityRule
-	}
-	tests := []struct {
-		name       string
-		capability config.Capability
-		want       want
-	}{
-		{
-			name: "each field of GitLab, and none of GitHub",
-			capability: config.Capability{Name: "x", Recognizers: []config.Recognizer{{
-				Tool: "t", Images: []string{"i"}, GitlabIncludeTemplate: []string{"e"}, GitlabIncludeComponent: []string{"c"},
-				GitlabIncludeProject: []string{"p"}, GitlabReportTypes: []string{"r"}, GitlabKeywords: []string{"k"}, Commands: []string{"m"},
-				GithubActions: []string{"a"}, GithubPermissions: []string{"b"}, GithubExpressions: []string{"d"},
-			}}},
-			want: want{capabilityRule{Name: "x", Recognizers: []recognizerRule{{
-				Tool: "t", Images: one("i"), Templates: one("e"), Components: one("c"), Projects: one("p"),
-				Reports: one("r"), Keywords: one("k"), Commands: one("m"),
-			}}}},
-		},
-		{
-			name:       "no pattern",
-			capability: config.Capability{Name: "x", Recognizers: []config.Recognizer{{}}},
-			want: want{capabilityRule{Name: "x", Recognizers: []recognizerRule{{
-				Images: none, Templates: none, Components: none, Projects: none, Reports: none, Keywords: none, Commands: none,
-			}}}},
-		},
-		{name: "no recognizer", capability: config.Capability{Name: "x"}, want: want{capabilityRule{Name: "x", Recognizers: []recognizerRule{}}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{rule: capabilityRuleOf(tt.capability)})
-		})
-	}
-}
-
-func TestGlobPatterns(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		command bool
-	}
-	tests := []struct {
-		tool string
-		line string
-		want want
-	}{
-		{"gitleaks", "sudo gitleaks detect", want{true}},
-		{"ggshield", "ggshield iac scan ci", want{false}},
-		{"vault", "vault -namespace=team kv get secret/app", want{true}},
-		{"aws-secrets-manager", "aws --profile p secretsmanager get-secret-value --secret-id db", want{true}},
-		{"aws-ssm-parameter-store", "aws ssm get-parameter --name /p --with-decryption", want{true}},
-		{"aws-ssm-parameter-store", "aws ssm get-parameter --name /p", want{false}},
-		{"gcp-secret-manager", "gcloud secrets versions access latest --secret=db", want{true}},
-		{"azure-key-vault", "az keyvault secret show --name db", want{true}},
-		{"1password", "export DB=$(op read op://p/db/password)", want{true}},
-		{"1password", "TOKEN=`op read op://p/registry/token`", want{true}},
-		{"1password", "while loop read x; do echo $x; done", want{false}},
-		{"bitwarden", "TOKEN=$(bw get password registry)", want{true}},
-		{"doppler", "doppler run -- ./deploy.sh", want{true}},
-		{"infisical", "infisical export --env=prod", want{true}},
-		{"conjur", "summon --provider summon-conjur ./deploy.sh", want{true}},
-		{"kubernetes-secrets", "kubectl get secret/db -o yaml", want{true}},
-		{"kubernetes-secrets", "kubectl get -n production secret db --output=json", want{true}},
-		{"kubernetes-secrets", "kubectl get secretproviderclass db -o yaml", want{false}},
-	}
-	commands := map[string][]globPattern{}
-	for _, c := range config.BuiltinCapabilities() {
-		for _, r := range c.Recognizers {
-			commands[r.Tool] = globPatterns(r.Commands)
-		}
-	}
-	for _, tt := range tests {
-		t.Run(tt.tool+" "+tt.line, func(t *testing.T) {
-			t.Parallel()
-			got := slices.ContainsFunc(commands[tt.tool], func(p globPattern) bool { return regexp.MustCompile(p.Regex).MatchString(tt.line) })
-			assert.Equal(t, tt.want, want{command: got})
-		})
-	}
-}
-
-func TestGlobPatternOf(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		pattern globPattern
-	}
-	tests := []struct {
-		glob string
-		want want
-	}{
-		{"corp-*", want{globPattern{Source: "corp-*", Regex: "(?s)^corp-.*$"}}},
-		{"[z-a]", want{globPattern{Source: "[z-a]"}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.glob, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{pattern: globPatternOf(tt.glob)})
-		})
-	}
-}
-
-func TestLabelPatterns(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		prefix, suffix    string
-		literal, variable bool
-		github            bool
-	}
-	tests := []struct {
-		glob string
-		want want
-	}{
-		{"corp", want{prefix: "corp", suffix: "corp", literal: true}},
-		{"saas-*", want{prefix: "saas-"}},
-		{"runner-*-?-prod", want{prefix: "runner-", suffix: "-prod"}},
-		{"a[bc]d", want{prefix: "a", suffix: "d"}},
-		{"$Q*", want{prefix: "$Q", variable: true}},
-		{"${RUNNER}", want{prefix: "${RUNNER}", suffix: "${RUNNER}", literal: true, variable: true}},
-		{"%RUNNER%", want{prefix: "%RUNNER%", suffix: "%RUNNER%", literal: true, variable: true}},
-		{"${{ matrix.os }}", want{prefix: "${{ matrix.os }}", suffix: "${{ matrix.os }}", literal: true, github: true}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.glob, func(t *testing.T) {
-			t.Parallel()
-			got := labelPatterns([]string{tt.glob})
-			require.Len(t, got, 1)
-			assert.Equal(t, globPatternOf(tt.glob).Regex, got[0].Regex)
-			assert.Equal(t, tt.want, want{prefix: got[0].Prefix, suffix: got[0].Suffix, literal: got[0].Literal, variable: got[0].Variable, github: got[0].Github})
-		})
-	}
-}
-
-func TestLiteralEnds(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		prefix, suffix string
-		literal        bool
-	}
-	tests := []struct {
-		glob string
-		want want
-	}{
-		{"corp", want{"corp", "corp", true}},
-		{"", want{"", "", true}},
-		{"*-gpu", want{"", "-gpu", false}},
-		{`corp\*`, want{"corp", "", false}},
-		{`a\bc`, want{"a", "c", false}},
-		{`a\éc`, want{"a", "c", false}},
-		{`a\`, want{"a", "", false}},
-		{"a[b", want{"a[b", "a[b", true}},
-		{"a]b[c", want{"a]b[c", "a]b[c", true}},
-		{"*a[b", want{"", "a[b", false}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.glob, func(t *testing.T) {
-			t.Parallel()
-			prefix, suffix, literal := literalEnds(tt.glob)
-			assert.Equal(t, tt.want, want{prefix, suffix, literal})
 		})
 	}
 }
@@ -480,11 +244,6 @@ func TestRunnerRequests(t *testing.T) {
 			ci:   "a:\n  tags: [corp]\n  parallel:\n    matrix:\n      - {POOL: a}\n",
 			want: want{[]request{{[]string{"corp"}, unset}}},
 		},
-		{
-			name: "too many combinations",
-			ci:   "a:\n  tags: [\"$N\"]\n  parallel:\n    matrix:\n      - N: [" + numbers(maxCombinations+1) + "]\n",
-			want: want{[]request{{[]string{"$N"}, unset}}},
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -492,7 +251,7 @@ func TestRunnerRequests(t *testing.T) {
 			var got want
 			for _, r := range runnerRequests(ciOf(t, tt.ci).Jobs[0]) {
 				var tags []string
-				for _, tag := range r.Tags {
+				for _, tag := range r.Labels {
 					tags = append(tags, tag.Text)
 				}
 				got.requests = append(got.requests, request{tags, r.Matrix})
@@ -500,95 +259,4 @@ func TestRunnerRequests(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func TestCombinations(t *testing.T) {
-	t.Parallel()
-	matrix := func(n int) []map[string]string {
-		var out []map[string]string
-		for i := range n {
-			out = append(out, map[string]string{"N": strconv.Itoa(i)})
-		}
-		return out
-	}
-	type want struct {
-		requests int
-	}
-	tests := []struct {
-		name   string
-		tags   []string
-		matrix []map[string]string
-		want   want
-	}{
-		{name: "at the limit", tags: []string{"$N"}, matrix: matrix(maxCombinations), want: want{maxCombinations}},
-		{name: "over the limit", tags: []string{"$N"}, matrix: matrix(maxCombinations + 1)},
-		{name: "over the limit, on the same tags", tags: []string{"$N"}, matrix: append(matrix(maxCombinations), matrix(3)...), want: want{maxCombinations}},
-		{name: "no tag", matrix: matrix(2)},
-		{name: "no matrix", tags: []string{"$N"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{requests: len(combinations(tt.tags, tt.matrix))})
-		})
-	}
-}
-
-func TestExpand(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		values []string
-		used   map[string]string
-	}
-	tests := []struct {
-		name string
-		tags []string
-		want want
-	}{
-		{name: "each way to write a variable", tags: []string{"$A", "x-${A}", "%A%"}, want: want{[]string{"1", "x-1", "1"}, map[string]string{"A": "1"}}},
-		{name: "a variable the combination doesn't set", tags: []string{"$C-$B"}, want: want{[]string{"$C-2"}, map[string]string{"B": "2"}}},
-		{name: "no variable", tags: []string{"corp"}, want: want{[]string{"corp"}, map[string]string{}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			values, used := expand(tt.tags, map[string]string{"A": "1", "B": "2"})
-			assert.Equal(t, tt.want, want{values, used})
-		})
-	}
-}
-
-func TestRunnerTags(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		tags []runnerTag
-	}
-	tests := []struct {
-		name string
-		tags []string
-		want want
-	}{
-		{name: "none", want: want{[]runnerTag{}}},
-		{name: "fixed", tags: []string{"corp"}, want: want{[]runnerTag{{Text: "corp", Prefix: "corp", Suffix: "corp"}}}},
-		{name: "a variable", tags: []string{"$P"}, want: want{[]runnerTag{{Text: "$P", Variable: true, Values: []string{"", "\x00\x00"}}}}},
-		{
-			name: "text around two variables",
-			tags: []string{"a-${P}-b-%Q%-c"},
-			want: want{[]runnerTag{{Text: "a-${P}-b-%Q%-c", Variable: true, Values: []string{"a--b--c", "a-\x00\x00-b-\x00\x00-c"}, Prefix: "a-", Suffix: "-c"}}},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{tags: runnerTags(tt.tags)})
-		})
-	}
-}
-
-func numbers(n int) string {
-	items := make([]string, n)
-	for i := range items {
-		items[i] = strconv.Itoa(i)
-	}
-	return strings.Join(items, ", ")
 }

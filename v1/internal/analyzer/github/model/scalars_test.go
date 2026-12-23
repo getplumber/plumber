@@ -51,6 +51,29 @@ func TestSequence(t *testing.T) {
 	}
 }
 
+func TestLocatedSequence(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		items []Scalar
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none"},
+		{name: "one scalar", yaml: "CI\n", want: want{items: []Scalar{{Value: "CI", Line: 1}}}},
+		{name: "each item on its line", yaml: "- a\n- ''\n- {b: c}\n- 1\n", want: want{items: []Scalar{{Value: "a", Line: 1}, {Value: "1", Line: 4, Rewritten: true}}}},
+		{name: "a mapping", yaml: "a: b\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{items: locatedSequence(node(t, tt.yaml))})
+		})
+	}
+}
+
 func TestScalars(t *testing.T) {
 	t.Parallel()
 	type want struct {

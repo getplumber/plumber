@@ -44,17 +44,25 @@ func scalar(node *yaml.Node) string {
 }
 
 func sequence(node *yaml.Node) []string {
+	var out []string
+	for _, s := range locatedSequence(node) {
+		out = append(out, s.Value)
+	}
+	return out
+}
+
+func locatedSequence(node *yaml.Node) []Scalar {
 	switch {
 	case node == nil:
 		return nil
 	case node.Kind == yaml.ScalarNode:
-		return []string{node.Value}
+		return []Scalar{located(node)}
 	case node.Kind != yaml.SequenceNode:
 		return nil
 	}
-	var out []string
+	var out []Scalar
 	for _, item := range node.Content {
-		if s := scalar(yamldoc.Resolve(item)); s != "" {
+		if s := located(yamldoc.Resolve(item)); s.Value != "" {
 			out = append(out, s)
 		}
 	}

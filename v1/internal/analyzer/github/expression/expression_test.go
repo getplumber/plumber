@@ -180,3 +180,49 @@ func TestOneLine(t *testing.T) {
 		})
 	}
 }
+
+func TestReferences(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		refs []string
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "no expression", text: "secrets.A"},
+		{name: "each one, in order", text: "a ${{ secrets.A || github.ref }} b ${{ env.B }}", want: want{[]string{"secrets.A", "github.ref", "env.B"}}},
+		{name: "a member in brackets, and spaces", text: "${{ secrets[ 'A' ].x || secrets . B }}", want: want{[]string{"secrets.A.x", "secrets.B"}}},
+		{name: "a member only the run knows", text: "${{ secrets[matrix.name] }}", want: want{[]string{"secrets", "matrix.name"}}},
+		{name: "a whole context", text: "${{ toJSON(Secrets) }}", want: want{[]string{"Secrets"}}},
+		{name: "a function, a text and a name that isn't a context", text: "${{ env(x) || format('{{0}} secrets.A', true) }}"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{refs: References(tt.text)})
+		})
+	}
+}
+
+func TestPattern(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		expression string
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "braces in a string", text: "a-${{ format('{0}}}', x) }}-b", want: want{"${{ format('{0}}}', x) }}"}},
+		{name: "none", text: "a"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{expression: Pattern().FindString(tt.text)})
+		})
+	}
+}

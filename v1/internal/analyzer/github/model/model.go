@@ -34,6 +34,7 @@ type Job struct {
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
 	CacheMode       *CacheMode        `json:"cache-mode,omitempty"`
 	ContinueOnError Scalar            `json:"continue-on-error,omitzero"`
+	RunsOn          *RunsOn           `json:"runs-on,omitempty"`
 	Container       *Container        `json:"container,omitempty"`
 	Services        []Container       `json:"services,omitempty"`
 	Steps           []Step            `json:"steps,omitempty"`
@@ -42,10 +43,11 @@ type Job struct {
 }
 
 type Container struct {
-	Image    string            `json:"image"`
-	Line     int               `json:"line"`
-	Env      map[string]Scalar `json:"env,omitempty"`
-	Resolved []string          `json:"resolved,omitempty"`
+	Image       string            `json:"image"`
+	Line        int               `json:"line"`
+	Env         map[string]Scalar `json:"env,omitempty"`
+	Credentials map[string]Scalar `json:"credentials,omitempty"`
+	Resolved    []string          `json:"resolved,omitempty"`
 }
 
 func (c Container) References() []string {
@@ -93,13 +95,14 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	if jobs == nil {
 		return w, nil
 	}
+	labels := labelLists{}
 	yamldoc.Pairs(jobs, func(key, node *yaml.Node) {
-		w.Jobs = append(w.Jobs, w.job(key, node))
+		w.Jobs = append(w.Jobs, w.job(key, node, labels))
 	})
 	return w, nil
 }
 
-func (w *Workflow) job(key, node *yaml.Node) Job {
+func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	j := Job{ID: key.Value, Line: key.Line}
 	if node.Kind != yaml.MappingNode {
 		w.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
@@ -116,6 +119,7 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 		j.ContinueOnError = located(v)
 	}
 	combinations := sync.OnceValue(func() []map[string]string { return matrixCombinations(yamldoc.Value(node, "strategy")) })
+	j.RunsOn = runsOn(yamldoc.Value(node, "runs-on"), labels, combinations)
 	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
 	j.Services = w.services(yamldoc.Value(node, "services"), combinations)
 	if uses := w.uses(node); uses != nil {
@@ -142,7 +146,7 @@ func (w *Workflow) container(node *yaml.Node, combinations func() []map[string]s
 	}
 	return &Container{
 		Image: image.Value, Line: image.Line,
-		Env: scalars(yamldoc.Value(node, "env")), Resolved: expandMatrixRef(image.Value, combinations),
+		Env: scalars(yamldoc.Value(node, "env")), Credentials: scalars(yamldoc.Value(node, "credentials")), Resolved: expandMatrixRef(image.Value, combinations),
 	}
 }
 
