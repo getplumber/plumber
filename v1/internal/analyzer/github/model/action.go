@@ -15,7 +15,12 @@ var ActionFiles = []string{"action.yml", "action.yaml"}
 type Action struct {
 	File
 
-	Runs Runs
+	Inputs map[string]Input
+	Runs   Runs
+}
+
+type Input struct {
+	Default Scalar
 }
 
 type Runs struct {
@@ -38,6 +43,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		a.problem(root, "an action is a mapping")
 		return a, nil
 	}
+	a.Inputs = inputs(yamldoc.Value(root, "inputs"))
 	runs := yamldoc.Value(root, "runs")
 	if runs == nil {
 		return a, nil
@@ -60,4 +66,20 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		}
 	}
 	return a, nil
+}
+
+func inputs(node *yaml.Node) map[string]Input {
+	if node == nil || node.Kind != yaml.MappingNode {
+		return nil
+	}
+	out := map[string]Input{}
+	yamldoc.Pairs(node, func(key, value *yaml.Node) {
+		if value.Kind != yaml.MappingNode {
+			return
+		}
+		if unset := yamldoc.Value(value, "default"); unset != nil {
+			out[key.Value] = Input{Default: located(unset)}
+		}
+	})
+	return out
 }

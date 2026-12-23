@@ -57,7 +57,7 @@ func usedNames(doc *document.Document) []string {
 	for _, w := range doc.Imports.Workflows {
 		add(w.Reference.Name())
 	}
-	for _, a := range doc.Imports.Actions {
+	for _, a := range doc.Actions() {
 		add(a.Reference.Name())
 	}
 	return append([]string{}, slices.Sorted(maps.Keys(names))...)

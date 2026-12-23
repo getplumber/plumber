@@ -57,18 +57,18 @@ func (t *Tracer) Sources(text string, job model.Job, s model.Step) (sources []So
 type scope struct {
 	id     string
 	job    model.Job
-	envs   []map[string]string
+	envs   []map[string]model.Scalar
 	script script
 	before int
 }
 
 func (t *Tracer) job(job model.Job) scope {
-	return scope{id: job.ID, job: job, envs: []map[string]string{job.Env, t.workflow.Env}}
+	return scope{id: job.ID, job: job, envs: []map[string]model.Scalar{job.Env, t.workflow.Env}}
 }
 
-func (s scope) inner(id string, env map[string]string) scope {
+func (s scope) inner(id string, env map[string]model.Scalar) scope {
 	s.id += " " + id
-	s.envs = append([]map[string]string{env}, s.envs...)
+	s.envs = append([]map[string]model.Scalar{env}, s.envs...)
 	return s
 }
 
@@ -150,7 +150,7 @@ func (w *walk) reference(ref string, s scope) []Source {
 		for i, env := range s.envs {
 			w.work += len(env)
 			if value, ok := model.Lookup(env, parts[1]); ok {
-				return w.text(value, s.outer(i))
+				return w.text(value.Value, s.outer(i))
 			}
 		}
 	case len(parts) != 4 || !strings.EqualFold(parts[2], "outputs"):
@@ -177,7 +177,7 @@ func (w *walk) jobOutput(id, name string) ([]Source, bool) {
 	if !ok {
 		return nil, false
 	}
-	return under(model.Conditions(job.If), w.text(value, w.job(job))), true
+	return under(model.Conditions(job.If), w.text(value.Value, w.job(job))), true
 }
 
 func (w *walk) stepOutput(id, name string, job model.Job) (sources []Source, ok bool) {
@@ -204,10 +204,10 @@ func (t *Tracer) step(id string, job model.Job) *step {
 	}
 	var found *step
 	i := slices.IndexFunc(job.Steps, func(s model.Step) bool { return s.ID != "" && strings.EqualFold(s.ID, id) })
-	if i >= 0 && job.Steps[i].Run != "" {
+	if i >= 0 && job.Steps[i].Run.Value != "" {
 		s := job.Steps[i]
 		found = &step{scope: t.job(job).inner("step "+key, s.Env), ifs: model.Conditions(s.If)}
-		found.scope.script = parseScript(s.Run)
+		found.scope.script = parseScript(s.Run.Value)
 		t.work += found.scope.script.work
 	}
 	t.steps[key] = found
@@ -262,7 +262,7 @@ func (w *walk) variable(name string, s scope) []Source {
 func (w *walk) initial(name string, s scope) []Source {
 	for i, env := range s.envs {
 		if value, ok := env[name]; ok {
-			return w.text(value, s.outer(i))
+			return w.text(value.Value, s.outer(i))
 		}
 	}
 	if ref, ok := runnerVariables[name]; ok {

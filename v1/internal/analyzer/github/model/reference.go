@@ -8,6 +8,8 @@ import (
 	"unicode"
 )
 
+const CheckoutAction = "actions/checkout"
+
 type Reference struct {
 	Owner string
 	Repo  string

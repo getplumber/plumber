@@ -39,7 +39,7 @@ func scriptLines(doc *document.Document) []scriptLine {
 	for tracer, step := range tracedSteps(doc) {
 		file := step.Workflow.Path
 		expressions, limit := tracer.Expressions(step.Job, step.Step)
-		notFollowed(doc, fmt.Sprintf("the expressions of the script at %s:%d", file, step.RunLine), limit)
+		notFollowed(doc, fmt.Sprintf("the expressions of the script at %s:%d", file, step.Run.Line), limit)
 		last := 0
 		for _, e := range expressions {
 			if e.Line != last {

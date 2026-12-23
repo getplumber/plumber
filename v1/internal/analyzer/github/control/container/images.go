@@ -28,7 +28,7 @@ func images(doc *document.Document) []shared.Image {
 			}
 		}
 	}
-	for _, a := range doc.Imports.Actions {
+	for _, a := range doc.Actions() {
 		if ref, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
 			add(ref, "", a.Path, a.Runs.ImageLine)
 		}

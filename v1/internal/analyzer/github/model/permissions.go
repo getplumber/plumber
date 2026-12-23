@@ -25,7 +25,7 @@ func permissionsValue(node *yaml.Node) any {
 		scopes := map[string]string{}
 		yamldoc.Pairs(node, func(key, value *yaml.Node) { scopes[key.Value] = value.Value })
 		return scopes
-	case node.Kind == yaml.ScalarNode && node.ShortTag() == "!!str":
+	case node.Kind == yaml.ScalarNode && node.ShortTag() == textTag:
 		return node.Value
 	}
 	return nil
