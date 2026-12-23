@@ -4,6 +4,16 @@ stdout: |
   {
     "findings": [
       {
+        "code": "ISSUE-801",
+        "analyzer": "github",
+        "control": "workflow",
+        "severity": "medium",
+        "file": ".github/workflows/ci.yml",
+        "line": 3,
+        "job": "build",
+        "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
+      },
+      {
         "code": "ISSUE-102",
         "analyzer": "github",
         "control": "container",
@@ -30,4 +40,4 @@ stdout: |
     ]
   }
 stderr: |
-  WRN found 2 findings
+  WRN found 3 findings

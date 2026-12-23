@@ -123,12 +123,12 @@ func TestParse(t *testing.T) {
 		{
 			name: "jobs not a mapping",
 			yaml: "jobs: []\n",
-			want: want{jobs: []Job{}, problems: []yamldoc.Problem{{Line: 1, Message: "jobs is a mapping"}}, error: assert.NoError},
+			want: want{error: assert.Error},
 		},
 		{
 			name: "root not a mapping",
 			yaml: "- a\n",
-			want: want{jobs: []Job{}, problems: []yamldoc.Problem{{Line: 1, Message: "a workflow is a mapping"}}, error: assert.NoError},
+			want: want{error: assert.Error},
 		},
 	}
 	for _, tt := range tests {

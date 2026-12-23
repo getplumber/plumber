@@ -29,7 +29,7 @@ func Load(fsys fs.FS) (*document.Document, error) {
 		}
 		w, err := model.Parse(p, data)
 		if err != nil {
-			d.Invalid = append(d.Invalid, err.Error())
+			d.Invalid = append(d.Invalid, document.InvalidFile{Path: p, Err: err})
 			continue
 		}
 		d.Workflows = append(d.Workflows, w)

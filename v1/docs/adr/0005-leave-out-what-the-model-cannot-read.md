@@ -1,9 +1,10 @@
 # Leave out what the model can't read
 
-A node whose shape the provider's schema doesn't allow is left out of the model and recorded as a
-problem, which the analyzer logs as a warning. Parsing goes on, so one bad node doesn't hide the
-findings of the rest of the file. On GitHub, a workflow file that isn't valid YAML is left out the
-same way. GitLab has a single CI file, so there invalid YAML is an error.
+A node whose shape the provider's schema doesn't allow is left out of the model and recorded as a problem, which the
+analyzer logs as a warning. Parsing goes on, so one bad node doesn't hide the findings of the rest of the file. On
+GitHub, a workflow file that GitHub refuses as a whole is left out the same way, and `workflow.invalid_workflows`
+reports it: invalid YAML, a key that isn't a string or is defined twice whatever its case, or a file, `jobs` or `name`
+of the wrong type. GitLab has a single CI file, so there invalid YAML is an error.
 
 The models read YAML nodes instead of decoding into structs, because every finding needs a line.
 `yamldoc` then has to apply YAML's own rules: aliases, nulls, and merge keys, where a mapping's own

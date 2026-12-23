@@ -39,7 +39,12 @@ func TestControls(t *testing.T) {
 		{
 			name:    "default",
 			section: configgithub.Default(),
-			want:    []string{"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports"},
+			want: []string{
+				"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports",
+				"workflow.missing_permissions: github.workflow.missing_permissions, reads workflows",
+				"workflow.write_all_permissions: github.workflow.write_all_permissions, reads workflows",
+				"workflow.invalid_workflows: github.workflow.invalid_workflows, reads workflows",
+			},
 		},
 		{name: "every control left out", section: &configgithub.Github{}},
 	}

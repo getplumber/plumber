@@ -18,6 +18,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 type forge string
@@ -53,6 +54,12 @@ func TestAnalyzerMarkers(t *testing.T) {
 			assert.Equal(t, tt.want, analyzer.Found(tt.files, Analyzer{}.Markers()...))
 		})
 	}
+}
+
+func containerOnly() *configgithub.Github {
+	settings := config.Default().Github
+	settings.Workflow.Enabled = false
+	return settings
 }
 
 func TestAnalyzerRun(t *testing.T) {
@@ -108,7 +115,7 @@ func TestAnalyzerRun(t *testing.T) {
 			if tt.provider != "" {
 				in.Provider = tt.provider
 			}
-			findings, err := New(config.Default().Github).Run(t.Context(), in, controls(config.Default().Github))
+			findings, err := New(containerOnly()).Run(t.Context(), in, controls(containerOnly()))
 			tt.want.error(t, err)
 			var found []string
 			for _, f := range findings {
@@ -163,14 +170,14 @@ func TestAnalyzerRunImports(t *testing.T) {
 		{
 			name: "a finding in an import names the chain from the workflow",
 			files: fstest.MapFS{
-				".github/workflows/ci.yml": {Data: []byte(workflow("./ci"))},
+				".github/workflows/ci.yml": {Data: []byte(ciWorkflow("./ci"))},
 				"ci/action.yml":            {Data: []byte("runs:\n  using: docker\n  image: docker://alpine:3\n")},
 			},
 			want: want{message: "The action uses image `alpine:3` without a digest. Imported through `.github/workflows/ci.yml` > `./ci`."},
 		},
 		{
 			name:  "a finding in a workflow has no chain",
-			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow("docker://alpine:3"))}},
+			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(ciWorkflow("docker://alpine:3"))}},
 			want:  want{message: "Job `build` uses image `alpine:3` without a digest."},
 		},
 	}
@@ -178,7 +185,7 @@ func TestAnalyzerRunImports(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			in := analyzer.Input{Log: zerolog.Nop(), Files: tt.files}
-			findings, err := New(config.Default().Github).Run(t.Context(), in, controls(config.Default().Github))
+			findings, err := New(containerOnly()).Run(t.Context(), in, controls(containerOnly()))
 			require.NoError(t, err)
 			require.Len(t, findings, 1)
 			assert.Equal(t, tt.want.message, findings[0].Message)

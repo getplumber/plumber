@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 
 	"gopkg.in/yaml.v3"
@@ -13,15 +14,17 @@ const WorkflowsDir = ".github/workflows"
 type Workflow struct {
 	File
 
-	Jobs []Job `json:"jobs"`
+	Permissions *Permissions `json:"permissions,omitempty"`
+	Jobs        []Job        `json:"jobs"`
 }
 
 type Job struct {
-	ID        string     `json:"id"`
-	Line      int        `json:"line"`
-	Uses      string     `json:"uses,omitempty"`
-	Container *Container `json:"container,omitempty"`
-	Steps     []Step     `json:"steps,omitempty"`
+	ID          string       `json:"id"`
+	Line        int          `json:"line"`
+	Uses        string       `json:"uses,omitempty"`
+	Permissions *Permissions `json:"permissions,omitempty"`
+	Container   *Container   `json:"container,omitempty"`
+	Steps       []Step       `json:"steps,omitempty"`
 }
 
 type Container struct {
@@ -37,23 +40,19 @@ type Step struct {
 
 func Parse(path string, data []byte) (*Workflow, error) {
 	w := &Workflow{Path: path, Jobs: []Job{}}
-	root, err := decode(path, data)
+	root, err := decode(data)
 	if err != nil {
 		return nil, err
 	}
-	if root == nil {
+	if root == nil || yamldoc.IsNull(root) {
 		return w, nil
 	}
-	if root.Kind != yaml.MappingNode {
-		w.problem(root, "a workflow is a mapping")
-		return w, nil
+	if problem := validate(root); problem != nil {
+		return nil, errors.New(problem.String())
 	}
+	w.Permissions = permissions(root)
 	jobs := yamldoc.Value(root, "jobs")
 	if jobs == nil {
-		return w, nil
-	}
-	if jobs.Kind != yaml.MappingNode {
-		w.problem(jobs, "jobs is a mapping")
 		return w, nil
 	}
 	yamldoc.Pairs(jobs, func(key, node *yaml.Node) {
@@ -68,6 +67,7 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 		w.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
 		return j
 	}
+	j.Permissions = permissions(node)
 	j.Container = w.container(yamldoc.Value(node, "container"))
 	if c := j.Container; c != nil {
 		c.Resolved = expandMatrixRef(c.Image, matrixCombinations(yamldoc.Value(node, "strategy")))

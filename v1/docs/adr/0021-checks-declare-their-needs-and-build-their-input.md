@@ -24,8 +24,8 @@ tag, that an image with neither tag nor digest runs `latest`, which sources are 
 is left out. Policies stay grouped by analyzer, then control:
 `policies/github/container/forbidden_tags/` and `policies/gitlab/container/forbidden_tags/` each hold their `deny`
 rules, codes and messages, so a reader sees all a forge raises in one file. The decisions both share, what is
-forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, so a fix can't
-reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go
+forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, and what a
+group of required names misses in `policies/lib/required/`, so a fix can't reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go
 shares the data work, in `internal/analyzer/control/<control>`.
 
 A check, its needs and the control that groups them live in `internal/check`. `internal/policy` only compiles and

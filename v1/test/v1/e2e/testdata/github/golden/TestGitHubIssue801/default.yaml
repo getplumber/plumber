@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-801 --controls workflow -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-801",
+        "control": "workflow",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 5,
+        "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions.",
+        "severity": "medium"
+      }
+    ]
+  }
