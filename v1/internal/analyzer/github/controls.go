@@ -1,6 +1,7 @@
 package github
 
 import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/actions"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/pipeline"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/secrets"
@@ -11,15 +12,24 @@ import (
 )
 
 func controls(s *configgithub.Github, capabilities []config.Capability) []check.Control {
-	c, p, x, w := s.Container, s.Pipeline, s.Secrets, s.Workflow
+	c, p, a, x, w := s.Container, s.Pipeline, s.Actions, s.Secrets, s.Workflow
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags)),
 		check.NewControl("pipeline", p,
+			pipeline.CollidingRefs(p.CollidingRefs),
 			pipeline.DebugTrace(p.DebugTrace),
 			pipeline.UnverifiedScripts(p.UnverifiedScripts),
 			pipeline.DockerInDocker(p.DockerInDocker),
 			pipeline.WeakenedSecurityJobs(p.WeakenedSecurityJobs),
 			pipeline.AuthorizedRunners(p.AuthorizedRunners, capabilities),
+		),
+		check.NewControl("actions", a,
+			actions.PinnedBySHA(a.PinnedBySHA),
+			actions.AuthorizedSources(a.AuthorizedSources),
+			actions.Archived(a.Archived),
+			actions.MissingRefs(a.MissingRefs),
+			actions.LockfileMissingRefs(a.LockfileMissingRefs),
+			actions.KnownCVEs(a.KnownCVEs),
 		),
 		check.NewControl("secrets", x,
 			secrets.PersistedCredentials(x.PersistedCredentials),

@@ -2,6 +2,7 @@ package github
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io/fs"
@@ -20,6 +21,8 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
+	"github.com/getplumber/plumber/v1/internal/check"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
@@ -75,29 +78,33 @@ func (r remoteFiles) answer(vars map[string]string) (data map[string]any, failur
 	return data, failures
 }
 
-func gitHub(t *testing.T, files remoteFiles, status int) (client *providergithub.Client, queries *atomic.Int64) {
+func gitHub(t *testing.T, host string, answer func(vars map[string]string) (data map[string]any, failures []map[string]any), status func(vars map[string]string) int) (client *providergithub.Client, queries *atomic.Int64) {
 	t.Helper()
 	queries = &atomic.Int64{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path != "/graphql" {
+		if !strings.HasSuffix(r.URL.Path, "/graphql") {
 			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"sha": "abc"}))
 			return
 		}
 		queries.Add(1)
-		if status != 0 {
-			w.WriteHeader(status)
-			return
-		}
 		var body struct {
+			Query     string            `json:"query"`
 			Variables map[string]string `json:"variables"`
 		}
 		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-		data, failures := files.answer(body.Variables)
+		if host != "github.com" {
+			assert.NotRegexp(t, "securityVulnerabilities|immutable", body.Query)
+		}
+		if code := status(body.Variables); code != 0 {
+			w.WriteHeader(code)
+			return
+		}
+		data, failures := answer(body.Variables)
 		assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"data": data, "errors": failures}))
 	}))
 	t.Cleanup(srv.Close)
-	c, err := providergithub.New(zerolog.Nop(), "github.com", "o/r", "")
+	c, err := providergithub.New(zerolog.Nop(), host, "o/r", "")
 	require.NoError(t, err)
 	c.Token, c.Transport = "t", toServer{addr: srv.Listener.Addr().String(), rt: srv.Client().Transport}
 	return c, queries
@@ -147,8 +154,10 @@ func TestImporterRun(t *testing.T) {
 		name    string
 		own     fs.FS
 		remote  remoteFiles
-		status  int
+		status  map[int]int
 		offline bool
+		host    string
+		needs   []check.Need
 		want    want
 	}{
 		{
@@ -282,7 +291,7 @@ func TestImporterRun(t *testing.T) {
 		{
 			name:   "a call that fails",
 			own:    fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/a@v1", "acme/b@v1"))}},
-			status: http.StatusBadGateway,
+			status: map[int]int{0: http.StatusBadGateway, len("acme"): http.StatusBadGateway},
 			want: want{
 				files: map[string][]string{},
 				degraded: []report.Degradation{
@@ -290,7 +299,20 @@ func TestImporterRun(t *testing.T) {
 					{Subject: "the action acme/b@v1", Reason: "call failed (502)"},
 				},
 				unread:  2,
-				queries: 1,
+				queries: 3,
+			},
+		},
+		{
+			name:   "a query GitHub doesn't finish is sent again in halves",
+			own:    fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/a@v1", "acme/b@v1"))}},
+			remote: remoteFiles{"acme/a@v1": {"action.yml": node}, "acme/b@v1": {"action.yml": node}},
+			status: map[int]int{len("acme"): http.StatusGatewayTimeout},
+			want: want{
+				files: map[string][]string{
+					blob + "acme/a/blob/v1/action.yml": {ci, "acme/a@v1"},
+					blob + "acme/b/blob/v1/action.yml": {ci, "acme/b@v1"},
+				},
+				queries: 3,
 			},
 		},
 		{
@@ -325,6 +347,18 @@ func TestImporterRun(t *testing.T) {
 			},
 		},
 		{
+			name:   "GitHub Enterprise Server isn't asked for fields it may not have",
+			own:    fstest.MapFS{ci: {Data: []byte(ciWorkflow("acme/a@v1"))}},
+			remote: remoteFiles{"acme/a@v1": {"action.yml": node}},
+			host:   "ghe.acme.com",
+			needs:  []check.Need{need.Revisions, need.Advisories},
+			want: want{
+				files:   map[string][]string{"https://ghe.acme.com/acme/a/blob/v1/action.yml": {ci, "acme/a@v1"}},
+				logs:    "github: GitHub Enterprise Server, the advisories of the actions aren't read",
+				queries: 1,
+			},
+		},
+		{
 			name: "offline, own actions are read and the other imports counted",
 			own: fstest.MapFS{
 				ci:              {Data: []byte(ciWorkflow("./ci", "acme/a@v1"))},
@@ -343,13 +377,13 @@ func TestImporterRun(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
 			in := analyzer.Input{Log: zerolog.New(&logs), Files: tt.own, Degraded: &analyzer.Degraded{}}
-			client, queries := gitHub(t, tt.remote, tt.status)
+			client, queries := gitHub(t, cmp.Or(tt.host, "github.com"), tt.remote.answer, func(vars map[string]string) int { return tt.status[len(vars["owner1"])] })
 			if !tt.offline {
 				in.Provider = client
 			}
 			doc, err := Load(in.Files)
 			require.NoError(t, err)
-			require.NoError(t, newImporter(in, doc).run(t.Context()))
+			require.NoError(t, newImporter(in, doc, reading(tt.needs...)).run(t.Context()))
 			assert.Equal(t, tt.want.files, doc.Chains())
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.Equal(t, tt.want.unread, doc.Imports.Unread)
@@ -394,7 +428,7 @@ func TestImporterRunFails(t *testing.T) {
 			doc, err := Load(fstest.MapFS{})
 			require.NoError(t, err)
 			doc.Workflows = append(doc.Workflows, w)
-			assert.ErrorContains(t, newImporter(tt.in, doc).run(t.Context()), tt.want.error)
+			assert.ErrorContains(t, newImporter(tt.in, doc, nil).run(t.Context()), tt.want.error)
 		})
 	}
 }

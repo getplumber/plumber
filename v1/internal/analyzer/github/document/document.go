@@ -9,6 +9,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
+const RepositoryVariable = "GITHUB_REPOSITORY"
+
 type Imports struct {
 	Workflows []*model.Workflow
 	Actions   []*model.Action
@@ -39,10 +41,16 @@ type Document struct {
 	Invalid     []InvalidFile     `json:"-"`
 	Environment map[string]string `json:"-"`
 	Repository  string            `json:"-"`
+	Facts       Facts             `json:"-"`
+	Lockfile    *model.Lockfile   `json:"-"`
 
 	Degraded *analyzer.Degraded `json:"-"`
 
-	called called
+	called         called
+	referencesOnce sync.Once
+	references     []Reference
+	callersOnce    sync.Once
+	callers        map[string][]Caller
 }
 
 type called struct {
@@ -68,6 +76,14 @@ func (d *Document) AllSteps() []Step {
 	}
 	for _, a := range d.Actions() {
 		add(&model.Workflow{File: a.File, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
+	}
+	return out
+}
+
+func (d *Document) actionsByKey() map[string]*model.Action {
+	out := map[string]*model.Action{}
+	for _, a := range d.Actions() {
+		out[a.Reference.Key()] = a
 	}
 	return out
 }

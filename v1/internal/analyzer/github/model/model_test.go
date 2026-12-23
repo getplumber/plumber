@@ -38,7 +38,7 @@ func TestParse(t *testing.T) {
 			name: "reusable workflow",
 			yaml: "jobs:\n  a:\n    uses: ./.github/workflows/b.yml\n  b:\n    uses: [x]\n",
 			want: want{
-				jobs:     []Job{{ID: "a", Line: 2, Uses: "./.github/workflows/b.yml"}, {ID: "b", Line: 4}},
+				jobs:     []Job{{ID: "a", Line: 2, Uses: "./.github/workflows/b.yml", UsesLine: 3}, {ID: "b", Line: 4}},
 				problems: []yamldoc.Problem{{Line: 5, Message: "uses is a string"}},
 				error:    assert.NoError,
 			},

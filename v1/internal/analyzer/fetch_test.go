@@ -91,6 +91,16 @@ func TestFetch(t *testing.T) {
 			want:     want{controls: []string{"container.check"}},
 		},
 		{
+			name:     "a need of the checks that already don't run isn't worth a line",
+			controls: []check.Control{ctl("runners", pipeline, check.Optional(variables))},
+			failed:   map[string]error{"pipeline": errors.New("boom"), "variables": errors.New("boom")},
+			want: want{
+				reads:  []string{"pipeline", "variables"},
+				logs:   `{"level":"warn","message":"forge: pipeline isn't read (boom), so these checks don't run: runners.check"}` + "\n",
+				notRun: []report.Degradation{{Subject: "forge.runners.check", Reason: "why: boom", NotRun: true}},
+			},
+		},
+		{
 			name:     "every check fails",
 			controls: []check.Control{functions},
 			failed:   map[string]error{"pipeline": errors.New("boom")},

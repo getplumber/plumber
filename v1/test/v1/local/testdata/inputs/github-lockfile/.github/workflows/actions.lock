@@ -1,0 +1,13 @@
+version: v0.0.3
+workflows:
+  .github/workflows/locked.yml:
+    - acme/setup@v1
+  .github/workflows/own.yml:
+    - acme/setup@v1
+dependencies:
+  acme/setup@v1:
+    ref: v1
+    commit: sha1-1111111111111111111111111111111111111111
+  acme/build@v2:
+    ref: v2
+    commit: sha1-2222222222222222222222222222222222222222

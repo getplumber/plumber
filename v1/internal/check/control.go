@@ -33,3 +33,7 @@ func Needs(controls ...Control) []Need {
 	}
 	return needs
 }
+
+func Reads(controls []Control, n Need) bool {
+	return slices.ContainsFunc(Needs(controls...), func(m Need) bool { return m.Name == n.Name })
+}

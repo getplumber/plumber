@@ -163,7 +163,8 @@ key names, and the `include:local` files it reaches. `*` and `**` match as on
 GitLab, except that they also find files git ignores. They skip nested clones. When the pipeline has other includes (another project, a
 template, a component or a URL), one warning counts them. It knows the project only from the variables GitLab CI
 sets: `CI_SERVER_FQDN` for the host, `CI_PROJECT_PATH`, `CI_REGISTRY` and `CI_DEFAULT_BRANCH`. A check that needs one
-that isn't set says so once. `--ci-file` without `--offline` is a usage error, and the key
+that isn't set says so once. On GitHub, it knows the repository from
+`GITHUB_REPOSITORY`, which GitHub Actions sets. `--ci-file` without `--offline` is a usage error, and the key
 is ignored, since a remote run reads the CI file the project names.
 
 ## Source and static analysis
@@ -190,6 +191,10 @@ others come from GraphQL queries of up to 50 imports each, with one aliased fiel
 per run, and a cycle stops. Past 100 nested imports, the rest isn't read and the run is degraded. A finding in an
 import points at the imported file, a relative path for an own action and a URL for the others, and its message names
 the chain from the workflow. Offline, own actions are read, and one warning counts the other imports.
+
+The same queries ask what the checks need to know about each import: whether its repository is archived and how many
+stars it has, what its ref names, and its security advisories. Only a commit SHA of an action that has advisories takes
+more queries, to find the release tag that points at it. A query that GitHub doesn't finish is sent again in halves.
 
 Some checks follow a value to where it comes from, through step outputs, job outputs, `env` and the variables of a
 script: the `ref` of a checkout, an expression in a script, or what a script writes to `$GITHUB_ENV` or `$GITHUB_PATH`.

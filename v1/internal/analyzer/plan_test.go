@@ -52,10 +52,12 @@ func (f files) Close() error { return f.closed }
 func (files) String() string { return "workspace" }
 
 func analyzers(ran *[]string) []Analyzer {
+	images := ctl("container", workflows, check.Optional(variables))
+	images.Checks[0] = images.Checks[0].WarnsOffline("the variables aren't known")
 	return []Analyzer{
 		fake{name: "github", provider: "github", markers: []string{"/w/"}, ran: ran,
 			controls: []check.Control{
-				ctl("container", workflows, check.Optional(variables)),
+				images,
 				{Name: "workflow"},
 				ctl("protection", protections),
 			},
@@ -103,7 +105,8 @@ func TestNewPlan(t *testing.T) {
 				analyzers: []string{"github"},
 				paths:     []string{"/w/*"},
 				ran:       []string{"github.container"},
-				logs:      `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: protection.check"}` + "\n",
+				logs: `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: protection.check"}` + "\n" +
+					`{"level":"warn","message":"github: offline, the variables aren't known"}` + "\n",
 			},
 		},
 		{
