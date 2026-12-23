@@ -584,6 +584,27 @@ func (i *GitlabPipelineImageInfo) parseImageLink(l *logrus.Entry) {
 	i.Registry = utils.CanonicalizeDockerHubRegistry(i.Registry)
 }
 
+// splitImageTag splits "name[:tag][@digest]" (registry already removed)
+// into name and tag. The digest is read from Link by imageFromInfo, so it is
+// dropped here. A reference pinned by digest gets no tag, as on GitHub
+// (utils.SplitGitHubImageRef): the digest, not the tag, says which image
+// runs, so `node:latest@sha256:<hex>` is not judged as the tag `latest`.
+// Before, the reference was split on every colon, so the tag came out as
+// `latest@sha256` and `node@sha256:<hex>` got the name `node@sha256`.
+func splitImageTag(ref string) (name, tag string) {
+	if at := strings.Index(ref, "@"); at >= 0 {
+		name = ref[:at]
+		if colon := strings.LastIndex(name, ":"); colon > strings.LastIndex(name, "/") {
+			name = name[:colon]
+		}
+		return name, ""
+	}
+	if colon := strings.LastIndex(ref, ":"); colon > strings.LastIndex(ref, "/") {
+		return ref[:colon], ref[colon+1:]
+	}
+	return ref, ""
+}
+
 func (i *GitlabPipelineImageInfo) parseImageReference(l *logrus.Entry) {
 	originalLink := i.Link
 
@@ -602,12 +623,8 @@ func (i *GitlabPipelineImageInfo) parseImageReference(l *logrus.Entry) {
 	firstSlash := strings.Index(i.Link, "/")
 	if firstSlash == -1 {
 		// No slash found, this is a simple image name
-		parts := strings.Split(i.Link, ":")
 		i.Registry = dockerHubDomain
-		i.Name = parts[0]
-		if len(parts) > 1 {
-			i.Tag = parts[1]
-		}
+		i.Name, i.Tag = splitImageTag(i.Link)
 		i.Link = dockerHubDomain + "/" + originalLink
 		return
 	}
@@ -619,20 +636,11 @@ func (i *GitlabPipelineImageInfo) parseImageReference(l *logrus.Entry) {
 		i.Registry = registryPart
 		remainingPart := i.Link[firstSlash+1:]
 
-		// Split remaining part by colon to separate tag
-		parts := strings.Split(remainingPart, ":")
-		i.Name = parts[0]
-		if len(parts) > 1 {
-			i.Tag = parts[1]
-		}
+		i.Name, i.Tag = splitImageTag(remainingPart)
 	} else {
 		// No registry domain found, use Docker Hub
 		i.Registry = dockerHubDomain
-		parts := strings.Split(i.Link, ":")
-		i.Name = parts[0]
-		if len(parts) > 1 {
-			i.Tag = parts[1]
-		}
+		i.Name, i.Tag = splitImageTag(i.Link)
 		i.Link = dockerHubDomain + "/" + originalLink
 	}
 	// Safety check: if name ended up empty but we have a link, preserve the original
