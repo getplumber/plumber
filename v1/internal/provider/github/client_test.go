@@ -320,6 +320,7 @@ func TestClientSession(t *testing.T) {
 				return
 			}
 			assert.Equal(t, tt.want.sha, s.SHA)
+			assert.Equal(t, []string{c.host, "o", "r"}, []string{s.Host, s.Owner, s.Repo})
 			again, err := c.Session(t.Context())
 			require.NoError(t, err)
 			assert.Same(t, s, again)

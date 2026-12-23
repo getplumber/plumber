@@ -6,10 +6,11 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/container"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
-func TestJobImages(t *testing.T) {
+func TestImages(t *testing.T) {
 	t.Parallel()
 	workflow := func(jobs ...model.Job) []*model.Workflow {
 		return []*model.Workflow{{Path: "ci.yml", Jobs: jobs}}
@@ -20,17 +21,18 @@ func TestJobImages(t *testing.T) {
 	tests := []struct {
 		name      string
 		workflows []*model.Workflow
+		imports   document.Imports
 		want      []shared.Image
 	}{
 		{
 			name:      "the job's container",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Image{Ref: "node:22", Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "node:22", Line: 4}}),
 			want:      []shared.Image{image("node:22", 4)},
 		},
 		{
 			name: "each image of a matrix, at the container's line",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Image{
-				Ref: "${{ matrix.image }}", Line: 4, Resolved: []string{"node:22", "node:latest"},
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{
+				Image: "${{ matrix.image }}", Line: 4, Resolved: []string{"node:22", "node:latest"},
 			}}),
 			want: []shared.Image{image("node:22", 4), image("node:latest", 4)},
 		},
@@ -44,19 +46,35 @@ func TestJobImages(t *testing.T) {
 		},
 		{
 			name:      "an expression that isn't resolved",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Image{Ref: "${{ matrix.image }}", Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "${{ matrix.image }}", Line: 4}}),
 			want:      []shared.Image{{Ref: "${{ matrix.image }}", Job: "build", File: "ci.yml", Line: 4}},
 		},
 		{
 			name:      "an empty container",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Image{Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Line: 4}}),
+		},
+		{
+			name: "imports: a workflow, the image of a docker action, and the docker:// steps of a composite one",
+			imports: document.Imports{
+				Workflows: []*model.Workflow{{Path: "w.yml", Jobs: []model.Job{{ID: "b", Container: &model.Container{Image: "go:1", Line: 2}}}}},
+				Actions: []*model.Action{
+					{Path: "a/action.yml", Runs: model.Runs{Using: "docker", Image: "docker://alpine:3", ImageLine: 3}},
+					{Path: "b/action.yml", Runs: model.Runs{Steps: []model.Step{{Uses: "acme/a@v1", Line: 4}, {Uses: "docker://node:22", Line: 5}}}},
+					{Path: "c/action.yml", Runs: model.Runs{Using: "docker", Image: "Dockerfile", ImageLine: 3}},
+				},
+			},
+			want: []shared.Image{
+				{Ref: "go:1", Job: "b", File: "w.yml", Line: 2, Resolved: true},
+				{Ref: "alpine:3", File: "a/action.yml", Line: 3, Resolved: true},
+				{Ref: "node:22", File: "b/action.yml", Line: 5, Resolved: true},
+			},
 		},
 		{name: "no workflow"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, jobImages(tt.workflows))
+			assert.Equal(t, tt.want, images(&document.Document{Workflows: tt.workflows, Imports: tt.imports}))
 		})
 	}
 }

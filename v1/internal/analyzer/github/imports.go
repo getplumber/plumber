@@ -1,0 +1,213 @@
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/url"
+	"path"
+	"slices"
+	"strings"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
+)
+
+const (
+	maxNested       = 100
+	queryImports    = 50
+	parallelQueries = 4
+)
+
+type connection interface {
+	Session(ctx context.Context) (*providergithub.Session, error)
+}
+
+type imported struct {
+	ref      model.Reference
+	workflow bool
+	chain    []string
+}
+
+func (i imported) String() string {
+	if i.workflow {
+		return "the reusable workflow " + i.ref.String()
+	}
+	return "the action " + i.ref.String()
+}
+
+type importer struct {
+	in  analyzer.Input
+	doc *document.Document
+
+	seen   map[string]bool
+	next   []imported
+	nested int
+}
+
+func newImporter(in analyzer.Input, doc *document.Document) *importer {
+	return &importer{in: in, doc: doc, seen: map[string]bool{}}
+}
+
+func (i *importer) run(ctx context.Context) error {
+	for _, w := range i.doc.Workflows {
+		i.workflow(w, imported{chain: []string{w.Path}})
+	}
+	if len(i.next) == 0 {
+		return nil
+	}
+	if i.in.Offline() {
+		i.in.Log.Warn().Msgf("github: offline, %s", unreadImports(len(i.next)))
+		return nil
+	}
+	c, ok := i.in.Provider.(connection)
+	if !ok {
+		return fmt.Errorf("%s gives no GitHub session", i.in.Provider.Name())
+	}
+	s, err := c.Session(ctx)
+	if err != nil {
+		return err
+	}
+	for len(i.next) > 0 {
+		level := i.next
+		i.next = nil
+		i.level(ctx, s, level)
+	}
+	if capped := i.nested - maxNested; capped > 0 {
+		i.in.Degraded.NotRead(fmt.Sprintf("%d more nested imports", capped), fmt.Sprintf("a run reads %d at most", maxNested))
+	}
+	return nil
+}
+
+func unreadImports(n int) string {
+	if n == 1 {
+		return "1 import from another repository isn't read"
+	}
+	return fmt.Sprintf("%d imports from other repositories aren't read", n)
+}
+
+func (i *importer) level(ctx context.Context, s *providergithub.Session, level []imported) {
+	chunks := slices.Collect(slices.Chunk(level, queryImports))
+	definitions := make([][]definition, len(chunks))
+	var g errgroup.Group
+	g.SetLimit(parallelQueries)
+	for n, chunk := range chunks {
+		g.Go(func() error {
+			definitions[n] = readDefinitions(ctx, s.GraphQL, chunk)
+			return nil
+		})
+	}
+	_ = g.Wait() //nolint:errcheck // each import keeps its own error
+	for n, d := range slices.Concat(definitions...) {
+		i.add(s, level[n], d)
+	}
+}
+
+func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
+	if d.err != nil {
+		i.in.Degraded.NotRead(imp.String(), reason(d.err))
+		return
+	}
+	if d.path == "" {
+		return
+	}
+	if imp.workflow && d.commit == s.SHA && strings.EqualFold(imp.ref.Owner, s.Owner) && strings.EqualFold(imp.ref.Repo, s.Repo) {
+		return
+	}
+	address := url.URL{Scheme: "https", Host: s.Host, Path: path.Join("/", imp.ref.Owner, imp.ref.Repo, "blob", imp.ref.Ref, d.path)}
+	var err error
+	if imp.workflow {
+		err = i.addWorkflow(address.String(), imp, []byte(d.text))
+	} else {
+		err = i.addAction(address.String(), imp, []byte(d.text))
+	}
+	if err != nil {
+		i.in.Degraded.NotRead(imp.String(), err.Error())
+	}
+}
+
+func (i *importer) addWorkflow(file string, imp imported, data []byte) error {
+	w, err := model.Parse(file, data)
+	if err != nil {
+		return err
+	}
+	w.Chain = imp.chain
+	i.doc.Imports.Workflows = append(i.doc.Imports.Workflows, w)
+	i.workflow(w, imp)
+	return nil
+}
+
+func (i *importer) addAction(file string, imp imported, data []byte) error {
+	a, err := model.ParseAction(file, data)
+	if err != nil {
+		return err
+	}
+	a.Chain = imp.chain
+	i.doc.Imports.Actions = append(i.doc.Imports.Actions, a)
+	i.steps(a.Runs.Steps, imp)
+	return nil
+}
+
+func (i *importer) workflow(w *model.Workflow, from imported) {
+	for _, job := range w.Jobs {
+		if ref, ok := model.WorkflowReference(job.Uses, from.ref); ok && !ref.Own() {
+			i.follow(imported{ref: ref, workflow: true}, from)
+		}
+		i.steps(job.Steps, from)
+	}
+}
+
+func (i *importer) steps(steps []model.Step, from imported) {
+	for _, step := range steps {
+		if ref, ok := model.ActionReference(step.Uses, from.ref); ok {
+			i.follow(imported{ref: ref}, from)
+		}
+	}
+}
+
+func (i *importer) follow(imp, from imported) {
+	if i.seen[imp.ref.Key()] {
+		return
+	}
+	i.seen[imp.ref.Key()] = true
+	imp.chain = append(slices.Clone(from.chain), imp.ref.String())
+	if imp.ref.Own() {
+		i.own(imp)
+		return
+	}
+	if !from.ref.Own() {
+		i.nested++
+		if i.nested > maxNested {
+			return
+		}
+	}
+	i.next = append(i.next, imp)
+}
+
+func (i *importer) own(imp imported) {
+	for _, name := range model.ActionFiles {
+		file := path.Join(imp.ref.Path, name)
+		data, err := fs.ReadFile(i.in.Files, file)
+		if errors.Is(err, fs.ErrNotExist) {
+			if _, linkErr := fs.Lstat(i.in.Files, file); linkErr == nil {
+				i.in.Degraded.NotRead(imp.String(), file+" is a symbolic link to a file that isn't read")
+				return
+			}
+			continue
+		}
+		if err != nil {
+			i.in.Degraded.NotRead(imp.String(), reason(err))
+			return
+		}
+		if err := i.addAction(file, imp, data); err != nil {
+			i.doc.Invalid = append(i.doc.Invalid, err.Error())
+		}
+		return
+	}
+	i.in.Log.Debug().Msgf("github: %s isn't in the repository, so it isn't read", imp)
+}

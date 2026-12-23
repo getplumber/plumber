@@ -2,9 +2,11 @@ package github
 
 import (
 	"context"
+	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -45,9 +47,15 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	if in.Offline() {
-		in.Log.Info().Msgf("%s: offline, imported actions and reusable workflows aren't read", a.Name())
-	}
+	imports := newImporter(in, doc)
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{need.Imports.Name: imports.run}, reason)
 	doc.Environment = in.Environment
-	return analyzer.Evaluate(ctx, in, doc, controls)
+	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
+	chains := doc.Chains()
+	for i, f := range findings {
+		if chain, ok := chains[f.File]; ok {
+			findings[i].Message += " Imported through `" + strings.Join(chain, "` > `") + "`."
+		}
+	}
+	return findings, err
 }

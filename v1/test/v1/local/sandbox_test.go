@@ -41,6 +41,9 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 	if err := os.Mkdir(sb.work, 0o755); err != nil {
 		t.Fatal(err)
 	}
+	if tt.dir != "" {
+		copyInput(t, filepath.Join("testdata", "inputs", tt.dir), sb.work)
+	}
 	for _, in := range tt.inputs {
 		copyInput(t, filepath.Join("testdata", "inputs", in), filepath.Join(sb.work, in))
 	}

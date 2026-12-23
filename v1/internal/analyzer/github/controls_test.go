@@ -11,7 +11,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
@@ -40,7 +39,7 @@ func TestControls(t *testing.T) {
 		{
 			name:    "default",
 			section: configgithub.Default(),
-			want:    []string{"container.forbidden_tags: github.container.forbidden_tags, reads workflows"},
+			want:    []string{"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports"},
 		},
 		{name: "every control left out", section: &configgithub.Github{}},
 	}
@@ -52,11 +51,6 @@ func TestControls(t *testing.T) {
 			assert.Equal(t, tt.want, describe(got))
 		})
 	}
-}
-
-func TestWorkflows(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, check.Need{Name: "workflows", Paths: []string{"/.github/workflows/*"}, Offline: true}, need.Workflows)
 }
 
 func everyCheckOn() *configgithub.Github {

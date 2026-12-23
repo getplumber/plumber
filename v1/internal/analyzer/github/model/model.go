@@ -1,10 +1,7 @@
 package model
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
-	"io"
 
 	"gopkg.in/yaml.v3"
 
@@ -14,20 +11,21 @@ import (
 const WorkflowsDir = ".github/workflows"
 
 type Workflow struct {
-	Path     string            `json:"path"`
-	Jobs     []Job             `json:"jobs"`
-	Problems []yamldoc.Problem `json:"-"`
+	File
+
+	Jobs []Job `json:"jobs"`
 }
 
 type Job struct {
-	ID        string `json:"id"`
-	Line      int    `json:"line"`
-	Container *Image `json:"container,omitempty"`
-	Steps     []Step `json:"steps,omitempty"`
+	ID        string     `json:"id"`
+	Line      int        `json:"line"`
+	Uses      string     `json:"uses,omitempty"`
+	Container *Container `json:"container,omitempty"`
+	Steps     []Step     `json:"steps,omitempty"`
 }
 
-type Image struct {
-	Ref      string   `json:"ref"`
+type Container struct {
+	Image    string   `json:"image"`
 	Line     int      `json:"line"`
 	Resolved []string `json:"resolved,omitempty"`
 }
@@ -39,15 +37,13 @@ type Step struct {
 
 func Parse(path string, data []byte) (*Workflow, error) {
 	w := &Workflow{Path: path, Jobs: []Job{}}
-	var doc yaml.Node
-	err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc)
-	switch {
-	case errors.Is(err, io.EOF):
-		return w, nil
-	case err != nil:
-		return nil, fmt.Errorf("parse %s: %w", path, err)
+	root, err := decode(path, data)
+	if err != nil {
+		return nil, err
 	}
-	root := yamldoc.Resolve(doc.Content[0])
+	if root == nil {
+		return w, nil
+	}
 	if root.Kind != yaml.MappingNode {
 		w.problem(root, "a workflow is a mapping")
 		return w, nil
@@ -74,36 +70,16 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 	}
 	j.Container = w.container(yamldoc.Value(node, "container"))
 	if c := j.Container; c != nil {
-		c.Resolved = expandMatrixRef(c.Ref, matrixCombinations(yamldoc.Value(node, "strategy")))
+		c.Resolved = expandMatrixRef(c.Image, matrixCombinations(yamldoc.Value(node, "strategy")))
 	}
-	steps := yamldoc.Value(node, "steps")
-	if steps == nil {
-		return j
+	if uses := w.uses(node); uses != nil {
+		j.Uses = uses.Value
 	}
-	if steps.Kind != yaml.SequenceNode {
-		w.problem(steps, fmt.Sprintf("the steps of job %s are a sequence", j.ID))
-		return j
-	}
-	for _, s := range steps.Content {
-		s = yamldoc.Resolve(s)
-		if s.Kind != yaml.MappingNode {
-			w.problem(s, fmt.Sprintf("a step of job %s is a mapping", j.ID))
-			continue
-		}
-		step := Step{Line: s.Line}
-		if uses := yamldoc.Value(s, "uses"); uses != nil {
-			if uses.Kind == yaml.ScalarNode {
-				step.Uses, step.Line = uses.Value, uses.Line
-			} else {
-				w.problem(uses, "uses is a string")
-			}
-		}
-		j.Steps = append(j.Steps, step)
-	}
+	j.Steps = w.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
 	return j
 }
 
-func (w *Workflow) container(node *yaml.Node) *Image {
+func (w *Workflow) container(node *yaml.Node) *Container {
 	if node == nil {
 		return nil
 	}
@@ -117,9 +93,5 @@ func (w *Workflow) container(node *yaml.Node) *Image {
 		w.problem(node, "a container image is a string")
 		return nil
 	}
-	return &Image{Ref: node.Value, Line: node.Line}
-}
-
-func (w *Workflow) problem(node *yaml.Node, msg string) {
-	w.Problems = append(w.Problems, yamldoc.Problem{Line: node.Line, Message: msg})
+	return &Container{Image: node.Value, Line: node.Line}
 }

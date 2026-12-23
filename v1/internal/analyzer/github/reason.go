@@ -1,0 +1,37 @@
+package github
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+
+	ghapi "github.com/cli/go-gh/v2/pkg/api"
+)
+
+func reason(err error) string {
+	if e, ok := errors.AsType[*ghapi.HTTPError](err); ok {
+		switch {
+		case e.StatusCode == http.StatusTooManyRequests || e.Headers.Get("X-Ratelimit-Remaining") == "0" || e.Headers.Get("Retry-After") != "":
+			return "rate limit reached"
+		case e.StatusCode == http.StatusForbidden:
+			return "missing right"
+		}
+		return fmt.Sprintf("call failed (%d)", e.StatusCode)
+	}
+	if e, ok := errors.AsType[*ghapi.GraphQLError](err); ok && len(e.Errors) > 0 {
+		switch e.Errors[0].Type {
+		case "NOT_FOUND":
+			return "not found, or the token can't read it"
+		case "FORBIDDEN":
+			return "missing right"
+		case "RATE_LIMITED":
+			return "rate limit reached"
+		}
+		return e.Errors[0].Message
+	}
+	if e, ok := errors.AsType[*fs.PathError](err); ok {
+		return e.Err.Error()
+	}
+	return err.Error()
+}

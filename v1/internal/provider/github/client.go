@@ -38,6 +38,9 @@ type Client struct {
 type Session struct {
 	REST    *ghapi.RESTClient
 	GraphQL *ghapi.GraphQLClient
+	Host    string
+	Owner   string
+	Repo    string
 	SHA     string
 	token   string
 }
@@ -52,7 +55,7 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, opts := &Session{token: tok}, c.options(tok)
+	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, token: tok}, c.options(tok)
 	if s.REST, err = ghapi.NewRESTClient(opts); err != nil {
 		return nil, err
 	}

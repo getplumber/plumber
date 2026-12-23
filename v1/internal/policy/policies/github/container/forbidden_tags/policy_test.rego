@@ -97,3 +97,8 @@ test_finding_fields if {
 		"message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
 	}}
 }
+
+test_action_message if {
+	found := policy.deny with input as {"config": pinned, "images": [object.union(node("22"), {"job": ""})]}
+	{f.message | some f in found} == {"The action uses image `node:22` without a digest."}
+}

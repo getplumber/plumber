@@ -4,16 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
-
-func isWorkflowFile(name string) bool {
-	ext := path.Ext(name)
-	return ext == ".yml" || ext == ".yaml"
-}
 
 func Load(fsys fs.FS) (*document.Document, error) {
 	d := &document.Document{Workflows: []*model.Workflow{}}
@@ -25,7 +19,7 @@ func Load(fsys fs.FS) (*document.Document, error) {
 		return nil, fmt.Errorf("read %s: %w", model.WorkflowsDir, err)
 	}
 	for _, e := range entries {
-		if !e.Type().IsRegular() || !isWorkflowFile(e.Name()) {
+		if !e.Type().IsRegular() || !model.IsWorkflowFile(e.Name()) {
 			continue
 		}
 		p := model.WorkflowsDir + "/" + e.Name()

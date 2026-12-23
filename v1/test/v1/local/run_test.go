@@ -13,6 +13,7 @@ type cliCase struct {
 	name        string
 	args        []string
 	inputs      []string
+	dir         string
 	clone       string
 	setup       [][]string
 	outputFiles []string
