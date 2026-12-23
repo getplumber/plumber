@@ -11,7 +11,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -84,9 +83,7 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 		return nil, nil, err
 	}
 	var f fetched
-	controls = need.Fetch(ctx, in.Log, controls, r.needs(&f, a.settings), func(check string, err error) {
-		in.Degraded.NotRun(a.Name()+"."+check, reason(err))
-	})
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, r.needs(&f, a.settings), reason)
 	if len(controls) == 0 {
 		return nil, nil, nil
 	}

@@ -1,4 +1,4 @@
-package need
+package analyzer
 
 import (
 	"bytes"
@@ -11,13 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
-
-func ctl(name string, needs ...check.Need) check.Control {
-	on := control.Toggle{Enabled: true}
-	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
-}
 
 func checksOf(controls []check.Control) []string {
 	var out []string
@@ -43,7 +38,7 @@ func TestFetch(t *testing.T) {
 		controls []string
 		reads    []string
 		logs     string
-		notRun   []string
+		notRun   []report.Degradation
 	}
 	tests := []struct {
 		name     string
@@ -68,8 +63,8 @@ func TestFetch(t *testing.T) {
 			want: want{
 				controls: checksOf([]check.Control{container, functions}),
 				reads:    []string{"pipeline", "protections", "variables"},
-				logs:     `{"level":"warn","message":"gitlab: protections isn't read (403 Forbidden), so these checks don't run: protection.check, approvals.check"}` + "\n",
-				notRun:   []string{"protection.check: 403 Forbidden", "approvals.check: 403 Forbidden"},
+				logs:     `{"level":"warn","message":"forge: protections isn't read (403 Forbidden), so these checks don't run: protection.check, approvals.check"}` + "\n",
+				notRun:   []report.Degradation{{Subject: "forge.approvals.check", Reason: "why: 403 Forbidden", NotRun: true}, {Subject: "forge.protection.check", Reason: "why: 403 Forbidden", NotRun: true}},
 			},
 		},
 		{
@@ -79,15 +74,15 @@ func TestFetch(t *testing.T) {
 			want: want{
 				controls: checksOf(all),
 				reads:    []string{"pipeline", "protections", "variables"},
-				logs:     `{"level":"warn","message":"gitlab: variables isn't read: timeout"}` + "\n",
+				logs:     `{"level":"warn","message":"forge: variables isn't read: timeout"}` + "\n",
 			},
 		},
 		{
 			name:     "a need with no read and no path fails",
 			controls: []check.Control{ctl("audit", check.Need{Name: "audit"})},
 			want: want{
-				logs:   `{"level":"warn","message":"gitlab: audit isn't read (gitlab has no read for it), so these checks don't run: audit.check"}` + "\n",
-				notRun: []string{"audit.check: gitlab has no read for it"},
+				logs:   `{"level":"warn","message":"forge: audit isn't read (forge has no read for it), so these checks don't run: audit.check"}` + "\n",
+				notRun: []report.Degradation{{Subject: "forge.audit.check", Reason: "why: forge has no read for it", NotRun: true}},
 			},
 		},
 		{
@@ -101,8 +96,8 @@ func TestFetch(t *testing.T) {
 			failed:   map[string]error{"pipeline": errors.New("boom")},
 			want: want{
 				reads:  []string{"pipeline"},
-				logs:   `{"level":"warn","message":"gitlab: pipeline isn't read (boom), so these checks don't run: functions.check"}` + "\n",
-				notRun: []string{"functions.check: boom"},
+				logs:   `{"level":"warn","message":"forge: pipeline isn't read (boom), so these checks don't run: functions.check"}` + "\n",
+				notRun: []report.Degradation{{Subject: "forge.functions.check", Reason: "why: boom", NotRun: true}},
 			},
 		},
 	}
@@ -120,14 +115,15 @@ func TestFetch(t *testing.T) {
 				}
 			}
 			var logs bytes.Buffer
-			var notRun []string
-			got := Fetch(t.Context(), zerolog.New(&logs), tt.controls, map[string]Read{
+			degraded := &Degraded{}
+			in := Input{Log: zerolog.New(&logs), Degraded: degraded}
+			got := Fetch(t.Context(), in, "forge", tt.controls, map[string]Read{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
-			}, func(check string, err error) { notRun = append(notRun, check+": "+err.Error()) })
+			}, func(err error) string { return "why: " + err.Error() })
 			assert.Equal(t, tt.want.controls, checksOf(got))
 			assert.ElementsMatch(t, tt.want.reads, reads)
 			assert.Equal(t, tt.want.logs, logs.String())
-			assert.ElementsMatch(t, tt.want.notRun, notRun)
+			assert.Equal(t, tt.want.notRun, degraded.List())
 		})
 	}
 }

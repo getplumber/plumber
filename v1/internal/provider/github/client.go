@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
@@ -28,6 +29,41 @@ type Client struct {
 	Token     string
 	Transport http.RoundTripper
 	CloneURL  string
+
+	requests provider.Requests
+	mu       sync.Mutex
+	sess     *Session
+}
+
+type Session struct {
+	REST    *ghapi.RESTClient
+	GraphQL *ghapi.GraphQLClient
+	SHA     string
+	token   string
+}
+
+func (c *Client) Session(ctx context.Context) (*Session, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.sess != nil {
+		return c.sess, nil
+	}
+	tok, err := c.readToken()
+	if err != nil {
+		return nil, err
+	}
+	s, opts := &Session{token: tok}, c.options(tok)
+	if s.REST, err = ghapi.NewRESTClient(opts); err != nil {
+		return nil, err
+	}
+	if s.GraphQL, err = ghapi.NewGraphQLClient(opts); err != nil {
+		return nil, err
+	}
+	if s.SHA, err = c.resolve(ctx, s.REST); err != nil {
+		return nil, err
+	}
+	c.sess = s
+	return s, nil
 }
 
 func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
@@ -47,39 +83,45 @@ func (c *Client) repoPath() string {
 	return fmt.Sprintf("repos/%s/%s", url.PathEscape(c.owner), url.PathEscape(c.repo))
 }
 
-func (c *Client) noDefaultCommit() error {
-	return fmt.Errorf("%s/%s has no commit on its default branch", c.owner, c.repo)
+func (c *Client) noCommit() error {
+	if c.ref == "" {
+		return fmt.Errorf("%s/%s has no commit on its default branch", c.owner, c.repo)
+	}
+	return fmt.Errorf("%s/%s has no ref %s: check that it's pushed", c.owner, c.repo, c.ref)
 }
 
 func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, error) {
-	var repo struct {
-		DefaultBranch string `json:"default_branch"`
-	}
-	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath(), nil, &repo)
-	switch {
-	case status(err) == http.StatusNotFound:
-		return "", fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
-	case err != nil:
-		return "", fmt.Errorf("read %s/%s: %w", c.owner, c.repo, err)
-	case c.ref == "" && repo.DefaultBranch == "":
-		return "", c.noDefaultCommit()
-	}
 	var commit struct {
 		SHA string `json:"sha"`
 	}
-	ref := (&url.URL{Path: cmp.Or(c.ref, repo.DefaultBranch)}).EscapedPath()
-	err = rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+ref, nil, &commit)
+	ref := (&url.URL{Path: cmp.Or(c.ref, "HEAD")}).EscapedPath()
+	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+ref, nil, &commit)
 	if err == nil {
 		return commit.SHA, nil
 	}
 	switch status(err) {
-	case http.StatusNotFound, http.StatusConflict, http.StatusUnprocessableEntity:
-		if c.ref == "" {
-			return "", c.noDefaultCommit()
-		}
-		return "", fmt.Errorf("%s/%s has no ref %s: check that it's pushed", c.owner, c.repo, c.ref)
+	case http.StatusConflict, http.StatusUnprocessableEntity:
+		return "", c.noCommit()
+	case http.StatusNotFound:
+		return "", c.notFound(ctx, rest)
 	}
-	return "", fmt.Errorf("read %s/%s: %w", c.owner, c.repo, err)
+	return "", c.readError(err)
+}
+
+func (c *Client) notFound(ctx context.Context, rest *ghapi.RESTClient) error {
+	var repo struct{}
+	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath(), nil, &repo)
+	switch {
+	case err == nil:
+		return c.noCommit()
+	case status(err) == http.StatusNotFound:
+		return fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
+	}
+	return c.readError(err)
+}
+
+func (c *Client) readError(err error) error {
+	return fmt.Errorf("read %s/%s: %w", c.owner, c.repo, err)
 }
 
 func status(err error) int {
@@ -97,7 +139,7 @@ func (c *Client) options(tok string) ghapi.ClientOptions {
 	return ghapi.ClientOptions{
 		Host:         c.host,
 		AuthToken:    tok,
-		Transport:    authTransport{host: c.host, token: tok, rt: cmp.Or(c.Transport, http.DefaultTransport)},
+		Transport:    authTransport{host: c.host, token: tok, rt: c.requests.Transport(cmp.Or(c.Transport, http.DefaultTransport))},
 		Timeout:      timeout,
 		LogIgnoreEnv: true,
 	}
@@ -116,7 +158,7 @@ func (a authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return a.rt.RoundTrip(req)
 }
 
-func (c *Client) token() (string, error) {
+func (c *Client) readToken() (string, error) {
 	if tok := cmp.Or(c.Token, os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")); tok != "" {
 		return tok, nil
 	}

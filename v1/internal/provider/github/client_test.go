@@ -74,12 +74,12 @@ func (r redirect) RoundTrip(req *http.Request) (*http.Response, error) {
 	return r.rt.RoundTrip(req)
 }
 
-func testClient(srv *httptest.Server, got *requests, host, owner, repo, ref string) *Client {
+func testClient(srv *httptest.Server, got *requests, host, ref string) *Client {
 	return &Client{
 		Token:     "t",
 		Transport: redirect{addr: srv.Listener.Addr().String(), rt: srv.Client().Transport, got: got},
 		host:      cmp.Or(host, "github.com"),
-		owner:     owner, repo: repo, ref: ref,
+		owner:     "o", repo: "r", ref: ref,
 	}
 }
 
@@ -112,8 +112,8 @@ const (
 
 func resolveRoutes(ref, sha string) map[string]route {
 	return map[string]route{
-		repoPath:                          {body: `{"default_branch": "main"}`},
-		commitsPath + cmp.Or(ref, "main"): {body: `{"sha": "` + sha + `"}`},
+		repoPath:                          {body: `{}`},
+		commitsPath + cmp.Or(ref, "HEAD"): {body: `{"sha": "` + sha + `"}`},
 	}
 }
 
@@ -176,18 +176,18 @@ func TestClientResolve(t *testing.T) {
 			name:   "annotated tag, peeled to its commit",
 			ref:    "v1.0",
 			routes: resolveRoutes("v1.0", "abc"),
-			want:   want{sha: "abc", urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: assert.NoError},
+			want:   want{sha: "abc", urls: []string{api + commitsPath + "v1.0"}, error: assert.NoError},
 		},
 		{
 			name:   "empty ref is the default branch",
 			routes: resolveRoutes("", "def"),
-			want:   want{sha: "def", urls: []string{api + repoPath, api + commitsPath + "main"}, error: assert.NoError},
+			want:   want{sha: "def", urls: []string{api + commitsPath + "HEAD"}, error: assert.NoError},
 		},
 		{
 			name:   "branch with a slash",
 			ref:    "feature/x y",
 			routes: resolveRoutes("feature/x%20y", "abc"),
-			want:   want{sha: "abc", urls: []string{api + repoPath, api + commitsPath + "feature/x%20y"}, error: assert.NoError},
+			want:   want{sha: "abc", urls: []string{api + commitsPath + "feature/x%20y"}, error: assert.NoError},
 		},
 		{
 			name:   "GHES host",
@@ -195,7 +195,7 @@ func TestClientResolve(t *testing.T) {
 			routes: resolveRoutes("", "abc"),
 			want: want{
 				sha:   "abc",
-				urls:  []string{"https://ghes.corp.io/api/v3" + repoPath, "https://ghes.corp.io/api/v3" + commitsPath + "main"},
+				urls:  []string{"https://ghes.corp.io/api/v3" + commitsPath + "HEAD"},
 				error: assert.NoError,
 			},
 		},
@@ -205,7 +205,7 @@ func TestClientResolve(t *testing.T) {
 			routes: resolveRoutes("", "abc"),
 			want: want{
 				sha:   "abc",
-				urls:  []string{"https://ghes.corp.io:8443/api/v3" + repoPath, "https://ghes.corp.io:8443/api/v3" + commitsPath + "main"},
+				urls:  []string{"https://ghes.corp.io:8443/api/v3" + commitsPath + "HEAD"},
 				error: assert.NoError,
 			},
 		},
@@ -215,59 +215,126 @@ func TestClientResolve(t *testing.T) {
 			routes: resolveRoutes("", "abc"),
 			want: want{
 				sha:   "abc",
-				urls:  []string{"https://api.octocorp.ghe.com" + repoPath, "https://api.octocorp.ghe.com" + commitsPath + "main"},
+				urls:  []string{"https://api.octocorp.ghe.com" + commitsPath + "HEAD"},
 				error: assert.NoError,
 			},
 		},
 		{
 			name: "no repository",
 			ref:  "v1.0",
-			want: want{urls: []string{api + repoPath}, error: errorContains("repository o/r not found, or the token can't read it")},
+			want: want{urls: []string{api + commitsPath + "v1.0", api + repoPath}, error: errorContains("repository o/r not found, or the token can't read it")},
 		},
 		{
 			name:   "no ref",
 			ref:    "v1.0",
-			routes: map[string]route{repoPath: {body: `{"default_branch": "main"}`}},
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
+			routes: map[string]route{repoPath: {body: `{}`}},
+			want:   want{urls: []string{api + commitsPath + "v1.0", api + repoPath}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
 		},
 		{
 			name:   "invalid ref",
 			ref:    "v1.0",
 			routes: with(resolveRoutes("", "abc"), commitsPath+"v1.0", route{status: http.StatusUnprocessableEntity, body: `{"message": "No commit found for SHA: v1.0"}`}),
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
+			want:   want{urls: []string{api + commitsPath + "v1.0"}, error: errorContains("o/r has no ref v1.0: check that it's pushed")},
 		},
 		{
 			name:   "empty repository",
-			routes: with(resolveRoutes("", "abc"), commitsPath+"main", route{status: http.StatusConflict, body: `{"message": "Git Repository is empty."}`}),
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "main"}, error: errorContains("o/r has no commit on its default branch")},
+			routes: with(resolveRoutes("", "abc"), commitsPath+"HEAD", route{status: http.StatusConflict, body: `{"message": "Git Repository is empty."}`}),
+			want:   want{urls: []string{api + commitsPath + "HEAD"}, error: errorContains("o/r has no commit on its default branch")},
 		},
 		{
 			name:   "no default branch",
-			routes: map[string]route{repoPath: {body: `{"default_branch": ""}`}},
-			want:   want{urls: []string{api + repoPath}, error: errorContains("o/r has no commit on its default branch")},
+			routes: map[string]route{repoPath: {body: `{}`}},
+			want:   want{urls: []string{api + commitsPath + "HEAD", api + repoPath}, error: errorContains("o/r has no commit on its default branch")},
 		},
 		{
 			name:   "repository refused",
 			routes: map[string]route{repoPath: {status: http.StatusUnauthorized, body: `{"message": "Bad credentials"}`}},
-			want:   want{urls: []string{api + repoPath}, error: errorContains("read o/r: HTTP 401: Bad credentials")},
+			want:   want{urls: []string{api + commitsPath + "HEAD", api + repoPath}, error: errorContains("read o/r: HTTP 401: Bad credentials")},
 		},
 		{
 			name:   "commit refused",
-			routes: with(resolveRoutes("", "abc"), commitsPath+"main", route{status: http.StatusForbidden, body: `{"message": "Forbidden"}`}),
-			want:   want{urls: []string{api + repoPath, api + commitsPath + "main"}, error: errorContains("read o/r: HTTP 403: Forbidden")},
+			routes: with(resolveRoutes("", "abc"), commitsPath+"HEAD", route{status: http.StatusForbidden, body: `{"message": "Forbidden"}`}),
+			want:   want{urls: []string{api + commitsPath + "HEAD"}, error: errorContains("read o/r: HTTP 403: Forbidden")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			srv, got := server(t, tt.routes)
-			client := testClient(srv, got, tt.host, "o", "r", tt.ref)
+			client := testClient(srv, got, tt.host, tt.ref)
 			rest, err := ghapi.NewRESTClient(client.options("t"))
 			require.NoError(t, err)
 			sha, err := client.resolve(t.Context(), rest)
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.sha, sha)
 			assert.Equal(t, tt.want.urls, got.get(), "requests")
+			assert.Equal(t, int64(len(tt.want.urls)), client.requests.Sent(), "counted requests")
+			for _, a := range got.auths() {
+				assert.Equal(t, "token t", a)
+			}
+		})
+	}
+}
+
+func TestClientSession(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		sha     string
+		graphql string
+		error   assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name   string
+		host   string
+		routes map[string]route
+		want   want
+	}{
+		{
+			name:   "github.com",
+			routes: with(resolveRoutes("", "abc"), "/graphql", route{body: `{"data": {"viewer": {"login": "me"}}}`}),
+			want:   want{sha: "abc", graphql: api + "/graphql", error: assert.NoError},
+		},
+		{
+			name:   "GHES host with a port",
+			host:   "ghes.corp.io:8443",
+			routes: with(resolveRoutes("", "abc"), "/api/graphql", route{body: `{"data": {"viewer": {"login": "me"}}}`}),
+			want:   want{sha: "abc", graphql: "https://ghes.corp.io:8443/api/graphql", error: assert.NoError},
+		},
+		{
+			name:   "GHE.com host",
+			host:   "octocorp.ghe.com",
+			routes: with(resolveRoutes("", "abc"), "/graphql", route{body: `{"data": {"viewer": {"login": "me"}}}`}),
+			want:   want{sha: "abc", graphql: "https://api.octocorp.ghe.com/graphql", error: assert.NoError},
+		},
+		{name: "ref not resolved", want: want{error: errorContains("repository o/r not found, or the token can't read it")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, got := server(t, tt.routes)
+			c := testClient(srv, got, tt.host, "")
+			s, err := c.Session(t.Context())
+			tt.want.error(t, err)
+			if err != nil {
+				assert.Nil(t, s)
+				return
+			}
+			assert.Equal(t, tt.want.sha, s.SHA)
+			again, err := c.Session(t.Context())
+			require.NoError(t, err)
+			assert.Same(t, s, again)
+
+			var data struct {
+				Viewer struct {
+					Login string `json:"login"`
+				} `json:"viewer"`
+			}
+			require.NoError(t, s.GraphQL.DoWithContext(t.Context(), "{ viewer { login } }", nil, &data))
+			assert.Equal(t, "me", data.Viewer.Login)
+			urls := got.get()
+			assert.Len(t, urls, 2, "one request for the session, sent once, and the query")
+			assert.Equal(t, tt.want.graphql, urls[len(urls)-1])
+			assert.Equal(t, int64(2), c.requests.Sent(), "counted requests")
 			for _, a := range got.auths() {
 				assert.Equal(t, "token t", a)
 			}
@@ -341,7 +408,7 @@ func setToken(t *testing.T, env map[string]string) {
 }
 
 //nolint:paralleltest // it sets the token variables, which the whole package shares
-func TestClientToken(t *testing.T) {
+func TestClientReadToken(t *testing.T) {
 	type want struct {
 		error assert.ErrorAssertionFunc
 		token string
@@ -369,7 +436,7 @@ func TestClientToken(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setToken(t, tt.env)
-			got, err := (&Client{Token: tt.own}).token()
+			got, err := (&Client{Token: tt.own}).readToken()
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.token, got)
 		})

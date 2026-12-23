@@ -4,28 +4,19 @@ import (
 	"cmp"
 	"context"
 
-	ghapi "github.com/cli/go-gh/v2/pkg/api"
-
 	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 func (c *Client) Remote(ctx context.Context) (git.Remote, error) {
-	tok, err := c.token()
+	s, err := c.Session(ctx)
 	if err != nil {
 		return git.Remote{}, err
 	}
-	rest, err := ghapi.NewRESTClient(c.options(tok))
-	if err != nil {
-		return git.Remote{}, err
-	}
-	sha, err := c.resolve(ctx, rest)
-	if err != nil {
-		return git.Remote{}, err
-	}
-	return git.Remote{URL: c.cloneURL(), Commit: sha, Auth: git.Auth{User: "x-access-token", Token: tok}}, nil
+	return git.Remote{URL: c.cloneURL(), Commit: s.SHA, Auth: git.Auth{User: "x-access-token", Token: s.token}}, nil
 }
 
-func (*Client) Close() error {
+func (c *Client) Close() error {
+	c.requests.Log(c.log, c.String())
 	return nil
 }
 

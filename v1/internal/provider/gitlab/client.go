@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -33,7 +32,7 @@ type Client struct {
 	HTTP     *http.Client
 	CloneURL string
 
-	requests atomic.Int64
+	requests provider.Requests
 	mu       sync.Mutex
 	sess     *Session
 }
@@ -127,6 +126,6 @@ func (c *Client) readToken() (string, error) {
 
 func (c *Client) httpClient() *http.Client {
 	hc := *cmp.Or(c.HTTP, &http.Client{Timeout: timeout})
-	hc.Transport = counter{rt: cmp.Or(hc.Transport, http.DefaultTransport), n: &c.requests}
+	hc.Transport = c.requests.Transport(cmp.Or(hc.Transport, http.DefaultTransport))
 	return &hc
 }
