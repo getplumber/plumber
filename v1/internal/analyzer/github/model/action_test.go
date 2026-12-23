@@ -23,7 +23,7 @@ func TestParseAction(t *testing.T) {
 		{
 			name: "composite",
 			yaml: "runs:\n  using: composite\n  steps:\n    - run: echo\n    - uses: acme/setup@v1\n",
-			want: want{runs: Runs{Using: "composite", Steps: []Step{{Line: 4, Run: "echo"}, {Uses: "acme/setup@v1", Line: 5}}}, error: assert.NoError},
+			want: want{runs: Runs{Using: "composite", Steps: []Step{{Line: 4, Run: "echo", RunLine: 4}, {Uses: "acme/setup@v1", Line: 5}}}, error: assert.NoError},
 		},
 		{
 			name: "docker image",

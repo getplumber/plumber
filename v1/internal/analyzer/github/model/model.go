@@ -50,6 +50,16 @@ type Step struct {
 	With map[string]string `json:"with,omitempty"`
 	Run  string            `json:"run,omitempty"`
 	Env  map[string]string `json:"env,omitempty"`
+
+	RunLine    int  `json:"run_line,omitempty"`
+	RunLiteral bool `json:"run_literal,omitempty"`
+}
+
+func (s Step) ScriptLine(n int) int {
+	if s.RunLiteral {
+		return s.RunLine + n - 1
+	}
+	return s.RunLine
 }
 
 func Conditions(ifs ...string) []string {

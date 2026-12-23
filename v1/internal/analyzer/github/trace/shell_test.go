@@ -63,7 +63,14 @@ func TestParseScript(t *testing.T) {
 			if tt.want.assignments == nil {
 				tt.want.assignments = map[string][]assignment{}
 			}
-			assert.Equal(t, script{outputs: tt.want.outputs, assignments: tt.want.assignments, limit: tt.want.limit}, parseScript(tt.run))
+			got := parseScript(tt.run)
+			assignments := map[string][]assignment{}
+			for name, list := range got.assignments {
+				for _, a := range list {
+					assignments[name] = append(assignments[name], assignment{value: a.value, conditional: a.conditional})
+				}
+			}
+			assert.Equal(t, tt.want, want{outputs: got.outputs, assignments: assignments, limit: got.limit})
 		})
 	}
 }

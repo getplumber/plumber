@@ -12,6 +12,8 @@ func controls(s *configgithub.Github) []check.Control {
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags)),
 		check.NewControl("workflow", w,
+			workflow.ScriptInjection(w.ScriptInjection),
+			workflow.EnvInjection(w.EnvInjection),
 			workflow.DangerousTriggers(w.DangerousTriggers),
 			workflow.UntrustedCheckout(w.UntrustedCheckout),
 			workflow.UntrustedCacheWrites(w.UntrustedCacheWrites),
