@@ -1280,11 +1280,26 @@ func extractGitLabScripts(v any) []string {
 	return nil
 }
 
+// splitServiceRef parses a service reference "[registry/]name[:tag][@digest]".
+// The digest is taken off first and kept as Digest; the tag colon is the
+// last one after the last `/`, so a registry port (`host:5000/docker:dind`)
+// is not read as a tag. The tag stays when a digest is present: the
+// Docker-in-Docker rule decides on it, and `docker:27-dind@sha256:<hex>`
+// runs the same dind daemon as `docker:27-dind` (#662). Before, the
+// reference was cut at its last colon, which with a digest is the one in
+// `sha256:<hex>`, so the service was named `docker:27-dind@sha256`.
 func splitServiceRef(ref string) ir.Image {
-	if idx := strings.LastIndex(ref, ":"); idx > 0 {
-		return ir.Image{Name: ref[:idx], Tag: ref[idx+1:]}
+	var img ir.Image
+	if at := strings.Index(ref, "@"); at >= 0 {
+		img.Digest = ref[at+1:]
+		ref = ref[:at]
 	}
-	return ir.Image{Name: ref}
+	if idx := strings.LastIndex(ref, ":"); idx > 0 && idx > strings.LastIndex(ref, "/") {
+		img.Name, img.Tag = ref[:idx], ref[idx+1:]
+	} else {
+		img.Name = ref
+	}
+	return img
 }
 
 // yamlMap converts a map decoded by yaml.v2 (map[any]any) or already in
