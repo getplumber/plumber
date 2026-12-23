@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"slices"
-	"strings"
 
 	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
@@ -57,11 +56,8 @@ func dockerInDockerOf(doc *document.Document, cfg configgitlab.DockerInDocker) d
 			DockerHost: lookup(doc.CI, job, "DOCKER_HOST"),
 		}
 		for _, s := range job.Services {
-			ref := shared.ParseReference(strings.ToLower(s.Ref))
-			if ref.Digest != "" {
-				ref = shared.ParseReference(ref.Name)
-			}
-			sj.Services = append(sj.Services, service{Image: s, Name: ref.Name, Tag: ref.Tag})
+			name, tag := shared.NameAndTag(s.Ref)
+			sj.Services = append(sj.Services, service{Image: s, Name: name, Tag: tag})
 		}
 		in.Jobs = append(in.Jobs, sj)
 	}

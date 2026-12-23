@@ -1,6 +1,8 @@
 differences:
-  - key: 'ISSUE-411 "build-wasm" .github/workflows/build_and_deploy.yml:530'
-    reason: 'v1 has no ISSUE-411 check yet.'
+  - key: 'ISSUE-411 https://github.com/actions-rust-lang/setup-rust-toolchain/blob/2b1f5e9b395427c92ee4e3331786ca3c37afe2d7/action.yml:155'
+    reason: 'The action pinned by SHA pipes the rustup installer to a shell. The old CLI doesn''t read it.'
+  - key: 'ISSUE-411 https://github.com/dtolnay/rust-toolchain/blob/29eef336d9b2848a0b548edc03f92a220660cdb8/action.yml:77'
+    reason: 'The action pinned by SHA pipes the rustup installer to a shell. The old CLI doesn''t read it.'
   - key: 'ISSUE-510'
     reason: 'v1 has no ISSUE-510 check yet.'
   - key: 'ISSUE-713 "action" .github/workflows/issue_lock.yml:21'

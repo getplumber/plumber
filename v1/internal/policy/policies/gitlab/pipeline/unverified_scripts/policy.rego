@@ -8,6 +8,8 @@
 #   trusted_urls is left out.
 package gitlab.pipeline.unverified_scripts
 
+import data.lib.scripts
+
 # METADATA
 # title: Unverified script
 # entrypoint: true
@@ -15,10 +17,10 @@ package gitlab.pipeline.unverified_scripts
 deny contains {
 	"code": "ISSUE-411",
 	"file": script.file,
-	"line": script.line + _fetch_offset(script.text),
+	"line": script.line + scripts.fetch_offset(script.text),
 	"job": script.job,
-	"message": sprintf("Job `%s` runs a script fetched from the network: `%s`.", [script.job, _quoted(script.text)]),
+	"message": $"Job `{script.job}` runs a script fetched from the network: `{scripts.quoted(script.text)}`.",
 } if {
 	some script in input.scripts
-	_unverified(script.text, input.config.trusted_urls)
+	scripts.unverified(script.text, input.config.trusted_urls)
 }

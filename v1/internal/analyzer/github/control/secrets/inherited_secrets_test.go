@@ -48,7 +48,7 @@ func TestWorkflowCalls(t *testing.T) {
 		{name: "no secret", doc: doc(model.Job{Uses: uses}), want: want{calls: []workflowCall{}}},
 		{name: "not a call", doc: doc(model.Job{Secrets: inherit}), want: want{calls: []workflowCall{}}},
 		{
-			name: "too many", doc: doc(model.Job{Uses: strings.Repeat("a", maxFileText+1), Secrets: inherit}),
+			name: "too many", doc: doc(model.Job{Uses: strings.Repeat("a", document.MaxFileText+1), Secrets: inherit}),
 			want: want{calls: []workflowCall{}, degraded: []report.Degradation{{Subject: "the calls of ci.yml", Reason: "the file has too many of them"}}},
 		},
 	}

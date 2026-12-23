@@ -21,6 +21,14 @@ func ParseReference(ref string) Reference {
 	return Reference{Name: ref}
 }
 
+func NameAndTag(ref string) (name, tag string) {
+	parsed := ParseReference(strings.ToLower(ref))
+	if parsed.Digest != "" {
+		parsed = ParseReference(parsed.Name)
+	}
+	return parsed.Name, parsed.Tag
+}
+
 const dockerHub = "docker.io"
 
 var hubAliases = []string{"index.docker.io", "registry-1.docker.io", "registry.hub.docker.com"}

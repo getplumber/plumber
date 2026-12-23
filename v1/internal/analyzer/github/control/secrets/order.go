@@ -39,7 +39,7 @@ type order struct {
 	later       []map[int]bool
 	directories map[string]bool
 	patterns    int
-	text        budget
+	text        document.Budget
 	work        int
 }
 
@@ -51,7 +51,7 @@ func newOrder(doc *document.Document) *order {
 }
 
 func (o *order) workflow(w *model.Workflow) {
-	o.work, o.text = 0, budget{}
+	o.work, o.text = 0, document.Budget{}
 	for _, job := range w.Jobs {
 		o.steps(place{file: &w.File, job: job.ID}, slices.All(job.Steps))
 	}
@@ -61,7 +61,7 @@ func (o *order) workflow(w *model.Workflow) {
 }
 
 func (o *order) within(texts ...string) bool {
-	if !o.text.spend("", texts...) || len(o.directories)*o.patterns > maxMatches {
+	if !o.text.Spend("", texts...) || len(o.directories)*o.patterns > maxMatches {
 		o.work = maxFileWork + 1
 	}
 	return o.work <= maxFileWork
