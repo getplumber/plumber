@@ -41,8 +41,9 @@ v1/
     analyzer/                the analyzers' contract, the plan that picks them, runs them and merges their findings, and
                              the reads that fill the needs of their checks
       github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,
-                             document/ what a check reads, need/ the needs its checks read, and control/<control>/ one
-                             file per check with its Go
+                             document/ what a check reads, need/ the needs its checks read, expression/ the values a
+                             `${{ }}` can give, trace/ where a value comes from through step outputs, job outputs and
+                             env, and control/<control>/ one file per check with its Go
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/, need/ and control/<control>/ as for github
       mise/                  the mise analyzer

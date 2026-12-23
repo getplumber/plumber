@@ -2,6 +2,7 @@ package document
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -134,7 +135,7 @@ func TestDocumentAllWorkflows(t *testing.T) {
 func TestDocumentAllSteps(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		steps []Step
+		steps []string
 	}
 	one := func(line int) []model.Step { return []model.Step{{Line: line}} }
 	tests := []struct {
@@ -151,19 +152,18 @@ func TestDocumentAllSteps(t *testing.T) {
 					Actions:   []*model.Action{{Path: "action.yml", Runs: model.Runs{Steps: one(4)}}},
 				},
 			},
-			want: want{steps: []Step{
-				{File: "ci.yml", Job: "a", Line: 1},
-				{File: "ci.yml", Job: "b", Line: 2},
-				{File: "w", Job: "c", Line: 3},
-				{File: "action.yml", Line: 4},
-			}},
+			want: want{steps: []string{"ci.yml a 1", "ci.yml b 2", "w c 3", "action.yml  4"}},
 		},
 		{name: "none", doc: &Document{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.steps, tt.doc.AllSteps())
+			var got []string
+			for _, s := range tt.doc.AllSteps() {
+				got = append(got, fmt.Sprintf("%s %s %d", s.Workflow.Path, s.Job.ID, s.Line))
+			}
+			assert.Equal(t, tt.want.steps, got)
 		})
 	}
 }

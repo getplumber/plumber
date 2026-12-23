@@ -334,13 +334,13 @@ Detects pull_request_target workflows that explicitly check out the pull request
 
 #### `github.workflow.untrusted_cache_writes`
 
-Flags jobs granted cache write (cache-mode: write or write-only) on an event GitHub restricts to read-only cache access, such as pull_request_target, issue_comment or workflow_run: code in such a run can poison the caches default-branch runs restore. Exempted workflows and jobs are listed as accepted risk.
+Flags jobs granted cache write (cache-mode: write or write-only) on an event GitHub restricts to read-only cache access, such as pull_request_target, issue_comment or workflow_run: code in such a run can poison the caches default-branch runs restore.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
-| `exempt_workflows` | list of strings | List of glob patterns matched against the workflow file name, such as triage.yml; every job of a matching workflow is accepted risk: skipped by the check and listed in the output. |
-| `exempt_jobs` | list of strings | List of glob patterns matched against the namespaced job name (<workflow>/<job>), such as triage/label; a matching job is accepted risk: skipped by the check and listed in the output. |
+| `exempt_workflows` | list of strings | List of glob patterns matched against the workflow file name, such as triage.yml; the check skips every job of a matching workflow. A workflow imported from another repository is named with its ref, such as build.yml@v1. |
+| `exempt_jobs` | list of strings | List of glob patterns matched against the namespaced job name (<workflow>/<job>), such as triage/label; the check skips a matching job. A job of an imported workflow is named with the ref, such as build.yml@v1/label. |
 
 #### `github.workflow.missing_permissions`
 

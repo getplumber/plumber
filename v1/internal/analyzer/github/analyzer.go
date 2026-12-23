@@ -49,7 +49,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	}
 	imports := newImporter(in, doc)
 	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{need.Imports.Name: imports.run}, reason)
-	doc.Environment = in.Environment
+	doc.Environment, doc.Degraded = in.Environment, in.Degraded
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
 	chains := doc.Chains()
 	for i, f := range findings {
