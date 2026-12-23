@@ -20,8 +20,8 @@ func TestForbiddenTags(t *testing.T) {
 	ck := ForbiddenTags(cfg)
 	assert.Equal(t, "forbidden_tags", ck.Name)
 	assert.Equal(t, "github.container.forbidden_tags", ck.Policy)
-	assert.Equal(t, []check.Need{need.Workflows}, ck.Needs)
-	doc := &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "build", Container: &model.Image{Ref: "node", Line: 4}}}}}}
+	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
+	doc := &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "build", Container: &model.Container{Image: "node", Line: 4}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	data, err := json.Marshal(got)

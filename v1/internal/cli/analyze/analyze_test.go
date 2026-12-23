@@ -383,7 +383,7 @@ func TestAnalyzeCommandExecute(t *testing.T) {
 			c.execute(cmd, nil)
 			assert.Equal(t, tt.want.exitCode, c.exitCode)
 			assert.Equal(t, tt.want.logs, logs.String())
-			assert.Equal(t, []string{"/.github/workflows/*"}, tt.workspace.paths)
+			assert.Equal(t, []string{"/.github/workflows/*", "action.yaml", "action.yml"}, tt.workspace.paths)
 		})
 	}
 }

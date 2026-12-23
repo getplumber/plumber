@@ -1,4 +1,8 @@
 differences:
+  - key: 'ISSUE-103 https://github.com/mszostok/codeowners-validator/blob/7f3f5e28c6d7b8dfae5731e54ce2272ca384592f/action.yml:71'
+    reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
+  - key: 'ISSUE-103 https://github.com/ossf/scorecard-action/blob/2d1146689b8cda280b9bc96326124645441f03bc/action.yaml:61'
+    reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
   - key: 'ISSUE-307 "commitQueue" .github/workflows/commit-queue.yml:183'
     reason: 'v1 has no ISSUE-307 check yet.'
   - key: 'ISSUE-411 "start-ci" .github/workflows/auto-start-ci.yml:88'
@@ -53,5 +57,3 @@ differences:
     reason: 'v1 has no ISSUE-713 check yet.'
   - key: 'ISSUE-713 https://github.com/rtCamp/action-slack-notify/blob/33ca3be66c6f378fe1610fd1d5258632dbed5e58/action.yml:31'
     reason: 'v1 has no ISSUE-713 check yet.'
-  - key: 'exit'
-    reason: 'The old CLI fails the run on findings v1 doesn''t raise yet.'

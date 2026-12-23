@@ -1,0 +1,34 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "github",
+        "control": "container",
+        "severity": "medium",
+        "file": "ci/inner/action.yaml",
+        "line": 5,
+        "job": "",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "The action uses the forbidden tag `latest` of image `alpine:latest`. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "github",
+        "control": "container",
+        "severity": "high",
+        "file": "ci/inner/action.yaml",
+        "line": 5,
+        "job": "",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "The action uses image `alpine:latest` without a digest. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 2 imports from other repositories aren't read
+  WRN found 2 findings

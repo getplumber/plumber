@@ -1,7 +1,7 @@
 # METADATA
 # title: Container images must not use forbidden tags
 # description: |
-#   Each image the jobs run must not use a tag that matches one of
+#   Each image that the jobs and the imported actions run must not use a tag that matches one of
 #   config.tags, and must be pinned by digest when
 #   config.must_be_pinned_by_digest is on. An image on a forbidden tag whose
 #   repository matches one of config.exempt_images raises neither. An image
@@ -22,7 +22,7 @@ deny contains {
 	"job": image.job,
 	"image": image.ref,
 	"tag": tag,
-	"message": sprintf("Job `%s` uses the forbidden tag `%s` of image `%s`.", [image.job, tag, image.ref]),
+	"message": sprintf("%s uses the forbidden tag `%s` of image `%s`.", [user(image.job), tag, image.ref]),
 } if {
 	some image in input.images
 	image.resolved
@@ -40,7 +40,7 @@ deny contains {
 	"job": image.job,
 	"image": image.ref,
 	"tag": tag,
-	"message": sprintf("Job `%s` uses image `%s` without a digest.", [image.job, image.ref]),
+	"message": sprintf("%s uses image `%s` without a digest.", [user(image.job), image.ref]),
 } if {
 	input.config.must_be_pinned_by_digest
 	some image in input.images
@@ -49,3 +49,10 @@ deny contains {
 	tag := container.tag(image)
 	not container.exempt(image.repository, tag, input.config)
 }
+
+# METADATA
+# title: What uses the image
+# description: The job, or the imported action when the image isn't one of a job.
+user(job) := "The action" if {
+	job == ""
+} else := $"Job `{job}`"

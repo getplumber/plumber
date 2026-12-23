@@ -40,9 +40,9 @@ v1/
     workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
     analyzer/                the analyzers' contract, the plan that picks them, runs them and merges their findings, and
                              the reads that fill the needs of their checks
-      github/                the github analyzer: loads the workflows; model/ holds the parsed workflows, document/
-                             what a check reads, need/ the needs its checks read, and control/<control>/ one file
-                             per check with its Go
+      github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,
+                             document/ what a check reads, need/ the needs its checks read, and control/<control>/ one
+                             file per check with its Go
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/, need/ and control/<control>/ as for github
       mise/                  the mise analyzer
