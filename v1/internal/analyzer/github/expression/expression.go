@@ -1,6 +1,7 @@
 package expression
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,6 +21,28 @@ var (
 	predicates  = []string{"contains", "startswith", "endswith", "success", "failure", "cancelled", "always"}
 )
 
+type Value struct {
+	Ref     string
+	InJSON  bool
+	Decoded bool
+}
+
+type Located struct {
+	Text string
+	Line int
+}
+
+func Locate(text string) []Located {
+	var out []Located
+	line, from := 1, 0
+	for _, at := range inText.FindAllStringIndex(text, -1) {
+		line += strings.Count(text[from:at[0]], "\n")
+		out = append(out, Located{Text: text[at[0]:at[1]], Line: line})
+		from = at[0]
+	}
+	return out
+}
+
 func ReplaceAll(text string, replace func(expression string) string) string {
 	return inText.ReplaceAllStringFunc(text, replace)
 }
@@ -38,11 +61,22 @@ func Unwrap(text string) string {
 	return text
 }
 
-func Values(expression string) (refs []string, complete bool) {
+func Values(expression string) (values []Value, complete bool) {
 	p := parser{tokens: token.FindAllString(Unwrap(expression), -1)}
-	refs = p.or()
-	slices.Sort(refs)
-	return slices.Compact(refs), !p.tooDeep
+	values = p.or()
+	rank := func(v Value) int {
+		switch {
+		case v.InJSON:
+			return 1
+		case v.Decoded:
+			return 2
+		}
+		return 0
+	}
+	slices.SortFunc(values, func(a, b Value) int {
+		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)))
+	})
+	return slices.Compact(values), !p.tooDeep
 }
 
 type parser struct {
@@ -74,7 +108,7 @@ func (p *parser) accept(want string) bool {
 	return true
 }
 
-func (p *parser) or() []string {
+func (p *parser) or() []Value {
 	refs := p.and()
 	for p.accept("||") {
 		refs = append(refs, p.and()...)
@@ -82,7 +116,7 @@ func (p *parser) or() []string {
 	return refs
 }
 
-func (p *parser) and() []string {
+func (p *parser) and() []Value {
 	refs := p.operand()
 	for p.accept("&&") {
 		refs = p.operand()
@@ -90,7 +124,7 @@ func (p *parser) and() []string {
 	return refs
 }
 
-func (p *parser) operand() []string {
+func (p *parser) operand() []Value {
 	refs := p.primary()
 	if slices.Contains(comparisons, p.peek()) {
 		refs = nil
@@ -119,7 +153,20 @@ func (p *parser) skip() {
 	}
 }
 
-func (p *parser) primary() []string {
+func (p *parser) skipIndex() {
+	for open := 1; open > 0; {
+		switch p.next() {
+		case "[":
+			open++
+		case "]":
+			open--
+		case "":
+			return
+		}
+	}
+}
+
+func (p *parser) primary() []Value {
 	p.depth++
 	defer func() { p.depth-- }()
 	if p.depth > MaxDepth {
@@ -135,11 +182,21 @@ func (p *parser) primary() []string {
 		return refs
 	case name.MatchString(t) && p.accept("("):
 		refs := p.arguments()
-		if !containsFold(predicates, t) {
-			return refs
+		switch {
+		case containsFold(predicates, t):
+			return nil
+		case strings.EqualFold(t, "toJSON"):
+			for i := range refs {
+				refs[i].InJSON = true
+			}
+		case strings.EqualFold(t, "fromJSON"):
+			for i := range refs {
+				refs[i].InJSON, refs[i].Decoded = false, true
+			}
 		}
+		return refs
 	case name.MatchString(t) && !containsFold(literals, t):
-		return []string{p.reference(t)}
+		return []Value{{Ref: p.reference(t)}}
 	}
 	return nil
 }
@@ -148,7 +205,7 @@ func containsFold(list []string, s string) bool {
 	return slices.ContainsFunc(list, func(e string) bool { return strings.EqualFold(e, s) })
 }
 
-func (p *parser) arguments() []string {
+func (p *parser) arguments() []Value {
 	refs := p.or()
 	for p.accept(",") {
 		refs = append(refs, p.or()...)
@@ -157,7 +214,9 @@ func (p *parser) arguments() []string {
 	return refs
 }
 
-func (p *parser) reference(ref string) string {
+func (p *parser) reference(start string) string {
+	var ref strings.Builder
+	ref.WriteString(start)
 	for {
 		switch {
 		case p.accept("["):
@@ -165,13 +224,12 @@ func (p *parser) reference(ref string) string {
 			if t := p.peek(); strings.HasPrefix(t, "'") {
 				key = strings.Trim(t, "'")
 			}
-			p.skip()
-			p.accept("]")
-			ref += "." + key
+			p.skipIndex()
+			ref.WriteString("." + key)
 		case strings.HasPrefix(p.peek(), "."):
-			ref += p.next()
+			ref.WriteString(p.next())
 		default:
-			return ref
+			return ref.String()
 		}
 	}
 }

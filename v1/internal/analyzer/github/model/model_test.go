@@ -63,7 +63,7 @@ func TestParse(t *testing.T) {
 `,
 			want: want{
 				jobs: []Job{
-					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6, Run: "echo"}, {Uses: "docker://alpine:3", Line: 7}}},
+					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6, Run: "echo", RunLine: 6}, {Uses: "docker://alpine:3", Line: 7}}},
 					{ID: "test", Line: 8},
 				},
 				error: assert.NoError,
@@ -182,7 +182,7 @@ jobs:
 					CacheMode: &CacheMode{Value: "write", Line: 10},
 					Steps: []Step{
 						{ID: "s", Line: 14, If: "failure()", Uses: "acme/a@v1", With: map[string]string{"ref": "main"}, Env: map[string]string{"E": "e"}},
-						{Line: 17, Run: "echo"},
+						{Line: 17, Run: "echo", RunLine: 17},
 					},
 				}},
 			}},
@@ -236,7 +236,7 @@ func TestWorkflowJob(t *testing.T) {
 			yaml: "build:\n  container:\n    image: node:22\n  steps:\n    - run: echo\n    - uses: docker://alpine:3\n",
 			want: want{job: Job{
 				ID: "build", Line: 1, Container: &Container{Image: "node:22", Line: 3},
-				Steps: []Step{{Line: 5, Run: "echo"}, {Uses: "docker://alpine:3", Line: 6}},
+				Steps: []Step{{Line: 5, Run: "echo", RunLine: 5}, {Uses: "docker://alpine:3", Line: 6}},
 			}},
 		},
 		{
@@ -342,6 +342,27 @@ func TestWorkflowProblem(t *testing.T) {
 				w.problem(&yaml.Node{Line: line}, "m")
 			}
 			assert.Equal(t, tt.want.problems, w.Problems)
+		})
+	}
+}
+
+func TestStepScriptLine(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		line int
+	}
+	tests := []struct {
+		name string
+		step Step
+		want want
+	}{
+		{name: "a script kept as written", step: Step{RunLine: 5, RunLiteral: true}, want: want{line: 7}},
+		{name: "a script on joined lines", step: Step{RunLine: 5}, want: want{line: 5}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.line, tt.step.ScriptLine(3))
 		})
 	}
 }

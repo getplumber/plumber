@@ -41,6 +41,8 @@ func TestControls(t *testing.T) {
 			section: configgithub.Default(),
 			want: []string{
 				"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports",
+				"workflow.script_injection: github.workflow.script_injection, reads workflows, imports",
+				"workflow.env_injection: github.workflow.env_injection, reads workflows, imports",
 				"workflow.dangerous_triggers: github.workflow.dangerous_triggers, reads workflows, imports",
 				"workflow.untrusted_checkout: github.workflow.untrusted_checkout, reads workflows, imports",
 				"workflow.untrusted_cache_writes: github.workflow.untrusted_cache_writes, reads workflows, imports",
