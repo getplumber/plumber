@@ -104,6 +104,24 @@ func TestResolve(t *testing.T) {
 			}}},
 		},
 		{
+			name:   "rules the project redefines in a template",
+			main:   ".base:\n  rules: [{when: never}]\nown:\n  extends: .base\n",
+			merged: "own:\n  rules: [{when: never}]\n",
+			want: want{jobs: []Job{{
+				Name: "own", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Origin: Hardcoded,
+				Rules: []Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 2}}, OwnRules: true,
+			}}},
+		},
+		{
+			name:   "rules of a template no file has over the ones the project wrote",
+			main:   ".base:\n  rules: [{when: never}]\nown:\n  extends: [.base, .gone]\n",
+			merged: "own:\n  rules: [{if: $CI_COMMIT_TAG, when: never}]\n",
+			want: want{jobs: []Job{{
+				Name: "own", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true,
+				Rules: []Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 2}},
+			}}},
+		},
+		{
 			name:   "default image line from the file",
 			main:   "default:\n  image: d:1\n",
 			merged: "default:\n  image: d:1\n",

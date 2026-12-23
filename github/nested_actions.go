@@ -774,15 +774,19 @@ func (w *nestedWalk) localContainer(dir string) *nestedContainer {
 	return c
 }
 
-// containerFor is the container a `uses:` names, wherever it is written
-// (a workflow step, a composite, a called workflow's step). A
+// containerFor is the container a `uses:` names, written in the file of
+// from (nil for a file of the scanned repository: a workflow, or a job
+// appended from another repository's workflow when jobOrigin is nil). A
 // relative `./x`, at any depth, is a composite of the SCANNED repository,
 // because the runner resolves it against the job's workspace, never
 // against the repository of the composite or workflow that wrote it
-// (spec 3.3, ruled by a live probe on 2026-10-16). expr is true for an
-// expression, which names none and is never guessed (spec 3.3). A
-// docker:// image and an unparseable reference are leaves (nil).
-func (w *nestedWalk) containerFor(uses string) (c *nestedContainer, expr bool) {
+// (spec 3.3, ruled by a live probe on 2026-10-16). A self-repository
+// `$/x` resolves against the repository of the file it is written in, at
+// the running commit: the scanned repository from its own files, the
+// repository and ref of a remote container from that container. expr is
+// true for an expression, which names none and is never guessed (spec
+// 3.3). A docker:// image and an unparseable reference are leaves (nil).
+func (w *nestedWalk) containerFor(uses string, from *nestedContainer) (c *nestedContainer, expr bool) {
 	uses = strings.TrimSpace(uses)
 	switch {
 	case strings.Contains(uses, "${{"):
@@ -790,15 +794,16 @@ func (w *nestedWalk) containerFor(uses string) (c *nestedContainer, expr bool) {
 	case strings.HasPrefix(uses, "docker://"):
 		return nil, false
 	}
-	if rel, ok := strings.CutPrefix(uses, "./"); ok {
-		if escapesRoot(rel) {
+	if dir, ok, escapes := sameRepoDir(uses); ok {
+		switch {
+		case escapes:
 			return w.refused(uses), false
-		}
-		dir := path.Clean(rel)
-		if dir == "." {
-			dir = ""
-		}
-		if w.scope.readLocal == nil {
+		case strings.HasPrefix(uses, "$/") && from != nil && !from.local:
+			if !validActionReference(from.owner, from.repo, dir, from.ref) {
+				return w.refused(uses), false
+			}
+			return w.remote(from.owner, from.repo, dir, from.ref), false
+		case w.scope.readLocal == nil:
 			return nil, false
 		}
 		return w.localContainer(dir), false
@@ -811,6 +816,48 @@ func (w *nestedWalk) containerFor(uses string) (c *nestedContainer, expr bool) {
 		return w.refused(uses), false
 	}
 	return w.remote(owner, repo, subpath, ref), false
+}
+
+// cutSameRepository cuts the `./` (the job's workspace) or `$/` (the
+// repository of the file that writes it) prefix of a reference, the two
+// forms that name no repository of their own.
+func cutSameRepository(uses string) (string, bool) {
+	if rel, ok := strings.CutPrefix(uses, "./"); ok {
+		return rel, true
+	}
+	return strings.CutPrefix(uses, "$/")
+}
+
+// sameRepoDir is the directory a `./` or `$/` reference names, cleaned, ""
+// for the root. ok is false for any other reference, escapes true for a
+// path that climbs out of its repository.
+func sameRepoDir(uses string) (dir string, ok, escapes bool) {
+	rel, ok := cutSameRepository(uses)
+	if !ok {
+		return "", false, false
+	}
+	if escapesRoot(rel) {
+		return "", true, true
+	}
+	dir = path.Clean(rel)
+	if dir == "." {
+		dir = ""
+	}
+	return dir, true, false
+}
+
+// jobOrigin is the container whose repository a job's own `$/` steps name:
+// the repository and ref of the workflow a job appended from another
+// repository comes from, nil for a job of the scanned repository.
+func jobOrigin(job ir.Job) *nestedContainer {
+	if !job.Nested {
+		return nil
+	}
+	owner, repo, _, ref, ok := splitWorkflowRef(job.OriginFile)
+	if !ok {
+		return nil
+	}
+	return &nestedContainer{owner: owner, repo: repo, ref: ref}
 }
 
 // refused is the container of a reference whose path climbs out of its
@@ -921,7 +968,7 @@ func (w *nestedWalk) visit(c *nestedContainer) {
 	c.steps = steps
 	c.inputDefaults = parseInputDefaults(text)
 	for _, s := range steps {
-		child, _ := w.containerFor(s.uses)
+		child, _ := w.containerFor(s.uses, c)
 		w.enqueue(child, false)
 	}
 }
@@ -949,9 +996,10 @@ type jobSplice struct {
 // container pulls in, depth first, at the entry's line (R9).
 func (w *nestedWalk) splice(job *ir.Job) []ir.UnexpandedAction {
 	s := &jobSplice{left: MaxNestedEntriesPerJob}
+	origin := jobOrigin(*job)
 	for _, e := range job.Uses {
 		s.out = append(s.out, e)
-		c, _ := w.containerFor(e.Uses)
+		c, _ := w.containerFor(e.Uses, origin)
 		if c == nil {
 			continue
 		}
@@ -984,7 +1032,7 @@ func (w *nestedWalk) expand(s *jobSplice, c *nestedContainer, outer ir.Action, c
 		if expr.EvalLiteralInputs(step.ifCond, scope) == expr.False {
 			continue
 		}
-		child, dynamic := w.containerFor(step.uses)
+		child, dynamic := w.containerFor(step.uses, c)
 		if dynamic {
 			s.unexpanded = append(s.unexpanded, ir.UnexpandedAction{Uses: step.uses, Via: slices.Clone(chain), Reason: ir.UnexpandedExpression})
 			continue
@@ -1051,8 +1099,9 @@ func resolveNestedActions(pipeline *ir.NormalizedPipeline, defs *definitionFetch
 	// second drain queues only what the appended jobs bring.
 	drain := func() {
 		for _, job := range pipeline.Jobs {
+			origin := jobOrigin(job)
 			for _, e := range job.Uses {
-				c, _ := w.containerFor(e.Uses)
+				c, _ := w.containerFor(e.Uses, origin)
 				w.enqueue(c, !job.Nested)
 			}
 		}

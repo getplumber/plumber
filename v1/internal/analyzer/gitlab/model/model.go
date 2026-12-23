@@ -52,6 +52,7 @@ type Job struct {
 	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
 	When                *Keyword            `json:"when,omitempty"`
 	Rules               []Keyword           `json:"rules,omitempty"`
+	OwnRules            bool                `json:"own_rules,omitempty"`
 	Project             string              `json:"-"`
 	Tags                []Keyword           `json:"-"`
 	UnresolvedTags      bool                `json:"-"`
@@ -298,8 +299,9 @@ func (c *Config) job(key *yaml.Node) Job {
 	_, j.InInclude = c.external(key.Value)
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
-	j.Rules = c.rules(c.first(chain, "rules"))
-	j.Conditions, j.Only = c.conditions(c.first(chain, "rules")), c.only(c.first(chain, "only"))
+	rules := c.first(chain, "rules")
+	j.Rules, j.OwnRules = c.rules(rules), c.own(rules.file)
+	j.Conditions, j.Only = c.conditions(rules), c.only(c.first(chain, "only"))
 	j.Tags, j.UnresolvedTags = c.tags(chain, gap, inherit)
 	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j

@@ -313,8 +313,8 @@ func groupSeverity(g findingCodeGroup) control.IssueSeverity {
 // codeGroupLines lays one code's findings out at indent, fitting width:
 // the severity badge, the code, the title and how many findings; one
 // branch per finding, saying where it runs and what it found, its
-// location (and its consequence, when the findings do not share one)
-// under it; then the shared consequence (So), the fix (Fix) and the
+// location (and its consequence, when the findings do not share one) and
+// the note saying why it anchors no path (GateNote) under it; then the shared consequence (So), the fix (Fix) and the
 // documentation line. With colour on, the badge is the coloured one, the
 // labels are bold and the lines starting with an arrow are dim.
 func codeGroupLines(g findingCodeGroup, indent string, width int, caps termCaps) []string {
@@ -405,6 +405,11 @@ func codeGroupLines(g findingCodeGroup, indent string, width int, caps termCaps)
 		}
 		if f.Location != "" {
 			out = append(out, pad+stem+dim("↳ at "+sanitizeTerminal(f.Location)))
+		}
+		if f.GateNote != "" {
+			for _, l := range wrapCellsWith(sanitizeTerminal(f.GateNote), room, keep) {
+				out = append(out, pad+stem+dim(l))
+			}
 		}
 	}
 	out = append(out, "")

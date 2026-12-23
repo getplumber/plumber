@@ -61,6 +61,7 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		locateScripts(j, l.Scripts)
 		locateServices(j, l.Services)
 		j.Origin, j.Include, j.Project, j.Overrides, j.InInclude = l.Origin, l.Include, l.Project, l.Overrides, l.InInclude
+		j.OwnRules = l.OwnRules && slices.Equal(l.Conditions, j.Conditions)
 		locateTags(j, l.Tags, located.Path)
 		locateKeyword(j.AllowFailure, l.AllowFailure, j)
 		locateKeyword(j.When, l.When, j)

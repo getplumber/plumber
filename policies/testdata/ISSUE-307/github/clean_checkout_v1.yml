@@ -1,0 +1,18 @@
+# A v1 checkout persists no credential (#699, test/2026-12-18-checkout-v1-credentials,
+# run 50283183826), so even packing the
+# workspace leaks no token. Expected: 0 findings (no ISSUE-307, no ISSUE-310).
+name: Checkout v1
+on: push
+
+jobs:
+  clone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v1
+      - uses: actions/checkout@v1.2.0
+      - run: echo "built"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workspace
+          path: .
+          include-hidden-files: true

@@ -1,0 +1,26 @@
+# Two steps read a variable named SHA. Only the one that writes no output
+# holds the fork commit (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.ctx.outputs.sha }}
+    steps:
+      - id: ctx
+        env:
+          SHA: ${{ github.sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      - env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: echo "triggered by $SHA"
+  test:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.context.outputs.sha }}

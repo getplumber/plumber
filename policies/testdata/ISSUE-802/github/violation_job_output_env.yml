@@ -1,0 +1,35 @@
+# The fork's commit reaches the checkout through a job output kept in an env variable (#747).
+on:
+  workflow_run:
+    workflows: [Trigger]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    outputs:
+      repository: ${{ steps.ctx.outputs.REPO }}
+      sha: ${{ steps.ctx.outputs.SHA }}
+    steps:
+      - id: ctx
+        env:
+          REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          echo "REPO=$REPO" >> "$GITHUB_OUTPUT"
+          echo "SHA=$SHA" >> "$GITHUB_OUTPUT"
+  test:
+    needs: context
+    runs-on: ubuntu-latest
+    env:
+      REF: ${{ needs.context.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: ${{ needs.context.outputs.repository }}
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      - run: npm ci && npm test
+        env:
+          API_KEY: ${{ secrets.API_KEY }}

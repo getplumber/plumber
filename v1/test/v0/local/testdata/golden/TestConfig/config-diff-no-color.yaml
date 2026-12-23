@@ -48,6 +48,7 @@ stdout: |2
     github.controls.untrustedTriggersMustNotWriteCache.enabled (default: true)
     github.controls.untrustedTriggersMustNotWriteCache.exemptJobs (default: [])
     github.controls.untrustedTriggersMustNotWriteCache.exemptWorkflows (default: [])
+    github.controls.workflowLockfileMustListReferences.enabled (default: true)
     github.controls.workflowMustIncludeRequiredActions.enabled (default: false)
     github.controls.workflowMustIncludeRequiredActions.requiredGroups (default: [])
     github.controls.workflowMustNotExportEntireSecretsContext.enabled (default: true)

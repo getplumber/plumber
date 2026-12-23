@@ -399,6 +399,7 @@ stdout: |2-
         enabled: true
         enabled: true
         enabled: true
+        enabled: true
         forbiddenVariables:
         forbiddenVariables:
         forbiddenVersions:
@@ -598,6 +599,7 @@ stdout: |2-
       tagMustBeProtected:
       tagMustBeProtected:
       untrustedTriggersMustNotWriteCache:
+      workflowLockfileMustListReferences:
       workflowMustIncludeRequiredActions:
       workflowMustNotExportEntireSecretsContext:
       workflowMustNotGrantPermissionsWriteAll:
@@ -662,6 +664,7 @@ stderr: |2-
     github.controls.securityJobsMustNotBeWeakened                          base
     github.controls.tagMustBeProtected                                     base
     github.controls.untrustedTriggersMustNotWriteCache                     base
+    github.controls.workflowLockfileMustListReferences                     base
     github.controls.workflowMustIncludeRequiredActions                     base
     github.controls.workflowMustNotExportEntireSecretsContext              base
     github.controls.workflowMustNotGrantPermissionsWriteAll                base

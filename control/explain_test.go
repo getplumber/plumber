@@ -686,12 +686,40 @@ func TestSituationFactsGitHub(t *testing.T) {
 		{"Repository", "public"},
 		{"Default branch", "main, not protected"},
 		{"Workflows", "2 jobs in 2 workflows, 1 publishes or deploys"},
+		{"Default token", "unknown, scored as contents and packages write"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("facts = %+v", got)
 	}
-	if text := SituationText(got); text != "Repository: public. Default branch: main, not protected. Workflows: 2 jobs in 2 workflows, 1 publishes or deploys." {
+	if text := SituationText(got); text != "Repository: public. Default branch: main, not protected. Workflows: 2 jobs in 2 workflows, 1 publishes or deploys. Default token: unknown, scored as contents and packages write." {
 		t.Errorf("text = %q", text)
+	}
+}
+
+// TestDefaultTokenFact: what the default token can do and how it was
+// read, or that it is unknown and what the score assumes (#701).
+func TestDefaultTokenFact(t *testing.T) {
+	cases := []struct {
+		write, source string
+		declared      bool
+		want          string
+	}{
+		{"true", "log", false, "can write (read from a run's log)"},
+		{"false", "log", false, "read only (read from a run's log)"},
+		{"true", "effect", false, "can write (a write by github-actions[bot] proved it)"},
+		{"", "", false, "unknown, scored as contents and packages write"},
+		{"false", "", false, "read only"},
+		{"", "", true, "not used, every job declares or inherits its permissions"},
+	}
+	for _, tc := range cases {
+		job := ir.Job{Name: "ci/test"}
+		if tc.declared {
+			job.Permissions = map[string]string{"contents": "read"}
+		}
+		p := &ir.NormalizedPipeline{Provider: ir.ProviderGitHub, DefaultTokenWrite: tc.write, DefaultTokenSource: tc.source, Jobs: []ir.Job{job}}
+		if got := defaultTokenFact(p); got != tc.want {
+			t.Errorf("%s/%s: got %q, want %q", tc.write, tc.source, got, tc.want)
+		}
 	}
 }
 

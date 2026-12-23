@@ -870,10 +870,28 @@ func TestBuild(t *testing.T) {
 				{
 					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"}, InInclude: true,
 					Scripts: []Script{{Text: "s", File: "c@1", Line: 2}},
-					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}},
+					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}}, OwnRules: true,
 				},
 				{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded},
 			}},
+		},
+		{
+			name:     "the project redefines the rules of a template an included job extends",
+			main:     ".base:\n  rules: [{when: never}]\n",
+			includes: []Source{from("component", "c@1", Decode("c@1", []byte(".base:\n  rules: [{when: always}]\nscan:\n  extends: .base\n")))},
+			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{
+				Name: "scan", File: "c@1", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true,
+				Rules: []Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 2}}, OwnRules: true,
+			}}},
+		},
+		{
+			name:     "an included job keeps its rules over the template the project redefines",
+			main:     ".base:\n  rules: [{when: never}]\n",
+			includes: []Source{from("component", "c@1", Decode("c@1", []byte(".base: {}\nscan:\n  extends: .base\n  rules: [{when: always}]\n")))},
+			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{
+				Name: "scan", File: "c@1", Line: 2, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true,
+				Rules: []Keyword{{Value: "always", File: "c@1", Line: 4}},
+			}}},
 		},
 		{
 			name:     "each job in the file that defines it, and the project's own files",

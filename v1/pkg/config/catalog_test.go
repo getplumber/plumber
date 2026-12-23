@@ -208,6 +208,7 @@ func TestCodesAreFrozen(t *testing.T) {
 		"ISSUE-714":  "high",
 		"ISSUE-715":  "critical",
 		"ISSUE-716":  "low",
+		"ISSUE-718":  "medium",
 		"ISSUE-801":  "medium",
 		"ISSUE-802":  "critical",
 		"ISSUE-803":  "high",

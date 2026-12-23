@@ -7,6 +7,21 @@ docs. This catalog is seeded incrementally as rules are documented;
 absence from this file does not mean a rule doesn't exist — see
 [`control/codes.go`](../control/codes.go) for the full list.
 
+## Hidden jobs
+
+A job whose name starts with a dot (`.base`) is a template: GitLab never runs
+it, and the job that extends or references it carries the resolved content.
+Plumber therefore judges the job that runs, under its own name, and does not
+report the template beside it, nor a template nothing extends. One rule also
+reads hidden jobs: ISSUE-205 (a CI variable overridden in the configuration),
+because it is about what the file's author wrote and an override written in a
+template reaches the real job through `extends`. It reports the template only
+when a job that runs ends up with the override.
+
+Redefining the `rules` of a component's hidden template counts as redefining
+those of every job that inherits them: ISSUE-410 (a security job weakened)
+reports the job that runs.
+
 ## Table of contents
 
 ### Pipeline composition — `4xx`

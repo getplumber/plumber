@@ -25,8 +25,9 @@ import (
 // the text of each file.
 const treeFields = "... on Tree { entries { name path mode object { " + blobFields + " } } }"
 
-// blobFields read a file's text, and its oid to check the text against.
-const blobFields = "... on Blob { oid text isTruncated isBinary }"
+// blobFields read a file's text, its oid to check the text against, and
+// its size.
+const blobFields = "... on Blob { oid text isTruncated isBinary byteSize }"
 
 // Git modes of a regular and an executable file: the entries the contents
 // API lists as "file". A symlink (0o120000) is "symlink" there, a
@@ -46,6 +47,7 @@ type blobAnswer struct {
 	Text        *string `json:"text"`
 	IsTruncated bool    `json:"isTruncated"`
 	IsBinary    bool    `json:"isBinary"`
+	ByteSize    int64   `json:"byteSize"`
 }
 
 // usable returns the file's text when GitHub gave it exactly: whole, and
@@ -87,8 +89,10 @@ type workflowTree struct {
 	// (an annotated tag's target), "" when unknown.
 	commit string
 	// files are the .yml/.yaml regular files, sorted by name.
-	files       []treeEntry
-	hasLockfile bool
+	files []treeEntry
+	// lockfile is the workflow lockfile's entry, nil when the directory
+	// holds none as a regular file.
+	lockfile *treeEntry
 }
 
 // refCandidates are the expressions the contents API's ?ref= would read,
@@ -237,7 +241,7 @@ func workflowFiles(rev string, raw json.RawMessage) workflowTree {
 			continue
 		}
 		if e.Name == githubWorkflowLockfileName {
-			out.hasLockfile = true
+			out.lockfile = &e
 			continue
 		}
 		if !strings.HasSuffix(e.Name, ".yml") && !strings.HasSuffix(e.Name, ".yaml") {
@@ -257,20 +261,16 @@ type prefetchedFile struct {
 }
 
 // localCompositeDirs are the directories of the local composites
-// (`uses: ./dir`) the jobs' steps call, under the rules of
+// (`uses: ./dir` or `uses: $/dir`) the jobs' steps call, under the rules of
 // nestedWalk.containerFor: no expression, nothing outside the repository.
 func localCompositeDirs(p []string) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, uses := range p {
 		uses = strings.TrimSpace(uses)
-		rel, ok := strings.CutPrefix(uses, "./")
-		if !ok || strings.Contains(uses, "${{") || escapesRoot(rel) {
+		dir, ok, escapes := sameRepoDir(uses)
+		if !ok || escapes || strings.Contains(uses, "${{") {
 			continue
-		}
-		dir := path.Clean(rel)
-		if dir == "." {
-			dir = ""
 		}
 		if !seen[dir] {
 			seen[dir] = true

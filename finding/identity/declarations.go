@@ -209,6 +209,8 @@ var declarations = map[string][]string{
 	"ISSUE-423": {"file"},
 	// Action not pinned by commit SHA: keyed on the action ref (uses); step separates a reused action.
 	"ISSUE-701": {"file", "job", "uses", "step"},
+	// Reference missing from the workflow's lockfile entry: keyed like ISSUE-701 (#707).
+	"ISSUE-718": {"file", "job", "uses", "step"},
 	// Action in an archived repo: keyed on the action ref (uses); step separates a reused action.
 	"ISSUE-702": {"file", "job", "uses", "step"},
 	// Action version has a published advisory: keyed on the action ref (uses); step separates a reused action.
@@ -346,7 +348,7 @@ var optionalDeclarations = map[string][]string{
 	"ISSUE-307": {"via"}, "ISSUE-310": {"via"}, "ISSUE-402": {"via"}, "ISSUE-421": {"via"},
 	"ISSUE-701": {"via"}, "ISSUE-702": {"via"}, "ISSUE-703": {"via"}, "ISSUE-707": {"via"},
 	"ISSUE-708": {"via"}, "ISSUE-709": {"via"}, "ISSUE-711": {"via"}, "ISSUE-713": {"via"},
-	"ISSUE-714": {"via"}, "ISSUE-715": {"via"}, "ISSUE-716": {"via"}, "ISSUE-804": {"via"},
+	"ISSUE-714": {"via"}, "ISSUE-715": {"via"}, "ISSUE-716": {"via"}, "ISSUE-718": {"via"}, "ISSUE-804": {"via"},
 	"ISSUE-306": {"via"},
 }
 

@@ -443,6 +443,9 @@ func enrichFindingsWithJobLocation(findings []Finding, pipeline *ir.NormalizedPi
 	for i := range pipeline.Jobs {
 		byName[pipeline.Jobs[i].Name] = &pipeline.Jobs[i]
 	}
+	for i := range pipeline.HiddenJobs {
+		byName[pipeline.HiddenJobs[i].Name] = &pipeline.HiddenJobs[i]
+	}
 	for i := range findings {
 		f := &findings[i]
 		if f.Job == "" {

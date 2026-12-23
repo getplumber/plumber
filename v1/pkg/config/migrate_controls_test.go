@@ -17,7 +17,7 @@ func TestControlPaths(t *testing.T) {
 		want     want
 	}{
 		{name: "gitlab", provider: "gitlab", want: want{count: 27}},
-		{name: "github", provider: "github", want: want{count: 27}},
+		{name: "github", provider: "github", want: want{count: 28}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

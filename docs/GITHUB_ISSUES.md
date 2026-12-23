@@ -29,6 +29,7 @@ reading the upstream docs.
 | [ISSUE-715](#issue-715--action-obfuscated-remote-exec) | `action-obfuscated-remote-exec` | **critical** _(API)_ |
 | [ISSUE-714](#issue-714--action-mutable-remote-exec) | `action-mutable-remote-exec` | high _(API)_ |
 | [ISSUE-716](#issue-716--action-source-unverifiable) | `action-source-unverifiable` | low _(API)_ |
+| [ISSUE-718](#issue-718--workflow-lockfile-missing-reference) | `workflow-lockfile-missing-reference` | medium |
 
 ### Expressions & injections — `2xx`
 
@@ -603,7 +604,10 @@ split:
 
 | Reference | Accepted with a lockfile? |
 |---|---|
-| Step `uses:` in the repository's own workflows, its same-repo reusable workflows included | yes, the runner executes the locked commit |
+| Step `uses:` in a workflow the lockfile lists under `workflows:`, with that reference listed and a `dependencies:` entry (a same-repo reusable workflow counts by its own file) | yes, the runner executes the locked commit |
+| Step `uses:` in a workflow the lockfile does not list, or whose entry does not list the reference | no, the runner resolves the ref live |
+| Step inside a `./` or `$/` composite of the repository, with the reference listed in the workflow's entry and a `dependencies:` entry | yes, the runner executes the locked commit |
+| Step inside a `./` or `$/` composite of the repository whose reference the workflow's entry does not list | no, the step fails in a listed workflow (ISSUE-718) |
 | Job-level reusable-workflow call (`jobs.<id>.uses: owner/repo/.github/workflows/x.yml@v1`) | no, it still needs a commit SHA |
 | Step `uses:` inside a reusable workflow of another repository | no, it is checked as without a lockfile |
 
@@ -614,22 +618,41 @@ workflow gap, and in the JSON report under
 `"pinnedVia": "workflow_lockfile"`, next to
 `actionPinningResult.workflowLockfile` and
 `metrics.actionRefsWorkflowLockfile`. A reusable-workflow call reported
-on such a branch says `which workflow lockfiles do not cover`. Plumber
-reads only the lockfile's presence, because GitHub enforces its
-coverage once the file exists: a workflow the lockfile does not list
-(shell-only ones included), a stale or missing entry, a removed
-transitive entry and a malformed file all stop the run before it starts
-(`startup_failure`; see the
-[lockfile test bed](https://github.com/Exypte/lock-file-consumer), labs
-03 to 08 and 17). A one-line or hand-written `actions.lock` therefore
-blocks every workflow it does not cover instead of letting a mutable
-reference through. What GitHub does not check, such as an exact tag
-locked to an older commit of its history (labs 10, 11 and 20), is about
+on such a branch says `which workflow lockfiles do not cover`, and a
+step of a workflow the lockfile does not list says `which the workflow
+lockfile does not list`: run `gh actions-lock <workflow-path>` to
+onboard it.
+
+GitHub applies the lockfile per workflow file. A workflow the lockfile
+does not list runs as if there were no lockfile, even for an action
+that has a `dependencies:` entry, and a job of a same-repo reusable
+workflow follows the listing of the called file, not its caller's
+([test/2026-12-18-lockfile-partial-onboarding](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-partial-onboarding)).
+Plumber reads the `workflows:` and `dependencies:` sections the same
+way: owner and repository compare case-insensitively (`gh actions-lock`
+writes them lowercased), the ref exactly. A lockfile Plumber cannot
+read (not YAML, an unknown `version`) locks no step and prints a
+warning. What GitHub does not check, such as an exact tag
+locked to an older commit of its history (labs 10, 11 and 20 of the
+[lockfile test bed](https://github.com/Exypte/lock-file-consumer)), is about
 the lockfile's own content and belongs to the consistency control
 planned in #542. Lockfiles are not
-available on GitHub Enterprise Server, and workflows using local-path
-actions cannot be onboarded yet, so SHA pinning stays the first
+available on GitHub Enterprise Server, so SHA pinning stays the first
 remediation.
+
+**Same-repository actions.** A `uses: $/path` step (the
+[self-repository syntax](https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/))
+runs the action of the repository that writes it, at the running
+commit: Plumber reads it from the scanned tree like a `./` action, and
+a `$/` written in another repository's composite or reusable workflow
+from that repository at its ref. The remote actions a `$/` composite
+uses run at the commits the calling workflow's entry locks, and so do
+those of a `./` composite. `gh actions-lock` cannot list what a `./`
+composite uses, though, so its entry names them only when the workflow
+uses the same reference itself: `gh actions-lock --migrate-local-actions`
+rewrites the composite to `$/`. The runner refuses an onboarded workflow that uses
+a reference its entry does not list; ISSUE-718 reports it
+([test/2026-12-18-lockfile-local-actions](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-local-actions)).
 
 **Reusable workflows and lockfiles.** Reusable workflows are not part
 of the lockfile schema
@@ -1105,6 +1128,20 @@ Alternative: ask the action maintainer to drop either the tag or
 the branch. Keeping both is a supply-chain landmine for every
 caller.
 
+When the workflow lockfile (`.github/workflows/actions.lock`) locks
+a step's own reference for the workflow that uses it, and the tag
+and the branch point to different commits, nothing can switch: the
+runner refuses the entry at job setup ("Lockfile ref `v1` for
+`some-org/widget` is ambiguous: a branch and a tag with that name
+point to different commits"), and no step of the job runs
+([test/2026-12-18-lockfile-ambiguous-ref](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-ambiguous-ref)).
+The finding is then `low` and says the job does not start. The job
+counts as one that cannot run, so no finding in it starts or
+extends an attack path. Pinning the commit SHA does not clear it there:
+`gh actions-lock` writes the tag back. Until the maintainer drops
+one of the two names, keep the workflow out of the lockfile and pin
+the reference on its commit SHA.
+
 ---
 
 ## ISSUE-703 — `known-vulnerable-action`
@@ -1273,6 +1310,16 @@ the code comes from ("if raw.githubusercontent.com is compromised"),
 unless that host is the scanned repository's own, in which case it
 reads as an insider instead, held at the Medium ceiling.
 
+When a preinstalled-tool check is what stops the download
+(`if ! command -v rustup` in `dtolnay/rust-toolchain`, on an image that
+ships rustup), the finding is reported at `low`, with a note naming the
+tool. When Plumber cannot tell that the check fires (a self-hosted or larger
+runner, a `${{ matrix.os }}` label, a job that runs in a container, a check
+on a file path the image is not known to install) or the image does not ship
+the tool, the finding starts an attack path as usual. An action with several
+such downloads needs every tool to be there. A check combined with another
+condition (`if ! command -v helm || [ "$FORCE" = true ]`) does not count.
+
 ---
 
 ## ISSUE-716 — `action-source-unverifiable`
@@ -1296,6 +1343,50 @@ dependency, not a confirmed problem. Note that `--fail-warnings` turns
 could-not-verify results into exit code 3.
 
 First-party `actions/*` and `github/*` are never source-scanned.
+
+---
+
+## ISSUE-718 — `workflow-lockfile-missing-reference`
+
+**Severity:** `medium` • **Control:** `workflowLockfileMustListReferences`
+
+The workflow lockfile (`.github/workflows/actions.lock`) lists the
+workflow under `workflows:`, and its entry misses a remote action the
+workflow uses. The runner requires every one of them, and what it
+refuses depends on where the `uses:` is written:
+
+| Where the reference is | What the runner does |
+|---|---|
+| A step of the workflow | refuses the whole run at startup: `Invalid lockfile: The lockfile is missing` the reference, even when `dependencies:` has an entry for it, and under a `[]` entry too |
+| A step of a `./` or `$/` composite of the repository | runs the earlier steps, then fails the composite's step: `lockfile missing pin for` the reference |
+| A step of a `$/` composite under a `[]` entry | nothing: the job gets no lockfile at runtime and the action runs at its live ref |
+
+`gh actions-lock` cannot list what a `./` composite uses, so a `./`
+composite fails in a listed workflow unless every remote action it calls
+is also one the workflow uses directly.
+The reference never runs unlocked: the run or the step fails. The way
+out that breaks nothing, removing the workflow from the lockfile, runs
+every action of it at its live ref, which ISSUE-701 then reports. When a
+reference of the workflow itself is missing, every job of the workflow
+counts as unable to run ("lockfile missing …"), so no attack path starts
+in it.
+
+Run `gh actions-lock` to add the reference to the workflow's entry. For
+a `./` composite the workflow calls, run
+`gh actions-lock --migrate-local-actions`: it rewrites `uses: ./…` to
+`uses: $/…`, which the lockfile covers. The flag rewrites workflows only.
+For a `./` written inside a composite's `action.yml`, gh actions-lock
+v0.5.0 stops and asks for the `$/` form there, so the finding names the
+reference to change by hand.
+
+The behavior comes from
+[test/2026-12-18-lockfile-local-actions](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-lockfile-local-actions)
+(runs [50313074114](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/actions/runs/50313074114),
+[50313071566](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/actions/runs/50313071566),
+[50313443673](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/actions/runs/50313443673),
+[50313296058](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/actions/runs/50313296058) and
+[50321324049](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/actions/runs/50321324049)). Plumber reads
+the files only, with no API call.
 
 ---
 
@@ -1341,6 +1432,23 @@ signal in false positives.
   run: echo "Title is $TITLE"
 ```
 
+An expression that can only expand to `true` or `false` is not flagged
+either: a comparison (`==`, `!=`, `<`, `>`, `<=`, `>=`), a `!`
+negation, a `contains()` / `startsWith()` / `endsWith()` call, or an
+`&&` / `||` combination of only those. A field on the left of `&&` is
+not flagged either: `&&` expands to its left operand only when that is
+empty. The check still fires when the field is the right operand of
+`&&` or an operand of `||`:
+
+```yaml
+# not flagged: the script only ever sees true or false
+- run: echo "approve=${{ github.event.comment.body == '/approve' }}" >> "$GITHUB_OUTPUT"
+# not flagged: the script only ever sees yes or no
+- run: echo "${{ github.event.comment.body && 'yes' || 'no' }}"
+# flagged: || expands to the comment body when the comparison is false
+- run: echo "${{ github.event.comment.body == '/approve' || github.event.comment.body }}"
+```
+
 When an Actions policy blocks `pull_request_target`, a finding that depends on it drops to low, keeps its place in the report and anchors no attack path; the note reads `pull_request_target is blocked by an Actions policy (<evidence>)`. Reading the policies needs admin rights; details in [ISSUE-804](#issue-804--pull-request-target-with-head-checkout).
 
 ---
@@ -1382,7 +1490,10 @@ Attacker-controlled content reaches `$GITHUB_ENV` or `$GITHUB_PATH`.
 Those files are sticky: every following step inherits the variables and
 PATH entries they define. Injecting `NODE_OPTIONS=--require=./exfil.js`
 hijacks every later Node invocation; front-loading a directory onto
-`$GITHUB_PATH` shadows a real binary. Two shapes are flagged.
+`$GITHUB_PATH` shadows a real binary. Two shapes are flagged. As for
+ISSUE-207, an expression that expands to `true` or `false` (a comparison,
+`!`, `contains()` and the like) is not untrusted content, and neither is
+a field on the left of `&&`.
 
 **Direct.** The untrusted expression and the redirect are on the same
 `run:` line.
@@ -1836,7 +1947,13 @@ stays exploitable instead of meeting a revoked token.
 **Severity:** `low` • **Control:** `checkoutMustNotPersistCredentials`
 
 `actions/checkout` writes the GITHUB_TOKEN into the cloned repo's
-`.git/config` by default. On its own that is latent hygiene: the token
+`.git/config` by default, from v2 on. Version 1 has no
+`persist-credentials` input and writes nothing there
+([test/2026-12-18-checkout-v1-credentials](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-18-checkout-v1-credentials)),
+so a checkout at
+`@v1`, `@v1.x` or `@v1.x.y` is never reported, here or in ISSUE-310. A
+commit SHA is not resolved to its version and is judged like v2. On its
+own a persisted token is latent hygiene: the token
 is discarded when the job ends. It becomes a demonstrable leak only
 when a later step packs `.git` into an uploaded artifact (escalated to
 [ISSUE-310](#issue-310--artipacked-exfiltrated)) or when fork-controlled
@@ -2108,6 +2225,12 @@ jobs — labelling, milestones, comments, notifications — legitimately
 need them and are safe without an untrusted checkout. The finding fires
 only on the exploitable combination, and abstains when a job-level `if:`
 restricts execution to same-repository pull requests.
+
+A ref passed through step or job outputs (`needs.context.outputs.sha`)
+counts too, when the workflow shows that the output holds the fork's
+commit: set from a `run:` step's `$GITHUB_OUTPUT` or directly in the
+job's `outputs:`. So does a ref read from an `env:` block
+(`env.REF`) that holds the fork's commit or such an output.
 
 ```yaml
 # ❌ before — workflow_run checks out the PR head from a chained workflow
@@ -2830,6 +2953,7 @@ and in `.plumber.yaml`) is declared in
 | ISSUE-703 | `actionsMustNotCarryKnownCVEs` |
 | ISSUE-711 | `actionsMustNotDuplicateRunnerBuiltins` |
 | ISSUE-714 / 715 / 716 | `actionsMustNotExecuteMutableRemoteCode` |
+| ISSUE-718 | `workflowLockfileMustListReferences` |
 | ISSUE-213 | `workflowMustNotExportEntireGitHubContext` |
 | ISSUE-214 | `workflowMustPinPackageInstalls` |
 | ISSUE-215 | `workflowMustNotInjectVarsInScripts` |

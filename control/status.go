@@ -257,6 +257,7 @@ var nestedActionControls = map[string]bool{
 	"externalRefsMustNotCollide":                   true,
 	"actionsMustNotDuplicateRunnerBuiltins":        true,
 	"actionsMustNotExecuteMutableRemoteCode":       true,
+	"workflowLockfileMustListReferences":           true,
 	"checkoutMustNotPersistCredentials":            true,
 	"pullRequestTargetMustNotCheckoutHead":         true,
 	"publishWorkflowsMustUseOidcTrustedPublishing": true,

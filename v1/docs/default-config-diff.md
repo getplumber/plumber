@@ -19,25 +19,9 @@ This document goes away at the switch (step 15 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 5 | 1 | 51 | 0 |
+| 3 | 0 | 54 | 0 |
 
 ## Changed
-
-### github.actions.authorized_sources
-
-v0: `github.controls.githubActionMustComeFromAuthorizedSources`
-
-v1 writes `include_plumber_defaults: true`, the value the old CLI used when the key is absent. v0 left it out of its default and applied true in code; v1 has no such rule, so the default states it.
-
-```diff
-  enabled: true
-+ include_plumber_defaults: true
-  minimum_stars: 20000
-  trust_github_official_actions: true
-… 144 unchanged lines
-      - flatpak/*
-      - peter-evans/*
-```
 
 ### github.pipeline.authorized_runners
 
@@ -48,22 +32,6 @@ v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the ot
 ```diff
   enabled: false
 + forbid_github_or_gitlab_hosted_runners: false
-```
-
-### gitlab.container.authorized_sources
-
-v0: `gitlab.controls.containerImageMustComeFromAuthorizedSources`
-
-v1 writes `include_plumber_defaults: true`, the value the old CLI used when the key is absent. v0 left it out of its default and applied true in code; v1 has no such rule, so the default states it.
-
-```diff
-  enabled: true
-+ include_plumber_defaults: true
-  trust_docker_hub_official_images: true
-  trusted_urls:
-… 96 unchanged lines
-      - redhat/*
-      - opensuse/*
 ```
 
 ### gitlab.pipeline.authorized_runners
@@ -88,20 +56,16 @@ v1's file has a new shape: every key is snake_case and a control holds named che
 
 ## New in v1
 
-### analyze
-
-New in v1: the `analyze` options that say what a run checks or how strict it is (project-structure.md, Configuration). The values are the defaults of the old CLI's flags. The zero ones are left out: `resolve_depth` 0, `sanity` and `fail_warnings` off. `min_score` and `min_points` have no default: `analyze` requires 100 points when neither is set, as the old CLI does.
-
-```yaml
-score_profile: v4
-```
+None.
 
 ## Identical
 
 The same values under v1's key. The v0 key follows when it differs.
 
 - `github.actions.archived` (v0: `github.controls.actionsMustNotBeArchived`)
+- `github.actions.authorized_sources` (v0: `github.controls.githubActionMustComeFromAuthorizedSources`)
 - `github.actions.known_cves` (v0: `github.controls.actionsMustNotCarryKnownCVEs`)
+- `github.actions.lockfile_missing_refs` (v0: `github.controls.workflowLockfileMustListReferences`)
 - `github.actions.missing_refs` (v0: `github.controls.actionRefsMustExistUpstream`)
 - `github.actions.mutable_remote_code` (v0: `github.controls.actionsMustNotExecuteMutableRemoteCode`)
 - `github.actions.pinned_by_sha` (v0: `github.controls.actionsMustBePinnedByCommitSha`)
@@ -126,6 +90,7 @@ The same values under v1's key. The v0 key follows when it differs.
 - `github.workflow.untrusted_checkout` (v0: `github.controls.pullRequestTargetMustNotCheckoutHead`)
 - `github.workflow.write_all_permissions` (v0: `github.controls.workflowMustNotGrantPermissionsWriteAll`)
 - `gitlab.components.authorized_sources` (v0: `gitlab.controls.componentMustComeFromAuthorizedSources`)
+- `gitlab.container.authorized_sources` (v0: `gitlab.controls.containerImageMustComeFromAuthorizedSources`)
 - `gitlab.container.forbidden_tags` (v0: `gitlab.controls.containerImageMustNotUseForbiddenTags`)
 - `gitlab.functions.authorized_sources` (v0: `gitlab.controls.functionMustComeFromAuthorizedSources`)
 - `gitlab.includes.forbidden_versions` (v0: `gitlab.controls.includesMustNotUseForbiddenVersions`)

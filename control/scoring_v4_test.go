@@ -924,3 +924,22 @@ func TestV4CountsTakesTheStrongestOfSeveralPathsForAPrivilegeFinding(t *testing.
 		}
 	}
 }
+
+// Three jobs whose guarded download never runs cost three Low findings,
+// not the whole individual findings' cap (#390).
+func TestGuardedDownloadsThatNeverRunArePricedLow(t *testing.T) {
+	var findings []opaengine.Finding
+	for _, job := range []string{"a", "b", "c"} {
+		findings = append(findings, finding("ISSUE-714", job, map[string]any{
+			"uses":          "dtolnay/rust-toolchain@deadbeef",
+			"downloadGuard": "rustup",
+			"runsOn":        []any{"ubuntu-latest"},
+		}))
+	}
+	sit := &Situation{Provider: "github", Jobs: map[string]JobSituation{"a": {}, "b": {}, "c": {}}}
+	markGatedFindings(findings, sit)
+	score := ComputePlumberScoreV4(ScoreInputV4{Findings: findings, Paths: assemblePaths(findings, sit)})
+	if score.FinalPoints != 94 || score.Counts.Low != 3 || score.Counts.High != 0 || len(score.PathLosses) != 0 {
+		t.Errorf("points = %v, counts = %+v, path losses = %+v, want 94, three low and no path", score.FinalPoints, score.Counts, score.PathLosses)
+	}
+}

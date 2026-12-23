@@ -5,12 +5,13 @@ import "github.com/getplumber/plumber/v1/pkg/config/control"
 type Actions struct {
 	control.Toggle
 
-	PinnedBySHA       PinnedBySHA       `json:"pinned_by_sha"`
-	AuthorizedSources AuthorizedSources `json:"authorized_sources"`
-	Archived          Archived          `json:"archived"`
-	MissingRefs       MissingRefs       `json:"missing_refs"`
-	KnownCVEs         KnownCVEs         `json:"known_cves"`
-	MutableRemoteCode MutableRemoteCode `json:"mutable_remote_code"`
+	PinnedBySHA         PinnedBySHA         `json:"pinned_by_sha"`
+	AuthorizedSources   AuthorizedSources   `json:"authorized_sources"`
+	Archived            Archived            `json:"archived"`
+	MissingRefs         MissingRefs         `json:"missing_refs"`
+	LockfileMissingRefs LockfileMissingRefs `json:"lockfile_missing_refs"`
+	KnownCVEs           KnownCVEs           `json:"known_cves"`
+	MutableRemoteCode   MutableRemoteCode   `json:"mutable_remote_code"`
 }
 
 type PinnedBySHA struct {
@@ -36,6 +37,10 @@ type Archived struct {
 }
 
 type MissingRefs struct {
+	control.Toggle
+}
+
+type LockfileMissingRefs struct {
 	control.Toggle
 }
 
@@ -212,6 +217,9 @@ func defaultActions() Actions {
 		MissingRefs: MissingRefs{
 			Enabled: true,
 		},
+		LockfileMissingRefs: LockfileMissingRefs{
+			Enabled: true,
+		},
 		KnownCVEs: KnownCVEs{
 			Enabled: true,
 		},
@@ -231,7 +239,7 @@ func actions() control.Control {
 				Setting:           "pinned_by_sha",
 				Severity:          control.SeverityHigh,
 				Title:             "Third-party action reference is not pinned by commit SHA",
-				Description:       "A GitHub Actions workflow references a third-party action with a mutable ref (tag or branch) instead of a 40-character commit SHA. Tag and branch refs can be reassigned by the action's maintainer, or by an attacker who compromises the action's repository, to point at arbitrary code, which then runs inside the caller workflow with its secrets. The March 2025 tj-actions/changed-files compromise (CVE-2025-30066) propagated this way to hundreds of repositories, including aquasecurity/trivy. A tag backed by an immutable GitHub release (`immutable: true` on the release of that exact tag) can never be moved or deleted, so it is accepted as pinned and listed with `pinnedVia: immutable_release`; a floating major tag such as `@v4` has no release behind it and is still reported. The exemption needs a GitHub token: when the release cannot be read, the reference is reported. When the analyzed branch commits a workflow dependency lockfile (`.github/workflows/actions.lock`), the runner executes the commits it records for the repository's own steps, so those are accepted and listed with `pinnedVia: workflow_lockfile`. Reusable workflows are not in the lockfile schema: a reusable-workflow call is still reported when its ref is mutable, and so are the steps of a reusable workflow defined in another repository (that repository's own lockfile is not read). A caller's run fails to start when a called reusable workflow has no lockfile of its own, but that requirement does not pin the call. Plumber reads only the lockfile's presence: GitHub refuses to start any workflow the lockfile does not fully cover (not listed, stale or missing entry, malformed file).",
+				Description:       "A GitHub Actions workflow references a third-party action with a mutable ref (tag or branch) instead of a 40-character commit SHA. Tag and branch refs can be reassigned by the action's maintainer, or by an attacker who compromises the action's repository, to point at arbitrary code, which then runs inside the caller workflow with its secrets. The March 2025 tj-actions/changed-files compromise (CVE-2025-30066) propagated this way to hundreds of repositories, including aquasecurity/trivy. A tag backed by an immutable GitHub release (`immutable: true` on the release of that exact tag) can never be moved or deleted, so it is accepted as pinned and listed with `pinnedVia: immutable_release`; a floating major tag such as `@v4` has no release behind it and is still reported. The exemption needs a GitHub token: when the release cannot be read, the reference is reported. When the analyzed branch commits a workflow dependency lockfile (`.github/workflows/actions.lock`), the runner executes the commits it records for the steps of the workflows it lists under `workflows:`, so a step whose workflow lists its reference, with a dependency entry, is accepted and listed with `pinnedVia: workflow_lockfile`. GitHub applies the lockfile per workflow file: a workflow it does not list runs its actions at their live refs, and its steps are reported with a message that says so. Reusable workflows are not in the lockfile schema: a reusable-workflow call is still reported when its ref is mutable, and so are the steps of a reusable workflow defined in another repository (that repository's own lockfile is not read). A caller's run fails to start when a called reusable workflow has no lockfile of its own, but that requirement does not pin the call. A lockfile Plumber cannot read (not YAML, an unknown `version`) locks no step, with a warning.",
 				Remediation:       "Replace `uses: owner/action@v4` with `uses: owner/action@<40-char-sha>` and add a `# vX.Y.Z` comment to document the version, or reference the exact tag of an immutable release (`uses: owner/action@v4.2.1`) when the action publishes immutable releases. Tools like Dependabot's `version-update-strategy: sha-and-version` can automate the update flow. For step references, a workflow lockfile is an alternative (`gh extension install github/gh-actions-lock && gh actions-lock`); lockfiles are not available on GitHub Enterprise Server, and workflows using local-path actions cannot be onboarded yet. Reusable workflow calls still need a commit SHA, lockfile or not. Official GitHub-owned actions (actions/*, github/*) can be excluded if they are in the workflow's trusted boundary.",
 				NestedRemediation: "Pin the outermost action to a commit SHA whose definition pins this reference, or vendor the chain into `./.github/actions/` and pin it there. The reference sits in a container you do not edit (the finding names it), so asking its maintainer to pin it is the lasting fix.",
 				Role:              control.RoleEntry,
@@ -267,6 +275,15 @@ func actions() control.Control {
 				NestedRemediation: "Pin the outermost action to a version whose chain only pins commits that exist upstream, or vendor the chain into `./.github/actions/` with a pin that exists. The bad pin sits in a container you do not edit (the finding names it), so report it to its maintainer.",
 				Role:              control.RoleEntry,
 				EntryKind:         control.EntryMutableDependency,
+			},
+			{
+				Code:        "ISSUE-718",
+				Setting:     "lockfile_missing_refs",
+				Severity:    control.SeverityMedium,
+				Title:       "Workflow lockfile misses a reference",
+				Description: "The workflow lockfile (`.github/workflows/actions.lock`) lists the workflow under `workflows:`, and the runner then requires every remote action the workflow uses to be listed in that entry. A `uses:` written in the workflow that the entry does not list stops the whole run at startup (`Invalid lockfile: The lockfile is missing ...`), whether or not `dependencies:` has an entry for it. A remote action inside a `./` or `$/` composite action of the repository is checked when the step runs: one the entry does not list fails that step (`lockfile missing pin for ...`) after the earlier steps ran. `gh actions-lock` cannot list what a `./` composite uses, so a `./` composite fails in a listed workflow unless every remote action it calls is also one the workflow uses directly. An entry written `[]` gives the job no lockfile at runtime, so only the workflow's own steps are checked there. The reference never runs unlocked: the run or the step fails, and the usual way out, dropping the workflow from the lockfile, runs every action of it at its live ref.",
+				Remediation: "Run `gh actions-lock` to add the reference to the workflow's entry. For a `./` composite the workflow calls, run `gh actions-lock --migrate-local-actions`, which rewrites `uses: ./…` to the self-repository form `uses: $/…` that the lockfile can cover, then locks what it uses. The flag does not touch a composite's `action.yml`: change a `./` written there to `$/` by hand.",
+				Role:        control.RoleHygiene,
 			},
 			{
 				Code:              "ISSUE-703",

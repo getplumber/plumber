@@ -43,6 +43,7 @@ stderr: |+
     - securityJobsMustNotBeWeakened
     - tagMustBeProtected
     - untrustedTriggersMustNotWriteCache
+    - workflowLockfileMustListReferences
     - workflowMustIncludeRequiredActions
     - workflowMustNotExportEntireSecretsContext
     - workflowMustNotGrantPermissionsWriteAll

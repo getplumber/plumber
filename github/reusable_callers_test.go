@@ -272,6 +272,9 @@ jobs:
 		{"ACME/APP/.github/workflows/_upload.yml@v1", "_upload.yml"},
 		{"acme/other/.github/workflows/_upload.yml@main", ""},
 		{"acme/app-fork/.github/workflows/_upload.yml@main", ""},
+		{"./.github/workflows/_upload.yml", "_upload.yml"},
+		{"$/.github/workflows/_upload.yml", "_upload.yml"},
+		{"$/.github/actions/x", ""},
 	} {
 		if got := localWorkflowFile(c.uses, "acme/app"); got != c.want {
 			t.Errorf("localWorkflowFile(%q) = %q, want %q", c.uses, got, c.want)

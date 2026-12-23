@@ -32,6 +32,11 @@ const githubWorkflowLockfile = githubWorkflowsSubdir + "/" + githubWorkflowLockf
 // maxWorkflowFileBytes bounds a single workflow / dependabot file read.
 const maxWorkflowFileBytes = 1 << 20 // 1 MiB
 
+// maxWorkflowLockfileBytes bounds the workflow lockfile read. The file
+// lists every workflow of the repository with its references, so it
+// grows past the bound of a single workflow file.
+const maxWorkflowLockfileBytes = 16 << 20 // 16 MiB
+
 // resolveWithinRoot joins relParts onto rootDir and returns the path only when
 // it resolves inside rootDir, with symlinks resolved on both sides. ok is false
 // when the path escapes the repository (e.g. a committed symlink), so the
@@ -177,7 +182,10 @@ func ScanGitHubWorkflowsWithProgress(projectPath, defaultBranch, rootDir, apiHos
 	}
 	pipeline.RenovateConfigPath = scanRenovateConfig(rootDir)
 	pipeline.SecurityPolicyPath = scanSecurityPolicy(rootDir)
-	pipeline.WorkflowLockfilePath = scanWorkflowLockfile(rootDir)
+	lockPath, lockText, lockErr := scanWorkflowLockfile(rootDir)
+	if err := applyWorkflowLockfile(pipeline, lockPath, lockText, lockErr); err != nil {
+		partialErrors = append(partialErrors, err)
+	}
 	pipeline.Dockerfiles = scanDockerfiles(rootDir)
 	// Reserve 3 leading/trailing steps around the per-action phase:
 	// "Scanning" at step 1, "Evaluating policies" at step (total-1)
@@ -426,6 +434,7 @@ func toActionMetadata(meta GitHubMetadata) *ir.ActionMetadata {
 		LatestTag:             meta.LatestTag,
 		LatestReleaseSha:      meta.LatestReleaseSha,
 		RefIsAmbiguous:        meta.RefIsAmbiguous,
+		RefBranchDiffers:      meta.RefBranchDiffers,
 		RefIsImmutableRelease: meta.RefIsImmutableRelease,
 		Advisories:            meta.Advisories,
 		AdvisorySeverities:    meta.AdvisorySeverities,
@@ -1322,13 +1331,18 @@ func parseGitHubWorkflowJobs(data []byte, namespace, originFile string) ([]ir.Jo
 		locations:            scanGitHubJobLocations(data),
 	}
 
-	jobs := make([]ir.Job, 0, len(wf.Jobs))
+	sections := make(map[string]map[string]any, len(wf.Jobs))
 	for jobName, v := range wf.Jobs {
-		section, ok := ghCastStringMap(v)
-		if !ok {
-			continue
+		if section, ok := ghCastStringMap(v); ok {
+			sections[jobName] = section
 		}
-		jobs = append(jobs, buildJob(jobName, section, wfCtx, namespace, originFile))
+	}
+	sources := outputSources{workflowEnv: wfCtx.env, jobs: sections, steps: map[string]*outputStep{}}
+	jobs := make([]ir.Job, 0, len(sections))
+	for jobName, section := range sections {
+		job := buildJob(jobName, section, wfCtx, namespace, originFile)
+		sources.annotate(jobName, job.Uses)
+		jobs = append(jobs, job)
 	}
 	return jobs, nil
 }
@@ -1531,7 +1545,7 @@ func extractGitHubUses(v any) []ir.Action {
 		if !ok || uses == "" {
 			continue
 		}
-		action := ir.Action{Uses: uses}
+		action := ir.Action{Uses: uses, Env: normalizeGitHubEnv(stepMap["env"])}
 		if name, ok := stepMap["name"].(string); ok {
 			action.Name = name
 		}

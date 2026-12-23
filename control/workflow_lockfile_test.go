@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/getplumber/plumber/configuration"
@@ -35,19 +34,19 @@ func pinnedShaConfig() *configuration.PlumberConfig {
 }
 
 // lockfilePipeline mixes the shapes #542 separates: the repository's own
-// steps (locked by its lockfile), a same-repo local action (exempt as
-// local, never listed as locked), a reusable-workflow call (never locked)
-// and a job appended from another repository's reusable workflow (its
-// steps are governed by that repository's lockfile, not read yet).
-func lockfilePipeline(lockfile string) *ir.NormalizedPipeline {
+// steps (locked when the collector marked them, #658), a reusable-workflow
+// call (never locked) and a job appended from another repository's
+// reusable workflow (its steps are governed by that repository's lockfile,
+// not read yet).
+func lockfilePipeline(lockfile string, locked bool) *ir.NormalizedPipeline {
 	via := []string{"octo/shared/.github/workflows/ci.yml@v1.2.0"}
-	return &ir.NormalizedPipeline{
+	p := &ir.NormalizedPipeline{
 		ProjectPath:          "me/repo",
 		WorkflowLockfilePath: lockfile,
 		Jobs: []ir.Job{
 			{Name: "ci/build", Uses: []ir.Action{
-				{Uses: "docker/setup-qemu-action@v3.6.0", Line: 11},
-				{Uses: "codecov/codecov-action@v5", Line: 12},
+				{Uses: "docker/setup-qemu-action@v3.6.0", Line: 11, LockedByLockfile: locked},
+				{Uses: "codecov/codecov-action@v5", Line: 12, LockedByLockfile: locked},
 				{Uses: "docker/build-push-action@0123456789abcdef0123456789abcdef01234567", Line: 13},
 			}},
 			{Name: "ci/shared", ReusableWorkflowUses: "octo/shared/.github/workflows/ci.yml@v1.2.0"},
@@ -56,12 +55,16 @@ func lockfilePipeline(lockfile string) *ir.NormalizedPipeline {
 			}},
 		},
 	}
+	if lockfile != "" {
+		p.WorkflowLockfile = &ir.WorkflowLockfile{Version: "v0.0.3", Workflows: map[string][]string{}}
+	}
+	return p
 }
 
 func TestAggregate_WorkflowLockfileCoversOwnStepsOnly(t *testing.T) {
 	pc := &configuration.PlumberConfig{GitHub: &configuration.ProviderConfig{}}
 
-	stats := AggregateGitHubStats(lockfilePipeline(lockfilePath), pc)
+	stats := AggregateGitHubStats(lockfilePipeline(lockfilePath, true), pc)
 	if stats.WorkflowLockfilePath != lockfilePath {
 		t.Errorf("WorkflowLockfilePath = %q", stats.WorkflowLockfilePath)
 	}
@@ -76,32 +79,31 @@ func TestAggregate_WorkflowLockfileCoversOwnStepsOnly(t *testing.T) {
 		t.Errorf("ActionRefsUnpinned = %d, want 2 (the reusable call and the nested step)", stats.ActionRefsUnpinned)
 	}
 
-	without := AggregateGitHubStats(lockfilePipeline(""), pc)
-	if len(without.ActionRefsWorkflowLockfile) != 0 || without.ActionRefsUnpinned != 4 {
-		t.Errorf("without a lockfile: locked %v, unpinned %d, want none and 4", without.ActionRefsWorkflowLockfile, without.ActionRefsUnpinned)
-	}
-
-	// A same-repo `$/` action (the form gh actions-lock writes) is never
-	// listed as locked.
-	local := lockfilePipeline(lockfilePath)
-	local.Jobs[0].Uses = append(local.Jobs[0].Uses, ir.Action{Uses: "$/.github/actions/setup"})
-	for _, r := range AggregateGitHubStats(local, pc).ActionRefsWorkflowLockfile {
-		if strings.HasPrefix(r.Uses, "$/") {
-			t.Errorf("local ref listed as locked: %+v", r)
+	for name, p := range map[string]*ir.NormalizedPipeline{
+		"without a lockfile":        lockfilePipeline("", false),
+		"with an unlisted workflow": lockfilePipeline(lockfilePath, false),
+	} {
+		got := AggregateGitHubStats(p, pc)
+		if len(got.ActionRefsWorkflowLockfile) != 0 || got.ActionRefsUnpinned != 4 {
+			t.Errorf("%s: locked %v, unpinned %d, want none and 4", name, got.ActionRefsWorkflowLockfile, got.ActionRefsUnpinned)
 		}
 	}
 }
 
 // TestWorkflowLockfileRegoAndGoAgree keeps the unpinned counter equal to
-// the ISSUE-701 findings, with and without the lockfile.
+// the ISSUE-701 findings, with and without the lockfile, and with a
+// lockfile that does not list the workflow.
 func TestWorkflowLockfileRegoAndGoAgree(t *testing.T) {
 	engine := opaengine.New()
 	if err := engine.LoadFromFSFiltered(policies.FS, nil); err != nil {
 		t.Fatalf("load policies: %v", err)
 	}
 	pc := pinnedShaConfig()
-	for _, lockfile := range []string{"", lockfilePath} {
-		pipeline := lockfilePipeline(lockfile)
+	for _, tc := range []struct {
+		lockfile string
+		locked   bool
+	}{{"", false}, {lockfilePath, true}, {lockfilePath, false}} {
+		lockfile, pipeline := tc.lockfile, lockfilePipeline(tc.lockfile, tc.locked)
 		findings, err := evaluateStrict(engine, context.Background(), pipeline, buildEngineConfig(pc.ControlsFor("github"), ""))
 		if err != nil {
 			t.Fatalf("evaluate: %v", err)
@@ -118,7 +120,21 @@ func TestWorkflowLockfileRegoAndGoAgree(t *testing.T) {
 	}
 }
 
-func writeLockfileTaskRepo(t *testing.T, withLockfile bool) string {
+// lockfileListing is a lockfile that onboards workflow only, with the
+// step of lockfileTaskWorkflow (#658).
+func lockfileListing(workflow string) string {
+	return `version: 'v0.0.3'
+workflows:
+    '.github/workflows/` + workflow + `':
+        - 'codecov/codecov-action@v5'
+dependencies:
+    'codecov/codecov-action@v5':
+        ref: 'v5'
+        commit: 'sha1-0123456789abcdef0123456789abcdef01234567'
+`
+}
+
+func writeLockfileTaskRepo(t *testing.T, lockfile string) string {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, ".github", "workflows")
@@ -128,8 +144,8 @@ func writeLockfileTaskRepo(t *testing.T, withLockfile bool) string {
 	if err := os.WriteFile(filepath.Join(dir, "ci.yml"), []byte(lockfileTaskWorkflow), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if withLockfile {
-		if err := os.WriteFile(filepath.Join(dir, "actions.lock"), []byte("version: v0.0.3\n"), 0o644); err != nil {
+	if lockfile != "" {
+		if err := os.WriteFile(filepath.Join(dir, "actions.lock"), []byte(lockfile), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -149,33 +165,37 @@ func issue701Uses(result *AnalysisResult) []string {
 }
 
 // TestRunGitHubAnalysis_WorkflowLockfile runs the whole local path on a
-// checkout: with the lockfile only the reusable call keeps its ISSUE-701,
-// the control stays evaluated (failed, never skipped), and the locked step
-// is counted.
+// checkout: with a lockfile that lists the workflow only the reusable call
+// keeps its ISSUE-701, the control stays evaluated (failed, never
+// skipped), and the locked step is counted. A lockfile that onboards
+// another workflow only locks nothing here (#658).
 func TestRunGitHubAnalysis_WorkflowLockfile(t *testing.T) {
 	cases := []struct {
-		lockfile bool
+		name     string
+		lockfile string
 		want     []string
+		locked   int
 	}{
-		{false, []string{"codecov/codecov-action@v5", "octo/shared/.github/workflows/ci.yml@v1.2.0"}},
-		{true, []string{"octo/shared/.github/workflows/ci.yml@v1.2.0"}},
+		{"no lockfile", "", []string{"codecov/codecov-action@v5", "octo/shared/.github/workflows/ci.yml@v1.2.0"}, 0},
+		{"workflow listed", lockfileListing("ci.yml"), []string{"octo/shared/.github/workflows/ci.yml@v1.2.0"}, 1},
+		{"workflow not listed", lockfileListing("release.yml"), []string{"codecov/codecov-action@v5", "octo/shared/.github/workflows/ci.yml@v1.2.0"}, 0},
 	}
 	for _, tc := range cases {
 		conf := &configuration.Configuration{ProjectPath: "owner/repo", GitRepoRoot: writeLockfileTaskRepo(t, tc.lockfile), PlumberConfig: pinnedShaConfig()}
 		result, err := RunGitHubAnalysis(conf)
 		if err != nil {
-			t.Fatalf("lockfile=%v: %v", tc.lockfile, err)
+			t.Fatalf("%s: %v", tc.name, err)
 		}
 		if got := issue701Uses(result); !slices.Equal(got, tc.want) {
-			t.Errorf("lockfile=%v: ISSUE-701 on %v, want %v", tc.lockfile, got, tc.want)
+			t.Errorf("%s: ISSUE-701 on %v, want %v", tc.name, got, tc.want)
 		}
-		if n := len(result.GitHubStats.ActionRefsWorkflowLockfile); (n == 1) != tc.lockfile {
-			t.Errorf("lockfile=%v: %d ref(s) counted as locked", tc.lockfile, n)
+		if n := len(result.GitHubStats.ActionRefsWorkflowLockfile); n != tc.locked {
+			t.Errorf("%s: %d ref(s) counted as locked, want %d", tc.name, n, tc.locked)
 		}
 		for _, e := range GitHubControls(conf.PlumberConfig) {
 			if e.ControlName == "actionsMustBePinnedByCommitSha" {
 				if got := StatusFor(e, result, len(tc.want)); got != StatusFailed {
-					t.Errorf("lockfile=%v: status = %q, want %q", tc.lockfile, got, StatusFailed)
+					t.Errorf("%s: status = %q, want %q", tc.name, got, StatusFailed)
 				}
 			}
 		}
@@ -186,7 +206,7 @@ func TestRunGitHubAnalysisRemote_WorkflowLockfile(t *testing.T) {
 	swapRemoteScan(t, func(host, owner, repo, ref string, enrich, scanMutableExec bool, progressFn githubpkg.ProgressFunc) (*ir.NormalizedPipeline, []error, error) {
 		p, errs, err := remoteScanStub(host, owner, repo, ref, enrich, scanMutableExec, progressFn)
 		p.Jobs = []ir.Job{
-			{Name: "ci/build", Uses: []ir.Action{{Uses: "codecov/codecov-action@v5"}}},
+			{Name: "ci/build", Uses: []ir.Action{{Uses: "codecov/codecov-action@v5", LockedByLockfile: true}}},
 			{Name: "ci/shared", ReusableWorkflowUses: "octo/shared/.github/workflows/ci.yml@v1.2.0"},
 		}
 		p.WorkflowLockfilePath = lockfilePath

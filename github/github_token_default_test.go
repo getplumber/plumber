@@ -2,8 +2,10 @@ package github
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 )
 
@@ -70,6 +72,16 @@ func jobsPage(ids ...int64) map[string]any {
 	return map[string]any{"jobs": jobs}
 }
 
+// pushPage serves runs on the push listing and an empty page for every
+// other event, so a test sees each run once, in the order the lane reads
+// them: the highest run id first.
+func pushPage(w http.ResponseWriter, r *http.Request, runs ...remoteRun) {
+	if r.URL.Query().Get("event") != "push" {
+		runs = nil
+	}
+	_ = json.NewEncoder(w).Encode(runsPage(runs...))
+}
+
 // eligibleOnly returns an eligible func reporting true only for paths
 // in want.
 func eligibleOnly(want ...string) func(string) bool {
@@ -115,15 +127,15 @@ func TestFetchGitHubDefaultTokenWrite_LogRouteSkipsIneligibleRunsAndParsesWrite(
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/owner/repo/actions/runs", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(runsPage(
-			pushRun(100, ".github/workflows/declared.yml"),
-			pushRun(200, ".github/workflows/default.yml"),
-		))
-	})
-	mux.HandleFunc("/repos/owner/repo/actions/runs/100/jobs", func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("the ineligible run's jobs must never be fetched")
+		pushPage(w, r,
+			pushRun(200, ".github/workflows/declared.yml"),
+			pushRun(100, ".github/workflows/default.yml"),
+		)
 	})
 	mux.HandleFunc("/repos/owner/repo/actions/runs/200/jobs", func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("the ineligible run's jobs must never be fetched")
+	})
+	mux.HandleFunc("/repos/owner/repo/actions/runs/100/jobs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(jobsPage(55))
 	})
 	mux.HandleFunc("/repos/owner/repo/actions/jobs/55/logs", func(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +165,7 @@ func TestFetchGitHubDefaultTokenWrite_LogRouteSkipsIneligibleRunsAndParsesWrite(
 // third is the one actually read.
 func TestFetchGitHubDefaultTokenWrite_LogRouteSkipsForkAndDependabotRuns(t *testing.T) {
 	forkRun := remoteRun{
-		ID: 1, Path: ".github/workflows/ci.yml", Event: "pull_request", HeadBranch: "feature",
+		ID: 3, Path: ".github/workflows/ci.yml", Event: "pull_request", HeadBranch: "feature",
 		Repository:      &remoteRepoRef{FullName: "owner/repo"},
 		HeadRepository:  &remoteRepoRef{FullName: "forker/repo"},
 		Actor:           &remoteActor{Login: "forker"},
@@ -162,19 +174,19 @@ func TestFetchGitHubDefaultTokenWrite_LogRouteSkipsForkAndDependabotRuns(t *test
 	dependabotRun := pushRun(2, ".github/workflows/ci.yml")
 	dependabotRun.Actor = &remoteActor{Login: "dependabot[bot]"}
 	dependabotRun.TriggeringActor = &remoteActor{Login: "dependabot[bot]"}
-	eligibleRun := pushRun(3, ".github/workflows/ci.yml")
+	eligibleRun := pushRun(1, ".github/workflows/ci.yml")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/owner/repo/actions/runs", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(runsPage(forkRun, dependabotRun, eligibleRun))
+		pushPage(w, r, forkRun, dependabotRun, eligibleRun)
 	})
-	mux.HandleFunc("/repos/owner/repo/actions/runs/1/jobs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/owner/repo/actions/runs/3/jobs", func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("the fork pull_request run must never be fetched")
 	})
 	mux.HandleFunc("/repos/owner/repo/actions/runs/2/jobs", func(w http.ResponseWriter, r *http.Request) {
 		t.Errorf("the dependabot run must never be fetched")
 	})
-	mux.HandleFunc("/repos/owner/repo/actions/runs/3/jobs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/owner/repo/actions/runs/1/jobs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(jobsPage(9))
 	})
 	mux.HandleFunc("/repos/owner/repo/actions/jobs/9/logs", func(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +199,7 @@ func TestFetchGitHubDefaultTokenWrite_LogRouteSkipsForkAndDependabotRuns(t *test
 
 	write, source := FetchGitHubDefaultTokenWrite(server.URL, "owner", "repo", "main", false, eligibleOnly(".github/workflows/ci.yml"))
 	if write != "true" || source != "log" {
-		t.Errorf("write/source = %q/%q, want true/log (the third run)", write, source)
+		t.Errorf("write/source = %q/%q, want true/log (the oldest run)", write, source)
 	}
 }
 
@@ -301,15 +313,17 @@ func TestFetchGitHubDefaultTokenWrite_NoBlockFallsThroughToEffect(t *testing.T) 
 func TestFetchGitHubDefaultTokenWrite_JobFetchFailureSkipsToTheNextRun(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/repos/owner/repo/actions/runs", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(runsPage(
-			pushRun(1, ".github/workflows/ci.yml"),
+		pushPage(w, r,
 			pushRun(2, ".github/workflows/ci.yml"),
-		))
+			pushRun(1, ".github/workflows/ci.yml"),
+		)
 	})
-	mux.HandleFunc("/repos/owner/repo/actions/runs/1/jobs", func(w http.ResponseWriter, r *http.Request) {
+	failedFetch := false
+	mux.HandleFunc("/repos/owner/repo/actions/runs/2/jobs", func(w http.ResponseWriter, r *http.Request) {
+		failedFetch = true
 		w.WriteHeader(http.StatusNotFound)
 	})
-	mux.HandleFunc("/repos/owner/repo/actions/runs/2/jobs", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/repos/owner/repo/actions/runs/1/jobs", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(jobsPage(9))
 	})
 	mux.HandleFunc("/repos/owner/repo/actions/jobs/9/logs", func(w http.ResponseWriter, r *http.Request) {
@@ -322,7 +336,10 @@ func TestFetchGitHubDefaultTokenWrite_JobFetchFailureSkipsToTheNextRun(t *testin
 
 	write, source := FetchGitHubDefaultTokenWrite(server.URL, "owner", "repo", "main", false, eligibleOnly(".github/workflows/ci.yml"))
 	if write != "true" || source != "log" {
-		t.Errorf("write/source = %q/%q, want true/log (the second run's job)", write, source)
+		t.Errorf("write/source = %q/%q, want true/log (the older run's job)", write, source)
+	}
+	if !failedFetch {
+		t.Errorf("the newest run's job fetch was never tried")
 	}
 }
 
@@ -534,5 +551,92 @@ func TestRunSafeForDefaultToken(t *testing.T) {
 	dependabotTriggering.TriggeringActor = &remoteActor{Login: "dependabot[bot]"}
 	if runSafeForDefaultToken(dependabotTriggering, "owner", "repo", "main") {
 		t.Error("a run triggering actor of dependabot[bot]: want unsafe")
+	}
+}
+
+// TestFetchGitHubDefaultTokenWrite_AsksForRunsByBranchAndEvent: the log
+// route asks for the default branch's push, schedule and
+// workflow_dispatch runs by name, so fork pull request runs never fill
+// the page (#701), and reads the newest run whatever its event. The
+// unfiltered listing serves only pull request runs here, as on a busy
+// repository.
+func TestFetchGitHubDefaultTokenWrite_AsksForRunsByBranchAndEvent(t *testing.T) {
+	prRun := pushRun(9, ".github/workflows/ci.yml")
+	prRun.Event, prRun.HeadBranch = "pull_request", "feature"
+	prRun.HeadRepository = &remoteRepoRef{FullName: "fork/repo"}
+	scheduleRun := pushRun(2, ".github/workflows/ci.yml")
+	scheduleRun.Event = "schedule"
+	cases := []struct {
+		name      string
+		byEvent   map[string][]remoteRun
+		failEvent string
+		wantWrite string
+	}{
+		{
+			name:      "a failed schedule listing leaves the push run",
+			byEvent:   map[string][]remoteRun{"push": {pushRun(1, ".github/workflows/ci.yml")}},
+			failEvent: "schedule",
+			wantWrite: "true",
+		},
+		{
+			name:      "a push run",
+			byEvent:   map[string][]remoteRun{"push": {pushRun(1, ".github/workflows/ci.yml")}},
+			wantWrite: "true",
+		},
+		{
+			name:      "a schedule run newer than the push run is read",
+			byEvent:   map[string][]remoteRun{"push": {pushRun(1, ".github/workflows/ci.yml")}, "schedule": {scheduleRun}},
+			wantWrite: "false",
+		},
+		{
+			name:      "no run of any eligible event",
+			byEvent:   map[string][]remoteRun{},
+			wantWrite: "unknown",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var queries []string
+			mux := http.NewServeMux()
+			mux.HandleFunc("/repos/owner/repo/actions/runs", func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query()
+				event := q.Get("event")
+				if event == "" {
+					_ = json.NewEncoder(w).Encode(runsPage(prRun))
+					return
+				}
+				if q.Get("branch") != "main" || q.Get("status") != "completed" {
+					t.Errorf("query = %v, want branch=main and status=completed", q)
+				}
+				queries = append(queries, event)
+				if event == tc.failEvent {
+					w.WriteHeader(http.StatusBadGateway)
+					return
+				}
+				_ = json.NewEncoder(w).Encode(runsPage(tc.byEvent[event]...))
+			})
+			for id, log := range map[int64]string{1: writeLogBody, 2: readOnlyLogBody} {
+				mux.HandleFunc(fmt.Sprintf("/repos/owner/repo/actions/runs/%d/jobs", id), func(w http.ResponseWriter, r *http.Request) {
+					_ = json.NewEncoder(w).Encode(jobsPage(id * 10))
+				})
+				mux.HandleFunc(fmt.Sprintf("/repos/owner/repo/actions/jobs/%d/logs", id*10), func(w http.ResponseWriter, r *http.Request) {
+					_, _ = w.Write([]byte(log))
+				})
+			}
+			mux.HandleFunc("/repos/owner/repo/releases", func(w http.ResponseWriter, r *http.Request) {
+				_ = json.NewEncoder(w).Encode([]any{})
+			})
+			server := httptest.NewServer(mux)
+			defer server.Close()
+			swapRESTClient(t, server)
+
+			write, _ := FetchGitHubDefaultTokenWrite(server.URL, "owner", "repo", "main", false, eligibleOnly(".github/workflows/ci.yml"))
+			if write != tc.wantWrite {
+				t.Errorf("write = %q, want %q", write, tc.wantWrite)
+			}
+			if want := []string{"push", "schedule", "workflow_dispatch"}; !slices.Equal(queries, want) {
+				t.Errorf("events asked = %v, want %v", queries, want)
+			}
+		})
 	}
 }

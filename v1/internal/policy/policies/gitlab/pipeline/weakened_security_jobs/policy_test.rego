@@ -12,7 +12,7 @@ on := {
 kw(value, line) := {"value": value, "file": ".gitlab-ci.yml", "line": line}
 
 job(name, origin, fields) := object.union(
-	{"name": name, "file": ".gitlab-ci.yml", "line": 1, "origin": origin, "include": "", "overrides": [], "rules": []},
+	{"name": name, "file": ".gitlab-ci.yml", "line": 1, "origin": origin, "overrides": [], "rules": []},
 	fields,
 )
 
@@ -28,6 +28,10 @@ cases := {
 	"rules the project redefines over a template": {
 		"job": job("secret_detection", "template", {"overrides": ["rules", "when"], "rules": [kw("never", 12)]}),
 		"want": {12},
+	},
+	"rules the project redefines in a template the job extends": {
+		"job": job("secret_detection", "template", {"own_rules": true, "rules": [kw("never", 14)]}),
+		"want": {14},
 	},
 	"a template's own rules": {"job": job("kics-iac-sast", "template", {"rules": [kw("never", 3)]}), "want": set()},
 	"other keys redefined": {

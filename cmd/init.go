@@ -63,6 +63,7 @@ const (
 	compArchivedActions    = "Flag third-party actions from archived repositories"
 	compKnownCVEs          = "Flag third-party actions with known CVEs (GitHub Advisory DB)"
 	compImpostorCommit     = "Flag third-party actions pinned to a commit SHA absent upstream (impostor commit)"
+	compLockfileListing    = "Flag actions a workflow lockfile entry does not list (the run or the step fails)"
 	compMutableRemoteExec  = "Flag actions that fetch+execute mutable remote code (SHA pin bypassed)"
 	compCachePoisoning     = "Flag jobs granted cache write on untrusted triggers (cache-mode: write on pull_request_target, issue_comment...)"
 	compDebugTraceGitHub   = "Flag Actions debug logging (ACTIONS_STEP_DEBUG / ACTIONS_RUNNER_DEBUG)"
@@ -926,6 +927,7 @@ func compositionOptionsForProviders(providers []string) []string {
 			compArchivedActions,
 			compKnownCVEs,
 			compImpostorCommit,
+			compLockfileListing,
 			compMutableRemoteExec,
 			compCachePoisoning,
 			compDebugTraceGitHub,
@@ -1630,6 +1632,9 @@ func (st *initWizardState) toPlumberConfig() *configuration.PlumberConfig {
 			}
 			if compSelected(st, compImpostorCommit) {
 				gh.Controls.ActionRefsMustExistUpstream = &configuration.EnabledOnlyControlConfig{Enabled: boolPtrInit(true)}
+			}
+			if compSelected(st, compLockfileListing) {
+				gh.Controls.WorkflowLockfileMustListReferences = &configuration.EnabledOnlyControlConfig{Enabled: boolPtrInit(true)}
 			}
 			if compSelected(st, compMutableRemoteExec) {
 				gh.Controls.ActionsMustNotExecuteMutableRemoteCode = &configuration.EnabledOnlyControlConfig{Enabled: boolPtrInit(true)}

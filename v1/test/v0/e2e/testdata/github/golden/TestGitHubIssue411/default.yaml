@@ -465,7 +465,7 @@ report: |
       "rawPoints": 97,
       "rawPointsUnclamped": 97,
       "score": "A",
-      "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow."
+      "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
     },
     "projectId": 0,
     "projectPath": "getplumber-examples/plumber-cli-e2e",

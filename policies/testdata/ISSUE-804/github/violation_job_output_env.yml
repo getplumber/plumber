@@ -1,0 +1,21 @@
+# The pull request head reaches the checkout through a job output kept in an env variable (#747).
+on: pull_request_target
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.ctx.outputs.sha }}
+    steps:
+      - id: ctx
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+  preview:
+    needs: context
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          REF: ${{ needs.context.outputs.sha }}
+        with:
+          ref: ${{ env.REF }}

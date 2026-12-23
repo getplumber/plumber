@@ -376,6 +376,37 @@ func TestResolveNested_RelativeStepOfACalleeIsTheScannedWorkspace(t *testing.T) 
 	}
 }
 
+// TestResolveNested_SelfRepositoryInACalleeIsTheCalleeRepository pins the
+// `$/` rule in a workflow of another repository (#707): a step and a job
+// call it writes name that repository at the callee's ref, never the
+// scanned one.
+func TestResolveNested_SelfRepositoryInACalleeIsTheCalleeRepository(t *testing.T) {
+	x := "acme/shared/.github/workflows/x.yml@v1"
+	stub := newStub(map[string]string{
+		"acme/shared@v1:.github/workflows/x.yml":          workflowSteps("x", "$/.github/actions/setup") + "  y:\n    uses: $/.github/workflows/y.yml\n",
+		"acme/shared@v1:.github/workflows/y.yml":          workflowSteps("y", "acme/f@v1"),
+		"acme/shared@v1:.github/actions/setup/action.yml": composite("acme/e@v1"),
+		"acme/e@v1:action.yml":                            composite(),
+		"acme/f@v1:action.yml":                            composite(),
+	})
+	caller := ir.Job{Name: "ci/call", OriginLine: 9, ReusableWorkflowUses: x}
+	p := resolveWith(t, stub, nestedScope{}, caller)
+	xj, yj := jobByName(p, "ci/call/x"), jobByName(p, "ci/call/y/y")
+	if xj == nil || yj == nil {
+		t.Fatalf("jobs = %v", jobNames(p.Jobs))
+	}
+	want := []string{
+		"$/.github/actions/setup | " + x + " | acme/shared@v1:.github/workflows/x.yml:7 | 9",
+		"acme/e@v1 | " + x + " > $/.github/actions/setup | acme/shared@v1:.github/actions/setup/action.yml:7 | 9",
+	}
+	if got := entries(*xj); !slices.Equal(got, want) {
+		t.Fatalf("x entries:\n got %q\nwant %q", got, want)
+	}
+	if got := entries(*yj); len(got) != 1 || !strings.HasPrefix(got[0], "acme/f@v1 | ") {
+		t.Fatalf("y entries = %q, want the step of acme/shared's y.yml", got)
+	}
+}
+
 // TestResolveNested_CalleeJobIDOutsideTheGrammarIsSkipped pins the
 // ingestion hardening rule (review L3): a callee job id GitHub would
 // reject is untrusted input, never appended, and named in a warning.
