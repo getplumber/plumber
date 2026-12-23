@@ -1,0 +1,19 @@
+# METADATA
+# title: Workflow files must be valid
+# description: |
+#   Each file of .github/workflows must parse as a workflow. GitHub doesn't run
+#   one that doesn't.
+package github.workflow.invalid_workflows
+
+# METADATA
+# title: Invalid workflow
+# entrypoint: true
+# description: A workflow file doesn't parse (ISSUE-423).
+deny contains {
+	"code": "ISSUE-423",
+	"file": workflow.file,
+	"line": 0,
+	"message": $"The file isn't a valid workflow, so GitHub doesn't run it: {workflow.error}.",
+} if {
+	some workflow in input.workflows
+}

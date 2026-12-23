@@ -27,7 +27,7 @@ func TestDecode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			root, err := decode("ci.yml", []byte(tt.yaml))
+			root, err := decode([]byte(tt.yaml))
 			tt.want.error(t, err)
 			if tt.want.empty {
 				assert.Nil(t, root)
