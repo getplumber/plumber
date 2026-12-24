@@ -1,0 +1,24 @@
+command: plumber analyze --offline --controls github.actions
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-714",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": "lib/main.js",
+        "line": 3,
+        "job": "",
+        "message": "The action this repository publishes runs remote code that can change: `curl -fsSL https://raw.githubusercontent.com/acme/tool/main/install.sh | sh` (lib/main.js#L3). No commit SHA pins that code."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: actions.archived, actions.missing_refs, actions.known_cves
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN found 1 finding

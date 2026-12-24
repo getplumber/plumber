@@ -32,7 +32,7 @@ func (Analyzer) Provider() string {
 }
 
 func (Analyzer) Markers() []string {
-	return []string{"/" + model.WorkflowsDir + "/"}
+	return append([]string{"/" + model.WorkflowsDir + "/"}, model.RootPaths(model.ActionFiles)...)
 }
 
 func (Analyzer) Flags() []analyzer.Flag {

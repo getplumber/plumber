@@ -10,6 +10,11 @@ var (
 	Imports   = check.Need{Name: "imports", Paths: model.ActionFiles, Offline: true}
 	Lockfile  = check.Need{Name: "lockfile", Paths: []string{"/" + model.LockfilePath}, Offline: true}
 
+	Sources = check.Need{
+		Name: "sources", Offline: true,
+		Paths: append([]string{"/" + model.Dockerfile}, model.RootPaths(model.EntryPoints)...),
+	}
+
 	Repositories = check.Need{Name: "repositories"}
 	Revisions    = check.Need{Name: "revisions"}
 	Advisories   = check.Need{Name: "advisories"}

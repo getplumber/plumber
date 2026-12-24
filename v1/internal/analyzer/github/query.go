@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"path"
@@ -58,6 +59,7 @@ type definition struct {
 	text   string
 	err    error
 
+	entryPoints     []string
 	answer          *repositoryAnswer
 	vulnerabilities []model.SecurityVulnerability
 	advisoriesErr   error
@@ -183,7 +185,7 @@ func gaveUp(item ghapi.GraphQLErrorItem) bool {
 
 func (i imported) definition(a *repositoryAnswer) definition {
 	if a.Commit == nil {
-		return definition{err: fmt.Errorf("no ref %s", i.ref.Ref)}
+		return definition{err: missing("no ref " + i.ref.Ref)}
 	}
 	files := i.files()
 	for _, file := range files {
@@ -191,16 +193,36 @@ func (i imported) definition(a *repositoryAnswer) definition {
 		switch {
 		case e == nil:
 		case file.alias == dockerfile:
-			return definition{}
+			return definition{commit: a.Commit.OID}
 		case e.Mode == symlink:
 			return definition{err: fmt.Errorf("%s is a symbolic link", file.path)}
 		case e.Object == nil || e.Object.Text == nil || e.Object.IsBinary || e.Object.IsTruncated:
 			return definition{err: fmt.Errorf("%s is binary or too large", file.path)}
 		default:
-			return definition{commit: a.Commit.OID, path: file.path, text: *e.Object.Text}
+			return definition{commit: a.Commit.OID, path: file.path, text: *e.Object.Text, entryPoints: i.entryPoints(a)}
 		}
 	}
-	return definition{err: fmt.Errorf("no file %s", files[0].path)}
+	return definition{err: missing("no file " + files[0].path)}
+}
+
+type missing string
+
+func (m missing) Error() string { return string(m) }
+
+func (missing) Is(target error) bool { return target == fs.ErrNotExist }
+
+func entryPointAlias(n int) string {
+	return fmt.Sprintf("entry%d", n)
+}
+
+func (i imported) entryPoints(a *repositoryAnswer) []string {
+	var out []string
+	for n, file := range model.EntryPoints {
+		if a.Files[entryPointAlias(n)] != nil {
+			out = append(out, path.Join(i.ref.Path, file))
+		}
+	}
+	return out
 }
 
 func definitionsQuery(imports []imported) *batch {
@@ -214,6 +236,11 @@ func definitionsQuery(imports []imported) *batch {
 			repositoryAlias(i), variable("owner", imp.ref.Owner), variable("name", imp.ref.Repo), commit, commit)
 		for _, file := range imp.files() {
 			fmt.Fprintf(&b.fields, " %s: file(path:%s) { %s }", file.alias, variable(file.alias, file.path), file.fields)
+		}
+		if imp.asks.sources {
+			for n, file := range model.EntryPoints {
+				fmt.Fprintf(&b.fields, " %s: file(path:%s) { mode }", entryPointAlias(n), variable(entryPointAlias(n)+"_", path.Join(imp.ref.Path, file)))
+			}
 		}
 		b.fields.WriteString(" } }" + imp.asks.fields(imp.ref, variable) + " }\n")
 		if imp.asks.advisories {
@@ -248,5 +275,5 @@ func (i imported) files() []candidate {
 	for _, name := range model.ActionFiles {
 		files = append(files, candidate{alias: "file_" + strings.TrimPrefix(path.Ext(name), "."), path: path.Join(i.ref.Path, name), fields: blobFields})
 	}
-	return append(files, candidate{alias: dockerfile, path: path.Join(i.ref.Path, "Dockerfile"), fields: "mode"})
+	return append(files, candidate{alias: dockerfile, path: path.Join(i.ref.Path, model.Dockerfile), fields: "mode"})
 }

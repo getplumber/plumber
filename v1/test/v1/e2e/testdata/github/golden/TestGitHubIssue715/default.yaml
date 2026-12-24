@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-715 --controls actions -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-715",
+        "control": "actions",
+        "file": "action.yml",
+        "job": "",
+        "line": 9,
+        "message": "The action this repository publishes decodes code and runs it: `base64 -d | sh` (action.yml#L9).",
+        "severity": "critical"
+      }
+    ]
+  }

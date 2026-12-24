@@ -53,6 +53,15 @@ func TestFactsAsks(t *testing.T) {
 				pins: []string{"acme/a@" + sha},
 			},
 		},
+		{
+			name:  "the source of an action, not of a workflow nor of GitHub's own actions",
+			needs: []check.Need{need.Sources},
+			refs: []model.Reference{
+				{Owner: "acme", Repo: "a", Ref: "v1"}, {Owner: "acme", Repo: "a", Path: "ci.yml", Ref: "v1"},
+				{Owner: "Actions", Repo: "cache", Ref: "v1"}, {Owner: "github", Repo: "codeql-action", Path: "init", Ref: "v1"},
+			},
+			want: want{asks: []asks{{sources: true}, {}, {}, {}}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -150,7 +159,7 @@ func TestFactsAdd(t *testing.T) {
 	both := asks{repository: true, revision: true}
 	none := document.Facts{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
-		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{},
+		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{}, Sources: map[string]*document.Source{},
 	}
 	type want struct {
 		facts    document.Facts
@@ -173,6 +182,7 @@ func TestFactsAdd(t *testing.T) {
 				Revisions:       map[string]document.Revision{"acme/a@v1": {Object: object}},
 				Vulnerabilities: map[string][]model.SecurityVulnerability{"acme/a": {vulnerable("acme/a", "GHSA-1")}},
 				Tags:            map[string]string{},
+				Sources:         map[string]*document.Source{},
 			}},
 		},
 		{
