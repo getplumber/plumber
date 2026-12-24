@@ -284,6 +284,11 @@ and finds nothing on GitHub Enterprise Server, where Plumber doesn't read adviso
 
 Detects third-party actions whose own source fetches and executes code from a mutable ref without verifying it against a checksum, including obfuscated fetch-then-execute patterns.
 
+The source of an action is its `action.yml`, its `main` file, `action.js`, `index.js`, `dist/index.js` and `src/index.js`,
+or, for a container action, its `Dockerfile` or its image. The action at the root of the analyzed repository is checked
+too. The actions of `actions` and `github` aren't read. A file that can't be read, or is over 16 MiB, gives an ISSUE-716
+when nothing worse is found, and the run exits 3. Offline, only the repository's own action is checked.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |

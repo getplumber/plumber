@@ -32,7 +32,7 @@ func TestParseAction(t *testing.T) {
 		},
 		{name: "Dockerfile", yaml: "runs:\n  using: docker\n  image: Dockerfile\n", want: want{runs: Runs{Using: "docker", Image: "Dockerfile", ImageLine: 3}, error: assert.NoError}},
 		{name: "docker with no image", yaml: "runs:\n  using: docker\n", want: want{runs: Runs{Using: "docker"}, error: assert.NoError}},
-		{name: "JavaScript", yaml: "runs:\n  using: node24\n  main: index.js\n", want: want{runs: Runs{Using: "node24"}, error: assert.NoError}},
+		{name: "JavaScript", yaml: "runs:\n  using: node24\n  main: index.js\n", want: want{runs: Runs{Using: "node24", Main: "index.js"}, error: assert.NoError}},
 		{name: "empty", want: want{error: assert.NoError}},
 		{name: "no runs", yaml: "name: x\n", want: want{error: assert.NoError}},
 		{name: "no using", yaml: "runs: {main: x}\n", want: want{error: assert.NoError}},

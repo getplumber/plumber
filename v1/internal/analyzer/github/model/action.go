@@ -10,7 +10,20 @@ import (
 
 const DockerPrefix = "docker://"
 
-var ActionFiles = []string{"action.yml", "action.yaml"}
+const Dockerfile = "Dockerfile"
+
+var (
+	ActionFiles = []string{"action.yml", "action.yaml"}
+	EntryPoints = []string{"action.js", "index.js", "dist/index.js", "src/index.js"}
+)
+
+func RootPaths(files []string) []string {
+	out := make([]string, 0, len(files))
+	for _, file := range files {
+		out = append(out, "/"+file)
+	}
+	return out
+}
 
 type Action struct {
 	File
@@ -25,6 +38,7 @@ type Input struct {
 
 type Runs struct {
 	Using     string
+	Main      string
 	Image     string
 	ImageLine int
 	Steps     []Step
@@ -57,6 +71,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		return a, nil
 	}
 	a.Runs.Using = using.Value
+	a.Runs.Main = scalar(yamldoc.Value(runs, "main"))
 	switch strings.ToLower(strings.TrimSpace(using.Value)) {
 	case "composite":
 		a.Runs.Steps = a.steps(yamldoc.Value(runs, "steps"), "the action")

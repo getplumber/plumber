@@ -38,6 +38,7 @@ type Client struct {
 type Session struct {
 	REST    *ghapi.RESTClient
 	GraphQL *ghapi.GraphQLClient
+	Raw     *ghapi.RESTClient
 	Host    string
 	Owner   string
 	Repo    string
@@ -57,6 +58,11 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	}
 	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, token: tok}, c.options(tok)
 	if s.REST, err = ghapi.NewRESTClient(opts); err != nil {
+		return nil, err
+	}
+	raw := opts
+	raw.Headers = map[string]string{"Accept": "application/vnd.github.raw"}
+	if s.Raw, err = ghapi.NewRESTClient(raw); err != nil {
 		return nil, err
 	}
 	if s.GraphQL, err = ghapi.NewGraphQLClient(opts); err != nil {

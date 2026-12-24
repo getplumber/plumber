@@ -73,6 +73,11 @@ func (r remoteFiles) answer(vars map[string]string) (data map[string]any, failur
 				failures = append(failures, map[string]any{"type": "NOT_FOUND", "path": []string{alias, "files", name}, "message": "Could not resolve file"})
 			}
 		}
+		for n := range model.EntryPoints {
+			if _, ok := files[vars[fmt.Sprintf("entry%d_%d", n, i)]]; ok {
+				found[entryPointAlias(n)] = map[string]any{"mode": 0o100644}
+			}
+		}
 		data[alias] = map[string]any{"commit": map[string]string{"oid": oid}, "files": found}
 	}
 	return data, failures
