@@ -138,7 +138,7 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 
 | Analyzer | Files | Runs |
 |---|---|---|
-| `github` | `.github/workflows/*.yml` and `*.yaml`, and the actions and reusable workflows they import | on GitHub, or offline when `.github/workflows` exists |
+| `github` | `.github/workflows/*.yml` and `*.yaml`, the actions and reusable workflows they import, and the repository's root `action.yml` or `action.yaml` | on GitHub, or offline when one of them exists |
 | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
 | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
 
@@ -195,6 +195,9 @@ the chain from the workflow. Offline, own actions are read, and one warning coun
 The same queries ask what the checks need to know about each import: whether its repository is archived and how many
 stars it has, what its ref names, and its security advisories. Only a commit SHA of an action that has advisories takes
 more queries, to find the release tag that points at it. A query that GitHub doesn't finish is sent again in halves.
+
+The source of an action takes one REST request for each script or `Dockerfile` it has, sent after the imports are read.
+Only the commands found in it are kept.
 
 Some checks follow a value to where it comes from, through step outputs, job outputs, `env` and the variables of a
 script: the `ref` of a checkout, an expression in a script, or what a script writes to `$GITHUB_ENV` or `$GITHUB_PATH`.

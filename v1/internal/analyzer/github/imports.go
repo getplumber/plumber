@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -62,7 +61,8 @@ func (i *importer) run(ctx context.Context) error {
 	for _, w := range i.doc.Workflows {
 		i.workflow(w, imported{chain: []string{w.Path}})
 	}
-	if len(i.next) == 0 {
+	i.facts.ownSource()
+	if len(i.next) == 0 && len(i.facts.sources) == 0 {
 		return nil
 	}
 	if i.in.Offline() {
@@ -87,6 +87,7 @@ func (i *importer) run(ctx context.Context) error {
 		i.level(ctx, s, level)
 	}
 	i.facts.versions(ctx, s)
+	i.facts.readSources(ctx, s)
 	if capped := i.nested - maxNested; capped > 0 {
 		i.doc.Imports.Unread += capped
 		i.in.Degraded.NotRead(fmt.Sprintf("%d more nested imports", capped), fmt.Sprintf("a run reads %d at most", maxNested))
@@ -125,6 +126,7 @@ func (i *importer) notRead(imp imported, why string) {
 
 func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 	i.facts.add(imp, d)
+	i.facts.source(imp, s.Host, d)
 	if d.err != nil {
 		i.notRead(imp, reason(d.err))
 		return
@@ -136,15 +138,15 @@ func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 		i.ownWorkflow(imp.ref)
 		return
 	}
-	address := url.URL{Scheme: "https", Host: s.Host, Path: path.Join("/", imp.ref.Owner, imp.ref.Repo, "blob", imp.ref.Ref, d.path)}
+	address := blobURL(s.Host, imp.ref, d.path)
 	var err error
 	if imp.workflow {
-		err = i.addWorkflow(address.String(), imp, []byte(d.text))
+		err = i.addWorkflow(address, imp, []byte(d.text))
 	} else {
-		err = i.addAction(address.String(), imp, []byte(d.text))
+		err = i.addAction(address, imp, []byte(d.text))
 	}
 	if err != nil {
-		i.notRead(imp, document.InvalidFile{Path: address.String(), Err: err}.String())
+		i.notRead(imp, document.InvalidFile{Path: address, Err: err}.String())
 	}
 }
 
@@ -219,24 +221,29 @@ func (i *importer) follow(imp, from imported) {
 }
 
 func (i *importer) own(imp imported) {
-	for _, name := range model.ActionFiles {
-		file := path.Join(imp.ref.Path, name)
-		data, err := fs.ReadFile(i.in.Files, file)
-		if errors.Is(err, fs.ErrNotExist) {
-			if _, linkErr := fs.Lstat(i.in.Files, file); linkErr == nil {
-				i.notRead(imp, file+" is a symbolic link to a file that isn't read")
-				return
-			}
-			continue
-		}
-		if err != nil {
-			i.notRead(imp, reason(err))
-			return
-		}
+	file, data, err := readAction(i.in.Files, imp.ref.Path)
+	switch {
+	case file == "":
+		i.in.Log.Debug().Msgf("github: %s isn't in the repository, so it isn't read", imp)
+	case err != nil:
+		i.notRead(imp, reason(err))
+	default:
 		if err := i.addAction(file, imp, data); err != nil {
 			i.doc.Imports.Invalid = append(i.doc.Imports.Invalid, document.InvalidFile{Path: file, Err: err})
 		}
-		return
 	}
-	i.in.Log.Debug().Msgf("github: %s isn't in the repository, so it isn't read", imp)
+}
+
+func readAction(files fs.FS, dir string) (file string, data []byte, err error) {
+	for _, name := range model.ActionFiles {
+		file := path.Join(dir, name)
+		data, err := fs.ReadFile(files, file)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return file, data, err
+		}
+		if _, err := fs.Lstat(files, file); err == nil {
+			return file, nil, fmt.Errorf("%s is a symbolic link to a file that isn't read", file)
+		}
+	}
+	return "", nil, nil
 }

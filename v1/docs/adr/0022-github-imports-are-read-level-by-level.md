@@ -26,6 +26,11 @@ to its tags, so a commit SHA whose action has advisories needs a second query. I
 facts. GitHub sometimes gives up on a large query, so one that fails with a server error or a timeout is sent again in
 halves, down to a single import. After three imports that fail alone, GitHub is taken as down and the rest isn't asked.
 
+One check scans the source of the actions, and most scripts are bundles of 1 to 4 MB. GraphQL cuts a text at 512 KB, so
+it only says which of the files exist, in the same query. Each one is then a REST request for its raw content at the
+commit, 16 at a time and up to 16 MiB each. Each is scanned as soon as it is read, and only the commands are kept, for the
+policy to judge.
+
 A relative reference follows the runner. In a step, `./x` is a directory of the workspace, so of the analyzed
 repository, even when an imported action writes it. In a job's `uses`, `./x.yml` is in the repository of the workflow
 that calls it. `$/x` is always in the repository of the file that writes it. An own action that isn't in the

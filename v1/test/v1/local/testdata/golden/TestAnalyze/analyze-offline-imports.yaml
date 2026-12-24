@@ -64,5 +64,6 @@ stderr: |
   WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
   WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN github: offline, 2 imports from other repositories aren't read
   WRN found 5 findings

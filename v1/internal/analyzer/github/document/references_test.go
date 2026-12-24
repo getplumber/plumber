@@ -87,9 +87,18 @@ func TestDocumentReferences(t *testing.T) {
 					Uses: "acme/ci/.github/workflows/x.yml@v2", File: ci, Line: 9, Job: "call", Workflow: true,
 					Name: "acme/ci/.github/workflows/x.yml", Owner: "acme", Repository: "acme/ci", Ref: "v2", Revision: "acme/ci@v2",
 				},
-				{Uses: "Acme/CI/Sub@V1", File: ci, Line: 5, Job: "build", Name: "acme/ci/Sub", Owner: "acme", Repository: "acme/ci", Ref: "V1", Revision: "acme/ci@V1"},
-				{Uses: "./a", File: ci, Line: 6, Job: "build", Name: "./a", Owner: ".", Repository: "./a", Revision: "./a@", Local: true},
-				{Uses: "acme/b@v1", File: action, Line: 3, Name: "acme/b", Owner: "acme", Repository: "acme/b", Ref: "v1", Revision: "acme/b@v1"},
+				{Uses: "Acme/CI/Sub@V1", File: ci, Line: 5, Job: "build", Name: "acme/ci/Sub", Owner: "acme", Repository: "acme/ci", Ref: "V1", Revision: "acme/ci@V1", Key: "acme/ci/Sub@V1"},
+				{Uses: "./a", File: ci, Line: 6, Job: "build", Name: "./a", Owner: ".", Repository: "./a", Revision: "./a@", Key: "./a@", Local: true},
+				{Uses: "acme/b@v1", File: action, Line: 3, Name: "acme/b", Owner: "acme", Repository: "acme/b", Ref: "v1", Revision: "acme/b@v1", Key: "acme/b@v1"},
+			}},
+		},
+		{
+			name:    "a step that names an action next to the imported one",
+			jobs:    []model.Job{{ID: "build", Steps: []model.Step{{Line: 5, Uses: "acme/ci/a@v2"}}}},
+			actions: []*model.Action{{Path: "u", Reference: model.Reference{Owner: "Acme", Repo: "ci", Path: "a", Ref: "v2"}, Runs: model.Runs{Steps: []model.Step{{Line: 3, Uses: "$/inner"}}}}},
+			want: want{references: []Reference{
+				{Uses: "acme/ci/a@v2", File: ci, Line: 5, Job: "build", Name: "acme/ci/a", Owner: "acme", Repository: "acme/ci", Ref: "v2", Revision: "acme/ci@v2", Key: "acme/ci/a@v2"},
+				{Uses: "$/inner", File: "u", Line: 3, Name: "$/inner", Owner: "$", Repository: "$/inner", Revision: "$/inner@", Key: "acme/ci/inner@v2", Local: true},
 			}},
 		},
 		{
@@ -102,7 +111,7 @@ func TestDocumentReferences(t *testing.T) {
 			jobs: []model.Job{{ID: "build", Steps: []model.Step{{Line: 5, Uses: "acme/a@v1"}, {Line: 6, Uses: long}}}},
 			want: want{
 				references: []Reference{
-					{Uses: "acme/a@v1", File: ci, Line: 5, Job: "build", Name: "acme/a", Owner: "acme", Repository: "acme/a", Ref: "v1", Revision: "acme/a@v1"},
+					{Uses: "acme/a@v1", File: ci, Line: 5, Job: "build", Name: "acme/a", Owner: "acme", Repository: "acme/a", Ref: "v1", Revision: "acme/a@v1", Key: "acme/a@v1"},
 				},
 				degraded: []report.Degradation{{Subject: "the references of " + ci, Reason: "the file has too many of them"}},
 			},

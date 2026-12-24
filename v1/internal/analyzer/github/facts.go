@@ -23,6 +23,7 @@ type asks struct {
 	revision   bool
 	immutable  bool
 	advisories bool
+	sources    bool
 }
 
 func (a asks) fields(ref model.Reference, variable func(name, value string) string) string {
@@ -58,12 +59,15 @@ type facts struct {
 	wanted asks
 	asked  map[string]bool
 	pins   []model.Reference
+
+	sources []sourceFile
 }
 
 func newFacts(in analyzer.Input, doc *document.Document, controls []check.Control) *facts {
 	doc.Facts = document.Facts{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
 		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{},
+		Sources: map[string]*document.Source{},
 	}
 	return &facts{
 		in: in, doc: doc, asked: map[string]bool{},
@@ -72,6 +76,7 @@ func newFacts(in analyzer.Input, doc *document.Document, controls []check.Contro
 			revision:   check.Reads(controls, need.Revisions),
 			immutable:  check.Reads(controls, need.Revisions),
 			advisories: check.Reads(controls, need.Advisories),
+			sources:    check.Reads(controls, need.Sources),
 		},
 	}
 }
@@ -91,6 +96,7 @@ func (f *facts) asks(ref model.Reference) asks {
 		advisories: repository && f.wanted.advisories,
 		revision:   revision && f.wanted.revision,
 		immutable:  revision && f.wanted.immutable,
+		sources:    f.wanted.sources && scansSource(ref),
 	}
 }
 

@@ -1,0 +1,5 @@
+name: setup
+description: Installs the tool
+runs:
+  using: node24
+  main: lib/main.js

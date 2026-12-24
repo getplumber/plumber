@@ -159,6 +159,34 @@ func TestGitHubIssue423(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue714(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-714", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue715(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-715", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue801(t *testing.T) {
 	tests := []e2eCase{
 		{

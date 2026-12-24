@@ -21,6 +21,12 @@ _own(name, repository) if {
 }
 
 # METADATA
+# title: GitHub's own actions
+# scope: document
+# description: GitHub publishes the actions of these two owners.
+official(owner) if owner in {"actions", "github"}
+
+# METADATA
 # title: Subject of a message
 # scope: document
 # description: The job or the action that holds the reference, and what it names.

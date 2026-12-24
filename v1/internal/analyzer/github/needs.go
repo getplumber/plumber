@@ -22,6 +22,7 @@ func needs(in analyzer.Input, doc *document.Document, controls []check.Control) 
 		need.Repositories.Name: imports,
 		need.Revisions.Name:    imports,
 		need.Advisories.Name:   imports,
+		need.Sources.Name:      imports,
 		need.Lockfile.Name: func(context.Context) (err error) {
 			doc.Lockfile, err = readLockfile(in.Files)
 			return err

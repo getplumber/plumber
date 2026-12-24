@@ -36,7 +36,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(config.Default().Github, nil)
 	assert.Equal(t, "github", a.Name())
 	assert.Equal(t, "github", a.Provider())
-	assert.Equal(t, []string{"/.github/workflows/"}, a.Markers())
+	assert.Equal(t, []string{"/.github/workflows/", "/action.yml", "/action.yaml"}, a.Markers())
 	assert.Empty(t, a.Flags())
 	assert.Equal(t, describe(controls(config.Default().Github, nil)), describe(a.Controls()))
 }
@@ -49,6 +49,7 @@ func TestAnalyzerMarkers(t *testing.T) {
 		want  bool
 	}{
 		{name: "workflows", files: fstest.MapFS{".github/workflows/ci.yml": {}}, want: true},
+		{name: "an action", files: fstest.MapFS{"action.yaml": {}}, want: true},
 		{name: "no workflows", files: fstest.MapFS{".gitlab-ci.yml": {}}},
 	}
 	for _, tt := range tests {

@@ -30,6 +30,7 @@ func controls(s *configgithub.Github, capabilities []config.Capability) []check.
 			actions.MissingRefs(a.MissingRefs),
 			actions.LockfileMissingRefs(a.LockfileMissingRefs),
 			actions.KnownCVEs(a.KnownCVEs),
+			actions.MutableRemoteCode(a.MutableRemoteCode),
 		),
 		check.NewControl("secrets", x,
 			secrets.PersistedCredentials(x.PersistedCredentials),

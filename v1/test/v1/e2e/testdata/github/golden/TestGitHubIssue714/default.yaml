@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-714 --controls actions -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-714",
+        "control": "actions",
+        "file": "action.yml",
+        "job": "",
+        "line": 9,
+        "message": "The action this repository publishes runs remote code that can change: `curl -sSL https://raw.githubusercontent.com/example/tool/main/install.sh | sh` (action.yml#L9). No commit SHA pins that code.",
+        "severity": "high"
+      }
+    ]
+  }
