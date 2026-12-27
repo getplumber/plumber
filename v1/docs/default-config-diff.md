@@ -14,12 +14,12 @@ doesn't set (a nil list or pointer, an empty expression, a zero `analyze` option
 After a sync from `main` that changes the old default, copy the change into v1's Go default and
 regenerate this document.
 
-This document goes away at the switch (step 15 of
+This document goes away at the switch (step 13 of
 [project-structure.md](project-structure.md#rewrite-order)).
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 3 | 0 | 54 | 0 |
+| 4 | 0 | 53 | 0 |
 
 ## Changed
 
@@ -32,6 +32,27 @@ v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the ot
 ```diff
   enabled: false
 + forbid_github_or_gitlab_hosted_runners: false
+```
+
+### github.pipeline.weakened_security_jobs
+
+v0: `github.controls.securityJobsMustNotBeWeakened`
+
+`rulesMustNotBeRedefined` and `whenMustNotBeManual` are gone on GitHub: a workflow has neither `rules` nor `when`, so they never raised anything. `config migrate` drops both.
+
+```diff
+  allow_failure_must_be_false:
+      enabled: true
+  enabled: true
+- rules_must_not_be_redefined:
+-     enabled: true
+  security_job_patterns:
+      - '*codeql*'
+… 15 unchanged lines
+      - '*secret*detect*'
+      - '*detect*secret*'
+- when_must_not_be_manual:
+-     enabled: true
 ```
 
 ### gitlab.pipeline.authorized_runners
@@ -74,7 +95,6 @@ The same values under v1's key. The v0 key follows when it differs.
 - `github.pipeline.debug_trace` (v0: `github.controls.pipelineMustNotEnableDebugTrace`)
 - `github.pipeline.docker_in_docker` (v0: `github.controls.pipelineMustNotUseDockerInDocker`)
 - `github.pipeline.unverified_scripts` (v0: `github.controls.pipelineMustNotExecuteUnverifiedScripts`)
-- `github.pipeline.weakened_security_jobs` (v0: `github.controls.securityJobsMustNotBeWeakened`)
 - `github.protection.branches` (v0: `github.controls.branchMustBeProtected`)
 - `github.protection.tags` (v0: `github.controls.tagMustBeProtected`)
 - `github.secrets.exported_context` (v0: `github.controls.workflowMustNotExportEntireSecretsContext`)

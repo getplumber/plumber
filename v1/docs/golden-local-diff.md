@@ -7,33 +7,73 @@ its namesake in the old CLI's suite (`test/v0/local`). Files are compared on the
 the exit code, stdout and stderr, decoded from YAML, so a change of quoting style doesn't show.
 `␛` marks an ANSI escape: the rewrite's logs are colored.
 
-This document, like `test/v0`, goes away at the switch (step 15 of
+This document, like `test/v0`, goes away at the switch (step 13 of
 [project-structure.md](project-structure.md#rewrite-order)).
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 24 | 6 | 8 | 69 |
+| 48 | 49 | 9 | 44 |
 
 ## Changed
+
+### TestAnalyze/analyze-bad-min-score
+
+`$ plumber analyze --provider github a/b --min-score Z` (v0: `$ plumber analyze --provider github --project a/b --min-score Z`), exit 2
+
+`--min-score` takes points from 0 to 100, as the old `--min-points` did, not a grade.
+
+stderr:
+
+```diff
+- Error: min-score must be one of A, B, C, D, E
++ The command is terminated due to an error: --min-score: "Z" is not a number from 0 to 100
+```
+
+### TestAnalyze/analyze-bad-provider
+
+`$ plumber analyze --provider bogus a/b` (v0: `$ plumber analyze --provider bogus --project a/b`), exit 2
+
+The target replaces `--project`, and the error has a new text.
+
+stderr:
+
+```diff
+- Error: --provider must be 'github' or 'gitlab' (got "bogus")
++ The command is terminated due to an error: --provider is github or gitlab (got "bogus")
+```
 
 ### TestAnalyze/analyze-bad-target
 
 `$ plumber analyze notaurl::x`, exit 2
 
-The rewrite reads any target as `<host>/<path>`, so the error names that shape instead of a GitLab project, on main's error line, as in `TestRoot/unknown-command`.
+The target can be `owner/repo`, a URL or a git remote, and the error names those three forms, on one error line.
 
 stderr:
 
 ```diff
 - Error: a GitLab target must name namespace/project (got "notaurl::x")
-+ The command is terminated due to an error: a target is <host>/<path>, such as github.com/owner/repo (got "notaurl::x")
++ The command is terminated due to an error: a target is owner/repo, a URL or a git remote (got "notaurl::x")
+```
+
+### TestAnalyze/analyze-bad-threshold
+
+`$ plumber analyze --provider github a/b --threshold 150` (v0: `$ plumber analyze --provider github --project a/b --threshold 150`), exit 2
+
+`--threshold` is gone. It was deprecated: `--min-score` is the gate.
+
+stderr:
+
+```diff
+- Warning: --threshold is deprecated and will be removed in a future release; gate on the Plumber Score with --min-points (0-100) or --min-score (A-E) instead. See https://getplumber.io/docs/plumber-score
+- Error: threshold must be between 0 and 100
++ The command is terminated due to an error: unknown flag: --threshold
 ```
 
 ### TestAnalyze/analyze-github-no-token
 
-`$ plumber analyze github.com/a/b` (v0: `$ plumber analyze --provider github --project a/b`), exit 2
+`$ plumber analyze --provider github a/b` (v0: `$ plumber analyze --provider github --project a/b`), exit 2
 
-The rewrite has no `--provider` or `--project` yet, so the row passes the target `github.com/a/b`. It reads only `GITHUB_TOKEN` or `GH_TOKEN`, as one zerolog line: no `GH_ENTERPRISE_TOKEN`, no `gh auth token` fallback and no `PLUMBER_DISABLE_GITHUB_API` hint.
+The target replaces `--project`. v1 reads only `GITHUB_TOKEN` or `GH_TOKEN`: no `GH_ENTERPRISE_TOKEN`, no `gh auth token` fallback and no `PLUMBER_DISABLE_GITHUB_API` hint.
 
 stderr:
 
@@ -44,40 +84,40 @@ stderr:
 -   export GH_ENTERPRISE_TOKEN=<token>  # GitHub Enterprise Server
 -   gh auth login                       # recommended for local dev
 - To analyze a local clone without the GitHub API (workflow-content controls only), set PLUMBER_DISABLE_GITHUB_API=1
-+ ␛[31mERR␛[0m ␛[1mGitHub needs a token: export GITHUB_TOKEN or GH_TOKEN␛[0m
++ ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN
 ```
 
 ### TestAnalyze/analyze-gitlab-no-token
 
-`$ plumber analyze gitlab.com/a/b` (v0: `$ plumber analyze --provider gitlab --project a/b --gitlab-url https://gitlab.com`), exit 2
+`$ plumber analyze --provider gitlab a/b` (v0: `$ plumber analyze --provider gitlab --project a/b --gitlab-url https://gitlab.com`), exit 2
 
-The row passes the target `gitlab.com/a/b` instead of `--provider gitlab --project a/b --gitlab-url`. Same token, new error text.
+The target replaces `--project`, and a path with `--provider gitlab` is on gitlab.com, so `--gitlab-url` is gone. Same token, new error text.
 
 stderr:
 
 ```diff
 - Error: GITLAB_TOKEN environment variable is required for GitLab analysis
-+ ␛[31mERR␛[0m ␛[1mGitLab needs a token: export GITLAB_TOKEN␛[0m
++ ERR GitLab needs a token: export GITLAB_TOKEN
 ```
 
 ### TestAnalyze/analyze-no-provider
 
 `$ plumber analyze`, exit 2
 
-The rewrite needs a target: it doesn't read the git remote of the current directory yet, so the error asks for one, on main's error line, as in `TestRoot/unknown-command`.
+Without a target, v1 reads the `origin` remote of the git clone too. Here there is no clone, so the error asks for a target.
 
 stderr:
 
 ```diff
 - Error: could not determine the provider: not in a git repository and no provider flag set. Pass --provider github|gitlab, or --github-url <host> / --gitlab-url <url> to target a specific instance
-+ The command is terminated due to an error: analyze takes one target, <host>/<path> such as github.com/owner/repo (got 0 arguments)
++ The command is terminated due to an error: no target given, and <WORK> isn't a git clone: give a target, such as owner/repo
 ```
 
 ### TestAnalyze/analyze-unknown-control
 
-`$ plumber analyze github.com/a/b --controls bogusControl` (v0: `$ plumber analyze --provider github --project a/b --controls bogusControl`), exit 2
+`$ plumber analyze --provider github a/b --controls bogusControl` (v0: `$ plumber analyze --provider github --project a/b --controls bogusControl`), exit 2
 
-The row passes the target `github.com/a/b` instead of `--provider github --project a/b`. The only control rewritten so far is the valid one, listed on the error line by its name, `container`, instead of the old camelCase key. The analyzer checks the controls when it's built, with the target, so the error reaches main's error line, as in `analyze-bad-target`.
+The target replaces `--project`. The error lists the v1 controls, alone or after their block (`container`, `github.container`), instead of the camelCase keys, on one error line.
 
 stderr:
 
@@ -123,6 +163,7 @@ stderr:
 -   - securityJobsMustNotBeWeakened
 -   - tagMustBeProtected
 -   - untrustedTriggersMustNotWriteCache
+-   - workflowLockfileMustListReferences
 -   - workflowMustIncludeRequiredActions
 -   - workflowMustNotExportEntireSecretsContext
 -   - workflowMustNotGrantPermissionsWriteAll
@@ -132,34 +173,665 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: container)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
+```
+
+### TestAnalyze/analyze-unknown-skip-control
+
+`$ plumber analyze --provider github a/b --skip-controls bogusControl` (v0: `$ plumber analyze --provider github --project a/b --skip-controls bogusControl`), exit 2
+
+Same change as `analyze-unknown-control`, for `--skip-controls`.
+
+stderr:
+
+```diff
+- Error: unknown control names: bogusControl
+-
+- Valid controls:
+-   - actionRefsMustExistUpstream
+-   - actionsMustBePinnedByCommitSha
+-   - actionsMustNotBeArchived
+-   - actionsMustNotCarryKnownCVEs
+-   - actionsMustNotExecuteMutableRemoteCode
+-   - branchMustBeProtected
+-   - checkoutMustNotPersistCredentials
+-   - cicdVariablesMustBeMasked
+-   - cicdVariablesMustBeProtected
+-   - componentMustComeFromAuthorizedSources
+-   - containerImageMustComeFromAuthorizedSources
+-   - containerImageMustNotUseForbiddenTags
+-   - externalRefsMustNotCollide
+-   - functionMustComeFromAuthorizedSources
+-   - githubActionMustComeFromAuthorizedSources
+-   - includesMustBeUpToDate
+-   - includesMustNotUseForbiddenVersions
+-   - jobsMustRunOnAuthorizedRunners
+-   - mergeRequestApprovalRulesMustCoverAllProtectedBranches
+-   - mergeRequestApprovalRulesMustRequireMinimumApprovals
+-   - mergeRequestApprovalSettingsMustBeCompliant
+-   - mergeRequestSettingsMustBeCompliant
+-   - mise-en-place
+-   - numberOfProjectMembersMustRespectQuota
+-   - pipelineMustIncludeComponent
+-   - pipelineMustIncludeTemplate
+-   - pipelineMustNotEnableDebugTrace
+-   - pipelineMustNotExecuteUnverifiedScripts
+-   - pipelineMustNotIncludeHardcodedJobs
+-   - pipelineMustNotOverrideJobVariables
+-   - pipelineMustNotUseDockerInDocker
+-   - pipelineMustNotUseUnsafeVariableExpansion
+-   - projectMustHaveSecurityPolicySource
+-   - pullRequestTargetMustNotCheckoutHead
+-   - reusableWorkflowsMustNotInheritSecrets
+-   - securityJobsMustNotBeWeakened
+-   - tagMustBeProtected
+-   - untrustedTriggersMustNotWriteCache
+-   - workflowLockfileMustListReferences
+-   - workflowMustIncludeRequiredActions
+-   - workflowMustNotExportEntireSecretsContext
+-   - workflowMustNotGrantPermissionsWriteAll
+-   - workflowMustNotInjectUserInputInScripts
+-   - workflowMustNotUseDangerousTriggers
+-   - workflowMustNotWriteUntrustedContentToGitHubEnv
+-   - workflowsMustBeValid
+-   - workflowsMustDeclarePermissions
+-
++ The command is terminated due to an error: unknown control names: bogusControl (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
 ```
 
 ### TestCompletion/completion
 
 `$ plumber completion`, exit 0
 
-The global `-v, --verbose` flag is gone: `PLUMBER_LOG_LEVEL` replaces it. The other lines, and the scripts themselves, are the same.
+The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command. The scripts themselves don't change.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for plumber for the specified shell.
   See each sub-command's help for details on how to use the generated script.
-… 11 unchanged lines
-    -h, --help[=true|false]   help for completion
+… 12 unchanged lines
 
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber completion [command] --help" for more information about a command.
+```
+
+### TestConfig/config
+
+`$ plumber config`, exit 0
+
+Same output as `config --help`, with the same changes.
+
+stdout:
+
+```diff
+- Commands for viewing and managing Plumber configuration files.
++ Commands that read and check the .plumber.yaml configuration. A file is read
++ on top of the built-in default: a key it leaves out keeps its default value.
+
+  Usage:
++   plumber config [flags]
+    plumber config [command]
+
+  Available Commands:
+-   diff        Display the difference between current config and defaults
+-   generate    Write the default .plumber.yaml template (commented)
+-   init        Interactive wizard for a tailored minimal .plumber.yaml
+-   migrate     Upgrade .plumber.yaml to the current schema (v2.0, per-provider, current control names)
+-   resolve     Print the fully resolved effective configuration
+-   slim        Rewrite a full .plumber.yaml as a minimal overlay
+-   validate    Validate a configuration file
+-   view        Display the effective configuration
++   diff        Show what a configuration file changes from the built-in default
++   generate    Write the built-in default to a configuration file
++   migrate     Rewrite a v0 configuration with the v1 key names
++   validate    Check a configuration file
+
+  Flags:
+    -h, --help[=true|false]   help for config
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber config [command] --help" for more information about a command.
+```
+
+### TestConfig/config-diff
+
+`$ plumber config diff -c overlay.plumber.yaml`, exit 0
+
+The configuration has the v1 key names. `diff` lists only the keys whose value differs from the default: a key that the file leaves out keeps its default, so it isn't a change.
+
+stdout:
+
+```diff
+-
+- Controls changed from defaults:
+-   github.controls.workflowsMustDeclarePermissions.enabled: true → false
+-   gitlab.controls.pipelineMustNotEnableDebugTrace.enabled: true → false
+-
+- New keys in default (missing from your config):
+-   github.controls.actionRefsMustExistUpstream.enabled (default: true)
+-   github.controls.actionsMustBePinnedByCommitSha.enabled (default: true)
+-   github.controls.actionsMustBePinnedByCommitSha.trustedOwners (default: [actions github dependabot])
+-   github.controls.actionsMustNotBeArchived.enabled (default: true)
+-   github.controls.actionsMustNotCarryKnownCVEs.enabled (default: true)
+-   github.controls.actionsMustNotExecuteMutableRemoteCode.enabled (default: true)
+-   github.controls.branchMustBeProtected.allowForcePush (default: false)
+-   github.controls.branchMustBeProtected.codeOwnerApprovalRequired (default: false)
+-   github.controls.branchMustBeProtected.defaultMustBeProtected (default: true)
+-   github.controls.branchMustBeProtected.enabled (default: true)
+-   github.controls.branchMustBeProtected.namePatterns (default: [main master release/* production dev])
+-   github.controls.checkoutMustNotPersistCredentials.enabled (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.containerImagesMustBePinnedByDigest (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.enabled (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.tags (default: [latest dev development staging main master])
+-   github.controls.externalRefsMustNotCollide.enabled (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.enabled (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.minimumStars (default: 20000)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustGithubOfficialActions (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustSameOrgActions (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustedGithubActions (default: [aws-actions/* google-github-actions/* googleapis/* Azure/* cloudflare/* hashicorp/* pulumi/* digitalocean/* ibm/* oracle-actions/* canonical/* fastly/* docker/* gradle/* goreleaser/* bazel-contrib/* jfrog/* jfrog-fastci/* dagger/* buildkite/* CircleCI-Public/* earthly/* pypa/* ruby/* denoland/* oven-sh/* astral-sh/* golangci/* dart-lang/* erlef/* haskell-actions/* julia-actions/* ocaml/* conda-incubator/* r-lib/* sbt/* VirtusLab/* gleam-lang/* getplumber/* step-security/* ossf/* sigstore/* slsa-framework/* aquasecurity/* anchore/* snyk/* SonarSource/* trufflesecurity/* gitleaks/* chainguard-dev/* GitGuardian/* bridgecrewio/* zaproxy/* Checkmarx/* veracode/* tenable/* semgrep/* in-toto/* sonatype/* sonatype-nexus-community/* checkmarx-ts/* Qualys/* orcasecurity/* oxsecurity/* codecov/* getsentry/* DataDog/* cypress-io/* CodSpeedHQ/* codspeedhq/* JetBrains/* microsoft/* atlassian/* Shopify/* netlify/* planetscale/* supabase/* expo/* grafana/* honeycombio/* newrelic/* saucelabs/* mongodb/* adobe/* facebook/* helm/* kubernetes-sigs/* opentofu/* ansible/* ansible-community/* pnpm/* anthropics/* openai/* slackapi/* google/* golang/* dependabot/* rubygems/* apple-actions/* redhat-actions/* graalvm/* arduino/* msys2/* android-actions/* changesets/* tauri-apps/* biomejs/* bufbuild/* reviewdog/* hadolint/* gittools/* fsfe/* cachix/* nix-community/* DeterminateSystems/* 1Password/* tailscale/* octokit/* NuGet/* depot/* chromaui/* signpath/* rust-lang/* apache/* Homebrew/* PyO3/* EmbarkStudios/* bytecodealliance/* emscripten-core/* devcontainers/* renovatebot/* prefix-dev/* scientific-python/* browserstack/* digicert/* zizmorcore/* go-task/* namespacelabs/* voidzero-dev/* crowdin/* linear/* qltysh/* flatpak/* peter-evans/*])
+-   github.controls.jobsMustRunOnAuthorizedRunners.enabled (default: false)
+-   github.controls.pipelineMustNotEnableDebugTrace.enabled (default: true)
+-   github.controls.pipelineMustNotEnableDebugTrace.forbiddenVariables (default: [ACTIONS_STEP_DEBUG ACTIONS_RUNNER_DEBUG])
+-   github.controls.pipelineMustNotExecuteUnverifiedScripts.enabled (default: true)
+-   github.controls.pipelineMustNotExecuteUnverifiedScripts.trustedUrls (default: [])
+-   github.controls.pipelineMustNotUseDockerInDocker.detectInsecureDaemon (default: true)
+-   github.controls.pipelineMustNotUseDockerInDocker.enabled (default: true)
+-   github.controls.pullRequestTargetMustNotCheckoutHead.enabled (default: true)
+-   github.controls.reusableWorkflowsMustNotInheritSecrets.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.allowFailureMustBeFalse.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.rulesMustNotBeRedefined.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.securityJobPatterns (default: [*codeql* *dependency-review* *trufflehog* *gitleaks* *osv-scanner* *semgrep* *trivy* *snyk* *-sast *-sast-* *-scan *scan* *-security *-security-* *-audit *-audit-* *secret*detect* *detect*secret*])
+-   github.controls.securityJobsMustNotBeWeakened.whenMustNotBeManual.enabled (default: true)
+-   github.controls.tagMustBeProtected.enabled (default: true)
+-   github.controls.tagMustBeProtected.namePatterns (default: [])
+-   github.controls.tagMustBeProtected.requireCreationRestricted (default: true)
+-   github.controls.untrustedTriggersMustNotWriteCache.enabled (default: true)
+-   github.controls.untrustedTriggersMustNotWriteCache.exemptJobs (default: [])
+-   github.controls.untrustedTriggersMustNotWriteCache.exemptWorkflows (default: [])
+-   github.controls.workflowLockfileMustListReferences.enabled (default: true)
+-   github.controls.workflowMustIncludeRequiredActions.enabled (default: false)
+-   github.controls.workflowMustIncludeRequiredActions.requiredGroups (default: [])
+-   github.controls.workflowMustNotExportEntireSecretsContext.enabled (default: true)
+-   github.controls.workflowMustNotGrantPermissionsWriteAll.enabled (default: true)
+-   github.controls.workflowMustNotInjectUserInputInScripts.enabled (default: true)
+-   github.controls.workflowMustNotUseDangerousTriggers.enabled (default: true)
+-   github.controls.workflowMustNotWriteUntrustedContentToGitHubEnv.enabled (default: true)
+-   github.controls.workflowsMustBeValid.enabled (default: true)
+-   gitlab.controls.branchMustBeProtected.allowForcePush (default: false)
+-   gitlab.controls.branchMustBeProtected.codeOwnerApprovalRequired (default: false)
+-   gitlab.controls.branchMustBeProtected.defaultMustBeProtected (default: true)
+-   gitlab.controls.branchMustBeProtected.enabled (default: true)
+-   gitlab.controls.branchMustBeProtected.minMergeAccessLevel (default: 30)
+-   gitlab.controls.branchMustBeProtected.minPushAccessLevel (default: 40)
+-   gitlab.controls.branchMustBeProtected.namePatterns (default: [main master release/* production dev])
+-   gitlab.controls.cicdVariablesMustBeMasked.enabled (default: false)
+-   gitlab.controls.cicdVariablesMustBeProtected.enabled (default: false)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustGitlabOfficialComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustSameGroupComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustSameInstanceComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustedComponents (default: [gitlab.com/getplumber/*])
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.trustDockerHubOfficialImages (default: true)
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.trustedUrls (default: [docker.io/library/* docker.io/docker:* docker.io/getplumber/plumber:* docker.io/getplumber/plumber@sha256:* getplumber/plumber:* $CI_REGISTRY_IMAGE:* $CI_REGISTRY_IMAGE/* $CI_REGISTRY/* ${CI_REGISTRY}/* ${CI_REGISTRY_IMAGE}:* ${CI_REGISTRY_IMAGE}/* ${CI_DEPENDENCY_PROXY_DIRECT_GROUP_IMAGE_PREFIX}/* registry.gitlab.com/security-products/* registry.gitlab.com/gitlab-org/* registry.gitlab.com/pipeline-components/* docker.io/node:* docker.io/python:* docker.io/golang:* docker.io/rust:* docker.io/alpine:* docker.io/ubuntu:* docker.io/debian:* docker.io/curlimages/* docker.io/alpine/* docker.io/golangci/* docker.io/koalaman/* docker.io/hadolint/* docker.io/semgrep/* docker.io/sonarsource/* docker.io/aquasec/* docker.io/cypress/* docker.io/gittools/* docker.io/renovate/* docker.io/gitlab/* docker.io/lycheeverse/* docker.io/hugomods/* docker.io/fsfe/* docker.io/hashicorp/* docker.io/cimg/* docker.io/circleci/* docker.io/amazon/* docker.io/google/* docker.io/nvidia/* docker.io/bitnami/* docker.io/intel/* docker.io/rocm/* docker.io/redhat/* docker.io/opensuse/* docker.io/gentoo/* docker.io/nixos/* docker.io/rustlang/* docker.io/amd64/* docker.io/arm32v6/* docker.io/arm32v7/* docker.io/arm64v8/* docker.io/i386/* docker.io/ppc64le/* docker.io/riscv64/* docker.io/s390x/* docker.io/continuumio/* docker.io/oven/* docker.io/snapcore/* docker.io/bufbuild/* docker.io/getsentry/* docker.io/zricethezav/* docker.io/pandoc/* docker.io/bats/* docker.io/davidanson/* docker.io/jdkato/* mcr.microsoft.com/* quay.io/buildah/* quay.io/podman/* quay.io/containers/* quay.io/centos/* quay.io/pypa/* quay.io/gnome_infrastructure/* ghcr.io/astral-sh/* ghcr.io/renovatebot/* ghcr.io/containerbase/* ghcr.io/canonical/* ghcr.io/graalvm/* ghcr.io/terraform-linters/* ghcr.io/prefix-dev/* ghcr.io/cirruslabs/* ghcr.io/streetsidesoftware/* ghcr.io/igorshubovych/* ghcr.io/tcort/* gcr.io/kaniko-project/* gcr.io/go-containerregistry/* gcr.io/google.com/cloudsdktool/* gcr.io/oss-fuzz-base/* nvcr.io/nvidia/* registry.suse.com/* registry.fedoraproject.org/* registry.hub.docker.com/library/* library/* redhat/* opensuse/*])
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.containerImagesMustBePinnedByDigest (default: true)
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.enabled (default: true)
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.tags (default: [latest dev development staging main master])
+-   gitlab.controls.externalRefsMustNotCollide.enabled (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.trustSameGroupFunctions (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.trustedFunctions (default: [])
+-   gitlab.controls.includesMustBeUpToDate.enabled (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.defaultBranchIsForbiddenVersion (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.enabled (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.forbiddenVersions (default: [latest ~latest main master HEAD])
+-   gitlab.controls.jobsMustRunOnAuthorizedRunners.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustCoverAllProtectedBranches.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals.minimumRequiredApprovals (default: 1)
+-   gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant.enabled (default: false)
+-   gitlab.controls.mergeRequestSettingsMustBeCompliant.enabled (default: false)
+-   gitlab.controls.numberOfProjectMembersMustRespectQuota.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeComponent.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeComponent.requiredGroups (default: [])
+-   gitlab.controls.pipelineMustIncludeTemplate.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeTemplate.requiredGroups (default: [])
+-   gitlab.controls.pipelineMustNotEnableDebugTrace.forbiddenVariables (default: [CI_DEBUG_TRACE CI_DEBUG_SERVICES])
+-   gitlab.controls.pipelineMustNotExecuteUnverifiedScripts.enabled (default: true)
+-   gitlab.controls.pipelineMustNotExecuteUnverifiedScripts.trustedUrls (default: [])
+-   gitlab.controls.pipelineMustNotIncludeHardcodedJobs.enabled (default: false)
+-   gitlab.controls.pipelineMustNotOverrideJobVariables.enabled (default: true)
+-   gitlab.controls.pipelineMustNotOverrideJobVariables.variables (default: [SECURE_ANALYZERS_PREFIX SAST_DISABLED SAST_EXCLUDED_PATHS SAST_EXCLUDED_ANALYZERS SECRET_DETECTION_DISABLED SECRET_DETECTION_EXCLUDED_PATHS CONTAINER_SCANNING_DISABLED DAST_DISABLED DEPENDENCY_SCANNING_DISABLED LICENSE_SCANNING_DISABLED])
+-   gitlab.controls.pipelineMustNotUseDockerInDocker.detectInsecureDaemon (default: true)
+-   gitlab.controls.pipelineMustNotUseDockerInDocker.enabled (default: true)
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.allowedPatterns (default: [])
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.dangerousVariables (default: [CI_MERGE_REQUEST_TITLE CI_MERGE_REQUEST_DESCRIPTION CI_COMMIT_MESSAGE CI_COMMIT_TITLE CI_COMMIT_TAG_MESSAGE CI_COMMIT_REF_NAME CI_COMMIT_REF_SLUG CI_COMMIT_BRANCH CI_MERGE_REQUEST_SOURCE_BRANCH_NAME CI_EXTERNAL_PULL_REQUEST_SOURCE_BRANCH_NAME])
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.enabled (default: true)
+-   gitlab.controls.projectMustHaveSecurityPolicySource.enabled (default: false)
+-   gitlab.controls.securityJobsMustNotBeWeakened.allowFailureMustBeFalse.enabled (default: false)
+-   gitlab.controls.securityJobsMustNotBeWeakened.enabled (default: true)
+-   gitlab.controls.securityJobsMustNotBeWeakened.rulesMustNotBeRedefined.enabled (default: true)
+-   gitlab.controls.securityJobsMustNotBeWeakened.securityJobPatterns (default: [*-sast secret_detection container_scanning *_dependency_scanning gemnasium-* dast dast_* license_scanning])
+-   gitlab.controls.securityJobsMustNotBeWeakened.whenMustNotBeManual.enabled (default: true)
+-   gitlab.controls.tagMustBeProtected.enabled (default: true)
+-   gitlab.controls.tagMustBeProtected.namePatterns (default: [])
+-   gitlab.controls.tagMustBeProtected.requireCreationRestricted (default: true)
+-   mise.enabled (default: false)
+-   mise.exemptPackages (default: [])
+-   mise.exemptPaths (default: [])
+-   mise.lockfile.enabled (default: true)
+-   mise.lockfile.requireChecksums (default: true)
+-   mise.required (default: false)
+-   mise.versions.enabled (default: true)
+-   mise.versions.forbiddenVersions (default: [latest lts lts/* lts-* stable nightly beta branch:* path:* system sub-* prefix:*])
+-
+- Unknown keys in your config (not in defaults):
+-   extends
++ overlay.plumber.yaml changes 2 keys from the default:
++   github.container.enabled: true → false
++   gitlab.container.forbidden_tags.enabled: true → false
+```
+
+### TestConfig/config-diff-no-color
+
+`$ plumber config diff --config overlay.plumber.yaml --no-color`, exit 0
+
+Same change as `config-diff`.
+
+stdout:
+
+```diff
+-
+- Controls changed from defaults:
+-   github.controls.workflowsMustDeclarePermissions.enabled: true → false
+-   gitlab.controls.pipelineMustNotEnableDebugTrace.enabled: true → false
+-
+- New keys in default (missing from your config):
+-   github.controls.actionRefsMustExistUpstream.enabled (default: true)
+-   github.controls.actionsMustBePinnedByCommitSha.enabled (default: true)
+-   github.controls.actionsMustBePinnedByCommitSha.trustedOwners (default: [actions github dependabot])
+-   github.controls.actionsMustNotBeArchived.enabled (default: true)
+-   github.controls.actionsMustNotCarryKnownCVEs.enabled (default: true)
+-   github.controls.actionsMustNotExecuteMutableRemoteCode.enabled (default: true)
+-   github.controls.branchMustBeProtected.allowForcePush (default: false)
+-   github.controls.branchMustBeProtected.codeOwnerApprovalRequired (default: false)
+-   github.controls.branchMustBeProtected.defaultMustBeProtected (default: true)
+-   github.controls.branchMustBeProtected.enabled (default: true)
+-   github.controls.branchMustBeProtected.namePatterns (default: [main master release/* production dev])
+-   github.controls.checkoutMustNotPersistCredentials.enabled (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.containerImagesMustBePinnedByDigest (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.enabled (default: true)
+-   github.controls.containerImageMustNotUseForbiddenTags.tags (default: [latest dev development staging main master])
+-   github.controls.externalRefsMustNotCollide.enabled (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.enabled (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.minimumStars (default: 20000)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustGithubOfficialActions (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustSameOrgActions (default: true)
+-   github.controls.githubActionMustComeFromAuthorizedSources.trustedGithubActions (default: [aws-actions/* google-github-actions/* googleapis/* Azure/* cloudflare/* hashicorp/* pulumi/* digitalocean/* ibm/* oracle-actions/* canonical/* fastly/* docker/* gradle/* goreleaser/* bazel-contrib/* jfrog/* jfrog-fastci/* dagger/* buildkite/* CircleCI-Public/* earthly/* pypa/* ruby/* denoland/* oven-sh/* astral-sh/* golangci/* dart-lang/* erlef/* haskell-actions/* julia-actions/* ocaml/* conda-incubator/* r-lib/* sbt/* VirtusLab/* gleam-lang/* getplumber/* step-security/* ossf/* sigstore/* slsa-framework/* aquasecurity/* anchore/* snyk/* SonarSource/* trufflesecurity/* gitleaks/* chainguard-dev/* GitGuardian/* bridgecrewio/* zaproxy/* Checkmarx/* veracode/* tenable/* semgrep/* in-toto/* sonatype/* sonatype-nexus-community/* checkmarx-ts/* Qualys/* orcasecurity/* oxsecurity/* codecov/* getsentry/* DataDog/* cypress-io/* CodSpeedHQ/* codspeedhq/* JetBrains/* microsoft/* atlassian/* Shopify/* netlify/* planetscale/* supabase/* expo/* grafana/* honeycombio/* newrelic/* saucelabs/* mongodb/* adobe/* facebook/* helm/* kubernetes-sigs/* opentofu/* ansible/* ansible-community/* pnpm/* anthropics/* openai/* slackapi/* google/* golang/* dependabot/* rubygems/* apple-actions/* redhat-actions/* graalvm/* arduino/* msys2/* android-actions/* changesets/* tauri-apps/* biomejs/* bufbuild/* reviewdog/* hadolint/* gittools/* fsfe/* cachix/* nix-community/* DeterminateSystems/* 1Password/* tailscale/* octokit/* NuGet/* depot/* chromaui/* signpath/* rust-lang/* apache/* Homebrew/* PyO3/* EmbarkStudios/* bytecodealliance/* emscripten-core/* devcontainers/* renovatebot/* prefix-dev/* scientific-python/* browserstack/* digicert/* zizmorcore/* go-task/* namespacelabs/* voidzero-dev/* crowdin/* linear/* qltysh/* flatpak/* peter-evans/*])
+-   github.controls.jobsMustRunOnAuthorizedRunners.enabled (default: false)
+-   github.controls.pipelineMustNotEnableDebugTrace.enabled (default: true)
+-   github.controls.pipelineMustNotEnableDebugTrace.forbiddenVariables (default: [ACTIONS_STEP_DEBUG ACTIONS_RUNNER_DEBUG])
+-   github.controls.pipelineMustNotExecuteUnverifiedScripts.enabled (default: true)
+-   github.controls.pipelineMustNotExecuteUnverifiedScripts.trustedUrls (default: [])
+-   github.controls.pipelineMustNotUseDockerInDocker.detectInsecureDaemon (default: true)
+-   github.controls.pipelineMustNotUseDockerInDocker.enabled (default: true)
+-   github.controls.pullRequestTargetMustNotCheckoutHead.enabled (default: true)
+-   github.controls.reusableWorkflowsMustNotInheritSecrets.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.allowFailureMustBeFalse.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.rulesMustNotBeRedefined.enabled (default: true)
+-   github.controls.securityJobsMustNotBeWeakened.securityJobPatterns (default: [*codeql* *dependency-review* *trufflehog* *gitleaks* *osv-scanner* *semgrep* *trivy* *snyk* *-sast *-sast-* *-scan *scan* *-security *-security-* *-audit *-audit-* *secret*detect* *detect*secret*])
+-   github.controls.securityJobsMustNotBeWeakened.whenMustNotBeManual.enabled (default: true)
+-   github.controls.tagMustBeProtected.enabled (default: true)
+-   github.controls.tagMustBeProtected.namePatterns (default: [])
+-   github.controls.tagMustBeProtected.requireCreationRestricted (default: true)
+-   github.controls.untrustedTriggersMustNotWriteCache.enabled (default: true)
+-   github.controls.untrustedTriggersMustNotWriteCache.exemptJobs (default: [])
+-   github.controls.untrustedTriggersMustNotWriteCache.exemptWorkflows (default: [])
+-   github.controls.workflowLockfileMustListReferences.enabled (default: true)
+-   github.controls.workflowMustIncludeRequiredActions.enabled (default: false)
+-   github.controls.workflowMustIncludeRequiredActions.requiredGroups (default: [])
+-   github.controls.workflowMustNotExportEntireSecretsContext.enabled (default: true)
+-   github.controls.workflowMustNotGrantPermissionsWriteAll.enabled (default: true)
+-   github.controls.workflowMustNotInjectUserInputInScripts.enabled (default: true)
+-   github.controls.workflowMustNotUseDangerousTriggers.enabled (default: true)
+-   github.controls.workflowMustNotWriteUntrustedContentToGitHubEnv.enabled (default: true)
+-   github.controls.workflowsMustBeValid.enabled (default: true)
+-   gitlab.controls.branchMustBeProtected.allowForcePush (default: false)
+-   gitlab.controls.branchMustBeProtected.codeOwnerApprovalRequired (default: false)
+-   gitlab.controls.branchMustBeProtected.defaultMustBeProtected (default: true)
+-   gitlab.controls.branchMustBeProtected.enabled (default: true)
+-   gitlab.controls.branchMustBeProtected.minMergeAccessLevel (default: 30)
+-   gitlab.controls.branchMustBeProtected.minPushAccessLevel (default: 40)
+-   gitlab.controls.branchMustBeProtected.namePatterns (default: [main master release/* production dev])
+-   gitlab.controls.cicdVariablesMustBeMasked.enabled (default: false)
+-   gitlab.controls.cicdVariablesMustBeProtected.enabled (default: false)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustGitlabOfficialComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustSameGroupComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustSameInstanceComponents (default: true)
+-   gitlab.controls.componentMustComeFromAuthorizedSources.trustedComponents (default: [gitlab.com/getplumber/*])
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.trustDockerHubOfficialImages (default: true)
+-   gitlab.controls.containerImageMustComeFromAuthorizedSources.trustedUrls (default: [docker.io/library/* docker.io/docker:* docker.io/getplumber/plumber:* docker.io/getplumber/plumber@sha256:* getplumber/plumber:* $CI_REGISTRY_IMAGE:* $CI_REGISTRY_IMAGE/* $CI_REGISTRY/* ${CI_REGISTRY}/* ${CI_REGISTRY_IMAGE}:* ${CI_REGISTRY_IMAGE}/* ${CI_DEPENDENCY_PROXY_DIRECT_GROUP_IMAGE_PREFIX}/* registry.gitlab.com/security-products/* registry.gitlab.com/gitlab-org/* registry.gitlab.com/pipeline-components/* docker.io/node:* docker.io/python:* docker.io/golang:* docker.io/rust:* docker.io/alpine:* docker.io/ubuntu:* docker.io/debian:* docker.io/curlimages/* docker.io/alpine/* docker.io/golangci/* docker.io/koalaman/* docker.io/hadolint/* docker.io/semgrep/* docker.io/sonarsource/* docker.io/aquasec/* docker.io/cypress/* docker.io/gittools/* docker.io/renovate/* docker.io/gitlab/* docker.io/lycheeverse/* docker.io/hugomods/* docker.io/fsfe/* docker.io/hashicorp/* docker.io/cimg/* docker.io/circleci/* docker.io/amazon/* docker.io/google/* docker.io/nvidia/* docker.io/bitnami/* docker.io/intel/* docker.io/rocm/* docker.io/redhat/* docker.io/opensuse/* docker.io/gentoo/* docker.io/nixos/* docker.io/rustlang/* docker.io/amd64/* docker.io/arm32v6/* docker.io/arm32v7/* docker.io/arm64v8/* docker.io/i386/* docker.io/ppc64le/* docker.io/riscv64/* docker.io/s390x/* docker.io/continuumio/* docker.io/oven/* docker.io/snapcore/* docker.io/bufbuild/* docker.io/getsentry/* docker.io/zricethezav/* docker.io/pandoc/* docker.io/bats/* docker.io/davidanson/* docker.io/jdkato/* mcr.microsoft.com/* quay.io/buildah/* quay.io/podman/* quay.io/containers/* quay.io/centos/* quay.io/pypa/* quay.io/gnome_infrastructure/* ghcr.io/astral-sh/* ghcr.io/renovatebot/* ghcr.io/containerbase/* ghcr.io/canonical/* ghcr.io/graalvm/* ghcr.io/terraform-linters/* ghcr.io/prefix-dev/* ghcr.io/cirruslabs/* ghcr.io/streetsidesoftware/* ghcr.io/igorshubovych/* ghcr.io/tcort/* gcr.io/kaniko-project/* gcr.io/go-containerregistry/* gcr.io/google.com/cloudsdktool/* gcr.io/oss-fuzz-base/* nvcr.io/nvidia/* registry.suse.com/* registry.fedoraproject.org/* registry.hub.docker.com/library/* library/* redhat/* opensuse/*])
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.containerImagesMustBePinnedByDigest (default: true)
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.enabled (default: true)
+-   gitlab.controls.containerImageMustNotUseForbiddenTags.tags (default: [latest dev development staging main master])
+-   gitlab.controls.externalRefsMustNotCollide.enabled (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.enabled (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.trustSameGroupFunctions (default: true)
+-   gitlab.controls.functionMustComeFromAuthorizedSources.trustedFunctions (default: [])
+-   gitlab.controls.includesMustBeUpToDate.enabled (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.defaultBranchIsForbiddenVersion (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.enabled (default: true)
+-   gitlab.controls.includesMustNotUseForbiddenVersions.forbiddenVersions (default: [latest ~latest main master HEAD])
+-   gitlab.controls.jobsMustRunOnAuthorizedRunners.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustCoverAllProtectedBranches.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals.enabled (default: false)
+-   gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals.minimumRequiredApprovals (default: 1)
+-   gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant.enabled (default: false)
+-   gitlab.controls.mergeRequestSettingsMustBeCompliant.enabled (default: false)
+-   gitlab.controls.numberOfProjectMembersMustRespectQuota.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeComponent.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeComponent.requiredGroups (default: [])
+-   gitlab.controls.pipelineMustIncludeTemplate.enabled (default: false)
+-   gitlab.controls.pipelineMustIncludeTemplate.requiredGroups (default: [])
+-   gitlab.controls.pipelineMustNotEnableDebugTrace.forbiddenVariables (default: [CI_DEBUG_TRACE CI_DEBUG_SERVICES])
+-   gitlab.controls.pipelineMustNotExecuteUnverifiedScripts.enabled (default: true)
+-   gitlab.controls.pipelineMustNotExecuteUnverifiedScripts.trustedUrls (default: [])
+-   gitlab.controls.pipelineMustNotIncludeHardcodedJobs.enabled (default: false)
+-   gitlab.controls.pipelineMustNotOverrideJobVariables.enabled (default: true)
+-   gitlab.controls.pipelineMustNotOverrideJobVariables.variables (default: [SECURE_ANALYZERS_PREFIX SAST_DISABLED SAST_EXCLUDED_PATHS SAST_EXCLUDED_ANALYZERS SECRET_DETECTION_DISABLED SECRET_DETECTION_EXCLUDED_PATHS CONTAINER_SCANNING_DISABLED DAST_DISABLED DEPENDENCY_SCANNING_DISABLED LICENSE_SCANNING_DISABLED])
+-   gitlab.controls.pipelineMustNotUseDockerInDocker.detectInsecureDaemon (default: true)
+-   gitlab.controls.pipelineMustNotUseDockerInDocker.enabled (default: true)
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.allowedPatterns (default: [])
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.dangerousVariables (default: [CI_MERGE_REQUEST_TITLE CI_MERGE_REQUEST_DESCRIPTION CI_COMMIT_MESSAGE CI_COMMIT_TITLE CI_COMMIT_TAG_MESSAGE CI_COMMIT_REF_NAME CI_COMMIT_REF_SLUG CI_COMMIT_BRANCH CI_MERGE_REQUEST_SOURCE_BRANCH_NAME CI_EXTERNAL_PULL_REQUEST_SOURCE_BRANCH_NAME])
+-   gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion.enabled (default: true)
+-   gitlab.controls.projectMustHaveSecurityPolicySource.enabled (default: false)
+-   gitlab.controls.securityJobsMustNotBeWeakened.allowFailureMustBeFalse.enabled (default: false)
+-   gitlab.controls.securityJobsMustNotBeWeakened.enabled (default: true)
+-   gitlab.controls.securityJobsMustNotBeWeakened.rulesMustNotBeRedefined.enabled (default: true)
+-   gitlab.controls.securityJobsMustNotBeWeakened.securityJobPatterns (default: [*-sast secret_detection container_scanning *_dependency_scanning gemnasium-* dast dast_* license_scanning])
+-   gitlab.controls.securityJobsMustNotBeWeakened.whenMustNotBeManual.enabled (default: true)
+-   gitlab.controls.tagMustBeProtected.enabled (default: true)
+-   gitlab.controls.tagMustBeProtected.namePatterns (default: [])
+-   gitlab.controls.tagMustBeProtected.requireCreationRestricted (default: true)
+-   mise.enabled (default: false)
+-   mise.exemptPackages (default: [])
+-   mise.exemptPaths (default: [])
+-   mise.lockfile.enabled (default: true)
+-   mise.lockfile.requireChecksums (default: true)
+-   mise.required (default: false)
+-   mise.versions.enabled (default: true)
+-   mise.versions.forbiddenVersions (default: [latest lts lts/* lts-* stable nightly beta branch:* path:* system sub-* prefix:*])
+-
+- Unknown keys in your config (not in defaults):
+-   extends
++ overlay.plumber.yaml changes 2 keys from the default:
++   github.container.enabled: true → false
++   gitlab.container.forbidden_tags.enabled: true → false
+```
+
+### TestConfig/config-generate
+
+`$ plumber config generate`, exit 0
+
+The file is v1's built-in default, with every key and its value but no comment. The output no longer lists next steps.
+
+stdout:
+
+```diff
+- Generated .plumber.yaml
+-
+- Next steps:
+-   1. Review and customize the configuration for your needs
+-   2. Export the GITLAB_TOKEN environment variable if you haven't already
+-   3. Run: plumber analyze  (auto-detects your repo, or: plumber analyze --gitlab-url <url> --project <group>/<project>)
++ Generated .plumber.yaml from the built-in default.
+```
+
+The file `.plumber.yaml` differs.
+
+### TestConfig/config-generate-exists
+
+`$ plumber config generate`, exit 2
+
+One error line instead of the whole usage.
+
+stderr:
+
+```diff
+- Usage:
+-   plumber config generate [flags]
+-
+- Flags:
+-   -f, --force[=true|false]     Overwrite existing file
+-   -h, --help[=true|false]      help for generate
+-   -o, --output string          Output file path (default ".plumber.yaml")
+-       --overlay[=true|false]   Write a minimal overlay starter (extends: plumber:default) instead of the full template
+-
 - Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 -
-  Use "plumber completion [command] --help" for more information about a command.
+- Error: file .plumber.yaml already exists. Use --force to overwrite
++ The command is terminated due to an error: .plumber.yaml already exists: use --force to overwrite it
+```
+
+### TestConfig/config-generate-force
+
+`$ plumber config generate --force --output custom.yaml`, exit 0
+
+One line of output. The generated file is v1's default.
+
+stdout:
+
+```diff
+- Generated custom.yaml
+-
+- Next steps:
+-   1. Review and customize the configuration for your needs
+-   2. Export the GITLAB_TOKEN environment variable if you haven't already
+-   3. Run: plumber analyze  (auto-detects your repo, or: plumber analyze --gitlab-url <url> --project <group>/<project>)
++ Generated custom.yaml from the built-in default.
+```
+
+stderr:
+
+```diff
+- Overwriting existing file: custom.yaml
+```
+
+### TestConfig/config-generate-force-short
+
+`$ plumber config generate -f`, exit 0
+
+Same change as `config-generate-force`.
+
+stdout:
+
+```diff
+- Generated .plumber.yaml
+-
+- Next steps:
+-   1. Review and customize the configuration for your needs
+-   2. Export the GITLAB_TOKEN environment variable if you haven't already
+-   3. Run: plumber analyze  (auto-detects your repo, or: plumber analyze --gitlab-url <url> --project <group>/<project>)
++ Generated .plumber.yaml from the built-in default.
+```
+
+stderr:
+
+```diff
+- Overwriting existing file: .plumber.yaml
+```
+
+### TestConfig/config-migrate
+
+`$ plumber config migrate -c v0.plumber.yaml` (v0: `$ plumber config migrate --input legacy.plumber.yaml`), exit 0
+
+`config migrate` writes the v1 key names, so the row has a file with v0 names. `-c` replaces `--input`, the result goes to stdout instead of a `.v2` file, and comments aren't kept.
+
+stdout:
+
+```diff
++ version: "3.0"
++ github:
++   actions:
++     authorized_sources:
++       enabled: true
++       trust_same_org_actions: false
++       trusted_github_actions:
++         - my-org/*
++ gitlab:
++   container:
++     forbidden_tags:
++       enabled: true
++       tags:
++         - latest
++         - dev
++ mise:
++   enabled: false
++   lockfile:
++     enabled: true
++     require_checksums: false
+```
+
+stderr:
+
+```diff
+- Migrated legacy.plumber.yaml → legacy.plumber.yaml.v2
+-   - renamed github.controls.releaseWorkflowsMustNotRestoreUntrustedCache to untrustedTriggersMustNotWriteCache
+-   - dropped publishActions, cacheActions (the control no longer detects release jobs)
+- Review the result, then replace the original with:
+-   mv legacy.plumber.yaml.v2 legacy.plumber.yaml
++ Migrated v0.plumber.yaml to stdout.
++ Comments are not kept.
+```
+
+### TestConfig/config-migrate-output
+
+`$ plumber config migrate -c v0.plumber.yaml --output migrated.yaml` (v0: `$ plumber config migrate --input legacy.plumber.yaml --output migrated.yaml`), exit 0
+
+Same change as `config-migrate`, with the result in the file that `--output` names.
+
+stderr:
+
+```diff
+- Migrated legacy.plumber.yaml → migrated.yaml
+-   - renamed github.controls.releaseWorkflowsMustNotRestoreUntrustedCache to untrustedTriggersMustNotWriteCache
+-   - dropped publishActions, cacheActions (the control no longer detects release jobs)
+- Review the result, then replace the original with:
+-   mv migrated.yaml legacy.plumber.yaml
++ Migrated v0.plumber.yaml to migrated.yaml.
++ Comments are not kept.
+```
+
+The file `migrated.yaml` differs.
+
+### TestConfig/config-migrate-up-to-date
+
+`$ plumber config migrate -c overlay.plumber.yaml` (v0: `$ plumber config migrate --input overlay.plumber.yaml`), exit 0
+
+`-c` replaces `--input`, and the file is up to date when it's a v1 configuration.
+
+stderr:
+
+```diff
+- overlay.plumber.yaml is already on schema v2.0 (no legacy keys, no renamed control, and version: "2.0"). Nothing to do.
++ overlay.plumber.yaml is already a v1 configuration. Nothing to do.
+```
+
+### TestConfig/config-validate-fail-warnings
+
+`$ plumber config validate -c warning.plumber.yaml --fail-warnings`, exit 2
+
+`--fail-warnings` is gone, since loading has no warnings.
+
+stderr:
+
+```diff
+- Configuration validation warnings:
+-   - Unknown key "notARealOption" in control "workflowsMustDeclarePermissions" (github.controls)
+-
+- Configuration loaded from: warning.plumber.yaml
+- Error: configuration has 1 warning(s) and --fail-warnings is set
++ The command is terminated due to an error: unknown flag: --fail-warnings
+```
+
+### TestConfig/config-validate-invalid-yaml
+
+`$ plumber config validate -c invalid.plumber.yaml`, exit 2
+
+One error line, without the log line before it. The line number comes from v1's YAML parser.
+
+stderr:
+
+```diff
+- time="<TIME>" level=error msg="Failed to parse config" action=LoadPlumberConfigFromBytes error="yaml: line 3: did not find expected ',' or ']'" source=invalid.plumber.yaml
+- Error: failed to validate configuration: yaml: line 3: did not find expected ',' or ']'
++ The command is terminated due to an error: read invalid.plumber.yaml: parse the configuration: yaml: line 2: did not find expected ',' or ']'
+```
+
+### TestConfig/config-validate-legacy
+
+`$ plumber config validate -c legacy.plumber.yaml`, exit 2 (v0: 0)
+
+A v0 configuration is an error that asks for `config migrate`. The old CLI warned about the renamed control and exited 0.
+
+stderr:
+
+```diff
+- Configuration validation warnings:
+-   - Control "releaseWorkflowsMustNotRestoreUntrustedCache" in github.controls was renamed to "untrustedTriggersMustNotWriteCache" and is ignored; run "plumber config migrate" to rewrite it
+-
+- Configuration loaded from: legacy.plumber.yaml
++ The command is terminated due to an error: read legacy.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it
+```
+
+### TestConfig/config-validate-missing
+
+`$ plumber config validate -c missing.yaml`, exit 2
+
+Same case, new error text.
+
+stderr:
+
+```diff
+- Error: failed to validate configuration: config file not found: missing.yaml
++ The command is terminated due to an error: read the configuration: open missing.yaml: no such file or directory
+```
+
+### TestConfig/config-validate-warning
+
+`$ plumber config validate --config warning.plumber.yaml`, exit 2 (v0: 0)
+
+Loading has no warnings in v1: an unknown key is an error, exits 2 and lists the valid keys.
+
+stderr:
+
+```diff
+- Configuration validation warnings:
+-   - Unknown key "notARealOption" in control "workflowsMustDeclarePermissions" (github.controls)
+-
+- Configuration loaded from: warning.plumber.yaml
++ The command is terminated due to an error: read warning.plumber.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)
 ```
 
 ### TestExplain/explain-code
 
 `$ plumber explain ISSUE-101`, exit 2 (v0: 0)
 
-`explain` takes a control, not an ISSUE code, so `ISSUE-101` exits 2, on main's error line, with the control the code belongs to and the command that explains it.
+`explain` takes a control, not an ISSUE code. `ISSUE-101` exits 2, with the control the code belongs to and the command that explains it.
 
 stdout:
 
@@ -190,7 +862,7 @@ stderr:
 
 `$ plumber explain --list`, exit 0
 
-`--list` lists the 13 controls of the v1 catalog with their descriptions, instead of the 104 ISSUE codes.
+`--list` prints the controls of each analyzer with their descriptions, instead of the ISSUE codes.
 
 stdout:
 
@@ -286,6 +958,7 @@ stdout:
 - ISSUE-714   Action fetches and runs remote code from a mutable ref (in the open)
 - ISSUE-715   Action obfuscates a remote code fetch/exec
 - ISSUE-716   Action source could not be verified
+- ISSUE-718   Workflow lockfile misses a reference
 - ISSUE-801   Workflow has no explicit `permissions:` block
 - ISSUE-802   Dangerous workflow trigger
 - ISSUE-803   Excessive workflow permissions
@@ -295,26 +968,34 @@ stdout:
 - ISSUE-903   Repository has workflows but no dependency update tool
 - ISSUE-904   No static analysis scanner runs in CI
 - ISSUE-905   Repository has no SECURITY.md policy file
-+ actions        The third-party actions the workflows use.
-+ components     Where the CI/CD components come from.
-+ container      Where the jobs' container images come from and how they are referenced.
-+ functions      Where the CI/CD functions come from.
-+ includes       The versions of the templates and components the pipeline includes.
-+ merge_request  The approval rules and the merge request settings of the project.
-+ mise           The mise files of the repository: lockfiles, versions, sources and tasks.
-+ pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
-+ project        The members of the project and its security policy project.
-+ protection     The protection of branches and tags in the project settings.
-+ secrets        How the workflows handle secrets and credentials.
-+ variables      The CI/CD variables set in the project settings.
-+ workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
++ github:
++   github.actions        The third-party actions the workflows use.
++   github.container      Where the jobs' container images come from and how they are referenced.
++   github.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
++   github.protection     The protection of branches and tags in the project settings.
++   github.secrets        How the workflows handle secrets and credentials.
++   github.workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
++
++ gitlab:
++   gitlab.components     Where the CI/CD components come from.
++   gitlab.container      Where the jobs' container images come from and how they are referenced.
++   gitlab.functions      Where the CI/CD functions come from.
++   gitlab.includes       The versions of the templates and components the pipeline includes.
++   gitlab.merge_request  The approval rules and the merge request settings of the project.
++   gitlab.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
++   gitlab.project        The members of the project and its security policy project.
++   gitlab.protection     The protection of branches and tags in the project settings.
++   gitlab.variables      The CI/CD variables set in the project settings.
++
++ mise:
++   mise.mise             The mise files of the repository: lockfiles, versions, sources and tasks.
 ```
 
 ### TestExplain/explain-unknown-code
 
 `$ plumber explain BOGUS`, exit 2
 
-One line on main's error line instead of the whole usage, the `--verbose` flag and cobra's `Error:` line. The name is an unknown control, and the line points to `--list`.
+One error line instead of the whole usage. `BOGUS` is an unknown control, and the line points to `--list`.
 
 stderr:
 
@@ -371,6 +1052,7 @@ stdout:
 -   version       Print the version information
 +   analyze     Analyze the CI/CD configuration of a repository
 +   completion  Generate the autocompletion script for the specified shell
++   config      Manage the .plumber.yaml configuration
 +   explain     Show a control and every issue code it can raise
 +   help        Help about any command
 +   version     Display the plumber version
@@ -378,7 +1060,9 @@ stdout:
   Flags:
 -   -h, --help[=true|false]      help for plumber
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
-+   -h, --help[=true|false]   help for plumber
++   -h, --help[=true|false]       help for plumber
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -387,13 +1071,17 @@ stdout:
 
 `$ plumber analyze --help`, exit 0
 
-The tracer's `analyze` (step 2 of project-structure.md): a remote TARGET read through the provider's API (GraphQL on GitHub, REST on GitLab), with `--branch`, `--controls` and `-o, --output` only. The help names both exit codes: 1 for findings, 2 for a failed analysis. The other flags come with later steps.
+v1's `analyze`: a target with `--ref`, or `--offline` for the files on disk. `--min-score` takes points, and exit code 3 says that something couldn't be read. The output formats and the score come with step 12. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
 ```diff
 - Analyze the CI/CD configuration and report its security findings.
--
++ Analyze runs the analyzers that apply to a repository and writes their
++ findings as one JSON report. There is one analyzer per block of the
++ configuration: github (the workflows), gitlab (.gitlab-ci.yml) and mise (its
++ config files).
+
 - Without TARGET, the repository is the git remote of the current directory.
 - With TARGET, it is that repository, fetched through the provider API:
 -   github.com/owner/repo, https://github.com/owner/repo, owner/repo (github.com),
@@ -401,29 +1089,57 @@ stdout:
 -   git@host:path.git. A /tree/<branch> suffix selects the branch; the other page
 -   suffixes a browser URL carries (/blob, /pull, /-/merge_requests) are ignored.
 -   Any host other than github.com and gitlab.com is GitLab unless --provider github.
--
++ A remote run reads a GitHub repository or a GitLab project at a ref, through
++ the provider's API and a partial clone of the files the analyzers read. The
++ target is owner/repo or group/subgroup/project, a URL or a git remote:
++   owner/repo
++   https://github.example.com/owner/repo
++   git@gitlab.example.com:group/project.git
++ Without a target, analyze reads the origin remote of the git clone in the
++ working directory, at its HEAD commit, which must be pushed. It never analyzes the
++ files on disk. The ref is a branch, a tag or a commit SHA. It defaults to the
++ default branch, or to HEAD when there is no target.
+
 - GitHub (github.com remote, or a GitHub TARGET / --project):
 -   Inside a clone, scans the local .github/workflows and the repository settings.
 -   With a TARGET or --project, fetches the workflows through the GitHub API.
 -   Token: GH_TOKEN (GH_ENTERPRISE_TOKEN for a GitHub Enterprise Server host).
--
++ The provider is GitHub or GitLab. It comes from --provider, or else from the
++ host: github.com, *.ghe.com and gitlab.com, then a host with github or gitlab
++ in its name. Else it comes from the configuration file when it has only a
++ github or only a gitlab block. A path such as owner/repo is on github.com or
++ gitlab.com.
+
 - GitLab (gitlab.com or self-hosted remote, or a GitLab TARGET / --gitlab-url):
 -   Connects to GitLab, retrieves CI/CD configuration and project settings, and runs
 -   checks including pipeline origins, images, tags, and branch protection.
 -   Token: GITLAB_TOKEN, unless --platform is set: platform mode reads the
 -   configuration and project settings from the platform, so a CI job can run with
 -   no GitLab token at all.
--
++ On GitLab, a remote run asks GitLab for the resolved pipeline: the CI file the
++ project names, with its includes, extends and references merged. Each finding
++ points at the file that defines its job, an included file too. Images are
++ expanded with the YAML variables and the CI/CD variables the token can read.
+
 - Every run keeps its JSON report in the user cache directory, under
 - plumber/runs/<provider>/<owner>/<repo>.json (plumber/runs/local/<hash>.json
 - without a project), where plumber explain -a N reads an attack path back.
--
++ With --offline, analyze reads the files of the working directory, or of the
++ root of the git clone it is in, uncommitted edits included. Each analyzer whose
++ files are there runs. It needs no token and sends no request, so imports and
++ settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
++ or gitlab.ci_file names, and its include:local files, and it warns when other
++ includes aren't read. --offline takes no target, no --ref and no --provider.
+
 - Flags (auto-detected from git remote if not specified; TARGET sets them for you):
 -   --gitlab-url    GitLab instance URL (auto-detected from git remote)
 -   --github-url    GitHub Enterprise Server API host (empty = api.github.com)
 -   --project       Full path of the project (auto-detected from git remote)
 -   --provider      Force github or gitlab when the host does not tell
--
++ --controls and --skip-controls take a control alone, such as container, for
++ every analyzer that has it, or after the block of .plumber.yaml it is in, such
++ as github.container.
+
 - Optional flags:
 -   --config           Path to .plumber.yaml config file (default: .plumber.yaml)
 -   --min-points       Minimum Plumber Score points to pass, 0-100 (default: 100 — any finding fails)
@@ -453,13 +1169,18 @@ stdout:
 -                      --skip-controls
 -   --fail-warnings    Treat configuration warnings as errors (exit 2)
 -   --ci-config-path   Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml)
--
++ The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
++ on GitLab.
+
 - Exit codes:
 -   0  Analysis passed (score gate met, or --no-controls with data collection intact)
 -   1  Gate failure (Plumber Score below --min-points / --min-score, or deprecated --threshold not met)
 -   2  Runtime error (configuration error, network failure, missing token, etc.)
--
-- Examples:
++ Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
++ input is wrong or the analysis fails, 3 when a check didn't run or a read
++ failed, whatever the findings.
+
+  Examples:
 -   # Set token via environment variable
 -   export GITLAB_TOKEN=glpat-xxxx
 -
@@ -483,20 +1204,17 @@ stdout:
 -
 -   # Analyze a project that uses a custom CI configuration file path
 -   plumber analyze --ci-config-path my-custom-ci.yml
-+ Analyze reads TARGET at a branch through the provider's API and checks its
-+ CI/CD configuration: the GitHub Actions workflows of a GitHub repository,
-+ the .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as
-+ github.com/owner/repo or gitlab.com/group/project. It writes the findings as
-+ JSON, and exits 1 when there are any and 2 when the analysis fails.
-
+-
 -   # PBOM only: no control evaluated, no score, no gate (exit 0 unless collection fails)
 -   plumber analyze --pbom-cyclonedx pbom.cdx --no-controls --print=false
-+ The token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from
-+ GITLAB_TOKEN for gitlab.com.
++   plumber analyze owner/repo --provider github
++   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
++   plumber analyze --skip-controls github.container
++   plumber analyze --offline
 
   Usage:
 -   plumber analyze [TARGET] [flags]
-+   plumber analyze <target> [flags]
++   plumber analyze [target] [flags]
 
   Flags:
 -       --badge[=true|false]                  Create/update a Plumber compliance badge on the project (requires api scope; only runs on default branch) (env: PLUMBER_ANALYZE_BADGE)
@@ -533,32 +1251,41 @@ stdout:
 -       --score-push[=true|false]             Publish this repo's Plumber Score to the hosted badge service (CI only; needs a CI OIDC id-token, so a local run is a no-op) (env: PLUMBER_ANALYZE_SCORE_PUSH)
 -       --skip-controls string                Skip listed controls (comma-separated) (env: PLUMBER_ANALYZE_SKIP_CONTROLS)
 -       --threshold float                     Deprecated: minimum percentage of passing controls, 0-100; use --min-points / --min-score instead (env: PLUMBER_ANALYZE_THRESHOLD) (default 100)
--
-- Global Flags:
++       --provider string         Provider of the target: github or gitlab (default: from the host)
++       --ref string              Branch, tag or commit SHA to analyze (default: the default branch, or HEAD without a target)
++       --offline[=true|false]    Read the files of the working directory: no provider, no token, no imports or settings
++       --ci-file file            With --offline, the GitLab CI file to read (default: .gitlab-ci.yml)
++   -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
++       --controls strings        Run only the listed controls (comma-separated): container, or github.container
++       --skip-controls strings   Run every control but the listed ones (comma-separated)
++       --min-score score         Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
++   -o, --output string           Write the JSON report to this file instead of stdout
++   -h, --help[=true|false]       help for analyze
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
-+       --branch string       Branch to analyze (defaults to the repository's default branch)
-+       --controls strings    Run only the listed controls (comma-separated)
-+   -o, --output string       Write the JSON report to this file instead of stdout
-+   -h, --help[=true|false]   help for analyze
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-completion
 
 `$ plumber completion --help`, exit 0
 
-Same change as `TestCompletion/completion`: no `-v, --verbose`.
+Same change as `TestCompletion/completion`.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for plumber for the specified shell.
   See each sub-command's help for details on how to use the generated script.
-… 11 unchanged lines
-    -h, --help[=true|false]   help for completion
+… 12 unchanged lines
 
-- Global Flags:
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
--
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
   Use "plumber completion [command] --help" for more information about a command.
 ```
 
@@ -566,83 +1293,322 @@ stdout:
 
 `$ plumber completion bash --help`, exit 0
 
-Same change as `TestCompletion/completion`: no `-v, --verbose`.
+Same change as `TestCompletion/completion`.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for the bash shell.
 
-… 23 unchanged lines
-    -h, --help[=true|false]              help for bash
-        --no-descriptions[=true|false]   disable completion descriptions
--
-- Global Flags:
+… 25 unchanged lines
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-completion-fish
 
 `$ plumber completion fish --help`, exit 0
 
-Same change as `TestCompletion/completion`: no `-v, --verbose`.
+Same change as `TestCompletion/completion`.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for the fish shell.
 
-… 14 unchanged lines
-    -h, --help[=true|false]              help for fish
-        --no-descriptions[=true|false]   disable completion descriptions
--
-- Global Flags:
+… 16 unchanged lines
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-completion-powershell
 
 `$ plumber completion powershell --help`, exit 0
 
-Same change as `TestCompletion/completion`: no `-v, --verbose`.
+Same change as `TestCompletion/completion`.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for powershell.
 
-… 11 unchanged lines
-    -h, --help[=true|false]              help for powershell
-        --no-descriptions[=true|false]   disable completion descriptions
--
-- Global Flags:
+… 13 unchanged lines
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-completion-zsh
 
 `$ plumber completion zsh --help`, exit 0
 
-Same change as `TestCompletion/completion`: no `-v, --verbose`.
+Same change as `TestCompletion/completion`.
 
 stdout:
 
 ```diff
   Generate the autocompletion script for the zsh shell.
 
-… 25 unchanged lines
-    -h, --help[=true|false]              help for zsh
-        --no-descriptions[=true|false]   disable completion descriptions
--
-- Global Flags:
+… 27 unchanged lines
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+```
+
+### TestHelpFlag/help-flag-config
+
+`$ plumber config --help`, exit 0
+
+`init`, `resolve`, `slim` and `view` are gone. `init` comes back in step 17. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+
+stdout:
+
+```diff
+- Commands for viewing and managing Plumber configuration files.
++ Commands that read and check the .plumber.yaml configuration. A file is read
++ on top of the built-in default: a key it leaves out keeps its default value.
+
+  Usage:
++   plumber config [flags]
+    plumber config [command]
+
+  Available Commands:
+-   diff        Display the difference between current config and defaults
+-   generate    Write the default .plumber.yaml template (commented)
+-   init        Interactive wizard for a tailored minimal .plumber.yaml
+-   migrate     Upgrade .plumber.yaml to the current schema (v2.0, per-provider, current control names)
+-   resolve     Print the fully resolved effective configuration
+-   slim        Rewrite a full .plumber.yaml as a minimal overlay
+-   validate    Validate a configuration file
+-   view        Display the effective configuration
++   diff        Show what a configuration file changes from the built-in default
++   generate    Write the built-in default to a configuration file
++   migrate     Rewrite a v0 configuration with the v1 key names
++   validate    Check a configuration file
+
+  Flags:
+    -h, --help[=true|false]   help for config
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+
+  Use "plumber config [command] --help" for more information about a command.
+```
+
+### TestHelpFlag/help-flag-config-diff
+
+`$ plumber config diff --help`, exit 0
+
+The help says that only the keys with another value than the default are listed. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+
+stdout:
+
+```diff
+- Display a clean, human-readable view of the differences between the current config and defaults.
+-
+- This command loads and parses the configuration file and the default config, and then compares them.
++ Diff reads a configuration file on top of the built-in default and prints each
++ key whose value differs from the default, with the default value and the value
++ of the file. A key the file leaves out keeps its default, so it isn't listed.
+
+- Differences are colorized for quick scanning:
+-   - Added/modified  → green
+-   - Removed → red
++ On a terminal, the default value is red and the value of the file green.
+
+  Examples:
+-   # compare the .plumber.yaml in root of repo with default config
+    plumber config diff
+-
+-   # compare the default config with a custom config
+-   plumber config diff --config custom-plumber.yaml
+-
+-   # View diff without colors (for piping or scripts)
+-   plumber config diff --config custom-plumber.yaml --no-color
++   plumber config diff -c custom-plumber.yaml
++   plumber config diff --no-color
+
+  Usage:
+    plumber config diff [flags]
+
+  Flags:
+-   -c, --config string           Path to configuration file (default ".plumber.yaml")
+-   -h, --help[=true|false]       help for diff
+-       --no-color[=true|false]   Disable colorized output
++   -c, --config string       Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
++   -h, --help[=true|false]   help for diff
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+```
+
+### TestHelpFlag/help-flag-config-generate
+
+`$ plumber config generate --help`, exit 0
+
+`--overlay` is gone, since every file is read on top of the default. `--providers` is new. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+
+stdout:
+
+```diff
+- Write the official default .plumber.yaml to disk: the same file shipped
+- with Plumber, including comments and every control documented inline.
+-
+- Use this when you want the full reference template (for example the first
+- commit in a repo, or CI that copies a known baseline).
++ Generate writes the built-in default configuration to a file, with every key
++ and its default value. A file is read on top of the built-in default, so you
++ can delete the keys you don't change. --providers keeps only the sections of
++ the providers it names.
+
+  Examples:
+    plumber config generate
+    plumber config generate --output my-plumber.yaml
++   plumber config generate --providers github,mise
+    plumber config generate --force
+
+… 2 unchanged lines
+
+  Flags:
+-   -f, --force[=true|false]     Overwrite existing file
+-   -h, --help[=true|false]      help for generate
+-   -o, --output string          Output file path (default ".plumber.yaml")
+-       --overlay[=true|false]   Write a minimal overlay starter (extends: plumber:default) instead of the full template
++   -f, --force[=true|false]   Overwrite the file if it exists
++   -h, --help[=true|false]    help for generate
++   -o, --output string        Path of the file to write (default ".plumber.yaml")
++       --providers strings    Providers whose section to write (default [github,gitlab,mise])
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+```
+
+### TestHelpFlag/help-flag-config-migrate
+
+`$ plumber config migrate --help`, exit 0
+
+The help of the v0 to v1 migration. `-c` replaces `--input`, `-o` with `--force` replaces `--in-place`, and the result goes to stdout by default. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+
+stdout:
+
+```diff
+- Rewrite a legacy .plumber.yaml that uses the top-level controls: block
+- (schema v1) into the per-provider v2.0 schema, where controls live under
+- gitlab.controls: or github.controls:, and rename controls that were
+- renamed since. Comments and ordering are preserved.
+-
+- By default the migrated file is written to <input>.v2 so you can review
+- before replacing the original. Use --in-place to overwrite directly; the
+- original is backed up to <input>.bak.
+-
+- The migration:
+-   - Wraps the existing top-level 'controls:' under 'gitlab.controls:'.
+-   - Drops the deprecated top-level 'engine:' block (the Rego engine is now
+-     the only engine and runs unconditionally).
+-   - Sets 'version: "2.0"' at the top (or upgrades an existing 'version: "1.0"').
+-   - Leaves any pre-existing 'gitlab:' or 'github:' blocks alone.
+-   - Renames github.controls.releaseWorkflowsMustNotRestoreUntrustedCache to
+-     untrustedTriggersMustNotWriteCache, keeping 'enabled' and dropping the
+-     fields the new control does not carry (each one is listed).
+-
+- If the file is already on v2.0 (no legacy keys, no renamed control, version
+- is "2.0"), the command is a no-op and exits with a friendly message.
++ Migrate rewrites a v0 configuration file with the v1 key names. It drops the
++ comments and the keys v1 no longer needs. Any other key with no v1 name stops
++ it: delete the key, then run it again. It prints the result to stdout unless
++ --output names a file.
+
+  Examples:
+-   plumber config migrate                          # writes .plumber.yaml.v2 alongside the original
+-   plumber config migrate --in-place               # overwrites .plumber.yaml, backs up to .plumber.yaml.bak
+-   plumber config migrate --input ./conf.yaml      # explicit input path
+-   plumber config migrate --output /tmp/new.yaml   # explicit output path
++   plumber config migrate
++   plumber config migrate -c old.yaml -o .plumber.yaml --force
+
+  Usage:
+    plumber config migrate [flags]
+
+  Flags:
+-   -h, --help[=true|false]       help for migrate
+-       --in-place[=true|false]   Overwrite the input file in place (the original is backed up to <input>.bak)
+-       --input string            Input config path (default: .plumber.yaml)
+-       --output string           Output path (default: <input>.v2 unless --in-place is set)
++   -c, --config string        Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
++   -f, --force[=true|false]   Overwrite the file if it exists
++   -h, --help[=true|false]    help for migrate
++   -o, --output string        Path of the file to write (default: stdout)
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+```
+
+### TestHelpFlag/help-flag-config-validate
+
+`$ plumber config validate --help`, exit 0
+
+The help lists what makes a file invalid. `--fail-warnings` is gone, since loading has no warnings. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+
+stdout:
+
+```diff
+- Validate a Plumber configuration file for correctness.
+-
+- This command checks the configuration file for:
+-   - Valid YAML syntax
+-   - Unknown configuration keys (warns with suggestions)
+-   - Required fields
++ Validate reads a configuration file on top of the built-in default and reports
++ the first error: a YAML syntax error, a version other than "3.0", a file of
++ the old CLI, an unknown key or a value of the wrong type.
+
+  Examples:
+-   # Validate the default .plumber.yaml
+    plumber config validate
+-
+-   # Validate a specific config file
+-   plumber config validate --config custom-plumber.yaml
++   plumber config validate -c custom-plumber.yaml
+
+  Usage:
+    plumber config validate [flags]
+
+  Flags:
+-   -c, --config string                Path to configuration file (default ".plumber.yaml")
+-       --fail-warnings[=true|false]   Treat configuration warnings as errors (exit 2)
+-   -h, --help[=true|false]            help for validate
++   -c, --config string       Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
++   -h, --help[=true|false]   help for validate
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-explain
 
 `$ plumber explain --help`, exit 0
 
-The help of `explain <control>`: `--list` only. `--all`, `--json` and the ISSUE code argument are gone, `-a` and its flags come with step 13, and the global `-v, --verbose` is gone.
+The help of `explain <control>`, with `--list` only. `--all`, `--json` and the ISSUE code argument are gone, and `-a` comes back with the outputs (step 12). The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
@@ -662,7 +1628,9 @@ stdout:
 - --project owner/repo (with --provider when two providers have it) reads that
 - project's last run instead, and --run report.json reads a report written by
 - plumber analyze --output, a CI artifact for instance.
-+ Use --list to see all available controls.
++ A control alone covers every analyzer that has it. After the block of
++ .plumber.yaml it is in, such as github.container, it covers that block's
++ analyzer only. Use --list to see all available controls, by analyzer.
 
   Examples:
 -   plumber explain ISSUE-412
@@ -670,6 +1638,7 @@ stdout:
 -   plumber explain -a all --project owner/repo
 -   plumber explain -a 2 --run plumber-report.json
 +   plumber explain container
++   plumber explain gitlab.container
 +   plumber explain --list
 
   Usage:
@@ -679,42 +1648,44 @@ stdout:
   Flags:
 -       --all[=true|false]    Show detailed information for all issue codes
 -   -a, --attack string       Print attack path N of the last analyze run, with its findings (N or all)
-+       --list[=true|false]   List all available controls
++       --list[=true|false]   List all available controls, by analyzer
     -h, --help[=true|false]   help for explain
 -       --json[=true|false]   Output in JSON format
 -       --list[=true|false]   List all issue codes with short descriptions
 -       --project string      With --attack: read the last cached run of this project (owner/repo) instead of the last run
 -       --provider string     With --attack --project: the provider of the project ('github' or 'gitlab') when both have a cached run
 -       --run string          With --attack: read this JSON report (written by analyze --output) instead of the cache
--
-- Global Flags:
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-help
 
 `$ plumber help --help`, exit 0
 
-The global `-v, --verbose` flag is gone: `PLUMBER_LOG_LEVEL` replaces it.
+The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
 ```diff
   Help provides help for any command in the application.
   Simply type plumber help [path to command] for full details.
-… 4 unchanged lines
-  Flags:
-    -h, --help[=true|false]   help for help
--
-- Global Flags:
+… 6 unchanged lines
+
+  Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestHelpFlag/help-flag-version
 
 `$ plumber version --help`, exit 0
 
-New short text, the `--json` and `--short` flags, and no global `-v, --verbose`.
+New short text, and the `--json` and `--short` flags. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
@@ -727,19 +1698,21 @@ stdout:
 
   Flags:
 -   -h, --help[=true|false]   help for version
--
-- Global Flags:
--   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --json[=true|false]    Display as JSON
 +       --short[=true|false]   Display only the version number
 +   -h, --help[=true|false]    help for version
+
+  Global Flags:
+-   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 ```
 
 ### TestRoot/help
 
 `$ plumber help`, exit 0
 
-New root description. Only the commands rewritten so far, `version` has its new short text, and `-v, --verbose` is gone (`PLUMBER_LOG_LEVEL` replaces it). The root command runs (it prints the help), so cobra adds `plumber [flags]`.
+New root description. `capabilities` and `catalog` are gone, and `explain` and `version` have new short texts. `plumber` alone prints the help, so the usage has `plumber [flags]`. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
@@ -765,6 +1738,7 @@ stdout:
 -   version       Print the version information
 +   analyze     Analyze the CI/CD configuration of a repository
 +   completion  Generate the autocompletion script for the specified shell
++   config      Manage the .plumber.yaml configuration
 +   explain     Show a control and every issue code it can raise
 +   help        Help about any command
 +   version     Display the plumber version
@@ -772,7 +1746,9 @@ stdout:
   Flags:
 -   -h, --help[=true|false]      help for plumber
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
-+   -h, --help[=true|false]   help for plumber
++   -h, --help[=true|false]       help for plumber
++       --log-level string        Log level: debug, info, warn or error (default "info")
++       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -781,7 +1757,7 @@ stdout:
 
 `$ plumber bogus`, exit 2
 
-An error that ends the command line reaches main, which prints it as golangci-lint's main does (`The command is terminated due to an error: …`), instead of cobra's `Error:` line.
+An error that ends the command line is printed as golangci-lint does (`The command is terminated due to an error: …`), instead of cobra's `Error:` line.
 
 stderr:
 
@@ -822,7 +1798,7 @@ stdout:
 
 `$ plumber --version`, exit 2
 
-Still an unknown flag. v0 printed the whole usage on stderr; v1 prints only main's error line (`SilenceUsage`).
+Still an unknown flag, with one error line instead of the whole usage.
 
 stderr:
 
@@ -854,27 +1830,1544 @@ stderr:
 
 ### TestAnalyze/analyze-check-as-control
 
-`$ plumber analyze github.com/a/b --controls container.forbidden_tags`, exit 2
+`$ plumber analyze --provider github a/b --controls container.forbidden_tags`, exit 2
 
-New in v1: `--controls` takes control names, such as `container`. A check of a control, `container.forbidden_tags`, isn't one, so the error lists the valid controls.
+New in v1: `--controls` takes control names. `container.forbidden_tags` is a check of the control `container`, so the error lists the valid controls.
 
 stderr:
 
 ```
-The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: container)
+The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
+```
+
+### TestAnalyze/analyze-ci-file-with-target
+
+`$ plumber analyze --provider gitlab a/b --ci-file gitlab/local.yml`, exit 2
+
+New in v1: `--ci-file` works with `--offline` only, since a remote run reads the CI file that the GitLab project names.
+
+stderr:
+
+```
+The command is terminated due to an error: --ci-file works with --offline only: a remote run reads the CI file the GitLab project names
+```
+
+### TestAnalyze/analyze-config-found
+
+`$ plumber analyze --provider github a/b`, exit 2
+
+New row: v1 finds `.plumber.yaml` in the working directory. This one is a v0 file, so the error asks for `config migrate`.
+
+stderr:
+
+```
+The command is terminated due to an error: read <WORK>/.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it
+```
+
+### TestAnalyze/analyze-config-off
+
+`$ plumber analyze --provider github a/b -c overlay.plumber.yaml --controls container`, exit 2
+
+New row: `--controls` can't name a control that the configuration turns off.
+
+stderr:
+
+```
+The command is terminated due to an error: controls turned off in the configuration: container
+```
+
+### TestAnalyze/analyze-config-v0
+
+`$ plumber analyze --provider github a/b -c legacy.plumber.yaml`, exit 2
+
+New row: a v0 configuration given with `-c` is an error that asks for `config migrate`.
+
+stderr:
+
+```
+The command is terminated due to an error: read legacy.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it
+```
+
+### TestAnalyze/analyze-controls-and-skip-controls
+
+`$ plumber analyze --provider github a/b --controls container --skip-controls container`, exit 2
+
+New row: `--controls` and `--skip-controls` can't be used together.
+
+stderr:
+
+```
+The command is terminated due to an error: --controls and --skip-controls can't be used together
+```
+
+### TestAnalyze/analyze-host-contradicts-provider
+
+`$ plumber analyze --provider gitlab https://github.com/a/b`, exit 2
+
+New row: `--provider gitlab` with a github.com URL is an error.
+
+stderr:
+
+```
+The command is terminated due to an error: github.com is a GitHub host: drop --provider gitlab
+```
+
+### TestAnalyze/analyze-host-without-scheme
+
+`$ plumber analyze --provider github github.com/a/b`, exit 2
+
+New row: a target names its host with a URL, so `github.com/a/b` is an error that gives the URL to write. The old CLI accepts it.
+
+stderr:
+
+```
+The command is terminated due to an error: a target names its host with a URL: write "https://github.com/a/b"
+```
+
+### TestAnalyze/analyze-min-score-env-ignored
+
+`$ plumber analyze --provider github a/b`, exit 2
+
+New row: v1 reads no `PLUMBER_*` variable. `PLUMBER_ANALYZE_MIN_SCORE=Z` is ignored, and the run goes on until it needs a token.
+
+stderr:
+
+```
+ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN
+```
+
+### TestAnalyze/analyze-min-score-from-config
+
+`$ plumber analyze --provider github a/b -c min-score.plumber.yaml`, exit 2
+
+New in v1: the gate can come from `analyze.min_score` in the configuration. A value that isn't a number from 0 to 100 is an error.
+
+stderr:
+
+```
+The command is terminated due to an error: read min-score.plumber.yaml: decode the configuration: decoding failed due to the following error(s):
+
+'analyze.min_score' "Z" is not a number from 0 to 100
+```
+
+### TestAnalyze/analyze-min-score-grade
+
+`$ plumber analyze --provider github a/b --min-score B`, exit 2
+
+New in v1: a grade letter is an error, and it gives the points where that grade starts.
+
+stderr:
+
+```
+The command is terminated due to an error: --min-score: "B" is a grade: give points, B starts at 71
+```
+
+### TestAnalyze/analyze-offline
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. The log names the checks that need GitHub and don't run, and what the others can't know.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-801",
+      "analyzer": "github",
+      "control": "workflow",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 3,
+      "job": "build",
+      "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 3 findings
+```
+
+### TestAnalyze/analyze-offline-authorized-runners
+
+`$ plumber analyze --offline -c runners.plumber.yaml --controls gitlab.pipeline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-511 and ISSUE-512 on GitLab jobs.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 2,
+      "job": "deploy",
+      "message": "Job `deploy` has the capability `secrets_access` (`gitlab-secrets`) and asks for the runner label `shared-gpu`, and `shared-gpu` is a forbidden label."
+    },
+    {
+      "code": "ISSUE-512",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 8,
+      "job": "release",
+      "message": "Job `release` has the capability `secrets_access` (`oidc`) and asks for the runner label `$POOL`, and `$POOL` could hold a forbidden label."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 14,
+      "job": "publish",
+      "message": "Job `publish` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 26,
+      "job": "publish-if",
+      "message": "Job `publish-if` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 29,
+      "job": "publish-not",
+      "message": "Job `publish-not` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 32,
+      "job": "publish-output",
+      "message": "Job `publish-output` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 35,
+      "job": "publish-heredoc",
+      "message": "Job `publish-heredoc` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 42,
+      "job": "notes",
+      "message": "Job `notes` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "gitlab",
+      "control": "pipeline",
+      "severity": "high",
+      "file": "runners/ci.yml",
+      "line": 49,
+      "job": "read-token",
+      "message": "Job `read-token` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+WRN found 9 findings
+```
+
+### TestAnalyze/analyze-offline-block-control
+
+`$ plumber analyze --offline --controls gitlab.container`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.container` names a control after its block.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `alpine:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-ci-file-from-config
+
+`$ plumber analyze --offline -c ci-file.plumber.yaml`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. Same as `analyze-offline-include-local`, with the CI file named by `gitlab.ci_file` in the configuration.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses image `golangci/golangci-lint:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-degraded
+
+`$ plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.pipeline`, exit 3
+
+New in v1: `--offline` reads the files of the working directory and sends no request. A script that can't be read is listed, and the run exits 3: its findings aren't complete.
+
+stdout:
+
+```
+{
+  "findings": []
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+WRN gitlab: the script degraded/deploy.sh isn't read, so what it runs isn't checked: read <WORK>/degraded/deploy.sh: is a directory
+WRN degraded: 1 read failed
+  the script degraded/deploy.sh  is a directory
+```
+
+### TestAnalyze/analyze-offline-forbidden-versions
+
+`$ plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.includes`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-404, which needs only the text of the includes.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-404",
+      "analyzer": "gitlab",
+      "control": "includes",
+      "severity": "medium",
+      "file": "versions/ci.yml",
+      "line": 3,
+      "job": "",
+      "message": "The include `/build.yml` uses the forbidden version `main`."
+    },
+    {
+      "code": "ISSUE-404",
+      "analyzer": "gitlab",
+      "control": "includes",
+      "severity": "medium",
+      "file": "versions/ci.yml",
+      "line": 6,
+      "job": "",
+      "message": "The include `/test.yml` uses the forbidden version `develop`."
+    },
+    {
+      "code": "ISSUE-404",
+      "analyzer": "gitlab",
+      "control": "includes",
+      "severity": "medium",
+      "file": "versions/ci.yml",
+      "line": 11,
+      "job": "",
+      "message": "The include `gitlab.com/c/ci/scan` uses the forbidden version `~latest`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated
+WRN gitlab: offline, 5 includes of versions/ci.yml aren't in the repository and aren't read
+WRN found 3 findings
+```
+
+### TestAnalyze/analyze-offline-github-authorized-runners
+
+`$ plumber analyze --offline -c runners.plumber.yaml --controls github.pipeline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-511 and ISSUE-512 on GitHub jobs, the combinations of a matrix included.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-511",
+      "analyzer": "github",
+      "control": "pipeline",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 8,
+      "job": "hosted",
+      "message": "Job `hosted` has the capability `secrets_access` (`github-secrets`) and asks for the runner label `ubuntu-latest`, which a GitHub-hosted runner can pick up."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "github",
+      "control": "pipeline",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 19,
+      "job": "gpu",
+      "message": "Job `gpu` has the capability `secrets_access` (`vault`) and asks for the runner labels `self-hosted`, `corp`, `big-GPU`, and `big-GPU` is a forbidden label."
+    },
+    {
+      "code": "ISSUE-511",
+      "analyzer": "github",
+      "control": "pipeline",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 35,
+      "job": "matrix",
+      "message": "Job `matrix` has the capability `secrets_access` (`vault`) and in the matrix combination `pool=shared` asks for the runner group `shared-runners`, which satisfies no authorized runner."
+    },
+    {
+      "code": "ISSUE-512",
+      "analyzer": "github",
+      "control": "pipeline",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 39,
+      "job": "chosen",
+      "message": "Job `chosen` has the capability `secrets_access` (`vault`) and asks for the runner label `${{ vars.RUNNER }}`, and `${{ vars.RUNNER }}` could hold a forbidden label."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
+WRN github: offline, 1 import from another repository isn't read
+WRN found 4 findings
+```
+
+### TestAnalyze/analyze-offline-github-lockfile
+
+`$ plumber analyze --offline --controls github.actions,github.pipeline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-718: the workflow uses actions that its entry in `actions.lock` doesn't list.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 6,
+      "job": "listed",
+      "message": "Job `listed` uses the action `acme/setup@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-718",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "medium",
+      "file": ".github/workflows/locked.yml",
+      "line": 7,
+      "job": "listed",
+      "message": "Job `listed` uses the action `actions/checkout@v6`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 8,
+      "job": "listed",
+      "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-718",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "medium",
+      "file": ".github/workflows/locked.yml",
+      "line": 8,
+      "job": "listed",
+      "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+    },
+    {
+      "code": "ISSUE-718",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "medium",
+      "file": ".github/workflows/locked.yml",
+      "line": 9,
+      "job": "listed",
+      "message": "Job `listed` uses the action `b/r/tools@v1`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 13,
+      "job": "missing",
+      "message": "Job `missing` uses the action `Acme/Build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 13,
+      "job": "missing",
+      "message": "Job `missing` uses the action `Acme/Build@v2`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-718",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "medium",
+      "file": ".github/workflows/locked.yml",
+      "line": 13,
+      "job": "missing",
+      "message": "Job `missing` uses the action `Acme/Build@v2`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 15,
+      "job": "call",
+      "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref, which workflow lockfiles don't cover. Pin it to a commit SHA."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 15,
+      "job": "call",
+      "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/unlocked.yml",
+      "line": 6,
+      "job": "build",
+      "message": "Job `build` uses the action `acme/setup@v1` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/unlocked.yml",
+      "line": 6,
+      "job": "build",
+      "message": "Job `build` uses the action `acme/setup@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/unlocked.yml",
+      "line": 7,
+      "job": "build",
+      "message": "Job `build` uses the action `acme/build` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/unlocked.yml",
+      "line": 7,
+      "job": "build",
+      "message": "Job `build` uses the action `acme/build`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": "tools/action.yml",
+      "line": 5,
+      "job": "",
+      "message": "The action uses the action `acme/setup@v1`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": "tools/action.yml",
+      "line": 6,
+      "job": "",
+      "message": "The action uses the action `acme/build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA. Imported through `.github/workflows/own.yml` > `./tools`."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": "tools/action.yml",
+      "line": 6,
+      "job": "",
+      "message": "The action uses the action `acme/build@v2`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
+    },
+    {
+      "code": "ISSUE-718",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "medium",
+      "file": "tools/action.yml",
+      "line": 6,
+      "job": "",
+      "message": "The action uses the action `acme/build@v2`, which the lockfile entry of `.github/workflows/own.yml` doesn't list: the step fails. Run `gh actions-lock --migrate-local-actions`. Imported through `.github/workflows/own.yml` > `./tools`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 6 imports from other repositories aren't read
+WRN found 18 findings
+```
+
+### TestAnalyze/analyze-offline-github-own-action
+
+`$ plumber analyze --offline --controls github.actions`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-714 in the action that the repository itself publishes.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-714",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": "lib/main.js",
+      "line": 3,
+      "job": "",
+      "message": "The action this repository publishes runs remote code that can change: `curl -fsSL https://raw.githubusercontent.com/acme/tool/main/install.sh | sh` (lib/main.js#L3). No commit SHA pins that code."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-gitlab
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row has a `.gitlab-ci.yml` only, so only the GitLab analyzer runs.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `alpine:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-imports
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. The local actions that the workflows import are checked too. A finding in one points at its file and names the chain from the workflow.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-307",
+      "analyzer": "github",
+      "control": "secrets",
+      "severity": "low",
+      "file": ".github/workflows/ci.yml",
+      "line": 7,
+      "job": "build",
+      "message": "`actions/checkout@v6` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+    },
+    {
+      "code": "ISSUE-701",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 14,
+      "job": "shared",
+      "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref. Pin it to a commit SHA."
+    },
+    {
+      "code": "ISSUE-713",
+      "analyzer": "github",
+      "control": "actions",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 14,
+      "job": "shared",
+      "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": "ci/inner/action.yaml",
+      "line": 5,
+      "job": "",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "The action uses the forbidden tag `latest` of image `alpine:latest`. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": "ci/inner/action.yaml",
+      "line": 5,
+      "job": "",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "The action uses image `alpine:latest` without a digest. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 2 imports from other repositories aren't read
+WRN found 5 findings
+```
+
+### TestAnalyze/analyze-offline-include-local
+
+`$ plumber analyze --offline --ci-file gitlab/local.yml`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. The files of `include:local` are read, and a finding points at the included file. `--ci-file` names the CI file.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses image `golangci/golangci-lint:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-include-warning
+
+`$ plumber analyze --offline --ci-file gitlab/remote.yml`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. The includes that aren't in the repository aren't read, and a warning counts them.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "gitlab/jobs.yml",
+      "line": 2,
+      "job": "lint",
+      "image": "golangci/golangci-lint:latest",
+      "tag": "latest",
+      "message": "Job `lint` uses image `golangci/golangci-lint:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, 4 includes of gitlab/remote.yml aren't in the repository and aren't read
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-include-wildcard
+
+`$ plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.container`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. An `include:local` with a wildcard reads every file it matches.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "wildcard/jobs/build.yml",
+      "line": 2,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "wildcard/jobs/build.yml",
+      "line": 2,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "wildcard/jobs/deploy/eu/prod.yml",
+      "line": 2,
+      "job": "prod-eu",
+      "image": "debian:latest",
+      "tag": "latest",
+      "message": "Job `prod-eu` uses the forbidden tag `latest` of image `debian:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "wildcard/jobs/deploy/eu/prod.yml",
+      "line": 2,
+      "job": "prod-eu",
+      "image": "debian:latest",
+      "tag": "latest",
+      "message": "Job `prod-eu` uses image `debian:latest` without a digest."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": "wildcard/jobs/deploy/prod.yml",
+      "line": 2,
+      "job": "prod",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `prod` uses the forbidden tag `latest` of image `alpine:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": "wildcard/jobs/deploy/prod.yml",
+      "line": 2,
+      "job": "prod",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `prod` uses image `alpine:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 6 findings
+```
+
+### TestAnalyze/analyze-offline-merged
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. With workflows and a `.gitlab-ci.yml`, both analyzers run and their findings go in one report.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-801",
+      "analyzer": "github",
+      "control": "workflow",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 3,
+      "job": "build",
+      "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "medium",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "gitlab",
+      "control": "container",
+      "severity": "high",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `alpine:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN found 5 findings
+```
+
+### TestAnalyze/analyze-offline-no-origin
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. A clone with no `origin` remote gives the same findings as `analyze-offline`.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-801",
+      "analyzer": "github",
+      "control": "workflow",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 3,
+      "job": "build",
+      "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 3 findings
+```
+
+### TestAnalyze/analyze-offline-not-a-clone
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. A directory that isn't a git clone gives the same findings as `analyze-offline`.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-801",
+      "analyzer": "github",
+      "control": "workflow",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 3,
+      "job": "build",
+      "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
+    },
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 6,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 3 findings
+```
+
+### TestAnalyze/analyze-offline-nothing
+
+`$ plumber analyze --offline`, exit 2
+
+New in v1: `--offline` in a directory with no file to analyze is an error, not a clean run.
+
+stderr:
+
+```
+The command is terminated due to an error: nothing to analyze in <WORK>: no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (mise.toml, ...)
+```
+
+### TestAnalyze/analyze-offline-untrusted-components
+
+`$ plumber analyze --offline --ci-file components/ci.yml --controls gitlab.components`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-414, which needs only the text of the includes.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-414",
+      "analyzer": "gitlab",
+      "control": "components",
+      "severity": "high",
+      "file": "components/ci.yml",
+      "line": 6,
+      "job": "",
+      "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
+    },
+    {
+      "code": "ISSUE-414",
+      "analyzer": "gitlab",
+      "control": "components",
+      "severity": "high",
+      "file": "components/ci.yml",
+      "line": 7,
+      "job": "",
+      "message": "The component `git.acme.io/acme/../evil/run` comes from an untrusted source."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-with-ref
+
+`$ plumber analyze --offline --ref main --provider github`, exit 2
+
+New in v1: `--offline` takes no `--ref` and no `--provider`.
+
+stderr:
+
+```
+The command is terminated due to an error: --offline reads the files of the working directory, with no provider: drop --ref and --provider
+```
+
+### TestAnalyze/analyze-offline-with-target
+
+`$ plumber analyze --offline a/b`, exit 2
+
+New in v1: `--offline` takes no target.
+
+stderr:
+
+```
+The command is terminated due to an error: --offline reads the files of the working directory, with no provider: drop a target
+```
+
+### TestAnalyze/analyze-other-provider-control
+
+`$ plumber analyze --provider github a/b --controls gitlab.container`, exit 2
+
+New in v1: a control can carry its block. `gitlab.container` can't run on a GitHub repository, so it's an error.
+
+stderr:
+
+```
+The command is terminated due to an error: controls that no analyzer of this run has: gitlab.container
+```
+
+### TestAnalyze/analyze-path-without-provider
+
+`$ plumber analyze a/b`, exit 2
+
+New row: a path alone doesn't say which provider it's on, so v1 asks for `--provider`. The old CLI takes `owner/repo` as a GitHub repository.
+
+stderr:
+
+```
+The command is terminated due to an error: a/b names no host: give --provider github or --provider gitlab
+```
+
+### TestAnalyze/analyze-self-hosted-gitlab-no-token
+
+`$ plumber analyze https://gitlab.example.com/a/b`, exit 2
+
+New row: a host with `gitlab` in its name is GitLab, so the run asks for `GITLAB_TOKEN`.
+
+stderr:
+
+```
+ERR GitLab needs a token: export GITLAB_TOKEN
+```
+
+### TestAnalyze/analyze-unknown-host
+
+`$ plumber analyze https://code.example.com/a/b`, exit 2
+
+New row: when the host names neither GitHub nor GitLab, v1 asks for `--provider`. The old CLI takes it as GitLab.
+
+stderr:
+
+```
+The command is terminated due to an error: can't tell whether code.example.com is GitHub or GitLab: give --provider github or --provider gitlab
+```
+
+### TestConfig/config-generate-providers
+
+`$ plumber config generate --providers mise -o mise.yaml`, exit 0
+
+New in v1: `--providers` writes only the sections of the providers it names.
+
+stdout:
+
+```
+Generated mise.yaml from the built-in default.
+```
+
+### TestConfig/config-generate-providers-unknown
+
+`$ plumber config generate --providers bitbucket`, exit 2
+
+New in v1: an unknown name in `--providers` is an error that lists the valid ones.
+
+stderr:
+
+```
+The command is terminated due to an error: unknown provider "bitbucket" (want github, gitlab, mise)
+```
+
+### TestConfig/config-migrate-exists
+
+`$ plumber config migrate -c v0.plumber.yaml -o migrated.yaml`, exit 2
+
+New in v1: `-o` doesn't overwrite a file without `--force`.
+
+stderr:
+
+```
+The command is terminated due to an error: migrated.yaml already exists: use --force to overwrite it
+```
+
+### TestConfig/config-migrate-force
+
+`$ plumber config migrate -c v0.plumber.yaml -o migrated.yaml --force`, exit 0
+
+New in v1: `--force` lets `-o` overwrite the file.
+
+stderr:
+
+```
+Migrated v0.plumber.yaml to migrated.yaml.
+Comments are not kept.
+```
+
+### TestConfig/config-migrate-missing
+
+`$ plumber config migrate -c missing.yaml`, exit 2
+
+New row: a file that doesn't exist is an error.
+
+stderr:
+
+```
+The command is terminated due to an error: read missing.yaml: open missing.yaml: no such file or directory
+```
+
+### TestConfig/config-migrate-top-level
+
+`$ plumber config migrate -c v0-top.plumber.yaml`, exit 0
+
+New row: a v0 file with `controls` at the top level is migrated under `gitlab`.
+
+stdout:
+
+```
+version: "3.0"
+gitlab:
+  container:
+    forbidden_tags:
+      enabled: true
+      tags:
+        - latest
+```
+
+stderr:
+
+```
+Migrated v0-top.plumber.yaml to stdout.
+```
+
+### TestConfig/config-migrate-unknown
+
+`$ plumber config migrate -c legacy.plumber.yaml`, exit 2
+
+New in v1: a key with no v1 name stops the migration, and the error names it.
+
+stderr:
+
+```
+The command is terminated due to an error: migrate legacy.plumber.yaml: these keys have no v1 name: github.controls.releaseWorkflowsMustNotRestoreUntrustedCache: delete them, then run "plumber config migrate" again
 ```
 
 ### TestExplain/explain-control
 
 `$ plumber explain container`, exit 0
 
-New in v1: `explain <control>` prints the control's description and providers, then every ISSUE code it can raise, with its severity, setting, providers, description, remediation and docs link.
+New in v1: `explain <control>` prints the control's description and analyzers, then every ISSUE code it can raise, with its severity, setting, description, remediation and docs link.
 
 stdout:
 
 ```
 container: Where the jobs' container images come from and how they are referenced.
-Providers: github, gitlab
+Analyzers: github, gitlab
 
 ISSUE-101  high  Untrusted image source
   Setting:      authorized_sources (gitlab)
@@ -925,52 +3418,35 @@ stderr:
 The command is terminated due to an error: explain takes one control (got 0 arguments); run 'plumber explain --list' to see the controls
 ```
 
-### TestRoot/usage-spec
+### TestRoot/log-level-debug
 
-`$ plumber --usage-spec`, exit 0
+`$ plumber version --short --log-level debug`, exit 0
 
-New in v1: the hidden `--usage-spec` flag prints the commands as a usage spec, which `make -C v1 docs` turns into the command reference.
+New in v1: `--log-level` is on every command, and `debug` doesn't change the output of `version --short`.
 
 stdout:
 
 ```
-name plumber
-bin plumber
-about "CI/CD security scanner for GitHub Actions and GitLab CI"
-long_about "Plumber scans the CI/CD configuration of a GitHub or GitLab repository for risky\npatterns and security gaps: GitHub Actions workflows, GitLab CI pipelines with their\nincludes, and the repository settings. It reports the findings and a score."
-flag --usage-spec help="Print the usage spec of the commands" hide=#true
-cmd analyze help="Analyze the CI/CD configuration of a repository" {
-    long_help "Analyze reads TARGET at a branch through the provider's API and checks its\nCI/CD configuration: the GitHub Actions workflows of a GitHub repository,\nthe .gitlab-ci.yml of a GitLab project. TARGET is <host>/<path>, such as\ngithub.com/owner/repo or gitlab.com/group/project. It writes the findings as\nJSON, and exits 1 when there are any and 2 when the analysis fails.\n\nThe token comes from GITHUB_TOKEN or GH_TOKEN for github.com, and from\nGITLAB_TOKEN for gitlab.com."
-    flag --branch help="Branch to analyze (defaults to the repository's default branch)" {
-        arg <BRANCH>
-    }
-    flag --controls help="Run only the listed controls (comma-separated)" {
-        arg <CONTROLS>
-    }
-    flag "-o --output" help="Write the JSON report to this file instead of stdout" {
-        arg <OUTPUT>
-    }
-    arg <target>
-}
-cmd explain help="Show a control and every issue code it can raise" {
-    long_help "Display a control of Plumber: what it checks, and every issue code it can\nraise, with its severity, the setting of .plumber.yaml that turns it on, its\ndescription, its remediation and its documentation link.\n\nUse --list to see all available controls.\n\nExamples:\n  plumber explain container\n  plumber explain --list"
-    flag --list help="List all available controls"
-    arg <control>
-}
-cmd help help="Help about any command" {
-    long_help "Help provides help for any command in the application.\nSimply type plumber help [path to command] for full details."
-}
-cmd version help="Display the plumber version" {
-    flag --json help="Display as JSON"
-    flag --short help="Display only the version number"
-}
+dev
+```
+
+### TestRoot/log-level-unknown
+
+`$ plumber version --short --log-level bogus`, exit 2
+
+New in v1: an unknown log level is an error that lists the valid ones.
+
+stderr:
+
+```
+The command is terminated due to an error: --log-level: "bogus" is not a log level (want debug, info, warn or error)
 ```
 
 ### TestRoot/version-json
 
 `$ plumber version --json`, exit 0
 
-The build info as JSON (`--json`).
+New in v1: the build info as JSON (`--json`).
 
 stdout:
 
@@ -982,7 +3458,7 @@ stdout:
 
 `$ plumber version --short`, exit 0
 
-The version alone (`--short`).
+New in v1: the version alone (`--short`).
 
 stdout:
 
@@ -1000,14 +3476,15 @@ dev
 - `TestCompletion/completion-powershell-no-descriptions`
 - `TestCompletion/completion-zsh`
 - `TestCompletion/completion-zsh-no-descriptions`
+- `TestConfig/config-validate-ok`
 
 ## Only in v0
 
 The commands not rewritten yet, and the rows the rewrite leaves out.
 
-- TestAnalyze (8): `analyze-bad-min-points`, `analyze-bad-min-score`, `analyze-bad-provider`, `analyze-bad-score-profile`, `analyze-bad-threshold`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`, `analyze-unknown-skip-control`
-- TestConfig (32): `config`, `config-diff`, `config-diff-no-color`, `config-generate`, `config-generate-exists`, `config-generate-force`, `config-generate-force-short`, `config-generate-overlay`, `config-init-force-output`, `config-init-no-terminal`, `config-init-short-flags`, `config-migrate`, `config-migrate-in-place`, `config-migrate-output`, `config-migrate-up-to-date`, `config-resolve`, `config-resolve-short-output`, `config-resolve-to-file`, `config-slim`, `config-slim-short-output`, `config-slim-to-file`, `config-validate-fail-warnings`, `config-validate-invalid-yaml`, `config-validate-legacy`, `config-validate-missing`, `config-validate-ok`, `config-validate-warning`, `config-view-default-file`, `config-view-explain`, `config-view-no-color`, `config-view-no-file`, `config-view-overlay`
+- TestAnalyze (4): `analyze-bad-min-points`, `analyze-bad-score-profile`, `analyze-no-controls-with-controls`, `analyze-platform-plain-http`
+- TestConfig (16): `config-generate-overlay`, `config-init-force-output`, `config-init-no-terminal`, `config-init-short-flags`, `config-migrate-in-place`, `config-resolve`, `config-resolve-short-output`, `config-resolve-to-file`, `config-slim`, `config-slim-short-output`, `config-slim-to-file`, `config-view-default-file`, `config-view-explain`, `config-view-no-color`, `config-view-no-file`, `config-view-overlay`
 - TestExplain (8): `explain-all`, `explain-all-json`, `explain-attack-all-from-run`, `explain-attack-from-run`, `explain-attack-no-cache`, `explain-attack-project-no-cache`, `explain-code-json`, `explain-list-json`
-- TestHelpFlag (13): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-config`, `help-flag-config-diff`, `help-flag-config-generate`, `help-flag-config-init`, `help-flag-config-migrate`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-validate`, `help-flag-config-view`, `help-flag-score-compare`
+- TestHelpFlag (8): `help-flag-capabilities`, `help-flag-capabilities-defaults`, `help-flag-catalog`, `help-flag-config-init`, `help-flag-config-resolve`, `help-flag-config-slim`, `help-flag-config-view`, `help-flag-score-compare`
 - TestRoot (5): `capabilities`, `capabilities-defaults`, `catalog`, `help-analyze`, `version-verbose`
 - TestScoreCompare (3): `score-compare`, `score-compare-missing-input`, `score-compare-to-file`
