@@ -10,11 +10,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/cli/go-gh/v2/pkg/auth"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/check"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
 )
 
@@ -32,6 +34,7 @@ type imported struct {
 	ref      model.Reference
 	workflow bool
 	chain    []string
+	asks     asks
 }
 
 func (i imported) String() string {
@@ -42,16 +45,17 @@ func (i imported) String() string {
 }
 
 type importer struct {
-	in  analyzer.Input
-	doc *document.Document
+	in    analyzer.Input
+	doc   *document.Document
+	facts *facts
 
 	seen   map[string]bool
 	next   []imported
 	nested int
 }
 
-func newImporter(in analyzer.Input, doc *document.Document) *importer {
-	return &importer{in: in, doc: doc, seen: map[string]bool{}}
+func newImporter(in analyzer.Input, doc *document.Document, controls []check.Control) *importer {
+	return &importer{in: in, doc: doc, facts: newFacts(in, doc, controls), seen: map[string]bool{}}
 }
 
 func (i *importer) run(ctx context.Context) error {
@@ -74,11 +78,15 @@ func (i *importer) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if auth.IsEnterprise(s.Host) {
+		i.facts.enterprise(i.next)
+	}
 	for len(i.next) > 0 {
 		level := i.next
 		i.next = nil
 		i.level(ctx, s, level)
 	}
+	i.facts.versions(ctx, s)
 	if capped := i.nested - maxNested; capped > 0 {
 		i.doc.Imports.Unread += capped
 		i.in.Degraded.NotRead(fmt.Sprintf("%d more nested imports", capped), fmt.Sprintf("a run reads %d at most", maxNested))
@@ -116,6 +124,7 @@ func (i *importer) notRead(imp imported, why string) {
 }
 
 func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
+	i.facts.add(imp, d)
 	if d.err != nil {
 		i.notRead(imp, reason(d.err))
 		return
@@ -205,6 +214,7 @@ func (i *importer) follow(imp, from imported) {
 			return
 		}
 	}
+	imp.asks = i.facts.asks(imp.ref)
 	i.next = append(i.next, imp)
 }
 

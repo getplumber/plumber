@@ -55,7 +55,7 @@ func Fetch(ctx context.Context, in Input, name string, controls []check.Control,
 	for _, missing := range slices.Sorted(maps.Keys(failed)) {
 		if checks := skipped[missing]; len(checks) > 0 {
 			in.Log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", name, missing, failed[missing], strings.Join(checks, ", "))
-		} else {
+		} else if check.Reads(kept, check.Need{Name: missing}) {
 			in.Log.Warn().Msgf("%s: %s isn't read: %v", name, missing, failed[missing])
 		}
 	}

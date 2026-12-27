@@ -1,9 +1,12 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -17,6 +20,8 @@ const (
 	blobFields = "mode object { ... on Blob { text isBinary isTruncated } }"
 	dockerfile = "dockerfile"
 	symlink    = 0o120000
+
+	maxLostAlone = 3
 )
 
 type blob struct {
@@ -31,10 +36,14 @@ type entry struct {
 }
 
 type repositoryAnswer struct {
+	model.Repository
+	model.Revision
+
 	Commit *struct {
 		OID string `json:"oid"`
 	} `json:"commit"`
-	Files map[string]*entry `json:"files"`
+	Files map[string]*entry             `json:"files"`
+	Nodes []model.SecurityVulnerability `json:"nodes"`
 }
 
 type candidate struct {
@@ -48,32 +57,132 @@ type definition struct {
 	path   string
 	text   string
 	err    error
+
+	answer          *repositoryAnswer
+	vulnerabilities []model.SecurityVulnerability
+	advisoriesErr   error
+}
+
+type batch struct {
+	params    strings.Builder
+	fields    strings.Builder
+	variables map[string]any
+}
+
+func (b *batch) variable(name, kind string, value any) string {
+	b.variables[name] = value
+	fmt.Fprintf(&b.params, "$%s:%s,", name, kind)
+	return "$" + name
+}
+
+func (b *batch) query() string {
+	return "query(" + strings.TrimSuffix(b.params.String(), ",") + ") {\n" + b.fields.String() + "}"
+}
+
+type answers[A any] struct {
+	found  map[string]*A
+	failed map[string]error
+	err    error
+}
+
+func send[A any](ctx context.Context, client *ghapi.GraphQLClient, b *batch) answers[A] {
+	a := answers[A]{found: map[string]*A{}}
+	a.failed, a.err = failures(client.DoWithContext(ctx, b.query(), b.variables, &a.found))
+	return a
+}
+
+func (a answers[A]) of(alias string) (*A, error) {
+	if err := cmp.Or(a.err, a.failed[alias]); err != nil {
+		return nil, err
+	}
+	if a.found[alias] == nil {
+		return nil, errors.New("GitHub gave no answer")
+	}
+	return a.found[alias], nil
+}
+
+func repositoryAlias(i int) string {
+	return fmt.Sprintf("r%d", i)
+}
+
+func advisoriesAlias(i int) string {
+	return fmt.Sprintf("a%d", i)
+}
+
+func inHalves[T any](items []T, ask func([]T) error, lost func([]T, error)) {
+	alone := 0
+	var last error
+	var try func([]T)
+	try = func(part []T) {
+		if alone == maxLostAlone {
+			lost(part, last)
+			return
+		}
+		err := ask(part)
+		switch half := len(part) / 2; {
+		case !unfinished(err):
+		case half == 0:
+			alone++
+			last = err
+			lost(part, err)
+		default:
+			try(part[:half])
+			try(part[half:])
+		}
+	}
+	try(items)
 }
 
 func readDefinitions(ctx context.Context, client *ghapi.GraphQLClient, imports []imported) []definition {
-	query, variables := definitionsQuery(imports)
-	answers := map[string]*repositoryAnswer{}
-	failed, err := failures(client.DoWithContext(ctx, query, variables, &answers))
-	out := make([]definition, len(imports))
-	for i, imp := range imports {
-		alias := fmt.Sprintf("r%d", i)
-		switch {
-		case err != nil:
-			out[i].err = err
-		case failed[alias] != nil:
-			out[i].err = failed[alias]
-		default:
-			out[i] = imp.definition(answers[alias])
+	var out []definition
+	add := func(part []imported, got answers[repositoryAnswer]) {
+		for i, imp := range part {
+			out = append(out, imp.read(got, i))
 		}
 	}
+	inHalves(imports, func(part []imported) error {
+		got := send[repositoryAnswer](ctx, client, definitionsQuery(part))
+		if !unfinished(got.err) {
+			add(part, got)
+		}
+		return got.err
+	}, func(part []imported, err error) { add(part, answers[repositoryAnswer]{err: err}) })
 	return out
 }
 
+func (i imported) read(got answers[repositoryAnswer], n int) definition {
+	var d definition
+	if answer, err := got.of(repositoryAlias(n)); err != nil {
+		d.err = err
+	} else {
+		d = i.definition(answer)
+		d.answer = answer
+	}
+	if i.asks.advisories {
+		d.vulnerabilities, d.advisoriesErr = vulnerabilities(i.ref, got, advisoriesAlias(n))
+	}
+	return d
+}
+
+func unfinished(err error) bool {
+	if e, ok := errors.AsType[*ghapi.HTTPError](err); ok {
+		return e.StatusCode >= http.StatusInternalServerError
+	}
+	if e, ok := errors.AsType[*ghapi.GraphQLError](err); ok {
+		return len(e.Errors) > 0 && !slices.ContainsFunc(e.Errors, func(item ghapi.GraphQLErrorItem) bool { return !gaveUp(item) })
+	}
+	e, ok := errors.AsType[net.Error](err)
+	return ok && e.Timeout()
+}
+
+func gaveUp(item ghapi.GraphQLErrorItem) bool {
+	return len(item.Path) == 0 && item.Type == "" &&
+		(strings.HasPrefix(item.Message, "Something went wrong while executing your query") ||
+			strings.HasPrefix(item.Message, "We couldn't respond to your request in time"))
+}
+
 func (i imported) definition(a *repositoryAnswer) definition {
-	switch {
-	case a == nil:
-		return definition{err: errors.New("GitHub gave no answer for it")}
-	case a.Commit == nil:
+	if a.Commit == nil {
 		return definition{err: fmt.Errorf("no ref %s", i.ref.Ref)}
 	}
 	files := i.files()
@@ -94,30 +203,31 @@ func (i imported) definition(a *repositoryAnswer) definition {
 	return definition{err: fmt.Errorf("no file %s", files[0].path)}
 }
 
-func definitionsQuery(imports []imported) (query string, variables map[string]any) {
-	var params, fields strings.Builder
-	variables = map[string]any{}
+func definitionsQuery(imports []imported) *batch {
+	b := &batch{variables: map[string]any{}}
 	for i, imp := range imports {
 		variable := func(name, value string) string {
-			name = fmt.Sprintf("%s%d", name, i)
-			variables[name] = value
-			fmt.Fprintf(&params, "$%s:String!,", name)
-			return "$" + name
+			return b.variable(fmt.Sprintf("%s%d", name, i), "String!", value)
 		}
 		commit := variable("commit", imp.ref.Ref+"^{commit}")
-		fmt.Fprintf(&fields, "r%d: repository(owner:%s,name:%s) { commit: object(expression:%s) { oid } files: object(expression:%s) { ... on Commit {", i,
-			variable("owner", imp.ref.Owner), variable("name", imp.ref.Repo), commit, commit)
+		fmt.Fprintf(&b.fields, "%s: repository(owner:%s,name:%s) { commit: object(expression:%s) { oid } files: object(expression:%s) { ... on Commit {",
+			repositoryAlias(i), variable("owner", imp.ref.Owner), variable("name", imp.ref.Repo), commit, commit)
 		for _, file := range imp.files() {
-			fmt.Fprintf(&fields, " %s: file(path:%s) { %s }", file.alias, variable(file.alias, file.path), file.fields)
+			fmt.Fprintf(&b.fields, " %s: file(path:%s) { %s }", file.alias, variable(file.alias, file.path), file.fields)
 		}
-		fields.WriteString(" } } }\n")
+		b.fields.WriteString(" } }" + imp.asks.fields(imp.ref, variable) + " }\n")
+		if imp.asks.advisories {
+			fmt.Fprintf(&b.fields, "%s: securityVulnerabilities(ecosystem:ACTIONS,package:%s,first:100) { nodes { %s } }\n",
+				advisoriesAlias(i), variable("package", imp.ref.Owner+"/"+imp.ref.Repo), vulnerabilityFields)
+		}
 	}
-	return "query(" + strings.TrimSuffix(params.String(), ",") + ") {\n" + fields.String() + "}", variables
+	return b
 }
 
 func failures(err error) (map[string]error, error) {
 	e, ok := errors.AsType[*ghapi.GraphQLError](err)
-	if !ok || slices.ContainsFunc(e.Errors, func(item ghapi.GraphQLErrorItem) bool { return len(item.Path) == 0 }) {
+	refused := func(item ghapi.GraphQLErrorItem) bool { return len(item.Path) == 0 || item.Path[0] == "query" }
+	if !ok || slices.ContainsFunc(e.Errors, refused) {
 		return nil, err
 	}
 	failed := map[string]error{}

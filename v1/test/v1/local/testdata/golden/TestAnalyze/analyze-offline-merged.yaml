@@ -64,6 +64,10 @@ stdout: |
     ]
   }
 stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
   WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
   WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version

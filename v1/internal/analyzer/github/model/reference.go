@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -37,6 +38,10 @@ func (r Reference) String() string {
 
 func (r Reference) Key() string {
 	return FoldName(r.Name()) + "@" + r.Ref
+}
+
+func IsLocal(uses string) bool {
+	return slices.ContainsFunc([]string{"./", "/", "$/", DockerPrefix}, func(prefix string) bool { return strings.HasPrefix(uses, prefix) })
 }
 
 func FoldName(name string) string {
@@ -86,15 +91,20 @@ func workflowPath(uses string, from Reference) (Reference, bool) {
 	return remote(uses)
 }
 
+func SplitUses(uses string) (owner, repo, dir, ref string) {
+	name, ref, _ := strings.Cut(uses, "@")
+	owner, rest, _ := strings.Cut(name, "/")
+	repo, dir, _ = strings.Cut(rest, "/")
+	return owner, repo, dir, ref
+}
+
 var repositoryName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 func remote(uses string) (Reference, bool) {
 	if strings.HasPrefix(uses, DockerPrefix) {
 		return Reference{}, false
 	}
-	name, ref, _ := strings.Cut(uses, "@")
-	owner, rest, _ := strings.Cut(name, "/")
-	repo, p, _ := strings.Cut(rest, "/")
+	owner, repo, p, ref := SplitUses(uses)
 	if !repositoryName.MatchString(owner) || !repositoryName.MatchString(repo) || !validRef(ref) {
 		return Reference{}, false
 	}

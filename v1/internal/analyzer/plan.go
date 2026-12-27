@@ -107,6 +107,9 @@ func choose(candidate step, in Input, only, skip []string) step {
 	if len(unread) > 0 {
 		in.Log.Info().Msgf("%s: offline, the provider isn't read, so these checks don't run: %s", a.Name(), strings.Join(unread, ", "))
 	}
+	if in.Offline() {
+		warnOffline(in, a.Name(), s.controls)
+	}
 	return s
 }
 

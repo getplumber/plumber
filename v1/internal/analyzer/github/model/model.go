@@ -29,6 +29,7 @@ type Job struct {
 	Line            int               `json:"line"`
 	If              string            `json:"if,omitempty"`
 	Uses            string            `json:"uses,omitempty"`
+	UsesLine        int               `json:"-"`
 	Permissions     *Permissions      `json:"permissions,omitempty"`
 	Env             map[string]Scalar `json:"env,omitempty"`
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
@@ -123,7 +124,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
 	j.Services = w.services(yamldoc.Value(node, "services"), combinations)
 	if uses := w.uses(node); uses != nil {
-		j.Uses = uses.Value
+		j.Uses, j.UsesLine = uses.Value, uses.Line
 	}
 	j.Steps = w.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
 	return j

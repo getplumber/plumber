@@ -135,6 +135,9 @@ What the jobs run, where they run and how they are configured.
 
 Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs.
 
+It covers the actions and the reusable workflows, and says when the two names point at different commits. It asks GitHub,
+so it doesn't run offline.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
@@ -207,14 +210,21 @@ The third-party actions the workflows use.
 
 Requires third-party GitHub Actions to be pinned to a full commit SHA instead of a mutable tag or branch reference.
 
+The tag of an immutable release counts as pinned, unless a branch has the same name. So does an action that
+`.github/workflows/actions.lock` locks for every workflow that reaches it; a lockfile doesn't cover reusable workflows.
+The repository's own actions and workflows are exempt. Offline and on GitHub Enterprise
+Server, releases aren't read, so the tag of an immutable release is flagged.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_owners` | list of strings | List of action-owner prefixes exempt from the pin-by-SHA requirement, the owner and repository matched case-insensitively; only owners already inside the workflow's trust boundary should be listed. |
+| `trusted_owners` | list of strings | Owners (`acme`) and repositories (`acme/tools`) exempt from the pin-by-SHA requirement, matched case-insensitively. A repository covers its root action and the ones in its folders. Only owners already inside the workflow's trust boundary should be listed. |
 
 #### `github.actions.authorized_sources`
 
 Verifies that third-party GitHub Actions referenced in workflows come from an authorized owner, org allowlist, or minimum-popularity source.
+
+Stars never authorize a reusable workflow. Offline, they aren't read, so `minimum_stars` authorizes nothing.
 
 | Key | Type | Description |
 |---|---|---|
@@ -228,6 +238,8 @@ Verifies that third-party GitHub Actions referenced in workflows come from an au
 
 Flags actions hosted in a GitHub repository that has been archived, since it no longer receives maintenance or security fixes.
 
+It covers the actions and the reusable workflows, and doesn't run offline.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
@@ -235,6 +247,9 @@ Flags actions hosted in a GitHub repository that has been archived, since it no 
 #### `github.actions.missing_refs`
 
 Verifies that a pinned action commit SHA actually exists in the action's upstream repository.
+
+It covers the actions and the reusable workflows, and doesn't run offline. An import whose commit is missing can't be
+read either, so the run also lists it and exits 3.
 
 | Key | Type | Description |
 |---|---|---|
@@ -244,6 +259,9 @@ Verifies that a pinned action commit SHA actually exists in the action's upstrea
 
 Verifies that `.github/workflows/actions.lock` lists every remote action used by each workflow it covers, since a missing one stops the run or fails the step.
 
+A repository with no lockfile has no finding. The check doesn't run on a lockfile that can't be read or has a version
+other than v0.0.2 and v0.0.3, and the run exits 3.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
@@ -251,6 +269,12 @@ Verifies that `.github/workflows/actions.lock` lists every remote action used by
 #### `github.actions.known_cves`
 
 Verifies that the pinned version of every third-party action is free of published security advisories in the GitHub Advisory Database.
+
+The version is the one of the tag. A moving tag, such as `v4`, is flagged only when an advisory affects everything it can
+point at. A commit SHA takes the version of the release tag that points at it. A warning names a commit with no such tag,
+when its action has advisories, and a branch isn't compared. A pre-release, or a tag with a suffix such as `v3-node20`, is
+compared only with an advisory about a pre-release of the same version. Withdrawn advisories don't count. The check doesn't run offline,
+and finds nothing on GitHub Enterprise Server, where Plumber doesn't read advisories.
 
 | Key | Type | Description |
 |---|---|---|

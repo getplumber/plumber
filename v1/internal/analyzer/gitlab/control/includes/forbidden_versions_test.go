@@ -16,9 +16,8 @@ import (
 func TestForbiddenVersions(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		needs  []check.Need
-		notice string
-		unless []string
+		needs   []check.Need
+		notices []check.OfflineNotice
 	}
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	tests := []struct {
@@ -30,9 +29,8 @@ func TestForbiddenVersions(t *testing.T) {
 			name: "the default branch forbidden warns offline unless CI_DEFAULT_BRANCH is set",
 			cfg:  configgitlab.ForbiddenVersions{DefaultBranchIsForbiddenVersion: true},
 			want: want{
-				needs:  needs,
-				notice: "the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version",
-				unless: []string{"CI_DEFAULT_BRANCH"},
+				needs:   needs,
+				notices: []check.OfflineNotice{{Text: "the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version", Unless: []string{"CI_DEFAULT_BRANCH"}}},
 			},
 		},
 		{name: "the default branch allowed never warns", want: want{needs: needs}},
@@ -43,7 +41,7 @@ func TestForbiddenVersions(t *testing.T) {
 			ck := ForbiddenVersions(tt.cfg)
 			assert.Equal(t, "forbidden_versions", ck.Name)
 			assert.Equal(t, "gitlab.includes.forbidden_versions", ck.Policy)
-			assert.Equal(t, tt.want, want{needs: ck.Needs, notice: ck.OfflineNotice, unless: ck.OfflineUnless})
+			assert.Equal(t, tt.want, want{needs: ck.Needs, notices: ck.OfflineNotices})
 			_, err := ck.Input(&document.Document{CI: &model.Config{}})
 			require.NoError(t, err)
 		})

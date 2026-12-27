@@ -40,4 +40,8 @@ stdout: |
     ]
   }
 stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN found 3 findings

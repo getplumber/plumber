@@ -1,0 +1,193 @@
+command: plumber analyze --offline --controls github.actions,github.pipeline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 6,
+        "job": "listed",
+        "message": "Job `listed` uses the action `acme/setup@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-718",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "medium",
+        "file": ".github/workflows/locked.yml",
+        "line": 7,
+        "job": "listed",
+        "message": "Job `listed` uses the action `actions/checkout@v6`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 8,
+        "job": "listed",
+        "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-718",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "medium",
+        "file": ".github/workflows/locked.yml",
+        "line": 8,
+        "job": "listed",
+        "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+      },
+      {
+        "code": "ISSUE-718",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "medium",
+        "file": ".github/workflows/locked.yml",
+        "line": 9,
+        "job": "listed",
+        "message": "Job `listed` uses the action `b/r/tools@v1`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+      },
+      {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 13,
+        "job": "missing",
+        "message": "Job `missing` uses the action `Acme/Build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 13,
+        "job": "missing",
+        "message": "Job `missing` uses the action `Acme/Build@v2`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-718",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "medium",
+        "file": ".github/workflows/locked.yml",
+        "line": 13,
+        "job": "missing",
+        "message": "Job `missing` uses the action `Acme/Build@v2`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
+      },
+      {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 15,
+        "job": "call",
+        "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref, which workflow lockfiles don't cover. Pin it to a commit SHA."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/locked.yml",
+        "line": 15,
+        "job": "call",
+        "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/unlocked.yml",
+        "line": 6,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/setup@v1` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/unlocked.yml",
+        "line": 6,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/setup@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/unlocked.yml",
+        "line": 7,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/build` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": ".github/workflows/unlocked.yml",
+        "line": 7,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/build`, whose source isn't authorized."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": "tools/action.yml",
+        "line": 5,
+        "job": "",
+        "message": "The action uses the action `acme/setup@v1`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
+      },
+      {
+        "code": "ISSUE-701",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": "tools/action.yml",
+        "line": 6,
+        "job": "",
+        "message": "The action uses the action `acme/build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA. Imported through `.github/workflows/own.yml` > `./tools`."
+      },
+      {
+        "code": "ISSUE-713",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "high",
+        "file": "tools/action.yml",
+        "line": 6,
+        "job": "",
+        "message": "The action uses the action `acme/build@v2`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
+      },
+      {
+        "code": "ISSUE-718",
+        "analyzer": "github",
+        "control": "actions",
+        "severity": "medium",
+        "file": "tools/action.yml",
+        "line": 6,
+        "job": "",
+        "message": "The action uses the action `acme/build@v2`, which the lockfile entry of `.github/workflows/own.yml` doesn't list: the step fails. Run `gh actions-lock --migrate-local-actions`. Imported through `.github/workflows/own.yml` > `./tools`."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, 6 imports from other repositories aren't read
+  WRN found 18 findings

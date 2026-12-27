@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
@@ -48,8 +48,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	imports := newImporter(in, doc)
-	controls = analyzer.Fetch(ctx, in, a.Name(), controls, map[string]analyzer.Read{need.Imports.Name: imports.run}, reason)
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, needs(in, doc, controls), reason)
 	doc.Environment, doc.Degraded, doc.Repository = in.Environment, in.Degraded, repository(in)
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
 	chains := doc.Chains()
@@ -66,5 +65,5 @@ func repository(in analyzer.Input) string {
 		return in.Provider.String()
 	}
 	_, host, _ := strings.Cut(in.Environment["GITHUB_SERVER_URL"], "://")
-	return host + "/" + in.Environment["GITHUB_REPOSITORY"]
+	return host + "/" + in.Environment[document.RepositoryVariable]
 }

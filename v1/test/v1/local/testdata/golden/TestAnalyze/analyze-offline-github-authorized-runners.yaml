@@ -46,5 +46,6 @@ stdout: |
     ]
   }
 stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
   WRN github: offline, 1 import from another repository isn't read
   WRN found 4 findings
