@@ -191,6 +191,10 @@ per run, and a cycle stops. Past 100 nested imports, the rest isn't read and the
 import points at the imported file, a relative path for an own action and a URL for the others, and its message names
 the chain from the workflow. Offline, own actions are read, and one warning counts the other imports.
 
+The checks on checkouts follow a `ref` through step outputs, job outputs and `env`, within limits that keep a crafted
+workflow from using up the memory: 256 values for one `ref`, 64 KB for one script. A `ref` that reaches a limit is
+checked on what was found so far, listed with the reads that failed, and the run exits 3.
+
 On GitLab, the server merges the includes ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)).
 `GET /projects/:id/ci/lint` at the analyzed commit returns the resolved pipeline and its list of includes, with read
 access only. The run then reads each included file once, in parallel, to know which file defines each job: a finding

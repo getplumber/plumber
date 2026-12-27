@@ -140,6 +140,7 @@ func TestImporterRun(t *testing.T) {
 		invalid  []string
 		logs     string
 		unread   int
+		own      map[string]string
 		queries  int64
 	}
 	tests := []struct {
@@ -231,7 +232,7 @@ func TestImporterRun(t *testing.T) {
 				".github/workflows/b.yml": {Data: []byte("jobs: {}\n")},
 			},
 			remote: remoteFiles{"O/r@v1": {"oid": "abc", ".github/workflows/b.yml": "jobs: {}\n"}},
-			want:   want{files: map[string][]string{}, queries: 1},
+			want:   want{files: map[string][]string{}, own: map[string]string{"o/r/.github/workflows/b.yml@v1": ".github/workflows/b.yml"}, queries: 1},
 		},
 		{
 			name:   "the project's own reusable workflow at another commit is another file",
@@ -352,6 +353,11 @@ func TestImporterRun(t *testing.T) {
 			assert.Equal(t, tt.want.files, doc.Chains())
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.Equal(t, tt.want.unread, doc.Imports.Unread)
+			var own map[string]string
+			for key, w := range doc.Imports.Own {
+				own = map[string]string{key: w.Path}
+			}
+			assert.Equal(t, tt.want.own, own)
 			var invalid []string
 			for _, file := range doc.Imports.Invalid {
 				invalid = append(invalid, file.String())

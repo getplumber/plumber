@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"gopkg.in/yaml.v3"
 
@@ -14,17 +15,25 @@ const WorkflowsDir = ".github/workflows"
 type Workflow struct {
 	File
 
-	Permissions *Permissions `json:"permissions,omitempty"`
-	Jobs        []Job        `json:"jobs"`
+	Name        string            `json:"name,omitempty"`
+	On          On                `json:"on,omitempty"`
+	Permissions *Permissions      `json:"permissions,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	CacheMode   *CacheMode        `json:"cache-mode,omitempty"`
+	Jobs        []Job             `json:"jobs"`
 }
 
 type Job struct {
-	ID          string       `json:"id"`
-	Line        int          `json:"line"`
-	Uses        string       `json:"uses,omitempty"`
-	Permissions *Permissions `json:"permissions,omitempty"`
-	Container   *Container   `json:"container,omitempty"`
-	Steps       []Step       `json:"steps,omitempty"`
+	ID          string            `json:"id"`
+	Line        int               `json:"line"`
+	If          string            `json:"if,omitempty"`
+	Uses        string            `json:"uses,omitempty"`
+	Permissions *Permissions      `json:"permissions,omitempty"`
+	Env         map[string]string `json:"env,omitempty"`
+	Outputs     map[string]string `json:"outputs,omitempty"`
+	CacheMode   *CacheMode        `json:"cache-mode,omitempty"`
+	Container   *Container        `json:"container,omitempty"`
+	Steps       []Step            `json:"steps,omitempty"`
 }
 
 type Container struct {
@@ -34,8 +43,17 @@ type Container struct {
 }
 
 type Step struct {
-	Uses string `json:"uses,omitempty"`
-	Line int    `json:"line"`
+	ID   string            `json:"id,omitempty"`
+	Line int               `json:"line"`
+	If   string            `json:"if,omitempty"`
+	Uses string            `json:"uses,omitempty"`
+	With map[string]string `json:"with,omitempty"`
+	Run  string            `json:"run,omitempty"`
+	Env  map[string]string `json:"env,omitempty"`
+}
+
+func Conditions(ifs ...string) []string {
+	return slices.DeleteFunc(append([]string{}, ifs...), func(s string) bool { return s == "" })
 }
 
 func Parse(path string, data []byte) (*Workflow, error) {
@@ -50,7 +68,11 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	if problem := validate(root); problem != nil {
 		return nil, errors.New(problem.String())
 	}
+	w.Name = scalar(yamldoc.Value(root, "name"))
+	w.On = on(yamldoc.Value(root, "on"))
 	w.Permissions = permissions(root)
+	w.Env = scalars(yamldoc.Value(root, "env"))
+	w.CacheMode = cacheMode(root)
 	jobs := yamldoc.Value(root, "jobs")
 	if jobs == nil {
 		return w, nil
@@ -67,7 +89,11 @@ func (w *Workflow) job(key, node *yaml.Node) Job {
 		w.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
 		return j
 	}
+	j.If = scalar(yamldoc.Value(node, "if"))
 	j.Permissions = permissions(node)
+	j.Env = scalars(yamldoc.Value(node, "env"))
+	j.Outputs = scalars(yamldoc.Value(node, "outputs"))
+	j.CacheMode = cacheMode(node)
 	j.Container = w.container(yamldoc.Value(node, "container"))
 	if c := j.Container; c != nil {
 		c.Resolved = expandMatrixRef(c.Image, matrixCombinations(yamldoc.Value(node, "strategy")))

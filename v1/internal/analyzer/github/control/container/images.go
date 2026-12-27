@@ -35,7 +35,7 @@ func images(doc *document.Document) []shared.Image {
 	}
 	for _, step := range doc.AllSteps() {
 		if ref, ok := strings.CutPrefix(step.Uses, model.DockerPrefix); ok {
-			add(ref, step.Job, step.File, step.Line)
+			add(ref, step.Job.ID, step.Workflow.Path, step.Line)
 		}
 	}
 	return out
