@@ -47,10 +47,9 @@ test-e2e-v1-gitlab:
 
 # Reference harness (docs/project-structure.md, "Reference repositories"):
 # test/corpus analyzes each reference project with two binaries and compares
-# their findings on GitLab (the old CLI and v1) and their normalized reports on
-# GitHub (the old CLI twice). It needs both tokens, the GitLab one with the
-# Developer role on getplumber/examples/corpus, and runs by hand only, never on
-# a PR.
+# their findings, the old CLI's and v1's. It needs both tokens, the GitLab one
+# with the Developer role on getplumber/examples/corpus, and runs by hand only,
+# never on a PR.
 # A row runs both binaries one after the other, so a provider gets 60 minutes.
 # A slow row, gitlab-org/gitlab at about 8 minutes for the old CLI, is skipped
 # until the end of the refactoring. PLUMBER_CORPUS_SLOW=1 runs it.

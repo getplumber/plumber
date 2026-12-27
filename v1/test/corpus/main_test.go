@@ -38,8 +38,8 @@ func TestMain(m *testing.M) {
 		}
 	}
 	pairs = map[string]pair{
-		providerGitHub: {reference: oldCLI(oldBin), candidate: oldCLI(oldBin), keys: leafKeys},
-		providerGitLab: {reference: oldCLI(oldBin), candidate: v1CLI(v1Bin), keys: findingKeys(gitlabCIJobs)},
+		providerGitHub: {reference: oldCLI(oldBin, githubPlace), candidate: v1CLI(v1Bin), group: groupGitHub},
+		providerGitLab: {reference: oldCLI(oldBin, gitlabPlace), candidate: v1CLI(v1Bin), group: groupGitLab},
 	}
 	code := m.Run()
 	if err = os.RemoveAll(dir); err != nil {
