@@ -3,3 +3,5 @@ github:
   protection:
     branches:
       code_owner_approval_required: true
+    tags:
+      enabled: false

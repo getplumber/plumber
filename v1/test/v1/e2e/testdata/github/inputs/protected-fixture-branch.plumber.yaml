@@ -4,3 +4,5 @@ github:
     branches:
       name_patterns:
         - issue-501
+    tags:
+      enabled: false
