@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-501",
+        "control": "protection",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Branch `issue-501` is not protected.",
+        "severity": "critical"
+      }
+    ]
+  }

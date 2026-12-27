@@ -17,17 +17,11 @@ import (
 const (
 	queryTags   = 10
 	maxTagPages = 20
-	tagsFields  = "nodes { name target { " + objectFields + " } } pageInfo { hasNextPage endCursor }"
+	tagsFields  = "nodes { name target { " + objectFields + " } } " + pageInfo
 )
 
 type tagsAnswer struct {
-	Refs struct {
-		Nodes    []model.GitRef `json:"nodes"`
-		PageInfo struct {
-			HasNextPage bool   `json:"hasNextPage"`
-			EndCursor   string `json:"endCursor"`
-		} `json:"pageInfo"`
-	} `json:"refs"`
+	Refs page[model.GitRef] `json:"refs"`
 }
 
 type tagList struct {

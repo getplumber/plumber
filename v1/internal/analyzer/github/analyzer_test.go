@@ -62,7 +62,7 @@ func TestAnalyzerMarkers(t *testing.T) {
 
 func containerOnly() *configgithub.Github {
 	settings := config.Default().Github
-	settings.Workflow.Enabled = false
+	settings.Workflow.Enabled, settings.Protection.Enabled = false, false
 	return settings
 }
 
@@ -185,6 +185,7 @@ func TestAnalyzerRunDegraded(t *testing.T) {
 			workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + tt.ref + "\"}\n"
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, Degraded: &analyzer.Degraded{}}
 			settings := config.Default().Github
+			settings.Protection.Enabled = false
 			_, err := New(settings, nil).Run(t.Context(), in, controls(settings, nil))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())

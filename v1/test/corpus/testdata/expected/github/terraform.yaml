@@ -3,8 +3,6 @@ differences:
     reason: 'The old CLI doesn''t find the line of this checkout.'
   - key: 'ISSUE-307 "check-changelog-entry" .github/workflows/enforce-changelog.yml:51'
     reason: 'The old CLI doesn''t find the line of this checkout.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'
   - key: 'ISSUE-713 "check-changelog-entry" .github/workflows/enforce-changelog.yml:0'
     reason: 'The old CLI doesn''t find the line of this action.'
   - key: 'ISSUE-713 "check-changelog-entry" .github/workflows/enforce-changelog.yml:39'

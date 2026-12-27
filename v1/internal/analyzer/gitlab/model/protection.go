@@ -1,7 +1,5 @@
 package model
 
-import "strings"
-
 type BranchRule struct {
 	Pattern                   string `json:"pattern"`
 	AllowForcePush            bool   `json:"allow_force_push"`
@@ -13,14 +11,4 @@ type BranchRule struct {
 type TagRule struct {
 	Pattern      string `json:"pattern"`
 	CreateLevels []int  `json:"create_levels"`
-}
-
-func TagPatterns(raw []string) []string {
-	out := []string{}
-	for _, p := range raw {
-		if p = strings.TrimPrefix(p, "refs/tags/"); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }

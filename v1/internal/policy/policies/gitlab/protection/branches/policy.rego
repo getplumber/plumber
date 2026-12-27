@@ -6,18 +6,11 @@
 #   permissive mix of the rules that match it, must meet the settings.
 package gitlab.protection.branches
 
+import data.lib.protection
+
 _config := input.config
 
-_scoped contains input.default_branch if {
-	_config.default_must_be_protected
-	input.default_branch in input.branches
-}
-
-_scoped contains name if {
-	some name in input.branches
-	some pattern in object.get(_config, "name_patterns", [])
-	glob.match(pattern, null, name)
-}
+_scoped := protection.scoped(input.branches, input.default_branch, input.config)
 
 _matching[name] contains rule if {
 	some name in _scoped
@@ -76,12 +69,6 @@ _reasons[name] := array.flatten([
 	some name, _ in _matching
 }
 
-_joined(list) := list[0] if count(list) == 1
-
-_joined(list) := concat("", [concat(", ", array.slice(list, 0, count(list) - 1)), ", and ", list[count(list) - 1]]) if {
-	count(list) > 1
-}
-
 # METADATA
 # title: Unprotected branch
 # entrypoint: true
@@ -90,7 +77,7 @@ deny contains {
 	"code": "ISSUE-501",
 	"file": "",
 	"line": 0,
-	"message": $"Branch `{name}` is not protected.",
+	"message": protection.unprotected_message(name),
 } if {
 	some name in _scoped
 	not _matching[name]
@@ -103,7 +90,7 @@ deny contains {
 	"code": "ISSUE-505",
 	"file": "",
 	"line": 0,
-	"message": $"Branch `{name}` has non-compliant protection settings: {_joined(reasons)}.",
+	"message": protection.non_compliant_message(name, reasons),
 } if {
 	some name, reasons in _reasons
 	reasons != []

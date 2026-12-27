@@ -1,6 +1,7 @@
 package protection
 
 import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
@@ -23,7 +24,7 @@ type tagJob struct {
 
 func Tags(cfg configgitlab.ProtectedTags) check.Check {
 	needs := []check.Need{need.ProtectedTags, need.Tags}
-	if len(model.TagPatterns(cfg.NamePatterns)) == 0 {
+	if len(protection.TagPatterns(cfg.NamePatterns)) == 0 {
 		needs = append(needs, check.Optional(need.Pipeline))
 	}
 	return check.New("tags", "gitlab.protection.tags", cfg, func(doc *document.Document) (any, error) {
@@ -33,7 +34,7 @@ func Tags(cfg configgitlab.ProtectedTags) check.Check {
 
 func tagsOf(doc *document.Document, cfg configgitlab.ProtectedTags) tagsInput {
 	in := tagsInput{
-		Patterns: model.TagPatterns(cfg.NamePatterns),
+		Patterns: protection.TagPatterns(cfg.NamePatterns),
 		Tags:     append([]string{}, doc.Tags...),
 		Rules:    append([]model.TagRule{}, doc.TagRules...),
 		Jobs:     []tagJob{},

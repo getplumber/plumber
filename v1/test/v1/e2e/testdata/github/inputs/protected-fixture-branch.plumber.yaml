@@ -1,0 +1,8 @@
+version: "3.0"
+github:
+  protection:
+    branches:
+      name_patterns:
+        - issue-501
+    tags:
+      enabled: false

@@ -44,6 +44,11 @@ type Document struct {
 	Facts       Facts             `json:"-"`
 	Lockfile    *model.Lockfile   `json:"-"`
 
+	DefaultBranch string          `json:"-"`
+	Branches      []model.Branch  `json:"-"`
+	Rulesets      []model.Ruleset `json:"-"`
+	Tags          []string        `json:"-"`
+
 	Degraded *analyzer.Degraded `json:"-"`
 
 	called         called
