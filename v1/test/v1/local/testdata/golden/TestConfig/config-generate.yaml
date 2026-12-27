@@ -77,10 +77,6 @@ files:
             - '*detect*secret*'
           allow_failure_must_be_false:
             enabled: true
-          rules_must_not_be_redefined:
-            enabled: true
-          when_must_not_be_manual:
-            enabled: true
         authorized_runners:
           enabled: false
           applies_to:

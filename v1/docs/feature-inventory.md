@@ -153,6 +153,8 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 Every check keeps the `enabled` field of its v0 control, and every control has one of its own, on by
 default. Other fields go from camelCase to snake_case (`trustedUrls` → `trusted_urls`), with one rename the
 tracer made: `containerImagesMustBePinnedByDigest` → `must_be_pinned_by_digest`. `includePlumberDefaults` goes.
+On GitHub, `rulesMustNotBeRedefined` and `whenMustNotBeManual` of `securityJobsMustNotBeWeakened` go too: a workflow
+has neither `rules` nor `when`, so they never raised anything. `config migrate` drops both.
 In a file with `extends`, where v0 added the built-in allowlist to the file's (the key's default), the migrated
 list holds the built-in entries first, then the file's. A file without `extends` keeps its own list, which is the
 one v0 used, and the lists and `trust_*` switches it leaves out are written empty and off, as v0 read them there.
