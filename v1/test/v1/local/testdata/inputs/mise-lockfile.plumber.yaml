@@ -8,3 +8,5 @@ mise:
     trusted_provenance: [slsa]
     required_platforms: [linux-x64, macos-arm64, windows-x64]
     minimum_lockfile_version: 5
+  versions:
+    enabled: false

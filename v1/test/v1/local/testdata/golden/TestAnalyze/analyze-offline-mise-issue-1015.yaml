@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-sources.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1015",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-sources/issue-1015/mise.toml",
+        "line": 3,
+        "job": "",
+        "message": "Downloads from `https://nodejs.org/` are sent to `https://mirror.example.com/`, which isn't a trusted replacement."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

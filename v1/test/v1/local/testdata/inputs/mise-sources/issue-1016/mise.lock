@@ -1,0 +1,10 @@
+lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3"]
+
+[tools.age."platforms.linux-x64"]
+url = "https://github.com/FiloSottile/age.tar.gz"
+checksum = "sha256:0000"

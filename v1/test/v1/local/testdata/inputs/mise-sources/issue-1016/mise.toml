@@ -1,0 +1,3 @@
+[tools.age]
+version = "1.3"
+platforms.linux-x64.url = "https://mirror.example.com/age"

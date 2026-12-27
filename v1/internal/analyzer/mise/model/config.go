@@ -3,9 +3,9 @@ package model
 import (
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/tomldoc"
 )
@@ -25,6 +25,7 @@ type Tool struct {
 	Ref      string
 	Unquoted bool
 	OS       []string
+	Options  []Option
 	Line     int
 }
 
@@ -37,19 +38,29 @@ func (t Tool) Request() string {
 	case t.Ref != "":
 		return "ref:" + t.Ref
 	}
+	if kind, name, ok := strings.Cut(t.Version, "-"); ok && slices.Contains(refKinds, kind) {
+		return kind + ":" + name
+	}
 	return t.Version
 }
 
+var refKinds = []string{"branch", "ref", "rev", "tag"}
+
 type Settings struct {
-	Lockfile     *bool
-	LockfileLine int
+	Lockfile        *bool
+	LockfileLine    int
+	URLReplacements []URLReplacement
+}
+
+type URLReplacement struct {
+	From string
+	To   string
+	Line int
 }
 
 type Monorepo struct {
 	Lockfile bool
 }
-
-var toolOptions = regexp.MustCompile(`\[[^\]]*\]$`)
 
 func ParseConfig(path string, data []byte) (*Config, error) {
 	doc, err := tomldoc.Parse(data)
@@ -59,6 +70,13 @@ func ParseConfig(path string, data []byte) (*Config, error) {
 	c := &Config{Path: path, Tools: tools(doc)}
 	if on, ok := table(doc.Values, "settings")["lockfile"].(bool); ok {
 		c.Settings = Settings{Lockfile: &on, LockfileLine: doc.Line("settings", "lockfile")}
+	}
+	replacements := table(table(doc.Values, "settings"), "url_replacements")
+	for _, from := range slices.Sorted(maps.Keys(replacements)) {
+		for _, to := range texts(replacements[from]) {
+			line := doc.Line("settings", "url_replacements", from)
+			c.Settings.URLReplacements = append(c.Settings.URLReplacements, URLReplacement{From: from, To: to, Line: line})
+		}
 	}
 	if on, ok := table(doc.Values, "monorepo")["lockfile"].(bool); ok {
 		c.Monorepo.Lockfile = on
@@ -86,44 +104,51 @@ func tools(doc *tomldoc.Document) []Tool {
 	var out []Tool
 	all := table(doc.Values, "tools")
 	for _, key := range slices.Sorted(maps.Keys(all)) {
-		for _, t := range requests(doc, all[key], "tools", key) {
-			t.Name = toolOptions.ReplaceAllString(key, "")
-			out = append(out, t)
+		name, options := SplitOptions(key, doc.Line("tools", key))
+		found := requests(doc, all[key], "tools", key)
+		for i := range found {
+			found[i].Name = name
+			found[i].Options = slices.Concat(options, found[i].Options)
 		}
+		out = append(out, found...)
 	}
 	return out
 }
 
 func requests(doc *tomldoc.Document, value any, path ...string) []Tool {
-	at := Tool{Line: doc.Line(path...)}
 	switch v := value.(type) {
 	case []any:
 		var out []Tool
 		for i, item := range v {
-			out = append(out, requests(doc, item, append(slices.Clone(path), strconv.Itoa(i))...)...)
+			out = append(out, requests(doc, item, append(path, strconv.Itoa(i))...)...)
 		}
 		return out
 	case map[string]any:
-		return options(doc, v, at, path)
-	case string:
-		at.Version = v
-	default:
-		at.Version, at.Unquoted = fmt.Sprint(v), true
+		return []Tool{request(doc, v, path)}
 	}
-	return []Tool{at}
+	t := Tool{Line: doc.Line(path...)}
+	t.Version, t.Unquoted = version(value)
+	return []Tool{t}
 }
 
-func options(doc *tomldoc.Document, table map[string]any, at Tool, path []string) []Tool {
-	out := []Tool{at}
-	if version, ok := table["version"]; ok {
-		out = requests(doc, version, append(slices.Clone(path), "version")...)
-	} else {
-		out[0].Path, out[0].Prefix, out[0].Ref = text(table["path"]), text(table["prefix"]), text(table["ref"])
+func request(doc *tomldoc.Document, values map[string]any, path []string) Tool {
+	t := Tool{Line: doc.Line(path...), OS: texts(values["os"]), Options: readOptions(values, func(at ...string) int {
+		return doc.Line(slices.Concat(path, at)...)
+	})}
+	if v, ok := values["version"]; ok {
+		t.Line = doc.Line(append(slices.Clone(path), "version")...)
+		t.Version, t.Unquoted = version(v)
+		return t
 	}
-	for i := range out {
-		out[i].OS = texts(table["os"])
+	t.Path, t.Prefix, t.Ref = text(values["path"]), text(values["prefix"]), text(values["ref"])
+	return t
+}
+
+func version(value any) (version string, unquoted bool) {
+	if s, ok := value.(string); ok {
+		return s, false
 	}
-	return out
+	return fmt.Sprint(value), true
 }
 
 func texts(value any) []string {

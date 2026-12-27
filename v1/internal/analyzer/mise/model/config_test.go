@@ -22,7 +22,7 @@ func TestParseConfig(t *testing.T) {
 			name: "tools, in every form",
 			data: `[tools]
 node = ["22", { version = "24" }]
-"aqua:a/b[url=u]" = "1"
+"aqua:a/b[url=u]" = ["1", { version = ["2"], url = "v" }]
 rust = { profile = "minimal" }
 go = { version = 1.25, os = "linux" }
 bun = { ref = "main", os = ["macos/arm64", "linux"] }
@@ -31,21 +31,22 @@ uv = " "
 last.version = "1"
 `,
 			want: want{config: &Config{Path: "mise.toml", Tools: []Tool{
-				{Name: "aqua:a/b", Version: "1", Line: 3},
-				{Name: "bun", Ref: "main", OS: []string{"macos/arm64", "linux"}, Line: 6},
-				{Name: "go", Version: "1.25", Unquoted: true, OS: []string{"linux"}, Line: 5},
+				{Name: "aqua:a/b", Version: "1", Options: []Option{{Path: []string{"url"}, Value: "u", Line: 3}}, Line: 3},
+				{Name: "aqua:a/b", Version: "[2]", Unquoted: true, Options: []Option{{Path: []string{"url"}, Value: "u", Line: 3}, {Path: []string{"url"}, Value: "v", Line: 3}, {Path: []string{"version"}, Value: "2", Line: 3}}, Line: 3},
+				{Name: "bun", Ref: "main", OS: []string{"macos/arm64", "linux"}, Options: []Option{{Path: []string{"os"}, Value: "macos/arm64", Line: 6}, {Path: []string{"os"}, Value: "linux", Line: 6}, {Path: []string{"ref"}, Value: "main", Line: 6}}, Line: 6},
+				{Name: "go", Version: "1.25", Unquoted: true, OS: []string{"linux"}, Options: []Option{{Path: []string{"os"}, Value: "linux", Line: 5}}, Line: 5},
 				{Name: "jq", Version: "{{ env.JQ }}", Line: 7},
-				{Name: "last", Version: "1", Line: 9},
+				{Name: "last", Version: "1", Options: []Option{{Path: []string{"version"}, Value: "1", Line: 9}}, Line: 9},
 				{Name: "node", Version: "22", Line: 2},
-				{Name: "node", Version: "24", Line: 2},
-				{Name: "rust", Line: 4},
+				{Name: "node", Version: "24", Options: []Option{{Path: []string{"version"}, Value: "24", Line: 2}}, Line: 2},
+				{Name: "rust", Options: []Option{{Path: []string{"profile"}, Value: "minimal", Line: 4}}, Line: 4},
 				{Name: "uv", Version: " ", Line: 8},
 			}}},
 		},
 		{
 			name: "settings",
-			data: "[settings]\nlockfile = false\n[monorepo]\nlockfile = true\n",
-			want: want{config: &Config{Path: "mise.toml", Settings: Settings{Lockfile: new(false), LockfileLine: 2}, Monorepo: Monorepo{Lockfile: true}}},
+			data: "[settings]\nlockfile = false\nurl_replacements = { b = \"c\", a = \"d\", e = 1 }\n[monorepo]\nlockfile = true\n",
+			want: want{config: &Config{Path: "mise.toml", Settings: Settings{Lockfile: new(false), LockfileLine: 2, URLReplacements: []URLReplacement{{From: "a", To: "d", Line: 3}, {From: "b", To: "c", Line: 3}}}, Monorepo: Monorepo{Lockfile: true}}},
 		},
 		{name: "a byte order mark", data: "\ufeff[tools]\n", want: want{config: &Config{Path: "mise.toml"}}},
 		{name: "not TOML", data: "[tools]\nnode = \n", want: want{error: "line 2: toml: "}},
@@ -68,6 +69,7 @@ func TestToolRequest(t *testing.T) {
 	t.Parallel()
 	for want, tool := range map[string]Tool{
 		"": {}, "24": {Version: "24"}, "path:./node": {Path: "./node"}, "prefix:20": {Prefix: "20"}, "ref:main": {Ref: "main"},
+		"branch:main": {Version: "branch-main"}, "lts-iron": {Version: "lts-iron"},
 	} {
 		assert.Equal(t, want, tool.Request())
 	}

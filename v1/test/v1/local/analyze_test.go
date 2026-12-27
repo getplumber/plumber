@@ -164,6 +164,36 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1009"},
 		},
 		{
+			name:   "analyze-offline-mise-issue-1011",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1011"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1012",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1012"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1013",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1013"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1014",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1014"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1015",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1015"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1016",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1016"},
+		},
+		{
 			name:   "analyze-offline-mise-issue-1018",
 			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
 			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1018"},

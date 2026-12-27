@@ -1,0 +1,2 @@
+[tools]
+"aqua:FiloSottile/age" = "{{ env.AGE }}"

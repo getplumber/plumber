@@ -11,6 +11,8 @@ import (
 	"github.com/pelletier/go-toml/v2/unstable"
 )
 
+const maxKey = 1 << 10
+
 type Document struct {
 	Values map[string]any
 	root   *node
@@ -31,6 +33,9 @@ func Parse(data []byte) (*Document, error) {
 	r := reader{breaks: lineBreaks(data)}
 	r.parser.Reset(data)
 	r.read(d.root)
+	if r.longKey > 0 {
+		return nil, fmt.Errorf("line %d: a key is longer than %d bytes", r.longKey, maxKey)
+	}
 	return d, r.parser.Error()
 }
 
@@ -75,8 +80,9 @@ func lineBreaks(data []byte) []int {
 }
 
 type reader struct {
-	parser unstable.Parser
-	breaks []int
+	parser  unstable.Parser
+	breaks  []int
+	longKey int
 }
 
 func (r *reader) read(root *node) {
@@ -98,8 +104,8 @@ func (r *reader) read(root *node) {
 func (r *reader) header(n *node, expression *unstable.Node, array bool) *node {
 	keys := expression.Key()
 	for keys.Next() {
+		n = r.key(keys.Node(), n)
 		line := r.line(keys.Node(), n)
-		n = n.child(string(keys.Node().Data), line)
 		if array && keys.IsLast() {
 			n.items++
 		}
@@ -113,7 +119,7 @@ func (r *reader) header(n *node, expression *unstable.Node, array bool) *node {
 func (r *reader) keyValue(n *node, expression *unstable.Node) {
 	keys := expression.Key()
 	for keys.Next() {
-		n = n.child(string(keys.Node().Data), r.line(keys.Node(), n))
+		n = r.key(keys.Node(), n)
 	}
 	r.value(n, expression.Value())
 }
@@ -131,6 +137,14 @@ func (r *reader) value(n *node, value *unstable.Node) {
 		}
 	default:
 	}
+}
+
+func (r *reader) key(at *unstable.Node, parent *node) *node {
+	line := r.line(at, parent)
+	if len(at.Data) > maxKey && r.longKey == 0 {
+		r.longKey = line
+	}
+	return parent.child(string(at.Data), line)
 }
 
 func (r *reader) line(at *unstable.Node, parent *node) int {

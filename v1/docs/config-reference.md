@@ -844,10 +844,10 @@ Where tools are fetched from, through their backend, the settings that redirect 
 
 | Key | Type | Description |
 |---|---|---|
-| `trusted_tools` | list of strings | Tools that may be installed, matched against the tool's full mise name, globs allowed (ISSUE-1013). |
+| `trusted_tools` | list of strings | Tools that may be installed, matched against the tool's full mise name and the backend its lock entry records, globs allowed (ISSUE-1013). |
 | `trusted_registries` | list of strings | Download URLs mise.lock may record, globs allowed (ISSUE-1014). Absent leaves the URLs unchecked; an empty list trusts none. |
 | `trusted_replacement` | list of strings | URLs a url_replacements entry may send downloads to, globs allowed (ISSUE-1015). Empty trusts none. |
-| `trusted_options` | list of strings | URLs a tool option (api_url, url, platforms.<p>.url, pip indexes) may point at, globs allowed (ISSUE-1016). Empty trusts none. |
+| `trusted_options` | list of strings | URLs a tool option (api_url, endpoint, url, platforms.<p>.url, package indexes) may point at, globs allowed (ISSUE-1016). Empty trusts none. |
 
 ### `mise.tasks`
 

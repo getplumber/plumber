@@ -69,6 +69,13 @@ func TestLoad(t *testing.T) {
 			want:    want{configs: []string{"a/mise.toml", "b/mise.toml", "mise.local.toml", "mise.toml"}, local: []string{"mise.local.toml"}, lockfiles: []string{"mise.lock"}, unread: []string{"b/mise.lock (b/mise.toml)"}},
 		},
 		{
+			name:    "the lockfiles of local configs",
+			files:   map[string]string{"mise.local.toml": "", "mise.local.lock": ""},
+			tracked: []string{"mise.local.toml", "mise.local.lock"},
+			needs:   []check.Need{need.Lockfiles, need.LocalLockfiles},
+			want:    want{configs: []string{"mise.local.toml"}, local: []string{"mise.local.toml"}, lockfiles: []string{"mise.local.lock"}, unread: []string{}},
+		},
+		{
 			name:    "a lockfile linked to nothing isn't a missing one",
 			files:   map[string]string{"mise.toml": "", "mise.ci.toml": ""},
 			links:   map[string]string{"mise.lock": "gone"},

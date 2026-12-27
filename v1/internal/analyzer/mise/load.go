@@ -32,7 +32,7 @@ func Load(fsys fs.FS, tracked func(paths []string) []string, controls []check.Co
 	}
 	d.PairLockfiles()
 	if check.Reads(controls, need.Lockfiles) {
-		loadLockfiles(fsys, d, tracked)
+		loadLockfiles(fsys, d, tracked, check.Reads(controls, need.LocalLockfiles))
 	}
 	if check.Reads(controls, need.ToolVersions) && len(d.Configs) > 0 {
 		loadToolVersions(fsys, d, files)
@@ -49,11 +49,11 @@ func loadConfig(fsys fs.FS, d *document.Document, p string, location model.Locat
 	return &document.Config{Config: c, Location: location}
 }
 
-func loadLockfiles(fsys fs.FS, d *document.Document, tracked func(paths []string) []string) {
+func loadLockfiles(fsys fs.FS, d *document.Document, tracked func(paths []string) []string, local bool) {
 	users := map[string][]string{}
 	for _, c := range d.Configs {
 		p := c.Lockfile.Path
-		if _, err := fs.Lstat(fsys, p); !model.IsLocal(c.Path) && !errors.Is(err, fs.ErrNotExist) {
+		if _, err := fs.Lstat(fsys, p); (local || !model.IsLocal(c.Path)) && !errors.Is(err, fs.ErrNotExist) {
 			users[p] = append(users[p], c.Path)
 		}
 	}

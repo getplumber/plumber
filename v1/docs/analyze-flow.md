@@ -196,6 +196,12 @@ that could move that lockfile or turn it off can't be. Only a lockfile that git 
 job has no other. A lockfile that a checked config uses is reported as a failed read even if `mise.exempt_paths` covers
 it. A finding points at the tool in the config, or at its entry in the lockfile.
 
+`mise.versions` and `mise.sources` read what a config asks for, committed local configs included. A tool must be
+trusted under its key when the key names a backend (`aqua:jqlang/jq`), and under each backend its lock entry records,
+since mise installs from those. A short name that nothing records can't be trusted, so it raises ISSUE-1013, unless
+`mise.lockfile` already reports the missing entry or the run lists the file that would tell as unread. A mise file with
+a key longer than 1 KiB counts as unreadable.
+
 ## Resolve
 
 A run resolves every level. It lists each import that the token can't read, or that no longer exists, and exits 3.

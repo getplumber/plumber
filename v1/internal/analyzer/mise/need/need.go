@@ -6,7 +6,8 @@ import (
 )
 
 var (
-	Configs      = check.Need{Name: "configs", Paths: model.ConfigPatterns, Offline: true}
-	Lockfiles    = check.Need{Name: "lockfiles", Paths: model.LockfilePatterns, Offline: true}
-	ToolVersions = check.Need{Name: "tool_versions", Paths: []string{model.ToolVersionsName}, Offline: true}
+	Configs        = check.Need{Name: "configs", Paths: model.ConfigPatterns, Offline: true}
+	Lockfiles      = check.Need{Name: "lockfiles", Paths: model.LockfilePatterns, Offline: true}
+	LocalLockfiles = check.Need{Name: "local_lockfiles", Paths: model.LockfilePatterns, Offline: true}
+	ToolVersions   = check.Need{Name: "tool_versions", Paths: []string{model.ToolVersionsName}, Offline: true}
 )
