@@ -17,6 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
@@ -222,6 +223,35 @@ func TestAnalyzerRunImports(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, findings, 1)
 			assert.Equal(t, tt.want.message, findings[0].Message)
+		})
+	}
+}
+
+type namedProvider struct {
+	provider.Provider
+}
+
+func (namedProvider) String() string { return "ghes.corp.io/acme/app" }
+
+func TestRepository(t *testing.T) {
+	t.Parallel()
+	environment := map[string]string{"GITHUB_SERVER_URL": "https://github.com", "GITHUB_REPOSITORY": "acme/here"}
+	type want struct {
+		repository string
+	}
+	tests := []struct {
+		name string
+		in   analyzer.Input
+		want want
+	}{
+		{name: "the target", in: analyzer.Input{Provider: namedProvider{}, Environment: environment}, want: want{repository: "ghes.corp.io/acme/app"}},
+		{name: "offline in a workflow", in: analyzer.Input{Environment: environment}, want: want{repository: "github.com/acme/here"}},
+		{name: "offline elsewhere", want: want{repository: "/"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.repository, repository(tt.in))
 		})
 	}
 }

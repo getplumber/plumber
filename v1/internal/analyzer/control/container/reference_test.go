@@ -123,3 +123,25 @@ func TestCanonicalPattern(t *testing.T) {
 		})
 	}
 }
+
+func TestNameAndTag(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		name, tag string
+	}
+	tests := []struct {
+		ref  string
+		want want
+	}{
+		{ref: "Docker:DIND", want: want{name: "docker", tag: "dind"}},
+		{ref: "ghcr.io/acme/docker:27-dind@sha256:abc", want: want{name: "ghcr.io/acme/docker", tag: "27-dind"}},
+		{ref: "docker@sha256:abc", want: want{name: "docker"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.ref, func(t *testing.T) {
+			t.Parallel()
+			name, tag := NameAndTag(tt.ref)
+			assert.Equal(t, tt.want, want{name: name, tag: tag})
+		})
+	}
+}

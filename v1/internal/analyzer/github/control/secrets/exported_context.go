@@ -32,12 +32,12 @@ func ExportedContext(cfg configgithub.ExportedContext) check.Check {
 
 type collector struct {
 	seen map[located]bool
-	text budget
+	text document.Budget
 	out  []located
 }
 
 func expressions(doc *document.Document) []located {
-	c := collector{seen: map[located]bool{}, text: budget{}, out: []located{}}
+	c := collector{seen: map[located]bool{}, text: document.Budget{}, out: []located{}}
 	for _, w := range doc.AllWorkflows() {
 		c.values(w.Path, "", w.Env)
 		for _, job := range w.Jobs {
@@ -51,7 +51,7 @@ func expressions(doc *document.Document) []located {
 		c.value(step.Workflow.Path, step.Job.ID, step.Run)
 		c.values(step.Workflow.Path, step.Job.ID, step.Env, step.With)
 	}
-	c.text.report(doc, "the expressions")
+	c.text.Report(doc, "the expressions")
 	return c.out
 }
 
@@ -65,7 +65,7 @@ func (c *collector) values(file, job string, groups ...map[string]model.Scalar) 
 
 func (c *collector) value(file, job string, s model.Scalar) {
 	key := located{File: file, Line: s.Line, Job: job, Text: s.Value}
-	if c.seen[key] || !strings.Contains(s.Value, "${{") || !c.text.spend(file, s.Value) {
+	if c.seen[key] || !strings.Contains(s.Value, "${{") || !c.text.Spend(file, s.Value) {
 		return
 	}
 	c.seen[key] = true

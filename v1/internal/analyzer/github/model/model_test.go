@@ -70,6 +70,37 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
+			name: "services, and a job that may fail",
+			yaml: `jobs:
+  build:
+    continue-on-error: true
+    strategy:
+      matrix:
+        version: [27, 28]
+    services:
+      docker:
+        image: docker:${{ matrix.version }}-dind
+        env:
+          DOCKER_TLS_CERTDIR: ""
+      db: postgres:18
+      none:
+        env: {}
+`,
+			want: want{
+				jobs: []Job{{
+					ID: "build", Line: 2, ContinueOnError: Scalar{Value: "true", Line: 3},
+					Services: []Container{
+						{Image: "docker:${{ matrix.version }}-dind", Line: 9, Env: map[string]Scalar{"DOCKER_TLS_CERTDIR": {Line: 11}},
+							Resolved: []string{"docker:27-dind", "docker:28-dind"},
+						},
+						{Image: "postgres:18", Line: 12},
+					},
+				}},
+				error: assert.NoError,
+			},
+		},
+		{name: "services that aren't a mapping", yaml: "jobs:\n  build:\n    services: [a]\n", want: want{jobs: []Job{{ID: "build", Line: 2}}, error: assert.NoError}},
+		{
 			name: "container object without image",
 			yaml: "jobs:\n  build:\n    container:\n      env: {}\n",
 			want: want{jobs: []Job{{ID: "build", Line: 2}}, error: assert.NoError},
@@ -280,6 +311,28 @@ func TestWorkflowJob(t *testing.T) {
 	}
 }
 
+func TestContainerReferences(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		references []string
+	}
+	tests := []struct {
+		name      string
+		container Container
+		want      want
+	}{
+		{name: "as written", container: Container{Image: "a"}, want: want{references: []string{"a"}}},
+		{name: "from the matrix", container: Container{Image: "${{ matrix.i }}", Resolved: []string{"a", "b"}}, want: want{references: []string{"a", "b"}}},
+		{name: "empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.references, tt.container.References())
+		})
+	}
+}
+
 func TestWorkflowContainer(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -293,7 +346,7 @@ func TestWorkflowContainer(t *testing.T) {
 	}{
 		{name: "no container"},
 		{name: "string", yaml: "node:latest\n", want: want{container: &Container{Image: "node:latest", Line: 1}}},
-		{name: "mapping with an image", yaml: "env: {}\nimage: node:22\n", want: want{container: &Container{Image: "node:22", Line: 2}}},
+		{name: "mapping with an image", yaml: "env: {}\nimage: node:22\n", want: want{container: &Container{Image: "node:22", Line: 2, Env: map[string]Scalar{}}}},
 		{name: "mapping without an image", yaml: "env: {}\n"},
 		{name: "mapping with a null image", yaml: "image: ~\n"},
 		{name: "sequence", yaml: "[x]\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "a container image is a string"}}}},
@@ -307,7 +360,7 @@ func TestWorkflowContainer(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			w := &Workflow{}
-			assert.Equal(t, tt.want.container, w.container(node(t, tt.yaml)))
+			assert.Equal(t, tt.want.container, w.container(node(t, tt.yaml), nil))
 			assert.Equal(t, tt.want.problems, w.Problems)
 		})
 	}

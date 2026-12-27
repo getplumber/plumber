@@ -103,7 +103,7 @@ func TestOrder(t *testing.T) {
 
 func TestOrderStep(t *testing.T) {
 	t.Parallel()
-	const long = maxFileText/2 + 1
+	const long = document.MaxFileText/2 + 1
 	inputs := map[string]model.Scalar{"path": {Value: strings.Repeat("a", long)}}
 	type want struct {
 		checkouts, uploads int
@@ -116,8 +116,8 @@ func TestOrderStep(t *testing.T) {
 	}{
 		{name: "a checkout", step: model.Step{Uses: "actions/checkout@v4"}, want: want{checkouts: 1}},
 		{name: "an upload", step: model.Step{Uses: "actions/upload-artifact@v4"}, want: want{uploads: 1}},
-		{name: "a checkout with too much text as written", step: model.Step{Uses: "actions/checkout@v4"}, spent: maxFileText},
-		{name: "an upload with too much text as written", step: model.Step{Uses: "actions/upload-artifact@v4"}, spent: maxFileText},
+		{name: "a checkout with too much text as written", step: model.Step{Uses: "actions/checkout@v4"}, spent: document.MaxFileText},
+		{name: "an upload with too much text as written", step: model.Step{Uses: "actions/upload-artifact@v4"}, spent: document.MaxFileText},
 		{name: "a checkout with too much text once resolved", step: model.Step{Uses: "actions/checkout@v4", With: inputs}},
 		{name: "an upload with too much text once resolved", step: model.Step{Uses: "actions/upload-artifact@v4", With: inputs}},
 	}
@@ -125,7 +125,7 @@ func TestOrderStep(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			o := newOrder(&document.Document{})
-			o.text = budget{"": tt.spent}
+			o.text = document.Budget{"": tt.spent}
 			o.step(place{file: &model.File{Path: "ci.yml"}}, tt.step)
 			assert.Equal(t, tt.want, want{checkouts: len(o.checkouts), uploads: len(o.uploads)})
 		})
@@ -187,13 +187,13 @@ func TestOrderWithin(t *testing.T) {
 		want  want
 	}{
 		{name: "nothing yet", text: "a", want: want{within: true}},
-		{name: "too much text", text: strings.Repeat("a", maxFileText+1)},
+		{name: "too much text", text: strings.Repeat("a", document.MaxFileText+1)},
 		{name: "too many directories and patterns", order: order{directories: map[string]bool{"a": true, "b": true}, patterns: maxMatches}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			tt.order.text = budget{}
+			tt.order.text = document.Budget{}
 			assert.Equal(t, tt.want.within, tt.order.within(tt.text))
 		})
 	}
@@ -217,7 +217,7 @@ func TestOrderAction(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			o := newOrder(doc)
-			o.text, o.work = budget{}, tt.work
+			o.text, o.work = document.Budget{}, tt.work
 			call := o.calls.Of(model.Step{Uses: "./a"}, model.Reference{}, nil)
 			o.action(call)
 			_, kept := o.done[call]

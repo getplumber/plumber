@@ -4,7 +4,7 @@ differences:
   - key: 'ISSUE-103 https://github.com/ossf/scorecard-action/blob/2d1146689b8cda280b9bc96326124645441f03bc/action.yaml:61'
     reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
   - key: 'ISSUE-411 "start-ci" .github/workflows/auto-start-ci.yml:88'
-    reason: 'v1 has no ISSUE-411 check yet.'
+    reason: 'The script is the repository''s own, at the commit that runs, written with GITHUB_REPOSITORY and GITHUB_SHA. The old CLI reports it.'
   - key: 'ISSUE-713 "coverage-linux" .github/workflows/coverage-linux.yml:67'
     reason: 'v1 has no ISSUE-713 check yet.'
   - key: 'ISSUE-713 "coverage-linux-without-intl" .github/workflows/coverage-linux-without-intl.yml:67'
