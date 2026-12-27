@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1004",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-lockfile/issue-1004/mise.lock",
+        "line": 13,
+        "job": "",
+        "message": "`node` 24.1.0 is locked for `macos-arm64` without a checksum."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

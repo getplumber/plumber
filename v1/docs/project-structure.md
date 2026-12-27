@@ -34,6 +34,7 @@ v1/
     env/                     finds and loads .plumber.yaml with Viper, and binds flags
     git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
     jsonkey/                 JSON key names of the Go types
+    tomldoc/                 decodes TOML with the line of every key
     yamldoc/                 decodes YAML with the line of every node
     provider/                the contract of a forge, and the counter of its API requests
       github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs

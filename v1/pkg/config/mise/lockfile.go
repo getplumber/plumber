@@ -23,6 +23,13 @@ func defaultLockfile() Lockfile {
 	}
 }
 
+func (l Lockfile) Trusted() []string {
+	if l.TrustedProvenance == nil {
+		return []string{"slsa", "github-attestations", "cosign", "minisign"}
+	}
+	return *l.TrustedProvenance
+}
+
 func lockfile() []control.Issue {
 	return []control.Issue{
 		{

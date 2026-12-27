@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1009",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "medium",
+        "file": "mise-lockfile/issue-1009/.tool-versions",
+        "line": 2,
+        "job": "",
+        "message": "`mise-lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

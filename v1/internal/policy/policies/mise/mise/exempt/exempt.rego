@@ -12,3 +12,11 @@ path(patterns, name) if {
 	some pattern in patterns
 	glob.match(pattern, ["/"], name)
 }
+
+# METADATA
+# title: Exempted tool
+# description: True when a pattern of mise.exempt_packages covers the tool. A star matches any character.
+tool(patterns, name) if {
+	some pattern in patterns
+	glob.match(pattern, null, name)
+}

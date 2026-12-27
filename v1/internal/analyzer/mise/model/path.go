@@ -6,43 +6,124 @@ import (
 	"strings"
 )
 
-var ConfigPatterns = []string{
-	"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
-	"**/mise/config.toml", "**/mise/config.*.toml", "**/mise/conf.d/**/*.toml",
-	"**/.mise/config.toml", "**/.mise/config.*.toml", "**/.mise/conf.d/**/*.toml",
-}
+const ToolVersionsName = ".tool-versions"
 
-var (
-	miseFile   = regexp.MustCompile(`^\.?mise(\.[^.]+)?\.toml$`)
-	configFile = regexp.MustCompile(`^config(\.[^.]+)?\.toml$`)
+const (
+	configDir    = ".config"
+	miseDir      = "mise"
+	fragmentsDir = "conf.d"
 )
 
-func IsConfig(p string) bool {
-	dir, name := path.Split(p)
-	parents := strings.Split(strings.TrimSuffix(dir, "/"), "/")
-	if inFragments(parents) {
-		return strings.HasSuffix(name, ".toml")
+var (
+	ConfigPatterns = []string{
+		"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
+		"**/mise/config.toml", "**/mise/config.*.toml", "**/mise/conf.d/**/*.toml",
+		"**/.mise/config.toml", "**/.mise/config.*.toml", "**/.mise/conf.d/**/*.toml",
 	}
-	return miseFile.MatchString(name) || configFile.MatchString(name) && isMiseDir(parents[len(parents)-1])
+	LockfilePatterns = []string{"mise.lock", "mise.*.lock"}
+)
+
+var (
+	miseFile   = regexp.MustCompile(`^\.?mise(?:\.([^.]+))?\.toml$`)
+	configFile = regexp.MustCompile(`^config(?:\.([^.]+))?\.toml$`)
+)
+
+type Location struct {
+	Project     string
+	Folder      string
+	Environment string
+}
+
+func Locate(config string) (Location, bool) {
+	folder, name := path.Split(config)
+	folder = strings.TrimSuffix(folder, "/")
+	if parent, ok := fragmentsParent(folder); ok {
+		return Location{Project: owner(parent), Folder: parent}, strings.HasSuffix(name, ".toml")
+	}
+	if match := miseFile.FindStringSubmatch(name); match != nil {
+		project := folder
+		if base := path.Base(folder); base == configDir || base == miseDir && path.Base(Parent(folder)) == configDir {
+			project = owner(folder)
+		}
+		return Location{Project: project, Folder: folder, Environment: match[1]}, true
+	}
+	if match := configFile.FindStringSubmatch(name); match != nil && isMiseDir(path.Base(folder)) {
+		return Location{Project: owner(folder), Folder: folder, Environment: match[1]}, true
+	}
+	return Location{}, false
+}
+
+func (l Location) LockfileName() string {
+	if l.Environment == "" {
+		return "mise.lock"
+	}
+	return "mise." + l.Environment + ".lock"
+}
+
+func IsConfig(p string) bool {
+	_, ok := Locate(p)
+	return ok
 }
 
 func IsLocal(p string) bool {
-	return strings.HasSuffix(p, ".local.toml")
+	base, ok := strings.CutSuffix(p, ".local.toml")
+	return ok && IsConfig(base+".toml")
+}
+
+func IsFile(p string) bool {
+	return IsConfig(p) || IsLocal(p) || path.Base(p) == ToolVersionsName
 }
 
 func IsDir(name string) bool {
-	return isMiseDir(name) || name == ".config" || name == "conf.d"
-}
-
-func inFragments(parents []string) bool {
-	for i, name := range parents[1:] {
-		if name == "conf.d" && isMiseDir(parents[i]) {
-			return true
-		}
-	}
-	return false
+	return isMiseDir(name) || name == configDir || name == fragmentsDir
 }
 
 func isMiseDir(name string) bool {
-	return name == "mise" || name == ".mise"
+	return name == miseDir || name == ".mise"
+}
+
+func fragmentsParent(folder string) (string, bool) {
+	parts := strings.Split(folder, "/")
+	for i, name := range parts[1:] {
+		if name == fragmentsDir && isMiseDir(parts[i]) {
+			return strings.Join(parts[:i+1], "/"), true
+		}
+	}
+	return "", false
+}
+
+func owner(folder string) string {
+	if path.Base(folder) == ".mise" {
+		return Parent(folder)
+	}
+	if path.Base(folder) == miseDir {
+		folder = Parent(folder)
+	}
+	if path.Base(folder) == configDir {
+		folder = Parent(folder)
+	}
+	return folder
+}
+
+func FolderProject(dir string) string {
+	if path.Base(dir) == fragmentsDir {
+		dir = Parent(dir)
+	}
+	return owner(dir)
+}
+
+func Parent(folder string) string {
+	if dir := path.Dir(folder); dir != "." {
+		return dir
+	}
+	return ""
+}
+
+func Parents(project string) []string {
+	folders := []string{project}
+	for project != "" {
+		project = Parent(project)
+		folders = append(folders, project)
+	}
+	return folders
 }

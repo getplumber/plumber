@@ -1,0 +1,9 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 3
+stdout: |
+  {
+    "findings": []
+  }
+stderr: |
+  WRN degraded: 1 read failed
+    mise.lock  line 1: toml: invalid character at start of key: U+003C '<'

@@ -9,7 +9,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/check"
 )
 
-func TestConfigs(t *testing.T) {
+func TestNeeds(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, check.Need{Name: "configs", Paths: model.ConfigPatterns, Offline: true}, Configs)
+	assert.Equal(t, check.Need{Name: "lockfiles", Paths: []string{"mise.lock", "mise.*.lock"}, Offline: true}, Lockfiles)
+	assert.Equal(t, check.Need{Name: "tool_versions", Paths: []string{".tool-versions"}, Offline: true}, ToolVersions)
 }

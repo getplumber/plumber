@@ -1,0 +1,20 @@
+lockfile_version = 5
+
+[[tools.node]]
+version = "24.1.0"
+backend = "core:node"
+specifiers = ["24"]
+
+[tools.node."platforms.linux-x64"]
+url = "https://example.com/node-linux-x64.tar.gz"
+checksum = "sha256:0000"
+provenance = "slsa"
+
+[tools.node."platforms.macos-arm64"]
+url = "https://example.com/node-macos-arm64.tar.gz"
+provenance = "slsa"
+
+[tools.node."platforms.windows-x64"]
+url = "https://example.com/node-windows-x64.tar.gz"
+checksum = "sha256:0000"
+provenance = "slsa"

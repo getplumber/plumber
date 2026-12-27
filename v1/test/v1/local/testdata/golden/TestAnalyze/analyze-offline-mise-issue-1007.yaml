@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1007",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "low",
+        "file": "mise-lockfile/issue-1007/mise.lock",
+        "line": 3,
+        "job": "",
+        "message": "`node` 24.1.0 isn't locked for `macos-arm64` and `windows-x64`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

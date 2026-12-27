@@ -1,2 +1,2 @@
-[tools]
-node = "24"
+[env]
+CI = "1"

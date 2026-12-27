@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1003",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-lockfile/issue-1003/mise.toml",
+        "line": 3,
+        "job": "",
+        "message": "Tool `age` = `1.3` has no entry in `mise-lockfile/issue-1003/mise.lock`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

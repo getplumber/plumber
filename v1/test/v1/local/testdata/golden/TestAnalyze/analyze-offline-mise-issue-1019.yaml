@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1019",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-lockfile/issue-1019/mise.local.toml",
+        "line": 0,
+        "job": "",
+        "message": "`mise-lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

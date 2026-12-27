@@ -20,6 +20,7 @@ func TestControls(t *testing.T) {
 		{name: "off", mise: configmise.Mise{Required: true}},
 		{name: "on, nothing required", mise: configmise.Mise{Toggle: on}},
 		{name: "required", mise: configmise.Mise{Toggle: on, Required: true}, want: []string{"required"}},
+		{name: "lockfile", mise: configmise.Mise{Toggle: on, Lockfile: configmise.Lockfile{Toggle: on}}, want: []string{"lockfile"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

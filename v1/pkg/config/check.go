@@ -101,18 +101,29 @@ func checkMiseEnabled(settings map[string]any) error {
 	return nil
 }
 
+var miseGlobs = []struct {
+	key        string
+	separators []rune
+}{
+	{key: "mise.exempt_paths", separators: []rune{'/'}},
+	{key: "mise.exempt_packages"},
+	{key: "mise.lockfile.require_provenance"},
+}
+
 func checkMiseGlobs(settings map[string]any) error {
-	patterns, ok := lookup(settings, "mise.exempt_paths").([]any)
-	if !ok {
-		return nil
-	}
-	for _, p := range patterns {
-		pattern, ok := p.(string)
+	for _, list := range miseGlobs {
+		patterns, ok := lookup(settings, list.key).([]any)
 		if !ok {
 			continue
 		}
-		if _, err := glob.Compile(pattern, '/'); err != nil {
-			return fmt.Errorf("mise.exempt_paths: pattern %q isn't a valid glob: %w", pattern, err)
+		for _, p := range patterns {
+			pattern, ok := p.(string)
+			if !ok {
+				continue
+			}
+			if _, err := glob.Compile(pattern, list.separators...); err != nil {
+				return fmt.Errorf("%s: pattern %q isn't a valid glob: %w", list.key, pattern, err)
+			}
 		}
 	}
 	return nil

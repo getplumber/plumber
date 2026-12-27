@@ -118,6 +118,73 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-mise-required", args: []string{"analyze", "--offline"}, dir: "mise-required"},
 		{name: "analyze-offline-mise-nested", args: []string{"analyze", "--offline"}, dir: "mise-nested"},
 		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "container,mise"}, dir: "mise-unread"},
+		{
+			name:   "analyze-offline-mise-issue-1001",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1001"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1002",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1002"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1003",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1003"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1004",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1004"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1005",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1005"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1006",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1006"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1007",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1007"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1008",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1008"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1009",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1009"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1018",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1018"},
+		},
+		{
+			name:   "analyze-offline-mise-issue-1019",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1019"},
+		},
+		{
+			name:   "analyze-offline-mise-locked",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			dir:    "mise-lockfile/locked",
+			inputs: []string{"mise-lockfile.plumber.yaml"},
+		},
+		{
+			name:   "analyze-offline-mise-lockfile-unread",
+			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
+			dir:    "mise-lockfile/unread",
+			inputs: []string{"mise-lockfile.plumber.yaml"},
+		},
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",

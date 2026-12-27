@@ -8,6 +8,6 @@ import (
 
 func controls(s *configmise.Mise) []check.Control {
 	return []check.Control{
-		check.NewControl("mise", s, mise.Required(s)),
+		check.NewControl("mise", s, mise.Required(s), mise.Lockfile(s)),
 	}
 }
