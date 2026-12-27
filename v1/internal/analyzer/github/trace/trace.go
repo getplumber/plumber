@@ -15,6 +15,8 @@ const (
 	maxConditionalSources = 64
 	maxSources            = 256
 	maxConditions         = 16
+	maxWork               = 10_000_000
+	returnedWork          = 500
 )
 
 var runnerVariables = map[string]string{
@@ -26,13 +28,15 @@ var runnerVariables = map[string]string{
 }
 
 type Source struct {
-	Ref        string   `json:"ref"`
-	Conditions []string `json:"conditions"`
+	Ref        string     `json:"ref"`
+	Conditions []string   `json:"conditions"`
+	Transforms Transforms `json:"transforms"`
 }
 
 type Tracer struct {
 	workflow *model.Workflow
 	steps    map[string]*step
+	work     int
 }
 
 type step struct {
@@ -45,8 +49,8 @@ func New(w *model.Workflow) *Tracer {
 }
 
 func (t *Tracer) Sources(text string, job model.Job, s model.Step) (sources []Source, limit string) {
-	w := walk{Tracer: t, done: map[string][]Source{}}
-	sources = w.text(text, t.job(job).inner("with", s.Env))
+	w := t.walk()
+	sources = w.returned(w.text(text, t.job(job).inner("with", s.Env)))
 	return sources, w.limit
 }
 
@@ -55,6 +59,7 @@ type scope struct {
 	job    model.Job
 	envs   []map[string]string
 	script script
+	before int
 }
 
 func (t *Tracer) job(job model.Job) scope {
@@ -82,24 +87,57 @@ type walk struct {
 	limit string
 }
 
+func (t *Tracer) walk() *walk {
+	return &walk{Tracer: t, done: map[string][]Source{}}
+}
+
+func (w *walk) returned(sources []Source) []Source {
+	for _, s := range sources {
+		w.work += returnedWork + len(s.Ref)
+		for _, c := range s.Conditions {
+			w.work += len(c)
+		}
+	}
+	return sources
+}
+
+func (w *walk) exhausted(work int) bool {
+	if w.work > maxWork {
+		w.stopped("the file has too many values to follow")
+		return true
+	}
+	w.work += work
+	return false
+}
+
 func (w *walk) stopped(limit string) {
 	w.limit = cmp.Or(w.limit, limit)
 }
 
 func (w *walk) text(text string, s scope) []Source {
+	if w.exhausted(len(text)) {
+		return nil
+	}
 	var out []Source
 	for _, e := range expression.All(text) {
-		refs, complete := expression.Values(e)
+		values, complete := expression.Values(e)
 		if !complete {
 			w.stopped(fmt.Sprintf("an expression is nested more than %d levels deep", expression.MaxDepth))
 		}
-		for _, ref := range refs {
-			key := s.key(ref)
+		for _, v := range values {
+			key := s.key(v.Ref)
 			if _, seen := w.done[key]; !seen {
 				w.done[key] = nil
-				w.done[key] = w.reference(ref, s)
+				w.done[key] = w.reference(v.Ref, s)
 			}
-			out = w.collect(out, w.done[key])
+			sources := w.done[key]
+			switch {
+			case v.InJSON:
+				sources = marked(sources, InJSON, 0)
+			case v.Decoded:
+				sources = marked(sources, 0, InJSON)
+			}
+			out = w.collect(out, sources)
 		}
 	}
 	return w.distinct(out)
@@ -110,6 +148,7 @@ func (w *walk) reference(ref string, s scope) []Source {
 	switch context := strings.ToLower(parts[0]); {
 	case context == "env" && len(parts) == 2:
 		for i, env := range s.envs {
+			w.work += len(env)
 			if value, ok := model.Lookup(env, parts[1]); ok {
 				return w.text(value, s.outer(i))
 			}
@@ -133,6 +172,7 @@ func (w *walk) jobOutput(id, name string) ([]Source, bool) {
 		return nil, false
 	}
 	job := w.workflow.Jobs[i]
+	w.work += len(job.Outputs)
 	value, ok := model.Lookup(job.Outputs, name)
 	if !ok {
 		return nil, false
@@ -168,12 +208,16 @@ func (t *Tracer) step(id string, job model.Job) *step {
 		s := job.Steps[i]
 		found = &step{scope: t.job(job).inner("step "+key, s.Env), ifs: model.Conditions(s.If)}
 		found.scope.script = parseScript(s.Run)
+		t.work += found.scope.script.work
 	}
 	t.steps[key] = found
 	return found
 }
 
 func (w *walk) pieces(pieces []piece, s scope) []Source {
+	if w.exhausted(len(pieces)) {
+		return nil
+	}
 	var out []Source
 	seen := map[piece]bool{}
 	for _, p := range pieces {
@@ -185,7 +229,11 @@ func (w *walk) pieces(pieces []piece, s scope) []Source {
 		case p.expression != "":
 			out = w.collect(out, w.text(p.expression, s))
 		case p.variable != "":
-			out = w.collect(out, w.variable(p.variable, s))
+			sources := w.variable(p.variable, s)
+			if p.transforms != 0 {
+				sources = marked(sources, p.transforms, 0)
+			}
+			out = w.collect(out, sources)
 		}
 	}
 	return w.distinct(out)
@@ -202,7 +250,7 @@ func (w *walk) variable(name string, s scope) []Source {
 	replaced := false
 	for _, a := range s.script.assignments[name] {
 		out = w.collect(out, w.pieces(a.value, s))
-		replaced = replaced || !a.conditional
+		replaced = replaced || !a.conditional && (s.before == 0 || a.position < s.before)
 	}
 	if !replaced {
 		out = w.collect(out, initial)
@@ -223,13 +271,22 @@ func (w *walk) initial(name string, s scope) []Source {
 	return nil
 }
 
+func marked(sources []Source, set, unset Transforms) []Source {
+	out := slices.Clone(sources)
+	for i := range out {
+		out[i].Transforms = out[i].Transforms&^unset | set
+	}
+	return out
+}
+
 func under(conditions []string, sources []Source) []Source {
 	if len(conditions) == 0 {
 		return sources
 	}
 	out := make([]Source, len(sources))
 	for i, s := range sources {
-		out[i] = Source{Ref: s.Ref, Conditions: slices.Clone(conditions)}
+		out[i] = s
+		out[i].Conditions = slices.Clone(conditions)
 		for _, c := range s.Conditions {
 			if !slices.Contains(conditions, c) {
 				out[i].Conditions = append(out[i].Conditions, c)
@@ -243,6 +300,9 @@ func under(conditions []string, sources []Source) []Source {
 }
 
 func (w *walk) collect(out, sources []Source) []Source {
+	if w.exhausted(len(sources)) {
+		return out
+	}
 	out = append(out, sources...)
 	if len(out) > 4*maxSources {
 		return w.distinct(out)
@@ -252,7 +312,10 @@ func (w *walk) collect(out, sources []Source) []Source {
 
 func (w *walk) distinct(sources []Source) []Source {
 	compare := func(a, b Source) int {
-		return cmp.Or(strings.Compare(a.Ref, b.Ref), slices.Compare(a.Conditions, b.Conditions))
+		return cmp.Or(
+			strings.Compare(a.Ref, b.Ref), slices.Compare(a.Conditions, b.Conditions),
+			cmp.Compare(a.Transforms, b.Transforms),
+		)
 	}
 	equal := func(a, b Source) bool { return compare(a, b) == 0 }
 	out := slices.CompactFunc(slices.SortedFunc(slices.Values(sources), compare), equal)
@@ -262,6 +325,7 @@ func (w *walk) distinct(sources []Source) []Source {
 	for i := range out {
 		out[i].Conditions = []string{}
 	}
+	slices.SortFunc(out, compare)
 	out = slices.CompactFunc(out, equal)
 	if len(out) > maxSources {
 		w.stopped(fmt.Sprintf("it can take more than %d values", maxSources))

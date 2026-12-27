@@ -77,6 +77,8 @@ func TestValues(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		refs    []string
+		inJSON  []string
+		decoded []string
 		tooDeep bool
 	}
 	tests := []struct {
@@ -95,11 +97,17 @@ func TestValues(t *testing.T) {
 		{expression: "startsWith(github.ref, 'refs/tags/') && github.ref || 'main'", want: want{refs: []string{"github.ref"}}},
 		{expression: "format('refs/pull/{0}/merge', github.event.number)", want: want{refs: []string{"github.event.number"}}},
 		{expression: "format('it''s {0}', (a.b || c.d))", want: want{refs: []string{"a.b", "c.d"}}},
-		{expression: "fromJSON(needs.a.outputs.json).sha", want: want{refs: []string{"needs.a.outputs.json"}}},
+		{expression: "fromJSON(needs.a.outputs.json).sha", want: want{decoded: []string{"needs.a.outputs.json"}}},
+		{expression: "toJSON(github.head_ref) || github.sha", want: want{refs: []string{"github.sha"}, inJSON: []string{"github.head_ref"}}},
+		{expression: "a.b || toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
+		{expression: "toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
+		{expression: "fromJSON(toJSON(a.b)) || toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}, decoded: []string{"a.b"}}},
 		{expression: "github['head_ref']", want: want{refs: []string{"github.head_ref"}}},
 		{expression: "needs['a'].outputs.sha", want: want{refs: []string{"needs.a.outputs.sha"}}},
 		{expression: "github.event.commits[0].id", want: want{refs: []string{"github.event.commits.*.id"}}},
 		{expression: "github.event[format('{0}', inputs.x)].id", want: want{refs: []string{"github.event.*.id"}}},
+		{expression: "github.event.commits[contains(a[0], 'a') && 0 == 1].message", want: want{refs: []string{"github.event.commits.*.message"}}},
+		{expression: "github.event[0", want: want{refs: []string{"github.event.*"}}},
 		{expression: "github.sha github.ref || github.head_ref", want: want{refs: []string{"github.head_ref", "github.sha"}}},
 		{expression: "github.sha 'x' (a && b) || github.head_ref", want: want{refs: []string{"github.head_ref", "github.sha"}}},
 		{expression: "github.sha || github.sha", want: want{refs: []string{"github.sha"}}},
@@ -112,8 +120,42 @@ func TestValues(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.expression[:min(len(tt.expression), 60)], func(t *testing.T) {
 			t.Parallel()
-			refs, complete := Values(tt.expression)
-			assert.Equal(t, tt.want, want{refs: refs, tooDeep: !complete})
+			values, complete := Values(tt.expression)
+			got := want{tooDeep: !complete}
+			for _, v := range values {
+				switch {
+				case v.InJSON:
+					got.inJSON = append(got.inJSON, v.Ref)
+				case v.Decoded:
+					got.decoded = append(got.decoded, v.Ref)
+				default:
+					got.refs = append(got.refs, v.Ref)
+				}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestLocate(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		located []Located
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "none", text: "a\nb"},
+		{name: "on their lines", text: "a ${{ b }}\n\n${{ c }} ${{\n d }}\n${{ e }}", want: want{located: []Located{
+			{Text: "${{ b }}", Line: 1}, {Text: "${{ c }}", Line: 3}, {Text: "${{\n d }}", Line: 3}, {Text: "${{ e }}", Line: 5},
+		}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.located, Locate(tt.text))
 		})
 	}
 }

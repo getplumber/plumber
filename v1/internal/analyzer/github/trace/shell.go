@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"mvdan.cc/sh/v3/syntax"
 
@@ -13,16 +14,36 @@ import (
 )
 
 const (
-	outputFile   = "GITHUB_OUTPUT"
-	teeCommand   = "tee"
+	outputFile = "GITHUB_OUTPUT"
+	envFile    = "GITHUB_ENV"
+	pathFile   = "GITHUB_PATH"
+	teeCommand = "tee"
+
+	concealedPrefix = "__plumber_expr_"
+
 	maxScriptLen = 64 * 1024
 	maxWritten   = 10_000
+
+	maxScriptWork = 200_000
+	fragmentWork  = 200
 )
 
 var (
-	placeholder = regexp.MustCompile(`__plumber_expr_(\d+)__`)
-	verb        = regexp.MustCompile(`%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]`)
-	escaped     = regexp.MustCompile("\\\\([$\"`\\\\])")
+	placeholder  = regexp.MustCompile(`__plumber_expr_(\d+)__`)
+	verb         = regexp.MustCompile(`%[-+ #0]*\d*(?:\.\d+)?[a-zA-Z%]`)
+	shellCommand = regexp.MustCompile(`^-[a-z]*c$`)
+	escaped      = regexp.MustCompile("\\\\([$\"`\\\\])")
+	heredoc      = regexp.MustCompile(`<<-?\s*["']?(\w+)`)
+
+	writesRunnerFile = regexp.MustCompile(`(?i)GITHUB[_.](OUTPUT|ENV|PATH)\b`)
+)
+
+var (
+	runnerFiles = []string{outputFile, envFile, pathFile}
+	shells      = []string{"bash", "sh", "dash", "ksh", "zsh"}
+	silent      = []string{"[", "test", ":", "true", "false", "cd", "exit", "read", "mapfile", "readarray", "set", "unset"}
+	printers    = []string{"echo", "printf"}
+	sudoValues  = []string{"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"}
 )
 
 var (
@@ -36,11 +57,14 @@ var (
 
 type piece struct {
 	literal, variable, expression string
+
+	transforms Transforms
 }
 
 type assignment struct {
 	value       []piece
 	conditional bool
+	position    int
 }
 
 type output struct {
@@ -48,47 +72,118 @@ type output struct {
 	value []piece
 }
 
+type write struct {
+	file     string
+	line     int
+	position int
+	values   []piece
+}
+
 type script struct {
 	assignments map[string][]assignment
 	outputs     []output
+	writes      []write
 	limit       string
-}
-
-func parseScript(text string) script {
-	r := reader{script: script{assignments: map[string][]assignment{}}}
-	if !strings.Contains(text, outputFile) {
-		return r.script
-	}
-	if len(text) > maxScriptLen {
-		r.script.limit = fmt.Sprintf("is longer than %d KB", maxScriptLen/1024)
-		return r.script
-	}
-	text = expression.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), func(e string) string {
-		r.expressions = append(r.expressions, e)
-		return fmt.Sprintf("__plumber_expr_%d__", len(r.expressions)-1)
-	})
-	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
-	if err != nil {
-		return r.script
-	}
-	r.stmts(file.Stmts, place{})
-	r.script.outputs = outputs(r.written)
-	return r.script
-}
-
-type place struct {
-	toOutput, conditional bool
-}
-
-func (p place) maybe() place {
-	p.conditional = true
-	return p
+	work        int
 }
 
 type reader struct {
 	script      script
 	expressions []string
 	written     []piece
+	added       []int
+	above       int
+	within      int
+	position    int
+	recorded    map[string]*record
+	delimiters  map[string][]piece
+}
+
+func parseScript(text string) script {
+	r := newReader()
+	if !writesRunnerFile.MatchString(text) {
+		return r.script
+	}
+	if len(text) > maxScriptLen {
+		r.script.limit = fmt.Sprintf("is longer than %d KB", maxScriptLen/1024)
+		return r.script
+	}
+	r.script.work = len(text)
+	text = r.conceal(text)
+	if stmts, ok := parse(text); ok {
+		r.stmts(stmts, place{})
+	} else {
+		r.fragments(strings.Split(text, "\n"))
+	}
+	r.script.outputs = outputs(r.written)
+	if r.script.work > maxScriptWork {
+		r.script.limit = "is too complex to follow"
+	}
+	return r.script
+}
+
+func newReader() *reader {
+	return &reader{
+		script: script{assignments: map[string][]assignment{}}, recorded: map[string]*record{}, delimiters: map[string][]piece{},
+	}
+}
+
+func (r *reader) fragments(lines []string) {
+	for i := 0; i < len(lines); i++ {
+		r.script.work += fragmentWork
+		fragment := lines[i]
+		last := i
+		if m := heredoc.FindStringSubmatch(fragment); m != nil {
+			end := slices.IndexFunc(lines[i:], func(l string) bool { return strings.TrimSpace(l) == m[1] })
+			if end > 0 {
+				last = i + end
+				fragment = strings.Join(lines[i:last+1], "\n")
+			}
+		}
+		if stmts, ok := parse(fragment); ok {
+			r.above = i
+			r.stmts(stmts, place{conditional: true})
+			i = last
+		}
+	}
+}
+
+func parse(text string) (stmts []*syntax.Stmt, ok bool) {
+	file, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
+	if err != nil {
+		return nil, false
+	}
+	return file.Stmts, true
+}
+
+func concealed(i int) string {
+	return concealedPrefix + strconv.Itoa(i) + "__"
+}
+
+func (r *reader) conceal(text string) string {
+	text = expression.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), func(e string) string {
+		r.expressions = append(r.expressions, e)
+		return concealed(len(r.expressions) - 1)
+	})
+	added := 0
+	for line := range strings.SplitSeq(text, "\n") {
+		r.added = append(r.added, added)
+		for _, p := range r.restore(line) {
+			added += strings.Count(p.expression, "\n")
+		}
+	}
+	return text
+}
+
+type place struct {
+	file        string
+	input       func() []piece
+	conditional bool
+}
+
+func (p place) maybe() place {
+	p.conditional = true
+	return p
 }
 
 func (r *reader) stmts(list []*syntax.Stmt, at place) {
@@ -101,7 +196,7 @@ func (r *reader) stmt(s *syntax.Stmt, at place) {
 	input, at := r.redirects(s.Redirs, at)
 	switch c := s.Cmd.(type) {
 	case *syntax.CallExpr:
-		r.call(c, input, at)
+		r.call(s, c, input, at)
 	case *syntax.DeclClause:
 		r.assign(c.Args, at)
 	case *syntax.Block:
@@ -134,11 +229,15 @@ func (r *reader) redirects(list []*syntax.Redirect, at place) ([]piece, place) {
 	for _, redir := range list {
 		switch {
 		case slices.Contains(toFile, redir.Op) && (redir.N == nil || redir.N.Value == "1"):
-			at.toOutput = r.isOutputFile(redir.Word)
+			at.file = runnerFile(r.word(redir.Word))
 		case redir.Hdoc != nil:
 			input = r.word(redir.Hdoc)
+			at.input = func() []piece { return input }
 		case redir.Op == syntax.WordHdoc:
 			input = append(r.word(redir.Word), piece{literal: "\n"})
+			at.input = func() []piece { return input }
+		case redir.Op == syntax.RdrIn:
+			at.input = sync.OnceValue(func() []piece { return r.mentions(redir.Word) })
 		}
 	}
 	return input, at
@@ -163,35 +262,98 @@ func (r *reader) loop(c *syntax.ForClause, at place) {
 
 func (r *reader) binary(c *syntax.BinaryCmd, at place) {
 	if c.Op == syntax.Pipe || c.Op == syntax.PipeAll {
-		r.stmt(c.X, place{toOutput: r.teesToOutput(c.Y), conditional: true})
+		x := place{input: at.input, conditional: true}
+		if r.teesToOutput(c.Y) {
+			x.file = outputFile
+		}
+		r.stmt(c.X, x)
+		at.input = sync.OnceValue(func() []piece { return r.mentions(c.X) })
 	} else {
 		r.stmt(c.X, at)
 	}
 	r.stmt(c.Y, at.maybe())
 }
 
-func (r *reader) call(c *syntax.CallExpr, input []piece, at place) {
+func (r *reader) call(s *syntax.Stmt, c *syntax.CallExpr, input []piece, at place) {
 	if len(c.Args) == 0 {
 		r.assign(c.Assigns, at)
 		return
 	}
-	args := make([][]piece, len(c.Args))
-	for i, a := range c.Args {
-		args[i] = r.word(a)
-	}
-	command := literal(args[0])
-	args = args[1:]
-	switch command {
-	case "read", "mapfile", "readarray":
-		for _, a := range args {
-			r.set(literal(a), nil, at.conditional)
+	command, args := program(r.words(c.Args))
+	words := c.Args[len(c.Args)-len(args):]
+	switch {
+	case command == "read", command == "mapfile", command == "readarray":
+		var value []piece
+		if at.input != nil {
+			value = at.input()
 		}
-	case teeCommand:
-		at.toOutput = at.toOutput || slices.ContainsFunc(args, namesOutputFile)
+		for _, a := range args {
+			r.set(literal(a), value, at.conditional)
+		}
+	case command == "eval":
+		r.nested(s, words, at)
+	case slices.Contains(shells, command):
+		i := slices.IndexFunc(args, func(a []piece) bool { return shellCommand.MatchString(literal(a)) })
+		if i >= 0 && i+1 < len(words) {
+			r.nested(s, words[i+1:i+2], at)
+		}
 	}
-	if at.toOutput {
+	files := map[string]bool{at.file: true}
+	if command == teeCommand {
+		for _, a := range args {
+			files[runnerFile(a)] = true
+		}
+	}
+	if files[outputFile] {
 		r.write(prints(command, args, input))
 	}
+	for _, file := range []string{envFile, pathFile} {
+		if files[file] {
+			r.record(file, s, command, args, at)
+		}
+	}
+}
+
+func (r *reader) nested(s *syntax.Stmt, words []*syntax.Word, at place) {
+	texts := make([]string, len(words))
+	for i, w := range words {
+		texts[i] = source(w.Parts)
+	}
+	stmts, ok := parse(strings.Join(texts, " "))
+	if !ok {
+		return
+	}
+	outer := r.within
+	if outer == 0 {
+		r.within = r.line(s)
+	}
+	r.stmts(stmts, at.maybe())
+	r.within = outer
+}
+
+func source(parts []syntax.WordPart) string {
+	var out strings.Builder
+	for _, part := range parts {
+		switch p := part.(type) {
+		case *syntax.Lit:
+			out.WriteString(escaped.ReplaceAllString(p.Value, "$1"))
+		case *syntax.SglQuoted:
+			out.WriteString(p.Value)
+		case *syntax.DblQuoted:
+			out.WriteString(source(p.Parts))
+		default:
+			_ = syntax.NewPrinter().Print(&out, p) //nolint:errcheck // a strings.Builder never fails
+		}
+	}
+	return out.String()
+}
+
+func (r *reader) line(node syntax.Node) int {
+	if r.within > 0 {
+		return r.within
+	}
+	i := r.above + int(node.Pos().Line()) - 1
+	return i + 1 + r.added[i]
 }
 
 func (r *reader) write(pieces []piece, complete bool) {
@@ -222,20 +384,59 @@ func (r *reader) assign(list []*syntax.Assign, at place) {
 }
 
 func (r *reader) set(name string, value []piece, conditional bool) {
-	r.script.assignments[name] = append(r.script.assignments[name], assignment{value: value, conditional: conditional})
+	r.position++
+	r.script.work += len(value)
+	if r.script.work > maxScriptWork {
+		value = nil
+	}
+	r.script.assignments[name] = append(r.script.assignments[name], assignment{value: value, conditional: conditional, position: r.position})
 }
 
-func (r *reader) isOutputFile(w *syntax.Word) bool {
-	return namesOutputFile(r.word(w))
+func program(args [][]piece) (command string, rest [][]piece) {
+	if literal(args[0]) == "sudo" {
+		args = args[1:]
+		for len(args) > 0 && strings.HasPrefix(literal(args[0]), "-") {
+			skipped := 1
+			if slices.Contains(sudoValues, literal(args[0])) {
+				skipped = 2
+			}
+			args = args[min(len(args), skipped):]
+		}
+	}
+	if len(args) == 0 {
+		return "", nil
+	}
+	return literal(args[0]), args[1:]
 }
 
-func namesOutputFile(pieces []piece) bool {
-	return slices.Contains(pieces, piece{variable: outputFile})
+func runnerFile(pieces []piece) string {
+	for _, p := range pieces {
+		name := p.variable
+		if context, ok := strings.CutPrefix(strings.ToLower(expression.Unwrap(p.expression)), "github."); ok {
+			name = "GITHUB_" + strings.ToUpper(context)
+		}
+		if slices.Contains(runnerFiles, name) {
+			return name
+		}
+	}
+	return ""
 }
 
 func (r *reader) teesToOutput(s *syntax.Stmt) bool {
 	c, ok := s.Cmd.(*syntax.CallExpr)
-	return ok && len(c.Args) > 0 && c.Args[0].Lit() == teeCommand && slices.ContainsFunc(c.Args[1:], r.isOutputFile)
+	if !ok || len(c.Args) == 0 {
+		return false
+	}
+	command, args := program(r.words(c.Args))
+	return command == teeCommand && slices.ContainsFunc(args, func(a []piece) bool { return runnerFile(a) == outputFile })
+}
+
+func (r *reader) words(list []*syntax.Word) [][]piece {
+	out := make([][]piece, len(list))
+	for i, w := range list {
+		out[i] = r.word(w)
+	}
+	return out
 }
 
 func (r *reader) word(w *syntax.Word) []piece {
@@ -272,7 +473,7 @@ func (r *reader) parameter(p *syntax.ParamExp) []piece {
 	if p.Length || p.Excl || p.Param == nil {
 		return []piece{{}}
 	}
-	variable := piece{variable: p.Param.Value}
+	variable := piece{variable: p.Param.Value, transforms: r.replacement(p.Repl)}
 	if p.Exp == nil {
 		return []piece{variable}
 	}
@@ -283,6 +484,17 @@ func (r *reader) parameter(p *syntax.ParamExp) []piece {
 		return append([]piece{variable}, r.word(p.Exp.Word)...)
 	}
 	return []piece{variable}
+}
+
+func (r *reader) replacement(p *syntax.Replace) Transforms {
+	if p == nil {
+		return 0
+	}
+	pattern := literal(r.word(p.Orig))
+	if p.All && (strings.Contains(pattern, "\n") || strings.HasPrefix(pattern, "[^")) {
+		return Replaced | OneLine
+	}
+	return Replaced
 }
 
 func (r *reader) restore(text string) []piece {

@@ -1,0 +1,27 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-209 --controls workflow -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-207",
+        "control": "workflow",
+        "file": ".github/workflows/triage.yml",
+        "job": "export",
+        "line": 11,
+        "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
+        "severity": "critical"
+      },
+      {
+        "analyzer": "github",
+        "code": "ISSUE-209",
+        "control": "workflow",
+        "file": ".github/workflows/triage.yml",
+        "job": "export",
+        "line": 11,
+        "message": "The script writes `${{ github.event.issue.title }}` to `$GITHUB_ENV`, so whoever writes its text can change the variables of the next steps.",
+        "severity": "high"
+      }
+    ]
+  }

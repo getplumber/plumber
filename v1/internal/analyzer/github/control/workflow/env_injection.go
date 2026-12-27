@@ -1,0 +1,43 @@
+package workflow
+
+import (
+	"fmt"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/trace"
+	"github.com/getplumber/plumber/v1/internal/check"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+)
+
+type envInjectionInput struct {
+	Writes []envWrite          `json:"writes"`
+	Events map[string][]string `json:"events"`
+}
+
+type envWrite struct {
+	File   string        `json:"file"`
+	Line   int           `json:"line"`
+	Job    string        `json:"job"`
+	Target string        `json:"target"`
+	Values []trace.Value `json:"values"`
+}
+
+func EnvInjection(cfg configgithub.EnvInjection) check.Check {
+	return check.New("env_injection", "github.workflow.env_injection", cfg, func(doc *document.Document) (any, error) {
+		return envInjectionInput{Writes: envWrites(doc), Events: fileEvents(doc)}, nil
+	}).Reads(need.Workflows, need.Imports)
+}
+
+func envWrites(doc *document.Document) []envWrite {
+	out := []envWrite{}
+	for tracer, step := range tracedSteps(doc) {
+		file := step.Workflow.Path
+		writes, limit := tracer.Writes(step.Job, step.Step)
+		notFollowed(doc, fmt.Sprintf("the writes of the script at %s:%d", file, step.RunLine), limit)
+		for _, w := range writes {
+			out = append(out, envWrite{File: file, Line: w.Line, Job: step.Job.ID, Target: w.File, Values: w.Values})
+		}
+	}
+	return out
+}
