@@ -41,10 +41,6 @@ type WeakenedSecurityJobs struct {
 	SecurityJobPatterns []string `json:"security_job_patterns,omitzero"`
 
 	AllowFailureMustBeFalse control.Toggle `json:"allow_failure_must_be_false"`
-
-	RulesMustNotBeRedefined control.Toggle `json:"rules_must_not_be_redefined"`
-
-	WhenMustNotBeManual control.Toggle `json:"when_must_not_be_manual"`
 }
 
 func defaultPipeline() Pipeline {
@@ -88,8 +84,6 @@ func defaultPipeline() Pipeline {
 				"*detect*secret*",
 			},
 			AllowFailureMustBeFalse: control.Toggle{Enabled: true},
-			RulesMustNotBeRedefined: control.Toggle{Enabled: true},
-			WhenMustNotBeManual:     control.Toggle{Enabled: true},
 		},
 	}
 }

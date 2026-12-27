@@ -25,9 +25,10 @@ func newMigrateCmd() *cobra.Command {
 	migrateCmd := &cobra.Command{
 		Use:   "migrate",
 		Short: "Rewrite a v0 configuration with the v1 key names",
-		Long: `Migrate rewrites a v0 configuration file with the v1 key names. It keeps every
-key and drops the comments. A key with no v1 name stops it: delete the key,
-then run it again. It prints the result to stdout unless --output names a file.
+		Long: `Migrate rewrites a v0 configuration file with the v1 key names. It drops the
+comments and the keys v1 no longer needs. Any other key with no v1 name stops
+it: delete the key, then run it again. It prints the result to stdout unless
+--output names a file.
 
 Examples:
   plumber config migrate

@@ -40,6 +40,10 @@ var (
 	errNotMapping   = errors.New("the configuration is not a mapping")
 	errBothControls = errors.New("both controls and gitlab.controls are set: merge them under gitlab.controls")
 	droppedKeys     = []string{versionKey, "extends", "engine"}
+	droppedFields   = []string{
+		"github.pipeline.weakened_security_jobs.rules_must_not_be_redefined",
+		"github.pipeline.weakened_security_jobs.when_must_not_be_manual",
+	}
 )
 
 type migration struct {
@@ -166,6 +170,9 @@ func (m *migration) walk(v0 map[string]any, s *schema, from, to string, out map[
 		name := v1Key(key)
 		if name == includeDefaults && slices.ContainsFunc(allowlists, func(a allowlist) bool { return a.path == to }) {
 			m.includes[to] = v0[key]
+			continue
+		}
+		if slices.Contains(droppedFields, jsonkey.Join(to, name)) {
 			continue
 		}
 		child, ok := s.keys[name]

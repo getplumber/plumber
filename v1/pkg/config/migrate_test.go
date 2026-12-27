@@ -258,6 +258,34 @@ gitlab:
 `},
 		},
 		{
+			name: "fields that never applied to GitHub",
+			input: `github:
+  controls:
+    securityJobsMustNotBeWeakened:
+      enabled: true
+      allowFailureMustBeFalse: {enabled: true}
+      rulesMustNotBeRedefined: {enabled: true}
+      whenMustNotBeManual: {enabled: true}
+gitlab:
+  controls:
+    securityJobsMustNotBeWeakened:
+      rulesMustNotBeRedefined: {enabled: true}
+`,
+			want: want{yaml: `version: "3.0"
+github:
+  pipeline:
+    weakened_security_jobs:
+      enabled: true
+      allow_failure_must_be_false:
+        enabled: true
+gitlab:
+  pipeline:
+    weakened_security_jobs:
+      rules_must_not_be_redefined:
+        enabled: true
+`},
+		},
+		{
 			name:  "removed control",
 			input: "github:\n  controls:\n    releaseWorkflowsMustNotRestoreUntrustedCache:\n      enabled: true\n",
 			want:  want{unknown: []string{"github.controls.releaseWorkflowsMustNotRestoreUntrustedCache"}},

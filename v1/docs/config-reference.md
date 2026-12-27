@@ -176,15 +176,13 @@ Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with 
 
 #### `github.pipeline.weakened_security_jobs`
 
-Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped.
+Detects security jobs with `continue-on-error: true`, which hides a failed scan.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
-| `allow_failure_must_be_false` | control.Toggle | Toggle requiring allow_failure to be false on matched security jobs. |
-| `rules_must_not_be_redefined` | control.Toggle | Toggle requiring rules to not be redefined on matched security jobs. |
-| `when_must_not_be_manual` | control.Toggle | Toggle requiring when to not be set to manual on matched security jobs. |
+| `allow_failure_must_be_false` | control.Toggle | When enabled, reports the matched security jobs that have `continue-on-error: true`. |
 
 #### `github.pipeline.authorized_runners`
 
