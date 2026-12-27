@@ -178,6 +178,8 @@ func TestSettingsBranches(t *testing.T) {
 			assert.Equal(t, tt.want.names, names)
 			assert.Equal(t, tt.want.queries, queries.Load())
 			assert.Len(t, degraded.List(), tt.want.degraded)
+			_, err = r.tags(t.Context())
+			require.NoError(t, err)
 		})
 	}
 }

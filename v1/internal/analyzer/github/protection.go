@@ -148,7 +148,7 @@ func (r *settings) branches(ctx context.Context) (string, []model.Branch, error)
 	found := make([][]refAnswer, len(r.branchSearches))
 	var main string
 	var refs map[string]*refAnswer
-	g, ctx := errgroup.WithContext(ctx)
+	var g errgroup.Group
 	g.SetLimit(parallelQueries)
 	g.Go(func() error {
 		if err := r.read(ctx); err != nil {
