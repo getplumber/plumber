@@ -28,7 +28,7 @@ deny contains {
 
 _authorized(ref) if {
 	input.config.trust_github_official_actions
-	ref.owner in {"actions", "github"}
+	references.official(ref.owner)
 }
 
 _authorized(ref) if {

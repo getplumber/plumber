@@ -24,3 +24,10 @@ test_subject[name] if {
 	some name, tc in subject_cases
 	references.subject({"uses": "acme/a@v1", "job": tc.job, "workflow": tc.workflow}) == tc.want
 }
+
+official_cases := {"actions": true, "github": true, "acme": false}
+
+test_official[owner] if {
+	some owner, want in official_cases
+	{true | references.official(owner)} == {true | want}
+}

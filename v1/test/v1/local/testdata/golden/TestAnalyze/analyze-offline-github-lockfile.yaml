@@ -189,5 +189,6 @@ stderr: |
   INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
   WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN github: offline, 6 imports from other repositories aren't read
   WRN found 18 findings

@@ -52,6 +52,7 @@ func TestControls(t *testing.T) {
 				"actions.missing_refs: github.actions.missing_refs, reads workflows, imports, revisions",
 				"actions.lockfile_missing_refs: github.actions.lockfile_missing_refs, reads workflows, imports, lockfile",
 				"actions.known_cves: github.actions.known_cves, reads workflows, imports, advisories",
+				"actions.mutable_remote_code: github.actions.mutable_remote_code, reads workflows, imports, sources",
 				"secrets.persisted_credentials: github.secrets.persisted_credentials, reads workflows, imports",
 				"secrets.inherited_secrets: github.secrets.inherited_secrets, reads workflows, imports",
 				"secrets.exported_context: github.secrets.exported_context, reads workflows, imports",

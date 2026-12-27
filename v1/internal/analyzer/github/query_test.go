@@ -272,7 +272,7 @@ func TestImportedDefinition(t *testing.T) {
 			answer: answered(map[string]*entry{"file_yml": {Mode: symlink, Object: &blob{Text: &text}}}),
 			want:   want{definition: definition{err: errors.New("action.yml is a symbolic link")}},
 		},
-		{name: "Dockerfile alone", answer: answered(map[string]*entry{dockerfile: {}})},
+		{name: "Dockerfile alone", answer: answered(map[string]*entry{dockerfile: {}}), want: want{definition: definition{commit: "abc"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -11,6 +11,8 @@ type Facts struct {
 	Revisions       map[string]Revision
 	Vulnerabilities map[string][]model.SecurityVulnerability
 	Tags            map[string]string
+	Sources         map[string]*Source
+	OwnSource       *Source
 }
 
 func TagKey(repository, sha string) string {
@@ -51,16 +53,21 @@ type Reference struct {
 	Repository string `json:"repository"`
 	Ref        string `json:"ref"`
 	Revision   string `json:"revision"`
+	Key        string `json:"key"`
 	Local      bool   `json:"local"`
 	CommitSHA  bool   `json:"commit_sha"`
 }
 
-func (r Reference) named() Reference {
+func (r Reference) named(from model.Reference) Reference {
 	owner, repo, dir, ref := model.SplitUses(r.Uses)
 	target := model.Reference{Owner: owner, Repo: repo, Path: dir, Ref: ref}
 	r.Ref, r.Local, r.CommitSHA = ref, model.IsLocal(r.Uses), model.IsCommitSHA(ref)
 	if owner != "" && repo != "" {
-		r.Name, r.Owner, r.Repository, r.Revision = model.FoldName(target.Name()), strings.ToLower(owner), target.Repository(), target.Revision()
+		r.Name, r.Owner = model.FoldName(target.Name()), strings.ToLower(owner)
+		r.Repository, r.Revision = target.Repository(), target.Revision()
+	}
+	if imported, ok := model.ActionReference(r.Uses, from); ok && !r.Workflow {
+		r.Key = imported.Key()
 	}
 	return r
 }
@@ -73,18 +80,18 @@ func (d *Document) References() []Reference {
 func (d *Document) findReferences() []Reference {
 	out := []Reference{}
 	text := Budget{}
-	add := func(r Reference) {
+	add := func(r Reference, from model.Reference) {
 		if r.Uses != "" && text.Spend(r.File, r.Uses, r.Job) {
-			out = append(out, r.named())
+			out = append(out, r.named(from))
 		}
 	}
 	for _, w := range d.AllWorkflows() {
 		for _, job := range w.Jobs {
-			add(Reference{Uses: job.Uses, File: w.Path, Line: job.UsesLine, Job: job.ID, Workflow: true})
+			add(Reference{Uses: job.Uses, File: w.Path, Line: job.UsesLine, Job: job.ID, Workflow: true}, w.Reference)
 		}
 	}
 	for _, step := range d.AllSteps() {
-		add(Reference{Uses: step.Uses, File: step.Workflow.Path, Line: step.Line, Job: step.Job.ID})
+		add(Reference{Uses: step.Uses, File: step.Workflow.Path, Line: step.Line, Job: step.Job.ID}, step.Workflow.Reference)
 	}
 	text.Report(d, "the references")
 	return out
