@@ -159,6 +159,36 @@ func TestGitHubIssue423(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue501(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "protected-fixture-branch",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-501", "--controls", "protection", "--config", "protected-fixture-branch.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"protected-fixture-branch.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue505(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "code-owner-approval",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-505", "--controls", "protection", "--config", "code-owner-approval.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"code-owner-approval.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue714(t *testing.T) {
 	tests := []e2eCase{
 		{

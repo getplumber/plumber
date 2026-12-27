@@ -4,6 +4,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/actions"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/pipeline"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/secrets"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/control/workflow"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -12,9 +13,10 @@ import (
 )
 
 func controls(s *configgithub.Github, capabilities []config.Capability) []check.Control {
-	c, p, a, x, w := s.Container, s.Pipeline, s.Actions, s.Secrets, s.Workflow
+	c, r, p, a, x, w := s.Container, s.Protection, s.Pipeline, s.Actions, s.Secrets, s.Workflow
 	return []check.Control{
 		check.NewControl("container", c, container.ForbiddenTags(c.ForbiddenTags)),
+		check.NewControl("protection", r, protection.Branches(r.Branches), protection.Tags(r.Tags)),
 		check.NewControl("pipeline", p,
 			pipeline.CollidingRefs(p.CollidingRefs),
 			pipeline.DebugTrace(p.DebugTrace),

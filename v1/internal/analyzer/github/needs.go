@@ -8,15 +8,17 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
+	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
-func needs(in analyzer.Input, doc *document.Document, controls []check.Control) map[string]analyzer.Read {
+func needs(in analyzer.Input, doc *document.Document, controls []check.Control, s *configgithub.Github) map[string]analyzer.Read {
 	var once sync.Once
 	var err error
 	imports := func(ctx context.Context) error {
 		once.Do(func() { err = newImporter(in, doc, controls).run(ctx) })
 		return err
 	}
+	settings := newSettings(in, s.Protection)
 	return map[string]analyzer.Read{
 		need.Imports.Name:      imports,
 		need.Repositories.Name: imports,
@@ -25,6 +27,18 @@ func needs(in analyzer.Input, doc *document.Document, controls []check.Control) 
 		need.Sources.Name:      imports,
 		need.Lockfile.Name: func(context.Context) (err error) {
 			doc.Lockfile, err = readLockfile(in.Files)
+			return err
+		},
+		need.Branches.Name: func(ctx context.Context) (err error) {
+			doc.DefaultBranch, doc.Branches, err = settings.branches(ctx)
+			return err
+		},
+		need.Rulesets.Name: func(ctx context.Context) (err error) {
+			doc.Rulesets, err = settings.rulesets(ctx)
+			return err
+		},
+		need.Tags.Name: func(ctx context.Context) (err error) {
+			doc.Tags, err = settings.tags(ctx)
 			return err
 		},
 	}

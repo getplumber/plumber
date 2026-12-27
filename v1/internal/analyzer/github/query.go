@@ -98,7 +98,7 @@ func (a answers[A]) of(alias string) (*A, error) {
 		return nil, err
 	}
 	if a.found[alias] == nil {
-		return nil, errors.New("GitHub gave no answer")
+		return nil, errNoAnswer
 	}
 	return a.found[alias], nil
 }

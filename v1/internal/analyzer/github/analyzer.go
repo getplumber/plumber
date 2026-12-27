@@ -48,7 +48,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	if err != nil {
 		return nil, err
 	}
-	controls = analyzer.Fetch(ctx, in, a.Name(), controls, needs(in, doc, controls), reason)
+	controls = analyzer.Fetch(ctx, in, a.Name(), controls, needs(in, doc, controls, a.settings), reason)
 	doc.Environment, doc.Degraded, doc.Repository = in.Environment, in.Degraded, repository(in)
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
 	chains := doc.Chains()

@@ -11,6 +11,7 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
@@ -67,7 +68,7 @@ func (r *reader) branches(ctx context.Context, patterns []string) ([]string, err
 	names := map[string]bool{}
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
-	for _, prefix := range searches(append(slices.Clone(patterns), r.s.Project.DefaultBranch)) {
+	for _, prefix := range protection.Searches(append(slices.Clone(patterns), r.s.Project.DefaultBranch)) {
 		g.Go(func() error {
 			list, err := collect(func(p gitlab.PaginationOptionFunc) ([]*gitlab.Branch, *gitlab.Response, error) {
 				opt := &gitlab.ListBranchesOptions{Page: 1, PerPage: perPage}
@@ -88,31 +89,6 @@ func (r *reader) branches(ctx context.Context, patterns []string) ([]string, err
 		return nil, err
 	}
 	return slices.Sorted(maps.Keys(names)), nil
-}
-
-func searches(patterns []string) []string {
-	prefixes := make([]string, 0, len(patterns))
-	for _, p := range patterns {
-		if p == "" {
-			continue
-		}
-		prefix := p
-		if i := strings.IndexAny(p, `*?[{\^$`); i >= 0 {
-			prefix = p[:i]
-		}
-		if prefix == "" {
-			return []string{""}
-		}
-		prefixes = append(prefixes, prefix)
-	}
-	slices.Sort(prefixes)
-	var out []string
-	for _, p := range prefixes {
-		if len(out) == 0 || !strings.HasPrefix(p, out[len(out)-1]) {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 func (r *reader) protectedTags(ctx context.Context) ([]model.TagRule, error) {

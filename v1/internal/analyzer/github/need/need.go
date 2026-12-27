@@ -18,4 +18,8 @@ var (
 	Repositories = check.Need{Name: "repositories"}
 	Revisions    = check.Need{Name: "revisions"}
 	Advisories   = check.Need{Name: "advisories"}
+
+	Branches = check.Need{Name: "branches"}
+	Rulesets = check.Need{Name: "rulesets"}
+	Tags     = check.Need{Name: "tags"}
 )

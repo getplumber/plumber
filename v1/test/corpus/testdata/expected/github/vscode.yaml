@@ -159,5 +159,3 @@ differences:
     reason: 'The job takes its steps from another one through a YAML alias. The old CLI points at the alias, v1 at the script.'
   - key: 'ISSUE-411 "copilot-shim" .github/workflows/pr-linux-cli-test.yml:92'
     reason: 'The job takes its steps from another one through a YAML alias. The old CLI points at the alias, v1 at the script.'
-  - key: 'ISSUE-510'
-    reason: 'v1 has no ISSUE-510 check yet.'

@@ -1,0 +1,5 @@
+version: "3.0"
+github:
+  protection:
+    branches:
+      code_owner_approval_required: true

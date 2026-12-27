@@ -29,6 +29,14 @@ type connection interface {
 	Session(ctx context.Context) (*providergithub.Session, error)
 }
 
+func session(ctx context.Context, in analyzer.Input) (*providergithub.Session, error) {
+	c, ok := in.Provider.(connection)
+	if !ok {
+		return nil, fmt.Errorf("%s gives no GitHub session", in.Provider.Name())
+	}
+	return c.Session(ctx)
+}
+
 type imported struct {
 	ref      model.Reference
 	workflow bool
@@ -70,11 +78,7 @@ func (i *importer) run(ctx context.Context) error {
 		i.doc.Imports.Unread = len(i.next)
 		return nil
 	}
-	c, ok := i.in.Provider.(connection)
-	if !ok {
-		return fmt.Errorf("%s gives no GitHub session", i.in.Provider.Name())
-	}
-	s, err := c.Session(ctx)
+	s, err := session(ctx, i.in)
 	if err != nil {
 		return err
 	}

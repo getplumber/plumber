@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-505",
+        "control": "protection",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
+        "severity": "high"
+      }
+    ]
+  }

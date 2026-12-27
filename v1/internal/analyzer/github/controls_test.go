@@ -41,6 +41,8 @@ func TestControls(t *testing.T) {
 			section: configgithub.Default(),
 			want: []string{
 				"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports",
+				"protection.branches: github.protection.branches, reads branches",
+				"protection.tags: github.protection.tags, reads workflows, rulesets, tags",
 				"pipeline.colliding_refs: github.pipeline.colliding_refs, reads workflows, imports, revisions, lockfile",
 				"pipeline.debug_trace: github.pipeline.debug_trace, reads workflows, imports",
 				"pipeline.unverified_scripts: github.pipeline.unverified_scripts, reads workflows, imports",

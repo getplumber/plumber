@@ -20,6 +20,11 @@ func TestOn(t *testing.T) {
 		{name: "a string", yaml: "push\n", want: want{on: On{"push": {}}}},
 		{name: "a sequence", yaml: "[push, pull_request]\n", want: want{on: On{"push": {}, "pull_request": {}}}},
 		{
+			name: "the tags of a push",
+			yaml: "push:\n  tags: [v*]\nrelease:\n  tags-ignore: x\n",
+			want: want{on: On{"push": {Tags: []string{"v*"}}, "release": {TagsIgnore: []string{"x"}}}},
+		},
+		{
 			name: "a mapping",
 			yaml: "push:\nworkflow_run:\n  workflows: [CI, Lint]\n",
 			want: want{on: On{"push": {}, "workflow_run": {Workflows: []string{"CI", "Lint"}}}},

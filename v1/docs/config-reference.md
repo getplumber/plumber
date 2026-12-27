@@ -103,7 +103,10 @@ The protection of branches and tags in the project settings.
 
 #### `github.protection.branches`
 
-Verifies that the analyzed branch is protected and that the protection settings are compliant: direct pushes and force pushes blocked, access levels tight enough, and code owner approval enforced where required.
+Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
+that what branch protection rules and rulesets enforce together meets the settings below (ISSUE-505, its reasons in the
+message). A setting is met when either of the two enforces it. For each wildcard pattern, a run reads the branches whose
+name has the text before the wildcard, up to 1,000.
 
 | Key | Type | Description |
 |---|---|---|
@@ -115,7 +118,9 @@ Verifies that the analyzed branch is protected and that the protection settings 
 
 #### `github.protection.tags`
 
-Verifies that release tag patterns in use (configured ones and those workflows trigger on) are protected: tag updates and deletions blocked and tag creation restricted.
+Verifies that the tags in use are protected (ISSUE-510) by active rulesets, the organization's included: tag updates and
+deletions blocked, and tag creation restricted. For each wildcard pattern, a run reads the 1,000 most recent tags with the
+text before the wildcard in their name.
 
 | Key | Type | Description |
 |---|---|---|
