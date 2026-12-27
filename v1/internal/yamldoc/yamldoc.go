@@ -27,17 +27,21 @@ const mergeKey = "<<"
 const maxMergeDepth = 16
 
 func Value(m *yaml.Node, key string) *yaml.Node {
-	var out *yaml.Node
+	if _, value := Entry(m, key); value != nil && !IsNull(value) {
+		return value
+	}
+	return nil
+}
+
+func Entry(m *yaml.Node, name string) (key, value *yaml.Node) {
 	walk(m, map[string]bool{}, 0, func(k, v *yaml.Node) bool {
-		if k.Value != key {
+		if k.Value != name {
 			return true
 		}
-		if !IsNull(v) {
-			out = v
-		}
+		key, value = k, v
 		return false
 	})
-	return out
+	return key, value
 }
 
 func isMerge(k *yaml.Node) bool {

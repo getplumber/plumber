@@ -89,7 +89,11 @@ func TestLoad(t *testing.T) {
 				got = append(got, w.Path)
 			}
 			assert.Equal(t, tt.want.workflows, got)
-			assert.Equal(t, tt.want.invalid, in.Invalid)
+			var invalid []string
+			for _, file := range in.Invalid {
+				invalid = append(invalid, file.String())
+			}
+			assert.Equal(t, tt.want.invalid, invalid)
 		})
 	}
 }

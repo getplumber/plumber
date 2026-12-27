@@ -27,7 +27,7 @@ type Runs struct {
 
 func ParseAction(path string, data []byte) (*Action, error) {
 	a := &Action{Path: path}
-	root, err := decode(path, data)
+	root, err := decode(data)
 	if err != nil {
 		return nil, err
 	}

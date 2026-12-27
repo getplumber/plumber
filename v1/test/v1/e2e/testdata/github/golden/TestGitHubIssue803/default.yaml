@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-803 --controls workflow -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-803",
+        "control": "workflow",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 4,
+        "message": "Job `build` runs with `permissions: write-all`, so its token can write to everything.",
+        "severity": "high"
+      }
+    ]
+  }

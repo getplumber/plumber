@@ -111,6 +111,33 @@ func TestValue(t *testing.T) {
 	}
 }
 
+func TestEntry(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		line  int
+		value string
+	}
+	tests := []struct {
+		name string
+		src  string
+		want want
+	}{
+		{name: "the key's line, not the value's", src: "k:\n\n  a\n", want: want{line: 1, value: "a"}},
+		{name: "a null value is kept", src: "j: a\nk: ~\n", want: want{line: 2, value: "~"}},
+		{name: "missing", src: "j: a\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got want
+			if key, value := Entry(parse(t, tt.src), "k"); key != nil {
+				got = want{line: key.Line, value: value.Value}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestIsNull(t *testing.T) {
 	t.Parallel()
 	type want struct {

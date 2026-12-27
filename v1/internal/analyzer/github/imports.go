@@ -63,6 +63,7 @@ func (i *importer) run(ctx context.Context) error {
 	}
 	if i.in.Offline() {
 		i.in.Log.Warn().Msgf("github: offline, %s", unreadImports(len(i.next)))
+		i.doc.Imports.Unread = len(i.next)
 		return nil
 	}
 	c, ok := i.in.Provider.(connection)
@@ -79,6 +80,7 @@ func (i *importer) run(ctx context.Context) error {
 		i.level(ctx, s, level)
 	}
 	if capped := i.nested - maxNested; capped > 0 {
+		i.doc.Imports.Unread += capped
 		i.in.Degraded.NotRead(fmt.Sprintf("%d more nested imports", capped), fmt.Sprintf("a run reads %d at most", maxNested))
 	}
 	return nil
@@ -108,9 +110,14 @@ func (i *importer) level(ctx context.Context, s *providergithub.Session, level [
 	}
 }
 
+func (i *importer) notRead(imp imported, why string) {
+	i.doc.Imports.Unread++
+	i.in.Degraded.NotRead(imp.String(), why)
+}
+
 func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 	if d.err != nil {
-		i.in.Degraded.NotRead(imp.String(), reason(d.err))
+		i.notRead(imp, reason(d.err))
 		return
 	}
 	if d.path == "" {
@@ -127,7 +134,7 @@ func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 		err = i.addAction(address.String(), imp, []byte(d.text))
 	}
 	if err != nil {
-		i.in.Degraded.NotRead(imp.String(), err.Error())
+		i.notRead(imp, document.InvalidFile{Path: address.String(), Err: err}.String())
 	}
 }
 
@@ -136,7 +143,7 @@ func (i *importer) addWorkflow(file string, imp imported, data []byte) error {
 	if err != nil {
 		return err
 	}
-	w.Chain = imp.chain
+	w.Reference, w.Chain = imp.ref, imp.chain
 	i.doc.Imports.Workflows = append(i.doc.Imports.Workflows, w)
 	i.workflow(w, imp)
 	return nil
@@ -147,7 +154,7 @@ func (i *importer) addAction(file string, imp imported, data []byte) error {
 	if err != nil {
 		return err
 	}
-	a.Chain = imp.chain
+	a.Reference, a.Chain = imp.ref, imp.chain
 	i.doc.Imports.Actions = append(i.doc.Imports.Actions, a)
 	i.steps(a.Runs.Steps, imp)
 	return nil
@@ -195,17 +202,17 @@ func (i *importer) own(imp imported) {
 		data, err := fs.ReadFile(i.in.Files, file)
 		if errors.Is(err, fs.ErrNotExist) {
 			if _, linkErr := fs.Lstat(i.in.Files, file); linkErr == nil {
-				i.in.Degraded.NotRead(imp.String(), file+" is a symbolic link to a file that isn't read")
+				i.notRead(imp, file+" is a symbolic link to a file that isn't read")
 				return
 			}
 			continue
 		}
 		if err != nil {
-			i.in.Degraded.NotRead(imp.String(), reason(err))
+			i.notRead(imp, reason(err))
 			return
 		}
 		if err := i.addAction(file, imp, data); err != nil {
-			i.doc.Invalid = append(i.doc.Invalid, err.Error())
+			i.doc.Imports.Invalid = append(i.doc.Imports.Invalid, document.InvalidFile{Path: file, Err: err})
 		}
 		return
 	}

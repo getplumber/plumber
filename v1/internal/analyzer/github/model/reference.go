@@ -19,15 +19,31 @@ func (r Reference) Own() bool {
 	return r.Owner == ""
 }
 
-func (r Reference) String() string {
+func (r Reference) Name() string {
 	if r.Own() {
 		return "./" + r.Path
 	}
-	return r.Owner + "/" + path.Join(r.Repo, r.Path) + "@" + r.Ref
+	return r.Owner + "/" + path.Join(r.Repo, r.Path)
+}
+
+func (r Reference) String() string {
+	if r.Own() {
+		return r.Name()
+	}
+	return r.Name() + "@" + r.Ref
 }
 
 func (r Reference) Key() string {
-	return Reference{Owner: strings.ToLower(r.Owner), Repo: strings.ToLower(r.Repo), Path: r.Path, Ref: r.Ref}.String()
+	return FoldName(r.Name()) + "@" + r.Ref
+}
+
+func FoldName(name string) string {
+	parts := strings.SplitN(name, "/", 3)
+	if len(parts) < 2 || parts[0] == "." {
+		return name
+	}
+	parts[0], parts[1] = strings.ToLower(parts[0]), strings.ToLower(parts[1])
+	return strings.Join(parts, "/")
 }
 
 func (r Reference) in(p string) (Reference, bool) {

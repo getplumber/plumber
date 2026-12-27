@@ -1,6 +1,7 @@
 package document
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,7 +19,7 @@ func TestDocumentProblems(t *testing.T) {
 		name      string
 		workflows []*model.Workflow
 		imports   Imports
-		invalid   []string
+		invalid   []InvalidFile
 		want      want
 	}{
 		{name: "no workflow"},
@@ -40,8 +41,9 @@ func TestDocumentProblems(t *testing.T) {
 		{
 			name:      "invalid files after the problems",
 			workflows: []*model.Workflow{{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}},
-			invalid:   []string{"parse b.yml: yaml: line 1: bad"},
-			want:      want{problems: []string{"a.yml: line 2: x", "parse b.yml: yaml: line 1: bad"}},
+			invalid:   []InvalidFile{{Path: "b.yml", Err: errors.New("yaml: line 1: bad")}},
+			imports:   Imports{Invalid: []InvalidFile{{Path: "a/action.yml", Err: errors.New("bad")}}},
+			want:      want{problems: []string{"a.yml: line 2: x", "parse b.yml: yaml: line 1: bad", "parse a/action.yml: bad"}},
 		},
 	}
 	for _, tt := range tests {
@@ -80,6 +82,88 @@ func TestDocumentChains(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.chains, tt.doc.Chains())
+		})
+	}
+}
+
+func TestInvalidFileString(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		text string
+	}
+	tests := []struct {
+		name string
+		file InvalidFile
+		want want
+	}{
+		{name: "path and error", file: InvalidFile{Path: "ci.yml", Err: errors.New("boom")}, want: want{text: "parse ci.yml: boom"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.text, tt.file.String())
+		})
+	}
+}
+
+func TestDocumentAllWorkflows(t *testing.T) {
+	t.Parallel()
+	own, imported := &model.Workflow{Path: "ci.yml"}, &model.Workflow{Path: "w"}
+	type want struct {
+		workflows []*model.Workflow
+	}
+	tests := []struct {
+		name string
+		doc  *Document
+		want want
+	}{
+		{
+			name: "own, then imported",
+			doc:  &Document{Workflows: []*model.Workflow{own}, Imports: Imports{Workflows: []*model.Workflow{imported}}},
+			want: want{workflows: []*model.Workflow{own, imported}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.workflows, tt.doc.AllWorkflows())
+		})
+	}
+}
+
+func TestDocumentAllSteps(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		steps []Step
+	}
+	one := func(line int) []model.Step { return []model.Step{{Line: line}} }
+	tests := []struct {
+		name string
+		doc  *Document
+		want want
+	}{
+		{
+			name: "of the workflows, then of the imported workflows and actions",
+			doc: &Document{
+				Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: one(1)}, {ID: "b", Steps: one(2)}}}},
+				Imports: Imports{
+					Workflows: []*model.Workflow{{Path: "w", Jobs: []model.Job{{ID: "c", Steps: one(3)}}}},
+					Actions:   []*model.Action{{Path: "action.yml", Runs: model.Runs{Steps: one(4)}}},
+				},
+			},
+			want: want{steps: []Step{
+				{File: "ci.yml", Job: "a", Line: 1},
+				{File: "ci.yml", Job: "b", Line: 2},
+				{File: "w", Job: "c", Line: 3},
+				{File: "action.yml", Line: 4},
+			}},
+		},
+		{name: "none", doc: &Document{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.steps, tt.doc.AllSteps())
 		})
 	}
 }
