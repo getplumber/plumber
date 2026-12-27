@@ -31,5 +31,5 @@ The names follow from this:
 
 The provider comes from the host, then `--provider`, then the configuration file, as
 [analyze-flow.md](../analyze-flow.md#inputs-configuration-and-preflight) says. `--offline` has no provider: each
-analyzer whose files are in the working directory runs, so it works whatever the provider. The cost is that
+analyzer whose files are in the working directory runs, and `mise` when one of its checks is on, so it works whatever the provider. The cost is that
 `analyze owner/repo` alone can't tell GitHub from GitLab, and asks for `--provider`.

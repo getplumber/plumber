@@ -1,15 +1,16 @@
 package mise
 
 import (
+	"context"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
 func TestAnalyzerNames(t *testing.T) {
@@ -17,42 +18,59 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(config.Default().Mise)
 	assert.Equal(t, "mise", a.Name())
 	assert.Empty(t, a.Provider())
-	assert.Contains(t, a.Markers(), "mise.toml")
+	assert.Empty(t, a.Markers())
 	assert.Empty(t, a.Flags())
 }
 
 func TestAnalyzerControls(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	cfg.Mise.Enabled = true
-	assert.Equal(t, []check.Control{{Name: "mise"}}, New(cfg.Mise).Controls())
-}
-
-func TestAnalyzerMarkers(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		files fstest.MapFS
-		want  bool
-	}{
-		{name: "mise.toml", files: fstest.MapFS{"mise.toml": {}}, want: true},
-		{name: ".config/mise/config.toml", files: fstest.MapFS{".config/mise/config.toml": {}}, want: true},
-		{name: ".tool-versions", files: fstest.MapFS{".tool-versions": {}}, want: true},
-		{name: "mise.local.toml", files: fstest.MapFS{"mise.local.toml": {}}, want: true},
-		{name: "mise-tasks", files: fstest.MapFS{"mise-tasks/build": {}}, want: true},
-		{name: "no mise file", files: fstest.MapFS{".gitlab-ci.yml": {}}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, analyzer.Found(tt.files, Analyzer{}.Markers()...))
-		})
-	}
+	controls := New(config.Default().Mise).Controls()
+	assert.Len(t, controls, 1)
+	assert.Equal(t, "mise", controls[0].Name)
+	assert.Empty(t, controls[0].Checks)
 }
 
 func TestAnalyzerRun(t *testing.T) {
 	t.Parallel()
-	got, err := Analyzer{}.Run(t.Context(), analyzer.Input{Files: fstest.MapFS{"mise.toml": {}}}, nil)
-	require.NoError(t, err)
-	assert.Empty(t, got)
+	type want struct {
+		codes    []string
+		degraded []report.Degradation
+		error    assert.ErrorAssertionFunc
+	}
+	broken := &fstest.MapFile{Data: []byte("[tools\n")}
+	unread := func(path string) []report.Degradation {
+		return []report.Degradation{{Subject: path, Reason: "line 1: toml: expected ']' to close table name"}}
+	}
+	tests := []struct {
+		name   string
+		files  fstest.MapFS
+		exempt []string
+		want   want
+	}{
+		{name: "no config", files: fstest.MapFS{".tool-versions": {}}, want: want{codes: []string{"ISSUE-1010"}, error: assert.NoError}},
+		{name: "a config", files: fstest.MapFS{"mise.toml": {}}, want: want{error: assert.NoError}},
+		{name: "a config that can't be read", files: fstest.MapFS{"mise.toml": broken}, want: want{degraded: unread("mise.toml"), error: assert.NoError}},
+		{
+			name:   "nothing is said of an exempted one",
+			files:  fstest.MapFS{"examples/a/mise.toml": broken, "mise.toml": {}},
+			exempt: []string{"docs/*", "examples/**"},
+			want:   want{error: assert.NoError},
+		},
+		{name: "an invalid glob", files: fstest.MapFS{}, exempt: []string{"[a"}, want: want{error: assert.Error}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			a := New(&configmise.Mise{Enabled: true, Required: true, ExemptPaths: tt.exempt})
+			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Tracked: func(_ context.Context, paths []string) []string { return paths }}
+			found, err := a.Run(t.Context(), in, a.Controls())
+			tt.want.error(t, err)
+			var codes []string
+			for _, f := range found {
+				codes = append(codes, f.Code)
+			}
+			assert.Equal(t, tt.want.codes, codes)
+			assert.Equal(t, tt.want.degraded, in.Degraded.List())
+		})
+	}
 }

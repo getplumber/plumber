@@ -3,10 +3,11 @@ package github
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 )
 
 func reason(err error) string {
@@ -30,8 +31,5 @@ func reason(err error) string {
 		}
 		return e.Errors[0].Message
 	}
-	if e, ok := errors.AsType[*fs.PathError](err); ok {
-		return e.Err.Error()
-	}
-	return err.Error()
+	return analyzer.Reason(err)
 }

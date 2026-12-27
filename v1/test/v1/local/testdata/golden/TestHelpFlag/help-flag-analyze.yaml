@@ -29,9 +29,10 @@ stdout: |
   expanded with the YAML variables and the CI/CD variables the token can read.
 
   With --offline, analyze reads the files of the working directory, or of the
-  root of the git clone it is in, uncommitted edits included. Each analyzer whose
-  files are there runs. It needs no token and sends no request, so imports and
-  settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
+  root of the git clone it is in, uncommitted edits included. The github and
+  gitlab analyzers run when their files are there, and mise when the configuration
+  turns it on. It needs no token and sends no request, so imports and settings
+  aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
   or gitlab.ci_file names, and its include:local files, and it warns when other
   includes aren't read. --offline takes no target, no --ref and no --provider.
 

@@ -136,3 +136,14 @@ func (r *Repo) Head(ctx context.Context) (string, error) {
 	}
 	return sha, nil
 }
+
+func (r *Repo) Tracked(ctx context.Context, paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	out, err := r.git(ctx, append([]string{"--literal-pathspecs", "ls-files", "-z", "--"}, paths...)...)
+	if err != nil {
+		return nil, fmt.Errorf("list the tracked files: %w", err)
+	}
+	return strings.FieldsFunc(out, func(c rune) bool { return c == 0 }), nil
+}

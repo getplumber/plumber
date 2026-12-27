@@ -2,8 +2,13 @@ package mise
 
 import (
 	"context"
+	"fmt"
+	"slices"
+
+	"github.com/gobwas/glob"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/pkg/config"
@@ -27,11 +32,7 @@ func (Analyzer) Provider() string {
 }
 
 func (Analyzer) Markers() []string {
-	return []string{
-		"mise.toml", ".mise.toml", "mise.*.toml", ".mise.*.toml",
-		"mise.lock", ".mise.lock", "mise.*.lock", ".mise.*.lock", ".tool-versions",
-		"/.config/mise.toml", "/.config/mise/", "/mise/", "/.mise/", "/mise-tasks/", "/.mise-tasks/",
-	}
+	return nil
 }
 
 func (Analyzer) Flags() []analyzer.Flag {
@@ -39,9 +40,30 @@ func (Analyzer) Flags() []analyzer.Flag {
 }
 
 func (a Analyzer) Controls() []check.Control {
-	return []check.Control{check.NewControl("mise", a.settings)}
+	return controls(a.settings)
 }
 
-func (Analyzer) Run(context.Context, analyzer.Input, []check.Control) ([]finding.Finding, error) {
-	return []finding.Finding{}, nil
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+	doc := Load(in.Files, func(paths []string) []string { return in.Tracked(ctx, paths) })
+	if err := a.reportUnread(in.Degraded, doc.Unread); err != nil {
+		return nil, err
+	}
+	return analyzer.Evaluate(ctx, in, doc, controls)
+}
+
+func (a Analyzer) reportUnread(degraded *analyzer.Degraded, unread []document.UnreadFile) error {
+	exempt := make([]*glob.Pattern, 0, len(a.settings.ExemptPaths))
+	for _, pattern := range a.settings.ExemptPaths {
+		g, err := glob.Compile(pattern, '/')
+		if err != nil {
+			return fmt.Errorf("exempt_paths: invalid glob %q: %w", pattern, err)
+		}
+		exempt = append(exempt, g)
+	}
+	for _, f := range unread {
+		if !slices.ContainsFunc(exempt, func(g *glob.Pattern) bool { return g.Match(f.Path) }) {
+			degraded.NotRead(f.Path, analyzer.Reason(f.Err))
+		}
+	}
+	return nil
 }

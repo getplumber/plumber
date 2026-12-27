@@ -1,12 +1,25 @@
 package analyzer
 
-import "strings"
+import (
+	"slices"
+	"strings"
 
-func applies(a Analyzer, in Input) bool {
-	if in.Offline() {
-		return Found(in.Files, a.Markers()...)
+	"github.com/getplumber/plumber/v1/internal/check"
+)
+
+func onProvider(a Analyzer, in Input) bool {
+	return in.Offline() || a.Provider() == "" || a.Provider() == in.Provider.Name()
+}
+
+func hasSubject(s step, in Input) bool {
+	markers := s.analyzer.Markers()
+	switch {
+	case !in.Offline():
+		return true
+	case len(markers) == 0:
+		return slices.ContainsFunc(s.controls, func(c check.Control) bool { return !turnedOff(c) })
 	}
-	return a.Provider() == "" || a.Provider() == in.Provider.Name()
+	return Found(in.Files, markers...)
 }
 
 func describe(all []Analyzer) string {
@@ -14,6 +27,7 @@ func describe(all []Analyzer) string {
 	for _, a := range all {
 		markers := a.Markers()
 		if len(markers) == 0 {
+			parts = append(parts, a.Name()+" (no check turned on)")
 			continue
 		}
 		part := a.Name() + " (" + strings.Trim(markers[0], "/")

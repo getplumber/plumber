@@ -77,11 +77,12 @@ func turnOn(v reflect.Value) {
 		turnOn(v.Elem())
 		return
 	}
-	if v.Kind() != reflect.Struct {
+	if v.Kind() == reflect.Bool {
+		v.SetBool(true)
 		return
 	}
-	if f := v.FieldByName("Enabled"); f.IsValid() && f.Kind() == reflect.Bool {
-		f.SetBool(true)
+	if v.Kind() != reflect.Struct {
+		return
 	}
 	for _, field := range v.Fields() {
 		if field.CanSet() {

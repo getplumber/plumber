@@ -140,7 +140,7 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 |---|---|---|
 | `github` | `.github/workflows/*.yml` and `*.yaml`, the actions and reusable workflows they import, and the repository's root `action.yml` or `action.yaml` | on GitHub, or offline when one of them exists |
 | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
-| `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
+| `mise` | `mise.toml` and the other mise configs, in any folder | on both providers, and offline, when a check of the `mise` block is on |
 
 Each analyzer is built from its block of the configuration, which has its name, and declares its forge, the files
 that mark it offline, its own flags, such as `--ci-file` for `gitlab`, and its controls. A control reads the
@@ -154,7 +154,9 @@ the findings of all the analyzers are merged into one report and one score.
 
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
-provider, and a directory with none of them is an error that exits 2 and names each analyzer with its first file. It needs no token, sends no request and skips the
+provider. `mise` is off by default and names no file: it runs as soon as one of its checks is on, so that a repository
+with no mise config raises ISSUE-1010. A run with nothing to analyze is an error that exits 2 and names each analyzer
+with its first file. It needs no token, sends no request and skips the
 preflight, so imports and settings aren't read: a control that needs what only the provider gives doesn't run, and
 each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
@@ -180,6 +182,12 @@ Each analyzer expands its own document (GitLab's `extends`, `default`, `!referen
 images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
 wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)). On GitLab there
 is no separate static step: see the next section.
+
+The `mise` analyzer reads the mise configs of every folder, and follows a symlink inside the repository. It leaves out
+`node_modules`, `vendor`, nested clones and the hidden folders that mise doesn't read. A `*.local.toml` that git doesn't
+track is someone's own file, so it isn't read. A config or a mise folder that can't be read, isn't valid TOML or is
+larger than 2 MiB is a failed read: the run lists it,
+keeps its other findings and exits 3, unless `mise.exempt_paths` covers it.
 
 ## Resolve
 

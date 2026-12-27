@@ -4,7 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
@@ -70,9 +73,10 @@ points at the file that defines its job, an included file too. Images are
 expanded with the YAML variables and the CI/CD variables the token can read.
 
 With --offline, analyze reads the files of the working directory, or of the
-root of the git clone it is in, uncommitted edits included. Each analyzer whose
-files are there runs. It needs no token and sends no request, so imports and
-settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
+root of the git clone it is in, uncommitted edits included. The github and
+gitlab analyzers run when their files are there, and mise when the configuration
+turns it on. It needs no token and sends no request, so imports and settings
+aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
 or gitlab.ci_file names, and its include:local files, and it warns when other
 includes aren't read. --offline takes no target, no --ref and no --provider.
 
@@ -223,7 +227,7 @@ func degradedMessage(degraded []report.Degradation) string {
 		if d.NotRun {
 			notRun++
 		}
-		width = max(width, len(d.Subject))
+		width = max(width, utf8.RuneCountInString(printable(d.Subject)))
 	}
 	var parts []string
 	if notRun > 0 {
@@ -235,7 +239,19 @@ func degradedMessage(degraded []report.Degradation) string {
 	var b strings.Builder
 	b.WriteString("degraded: " + strings.Join(parts, ", "))
 	for _, d := range degraded {
-		fmt.Fprintf(&b, "\n  %-*s  %s", width, d.Subject, d.Reason)
+		fmt.Fprintf(&b, "\n  %-*s  %s", width, printable(d.Subject), printable(d.Reason))
+	}
+	return b.String()
+}
+
+func printable(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
+			continue
+		}
+		b.WriteRune(r)
 	}
 	return b.String()
 }

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gobwas/glob"
+
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	"github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
@@ -31,6 +33,9 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 		return err
 	}
 	if err := checkMiseEnabled(settings); err != nil {
+		return err
+	}
+	if err := checkMiseGlobs(settings); err != nil {
 		return err
 	}
 	if err := checkRequired(settings); err != nil {
@@ -91,6 +96,23 @@ func checkMiseEnabled(settings map[string]any) error {
 		}
 		if _, ok := check["enabled"]; !ok {
 			return fmt.Errorf("mise.%s: enabled is missing (want true or false)", key)
+		}
+	}
+	return nil
+}
+
+func checkMiseGlobs(settings map[string]any) error {
+	patterns, ok := lookup(settings, "mise.exempt_paths").([]any)
+	if !ok {
+		return nil
+	}
+	for _, p := range patterns {
+		pattern, ok := p.(string)
+		if !ok {
+			continue
+		}
+		if _, err := glob.Compile(pattern, '/'); err != nil {
+			return fmt.Errorf("mise.exempt_paths: pattern %q isn't a valid glob: %w", pattern, err)
 		}
 	}
 	return nil

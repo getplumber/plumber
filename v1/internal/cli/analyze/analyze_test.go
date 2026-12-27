@@ -191,7 +191,7 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, nothing to analyze",
 			cwd:  "empty",
 			args: []string{"--offline"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (mise.toml, ...)")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (no check turned on)")},
 		},
 		{
 			name: "offline, findings of every analyzer merged",
@@ -226,7 +226,7 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, the CI file named isn't there",
 			cwd:  "empty",
 			args: []string{"--offline", "--ci-file", "ci/main.yml"},
-			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows, ...), gitlab (ci/main.yml) or mise (mise.toml, ...)")},
+			want: want{error: equalError("nothing to analyze in " + filepath.Join(work, "empty") + ": no file of github (.github/workflows, ...), gitlab (ci/main.yml) or mise (no check turned on)")},
 		},
 		{
 			name: "offline, every control turned off in the configuration",
@@ -289,6 +289,8 @@ func (f *fakeWorkspace) Files(_ context.Context, paths []string) (fs.FS, error) 
 	f.paths = paths
 	return f.files, f.err
 }
+
+func (*fakeWorkspace) Tracked(_ context.Context, paths []string) []string { return paths }
 
 func (f *fakeWorkspace) Close() error { return f.closeErr }
 
@@ -575,6 +577,11 @@ func TestDegradedMessage(t *testing.T) {
 				"  gitlab.variables.masked     missing right\n" +
 				"  gitlab.variables.protected  missing right\n" +
 				"  the script b.sh             permission denied"},
+		},
+		{
+			name:     "a file name can't add a line or drive the terminal",
+			degraded: []report.Degradation{{Subject: "mise.x\n::error::é.toml", Reason: "bad \x1b[2J"}, {Subject: "b", Reason: "c"}},
+			want:     want{message: "degraded: 2 reads failed\n  mise.x\\n::error::é.toml  bad \\x1b[2J\n  b                        c"},
 		},
 		{
 			name:     "reads only",

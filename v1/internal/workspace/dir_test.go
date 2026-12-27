@@ -3,6 +3,7 @@ package workspace
 import (
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -58,4 +59,29 @@ func TestDirClose(t *testing.T) {
 	require.NoError(t, d.Close())
 	_, err = fs.ReadFile(fsys, "mise.toml")
 	assert.Error(t, err)
+}
+
+func TestDirTracked(t *testing.T) {
+	t.Parallel()
+	clone := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(clone, "a"), nil, 0o600))
+	require.NoError(t, exec.CommandContext(t.Context(), "git", "-C", clone, "init", "-q").Run())
+	require.NoError(t, exec.CommandContext(t.Context(), "git", "-C", clone, "add", "a").Run())
+	tests := []struct {
+		name string
+		dir  string
+		want []string
+	}{
+		{name: "a clone: what git tracks", dir: clone, want: []string{"a"}},
+		{name: "not a clone: every path", dir: t.TempDir(), want: []string{"a", "b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			d, err := OpenDir(tt.dir)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, d.Close()) })
+			assert.Equal(t, tt.want, d.Tracked(t.Context(), []string{"a", "b"}))
+		})
+	}
 }

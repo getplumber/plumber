@@ -3,9 +3,10 @@ package gitlab
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 )
 
 type missingRightError string
@@ -30,8 +31,5 @@ func reason(err error) string {
 	if resp, ok := errors.AsType[*gitlab.ErrorResponse](err); ok && resp.Response != nil {
 		return fmt.Sprintf("call failed (%d)", resp.Response.StatusCode)
 	}
-	if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
-		return pathErr.Err.Error()
-	}
-	return err.Error()
+	return analyzer.Reason(err)
 }

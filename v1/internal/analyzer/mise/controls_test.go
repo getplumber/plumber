@@ -1,0 +1,37 @@
+package mise
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
+)
+
+func TestControls(t *testing.T) {
+	t.Parallel()
+	on := control.Toggle{Enabled: true}
+	tests := []struct {
+		name string
+		mise configmise.Mise
+		want []string
+	}{
+		{name: "off", mise: configmise.Mise{Required: true}},
+		{name: "on, nothing required", mise: configmise.Mise{Toggle: on}},
+		{name: "required", mise: configmise.Mise{Toggle: on, Required: true}, want: []string{"required"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got []string
+			for _, c := range controls(&tt.mise) {
+				assert.Equal(t, "mise", c.Name)
+				for _, ck := range c.Checks {
+					got = append(got, ck.Name)
+				}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

@@ -1,0 +1,7 @@
+command: plumber analyze --offline
+exit: 0
+stdout: |
+  {
+    "findings": []
+  }
+stderr: ""

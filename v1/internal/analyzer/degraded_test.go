@@ -1,6 +1,8 @@
 package analyzer
 
 import (
+	"errors"
+	"io/fs"
 	"sync"
 	"testing"
 
@@ -50,6 +52,24 @@ func TestDegradedList(t *testing.T) {
 			}
 			tt.fill(d)
 			assert.Equal(t, tt.want, want{list: d.List()})
+		})
+	}
+}
+
+func TestReason(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{name: "a path error without its path", err: &fs.PathError{Op: "stat", Path: "/home/me/mise.toml", Err: errors.New("denied")}, want: "denied"},
+		{name: "any other error", err: errors.New("not a regular file"), want: "not a regular file"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Reason(tt.err))
 		})
 	}
 }

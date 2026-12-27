@@ -19,6 +19,7 @@ type Input struct {
 	Provider    provider.Provider
 	Environment map[string]string
 	Degraded    *Degraded
+	Tracked     func(ctx context.Context, paths []string) []string
 }
 
 func (in Input) Offline() bool {
