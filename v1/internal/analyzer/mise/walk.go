@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/gobwas/glob"
+
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
 )
@@ -21,11 +23,12 @@ type walker struct {
 	files    []string
 	infos    []fs.FileInfo
 	links    []string
+	linked   []string
 	followed []folder
 	unread   []document.UnreadFile
 }
 
-func walk(fsys fs.FS) (files []string, unread []document.UnreadFile) {
+func walk(fsys fs.FS) (files, linked []string, unread []document.UnreadFile) {
 	w := &walker{fsys: fsys}
 	w.files = w.visit(".")
 	if len(w.links) > 0 {
@@ -37,7 +40,7 @@ func walk(fsys fs.FS) (files []string, unread []document.UnreadFile) {
 		w.follow(link)
 	}
 	slices.Sort(w.files)
-	return w.files, w.unread
+	return w.files, w.linked, w.unread
 }
 
 func (w *walker) visit(dir string) []string {
@@ -52,6 +55,9 @@ func (w *walker) visit(dir string) []string {
 	var files []string
 	for _, e := range entries {
 		p := path.Join(dir, e.Name())
+		if e.Type()&fs.ModeSymlink != 0 && (model.IsFile(p) || model.IsLockfile(p) || model.IsDir(e.Name())) {
+			w.linked = append(w.linked, glob.QuoteMeta(p))
+		}
 		switch {
 		case e.IsDir():
 			if !skipped(e.Name()) {

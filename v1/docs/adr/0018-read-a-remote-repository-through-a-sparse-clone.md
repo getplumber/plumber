@@ -20,6 +20,15 @@ Measured on 2026-12-16 (monorepo#999):
 | gitlab-org/gitlab | 123,468 | about 1h50, estimated | 4.3 s | 14.7 s |
 | nodejs/node | 57,502 | | 2.3 s | 4.3 s |
 
+Some paths are known only once files are read: the task folders a mise config includes, and the target of a linked
+mise folder. An analyzer asks for them with `Input.Fetch`, which does nothing offline. The clone finds them in the tree
+it already has, follows the links they hold, adds them to the sparse patterns and runs `sparse-checkout reapply`, so
+git fetches the missing blobs in one request. Its paths are globs from the root of the repository, while the paths of a need are
+sparse-checkout patterns, which match in any folder when they hold no slash. On jdx/mise, 111 files took 0.8 s. `git checkout` with
+`--ignore-skip-worktree-bits` was dropped: it sends one request per file, 18.6 s for 40 files. A run fetches at most
+20,000 files and searches at most 1,000 globs this way, so that an include such as `.` can't bring in a whole large
+repository. What goes past that, or is in a submodule, is refused, and the caller reports it as unread.
+
 GitLab lists at most 100 tree entries per page, in GraphQL as in REST. go-git was dropped twice: v5 has no filter
 (ADR 0004), and v6 can't fetch the blobs of a partial clone on demand. On gitlab-org/gitlab, v6 took 36 to 78 seconds
 and 579 MB, and it would have bumped `golang.org/x/net`.

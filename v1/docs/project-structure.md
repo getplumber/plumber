@@ -39,6 +39,8 @@ v1/
     provider/                the contract of a forge, and the counter of its API requests
       github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs
     workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
+      pathglob/              matches repository paths with globs, the same way for the clone and the analyzers
+      symlink/               finds where a repository path leads once its links are followed
     analyzer/                the analyzers' contract, the plan that picks them, runs them and merges their findings, and
                              the reads that fill the needs of their checks
       github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,

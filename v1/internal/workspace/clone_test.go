@@ -157,3 +157,25 @@ func TestCloneTracked(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, []string{"a"}, (&Clone{}).Tracked(t.Context(), []string{"a"}))
 }
+
+//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+func TestCloneFetch(t *testing.T) {
+	sandbox(t)
+	remote := repository(t, map[string]string{"mise.toml": "[tools]\n", "tasks/a": "x"})
+	c := NewClone(zerolog.Nop(), &source{remote: remote})
+	refused, err := c.Fetch(t.Context(), []string{"tasks"})
+	require.NoError(t, err)
+	assert.Empty(t, refused)
+	fsys, err := c.Files(t.Context(), []string{"/mise.toml"})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, c.Close()) })
+	_, err = c.Fetch(t.Context(), []string{"tasks"})
+	require.NoError(t, err)
+	data, err := fs.ReadFile(fsys, "tasks/a")
+	require.NoError(t, err)
+	assert.Equal(t, "x", string(data))
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = c.Fetch(canceled, []string{"mise.toml", "tasks"})
+	require.NoError(t, err)
+}

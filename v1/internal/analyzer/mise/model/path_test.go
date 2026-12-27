@@ -161,3 +161,21 @@ func TestParents(t *testing.T) {
 	assert.Equal(t, []string{""}, Parents(""))
 	assert.Equal(t, []string{"a/b", "a", ""}, Parents("a/b"))
 }
+
+func TestIsLockfile(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{"mise.lock": true, "a/mise.ci.lock": true, "yarn.lock": false, "mise.toml": false} {
+		assert.Equal(t, want, IsLockfile(p), p)
+	}
+}
+
+func TestLocationPrecedence(t *testing.T) {
+	t.Parallel()
+	order := []string{
+		"a/mise/conf.d/deep/er/x.toml", "a/.config/mise/conf.d/x.local.toml", "a/.config/mise/config.toml", "a/.config/mise.toml", "a/.mise/config.toml",
+		"a/mise/conf.d/x/mise.toml", "a/mise.toml", "a/.mise.toml", "a/.config/mise.local.toml", "a/mise.local.toml",
+	}
+	for i, config := range order[1:] {
+		assert.Greater(t, Location{Project: "a"}.Precedence(config), Location{Project: "a"}.Precedence(order[i]), config)
+	}
+}

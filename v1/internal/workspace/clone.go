@@ -52,6 +52,17 @@ func (c *Clone) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	return c.clone.FS(), nil
 }
 
+func (c *Clone) Fetch(ctx context.Context, globs []string) (refused []string, err error) {
+	if c.clone == nil {
+		return nil, nil
+	}
+	refused, err = c.clone.Fetch(ctx, globs)
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", c.source, err)
+	}
+	return refused, nil
+}
+
 func (*Clone) Tracked(_ context.Context, paths []string) []string {
 	return paths
 }

@@ -85,3 +85,10 @@ func TestDirTracked(t *testing.T) {
 		})
 	}
 }
+
+func TestDirFetch(t *testing.T) {
+	t.Parallel()
+	refused, err := (&Dir{}).Fetch(t.Context(), []string{"a"})
+	require.NoError(t, err)
+	assert.Empty(t, refused)
+}

@@ -13,6 +13,8 @@ type Document struct {
 	ToolVersions  []*model.ToolVersions
 	UnreadFolders []string
 	Unread        []UnreadFile
+	Projects      []*Project
+	Tasks         map[string][]Task
 }
 
 type Config struct {

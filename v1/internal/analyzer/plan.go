@@ -38,7 +38,7 @@ type Options struct {
 }
 
 func NewPlan(ctx context.Context, o Options) (*Plan, error) {
-	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment, Tracked: o.Workspace.Tracked}, workspace: o.Workspace}
+	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment, Fetch: o.Workspace.Fetch, Tracked: o.Workspace.Tracked}, workspace: o.Workspace}
 	if err := p.build(ctx, o); err != nil {
 		return nil, errors.Join(err, p.Close())
 	}

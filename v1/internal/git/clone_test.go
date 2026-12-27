@@ -159,10 +159,12 @@ func TestSparseCloneSymlinks(t *testing.T) {
 	assert.Equal(t, "runs: {}\n", string(data))
 }
 
-func TestSymlinks(t *testing.T) {
+func TestParseTree(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		patterns []string
+		files   []string
+		links   []string
+		modules []string
 	}
 	tests := []struct {
 		name string
@@ -170,19 +172,24 @@ func TestSymlinks(t *testing.T) {
 		want want
 	}{
 		{
-			name: "links only, with the characters of a pattern escaped",
-			tree: "100644 blob 1\tci.yml\x00120000 blob 2\tx [b]*?\\\x00120000 blob 3\tdir/link",
-			want: want{patterns: []string{`/x\ \[b]\*\?\\`, "/dir/link"}},
+			name: "files in order, and the links among them",
+			tree: "100644 blob 1\tci.yml\x00120000 blob 2\tx [b]\x00120000 blob 3\ta/link\x00160000 commit 4\tlib",
+			want: want{files: []string{"a/link", "ci.yml", "x [b]"}, links: []string{"x [b]", "a/link"}, modules: []string{"lib"}},
 		},
-		{name: "a name with a line break can't be a pattern", tree: "120000 blob 1\tx\ny"},
 		{name: "empty tree"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.patterns, symlinks(tt.tree))
+			files, links, modules := parseTree(tt.tree)
+			assert.Equal(t, tt.want, want{files: files, links: links, modules: modules})
 		})
 	}
+}
+
+func TestLiteral(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, `/x\ \[b]\*\?\\`, literal(`x [b]*?\`))
 }
 
 func TestSparseCloneFails(t *testing.T) {

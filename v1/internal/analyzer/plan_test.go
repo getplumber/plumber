@@ -47,6 +47,8 @@ func (f files) Files(_ context.Context, paths []string) (fs.FS, error) {
 	return f.fsys, f.err
 }
 
+func (files) Fetch(_ context.Context, globs []string) ([]string, error) { return globs[1:], nil }
+
 func (files) Tracked(_ context.Context, paths []string) []string { return paths[:1] }
 
 func (f files) Close() error { return f.closed }
@@ -320,6 +322,9 @@ func TestPlanRun(t *testing.T) {
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
 			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))
+			refused, err := seen.Fetch(t.Context(), []string{"a", "b"})
+			require.NoError(t, err)
+			assert.Equal(t, []string{"b"}, refused)
 		})
 	}
 }

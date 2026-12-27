@@ -1,0 +1,3 @@
+[settings]
+task.skip = ["lint"]
+task.disable_paths = ["../scripts"]

@@ -44,7 +44,10 @@ func (a Analyzer) Controls() []check.Control {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
-	doc := Load(in.Files, func(paths []string) []string { return in.Tracked(ctx, paths) }, controls)
+	doc, err := Load(ctx, in, controls)
+	if err != nil {
+		return nil, err
+	}
 	if err := a.reportUnread(in.Degraded, doc.Unread); err != nil {
 		return nil, err
 	}

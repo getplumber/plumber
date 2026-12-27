@@ -19,6 +19,7 @@ type Input struct {
 	Provider    provider.Provider
 	Environment map[string]string
 	Degraded    *Degraded
+	Fetch       func(ctx context.Context, globs []string) (refused []string, err error)
 	Tracked     func(ctx context.Context, paths []string) []string
 }
 

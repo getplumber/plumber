@@ -1,6 +1,7 @@
 package mise
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -8,6 +9,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
@@ -16,8 +18,16 @@ import (
 
 const maxBytes = 2 << 20
 
-func Load(fsys fs.FS, tracked func(paths []string) []string, controls []check.Control) *document.Document {
-	files, unread := walk(fsys)
+func Load(ctx context.Context, in analyzer.Input, controls []check.Control) (*document.Document, error) {
+	fsys := in.Files
+	tracked := func(paths []string) []string { return in.Tracked(ctx, paths) }
+	files, links, unread := walk(fsys)
+	if len(links) > 0 {
+		if _, err := in.Fetch(ctx, links); err != nil {
+			return nil, err
+		}
+		files, _, unread = walk(fsys)
+	}
 	d := &document.Document{Unread: unread}
 	for _, f := range unread {
 		d.UnreadFolders = append(d.UnreadFolders, f.Path)
@@ -37,7 +47,12 @@ func Load(fsys fs.FS, tracked func(paths []string) []string, controls []check.Co
 	if check.Reads(controls, need.ToolVersions) && len(d.Configs) > 0 {
 		loadToolVersions(fsys, d, files)
 	}
-	return d
+	if check.Reads(controls, need.Tasks) {
+		if err := loadTasks(ctx, in, d, maxTaskFiles); err != nil {
+			return nil, err
+		}
+	}
+	return d, nil
 }
 
 func loadConfig(fsys fs.FS, d *document.Document, p string, location model.Location) *document.Config {
