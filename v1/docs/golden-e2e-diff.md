@@ -7,20 +7,20 @@ its namesake in the old CLI's (`test/v0/e2e`). A row is compared on its command,
 code and its report. A report is compared by top-level key: the keys only one side has are listed,
 and a key both have shows the diff of its value.
 
-This document, like `test/v0`, goes away at the switch (step 15 of
+This document, like `test/v0`, goes away at the switch (step 13 of
 [project-structure.md](project-structure.md#rewrite-order)).
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 4 | 0 | 0 | 32 |
+| 36 | 28 | 0 | 1 |
 
 ## Changed
 
 ### github/TestGitHubIssue102/forbidden-tags-only
 
-`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so ISSUE-103 fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -29,6 +29,7 @@ New in the v1 report, `findings`:
 ```json
 [
   {
+    "analyzer": "github",
     "code": "ISSUE-102",
     "control": "container",
     "file": ".github/workflows/ci.yml",
@@ -40,6 +41,7 @@ New in the v1 report, `findings`:
     "tag": "latest"
   },
   {
+    "analyzer": "github",
     "code": "ISSUE-103",
     "control": "container",
     "file": ".github/workflows/ci.yml",
@@ -55,9 +57,9 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue103/default
 
-`$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The job is `build`, the workflow's job key, and the file says which workflow; the old CLI wrote `ci/build`.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -66,6 +68,7 @@ New in the v1 report, `findings`:
 ```json
 [
   {
+    "analyzer": "github",
     "code": "ISSUE-103",
     "control": "container",
     "file": ".github/workflows/ci.yml",
@@ -79,11 +82,396 @@ New in the v1 report, `findings`:
 ]
 ```
 
+### github/TestGitHubIssue203/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-203 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable. The variable belongs to the workflow, so the finding names no job.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-203",
+    "control": "pipeline",
+    "file": ".github/workflows/ci.yml",
+    "job": "",
+    "line": 6,
+    "message": "The workflow sets the debug variable `ACTIONS_STEP_DEBUG` to \"true\".",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue207/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-207 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-207 --controls workflowMustNotInjectUserInputInScripts -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `critical`. The old CLI gave `low`, after its attack-path scoring.
+
+Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-207",
+    "control": "workflow",
+    "file": ".github/workflows/triage.yml",
+    "job": "greet",
+    "line": 11,
+    "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue209/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-209 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-209 --controls workflowMustNotWriteUntrustedContentToGitHubEnv -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `workflow` control, so the same line also gives ISSUE-207. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+
+Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-207",
+    "control": "workflow",
+    "file": ".github/workflows/triage.yml",
+    "job": "export",
+    "line": 11,
+    "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
+    "severity": "critical"
+  },
+  {
+    "analyzer": "github",
+    "code": "ISSUE-209",
+    "control": "workflow",
+    "file": ".github/workflows/triage.yml",
+    "job": "export",
+    "line": 11,
+    "message": "The script writes `${{ github.event.issue.title }}` to `$GITHUB_ENV`, so whoever writes its text can change the variables of the next steps.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue302/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-302 --controls secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-302 --controls reusableWorkflowsMustNotInheritSecrets -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-302",
+    "control": "secrets",
+    "file": ".github/workflows/caller.yml",
+    "job": "call",
+    "line": 9,
+    "message": "Job `call` passes every secret it can read to `./.github/workflows/reusable.yml` with `secrets: inherit`. Name the ones that workflow needs.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue309/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-309 --controls secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-309 --controls workflowMustNotExportEntireSecretsContext -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-309",
+    "control": "secrets",
+    "file": ".github/workflows/ci.yml",
+    "job": "build",
+    "line": 10,
+    "message": "`${{ toJson(secrets) }}` puts every secret that the job can read in one text, so a single log or action can leak them all. Pass the ones it needs by name.",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue410/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-410",
+    "control": "pipeline",
+    "file": ".github/workflows/security.yml",
+    "job": "trivy-scan",
+    "line": 9,
+    "message": "Security job `trivy-scan` is weakened by `continue-on-error: true`, which hides a failed scan.",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue411/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-411 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+
+Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-411",
+    "control": "pipeline",
+    "file": ".github/workflows/ci.yml",
+    "job": "build",
+    "line": 9,
+    "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue417/required-action
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-417 --controls workflow --config required-action.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-417 --controls workflowMustIncludeRequiredActions --config required-action.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing action.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-417",
+    "control": "workflow",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "The workflows use none of the required actions and reusable workflows: they miss `getplumber/plumber-action`.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue423/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-423 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-423 --controls workflowsMustBeValid -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message carries the YAML parser's error.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-423",
+    "control": "workflow",
+    "file": ".github/workflows/broken.yml",
+    "job": "",
+    "line": 0,
+    "message": "The file isn't a valid workflow, so GitHub doesn't run it: yaml: line 2: did not find expected ',' or ']'.",
+    "severity": "low"
+  }
+]
+```
+
+### github/TestGitHubIssue501/protected-fixture-branch
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
+
+Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `partialControls`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-501",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Branch `issue-501` is not protected.",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue505/code-owner-approval
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-505",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue714/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-714 --controls actions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-714 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that fetches the script.
+
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-714",
+    "control": "actions",
+    "file": "action.yml",
+    "job": "",
+    "line": 9,
+    "message": "The action this repository publishes runs remote code that can change: `curl -sSL https://raw.githubusercontent.com/example/tool/main/install.sh | sh` (action.yml#L9). No commit SHA pins that code.",
+    "severity": "high"
+  }
+]
+```
+
+### github/TestGitHubIssue715/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-715 --controls actions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-715 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that decodes the code.
+
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-715",
+    "control": "actions",
+    "file": "action.yml",
+    "job": "",
+    "line": 9,
+    "message": "The action this repository publishes decodes code and runs it: `base64 -d | sh` (action.yml#L9).",
+    "severity": "critical"
+  }
+]
+```
+
+### github/TestGitHubIssue801/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-801 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-801 --controls workflowsMustDeclarePermissions -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-801",
+    "control": "workflow",
+    "file": ".github/workflows/ci.yml",
+    "job": "build",
+    "line": 5,
+    "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions.",
+    "severity": "medium"
+  }
+]
+```
+
+### github/TestGitHubIssue803/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-803 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-803 --controls workflowMustNotGrantPermissionsWriteAll -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "github",
+    "code": "ISSUE-803",
+    "control": "workflow",
+    "file": ".github/workflows/ci.yml",
+    "job": "build",
+    "line": 4,
+    "message": "Job `build` runs with `permissions: write-all`, so its token can write to everything.",
+    "severity": "high"
+  }
+]
+```
+
 ### gitlab/TestGitLabIssue102/forbidden-tags-only
 
-`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The rewrite has no `--config` yet (step 7), so the row runs the default configuration: `containerImagesMustBePinnedByDigest` stays on and ISSUE-103 fires on the same image. The row keeps its name until `--config` comes back. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so ISSUE-103 fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -92,6 +480,7 @@ New in the v1 report, `findings`:
 ```json
 [
   {
+    "analyzer": "gitlab",
     "code": "ISSUE-102",
     "control": "container",
     "file": ".gitlab-ci.yml",
@@ -103,6 +492,7 @@ New in the v1 report, `findings`:
     "tag": "latest"
   },
   {
+    "analyzer": "gitlab",
     "code": "ISSUE-103",
     "control": "container",
     "file": ".gitlab-ci.yml",
@@ -118,9 +508,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue103/default
 
-`$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-The rewrite's report holds only `findings`: code, control, base severity, file, line, job, image, tag and message. The old one also had the result of every skipped control, the score, the attack paths, fingerprints and identities, and the analyzed configuration. The old severity was `low` after the attack-path scoring; the rewrite gives the base severity (`medium` for 102, `high` for 103). A v1 control covers a topic and holds checks: `--controls` and each finding name the control, `container`, instead of the old camelCase key `containerImageMustNotUseForbiddenTags`, which is now its check `forbidden_tags`. The job is `build`, not `job build`, and the image is the reference as written (`node:…`, not `docker.io/node:…`). The line is the `image:` line of `.gitlab-ci.yml` as the repository has it; the old CLI gave the job's line in the configuration GitLab merged.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -129,6 +519,7 @@ New in the v1 report, `findings`:
 ```json
 [
   {
+    "analyzer": "gitlab",
     "code": "ISSUE-103",
     "control": "container",
     "file": ".gitlab-ci.yml",
@@ -142,43 +533,1176 @@ New in the v1 report, `findings`:
 ]
 ```
 
+### gitlab/TestGitLabIssue203/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-203 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-203",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "",
+    "line": 3,
+    "message": "The root `variables:` keyword of the CI configuration sets the debug variable `CI_DEBUG_TRACE` to \"true\".",
+    "severity": "critical"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue204/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-204 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-204 --controls pipelineMustNotUseUnsafeVariableExpansion -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+
+Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-204",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 5,
+    "message": "Job `build` expands `$CI_COMMIT_MESSAGE` in a script line: `eval \"$CI_COMMIT_MESSAGE\"`.",
+    "severity": "medium"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue205/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-205 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-205 --controls pipelineMustNotOverrideJobVariables -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-205",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "",
+    "line": 3,
+    "message": "The root `variables:` keyword of the CI configuration overrides the controlled variable `SAST_DISABLED` with \"true\".",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue401/hardcoded-jobs
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls pipeline --config hardcoded-jobs.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-401 --controls pipelineMustNotIncludeHardcodedJobs --config hardcoded-jobs.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-401",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 3,
+    "message": "Job `build` is defined in the project CI configuration, not in an included template or component.",
+    "severity": "medium"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue402/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-402 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-402 --controls externalRefsMustNotCollide -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of the include. v1's severity is the catalog's: `medium`. The old CLI gave `low`.
+
+Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-402",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "",
+    "line": 4,
+    "message": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
+    "severity": "medium"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue405/required-template
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-405 --controls pipeline --config required-template.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-405 --controls pipelineMustIncludeTemplate --config required-template.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing template.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-405",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "",
+    "line": 0,
+    "message": "The pipeline includes none of the required templates: it misses `templates/go/go`.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue408/required-component
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls pipeline --config required-component.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-408 --controls pipelineMustIncludeComponent --config required-component.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing component.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-408",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "",
+    "line": 0,
+    "message": "The pipeline includes none of the required components: it misses `components/sast/sast`.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue410/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-410",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "semgrep-sast",
+    "line": 5,
+    "message": "Security job `semgrep-sast` is weakened by `when: manual`, which stops the scan from running automatically.",
+    "severity": "critical"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue411/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-411 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+
+Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-411",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 5,
+    "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue412/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-412 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-412 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-412",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 5,
+    "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue413/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-413 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-413 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-412",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 6,
+    "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+    "severity": "high"
+  },
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-413",
+    "control": "pipeline",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 9,
+    "message": "Job `build` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` uses the non-TLS port 2375 (`tcp://docker:2375`).",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue415/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-415 --controls functions -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-415 --controls functionMustComeFromAuthorizedSources -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-415",
+    "control": "functions",
+    "file": ".gitlab-ci.yml",
+    "job": "build",
+    "line": 7,
+    "message": "Job `build` uses the function `registry.example.com/other-group/greet:1.0` from an untrusted source.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue501/protected-fixture-branch
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `protection` control, so the tags, which no rule protects, also give ISSUE-510. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-501",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Branch `issue-501` is not protected.",
+    "severity": "critical"
+  },
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-510",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Tags are not protected by a rule on all tags (`*`).",
+    "severity": "critical"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue503/approval-settings
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-503 --controls merge_request --config approval-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-503 --controls mergeRequestApprovalSettingsMustBeCompliant --config approval-settings.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-503",
+    "control": "merge_request",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Merge request approval settings do not match the policy: committers can approve.",
+    "severity": "high"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue505/code-owner-approval
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The row runs the whole `protection` control, so the tags, which no rule protects, also give ISSUE-510.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-505",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
+    "severity": "high"
+  },
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-510",
+    "control": "protection",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Tags are not protected by a rule on all tags (`*`).",
+    "severity": "critical"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue506/merge-settings
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-506 --controls merge_request --config merge-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-506 --controls mergeRequestSettingsMustBeCompliant --config merge-settings.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-506",
+    "control": "merge_request",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "Merge request settings do not match the policy: Merge method is \"Merge commit\" (expected \"Fast-forward merge\").",
+    "severity": "medium"
+  }
+]
+```
+
+### gitlab/TestGitLabIssue601/security-policy-source
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-601 --controls project --config security-policy-source.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-601 --controls projectMustHaveSecurityPolicySource --config security-policy-source.plumber.yaml -o report.json`), exit 1
+
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message gives the expected project, and says that the token may not be able to read the link.
+
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+
+New in the v1 report, `findings`:
+
+```json
+[
+  {
+    "analyzer": "gitlab",
+    "code": "ISSUE-601",
+    "control": "project",
+    "file": "",
+    "job": "",
+    "line": 0,
+    "message": "No GitLab security policy project is linked to this project (expected path `getplumber/examples/plumber-cli-e2e-policies`), or the token can't read it.",
+    "severity": "critical"
+  }
+]
+```
+
 ## New in v1
 
-None.
+### github/TestGitHubIssue307/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-307 --controls secrets -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-307",
+      "control": "secrets",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`.",
+      "severity": "low"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue310/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-310 --controls secrets -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-310",
+      "control": "secrets",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token in `.git`, and `actions/upload-artifact@v3.1.3` at .github/workflows/ci.yml:11 uploads it with the path `.`, so whoever downloads the artifact can read the token.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue402/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-402 --controls pipeline -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-402",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@issue-402-ref`, whose ref is both a tag and a branch of its repository.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue412/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls pipeline -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The old CLI never raises 412 and 413 on GitHub, because its parser doesn't read the services of a job.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-412",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 11,
+      "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue413/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-413 --controls pipeline -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The same service also gives ISSUE-412. The old CLI never raises them on GitHub, because its parser doesn't read the services of a job.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-412",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 11,
+      "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "github",
+      "code": "ISSUE-413",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 13,
+      "message": "Job `build` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` uses the non-TLS port 2375 (`tcp://docker:2375`).",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue510/version-tags
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-510 --controls protection --config version-tags.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-510",
+      "control": "protection",
+      "file": "",
+      "job": "",
+      "line": 0,
+      "message": "Tag pattern `v*` is not protected.",
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue511/self-hosted-runners
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-511 --controls pipeline --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The check is off by default, and the configuration of the row turns it on.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-511",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 9,
+      "message": "Job `build` asks for the runner label `ubuntu-latest`, which satisfies no authorized runner.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue512/self-hosted-runners
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The check is off by default, and the configuration of the row turns it on.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-512",
+      "control": "pipeline",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 12,
+      "message": "Job `build` asks for the runner label `${{ inputs.runner }}`, whose expressions decide whether it is an authorized runner.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue701/no-trusted-owner
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-701 --controls actions --config no-trusted-owner.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The configuration trusts no owner, so `actions/checkout` counts.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-701",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 11,
+      "message": "Job `build` uses the action `actions/checkout@v4.2.2` with a mutable ref. Pin it to a commit SHA.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue702/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-702 --controls actions -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-702",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e`, whose repository is archived: it gets no more security fixes.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue703/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-703 --controls actions -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-703",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe`, which has published security advisories: GHSA-cxww-7g56-2vh6 (https://github.com/advisories/GHSA-cxww-7g56-2vh6).",
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue705/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-705 --controls workflow -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-705",
+      "control": "workflow",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 9,
+      "message": "Job `build` runs on `issue_comment` with `cache-mode: write`, so it can write caches that the runs of the default branch restore.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue707/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-707 --controls actions -o report.json`, exit 3
+
+New row: the old CLI's suite has none for this code. It exits 3, because the action can't be read.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-707",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@1111111111111111111111111111111111111111`, but its repository has no such commit.",
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue713/no-trusted-source
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls actions --config no-trusted-source.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. The configuration authorizes no source, so `actions/checkout` counts.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-713",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, whose source isn't authorized.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue716/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-716 --controls actions -o report.json`, exit 3
+
+New row: the old CLI's suite has none for this code. It exits 3, because the action can't be read.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-716",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `getplumber-examples/no-such-action@2222222222222222222222222222222222222222`, whose source can't be verified: `action.yml` isn't read.",
+      "severity": "low"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue718/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-718 --controls actions -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-718",
+      "control": "actions",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@85344f3db05d7d5abeb0d3ff7f6d040de447b1f7`, which the lockfile entry of `.github/workflows/ci.yml` doesn't list: the run doesn't start. Run `gh actions-lock`.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue802/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-802 --controls workflow -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-802",
+      "control": "workflow",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "`actions/checkout` fetches `github.event.issue.number` in a run that `issue_comment` starts, so code from a fork runs with the repository's secrets.",
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+### github/TestGitHubIssue804/default
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-804 --controls workflow -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "github",
+      "code": "ISSUE-804",
+      "control": "workflow",
+      "file": ".github/workflows/ci.yml",
+      "job": "build",
+      "line": 10,
+      "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so code from a fork runs with the repository's secrets.",
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue101/authorized-sources-only
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls container --config authorized-sources-only.plumber.yaml -o report.json`, exit 1
+
+The old CLI's row is `default`. This one has a configuration that leaves only the authorized sources check on.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-101",
+      "control": "container",
+      "file": ".gitlab-ci.yml",
+      "image": "registry.example.com/team/tool:1.0",
+      "job": "build",
+      "line": 3,
+      "message": "Job `build` uses image `registry.example.com/team/tool:1.0` from an unauthorized source.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue201/protected-variables
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls variables --config protected-variables.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. It uses the branch `issue-501`, since the variable is in the project's settings.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-201",
+      "control": "variables",
+      "file": "",
+      "job": "",
+      "line": 0,
+      "message": "The CI/CD settings variable `E2E_FAKE_VARIABLE` is not protected and reaches pipelines on unprotected branches.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue202/masked-variables
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls variables --config masked-variables.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. It uses the branch `issue-501`, since the variable is in the project's settings.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-202",
+      "control": "variables",
+      "file": "",
+      "job": "",
+      "line": 0,
+      "message": "The CI/CD settings variable `E2E_FAKE_VARIABLE` is not masked and its value prints in job logs.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue403/default
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-403 --controls includes -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-403",
+      "control": "includes",
+      "file": ".gitlab-ci.yml",
+      "job": "",
+      "line": 4,
+      "message": "The include `templates/build.yml` uses version `1.0.0` while the latest is `1.1.0`.",
+      "severity": "low"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue404/forbidden-version
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-404 --controls includes --config forbidden-version.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-404",
+      "control": "includes",
+      "file": ".gitlab-ci.yml",
+      "job": "",
+      "line": 4,
+      "message": "The include `templates/build.yml` uses the forbidden version `issue-404`.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue406/overridden-template
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-406 --controls pipeline --config overridden-template.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-406",
+      "control": "pipeline",
+      "file": ".gitlab-ci.yml",
+      "job": "build",
+      "line": 7,
+      "message": "Job `build` redefines `script` of the required template `templates/build`.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue409/overridden-component
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-409 --controls pipeline --config overridden-component.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-409",
+      "control": "pipeline",
+      "file": ".gitlab-ci.yml",
+      "job": "scan",
+      "line": 5,
+      "message": "Job `scan` redefines `script` of the required component `getplumber/examples/plumber-cli-e2e/scan`.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue414/untrusted-component
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-414 --controls components --config untrusted-component.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-414",
+      "control": "components",
+      "file": ".gitlab-ci.yml",
+      "job": "",
+      "line": 3,
+      "message": "The component `gitlab.com/getplumber/examples/plumber-cli-e2e/scan` comes from an untrusted source.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue511/authorized-runners
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls pipeline --config authorized-runners.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. It uses the branch `issue-401`, whose job asks for no runner tag.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-511",
+      "control": "pipeline",
+      "file": ".gitlab-ci.yml",
+      "job": "build",
+      "line": 3,
+      "message": "Job `build` asks for no runner tag, which a GitLab.com hosted runner can pick up.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue512/unknown-runner
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config unknown-runner.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "gitlab",
+      "code": "ISSUE-512",
+      "control": "pipeline",
+      "file": ".gitlab-ci.yml",
+      "job": "build",
+      "line": 4,
+      "message": "Job `build` asks for the runner label `$RUNNER_POOL`, whose expressions decide whether it is an authorized runner.",
+      "severity": "high"
+    }
+  ]
+}
+```
 
 ## Only in v0
 
-The controls not rewritten yet.
+The rows that v1 has under another name.
 
-- github/TestGitHubIssue203 (1): `default`
-- github/TestGitHubIssue207 (1): `default`
-- github/TestGitHubIssue209 (1): `default`
-- github/TestGitHubIssue302 (1): `default`
-- github/TestGitHubIssue309 (1): `default`
-- github/TestGitHubIssue410 (1): `default`
-- github/TestGitHubIssue411 (1): `default`
-- github/TestGitHubIssue417 (1): `required-action`
-- github/TestGitHubIssue423 (1): `default`
-- github/TestGitHubIssue501 (1): `protected-fixture-branch`
-- github/TestGitHubIssue505 (1): `code-owner-approval`
-- github/TestGitHubIssue714 (1): `default`
-- github/TestGitHubIssue715 (1): `default`
-- github/TestGitHubIssue801 (1): `default`
-- github/TestGitHubIssue803 (1): `default`
 - gitlab/TestGitLabIssue101 (1): `default`
-- gitlab/TestGitLabIssue203 (1): `default`
-- gitlab/TestGitLabIssue204 (1): `default`
-- gitlab/TestGitLabIssue205 (1): `default`
-- gitlab/TestGitLabIssue401 (1): `hardcoded-jobs`
-- gitlab/TestGitLabIssue405 (1): `required-template`
-- gitlab/TestGitLabIssue408 (1): `required-component`
-- gitlab/TestGitLabIssue410 (1): `default`
-- gitlab/TestGitLabIssue411 (1): `default`
-- gitlab/TestGitLabIssue412 (1): `default`
-- gitlab/TestGitLabIssue413 (1): `default`
-- gitlab/TestGitLabIssue415 (1): `default`
-- gitlab/TestGitLabIssue501 (1): `protected-fixture-branch`
-- gitlab/TestGitLabIssue503 (1): `approval-settings`
-- gitlab/TestGitLabIssue505 (1): `code-owner-approval`
-- gitlab/TestGitLabIssue506 (1): `merge-settings`
-- gitlab/TestGitLabIssue601 (1): `security-policy-source`
