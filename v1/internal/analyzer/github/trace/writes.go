@@ -8,6 +8,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
@@ -27,11 +28,11 @@ type Write struct {
 
 func (t *Tracer) Writes(job model.Job, s model.Step) (writes []Write, limit string) {
 	w := t.walk()
-	if w.exhausted(len(s.Run)) {
+	if w.exhausted(len(s.Run.Value)) {
 		return nil, w.limit
 	}
 	in := t.job(job).inner("run", s.Env)
-	in.script = parseScript(s.Run)
+	in.script = parseScript(s.Run.Value)
 	w.work += in.script.work
 	if in.script.limit != "" {
 		w.stopped("the script " + in.script.limit)
@@ -41,11 +42,11 @@ func (t *Tracer) Writes(job model.Job, s model.Step) (writes []Write, limit stri
 		if len(in.script.assignments) > 0 {
 			in.id, in.before = id+" "+strconv.Itoa(written.position), written.position
 		}
-		out := Write{File: written.file, Line: s.ScriptLine(written.line), Values: []Value{}}
+		out := Write{File: written.file, Line: s.Run.LineAt(written.line), Values: []Value{}}
 		for _, p := range written.values {
 			v := Value{Text: "$" + p.variable, Sources: w.returned(w.pieces([]piece{p}, in))}
 			if p.expression != "" {
-				v.Text, v.Inlined = oneLine(p.expression), true
+				v.Text, v.Inlined = expression.OneLine(p.expression), true
 			}
 			if len(v.Sources) > 0 {
 				out.Values = append(out.Values, v)

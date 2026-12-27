@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-309 --controls secrets -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-309",
+        "control": "secrets",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 10,
+        "message": "`${{ toJson(secrets) }}` puts every secret that the job can read in one text, so a single log or action can leak them all. Pass the ones it needs by name.",
+        "severity": "critical"
+      }
+    ]
+  }

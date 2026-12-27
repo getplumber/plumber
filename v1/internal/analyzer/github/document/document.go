@@ -3,6 +3,7 @@ package document
 import (
 	"fmt"
 	"slices"
+	"sync"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
@@ -39,6 +40,13 @@ type Document struct {
 	Environment map[string]string `json:"-"`
 
 	Degraded *analyzer.Degraded `json:"-"`
+
+	called called
+}
+
+type called struct {
+	once    sync.Once
+	actions []*model.Action
 }
 
 func (d *Document) AllWorkflows() []*model.Workflow {
@@ -57,7 +65,7 @@ func (d *Document) AllSteps() []Step {
 	for _, w := range d.AllWorkflows() {
 		add(w)
 	}
-	for _, a := range d.Imports.Actions {
+	for _, a := range d.Actions() {
 		add(&model.Workflow{File: a.File, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
 	}
 	return out

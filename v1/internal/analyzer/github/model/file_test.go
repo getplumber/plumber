@@ -101,9 +101,9 @@ func TestFileSteps(t *testing.T) {
 		want want
 	}{
 		{name: "no steps"},
-		{name: "a step at its uses, or at its first line", yaml: "- name: x\n  uses: acme/a@v1\n- run: echo\n", want: want{steps: []Step{{Uses: "acme/a@v1", Line: 2}, {Line: 3, Run: "echo", RunLine: 3}}}},
+		{name: "a step at its uses, or at its first line", yaml: "- name: x\n  uses: acme/a@v1\n- run: echo\n", want: want{steps: []Step{{Uses: "acme/a@v1", Line: 2}, {Line: 3, Run: Scalar{Value: "echo", Line: 3}}}}},
 		{name: "a script as written, and one on joined lines", yaml: "- run: |\n    a\n- run: >\n    b\n", want: want{steps: []Step{
-			{Line: 1, Run: "a\n", RunLine: 2, RunLiteral: true}, {Line: 3, Run: "b\n", RunLine: 4},
+			{Line: 1, Run: Scalar{Value: "a\n", Line: 2, Literal: true}}, {Line: 3, Run: Scalar{Value: "b\n", Line: 4}},
 		}}},
 		{name: "not a sequence", yaml: "a: b\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "the steps of job x are a sequence"}}}},
 		{name: "not a mapping", yaml: "- a\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "a step of job x is a mapping"}}}},

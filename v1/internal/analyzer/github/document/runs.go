@@ -39,7 +39,7 @@ func (d *Document) Runs() map[string][]Run {
 	for _, w := range d.Imports.Workflows {
 		s.workflows[w.Reference.Key()] = w
 	}
-	for _, a := range d.Imports.Actions {
+	for _, a := range d.Actions() {
 		s.actions[a.Reference.Key()] = a
 	}
 	for _, w := range d.Workflows {

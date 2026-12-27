@@ -3,8 +3,6 @@ differences:
     reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
   - key: 'ISSUE-103 https://github.com/ossf/scorecard-action/blob/2d1146689b8cda280b9bc96326124645441f03bc/action.yaml:61'
     reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
-  - key: 'ISSUE-307 "commitQueue" .github/workflows/commit-queue.yml:183'
-    reason: 'v1 has no ISSUE-307 check yet.'
   - key: 'ISSUE-411 "start-ci" .github/workflows/auto-start-ci.yml:88'
     reason: 'v1 has no ISSUE-411 check yet.'
   - key: 'ISSUE-713 "coverage-linux" .github/workflows/coverage-linux.yml:67'

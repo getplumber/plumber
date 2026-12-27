@@ -19,25 +19,21 @@ type Expression struct {
 
 func (t *Tracer) Expressions(job model.Job, s model.Step) (expressions []Expression, limit string) {
 	w := t.walk()
-	if w.exhausted(len(s.Run)) {
+	if w.exhausted(len(s.Run.Value)) {
 		return nil, w.limit
 	}
 	in := t.job(job).inner("run", s.Env)
-	literal := quotedHeredocs(s.Run)
-	for i, e := range expression.Locate(s.Run) {
+	literal := quotedHeredocs(s.Run.Value)
+	for i, e := range expression.Locate(s.Run.Value) {
 		if w.exhausted(returnedWork) {
 			break
 		}
 		expressions = append(expressions, Expression{
-			Text: oneLine(e.Text), Sources: append([]Source{}, w.returned(w.text(e.Text, in))...),
-			Line: s.ScriptLine(e.Line), Literal: slices.Contains(literal, concealed(i)),
+			Text: expression.OneLine(e.Text), Sources: append([]Source{}, w.returned(w.text(e.Text, in))...),
+			Line: s.Run.LineAt(e.Line), Literal: slices.Contains(literal, concealed(i)),
 		})
 	}
 	return expressions, w.limit
-}
-
-func oneLine(text string) string {
-	return strings.Join(strings.Fields(text), " ")
 }
 
 func quotedHeredocs(text string) []string {

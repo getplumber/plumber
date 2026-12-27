@@ -23,7 +23,7 @@ func TestParseAction(t *testing.T) {
 		{
 			name: "composite",
 			yaml: "runs:\n  using: composite\n  steps:\n    - run: echo\n    - uses: acme/setup@v1\n",
-			want: want{runs: Runs{Using: "composite", Steps: []Step{{Line: 4, Run: "echo", RunLine: 4}, {Uses: "acme/setup@v1", Line: 5}}}, error: assert.NoError},
+			want: want{runs: Runs{Using: "composite", Steps: []Step{{Line: 4, Run: Scalar{Value: "echo", Line: 4}}, {Uses: "acme/setup@v1", Line: 5}}}, error: assert.NoError},
 		},
 		{
 			name: "docker image",
@@ -58,6 +58,28 @@ func TestParseAction(t *testing.T) {
 				return
 			}
 			assert.Equal(t, &Action{Path: "action.yml", Problems: tt.want.problems, Runs: tt.want.runs}, a)
+		})
+	}
+}
+
+func TestInputs(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		inputs map[string]Input
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none"},
+		{name: "not a mapping", yaml: "a\n"},
+		{name: "defaults only", yaml: "a: {default: true}\nb: {description: x}\nc: x\n", want: want{inputs: map[string]Input{"a": {Default: Scalar{Value: "true", Line: 1}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.inputs, inputs(node(t, tt.yaml)))
 		})
 	}
 }

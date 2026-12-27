@@ -146,10 +146,10 @@ func TestDocumentAllSteps(t *testing.T) {
 		{
 			name: "of the workflows, then of the imported workflows and actions",
 			doc: &Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: one(1)}, {ID: "b", Steps: one(2)}}}},
+				Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: one(1)}, {ID: "b", Steps: []model.Step{{Line: 2, Uses: "./a"}}}}}},
 				Imports: Imports{
 					Workflows: []*model.Workflow{{Path: "w", Jobs: []model.Job{{ID: "c", Steps: one(3)}}}},
-					Actions:   []*model.Action{{Path: "action.yml", Runs: model.Runs{Steps: one(4)}}},
+					Actions:   []*model.Action{{Path: "action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: one(4)}}},
 				},
 			},
 			want: want{steps: []string{"ci.yml a 1", "ci.yml b 2", "w c 3", "action.yml  4"}},

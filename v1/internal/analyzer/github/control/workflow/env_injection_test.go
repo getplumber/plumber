@@ -29,7 +29,7 @@ func TestEnvWrites(t *testing.T) {
 	t.Parallel()
 	doc := func(run string) *document.Document {
 		return &document.Document{Workflows: []*model.Workflow{{
-			Path: "ci.yml", On: model.On{"push": {}}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{{Run: run, RunLine: 5, RunLiteral: true}}}},
+			Path: "ci.yml", On: model.On{"push": {}}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{{Run: model.Scalar{Value: run, Line: 5, Literal: true}}}}},
 		}}}
 	}
 	type want struct {

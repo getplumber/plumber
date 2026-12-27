@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-302 --controls secrets -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-302",
+        "control": "secrets",
+        "file": ".github/workflows/caller.yml",
+        "job": "call",
+        "line": 9,
+        "message": "Job `call` passes every secret it can read to `./.github/workflows/reusable.yml` with `secrets: inherit`. Name the ones that workflow needs.",
+        "severity": "high"
+      }
+    ]
+  }

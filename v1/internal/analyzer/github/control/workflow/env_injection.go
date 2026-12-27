@@ -34,7 +34,7 @@ func envWrites(doc *document.Document) []envWrite {
 	for tracer, step := range tracedSteps(doc) {
 		file := step.Workflow.Path
 		writes, limit := tracer.Writes(step.Job, step.Step)
-		notFollowed(doc, fmt.Sprintf("the writes of the script at %s:%d", file, step.RunLine), limit)
+		notFollowed(doc, fmt.Sprintf("the writes of the script at %s:%d", file, step.Run.Line), limit)
 		for _, w := range writes {
 			out = append(out, envWrite{File: file, Line: w.Line, Job: step.Job.ID, Target: w.File, Values: w.Values})
 		}
