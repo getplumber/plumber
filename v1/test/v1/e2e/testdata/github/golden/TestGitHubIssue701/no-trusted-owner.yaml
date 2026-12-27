@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-701 --controls actions --config no-trusted-owner.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-701",
+        "control": "actions",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 11,
+        "message": "Job `build` uses the action `actions/checkout@v4.2.2` with a mutable ref. Pin it to a commit SHA.",
+        "severity": "high"
+      }
+    ]
+  }

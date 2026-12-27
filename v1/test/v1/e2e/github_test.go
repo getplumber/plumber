@@ -88,11 +88,53 @@ func TestGitHubIssue302(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue307(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-307", "--controls", "secrets", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue309(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-309", "--controls", "secrets", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue310(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-310", "--controls", "secrets", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue402(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-402", "--controls", "pipeline", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -121,6 +163,34 @@ func TestGitHubIssue411(t *testing.T) {
 		{
 			name: "default",
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-411", "--controls", "pipeline", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue412(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-412", "--controls", "pipeline", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue413(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-413", "--controls", "pipeline", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -189,6 +259,137 @@ func TestGitHubIssue505(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue510(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "version-tags",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-510", "--controls", "protection", "--config", "version-tags.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"version-tags.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue511(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "self-hosted-runners",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-511", "--controls", "pipeline", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"self-hosted-runners.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue512(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "self-hosted-runners",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-512", "--controls", "pipeline", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"self-hosted-runners.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue701(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "no-trusted-owner",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-701", "--controls", "actions", "--config", "no-trusted-owner.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"no-trusted-owner.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue702(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-702", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue703(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-703", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue705(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-705", "--controls", "workflow", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue707(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-707", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue713(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "no-trusted-source",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-713", "--controls", "actions", "--config", "no-trusted-source.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"no-trusted-source.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue714(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -217,6 +418,34 @@ func TestGitHubIssue715(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue716(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-716", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue718(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-718", "--controls", "actions", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue801(t *testing.T) {
 	tests := []e2eCase{
 		{
@@ -231,11 +460,39 @@ func TestGitHubIssue801(t *testing.T) {
 	}
 }
 
+func TestGitHubIssue802(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-802", "--controls", "workflow", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
 func TestGitHubIssue803(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-803", "--controls", "workflow", "-o", "report.json"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitHub, tt)
+		})
+	}
+}
+
+func TestGitHubIssue804(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name: "default",
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-804", "--controls", "workflow", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {

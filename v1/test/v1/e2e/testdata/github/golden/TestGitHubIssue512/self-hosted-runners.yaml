@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config self-hosted-runners.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-512",
+        "control": "pipeline",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 12,
+        "message": "Job `build` asks for the runner label `${{ inputs.runner }}`, whose expressions decide whether it is an authorized runner.",
+        "severity": "high"
+      }
+    ]
+  }

@@ -14,7 +14,7 @@ import (
 
 var throttled = regexp.MustCompile(`429 Too Many Requests|Rate limit exceeded after \d+ retry attempts|secondary rate limit`)
 
-var hourlyLimit = regexp.MustCompile(`API rate limit exceeded`)
+var githubLimit = regexp.MustCompile(`API rate limit exceeded|rate limit reached`)
 
 const retryWait = time.Minute
 
@@ -30,8 +30,8 @@ func runRetrying(t *testing.T, sb *sandbox, provider string, args []string) (std
 			return stdout, stderr, code
 		}
 		out := stdout + stderr
-		if provider == providerGitHub && hourlyLimit.MatchString(out) {
-			t.Fatal("GitHub's hourly API rate limit is spent: rerun after it resets, nothing was compared")
+		if provider == providerGitHub && githubLimit.MatchString(out) {
+			t.Fatal("GitHub's API rate limit is reached: rerun after it resets, nothing was compared")
 		}
 		if !throttled.MatchString(out) {
 			return stdout, stderr, code

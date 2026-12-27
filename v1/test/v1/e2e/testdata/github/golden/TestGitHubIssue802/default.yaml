@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-802 --controls workflow -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-802",
+        "control": "workflow",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 10,
+        "message": "`actions/checkout` fetches `github.event.issue.number` in a run that `issue_comment` starts, so code from a fork runs with the repository's secrets.",
+        "severity": "critical"
+      }
+    ]
+  }

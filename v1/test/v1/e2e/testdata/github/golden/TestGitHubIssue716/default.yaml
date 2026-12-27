@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-716 --controls actions -o report.json
+exit: 3
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-716",
+        "control": "actions",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses the action `getplumber-examples/no-such-action@2222222222222222222222222222222222222222`, whose source can't be verified: `action.yml` isn't read.",
+        "severity": "low"
+      }
+    ]
+  }

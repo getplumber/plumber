@@ -24,7 +24,8 @@ The suites build `plumber`, run it as a user would and compare the result with a
 
 A row runs `plumber analyze <fixture repo> --branch issue-<number> --controls <control> -o report.json` on
 `getplumber-examples/plumber-cli-e2e` (GitHub) or `getplumber/examples/plumber-cli-e2e` (GitLab). It covers a code that
-the fixture raises from its own files and settings, and fetches nothing from another repository.
+the fixture raises from its own files and settings. A GitHub fixture that needs an action uses the one on
+its own `action` branch, or an `actions/*` one at a fixed version.
 
 1. Create the `issue-<number>` branch in the fixture repository, with a comment that names the code. The project keeps
    no copy of the fixtures.
@@ -45,28 +46,35 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
   less, they report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
+- Keep the `action` branch on the GitHub fixture, and its commit: row 718 uses its action.
+- Keep `issue-402-ref` on the GitHub fixture as both a branch and a tag, for row 402. No rule protects the tag, so rows
+  501 and 505 turn the tag check off, and row 510 only checks `v*`.
+- An action of the analyzed repository itself never raises ISSUE-701 or ISSUE-713, so those rows use `actions/checkout`,
+  with a configuration that doesn't trust GitHub.
+- Keep `getplumber-examples/no-such-action` free: row 716 needs a repository that doesn't exist.
+- GitHub rows 702 and 703 read live data: that `actions/create-release` is archived, and the advisories of
+  `actions/download-artifact` v4.1.2. A new advisory for that version changes golden 703.
 - Keep `issue-402-ref` on the GitLab fixture as both a branch and a tag. The `issue-402` branch includes
   `templates/build.yml` from the fixture itself at that ref, so the row raises ISSUE-402 without reading another
   repository.
 - Keep the tags `issue-403@1.0.0` and `issue-403@1.1.0` on the GitLab fixture: the row pins the first, and the second is
   the latest. Keep the CI/CD variable `E2E_FAKE_VARIABLE` too, neither protected nor masked. Its value isn't a secret.
-- A new branch on the GitLab fixture changes the `branches` count in v0's goldens 501, 503, 505 and 506.
+- A new branch changes the `branches` count in v0's goldens: 505 on GitHub, and 501, 503, 505 and 506 on GitLab.
 - GitLab 510 has no row of its own: rows 501 and 505 raise it, because no rule protects the tags.
 - Rows run one at a time, because gitlab.com throttles two analyses at once. A throttled row is retried up to 3 times, a
-  minute apart. GitHub's hourly limit fails it at once. A full GitHub run takes about 120 API requests.
+  minute apart. GitHub's API limit fails it at once. The GitHub rows of v1 take about 50 API requests.
 - The daily run of monorepo#651 doesn't exist: GitHub only schedules workflows of the default branch.
 
 ## ISSUE codes the e2e suite doesn't test
 
-Some of these could get a row later:
+On GitHub, `v1/e2e` has a row for every code v1 raises, and `v0/e2e` only for some of them. Some of these could get a row
+later:
 
 | Why | Codes |
 |---|---|
 | Benched in `configuration/registry.go`: the control never runs | GitHub 208, 210-215, 303, 305, 306, 308, 418-422, 704, 706, 708, 709, 711, 712, 901-905 |
-| Needs a remote action (its metadata, source or upstream refs), often `actions/checkout` | GitHub 307, 310, 402, 701, 702, 703, 705, 707, 713, 716, 802, 804 |
 | Needs GitLab Premium approval rules | GitLab 502, 504 |
 | The message has the number of members, which changes with the team | GitLab 507 |
-| Never raised on GitHub: the GitHub parser doesn't fill `job.Services` (a CLI bug, fix it on `main`) | GitHub 412, 413 |
 
 ## Known quirks of the old CLI
 
