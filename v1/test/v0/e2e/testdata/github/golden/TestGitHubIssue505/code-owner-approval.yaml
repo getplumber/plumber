@@ -118,7 +118,7 @@ report: |
         }
       ],
       "metrics": {
-        "branches": 18,
+        "branches": 38,
         "branchesToProtect": 1,
         "nonCompliantBranches": 1,
         "projectsCorrectlyProtected": 0,

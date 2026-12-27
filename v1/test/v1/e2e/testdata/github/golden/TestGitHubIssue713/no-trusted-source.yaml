@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls actions --config no-trusted-source.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-713",
+        "control": "actions",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses the action `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, whose source isn't authorized.",
+        "severity": "high"
+      }
+    ]
+  }

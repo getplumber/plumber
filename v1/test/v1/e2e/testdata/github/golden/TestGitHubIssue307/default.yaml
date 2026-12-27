@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-307 --controls secrets -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-307",
+        "control": "secrets",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 10,
+        "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`.",
+        "severity": "low"
+      }
+    ]
+  }

@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls pipeline -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-412",
+        "control": "pipeline",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 11,
+        "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
+        "severity": "high"
+      }
+    ]
+  }

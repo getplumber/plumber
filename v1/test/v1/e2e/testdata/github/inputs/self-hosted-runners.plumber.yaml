@@ -1,0 +1,10 @@
+version: "3.0"
+github:
+  pipeline:
+    authorized_runners:
+      enabled: true
+      applies_to:
+        all_jobs: true
+      authorized_runners:
+        - labels:
+            - self-hosted

@@ -1,0 +1,17 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-705 --controls workflow -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "ISSUE-705",
+        "control": "workflow",
+        "file": ".github/workflows/ci.yml",
+        "job": "build",
+        "line": 9,
+        "message": "Job `build` runs on `issue_comment` with `cache-mode: write`, so it can write caches that the runs of the default branch restore.",
+        "severity": "high"
+      }
+    ]
+  }
