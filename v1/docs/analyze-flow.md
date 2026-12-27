@@ -138,7 +138,7 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 
 | Analyzer | Files | Runs |
 |---|---|---|
-| `github` | `.github/workflows/*.yml` and `*.yaml` | on GitHub, or offline when `.github/workflows` exists |
+| `github` | `.github/workflows/*.yml` and `*.yaml`, and the actions and reusable workflows they import | on GitHub, or offline when `.github/workflows` exists |
 | `gitlab` | the resolved pipeline; offline, `.gitlab-ci.yml` (or `--ci-file`) and its `include:local` files | on GitLab, or offline when its CI file exists |
 | `mise` | `mise.toml`, `.tool-versions`, the mise directories and lockfiles | on both providers, or offline when a mise file exists |
 
@@ -182,13 +182,14 @@ is no separate static step: see the next section.
 
 ## Resolve
 
-A run resolves every level. An import that the token can't read, or that no longer exists, is recorded as unresolved,
-so a policy can tell "not fetched" from "absent", and the run lists it as "not run".
+A run resolves every level. It lists each import that the token can't read, or that no longer exists, and exits 3.
 
-On GitHub, actions and reusable workflows are fetched level by level, until nothing is left.
-Each level is one GraphQL query with an aliased field per repository and ref. Each repository and ref is fetched once
-per run, and a cycle stops. Past 100 of them, as today, the rest stays unresolved and the run is degraded. Each fetched
-file keeps its origin and level.
+On GitHub, actions and reusable workflows are read level by level, until nothing is left
+([ADR 0022](adr/0022-github-imports-are-read-level-by-level.md)). The repository's own actions come from the clone. The
+others come from GraphQL queries of up to 50 imports each, with one aliased field per import. Each import is read once
+per run, and a cycle stops. Past 100 nested imports, the rest isn't read and the run is degraded. A finding in an
+import points at the imported file, a relative path for an own action and a URL for the others, and its message names
+the chain from the workflow. Offline, own actions are read, and one warning counts the other imports.
 
 On GitLab, the server merges the includes ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)).
 `GET /projects/:id/ci/lint` at the analyzed commit returns the resolved pipeline and its list of includes, with read

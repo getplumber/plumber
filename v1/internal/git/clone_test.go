@@ -139,6 +139,52 @@ func TestSparseClone(t *testing.T) {
 	}
 }
 
+//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+func TestSparseCloneSymlinks(t *testing.T) {
+	sandbox(t)
+	dir := realDir(t)
+	gitIn(t, dir, "init", "-q")
+	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "actions"), 0o750))
+	for name, target := range map[string]string{"actions/build": "../tools/build", "actions/x b*": "../tools/build"} {
+		require.NoError(t, os.Symlink(target, filepath.Join(dir, name)))
+	}
+	sha := commit(t, dir, map[string]string{"tools/build/action.yml": "runs: {}\n", "actions/x bc": "x", "src/main.go": "package main\n"})
+	c, err := SparseClone(t.Context(), Remote{URL: "file://" + dir, Commit: sha}, []string{"action.yml"})
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, c.Close()) })
+	assert.Equal(t, []string{"actions/build", "actions/x b*", "tools/build/action.yml"}, files(t, c.Dir()))
+	data, err := fs.ReadFile(c.FS(), "actions/build/action.yml")
+	require.NoError(t, err)
+	assert.Equal(t, "runs: {}\n", string(data))
+}
+
+func TestSymlinks(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		patterns []string
+	}
+	tests := []struct {
+		name string
+		tree string
+		want want
+	}{
+		{
+			name: "links only, with the characters of a pattern escaped",
+			tree: "100644 blob 1\tci.yml\x00120000 blob 2\tx [b]*?\\\x00120000 blob 3\tdir/link",
+			want: want{patterns: []string{`/x\ \[b]\*\?\\`, "/dir/link"}},
+		},
+		{name: "a name with a line break can't be a pattern", tree: "120000 blob 1\tx\ny"},
+		{name: "empty tree"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.patterns, symlinks(tt.tree))
+		})
+	}
+}
+
 func TestSparseCloneFails(t *testing.T) {
 	sandbox(t)
 	url, _ := remote(t)

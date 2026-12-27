@@ -2,7 +2,7 @@
 
 A check lists the data it reads, its needs, from a set its analyzer defines. The `gitlab` analyzer has `pipeline`,
 `variables`, `project` (its path and hosts, which cost no request), `refs` and `scripts` (the shell scripts of the
-repository that the jobs run), the `github` analyzer `workflows`, and `mise`
+repository that the jobs run), the `github` analyzer `workflows` and `imports`, and `mise`
 its `files`. A need says whether an offline run can read it, and which paths of the repository it reads, if any. A
 check marks each need as required, or optional when it copes without it: GitLab's `container.forbidden_tags` reads
 `pipeline` and, optionally, `variables`, since the policy leaves out an image whose variable stays unknown.

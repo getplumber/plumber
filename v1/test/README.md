@@ -13,7 +13,8 @@ The suites build `plumber`, run it as a user would and compare the result with a
 ## Adding a local row
 
 - Add it to the table of the command's file, such as `config_test.go`, and put its input files in `testdata/inputs/`. A
-  new command group gets its own file, and a new command a `--help` row in `help_test.go`.
+  row that names a folder of it in `dir` runs in a copy of that folder. A new command group gets its own file, and a
+  new command a `--help` row in `help_test.go`.
 - Write its golden, `testdata/golden/<Test>/<row>.yaml`.
 - A command rewritten in v1 keeps the file, test, row and golden names it has in `v0/local`, so that
   `diff -r test/v0/local test/v1/local` shows what the rewrite changes. `v0` keeps its rows until the switch.

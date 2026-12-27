@@ -21,6 +21,7 @@ func Write(w io.Writer, r report.Report) error {
 		doc.Findings = []finding.Finding{}
 	}
 	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(doc); err != nil {
 		return fmt.Errorf("write the JSON report: %w", err)

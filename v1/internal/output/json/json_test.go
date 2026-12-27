@@ -26,7 +26,7 @@ func TestWrite(t *testing.T) {
 	}{
 		{
 			name:     "one finding",
-			findings: []finding.Finding{{Code: "ISSUE-103", Analyzer: "gitlab", Control: "c", Severity: "high", File: "f", Line: 2, Job: "j", Message: "m"}},
+			findings: []finding.Finding{{Code: "ISSUE-103", Analyzer: "gitlab", Control: "c", Severity: "high", File: "f", Line: 2, Job: "j", Message: "a > b"}},
 			want: want{error: assert.NoError, output: `{
   "findings": [
     {
@@ -37,7 +37,7 @@ func TestWrite(t *testing.T) {
       "file": "f",
       "line": 2,
       "job": "j",
-      "message": "m"
+      "message": "a > b"
     }
   ]
 }
