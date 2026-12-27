@@ -176,3 +176,48 @@ func TestCallResolve(t *testing.T) {
 		})
 	}
 }
+
+func TestCallsWalk(t *testing.T) {
+	t.Parallel()
+	action := func(path string, uses ...string) *model.Action {
+		a := &model.Action{Reference: model.Reference{Path: path}}
+		for _, u := range uses {
+			a.Runs.Steps = append(a.Runs.Steps, model.Step{Uses: u})
+		}
+		return a
+	}
+	type want struct {
+		paths []string
+	}
+	tests := []struct {
+		name string
+		uses []string
+		stop int
+		want want
+	}{
+		{name: "nothing called", uses: []string{"actions/checkout@v4"}},
+		{name: "an action once, then the ones it calls", uses: []string{"./a", "./a"}, want: want{[]string{"a", "b"}}},
+		{name: "stopped at the first", uses: []string{"./a", "./b"}, stop: 1, want: want{[]string{"a"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc := &Document{Imports: Imports{Actions: []*model.Action{action("a", "./b"), action("b", "./a")}}}
+			walk := doc.Calls().Walk()
+			for _, u := range tt.uses {
+				walk.Follow(model.Step{Uses: u}, model.Reference{}, nil)
+			}
+			var got want
+			for call := range walk.All() {
+				got.paths = append(got.paths, call.Action.Reference.Path)
+				if len(got.paths) == tt.stop {
+					break
+				}
+				for _, step := range call.Steps() {
+					walk.Follow(step, call.Action.Reference, call)
+				}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

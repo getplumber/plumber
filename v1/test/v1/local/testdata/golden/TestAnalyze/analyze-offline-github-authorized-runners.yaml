@@ -1,0 +1,50 @@
+command: plumber analyze --offline -c runners.plumber.yaml --controls github.pipeline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-511",
+        "analyzer": "github",
+        "control": "pipeline",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 8,
+        "job": "hosted",
+        "message": "Job `hosted` has the capability `secrets_access` (`github-secrets`) and asks for the runner label `ubuntu-latest`, which a GitHub-hosted runner can pick up."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "github",
+        "control": "pipeline",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 19,
+        "job": "gpu",
+        "message": "Job `gpu` has the capability `secrets_access` (`vault`) and asks for the runner labels `self-hosted`, `corp`, `big-GPU`, and `big-GPU` is a forbidden label."
+      },
+      {
+        "code": "ISSUE-511",
+        "analyzer": "github",
+        "control": "pipeline",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 35,
+        "job": "matrix",
+        "message": "Job `matrix` has the capability `secrets_access` (`vault`) and in the matrix combination `pool=shared` asks for the runner group `shared-runners`, which satisfies no authorized runner."
+      },
+      {
+        "code": "ISSUE-512",
+        "analyzer": "github",
+        "control": "pipeline",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 39,
+        "job": "chosen",
+        "message": "Job `chosen` has the capability `secrets_access` (`vault`) and asks for the runner label `${{ vars.RUNNER }}`, and `${{ vars.RUNNER }}` could hold a forbidden label."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 1 import from another repository isn't read
+  WRN found 4 findings

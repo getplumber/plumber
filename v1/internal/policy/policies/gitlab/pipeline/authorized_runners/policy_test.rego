@@ -23,10 +23,11 @@ pattern(source) := {
 	parts := split(source, "*")
 }
 
-tag(text) := {"text": text, "variable": false, "prefix": text, "suffix": text} if {
+tag(text) := {"text": text, "match": text, "variable": false, "prefix": text, "suffix": text} if {
 	not regex.match(variable, text)
 } else := {
 	"text": text,
+	"match": text,
 	"variable": true,
 	"values": [concat("", parts), concat("\u0000\u0000", parts)],
 	"prefix": parts[0],
@@ -35,7 +36,7 @@ tag(text) := {"text": text, "variable": false, "prefix": text, "suffix": text} i
 	parts := regex.split(variable, text)
 }
 
-request(texts, matrix) := {"tags": [tag(text) | some text in texts], "matrix": matrix}
+request(texts, matrix) := {"labels": [tag(text) | some text in texts], "written": [], "matrix": matrix}
 
 job(name, requests, fields) := object.union(
 	{
