@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 36 | 28 | 0 | 1 |
+| 36 | 32 | 0 | 1 |
 
 ## Changed
 
@@ -990,6 +990,31 @@ New in the v1 report, `findings`:
 
 ## New in v1
 
+### github/TestGitHubIssue1010/mise-required
+
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref main --controls mise --config mise-required.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. It uses the branch `main`, which has no mise config.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1010",
+      "control": "mise",
+      "file": "",
+      "job": "",
+      "line": 0,
+      "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
+      "severity": "medium"
+    }
+  ]
+}
+```
+
 ### github/TestGitHubIssue307/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-307 --controls secrets -o report.json`, exit 1
@@ -1450,6 +1475,221 @@ report:
 }
 ```
 
+### github/TestGitHubMiseExample/mise
+
+`$ plumber analyze --provider github getplumber-examples/plumber-mise-example --ref 9fc3759b7df75a81ad8bea402d83017a3ad7c0a2 --controls mise --config mise.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but ISSUE-1010.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1001",
+      "control": "mise",
+      "file": "lockfile/issue-1001/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "`lockfile/issue-1001/mise.toml` declares tools, but its lockfile `lockfile/issue-1001/mise.lock` isn't committed.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1002",
+      "control": "mise",
+      "file": "lockfile/issue-1002/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "`lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1003",
+      "control": "mise",
+      "file": "lockfile/issue-1003/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` = `1.3.2` has no entry in `lockfile/issue-1003/mise.lock`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1004",
+      "control": "mise",
+      "file": "lockfile/issue-1004/mise.lock",
+      "job": "",
+      "line": 14,
+      "message": "`node` 24.23.0 is locked for `macos-arm64` without a checksum.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1005",
+      "control": "mise",
+      "file": "lockfile/issue-1005/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `minisign`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1006",
+      "control": "mise",
+      "file": "lockfile/issue-1006/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` 1.3.2 is locked for `linux-x64` from `aqua:FiloSottile/age` without provenance.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1007",
+      "control": "mise",
+      "file": "lockfile/issue-1007/mise.lock",
+      "job": "",
+      "line": 5,
+      "message": "`node` 24.23.0 isn't locked for `macos-arm64`.",
+      "severity": "low"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1008",
+      "control": "mise",
+      "file": "lockfile/issue-1008/mise.lock",
+      "job": "",
+      "line": 3,
+      "message": "The lockfile has format 4, older than the required format 5.",
+      "severity": "low"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1009",
+      "control": "mise",
+      "file": "lockfile/issue-1009/.tool-versions",
+      "job": "",
+      "line": 2,
+      "message": "`lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1018",
+      "control": "mise",
+      "file": "lockfile/issue-1018/mise.lock",
+      "job": "",
+      "line": 5,
+      "message": "`age` 1.3.2 is locked from `aqua:FiloSottile/age` with no platform, so no download URL or checksum.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1019",
+      "control": "mise",
+      "file": "lockfile/issue-1019/mise.local.toml",
+      "job": "",
+      "line": 0,
+      "message": "`lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1013",
+      "control": "mise",
+      "file": "sources/issue-1013/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "Tool `github:cli/cli` is `github:cli/cli`, which isn't a trusted tool.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1014",
+      "control": "mise",
+      "file": "sources/issue-1014/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age/age-v1.3.2-linux-amd64.tar.gz`, which isn't a trusted registry.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1015",
+      "control": "mise",
+      "file": "sources/issue-1015/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "Downloads from `https://releases.hashicorp.com/` are sent to `https://hashicorp-mirror.example.com/`, which isn't a trusted replacement.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1016",
+      "control": "mise",
+      "file": "sources/issue-1016/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `github:FiloSottile/age` sets `platforms.linux-x64.url` to `https://github.com/FiloSottile/age/releases/download/v{{ version }}/age-v{{ version }}-linux-amd64.tar.gz`, which isn't a trusted option.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1017",
+      "control": "mise",
+      "file": "tasks/issue-1017/disabled-dir/mise.toml",
+      "job": "",
+      "line": 0,
+      "message": "`tasks/issue-1017/disabled-dir/mise.toml` doesn't declare the required tasks: missing `test`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1017",
+      "control": "mise",
+      "file": "tasks/issue-1017/skipped-task/mise.toml",
+      "job": "",
+      "line": 0,
+      "message": "`tasks/issue-1017/skipped-task/mise.toml` doesn't declare the required tasks: missing `lint`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1011",
+      "control": "mise",
+      "file": "versions/issue-1011/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` asks for the forbidden version `latest`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1003",
+      "control": "mise",
+      "file": "versions/issue-1012/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` can't be matched to `versions/issue-1012/mise.lock`: the version is a template, which only mise can resolve.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1012",
+      "control": "mise",
+      "file": "versions/issue-1012/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "The version of tool `age` can't be read: the version is a template, which only mise can resolve.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
 ### gitlab/TestGitLabIssue101/authorized-sources-only
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls container --config authorized-sources-only.plumber.yaml -o report.json`, exit 1
@@ -1471,6 +1711,31 @@ report:
       "line": 3,
       "message": "Job `build` uses image `registry.example.com/team/tool:1.0` from an unauthorized source.",
       "severity": "high"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabIssue1010/mise-required
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref main --controls mise --config mise-required.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for this code. It uses the branch `main`, which has no mise config.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1010",
+      "control": "mise",
+      "file": "",
+      "job": "",
+      "line": 0,
+      "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
+      "severity": "medium"
     }
   ]
 }
@@ -1695,6 +1960,221 @@ report:
       "job": "build",
       "line": 4,
       "message": "Job `build` asks for the runner label `$RUNNER_POOL`, whose expressions decide whether it is an authorized runner.",
+      "severity": "high"
+    }
+  ]
+}
+```
+
+### gitlab/TestGitLabMiseExample/mise
+
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-mise-example --ref e90969f1bec9336bf7c154fb5d0266e1e50a913d --controls mise --config mise.plumber.yaml -o report.json`, exit 1
+
+New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but ISSUE-1010.
+
+report:
+
+```json
+{
+  "findings": [
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1001",
+      "control": "mise",
+      "file": "lockfile/issue-1001/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "`lockfile/issue-1001/mise.toml` declares tools, but its lockfile `lockfile/issue-1001/mise.lock` isn't committed.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1002",
+      "control": "mise",
+      "file": "lockfile/issue-1002/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "`lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1003",
+      "control": "mise",
+      "file": "lockfile/issue-1003/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` = `1.3.2` has no entry in `lockfile/issue-1003/mise.lock`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1004",
+      "control": "mise",
+      "file": "lockfile/issue-1004/mise.lock",
+      "job": "",
+      "line": 14,
+      "message": "`node` 24.23.0 is locked for `macos-arm64` without a checksum.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1005",
+      "control": "mise",
+      "file": "lockfile/issue-1005/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `minisign`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1006",
+      "control": "mise",
+      "file": "lockfile/issue-1006/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` 1.3.2 is locked for `linux-x64` from `aqua:FiloSottile/age` without provenance.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1007",
+      "control": "mise",
+      "file": "lockfile/issue-1007/mise.lock",
+      "job": "",
+      "line": 5,
+      "message": "`node` 24.23.0 isn't locked for `macos-arm64`.",
+      "severity": "low"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1008",
+      "control": "mise",
+      "file": "lockfile/issue-1008/mise.lock",
+      "job": "",
+      "line": 3,
+      "message": "The lockfile has format 4, older than the required format 5.",
+      "severity": "low"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1009",
+      "control": "mise",
+      "file": "lockfile/issue-1009/.tool-versions",
+      "job": "",
+      "line": 2,
+      "message": "`lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1018",
+      "control": "mise",
+      "file": "lockfile/issue-1018/mise.lock",
+      "job": "",
+      "line": 5,
+      "message": "`age` 1.3.2 is locked from `aqua:FiloSottile/age` with no platform, so no download URL or checksum.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1019",
+      "control": "mise",
+      "file": "lockfile/issue-1019/mise.local.toml",
+      "job": "",
+      "line": 0,
+      "message": "`lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1013",
+      "control": "mise",
+      "file": "sources/issue-1013/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "Tool `github:cli/cli` is `github:cli/cli`, which isn't a trusted tool.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1014",
+      "control": "mise",
+      "file": "sources/issue-1014/mise.lock",
+      "job": "",
+      "line": 10,
+      "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age/age-v1.3.2-linux-amd64.tar.gz`, which isn't a trusted registry.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1015",
+      "control": "mise",
+      "file": "sources/issue-1015/mise.toml",
+      "job": "",
+      "line": 3,
+      "message": "Downloads from `https://releases.hashicorp.com/` are sent to `https://hashicorp-mirror.example.com/`, which isn't a trusted replacement.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1016",
+      "control": "mise",
+      "file": "sources/issue-1016/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `github:FiloSottile/age` sets `platforms.linux-x64.url` to `https://github.com/FiloSottile/age/releases/download/v{{ version }}/age-v{{ version }}-linux-amd64.tar.gz`, which isn't a trusted option.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1017",
+      "control": "mise",
+      "file": "tasks/issue-1017/disabled-dir/mise.toml",
+      "job": "",
+      "line": 0,
+      "message": "`tasks/issue-1017/disabled-dir/mise.toml` doesn't declare the required tasks: missing `test`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1017",
+      "control": "mise",
+      "file": "tasks/issue-1017/skipped-task/mise.toml",
+      "job": "",
+      "line": 0,
+      "message": "`tasks/issue-1017/skipped-task/mise.toml` doesn't declare the required tasks: missing `lint`.",
+      "severity": "medium"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1011",
+      "control": "mise",
+      "file": "versions/issue-1011/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` asks for the forbidden version `latest`.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1003",
+      "control": "mise",
+      "file": "versions/issue-1012/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "Tool `age` can't be matched to `versions/issue-1012/mise.lock`: the version is a template, which only mise can resolve.",
+      "severity": "high"
+    },
+    {
+      "analyzer": "mise",
+      "code": "ISSUE-1012",
+      "control": "mise",
+      "file": "versions/issue-1012/mise.toml",
+      "job": "",
+      "line": 4,
+      "message": "The version of tool `age` can't be read: the version is a template, which only mise can resolve.",
       "severity": "high"
     }
   ]
