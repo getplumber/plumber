@@ -16,9 +16,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Vulnerable action
 # entrypoint: true
-# description: A step or a call uses a version with a published advisory (ISSUE-703).
+# description: A step or a call uses a version with a published advisory (GH-WORKFLOW-USES-5).
 deny contains {
-	"code": "ISSUE-703",
+	"code": "GH-WORKFLOW-USES-5",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

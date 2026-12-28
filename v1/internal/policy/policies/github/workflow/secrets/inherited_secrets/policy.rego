@@ -9,9 +9,9 @@ package github.workflow.secrets.inherited_secrets
 # METADATA
 # title: Inherited secrets
 # entrypoint: true
-# description: A call passes every secret to a reusable workflow (ISSUE-302).
+# description: A call passes every secret to a reusable workflow (GH-WORKFLOW-SECRETS-1).
 deny contains {
-	"code": "ISSUE-302",
+	"code": "GH-WORKFLOW-SECRETS-1",
 	"file": call.file,
 	"line": call.line,
 	"job": call.job,

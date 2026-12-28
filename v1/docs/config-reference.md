@@ -193,7 +193,7 @@ The runners the jobs run on.
 
 Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
 
-On GitHub, a job asks for the labels of its `runs-on:`, and for its `group`. GitHub ignores the case of both, so the patterns do too. In a text such as `runs-on=${{ github.run_id }}/runner=2cpu`, where every part is `key=value`, each part is a label, and a pattern can also match the whole text. A label that holds an expression is ISSUE-512 when its value decides the verdict. A pattern can hold an expression too: `runs-on=${{ github.run_id }}` matches that label as written, whatever the spaces inside `${{ }}`. When the labels or the group read `${{ matrix.KEY }}`, each combination of the matrix is judged on its own, up to 64. A nested key (`matrix.settings.host`) or a value that is a list is ISSUE-512 when it decides the verdict. GitHub-hosted runners are the labels `ubuntu-*`, `windows-*` and `macos-*`: a job that also asks for another label, or for a group, isn't counted as hosted. A job that calls a reusable workflow is left out, and the jobs of that workflow are judged instead. The finding points at the first label, or at the group when there is no label.
+On GitHub, a job asks for the labels of its `runs-on:`, and for its `group`. GitHub ignores the case of both, so the patterns do too. In a text such as `runs-on=${{ github.run_id }}/runner=2cpu`, where every part is `key=value`, each part is a label, and a pattern can also match the whole text. A label that holds an expression is `GH-WORKFLOW-RUNNERS-2` when its value decides the verdict. A pattern can hold an expression too: `runs-on=${{ github.run_id }}` matches that label as written, whatever the spaces inside `${{ }}`. When the labels or the group read `${{ matrix.KEY }}`, each combination of the matrix is judged on its own, up to 64. A nested key (`matrix.settings.host`) or a value that is a list is `GH-WORKFLOW-RUNNERS-2` when it decides the verdict. GitHub-hosted runners are the labels `ubuntu-*`, `windows-*` and `macos-*`: a job that also asks for another label, or for a group, isn't counted as hosted. A job that calls a reusable workflow is left out, and the jobs of that workflow are judged instead. The finding points at the first label, or at the group when there is no label.
 
 A job has a capability because of what it uses or runs itself, or through the composite actions it calls: the actions, the permissions of its own `permissions:` block, the expressions it reads, the commands of its scripts and its images, those of `uses: docker://` included. A secret in the workflow's `env:` counts for every job. `secrets.GITHUB_TOKEN` and the workflow's `permissions:` don't count, since every job has them. The script files a job runs aren't read. A name in `applies_to.capabilities` that no capability declares is an error.
 
@@ -315,7 +315,7 @@ Detects third-party actions whose own source fetches and executes code from a mu
 
 The source of an action is its `action.yml`, its `main` file, `action.js`, `index.js`, `dist/index.js` and `src/index.js`,
 or, for a container action, its `Dockerfile` or its image. The action at the root of the analyzed repository is checked
-too. The actions of `actions` and `github` aren't read. A file that can't be read, or is over 16 MiB, gives an ISSUE-716
+too. The actions of `actions` and `github` aren't read. A file that can't be read, or is over 16 MiB, gives a `GH-WORKFLOW-USES-10`
 when nothing worse is found, and the run exits 3. Offline, only the repository's own action is checked.
 
 | Key | Type | Description |
@@ -442,8 +442,8 @@ The protection of branches and tags in the repository settings.
 
 #### `github.repository.protection.branches`
 
-Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
-that what branch protection rules and rulesets enforce together meets the settings below (ISSUE-505, its reasons in the
+Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (`GH-REPOSITORY-PROTECTION-1`), and
+that what branch protection rules and rulesets enforce together meets the settings below (`GH-REPOSITORY-PROTECTION-2`, its reasons in the
 message). A setting is met when either of the two enforces it. For each wildcard pattern, a run reads the branches whose
 name has the text before the wildcard, up to 1,000.
 
@@ -457,7 +457,7 @@ name has the text before the wildcard, up to 1,000.
 
 #### `github.repository.protection.tags`
 
-Verifies that the tags in use are protected (ISSUE-510) by active rulesets, the organization's included: tag updates and
+Verifies that the tags in use are protected (`GH-REPOSITORY-PROTECTION-3`) by active rulesets, the organization's included: tag updates and
 deletions blocked, and tag creation restricted. For each wildcard pattern, a run reads the 1,000 most recent tags with the
 text before the wildcard in their name.
 
@@ -617,7 +617,7 @@ The runners the jobs run on.
 
 Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
 
-On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is ISSUE-512 when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run without `CI_SERVER_FQDN` doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
+On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is `GL-CI-RUNNERS-2` when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run without `CI_SERVER_FQDN` doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
 
 | Key | Type | Description |
 |---|---|---|
@@ -726,8 +726,8 @@ The protection of branches and tags in the project settings.
 
 #### `gitlab.project.protection.branches`
 
-Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
-that the protection GitLab applies to each meets the settings below (ISSUE-505, its reasons in the message). When
+Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (`GL-PROJECT-PROTECTION-1`), and
+that the protection GitLab applies to each meets the settings below (`GL-PROJECT-PROTECTION-2`, its reasons in the message). When
 several protected-branch rules match a branch, GitLab applies the most permissive mix: force push if one rule allows
 it, the lowest push and merge levels, and code owner approval if one rule requires it. That mix is what the check
 judges. A rule name is a GitLab wildcard, so its `*` also matches `/`. When the token can't read the branches or their
@@ -745,7 +745,7 @@ rules, the check doesn't run.
 
 #### `gitlab.project.protection.tags`
 
-Verifies that the tags in use are protected (ISSUE-510): tag updates and deletions blocked, which every GitLab
+Verifies that the tags in use are protected (`GL-PROJECT-PROTECTION-3`): tag updates and deletions blocked, which every GitLab
 protected tag does, and tag creation restricted to Maintainers. Tags are in use when the project has some, or when a
 job runs on tags (`only: [tags]`, or a rule on `$CI_COMMIT_TAG` that isn't `when: never`). With `name_patterns`, the
 check reads the 1000 most recently updated tags. When the token can't read the tags or their rules, or the project has
@@ -767,7 +767,7 @@ The approval rules and the merge request settings of the project.
 
 #### `gitlab.project.merge_request.minimum_approvals`
 
-Verifies that a protected branch can't be merged with fewer approvals than the configured minimum (ISSUE-502). GitLab
+Verifies that a protected branch can't be merged with fewer approvals than the configured minimum (`GL-PROJECT-MERGE-REQUEST-1`). GitLab
 requires every rule that applies, so the check looks at the rules covering all protected branches (those on all
 protected branches, or on all branches) and passes when one of them requires enough approvals. When none does, each of
 them below the minimum is a finding. A report rule such as `Coverage-Check`, or a code owner rule, only applies in some
@@ -781,7 +781,7 @@ merge requests, so it is never enough on its own. Approval rules need GitLab Pre
 #### `gitlab.project.merge_request.approval_settings`
 
 Verifies that the project's merge request approval settings (author and committer approval, rule overrides,
-re-authentication, approval reset on new commits) meet the configured policy (ISSUE-503). A key left out or `false`
+re-authentication, approval reset on new commits) meet the configured policy (`GL-PROJECT-MERGE-REQUEST-2`). A key left out or `false`
 isn't checked. Approval settings need GitLab Premium: on a Free project, GitLab reports the protections as off.
 
 | Key | Type | Description |
@@ -795,7 +795,7 @@ isn't checked. Approval settings need GitLab Premium: on a Free project, GitLab 
 
 #### `gitlab.project.merge_request.approval_coverage`
 
-Verifies that at least one merge request approval rule applies to all protected branches (ISSUE-504). A rule on all
+Verifies that at least one merge request approval rule applies to all protected branches (`GL-PROJECT-MERGE-REQUEST-3`). A rule on all
 branches counts. Rules that name branches one by one don't, even when together they cover every protected branch, and
 neither do report and code owner rules, which only apply in some merge requests.
 Approval rules need GitLab Premium: a Free project has none, so it raises this code.
@@ -807,7 +807,7 @@ Approval rules need GitLab Premium: a Free project has none, so it raises this c
 #### `gitlab.project.merge_request.merge_settings`
 
 Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch
-removal, the pipeline and thread merge gates) match the configured policy (ISSUE-506). When GitLab doesn't show these
+removal, the pipeline and thread merge gates) match the configured policy (`GL-PROJECT-MERGE-REQUEST-4`). When GitLab doesn't show these
 settings to the token, the check doesn't run. Merged results pipelines and merge trains need GitLab Premium.
 
 | Key | Type | Description |
@@ -835,7 +835,7 @@ The members of the project.
 #### `gitlab.project.members.quota`
 
 Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of
-members, stay within the configured bounds, which are inclusive (ISSUE-507). Members inherited from a group count, each
+members, stay within the configured bounds, which are inclusive (`GL-PROJECT-MEMBERS-1`). Members inherited from a group count, each
 person once, at their highest role. Access-token bots, blocked or banned users and memberships waiting for approval
 don't count. When the token can't list the members, or there are over 2000 of them, the check doesn't run.
 
@@ -861,7 +861,7 @@ The security policy project linked to the project.
 
 #### `gitlab.project.security_policy.source`
 
-Verifies that the project links the expected GitLab security policy project (ISSUE-601). With no expected project, any
+Verifies that the project links the expected GitLab security policy project (`GL-PROJECT-SECURITY-POLICY-1`). With no expected project, any
 linked one passes. A link inherited from a group isn't seen. GitLab gives the same empty answer when nothing is linked
 and when the token can't read the policy project, so below the Developer role an empty answer means that the check
 doesn't run. Security policies need GitLab Ultimate.
@@ -918,7 +918,7 @@ The mise configs of the repository: having one, and committing no local config.
 
 #### `mise.config.required`
 
-The repository has a mise config. A `.tool-versions` file alone doesn't count: it is asdf's file. Raises ISSUE-1010.
+The repository has a mise config. A `.tool-versions` file alone doesn't count: it is asdf's file. Raises `MISE-CONFIG-1`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -926,7 +926,7 @@ The repository has a mise config. A `.tool-versions` file alone doesn't count: i
 
 #### `mise.config.local_files`
 
-No mise local config, such as `mise.local.toml`, is committed. Raises ISSUE-1019.
+No mise local config, such as `mise.local.toml`, is committed. Raises `MISE-CONFIG-2`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -942,7 +942,7 @@ The mise lockfiles, which pin what every tool request installs.
 
 #### `mise.lockfile.committed`
 
-Every config that declares tools has a committed lockfile, and none turns lockfiles off. Raises ISSUE-1001 and ISSUE-1002.
+Every config that declares tools has a committed lockfile, and none turns lockfiles off. Raises `MISE-LOCKFILE-1` and `MISE-LOCKFILE-2`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -950,7 +950,7 @@ Every config that declares tools has a committed lockfile, and none turns lockfi
 
 #### `mise.lockfile.locked_tools`
 
-Every tool request has an entry in the lockfile, and no tool is only in `.tool-versions`. Raises ISSUE-1003 and ISSUE-1009.
+Every tool request has an entry in the lockfile, and no tool is only in `.tool-versions`. Raises `MISE-LOCKFILE-3` and `MISE-LOCKFILE-4`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -958,7 +958,7 @@ Every tool request has an entry in the lockfile, and no tool is only in `.tool-v
 
 #### `mise.lockfile.checksums`
 
-Every locked download has a checksum. Raises ISSUE-1004 and ISSUE-1018.
+Every locked download has a checksum. Raises `MISE-LOCKFILE-5` and `MISE-LOCKFILE-6`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -966,7 +966,7 @@ Every locked download has a checksum. Raises ISSUE-1004 and ISSUE-1018.
 
 #### `mise.lockfile.provenance`
 
-What a locked download says about who built it. Raises ISSUE-1005 and ISSUE-1006.
+What a locked download says about who built it. Raises `MISE-LOCKFILE-7` and `MISE-LOCKFILE-8`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -976,7 +976,7 @@ What a locked download says about who built it. Raises ISSUE-1005 and ISSUE-1006
 
 #### `mise.lockfile.platforms`
 
-Every tool that locks downloads has one for each required platform it is installed on. Raises ISSUE-1007.
+Every tool that locks downloads has one for each required platform it is installed on. Raises `MISE-LOCKFILE-9`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -985,7 +985,7 @@ Every tool that locks downloads has one for each required platform it is install
 
 #### `mise.lockfile.format`
 
-No lockfile has a format older than the minimum. Raises ISSUE-1008.
+No lockfile has a format older than the minimum. Raises `MISE-LOCKFILE-10`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1002,7 +1002,7 @@ The tool versions the mise configs ask for.
 
 #### `mise.versions.forbidden_versions`
 
-No tool request uses a forbidden version, or one that can't be read without running mise. Raises ISSUE-1011 and ISSUE-1012.
+No tool request uses a forbidden version, or one that can't be read without running mise. Raises `MISE-VERSIONS-1` and `MISE-VERSIONS-2`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1021,7 +1021,7 @@ Where mise downloads the tools from.
 
 #### `mise.sources.tools`
 
-Every tool is trusted. Raises ISSUE-1013.
+Every tool is trusted. Raises `MISE-SOURCES-1`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1030,7 +1030,7 @@ Every tool is trusted. Raises ISSUE-1013.
 
 #### `mise.sources.registries`
 
-Every download URL in the lockfile is trusted. Raises ISSUE-1014.
+Every download URL in the lockfile is trusted. Raises `MISE-SOURCES-2`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1039,7 +1039,7 @@ Every download URL in the lockfile is trusted. Raises ISSUE-1014.
 
 #### `mise.sources.replacements`
 
-Every `url_replacements` entry sends downloads to a trusted URL. Raises ISSUE-1015.
+Every `url_replacements` entry sends downloads to a trusted URL. Raises `MISE-SOURCES-3`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1048,7 +1048,7 @@ Every `url_replacements` entry sends downloads to a trusted URL. Raises ISSUE-10
 
 #### `mise.sources.options`
 
-Every tool option that changes the download location points at a trusted URL. Raises ISSUE-1016.
+Every tool option that changes the download location points at a trusted URL. Raises `MISE-SOURCES-4`.
 
 | Key | Type | Description |
 |---|---|---|
@@ -1065,7 +1065,7 @@ The tasks the mise projects declare.
 
 #### `mise.tasks.required_tasks`
 
-Every mise project declares the required tasks. Raises ISSUE-1017.
+Every mise project declares the required tasks. Raises `MISE-TASKS-1`.
 
 | Key | Type | Description |
 |---|---|---|

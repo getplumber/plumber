@@ -24,10 +24,11 @@ type AuthorizedRunner struct {
 	Group string `json:"group,omitempty"`
 }
 
-func AuthorizedRunnersIssues() []Issue {
+func AuthorizedRunnersIssues(unauthorized, unknown string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-511",
+			Code:        unauthorized,
+			OldCode:     "ISSUE-511",
 			Setting:     "authorized_runners",
 			Severity:    SeverityHigh,
 			Title:       "Job runs on a runner that is not authorized",
@@ -36,7 +37,8 @@ func AuthorizedRunnersIssues() []Issue {
 			Role:        RoleHygiene,
 		},
 		{
-			Code:        "ISSUE-512",
+			Code:        unknown,
+			OldCode:     "ISSUE-512",
 			Setting:     "authorized_runners",
 			Severity:    SeverityHigh,
 			Title:       "Job's runner cannot be known before it runs",

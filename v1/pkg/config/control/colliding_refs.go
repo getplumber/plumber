@@ -1,9 +1,10 @@
 package control
 
-func CollidingRefsIssues() []Issue {
+func CollidingRefsIssues(code string) []Issue {
 	return []Issue{
 		{
-			Code:              "ISSUE-402",
+			Code:              code,
+			OldCode:           "ISSUE-402",
 			Setting:           "colliding_refs",
 			Severity:          SeverityMedium,
 			Title:             "Reference collides with both a tag and a branch",

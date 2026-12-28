@@ -18,7 +18,7 @@ evil := "https://evil.example/a"
 downloads(url, api) := [{"name": "age", "platform": "linux-x64", "url": url, "url_api": api, "line": 5}]
 
 locked(url) := {[
-	"ISSUE-1014", "mise.lock", 5,
+	"MISE-SOURCES-2", "mise.lock", 5,
 	$"`age` is locked for `linux-x64` from `{url}`, which isn't a trusted registry.",
 ]}
 

@@ -91,9 +91,10 @@ func include() control.Control {
 	return control.Control{
 		Name:        "ci.include",
 		Description: "What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.",
-		Issues: append(control.CollidingRefsIssues(),
+		Issues: append(control.CollidingRefsIssues("GL-CI-INCLUDE-1"),
 			control.Issue{
-				Code:        "ISSUE-403",
+				Code:        "GL-CI-INCLUDE-2",
+				OldCode:     "ISSUE-403",
 				Setting:     "outdated",
 				Severity:    control.SeverityLow,
 				Title:       "Outdated template",
@@ -102,7 +103,8 @@ func include() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			control.Issue{
-				Code:        "ISSUE-404",
+				Code:        "GL-CI-INCLUDE-3",
+				OldCode:     "ISSUE-404",
 				Setting:     "forbidden_versions",
 				Severity:    control.SeverityMedium,
 				Title:       "Forbidden include version",
@@ -112,7 +114,8 @@ func include() control.Control {
 				EntryKind:   control.EntryMutableDependency,
 			},
 			control.Issue{
-				Code:        "ISSUE-405",
+				Code:        "GL-CI-INCLUDE-4",
+				OldCode:     "ISSUE-405",
 				Setting:     "required_templates",
 				Severity:    control.SeverityHigh,
 				Title:       "Missing required template",
@@ -121,7 +124,8 @@ func include() control.Control {
 				Role:        control.RoleGate,
 			},
 			control.Issue{
-				Code:        "ISSUE-406",
+				Code:        "GL-CI-INCLUDE-5",
+				OldCode:     "ISSUE-406",
 				Setting:     "required_templates",
 				Severity:    control.SeverityMedium,
 				Title:       "Forbidden override of required template",
@@ -130,7 +134,8 @@ func include() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			control.Issue{
-				Code:        "ISSUE-408",
+				Code:        "GL-CI-INCLUDE-6",
+				OldCode:     "ISSUE-408",
 				Setting:     "required_components",
 				Severity:    control.SeverityHigh,
 				Title:       "Missing required component",
@@ -139,7 +144,8 @@ func include() control.Control {
 				Role:        control.RoleGate,
 			},
 			control.Issue{
-				Code:        "ISSUE-409",
+				Code:        "GL-CI-INCLUDE-7",
+				OldCode:     "ISSUE-409",
 				Setting:     "required_components",
 				Severity:    control.SeverityMedium,
 				Title:       "Forbidden override of required component",
@@ -148,7 +154,8 @@ func include() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			control.Issue{
-				Code:        "ISSUE-414",
+				Code:        "GL-CI-INCLUDE-8",
+				OldCode:     "ISSUE-414",
 				Setting:     "authorized_components",
 				Severity:    control.SeverityHigh,
 				Title:       "Untrusted GitLab CI/CD component source",

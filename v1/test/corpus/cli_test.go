@@ -17,7 +17,8 @@ type cli struct {
 	findings    func(tt corpusCase, data []byte) ([]finding, error)
 }
 
-func oldCLI(bin string, place placeFunc) cli {
+func oldCLI(bin, provider string, place placeFunc) cli {
+	codes := newCodes(provider)
 	return cli{
 		name: "old",
 		bin:  bin,
@@ -25,7 +26,7 @@ func oldCLI(bin string, place placeFunc) cli {
 			return []string{"analyze", tt.repo, "--branch", tt.tag, "-o", reportFile}
 		},
 		findings: func(tt corpusCase, data []byte) ([]finding, error) {
-			return readOldFindings(tt, data, place)
+			return readOldFindings(tt, data, codes, place)
 		},
 	}
 }

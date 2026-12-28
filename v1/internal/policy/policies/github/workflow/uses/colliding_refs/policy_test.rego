@@ -3,7 +3,10 @@ package github.workflow.uses.colliding_refs_test
 import data.github.workflow.uses.colliding_refs as policy
 
 cases := {
-	"a tag and a branch": {"revision": {"tag": {"commit": "a"}, "branch": {"commit": "b"}}, "codes": {"ISSUE-402"}},
+	"a tag and a branch": {
+		"revision": {"tag": {"commit": "a"}, "branch": {"commit": "b"}},
+		"codes": {"GH-WORKFLOW-USES-1"},
+	},
 	"a tag": {"revision": {"tag": {"commit": "a"}}, "codes": set()},
 	"a branch": {"revision": {"branch": {"commit": "b"}}, "codes": set()},
 }
@@ -30,7 +33,7 @@ test_message[name] if {
 
 test_finding if {
 	found := policy.deny with input as input_of({"tag": {"commit": "a"}, "branch": {"commit": "b"}}, {})
-	{[f.code, f.file, f.line, f.job] | some f in found} == {["ISSUE-402", "ci.yml", 5, "build"]}
+	{[f.code, f.file, f.line, f.job] | some f in found} == {["GH-WORKFLOW-USES-1", "ci.yml", 5, "build"]}
 }
 
 locks := {"workflows": {"ci.yml": {"acme/a@v1": true}}, "dependencies": {"acme/a@v1": true}}

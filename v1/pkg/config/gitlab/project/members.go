@@ -38,7 +38,8 @@ func members() control.Control {
 		Description: "The members of the project.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-507",
+				Code:        "GL-PROJECT-MEMBERS-1",
+				OldCode:     "ISSUE-507",
 				Setting:     "quota",
 				Severity:    control.SeverityMedium,
 				Title:       "Project member count is outside its role quota",

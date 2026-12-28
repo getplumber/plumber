@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-414",
+        "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "high",
@@ -14,7 +14,7 @@ stdout: |
         "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
       },
       {
-        "code": "ISSUE-414",
+        "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "high",

@@ -28,6 +28,6 @@ func services() control.Control {
 	return control.Control{
 		Name:        "ci.services",
 		Description: "The services the jobs start.",
-		Issues:      control.DockerInDockerIssues(),
+		Issues:      control.DockerInDockerIssues("GL-CI-SERVICES-1", "GL-CI-SERVICES-2"),
 	}
 }

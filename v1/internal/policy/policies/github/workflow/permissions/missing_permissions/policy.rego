@@ -10,9 +10,9 @@ package github.workflow.permissions.missing_permissions
 # METADATA
 # title: Missing permissions
 # entrypoint: true
-# description: A job runs with the repository's default permissions (ISSUE-801).
+# description: A job runs with the repository's default permissions (GH-WORKFLOW-PERMISSIONS-1).
 deny contains {
-	"code": "ISSUE-801",
+	"code": "GH-WORKFLOW-PERMISSIONS-1",
 	"file": job.file,
 	"line": job.line,
 	"job": job.name,

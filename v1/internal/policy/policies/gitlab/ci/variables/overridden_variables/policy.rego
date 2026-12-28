@@ -10,10 +10,10 @@ package gitlab.ci.variables.overridden_variables
 # METADATA
 # title: Controlled variable overridden
 # entrypoint: true
-# description: The project's CI files set a variable the configuration controls (ISSUE-205).
+# description: The project's CI files set a variable the configuration controls (GL-CI-VARIABLES-2).
 deny contains object.union(
 	{
-		"code": "ISSUE-205",
+		"code": "GL-CI-VARIABLES-2",
 		"file": v.file,
 		"line": v.line,
 		"message": sprintf("%s overrides the controlled variable `%s` with %q.", [_subject(v.job), v.name, v.value]),

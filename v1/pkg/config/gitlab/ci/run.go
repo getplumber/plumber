@@ -33,7 +33,8 @@ func run() control.Control {
 		Description: "The CI/CD functions the jobs run.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-415",
+				Code:        "GL-CI-RUN-1",
+				OldCode:     "ISSUE-415",
 				Setting:     "authorized_functions",
 				Severity:    control.SeverityHigh,
 				Title:       "Untrusted GitLab CI/CD function reference",

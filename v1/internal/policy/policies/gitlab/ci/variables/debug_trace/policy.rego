@@ -13,10 +13,10 @@ import data.lib.debug_trace
 # METADATA
 # title: Debug trace on
 # entrypoint: true
-# description: A job or the root `variables:` keyword turns on a forbidden debug variable (ISSUE-203).
+# description: A job or the root `variables:` keyword turns on a forbidden debug variable (GL-CI-VARIABLES-1).
 deny contains object.union(
 	{
-		"code": "ISSUE-203",
+		"code": "GL-CI-VARIABLES-1",
 		"file": v.file,
 		"line": v.line,
 		"message": sprintf("%s sets the debug variable `%s` to %q.", [_subject(v.job), v.name, v.value]),

@@ -11,7 +11,7 @@ variable(name, type, masked) := {
 }
 
 raised(shown) := {
-	"code": "ISSUE-202",
+	"code": "GL-PROJECT-VARIABLES-2",
 	"file": "",
 	"line": 0,
 	"message": $"The CI/CD settings variable {shown} is not masked and its value prints in job logs.",

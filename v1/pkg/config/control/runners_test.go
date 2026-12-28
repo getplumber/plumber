@@ -8,5 +8,5 @@ import (
 
 func TestAuthorizedRunnersIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-511", "ISSUE-512"}, issueCodes(AuthorizedRunnersIssues()))
+	assert.Equal(t, []string{"X-1", "X-2"}, issueCodes(AuthorizedRunnersIssues("X-1", "X-2")))
 }

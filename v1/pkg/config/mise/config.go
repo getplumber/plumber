@@ -20,7 +20,8 @@ func config() control.Control {
 		Description: "The mise configs of the repository: having one, and committing no local config.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-1010",
+				Code:        "MISE-CONFIG-1",
+				OldCode:     "ISSUE-1010",
 				Setting:     "required",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: the repository has no mise config",
@@ -29,7 +30,8 @@ func config() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1019",
+				Code:        "MISE-CONFIG-2",
+				OldCode:     "ISSUE-1019",
 				Setting:     "local_files",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a local config is committed",

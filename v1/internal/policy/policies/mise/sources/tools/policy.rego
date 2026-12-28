@@ -14,9 +14,9 @@ import data.mise.tools
 # METADATA
 # title: Tool not trusted
 # entrypoint: true
-# description: A tool has a full name that matches no trusted pattern (ISSUE-1013).
+# description: A tool has a full name that matches no trusted pattern (MISE-SOURCES-1).
 deny contains {
-	"code": "ISSUE-1013",
+	"code": "MISE-SOURCES-1",
 	"file": config.path,
 	"line": tool.line,
 	"message": $"Tool `{tool.name}` is `{name}`, which isn't a trusted tool.",
@@ -30,10 +30,10 @@ deny contains {
 # title: Tool of an unknown source
 # description: |
 #   Nothing records the backend of a short name, so the tool can't be trusted
-#   (ISSUE-1013). A missing lockfile or lock entry that a running check of
+#   (MISE-SOURCES-1). A missing lockfile or lock entry that a running check of
 #   the lockfile control reports, or a file that the run lists as unread, isn't reported twice.
 deny contains {
-	"code": "ISSUE-1013",
+	"code": "MISE-SOURCES-1",
 	"file": config.path,
 	"line": tool.line,
 	"message": $"Tool `{tool.name}` can't be traced to a backend: {_untraced(config.lockfile.path, tool.entry)}.",

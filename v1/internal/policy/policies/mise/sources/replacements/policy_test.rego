@@ -13,7 +13,7 @@ cases := {
 	"1015: a replacement that isn't trusted": {
 		"path": "mise.toml",
 		"want": {[
-			"ISSUE-1015", "mise.toml", 8,
+			"MISE-SOURCES-3", "mise.toml", 8,
 			$"Downloads from `https://nodejs.org/` are sent to `{evil}`, which isn't a trusted replacement.",
 		]},
 	},

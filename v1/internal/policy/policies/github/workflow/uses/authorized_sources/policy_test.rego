@@ -3,19 +3,19 @@ package github.workflow.uses.authorized_sources_test
 import data.github.workflow.uses.authorized_sources as policy
 
 cases := {
-	"nothing authorizes it": {"repository": "acme/a", "config": {}, "codes": {"ISSUE-713"}},
+	"nothing authorizes it": {"repository": "acme/a", "config": {}, "codes": {"GH-WORKFLOW-USES-7"}},
 	"GitHub's own": {"repository": "actions/cache", "config": {"trust_github_official_actions": true}, "codes": set()},
-	"GitHub's own, not trusted": {"repository": "actions/cache", "config": {}, "codes": {"ISSUE-713"}},
+	"GitHub's own, not trusted": {"repository": "actions/cache", "config": {}, "codes": {"GH-WORKFLOW-USES-7"}},
 	"the same owner": {"repository": "me/tools", "config": {"trust_same_org_actions": true}, "codes": set()},
-	"the same owner, not trusted": {"repository": "me/tools", "config": {}, "codes": {"ISSUE-713"}},
+	"the same owner, not trusted": {"repository": "me/tools", "config": {}, "codes": {"GH-WORKFLOW-USES-7"}},
 	"a pattern for the owner": {"repository": "acme/a", "config": {"trusted_github_actions": ["acme/*"]}, "codes": set()},
 	"a pattern for another owner": {
 		"repository": "acme/a", "config": {"trusted_github_actions": ["*"]},
-		"codes": {"ISSUE-713"},
+		"codes": {"GH-WORKFLOW-USES-7"},
 	},
 	"enough stars": {"repository": "acme/a", "config": {"minimum_stars": 50}, "codes": set()},
-	"too few stars": {"repository": "acme/a", "config": {"minimum_stars": 51}, "codes": {"ISSUE-713"}},
-	"stars that aren't known": {"repository": "acme/b", "config": {"minimum_stars": 1}, "codes": {"ISSUE-713"}},
+	"too few stars": {"repository": "acme/a", "config": {"minimum_stars": 51}, "codes": {"GH-WORKFLOW-USES-7"}},
+	"stars that aren't known": {"repository": "acme/b", "config": {"minimum_stars": 1}, "codes": {"GH-WORKFLOW-USES-7"}},
 	"no repository": {"repository": "", "config": {}, "codes": set()},
 	"the analyzed repository": {"repository": "me/app", "config": {}, "codes": set()},
 }
@@ -34,7 +34,7 @@ test_stars_of_a_call if {
 test_finding if {
 	found := policy.deny with input as input_of({"repository": "acme/a", "workflow": false}, {})
 	found == {{
-		"code": "ISSUE-713",
+		"code": "GH-WORKFLOW-USES-7",
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",

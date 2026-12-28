@@ -11,9 +11,9 @@ package gitlab.ci.script.unsafe_variable_expansion
 # METADATA
 # title: Unsafe variable expansion
 # entrypoint: true
-# description: A script line re-parses a dangerous variable through a shell (ISSUE-204).
+# description: A script line re-parses a dangerous variable through a shell (GL-CI-SCRIPT-1).
 deny contains {
-	"code": "ISSUE-204",
+	"code": "GL-CI-SCRIPT-1",
 	"file": script.file,
 	"line": script.line + _offset(script.text, name),
 	"job": script.job,

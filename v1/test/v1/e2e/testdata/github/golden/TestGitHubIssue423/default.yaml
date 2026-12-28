@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-423",
+        "code": "GH-WORKFLOW-SYNTAX-1",
         "control": "workflow.syntax",
         "file": ".github/workflows/broken.yml",
         "job": "",

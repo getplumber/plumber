@@ -20,7 +20,7 @@ The lowest Plumber Score, in points, that a run accepts, set by `min_score`. A r
 _Avoid_: threshold
 
 **Finding**:
-One problem a check found, with its ISSUE code, file and line.
+One problem a check found, with its issue code, file and line.
 _Avoid_: violation, result, alert
 
 **Attack path**:
@@ -49,12 +49,16 @@ What a check gives its policy: the data it reads, shaped in Go, and its settings
 per check and run.
 _Avoid_: document (for this meaning), context
 
-**ISSUE code**:
-The stable identifier of one kind of finding, such as `ISSUE-102`. It never changes meaning.
+**Issue code**:
+The stable identifier of one kind of finding: the provider, the group, the control and a number, such as `GL-CI-IMAGE-2`.
+mise has no group: `MISE-LOCKFILE-5`. It never changes meaning.
 _Avoid_: error code, rule id
 
+**Old code**:
+The code of the old CLI for the same finding, such as `ISSUE-102`. Only the catalog has it, as a link to the issue code.
+
 **Policy**:
-The Rego code of a check, and the source of truth for it: it decides which inputs raise which ISSUE code.
+The Rego code of a check, and the source of truth for it: it decides which inputs raise which issue code.
 _Avoid_: rule (for the code)
 
 **Capability**:

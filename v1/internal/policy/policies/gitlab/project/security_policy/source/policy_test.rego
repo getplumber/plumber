@@ -6,7 +6,7 @@ linked := {"id": 42, "path": "acme/policies"}
 
 unlinked := {"id": 0, "path": ""}
 
-finding(message) := {"code": "ISSUE-601", "file": "", "line": 0, "message": message}
+finding(message) := {"code": "GL-PROJECT-SECURITY-POLICY-1", "file": "", "line": 0, "message": message}
 
 unread := "or the token can't read it"
 

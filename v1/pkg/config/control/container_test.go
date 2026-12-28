@@ -13,7 +13,7 @@ func TestContainerIssues(t *testing.T) {
 		issues []Issue
 		want   []string
 	}{
-		{name: "forbidden_tags", issues: ForbiddenTagsIssues(), want: []string{"ISSUE-102", "ISSUE-103"}},
+		{name: "forbidden_tags", issues: ForbiddenTagsIssues("X-1", "X-2"), want: []string{"X-1", "X-2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

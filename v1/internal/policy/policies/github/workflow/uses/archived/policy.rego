@@ -10,9 +10,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Archived action
 # entrypoint: true
-# description: A step or a call uses an archived repository (ISSUE-702).
+# description: A step or a call uses an archived repository (GH-WORKFLOW-USES-4).
 deny contains {
-	"code": "ISSUE-702",
+	"code": "GH-WORKFLOW-USES-4",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

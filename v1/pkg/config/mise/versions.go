@@ -43,7 +43,8 @@ func versions() control.Control {
 		Description: "The tool versions the mise configs ask for.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-1011",
+				Code:        "MISE-VERSIONS-1",
+				OldCode:     "ISSUE-1011",
 				Setting:     "forbidden_versions",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool uses a forbidden version",
@@ -52,7 +53,8 @@ func versions() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1012",
+				Code:        "MISE-VERSIONS-2",
+				OldCode:     "ISSUE-1012",
 				Setting:     "forbidden_versions",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool version cannot be read statically",

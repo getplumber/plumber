@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "mise",
-        "code": "ISSUE-1010",
+        "code": "MISE-CONFIG-1",
         "control": "config",
         "file": "",
         "job": "",

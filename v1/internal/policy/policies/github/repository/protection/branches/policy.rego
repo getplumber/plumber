@@ -18,9 +18,9 @@ _unprotected(branch) if {
 # METADATA
 # title: Unprotected branch
 # entrypoint: true
-# description: A branch that must be protected has no protection (ISSUE-501).
+# description: A branch that must be protected has no protection (GH-REPOSITORY-PROTECTION-1).
 deny contains {
-	"code": "ISSUE-501",
+	"code": "GH-REPOSITORY-PROTECTION-1",
 	"file": "",
 	"line": 0,
 	"message": protection.unprotected_message(branch.name),
@@ -32,9 +32,9 @@ deny contains {
 
 # METADATA
 # title: Non-compliant branch protection
-# description: The protection of a branch misses a setting (ISSUE-505).
+# description: The protection of a branch misses a setting (GH-REPOSITORY-PROTECTION-2).
 deny contains {
-	"code": "ISSUE-505",
+	"code": "GH-REPOSITORY-PROTECTION-2",
 	"file": "",
 	"line": 0,
 	"message": protection.non_compliant_message(branch.name, reasons),

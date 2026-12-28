@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-404",
+        "code": "GL-CI-INCLUDE-3",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "medium",
@@ -14,7 +14,7 @@ stdout: |
         "message": "The include `/build.yml` uses the forbidden version `main`."
       },
       {
-        "code": "ISSUE-404",
+        "code": "GL-CI-INCLUDE-3",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "medium",
@@ -24,7 +24,7 @@ stdout: |
         "message": "The include `/test.yml` uses the forbidden version `develop`."
       },
       {
-        "code": "ISSUE-404",
+        "code": "GL-CI-INCLUDE-3",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "medium",
@@ -34,7 +34,7 @@ stdout: |
         "message": "The include `gitlab.com/c/ci/scan` uses the forbidden version `~latest`."
       },
       {
-        "code": "ISSUE-414",
+        "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "high",
@@ -44,7 +44,7 @@ stdout: |
         "message": "The component `gitlab.com/c/ci/scan` comes from an untrusted source."
       },
       {
-        "code": "ISSUE-414",
+        "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
         "severity": "high",

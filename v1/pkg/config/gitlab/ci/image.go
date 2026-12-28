@@ -153,16 +153,15 @@ func image() control.Control {
 	return control.Control{
 		Name:        "ci.image",
 		Description: "Where the jobs' images come from and how they are referenced.",
-		Issues: append(control.ForbiddenTagsIssues(),
-			control.Issue{
-				Code:        "ISSUE-101",
-				Setting:     "authorized_sources",
-				Severity:    control.SeverityHigh,
-				Title:       "Untrusted image source",
-				Description: "A container image is pulled from a registry that is not listed in the authorized sources. Using untrusted registries increases supply chain attack risk.",
-				Remediation: "Use images from an authorized registry configured in .plumber.yaml under gitlab.ci.image.authorized_sources.trusted_urls, or add the registry to the authorized list.",
-				Role:        control.RoleHygiene,
-			},
-		),
+		Issues: append([]control.Issue{{
+			Code:        "GL-CI-IMAGE-1",
+			OldCode:     "ISSUE-101",
+			Setting:     "authorized_sources",
+			Severity:    control.SeverityHigh,
+			Title:       "Untrusted image source",
+			Description: "A container image is pulled from a registry that is not listed in the authorized sources. Using untrusted registries increases supply chain attack risk.",
+			Remediation: "Use images from an authorized registry configured in .plumber.yaml under gitlab.ci.image.authorized_sources.trusted_urls, or add the registry to the authorized list.",
+			Role:        control.RoleHygiene,
+		}}, control.ForbiddenTagsIssues("GL-CI-IMAGE-2", "GL-CI-IMAGE-3")...),
 	}
 }

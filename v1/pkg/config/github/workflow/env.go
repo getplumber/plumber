@@ -28,6 +28,6 @@ func env() control.Control {
 	return control.Control{
 		Name:        "workflow.env",
 		Description: "The environment variables the workflows set.",
-		Issues:      control.DebugTraceIssues(),
+		Issues:      control.DebugTraceIssues("GH-WORKFLOW-ENV-1"),
 	}
 }

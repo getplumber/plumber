@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-102",
+        "code": "GL-CI-IMAGE-2",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "medium",
@@ -16,7 +16,7 @@ stdout: |
         "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GL-CI-IMAGE-3",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "high",

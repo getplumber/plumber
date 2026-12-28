@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-714",
+        "code": "GH-WORKFLOW-USES-8",
         "analyzer": "github",
         "control": "workflow.uses",
         "severity": "high",

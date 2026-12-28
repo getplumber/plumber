@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-403",
+        "code": "GL-CI-INCLUDE-2",
         "control": "ci.include",
         "file": ".gitlab-ci.yml",
         "job": "",

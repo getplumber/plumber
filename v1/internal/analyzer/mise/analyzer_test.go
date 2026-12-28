@@ -50,7 +50,7 @@ func TestAnalyzerRun(t *testing.T) {
 		exempt []string
 		want   want
 	}{
-		{name: "no config", files: fstest.MapFS{".tool-versions": {}}, want: want{codes: []string{"ISSUE-1010"}, error: assert.NoError}},
+		{name: "no config", files: fstest.MapFS{".tool-versions": {}}, want: want{codes: []string{"MISE-CONFIG-1"}, error: assert.NoError}},
 		{name: "a config", files: fstest.MapFS{"mise.toml": {}}, want: want{error: assert.NoError}},
 		{name: "a config that can't be read", files: fstest.MapFS{"mise.toml": broken}, want: want{degraded: unread("mise.toml"), error: assert.NoError}},
 		{

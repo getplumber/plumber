@@ -2,7 +2,7 @@ package github.repository.protection.tags_test
 
 import data.github.repository.protection.tags as policy
 
-finding(message) := {"code": "ISSUE-510", "file": "", "line": 0, "message": message}
+finding(message) := {"code": "GH-REPOSITORY-PROTECTION-3", "file": "", "line": 0, "message": message}
 
 all_unprotected := finding("Tags are not protected by a rule on all tags (`~ALL`).")
 

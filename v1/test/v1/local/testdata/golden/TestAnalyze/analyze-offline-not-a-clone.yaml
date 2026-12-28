@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-801",
+        "code": "GH-WORKFLOW-PERMISSIONS-1",
         "analyzer": "github",
         "control": "workflow.permissions",
         "severity": "medium",
@@ -14,7 +14,7 @@ stdout: |
         "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
       },
       {
-        "code": "ISSUE-102",
+        "code": "GH-WORKFLOW-CONTAINER-1",
         "analyzer": "github",
         "control": "workflow.container",
         "severity": "medium",
@@ -26,7 +26,7 @@ stdout: |
         "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
         "severity": "high",

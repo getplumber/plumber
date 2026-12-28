@@ -13,7 +13,7 @@ rule(name, approvals, covers) := {
 coverage_check(approvals) := object.union(rule("Coverage-Check", approvals, true), {"conditional": true})
 
 finding(subject, approvals) := {
-	"code": "ISSUE-502",
+	"code": "GL-PROJECT-MERGE-REQUEST-1",
 	"file": "",
 	"line": 0,
 	"message": $"{subject} requires {approvals}, below the configured minimum of 2.",

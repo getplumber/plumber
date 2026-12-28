@@ -65,12 +65,12 @@ func analyzers(ran *[]string) []Analyzer {
 				{Name: "workflow.syntax"},
 				ctl("repository.protection", protections),
 			},
-			findings: []finding.Finding{{Code: "ISSUE-102", File: "b"}}},
+			findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", File: "b"}}},
 		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci"}, ran: ran,
 			controls: []check.Control{ctl("ci.image", ciFile), ctl("ci.jobs", ciFile), ctl("project.members", protections)}},
 		fake{name: "mise", markers: []string{"mise.toml"}, ran: ran,
 			controls: []check.Control{ctl("mise", miseFiles)},
-			findings: []finding.Finding{{Code: "ISSUE-1001", File: "a"}}},
+			findings: []finding.Finding{{Code: "MISE-LOCKFILE-1", File: "a"}}},
 	}
 }
 
@@ -271,15 +271,15 @@ func TestPlanRun(t *testing.T) {
 	}{
 		{
 			name: "offline, the analyzers whose markers are in the workspace read it",
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Analyzer: "github", File: "b"}}},
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", File: "b"}}},
 		},
 		{
 			name:     "remote, the workspace gets the paths of the needs once",
 			provider: forge("github"),
 			want: want{
 				findings: []finding.Finding{
-					{Code: "ISSUE-1001", Analyzer: "mise", File: "a"},
-					{Code: "ISSUE-102", Analyzer: "github", File: "b"},
+					{Code: "MISE-LOCKFILE-1", Analyzer: "mise", File: "a"},
+					{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", File: "b"},
 				},
 				paths: []string{"/w/*", "mise.toml"},
 			},

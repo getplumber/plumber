@@ -25,18 +25,18 @@ func TestSort(t *testing.T) {
 		},
 		{
 			name:     "then by line",
-			findings: []Finding{{File: "a.yml", Line: 9, Code: "ISSUE-102"}, {File: "a.yml", Line: 2, Code: "ISSUE-103"}},
-			want:     want{findings: []Finding{{File: "a.yml", Line: 2, Code: "ISSUE-103"}, {File: "a.yml", Line: 9, Code: "ISSUE-102"}}},
+			findings: []Finding{{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1"}, {File: "a.yml", Line: 2, Code: "GH-WORKFLOW-CONTAINER-2"}},
+			want:     want{findings: []Finding{{File: "a.yml", Line: 2, Code: "GH-WORKFLOW-CONTAINER-2"}, {File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1"}}},
 		},
 		{
 			name:     "then by code",
-			findings: []Finding{{Line: 9, Code: "ISSUE-103", Job: "a"}, {Line: 9, Code: "ISSUE-102", Job: "z"}},
-			want:     want{findings: []Finding{{Line: 9, Code: "ISSUE-102", Job: "z"}, {Line: 9, Code: "ISSUE-103", Job: "a"}}},
+			findings: []Finding{{Line: 9, Code: "GH-WORKFLOW-CONTAINER-2", Job: "a"}, {Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "z"}},
+			want:     want{findings: []Finding{{Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "z"}, {Line: 9, Code: "GH-WORKFLOW-CONTAINER-2", Job: "a"}}},
 		},
 		{
 			name:     "then by job",
-			findings: []Finding{{Code: "ISSUE-102", Job: "z", Image: "a"}, {Code: "ISSUE-102", Job: "a", Image: "z"}},
-			want:     want{findings: []Finding{{Code: "ISSUE-102", Job: "a", Image: "z"}, {Code: "ISSUE-102", Job: "z", Image: "a"}}},
+			findings: []Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Job: "z", Image: "a"}, {Code: "GH-WORKFLOW-CONTAINER-1", Job: "a", Image: "z"}},
+			want:     want{findings: []Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Job: "a", Image: "z"}, {Code: "GH-WORKFLOW-CONTAINER-1", Job: "z", Image: "a"}}},
 		},
 		{
 			name:     "then by image",
@@ -46,18 +46,18 @@ func TestSort(t *testing.T) {
 		{
 			name: "every key at once",
 			findings: []Finding{
-				{File: "b.yml", Line: 1, Code: "ISSUE-102"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-103"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-102", Job: "z"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-102", Job: "a"},
-				{File: "a.yml", Line: 2, Code: "ISSUE-103"},
+				{File: "b.yml", Line: 1, Code: "GH-WORKFLOW-CONTAINER-1"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-2"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "z"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "a"},
+				{File: "a.yml", Line: 2, Code: "GH-WORKFLOW-CONTAINER-2"},
 			},
 			want: want{findings: []Finding{
-				{File: "a.yml", Line: 2, Code: "ISSUE-103"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-102", Job: "a"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-102", Job: "z"},
-				{File: "a.yml", Line: 9, Code: "ISSUE-103"},
-				{File: "b.yml", Line: 1, Code: "ISSUE-102"},
+				{File: "a.yml", Line: 2, Code: "GH-WORKFLOW-CONTAINER-2"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "a"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-1", Job: "z"},
+				{File: "a.yml", Line: 9, Code: "GH-WORKFLOW-CONTAINER-2"},
+				{File: "b.yml", Line: 1, Code: "GH-WORKFLOW-CONTAINER-1"},
 			}},
 		},
 	}

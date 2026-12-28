@@ -13,9 +13,9 @@ import data.gitlab.ci.include.forbidden
 # METADATA
 # title: Forbidden include version
 # entrypoint: true
-# description: An include pins a forbidden version (ISSUE-404).
+# description: An include pins a forbidden version (GL-CI-INCLUDE-3).
 deny contains {
-	"code": "ISSUE-404",
+	"code": "GL-CI-INCLUDE-3",
 	"file": inc.file,
 	"line": inc.line,
 	"message": $"The include `{inc.source}` uses the forbidden version `{inc.version}`.",

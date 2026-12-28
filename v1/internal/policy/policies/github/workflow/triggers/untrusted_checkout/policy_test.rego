@@ -32,7 +32,7 @@ test_deny[name] if {
 test_finding if {
 	found := policy.deny with input as {"checkouts": [checkout({"refs": ["github.head_ref"]})]}
 	found == {{
-		"code": "ISSUE-804",
+		"code": "GH-WORKFLOW-TRIGGERS-3",
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",

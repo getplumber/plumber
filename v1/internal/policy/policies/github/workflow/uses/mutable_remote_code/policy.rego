@@ -14,8 +14,8 @@ import data.github.workflow.uses.references
 # title: Remote code that can change
 # entrypoint: true
 # description: |
-#   The source of an action runs remote code that can change (ISSUE-714),
-#   decodes code and runs it (ISSUE-715), or isn't read whole (ISSUE-716).
+#   The source of an action runs remote code that can change (GH-WORKFLOW-USES-8),
+#   decodes code and runs it (GH-WORKFLOW-USES-9), or isn't read whole (GH-WORKFLOW-USES-10).
 deny contains object.union(_place(action.place, worst.found), {
 	"code": worst.code,
 	"message": $"{action.subject} {worst.text}",
@@ -25,17 +25,17 @@ deny contains object.union(_place(action.place, worst.found), {
 }
 
 _worst(source) := {
-	"code": "ISSUE-715", "found": found,
+	"code": "GH-WORKFLOW-USES-9", "found": found,
 	"text": $"decodes code and runs it: {_shown(found)}.",
 } if {
 	found := _first(_hidden(source.commands))
 } else := {
-	"code": "ISSUE-714", "found": found,
+	"code": "GH-WORKFLOW-USES-8", "found": found,
 	"text": $"runs remote code that can change: {_shown(found)}. No commit SHA pins that code.",
 } if {
 	found := _first(_mutable(source))
 } else := {
-	"code": "ISSUE-716", "found": {"file": file, "line": 1},
+	"code": "GH-WORKFLOW-USES-10", "found": {"file": file, "line": 1},
 	"text": $"can't be verified: `{file}` isn't read.",
 } if {
 	file := min(source.unread)

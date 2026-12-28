@@ -19,7 +19,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as {"jobs": tc.jobs}
-	{[f.job, f.file, f.line] | some f in found; f.code == "ISSUE-401"} == tc.want
+	{[f.job, f.file, f.line] | some f in found; f.code == "GL-CI-JOBS-1"} == tc.want
 }
 
 test_message if {

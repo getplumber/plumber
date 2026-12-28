@@ -66,7 +66,7 @@ test_finding if {
 		{"id": "GHSA-1", "readable": true, "withdrawn": false, "affected": []},
 	])
 	found == {{
-		"code": "ISSUE-703",
+		"code": "GH-WORKFLOW-USES-5",
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",

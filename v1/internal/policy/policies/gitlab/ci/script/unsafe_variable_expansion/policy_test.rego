@@ -57,7 +57,7 @@ test_deny[name] if {
 test_the_line_of_the_variable if {
 	block := script("set -e\nbash -c \"echo ${CI_COMMIT_REF_NAME}\"\n")
 	found := policy.deny with input as {"config": config, "scripts": [block]}
-	{[f.code, f.job, f.file, f.line] | some f in found} == {["ISSUE-204", "build", ".gitlab-ci.yml", 5]}
+	{[f.code, f.job, f.file, f.line] | some f in found} == {["GL-CI-SCRIPT-1", "build", ".gitlab-ci.yml", 5]}
 }
 
 test_the_line_after_a_comment if {

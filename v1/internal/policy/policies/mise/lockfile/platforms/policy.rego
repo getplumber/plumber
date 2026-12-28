@@ -11,11 +11,11 @@ import data.mise.lockfile.entries
 # title: Platform missing
 # entrypoint: true
 # description: |
-#   A tool that locks downloads leaves out required platforms (ISSUE-1007). A
+#   A tool that locks downloads leaves out required platforms (MISE-LOCKFILE-9). A
 #   platform its `os` leaves out, or that mise recorded as having no build,
 #   isn't missing: `mise lock` never writes it.
 deny contains {
-	"code": "ISSUE-1007",
+	"code": "MISE-LOCKFILE-9",
 	"file": config.lockfile.path,
 	"line": entry.line,
 	"message": $"{entries.named(entry)} isn't locked for {entries.names(missing)}.",

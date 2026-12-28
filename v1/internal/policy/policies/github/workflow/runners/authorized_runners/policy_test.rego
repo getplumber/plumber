@@ -51,17 +51,17 @@ cases := {
 	"an action that reads secrets": {
 		"job": job([label("ubuntu-latest")], vault),
 		"config": config,
-		"want": {["ISSUE-511", has("vault", "ubuntu-latest")]},
+		"want": {["GH-WORKFLOW-RUNNERS-1", has("vault", "ubuntu-latest")]},
 	},
 	"a permission": {
 		"job": job([label("Windows-2025")], {"github_permissions": ["id-token:write"]}),
 		"config": config,
-		"want": {["ISSUE-511", has("oidc", "Windows-2025")]},
+		"want": {["GH-WORKFLOW-RUNNERS-1", has("oidc", "Windows-2025")]},
 	},
 	"an expression, and no tool": {
 		"job": job([label("macos-15")], {"github_expressions": ["github.ref", "secrets.x"]}),
 		"config": config,
-		"want": {["ISSUE-511", has("secrets.*", "macos-15")]},
+		"want": {["GH-WORKFLOW-RUNNERS-1", has("secrets.*", "macos-15")]},
 	},
 	"the token every job has": {
 		"job": job([label("ubuntu-latest")], {"github_expressions": ["secrets.github_token"]}),
@@ -70,7 +70,7 @@ cases := {
 	"every job, a self-hosted runner": {
 		"job": job([label("self-hosted"), label("ubuntu-latest")], {}),
 		"config": every_job,
-		"want": {["ISSUE-511", concat("", [
+		"want": {["GH-WORKFLOW-RUNNERS-1", concat("", [
 			"asks for the runner labels `self-hosted`, `ubuntu-latest`, ",
 			"which satisfies no authorized runner.",
 		])]},
@@ -78,7 +78,7 @@ cases := {
 	"an expression that could be a hosted runner": {
 		"job": job([expression], {}),
 		"config": every_job,
-		"want": {["ISSUE-512", concat("", [
+		"want": {["GH-WORKFLOW-RUNNERS-2", concat("", [
 			"asks for the runner label `${{ inputs.os }}`, ",
 			"which a GitHub-hosted runner could pick up depending on its expressions.",
 		])]},

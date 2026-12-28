@@ -13,9 +13,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Mutable reference
 # entrypoint: true
-# description: A step or a call names a tag or a branch (ISSUE-701).
+# description: A step or a call names a tag or a branch (GH-WORKFLOW-USES-3).
 deny contains {
-	"code": "ISSUE-701",
+	"code": "GH-WORKFLOW-USES-3",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

@@ -12,9 +12,9 @@ import data.mise.pairing
 # METADATA
 # title: Lockfile missing
 # entrypoint: true
-# description: A config declares tools and its lockfile isn't committed (ISSUE-1001).
+# description: A config declares tools and its lockfile isn't committed (MISE-LOCKFILE-1).
 deny contains {
-	"code": "ISSUE-1001",
+	"code": "MISE-LOCKFILE-1",
 	"file": config.path,
 	"line": min([tool.line | some tool in tools]),
 	"message": $"`{config.path}` declares tools, but its lockfile `{config.lockfile.path}` isn't committed.",
@@ -31,9 +31,9 @@ deny contains {
 
 # METADATA
 # title: Lockfiles turned off
-# description: A config turns mise lockfiles off (ISSUE-1002).
+# description: A config turns mise lockfiles off (MISE-LOCKFILE-2).
 deny contains {
-	"code": "ISSUE-1002",
+	"code": "MISE-LOCKFILE-2",
 	"file": config.path,
 	"line": by.line,
 	"message": $"`{config.path}` turns mise lockfiles off with `lockfile = false`.",
@@ -47,9 +47,9 @@ deny contains {
 # title: Lockfiles turned off by a parent
 # description: |
 #   A config inherits the setting from an exempted one, which has no finding of
-#   its own (ISSUE-1002).
+#   its own (MISE-LOCKFILE-2).
 deny contains {
-	"code": "ISSUE-1002",
+	"code": "MISE-LOCKFILE-2",
 	"file": config.path,
 	"line": 0,
 	"message": $"`{config.path}` inherits `lockfile = false` from `{by.path}`, so mise lockfiles are off.",

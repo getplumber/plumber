@@ -13,9 +13,9 @@ package gitlab.ci.include.authorized_components
 # METADATA
 # title: Untrusted component source
 # entrypoint: true
-# description: A component comes from a source the configuration doesn't trust (ISSUE-414).
+# description: A component comes from a source the configuration doesn't trust (GL-CI-INCLUDE-8).
 deny contains {
-	"code": "ISSUE-414",
+	"code": "GL-CI-INCLUDE-8",
 	"file": c.file,
 	"line": c.line,
 	"message": $"The component `{c.source}` comes from an untrusted source.",

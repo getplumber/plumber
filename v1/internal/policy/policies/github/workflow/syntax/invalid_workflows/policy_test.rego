@@ -6,7 +6,7 @@ cases := {
 	"an invalid file": {
 		"workflows": [{"file": "ci.yml", "error": "yaml: line 3: found a tab"}],
 		"want": {{
-			"code": "ISSUE-423",
+			"code": "GH-WORKFLOW-SYNTAX-1",
 			"file": "ci.yml",
 			"line": 0,
 			"message": "The file isn't a valid workflow, so GitHub doesn't run it: yaml: line 3: found a tab.",

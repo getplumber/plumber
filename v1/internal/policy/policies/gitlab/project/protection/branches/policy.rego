@@ -72,9 +72,9 @@ _reasons[name] := array.flatten([
 # METADATA
 # title: Unprotected branch
 # entrypoint: true
-# description: A branch that must be protected has no protection rule (ISSUE-501).
+# description: A branch that must be protected has no protection rule (GL-PROJECT-PROTECTION-1).
 deny contains {
-	"code": "ISSUE-501",
+	"code": "GL-PROJECT-PROTECTION-1",
 	"file": "",
 	"line": 0,
 	"message": protection.unprotected_message(name),
@@ -85,9 +85,9 @@ deny contains {
 
 # METADATA
 # title: Non-compliant branch protection
-# description: The protection of a branch misses a setting (ISSUE-505).
+# description: The protection of a branch misses a setting (GL-PROJECT-PROTECTION-2).
 deny contains {
-	"code": "ISSUE-505",
+	"code": "GL-PROJECT-PROTECTION-2",
 	"file": "",
 	"line": 0,
 	"message": protection.non_compliant_message(name, reasons),

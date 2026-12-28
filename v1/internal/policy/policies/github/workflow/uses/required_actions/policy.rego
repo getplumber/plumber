@@ -13,9 +13,9 @@ import data.lib.required
 # METADATA
 # title: Required action missing
 # entrypoint: true
-# description: The workflows use none of the groups of required actions (ISSUE-417).
+# description: The workflows use none of the groups of required actions (GH-WORKFLOW-USES-2).
 deny contains {
-	"code": "ISSUE-417",
+	"code": "GH-WORKFLOW-USES-2",
 	"file": "",
 	"line": 0,
 	"message": concat("", [

@@ -16,9 +16,9 @@ import data.lib.scripts
 # METADATA
 # title: Unverified script
 # entrypoint: true
-# description: A script runs code fetched from the network without verification (ISSUE-411).
+# description: A script runs code fetched from the network without verification (GH-WORKFLOW-RUN-3).
 deny contains {
-	"code": "ISSUE-411",
+	"code": "GH-WORKFLOW-RUN-3",
 	"file": script.file,
 	"line": steps.line(script, scripts.fetch_offset(text)),
 	"job": script.job,

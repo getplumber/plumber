@@ -34,9 +34,9 @@ _deviations contains $"approvals are {actual.label} when a commit is added (expe
 # METADATA
 # title: Non-compliant approval settings
 # entrypoint: true
-# description: The approval settings of the project fall short of the policy (ISSUE-503).
+# description: The approval settings of the project fall short of the policy (GL-PROJECT-MERGE-REQUEST-2).
 deny contains {
-	"code": "ISSUE-503",
+	"code": "GL-PROJECT-MERGE-REQUEST-2",
 	"file": "",
 	"line": 0,
 	"message": $"Merge request approval settings do not match the policy: {concat(", ", _deviations)}.",

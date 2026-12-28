@@ -7,7 +7,7 @@ cases := {
 	"1019: committed": {
 		"files": ["mise.local.toml"],
 		"want": {[
-			"ISSUE-1019", "mise.local.toml", 0,
+			"MISE-CONFIG-2", "mise.local.toml", 0,
 			"`mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it.",
 		]},
 	},

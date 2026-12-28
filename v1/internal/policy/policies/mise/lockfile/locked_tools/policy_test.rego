@@ -22,36 +22,39 @@ cases := {
 	"locked": {},
 	"1003: no entry": {
 		"configs": unlocked({}),
-		"want": {["ISSUE-1003", "mise.toml", 2, "Tool `age` = `1` has no entry in `mise.lock`."]},
+		"want": {["MISE-LOCKFILE-3", "mise.toml", 2, "Tool `age` = `1` has no entry in `mise.lock`."]},
 	},
 	"1003: no version": {
 		"configs": unlocked({"request": " "}),
-		"want": {["ISSUE-1003", "mise.toml", 2, "Tool `age` can't be matched to `mise.lock`: it has no version."]},
+		"want": {["MISE-LOCKFILE-3", "mise.toml", 2, "Tool `age` can't be matched to `mise.lock`: it has no version."]},
 	},
 	"1003: a number": {
 		"configs": unlocked({"unquoted": true}),
 		"want": {[
-			"ISSUE-1003", "mise.toml", 2,
+			"MISE-LOCKFILE-3", "mise.toml", 2,
 			"Tool `age` can't be matched to `mise.lock`: the version isn't a quoted string, which mise rejects.",
 		]},
 	},
 	"1003: a template": {
 		"configs": unlocked({"request": "{{ env.AGE }}"}),
 		"want": {[
-			"ISSUE-1003", "mise.toml", 2,
+			"MISE-LOCKFILE-3", "mise.toml", 2,
 			"Tool `age` can't be matched to `mise.lock`: the version is a template, which only mise can resolve.",
 		]},
 	},
 	"1003: format 0": {
 		"configs": unlocked({}), "lockfiles": {"mise.lock": 0},
 		"want": {[
-			"ISSUE-1003", "mise.toml", 2,
+			"MISE-LOCKFILE-3", "mise.toml", 2,
 			"Tool `age` can't be matched to `mise.lock`: its format 0 records no specifiers.",
 		]},
 	},
 	"1009: a tool mise never locks": {
 		"tool_versions": [asdf],
-		"want": {["ISSUE-1009", ".tool-versions", 4, "`.tool-versions` declares `go`, which mise reads but never locks."]},
+		"want": {[
+			"MISE-LOCKFILE-4", ".tool-versions", 4,
+			"`.tool-versions` declares `go`, which mise reads but never locks.",
+		]},
 	},
 	"1009: what isn't judged": {"tool_versions": [
 		object.union(asdf, {"known": false}),

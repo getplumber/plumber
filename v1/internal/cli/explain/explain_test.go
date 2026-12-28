@@ -2,7 +2,6 @@ package explain
 
 import (
 	"bytes"
-	"cmp"
 	"errors"
 	"io"
 	"slices"
@@ -31,11 +30,11 @@ func testControl() control.Control {
 		Description: "control a",
 		Issues: []control.Issue{
 			{
-				Code: "ISSUE-1", Setting: "s1", Severity: "high", Title: "one",
+				Code: "GL-A-1", OldCode: "ISSUE-1", Setting: "s1", Severity: "high", Title: "one",
 				Description: "d1", Remediation: "r1", DocURL: "u1",
 			},
 			{
-				Code: "ISSUE-2", Setting: "s2", Severity: "low", Title: "two",
+				Code: "GL-A-2", OldCode: "ISSUE-2", Setting: "s2", Severity: "low", Title: "two",
 				Description: "d2", Remediation: "r2", DocURL: "u2",
 			},
 		},
@@ -83,18 +82,13 @@ func TestNewCmd(t *testing.T) {
 		{name: "--json is unknown", args: []string{"container", "--json"}, want: want{error: assert.Error, message: "unknown flag: --json"}},
 		{
 			name: "issue code",
+			args: []string{"GL-CI-IMAGE-1"},
+			want: want{error: assert.Error, message: "GL-CI-IMAGE-1 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'"},
+		},
+		{
+			name: "old code",
 			args: []string{"ISSUE-101"},
-			want: want{error: assert.Error, message: "ISSUE-101 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'"},
-		},
-		{
-			name: "issue number",
-			args: []string{"101"},
-			want: want{error: assert.Error, message: "ISSUE-101 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'"},
-		},
-		{
-			name: "issue code of two controls",
-			args: []string{"ISSUE-102"},
-			want: want{error: assert.Error, message: "ISSUE-102 belongs to github.workflow.container and gitlab.ci.image; run 'plumber explain github.workflow.container'"},
+			want: want{error: assert.Error, message: "ISSUE-101 is now GL-CI-IMAGE-1 (gitlab.ci.image); run 'plumber explain gitlab.ci.image'"},
 		},
 		{
 			name: "control without its block",
@@ -187,9 +181,6 @@ func TestAllControls(t *testing.T) {
 	assert.True(t, slices.IsSortedFunc(controls, func(a, b control.Control) int { return strings.Compare(a.Path(), b.Path()) }))
 	for _, c := range controls {
 		assert.NotEmpty(t, c.Issues, c.Name)
-		assert.True(t, slices.IsSortedFunc(c.Issues, func(a, b control.Issue) int {
-			return cmp.Compare(codeNumber(a.Code), codeNumber(b.Code))
-		}), c.Name)
 	}
 }
 
@@ -205,13 +196,13 @@ func TestLookup(t *testing.T) {
 		arg  string
 		want want
 	}{
-		{name: "path", arg: "gitlab.a", want: want{name: "gitlab.a", ok: true, codes: []string{"ISSUE-1", "ISSUE-2"}}},
+		{name: "path", arg: "gitlab.a", want: want{name: "gitlab.a", ok: true, codes: []string{"GL-A-1", "GL-A-2"}}},
 		{name: "case and spaces", arg: " Mise.B ", want: want{name: "mise.b", ok: true}},
 		{name: "without its block", arg: "a", want: want{}},
 		{name: "after a block that hasn't it", arg: "mise.a", want: want{}},
 		{name: "after an unknown block", arg: "x.a", want: want{}},
 		{name: "unknown after a block", arg: "github.z", want: want{}},
-		{name: "issue code", arg: "ISSUE-1", want: want{}},
+		{name: "issue code", arg: "GL-A-1", want: want{}},
 		{name: "empty", arg: "", want: want{}},
 	}
 	for _, tt := range tests {
@@ -230,6 +221,35 @@ func TestLookup(t *testing.T) {
 				}
 				assert.Equal(t, tt.want.codes, codes)
 			}
+		})
+	}
+}
+
+func TestLookupError(t *testing.T) {
+	t.Parallel()
+	controls := append(testControls(), control.Control{
+		Name: "c", Analyzer: "github", Issues: []control.Issue{{Code: "GH-C-1", OldCode: "ISSUE-2"}, {Code: "GH-C-2"}},
+	})
+	const unknown = "; run 'plumber explain --list' to see the controls"
+	tests := []struct {
+		name string
+		arg  string
+		want string
+	}{
+		{name: "code", arg: "GL-A-1", want: "GL-A-1 belongs to gitlab.a; run 'plumber explain gitlab.a'"},
+		{name: "code in lower case, with spaces", arg: " gh-c-2 ", want: "GH-C-2 belongs to github.c; run 'plumber explain github.c'"},
+		{name: "old code", arg: "issue-1", want: "ISSUE-1 is now GL-A-1 (gitlab.a); run 'plumber explain gitlab.a'"},
+		{name: "old number", arg: "1", want: "ISSUE-1 is now GL-A-1 (gitlab.a); run 'plumber explain gitlab.a'"},
+		{name: "old code of two controls", arg: "ISSUE-2", want: "ISSUE-2 is now GL-A-2 (gitlab.a) and GH-C-1 (github.c); run 'plumber explain gitlab.a'"},
+		{name: "unknown old code", arg: "ISSUE-3", want: "unknown control ISSUE-3" + unknown},
+		{name: "old prefix alone", arg: "ISSUE-", want: "unknown control ISSUE-" + unknown},
+		{name: "unknown name", arg: "bogus", want: "unknown control bogus" + unknown},
+		{name: "empty", arg: "", want: "unknown control " + unknown},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.EqualError(t, lookupError(controls, tt.arg), tt.want)
 		})
 	}
 }
@@ -256,13 +276,13 @@ func TestWriteControl(t *testing.T) {
 	t.Parallel()
 	const two = `gitlab.a: control a
 
-ISSUE-1  high  one
+GL-A-1  high  one
   Setting:      gitlab.a.s1
   Description:  d1
   Remediation:  r1
   Docs:         u1
 ────────────────────────────────────────────────────────────
-ISSUE-2  low  two
+GL-A-2  low  two
   Setting:      gitlab.a.s2
   Description:  d2
   Remediation:  r2
@@ -284,7 +304,7 @@ ISSUE-2  low  two
 		{
 			name:    "one issue, no rule",
 			control: single,
-			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nISSUE-1  high  one\n" +
+			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nGL-A-1  high  one\n" +
 				"  Setting:      gitlab.a.s1\n  Description:  d1\n  Remediation:  r1\n  Docs:         u1\n"},
 		},
 		{name: "write error", control: testControl(), failing: true, want: want{error: assert.Error}},
@@ -362,34 +382,6 @@ func TestWrap(t *testing.T) {
 	}
 }
 
-func TestControlsOf(t *testing.T) {
-	t.Parallel()
-	shared := append(testControls(), control.Control{Name: "c", Analyzer: "github", Issues: []control.Issue{{Code: "ISSUE-1"}}})
-	type want struct {
-		names []string
-		code  string
-	}
-	tests := []struct {
-		name string
-		arg  string
-		want want
-	}{
-		{name: "code", arg: "ISSUE-2", want: want{names: []string{"gitlab.a"}, code: "ISSUE-2"}},
-		{name: "code of two controls", arg: "ISSUE-1", want: want{names: []string{"gitlab.a", "github.c"}, code: "ISSUE-1"}},
-		{name: "number", arg: "2", want: want{names: []string{"gitlab.a"}, code: "ISSUE-2"}},
-		{name: "lower case with spaces", arg: " issue-2 ", want: want{names: []string{"gitlab.a"}, code: "ISSUE-2"}},
-		{name: "unknown code", arg: "ISSUE-9", want: want{code: "ISSUE-9"}},
-		{name: "a control", arg: "gitlab.a", want: want{code: "ISSUE-GITLAB.A"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			names, code := controlsOf(shared, tt.arg)
-			assert.Equal(t, tt.want, want{names: names, code: code})
-		})
-	}
-}
-
 func TestArguments(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -405,25 +397,6 @@ func TestArguments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, arguments(tt.n))
-		})
-	}
-}
-
-func TestCodeNumber(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		code string
-		want int
-	}{
-		{name: "three digits", code: "ISSUE-101", want: 101},
-		{name: "four digits", code: "ISSUE-1001", want: 1001},
-		{name: "not a code", code: "BOGUS", want: 0},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, codeNumber(tt.code))
 		})
 	}
 }

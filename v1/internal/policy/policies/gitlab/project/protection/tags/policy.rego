@@ -60,9 +60,9 @@ _all_in_use if _runs_on_tags
 # METADATA
 # title: Unprotected tag pattern
 # entrypoint: true
-# description: A tag pattern in use isn't fully protected (ISSUE-510).
+# description: A tag pattern in use isn't fully protected (GL-PROJECT-PROTECTION-3).
 deny contains {
-	"code": "ISSUE-510",
+	"code": "GL-PROJECT-PROTECTION-3",
 	"file": "",
 	"line": 0,
 	"message": message,
@@ -72,9 +72,9 @@ deny contains {
 
 # METADATA
 # title: Tags not protected on all tags
-# description: With no patterns, no rule on all tags protects them (ISSUE-510).
+# description: With no patterns, no rule on all tags protects them (GL-PROJECT-PROTECTION-3).
 deny contains {
-	"code": "ISSUE-510",
+	"code": "GL-PROJECT-PROTECTION-3",
 	"file": "",
 	"line": 0,
 	"message": message,

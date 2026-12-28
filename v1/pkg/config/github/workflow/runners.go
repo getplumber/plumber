@@ -18,6 +18,6 @@ func runners() control.Control {
 	return control.Control{
 		Name:        "workflow.runners",
 		Description: "The runners the jobs run on.",
-		Issues:      control.AuthorizedRunnersIssues(),
+		Issues:      control.AuthorizedRunnersIssues("GH-WORKFLOW-RUNNERS-1", "GH-WORKFLOW-RUNNERS-2"),
 	}
 }

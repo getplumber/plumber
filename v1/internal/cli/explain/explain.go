@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,11 +14,11 @@ import (
 )
 
 const (
-	textWidth   = 74
-	issuePrefix = "ISSUE-"
-	indent      = "                "
-	listHint    = "run 'plumber explain --list' to see the controls"
-	rule        = "────────────────────────────────────────────────────────────"
+	textWidth = 74
+	oldPrefix = "ISSUE-"
+	indent    = "                "
+	listHint  = "run 'plumber explain --list' to see the controls"
+	rule      = "────────────────────────────────────────────────────────────"
 )
 
 type explainOptions struct {
@@ -70,10 +69,7 @@ func (c *explainCommand) run(cmd *cobra.Command, args []string) error {
 	}
 	ctrl, ok := lookup(controls, args[0])
 	if !ok {
-		if names, code := controlsOf(controls, args[0]); len(names) > 0 {
-			return fmt.Errorf("%s belongs to %s; run 'plumber explain %s'", code, strings.Join(names, " and "), names[0])
-		}
-		return fmt.Errorf("unknown control %s; %s", args[0], listHint)
+		return lookupError(controls, args[0])
 	}
 	return writeControl(cmd.OutOrStdout(), ctrl)
 }
@@ -104,19 +100,8 @@ func (c *explainCommand) completeControl(_ *cobra.Command, args []string, _ stri
 
 func allControls() []control.Control {
 	controls := config.NewCatalog("").Controls
-	for _, c := range controls {
-		slices.SortFunc(c.Issues, func(a, b control.Issue) int { return cmp.Compare(codeNumber(a.Code), codeNumber(b.Code)) })
-	}
 	slices.SortFunc(controls, func(a, b control.Control) int { return cmp.Compare(a.Path(), b.Path()) })
 	return controls
-}
-
-func codeNumber(code string) int {
-	n, err := strconv.Atoi(strings.TrimPrefix(code, issuePrefix))
-	if err != nil {
-		return 0
-	}
-	return n
 }
 
 func lookup(controls []control.Control, name string) (control.Control, bool) {
@@ -128,14 +113,26 @@ func lookup(controls []control.Control, name string) (control.Control, bool) {
 	return controls[i], true
 }
 
-func controlsOf(controls []control.Control, arg string) (names []string, code string) {
-	code = issuePrefix + strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(arg)), issuePrefix)
+func lookupError(controls []control.Control, arg string) error {
+	code := strings.ToUpper(strings.TrimSpace(arg))
+	old := oldPrefix + strings.TrimPrefix(code, oldPrefix)
+	var codes []string
+	first := ""
 	for _, c := range controls {
-		if slices.ContainsFunc(c.Issues, func(issue control.Issue) bool { return issue.Code == code }) {
-			names = append(names, c.Path())
+		for _, issue := range c.Issues {
+			switch {
+			case issue.Code == code:
+				return fmt.Errorf("%s belongs to %s; run 'plumber explain %s'", code, c.Path(), c.Path())
+			case issue.OldCode == old:
+				codes = append(codes, fmt.Sprintf("%s (%s)", issue.Code, c.Path()))
+				first = cmp.Or(first, c.Path())
+			}
 		}
 	}
-	return names, code
+	if len(codes) > 0 {
+		return fmt.Errorf("%s is now %s; run 'plumber explain %s'", old, strings.Join(codes, " and "), first)
+	}
+	return fmt.Errorf("unknown control %s; %s", arg, listHint)
 }
 
 func controlNames(controls []control.Control) []string {

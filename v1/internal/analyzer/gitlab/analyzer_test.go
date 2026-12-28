@@ -132,10 +132,10 @@ func TestAnalyzerDocument(t *testing.T) {
 			),
 			want: want{
 				findings: []string{
-					"ISSUE-101 own .gitlab-ci.yml:3 r.example.com/own:1", "ISSUE-103 own .gitlab-ci.yml:3 r.example.com/own:1",
-					"ISSUE-102 lint ci/a.yml:4 l:latest",
-					"ISSUE-103 lint ci/a.yml:4 l:latest",
-					"ISSUE-103 gone .gitlab-ci.yml:0 g:1",
+					"GL-CI-IMAGE-1 own .gitlab-ci.yml:3 r.example.com/own:1", "GL-CI-IMAGE-3 own .gitlab-ci.yml:3 r.example.com/own:1",
+					"GL-CI-IMAGE-2 lint ci/a.yml:4 l:latest",
+					"GL-CI-IMAGE-3 lint ci/a.yml:4 l:latest",
+					"GL-CI-IMAGE-3 gone .gitlab-ci.yml:0 g:1",
 				},
 				logs:     []string{"gitlab: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
 				degraded: []report.Degradation{{Subject: "the remote include https://x/g.yml", Reason: "read https://x/g.yml: 404 Not Found"}},
@@ -150,8 +150,8 @@ func TestAnalyzerDocument(t *testing.T) {
 				Includes:   []model.Include{{Type: "local", Plumber: model.IncludeFacts{ReportedFile: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}}},
 			},
 			want: want{findings: []string{
-				"ISSUE-102 own base.yml:4 b:latest", "ISSUE-103 own base.yml:4 b:latest",
-				"ISSUE-102 bare base.yml:2 d:latest", "ISSUE-103 bare base.yml:2 d:latest",
+				"GL-CI-IMAGE-2 own base.yml:4 b:latest", "GL-CI-IMAGE-3 own base.yml:4 b:latest",
+				"GL-CI-IMAGE-2 bare base.yml:2 d:latest", "GL-CI-IMAGE-3 bare base.yml:2 d:latest",
 			}},
 		},
 		{
@@ -165,7 +165,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				LintError: errors.New("the lint API failed: 403 Forbidden"),
 			},
 			want: want{
-				findings: []string{"ISSUE-102 lint ci/a.yml:2 l:latest", "ISSUE-103 lint ci/a.yml:2 l:latest"},
+				findings: []string{"GL-CI-IMAGE-2 lint ci/a.yml:2 l:latest", "GL-CI-IMAGE-3 lint ci/a.yml:2 l:latest"},
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
 					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
 				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "the lint API failed: 403 Forbidden"}},
@@ -174,7 +174,7 @@ func TestAnalyzerDocument(t *testing.T) {
 		{
 			name:  "functions offline: no project, so no group to trust",
 			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte(functionsCI)}},
-			want:  want{findings: []string{"ISSUE-415 build .gitlab-ci.yml:4 ", "ISSUE-415 build .gitlab-ci.yml:6 "}},
+			want:  want{findings: []string{"GL-CI-RUN-1 build .gitlab-ci.yml:4 ", "GL-CI-RUN-1 build .gitlab-ci.yml:6 "}},
 		},
 		{
 			name: "lint fails, every include in the repository",
@@ -220,10 +220,10 @@ func TestAnalyzerDocument(t *testing.T) {
 			},
 			want: want{
 				findings: []string{
-					"ISSUE-102 build .gitlab-ci.yml:5 b:latest",
-					"ISSUE-103 build .gitlab-ci.yml:5 b:latest",
-					"ISSUE-102 vet ci/b.yml:3 v:latest",
-					"ISSUE-103 vet ci/b.yml:3 v:latest",
+					"GL-CI-IMAGE-2 build .gitlab-ci.yml:5 b:latest",
+					"GL-CI-IMAGE-3 build .gitlab-ci.yml:5 b:latest",
+					"GL-CI-IMAGE-2 vet ci/b.yml:3 v:latest",
+					"GL-CI-IMAGE-3 vet ci/b.yml:3 v:latest",
 				},
 				logs:   []string{".gitlab-ci.yml: line 7: job test is a mapping"},
 				noLogs: []string{"offline"},
@@ -236,7 +236,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				"  - remote: https://x/r.yml\n  - component: gitlab.com/c/x@1\n  - local: gone.yml\n  - local: $DIR/x.yml\n" +
 				"  - https://x/s.yml\n  - local: none/*.yml\nbuild:\n  image: b@sha256:0\n")}},
 			want: want{
-				findings: []string{"ISSUE-414  ci/main.yml:5 "},
+				findings: []string{"GL-CI-INCLUDE-8  ci/main.yml:5 "},
 				logs:     []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"},
 			},
 		},
@@ -345,9 +345,9 @@ func TestAnalyzerRun(t *testing.T) {
 			controls: defaults,
 			want: want{
 				findings: []string{
-					"ISSUE-101 build .gitlab-ci.yml:2 r.example.com/b:latest",
-					"ISSUE-102 build .gitlab-ci.yml:2 r.example.com/b:latest",
-					"ISSUE-103 build .gitlab-ci.yml:2 r.example.com/b:latest",
+					"GL-CI-IMAGE-1 build .gitlab-ci.yml:2 r.example.com/b:latest",
+					"GL-CI-IMAGE-2 build .gitlab-ci.yml:2 r.example.com/b:latest",
+					"GL-CI-IMAGE-3 build .gitlab-ci.yml:2 r.example.com/b:latest",
 				},
 				requests: slices.Concat(session, pipelineReads, []string{projectVars}),
 			},
@@ -374,7 +374,7 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 			controls: []check.Control{defaults[functions]},
 			want: want{
-				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
+				findings: []string{"GL-CI-RUN-1 build .gitlab-ci.yml:6 "},
 				requests: slices.Concat(session, pipelineReads),
 				logs:     "gitlab: the resolved pipeline isn't read",
 				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "missing right"}},
@@ -411,7 +411,7 @@ func TestAnalyzerRun(t *testing.T) {
 				variables.Masked(configproject.MaskedVariables{Enabled: true}),
 			}}},
 			want: want{
-				findings: []string{"ISSUE-201  :0 ", "ISSUE-202  :0 "},
+				findings: []string{"GL-PROJECT-VARIABLES-1  :0 ", "GL-PROJECT-VARIABLES-2  :0 "},
 				requests: append(slices.Clone(session), "/api/v4/projects/1/variables?page=1&per_page=100"),
 			},
 		},
@@ -433,7 +433,7 @@ func TestAnalyzerRun(t *testing.T) {
 				protection.Tags(configproject.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
 			}}},
 			want: want{
-				findings: []string{"ISSUE-501  :0 ", "ISSUE-505  :0 ", "ISSUE-510  :0 "},
+				findings: []string{"GL-PROJECT-PROTECTION-1  :0 ", "GL-PROJECT-PROTECTION-2  :0 ", "GL-PROJECT-PROTECTION-3  :0 "},
 				requests: append(slices.Clone(session),
 					"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Erelease%2F", "/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain",
 					protectedBranchesPath, protectedTagsPath,
@@ -467,7 +467,7 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 			controls: mergeRequestOn,
 			want: want{
-				findings: []string{"ISSUE-503  :0 ", "ISSUE-504  :0 ", "ISSUE-506  :0 "},
+				findings: []string{"GL-PROJECT-MERGE-REQUEST-2  :0 ", "GL-PROJECT-MERGE-REQUEST-3  :0 ", "GL-PROJECT-MERGE-REQUEST-4  :0 "},
 				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
 			},
 		},
@@ -501,7 +501,7 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 			controls: projectOn,
 			want: want{
-				findings: []string{"ISSUE-507  :0 ", "ISSUE-601  :0 "},
+				findings: []string{"GL-PROJECT-MEMBERS-1  :0 ", "GL-PROJECT-SECURITY-POLICY-1  :0 "},
 				requests: append(slices.Clone(session), membersPath, graphqlPath),
 			},
 		},
@@ -539,7 +539,7 @@ func TestAnalyzerRun(t *testing.T) {
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b:latest\n")}},
 			env:      map[string]string{"CI_DEFAULT_BRANCH": "main", "CI_SERVER_FQDN": "gitlab.com", "CI_PROJECT_PATH": "g/p"},
 			controls: defaults,
-			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
+			want:     want{findings: []string{"GL-CI-IMAGE-2 build .gitlab-ci.yml:2 b:latest", "GL-CI-IMAGE-3 build .gitlab-ci.yml:2 b:latest"}},
 		},
 	}
 	for _, tt := range tests {
@@ -588,8 +588,8 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		script    = "# deploys\nvault kv get secret/app\n"
 		deployRaw = "/api/v4/projects/g%2Fp/repository/files/ci%2Fdeploy%2Esh/raw?ref=abc"
 		goneRaw   = "/api/v4/projects/g%2Fp/repository/files/ci%2Fgone%2Esh/raw?ref=abc"
-		hosted    = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
-		none      = "ISSUE-511 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
+		hosted    = "GL-CI-RUNNERS-1 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which a GitLab.com hosted runner can pick up."
+		none      = "GL-CI-RUNNERS-1 deploy Job `deploy` has the capability `secrets_access` (`vault`) and asks for no runner tag, which satisfies no authorized runner."
 	)
 	routes := map[string]route{
 		projectPath: {body: `{"id": 1, "default_branch": "main"}`},
@@ -655,7 +655,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			routes:   scanned,
 			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{Capabilities: []string{"secret_detection"}}},
 			want: want{
-				findings: []string{"ISSUE-511 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
+				findings: []string{"GL-CI-RUNNERS-1 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
 			},
 		},
@@ -664,8 +664,8 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [{project: g/lib, file: a.yml}]\nbase:\n  extends: .included\nlocal:\n  extends: .included\n  tags: [mine]\nref:\n  tags: !reference [.included, tags]\nnone:\n  script: x\n")}},
 			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
 			want: want{findings: []string{
-				"ISSUE-511 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
-				"ISSUE-511 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
+				"GL-CI-RUNNERS-1 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
+				"GL-CI-RUNNERS-1 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
 			}, logs: []string{"warn: gitlab: offline, 1 include of .gitlab-ci.yml isn't in the repository and isn't read"}},
 		},
 		{
@@ -673,8 +673,8 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
 			want: want{
 				findings: []string{
-					"ISSUE-511 build Job `build` asks for no runner tag, which satisfies no authorized runner.",
-					"ISSUE-511 deploy Job `deploy` asks for no runner tag, which satisfies no authorized runner.",
+					"GL-CI-RUNNERS-1 build Job `build` asks for no runner tag, which satisfies no authorized runner.",
+					"GL-CI-RUNNERS-1 deploy Job `deploy` asks for no runner tag, which satisfies no authorized runner.",
 				},
 				requests: []string{projectPath, commitPath, lintPath, rootPath},
 			},

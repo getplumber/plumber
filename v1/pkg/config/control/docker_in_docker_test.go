@@ -8,5 +8,5 @@ import (
 
 func TestDockerInDockerIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-412", "ISSUE-413"}, issueCodes(DockerInDockerIssues()))
+	assert.Equal(t, []string{"X-1", "X-2"}, issueCodes(DockerInDockerIssues("X-1", "X-2")))
 }

@@ -20,7 +20,7 @@ test_deny[name] if {
 test_message if {
 	found := policy.deny with input as {"jobs": [{"name": "build", "file": "ci.yml", "line": 4, "permissions": null}]}
 	found == {{
-		"code": "ISSUE-801",
+		"code": "GH-WORKFLOW-PERMISSIONS-1",
 		"file": "ci.yml",
 		"line": 4,
 		"job": "build",

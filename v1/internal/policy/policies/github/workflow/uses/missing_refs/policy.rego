@@ -12,9 +12,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Missing commit
 # entrypoint: true
-# description: A step or a call pins a commit its repository doesn't have (ISSUE-707).
+# description: A step or a call pins a commit its repository doesn't have (GH-WORKFLOW-USES-6).
 deny contains {
-	"code": "ISSUE-707",
+	"code": "GH-WORKFLOW-USES-6",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

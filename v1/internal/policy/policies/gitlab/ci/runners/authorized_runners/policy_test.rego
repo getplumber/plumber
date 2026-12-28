@@ -148,7 +148,7 @@ test_finding_fields if {
 		"config": settings([["corp"]], [], false),
 	}
 	{object.remove(f, ["message"]) | some f in found} == {
-		{"code": "ISSUE-511", "file": ".gitlab-ci.yml", "line": 4, "job": "a"},
-		{"code": "ISSUE-512", "file": ".gitlab-ci.yml", "line": 4, "job": "a"},
+		{"code": "GL-CI-RUNNERS-1", "file": ".gitlab-ci.yml", "line": 4, "job": "a"},
+		{"code": "GL-CI-RUNNERS-2", "file": ".gitlab-ci.yml", "line": 4, "job": "a"},
 	}
 }

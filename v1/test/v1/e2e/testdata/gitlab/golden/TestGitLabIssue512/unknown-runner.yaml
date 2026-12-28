@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-512",
+        "code": "GL-CI-RUNNERS-2",
         "control": "ci.runners",
         "file": ".gitlab-ci.yml",
         "job": "build",

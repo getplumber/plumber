@@ -27,9 +27,9 @@ _plural(held) := "s" if held != 1
 # METADATA
 # title: Member count outside the quota
 # entrypoint: true
-# description: A role has more or fewer members than its bounds allow (ISSUE-507).
+# description: A role has more or fewer members than its bounds allow (GL-PROJECT-MEMBERS-1).
 deny contains {
-	"code": "ISSUE-507",
+	"code": "GL-PROJECT-MEMBERS-1",
 	"file": "",
 	"line": 0,
 	"message": $"The project has {held} {_noun(role)}{_plural(held)}, {side} of {bound}.",

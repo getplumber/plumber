@@ -20,7 +20,7 @@ image(tag, digest) := {"uses": "docker://acme/a", "tag": tag, "digest": digest, 
 
 cases := {
 	"nothing": {"source": {}, "codes": set()},
-	"a pipe": {"source": {"commands": [piped("curl https://x.example/i | sh")]}, "codes": {"ISSUE-714"}},
+	"a pipe": {"source": {"commands": [piped("curl https://x.example/i | sh")]}, "codes": {"GH-WORKFLOW-USES-8"}},
 	"a pipe of a commit": {
 		"source": {"commands": [piped("curl https://x.example/b4ffde65f46336ab88eb53be808477a3936bae11/i | sh")]},
 		"codes": set(),
@@ -32,27 +32,27 @@ cases := {
 	},
 	"a pipe into a remote script": {
 		"source": {"commands": [piping("curl https://x.example/i | node https://x.example/i.js", "https://x.example/i.js")]},
-		"codes": {"ISSUE-714"},
+		"codes": {"GH-WORKFLOW-USES-8"},
 	},
-	"a script of a branch": {"source": {"commands": [fetched("script", "main", "")]}, "codes": {"ISSUE-714"}},
+	"a script of a branch": {"source": {"commands": [fetched("script", "main", "")]}, "codes": {"GH-WORKFLOW-USES-8"}},
 	"a script of a tag": {"source": {"commands": [fetched("script", "v1", "")]}, "codes": set()},
-	"a saved file of a branch": {"source": {"commands": [fetched("saved", "HEAD", "")]}, "codes": {"ISSUE-714"}},
+	"a saved file of a branch": {"source": {"commands": [fetched("saved", "HEAD", "")]}, "codes": {"GH-WORKFLOW-USES-8"}},
 	"a checksum next to it": {
 		"source": {"commands": [fetched("saved", "main", "sha256sum -c sums")]},
 		"codes": set(),
 	},
-	"decoded code": {"source": {"commands": [decoded]}, "codes": {"ISSUE-715"}},
+	"decoded code": {"source": {"commands": [decoded]}, "codes": {"GH-WORKFLOW-USES-9"}},
 	"decoded code, and a pipe": {
 		"source": {"commands": [piped("curl https://x.example/i | sh"), decoded], "unread": ["v"]},
-		"codes": {"ISSUE-715"},
+		"codes": {"GH-WORKFLOW-USES-9"},
 	},
-	"a file that isn't read": {"source": {"unread": ["v"]}, "codes": {"ISSUE-716"}},
+	"a file that isn't read": {"source": {"unread": ["v"]}, "codes": {"GH-WORKFLOW-USES-10"}},
 	"a file that isn't read, and a pipe": {
 		"source": {"commands": [piped("curl https://x.example/i | sh")], "unread": ["v"]},
-		"codes": {"ISSUE-714"},
+		"codes": {"GH-WORKFLOW-USES-8"},
 	},
-	"an image with no tag": {"source": {"image": image("", "")}, "codes": {"ISSUE-714"}},
-	"an image with a moving tag": {"source": {"image": image("latest", "")}, "codes": {"ISSUE-714"}},
+	"an image with no tag": {"source": {"image": image("", "")}, "codes": {"GH-WORKFLOW-USES-8"}},
+	"an image with a moving tag": {"source": {"image": image("latest", "")}, "codes": {"GH-WORKFLOW-USES-8"}},
 	"an image with a version": {"source": {"image": image("v1.2", "")}, "codes": set()},
 	"an image with a digest": {"source": {"image": image("", "sha256:1")}, "codes": set()},
 }
@@ -78,7 +78,7 @@ test_finding if {
 	first := piped("curl https://x.example/i | sh")
 	found := policy.deny with input as input_of(step, {"commands": [object.union(first, {"line": 7}), first]})
 	found == {{
-		"code": "ISSUE-714", "file": "ci.yml", "line": 5, "job": "build",
+		"code": "GH-WORKFLOW-USES-8", "file": "ci.yml", "line": 5, "job": "build",
 		"message": concat("", [
 			"Job `build` uses the action `acme/a@v1`, whose source runs remote code that can change: ",
 			"`curl https://x.example/i | sh` (u#L3). No commit SHA pins that code.",
@@ -88,11 +88,11 @@ test_finding if {
 
 own_cases := {
 	"decoded code": {
-		"source": {"commands": [decoded]}, "code": "ISSUE-715", "line": 9,
+		"source": {"commands": [decoded]}, "code": "GH-WORKFLOW-USES-9", "line": 9,
 		"message": "The action this repository publishes decodes code and runs it: `base64 -d | sh` (u#L9).",
 	},
 	"a file that isn't read": {
-		"source": {"unread": ["u"]}, "code": "ISSUE-716", "line": 1,
+		"source": {"unread": ["u"]}, "code": "GH-WORKFLOW-USES-10", "line": 1,
 		"message": "The action this repository publishes can't be verified: `u` isn't read.",
 	},
 }

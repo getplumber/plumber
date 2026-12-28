@@ -6,7 +6,7 @@ lint := {"name": "lint", "alias": ["l"], "files": ["mise.toml"]}
 
 test := {"name": "test", "alias": [], "files": ["mise-tasks/test", "scripts/test"]}
 
-misses(what) := {["ISSUE-1017", "mise.toml", 0, $"`mise.toml` doesn't declare the required tasks: missing {what}"]}
+misses(what) := {["MISE-TASKS-1", "mise.toml", 0, $"`mise.toml` doesn't declare the required tasks: missing {what}"]}
 
 remote(name) := {"name": name, "glob": "", "unread": true}
 
@@ -71,7 +71,7 @@ cases := {
 		"root": {"tasks": [lint, test]},
 		"child": {"skip": ["lint"], "disable_paths": ["scripts/test"]},
 		"want": {[
-			"ISSUE-1017", "a/mise.toml", 0,
+			"MISE-TASKS-1", "a/mise.toml", 0,
 			"`a/mise.toml` doesn't declare the required tasks: missing `lint` and `test`.",
 		]},
 	},

@@ -24,7 +24,8 @@ func tasks() control.Control {
 		Description: "The tasks the mise projects declare.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-1017",
+				Code:        "MISE-TASKS-1",
+				OldCode:     "ISSUE-1017",
 				Setting:     "required_tasks",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: a project misses required tasks",

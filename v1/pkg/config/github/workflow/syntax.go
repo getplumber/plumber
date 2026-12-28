@@ -27,7 +27,8 @@ func syntax() control.Control {
 		Description: "Whether GitHub can read the workflows.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-423",
+				Code:        "GH-WORKFLOW-SYNTAX-1",
+				OldCode:     "ISSUE-423",
 				Setting:     "invalid_workflows",
 				Severity:    control.SeverityLow,
 				Title:       "Workflow file is not valid",

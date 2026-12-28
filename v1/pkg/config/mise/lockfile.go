@@ -61,7 +61,8 @@ func lockfile() control.Control {
 		Description: "The mise lockfiles, which pin what every tool request installs.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-1001",
+				Code:        "MISE-LOCKFILE-1",
+				OldCode:     "ISSUE-1001",
 				Setting:     "committed",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: tools are declared and the lockfile is not committed",
@@ -70,7 +71,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1002",
+				Code:        "MISE-LOCKFILE-2",
+				OldCode:     "ISSUE-1002",
 				Setting:     "committed",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: lockfiles are turned off",
@@ -79,7 +81,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1003",
+				Code:        "MISE-LOCKFILE-3",
+				OldCode:     "ISSUE-1003",
 				Setting:     "locked_tools",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool is not locked",
@@ -88,7 +91,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1009",
+				Code:        "MISE-LOCKFILE-4",
+				OldCode:     "ISSUE-1009",
 				Setting:     "locked_tools",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: a tool is declared in asdf's .tool-versions",
@@ -97,7 +101,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1004",
+				Code:        "MISE-LOCKFILE-5",
+				OldCode:     "ISSUE-1004",
 				Setting:     "checksums",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool is locked without a checksum",
@@ -106,7 +111,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1018",
+				Code:        "MISE-LOCKFILE-6",
+				OldCode:     "ISSUE-1018",
 				Setting:     "checksums",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool is locked without a download URL or checksum",
@@ -115,7 +121,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1005",
+				Code:        "MISE-LOCKFILE-7",
+				OldCode:     "ISSUE-1005",
 				Setting:     "provenance",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: a tool is locked with an untrusted provenance",
@@ -124,7 +131,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1006",
+				Code:        "MISE-LOCKFILE-8",
+				OldCode:     "ISSUE-1006",
 				Setting:     "provenance",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: a tool is locked without a provenance",
@@ -133,7 +141,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1007",
+				Code:        "MISE-LOCKFILE-9",
+				OldCode:     "ISSUE-1007",
 				Setting:     "platforms",
 				Severity:    control.SeverityLow,
 				Title:       "mise: a required platform is not locked",
@@ -142,7 +151,8 @@ func lockfile() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1008",
+				Code:        "MISE-LOCKFILE-10",
+				OldCode:     "ISSUE-1008",
 				Setting:     "format",
 				Severity:    control.SeverityLow,
 				Title:       "mise: the lockfile format is older than the minimum",

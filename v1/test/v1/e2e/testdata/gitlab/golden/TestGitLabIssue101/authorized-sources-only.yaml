@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-101",
+        "code": "GL-CI-IMAGE-1",
         "control": "ci.image",
         "file": ".gitlab-ci.yml",
         "image": "registry.example.com/team/tool:1.0",

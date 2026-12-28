@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-410",
+        "code": "GH-WORKFLOW-JOBS-1",
         "control": "workflow.jobs",
         "file": ".github/workflows/security.yml",
         "job": "trivy-scan",

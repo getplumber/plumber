@@ -13,9 +13,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Reference missing from the lockfile
 # entrypoint: true
-# description: A step isn't in the lockfile entry of its workflow (ISSUE-718).
+# description: A step isn't in the lockfile entry of its workflow (GH-WORKFLOW-USES-11).
 deny contains {
-	"code": "ISSUE-718",
+	"code": "GH-WORKFLOW-USES-11",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

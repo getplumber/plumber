@@ -3,9 +3,9 @@ package github.workflow.jobs.weakened_security_jobs_test
 import data.github.workflow.jobs.weakened_security_jobs as policy
 
 cases := {
-	"by its id": {"id": "trivy-scan", "workflow": "ci", "want": {"ISSUE-410"}},
-	"by its file": {"id": "analyze", "workflow": "codeql", "want": {"ISSUE-410"}},
-	"by its whole id": {"id": "sast", "workflow": "ci", "want": {"ISSUE-410"}},
+	"by its id": {"id": "trivy-scan", "workflow": "ci", "want": {"GH-WORKFLOW-JOBS-1"}},
+	"by its file": {"id": "analyze", "workflow": "codeql", "want": {"GH-WORKFLOW-JOBS-1"}},
+	"by its whole id": {"id": "sast", "workflow": "ci", "want": {"GH-WORKFLOW-JOBS-1"}},
 	"another job": {"id": "lint", "workflow": "ci", "want": set()},
 	"an expression": {"id": "trivy-scan", "value": "${{ matrix.experimental }}", "want": set()},
 	"off": {"id": "trivy-scan", "value": "false", "want": set()},
@@ -21,7 +21,7 @@ test_deny[name] if {
 test_finding if {
 	found := policy.deny with input as input_of({"id": "trivy-scan"})
 	found == {{
-		"code": "ISSUE-410", "file": "ci.yml", "line": 5, "job": "trivy-scan",
+		"code": "GH-WORKFLOW-JOBS-1", "file": "ci.yml", "line": 5, "job": "trivy-scan",
 		"message": "Security job `trivy-scan` is weakened by `continue-on-error: true`, which hides a failed scan.",
 	}}
 }

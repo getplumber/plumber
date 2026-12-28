@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-307",
+        "code": "GH-WORKFLOW-SECRETS-2",
         "analyzer": "github",
         "control": "workflow.secrets",
         "severity": "low",
@@ -14,7 +14,7 @@ stdout: |
         "message": "`actions/checkout@v6` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
       },
       {
-        "code": "ISSUE-701",
+        "code": "GH-WORKFLOW-USES-3",
         "analyzer": "github",
         "control": "workflow.uses",
         "severity": "high",
@@ -24,7 +24,7 @@ stdout: |
         "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref. Pin it to a commit SHA."
       },
       {
-        "code": "ISSUE-713",
+        "code": "GH-WORKFLOW-USES-7",
         "analyzer": "github",
         "control": "workflow.uses",
         "severity": "high",
@@ -34,7 +34,7 @@ stdout: |
         "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
       },
       {
-        "code": "ISSUE-102",
+        "code": "GH-WORKFLOW-CONTAINER-1",
         "analyzer": "github",
         "control": "workflow.container",
         "severity": "medium",
@@ -46,7 +46,7 @@ stdout: |
         "message": "The action uses the forbidden tag `latest` of image `alpine:latest`. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
         "severity": "high",

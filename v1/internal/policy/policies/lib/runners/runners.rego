@@ -11,24 +11,26 @@ package lib.runners
 # METADATA
 # title: Requests that don't pass
 # description: |
-#   One verdict per request that asks for an unauthorized runner (ISSUE-511), or
-#   whose variables decide whether it does (ISSUE-512).
+#   One verdict per request that asks for an unauthorized runner, or whose
+#   variables decide whether it does. The outcome says which.
 verdicts(requests, config, hosted) := [verdict |
 	some request in requests
 	verdict := _verdict(request, config, hosted)
 ]
 
-_verdict(request, config, hosted) := {"code": "ISSUE-511", "request": request, "reason": reason} if {
+_verdict(request, config, hosted) := {"outcome": "unauthorized", "request": request, "reason": reason} if {
 	reason := _unauthorized(request, config, hosted)
-} else := {"code": "ISSUE-512", "request": request, "reason": reason} if {
+} else := {"outcome": "unknowable", "request": request, "reason": reason} if {
 	reason := _unknowable(request, config, hosted)
 }
 
 # METADATA
 # title: Finding on a runner
-# description: The capability is empty when the rule applies to every job.
-finding(job, capability, verdict) := {
-	"code": verdict.code,
+# description: |
+#   The code is the provider's for the outcome of the verdict. The capability is
+#   empty when the rule applies to every job.
+finding(codes, job, capability, verdict) := {
+	"code": codes[verdict.outcome],
 	"file": job.file,
 	"line": job.line,
 	"job": job.name,

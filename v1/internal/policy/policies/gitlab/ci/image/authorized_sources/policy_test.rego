@@ -75,7 +75,7 @@ test_deny[name] if {
 test_finding_fields if {
 	found := policy.deny with input as {"config": untrusting, "images": [image("ghcr.io/acme/tool:2", false)]}
 	found == {{
-		"code": "ISSUE-101",
+		"code": "GL-CI-IMAGE-1",
 		"file": ".gitlab-ci.yml",
 		"line": 3,
 		"job": "build",

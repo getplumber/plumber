@@ -8,9 +8,9 @@ package gitlab.project.variables.protected
 # METADATA
 # title: Unprotected variable
 # entrypoint: true
-# description: A CI/CD settings variable isn't protected (ISSUE-201).
+# description: A CI/CD settings variable isn't protected (GL-PROJECT-VARIABLES-1).
 deny contains {
-	"code": "ISSUE-201",
+	"code": "GL-PROJECT-VARIABLES-1",
 	"file": "",
 	"line": 0,
 	"message": concat(" ", [

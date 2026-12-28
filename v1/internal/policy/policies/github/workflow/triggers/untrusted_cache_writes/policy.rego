@@ -29,9 +29,9 @@ _safe := {
 # METADATA
 # title: Cache open to outsiders
 # entrypoint: true
-# description: A job can write the cache in a run that an outsider can start (ISSUE-705).
+# description: A job can write the cache in a run that an outsider can start (GH-WORKFLOW-TRIGGERS-1).
 deny contains {
-	"code": "ISSUE-705",
+	"code": "GH-WORKFLOW-TRIGGERS-1",
 	"file": job.file,
 	"line": job.cache_mode.line,
 	"job": job.name,

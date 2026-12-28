@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-803",
+        "code": "GH-WORKFLOW-PERMISSIONS-2",
         "control": "workflow.permissions",
         "file": ".github/workflows/ci.yml",
         "job": "build",

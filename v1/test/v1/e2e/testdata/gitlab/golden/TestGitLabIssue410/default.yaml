@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-410",
+        "code": "GL-CI-JOBS-2",
         "control": "ci.jobs",
         "file": ".gitlab-ci.yml",
         "job": "semgrep-sast",

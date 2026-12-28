@@ -27,17 +27,17 @@ cases := {
 	"a forbidden tag, and no digest": {
 		"config": pinned,
 		"images": [node("latest")],
-		"want": {["ISSUE-102", "latest"], ["ISSUE-103", "latest"]},
+		"want": {["GH-WORKFLOW-CONTAINER-1", "latest"], ["GH-WORKFLOW-CONTAINER-2", "latest"]},
 	},
 	"a tag that matches a glob": {
 		"config": pinned,
 		"images": [node("dev-1")],
-		"want": {["ISSUE-102", "dev-1"], ["ISSUE-103", "dev-1"]},
+		"want": {["GH-WORKFLOW-CONTAINER-1", "dev-1"], ["GH-WORKFLOW-CONTAINER-2", "dev-1"]},
 	},
 	"an allowed tag, and no digest": {
 		"config": pinned,
 		"images": [node("22")],
-		"want": {["ISSUE-103", "22"]},
+		"want": {["GH-WORKFLOW-CONTAINER-2", "22"]},
 	},
 	"a digest": {
 		"config": pinned,
@@ -47,7 +47,7 @@ cases := {
 	"no digest required": {
 		"config": unpinned,
 		"images": [node("latest")],
-		"want": {["ISSUE-102", "latest"]},
+		"want": {["GH-WORKFLOW-CONTAINER-1", "latest"]},
 	},
 	"an exempt repository on a forbidden tag": {
 		"config": pinned,
@@ -60,7 +60,7 @@ cases := {
 	"an exempt repository on an allowed tag": {
 		"config": pinned,
 		"images": [image("debian:12", "12", "", "docker.io/library/debian")],
-		"want": {["ISSUE-103", "12"]},
+		"want": {["GH-WORKFLOW-CONTAINER-2", "12"]},
 	},
 	"an image whose variables aren't resolved": {
 		"config": pinned,
@@ -70,7 +70,7 @@ cases := {
 	"an untagged image runs latest": {
 		"config": pinned,
 		"images": [image("node", "", "", "docker.io/library/node")],
-		"want": {["ISSUE-102", "latest"], ["ISSUE-103", "latest"]},
+		"want": {["GH-WORKFLOW-CONTAINER-1", "latest"], ["GH-WORKFLOW-CONTAINER-2", "latest"]},
 	},
 	"no image": {
 		"config": pinned,
@@ -88,7 +88,7 @@ test_deny[name] if {
 test_finding_fields if {
 	found := policy.deny with input as {"config": unpinned, "images": [node("latest")]}
 	found == {{
-		"code": "ISSUE-102",
+		"code": "GH-WORKFLOW-CONTAINER-1",
 		"file": "ci.yml",
 		"line": 3,
 		"job": "build",

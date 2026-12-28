@@ -1,9 +1,10 @@
 package control
 
-func UnverifiedScriptsIssues() []Issue {
+func UnverifiedScriptsIssues(code string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-411",
+			Code:        code,
+			OldCode:     "ISSUE-411",
 			Setting:     "unverified_scripts",
 			Severity:    SeverityHigh,
 			Title:       "Unverified script execution",

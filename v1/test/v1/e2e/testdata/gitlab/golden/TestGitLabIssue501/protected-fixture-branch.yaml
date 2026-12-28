@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-501",
+        "code": "GL-PROJECT-PROTECTION-1",
         "control": "project.protection",
         "file": "",
         "job": "",
@@ -15,7 +15,7 @@ report: |
       },
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-510",
+        "code": "GL-PROJECT-PROTECTION-3",
         "control": "project.protection",
         "file": "",
         "job": "",

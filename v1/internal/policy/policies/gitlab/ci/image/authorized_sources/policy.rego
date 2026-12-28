@@ -12,9 +12,9 @@ import data.lib.container
 # METADATA
 # title: Untrusted image source
 # entrypoint: true
-# description: The image of a job comes from a source the configuration doesn't trust (ISSUE-101).
+# description: The image of a job comes from a source the configuration doesn't trust (GL-CI-IMAGE-1).
 deny contains {
-	"code": "ISSUE-101",
+	"code": "GL-CI-IMAGE-1",
 	"file": image.file,
 	"line": image.line,
 	"job": image.job,

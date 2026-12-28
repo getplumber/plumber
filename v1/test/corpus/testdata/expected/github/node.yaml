@@ -1,9 +1,9 @@
 differences:
-  - key: 'ISSUE-103 https://github.com/mszostok/codeowners-validator/blob/7f3f5e28c6d7b8dfae5731e54ce2272ca384592f/action.yml:71'
+  - key: 'GH-WORKFLOW-CONTAINER-2 https://github.com/mszostok/codeowners-validator/blob/7f3f5e28c6d7b8dfae5731e54ce2272ca384592f/action.yml:71'
     reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
-  - key: 'ISSUE-103 https://github.com/ossf/scorecard-action/blob/2d1146689b8cda280b9bc96326124645441f03bc/action.yaml:61'
+  - key: 'GH-WORKFLOW-CONTAINER-2 https://github.com/ossf/scorecard-action/blob/2d1146689b8cda280b9bc96326124645441f03bc/action.yaml:61'
     reason: 'The Docker image of an action pinned by SHA is on a tag. The old CLI doesn''t read it.'
-  - key: 'ISSUE-411 "start-ci" .github/workflows/auto-start-ci.yml:88'
+  - key: 'GH-WORKFLOW-RUN-3 "start-ci" .github/workflows/auto-start-ci.yml:88'
     reason: 'The script is the repository''s own, at the commit that runs, written with GITHUB_REPOSITORY and GITHUB_SHA. The old CLI reports it.'
-  - key: 'ISSUE-505'
+  - key: 'GH-REPOSITORY-PROTECTION-2'
     reason: 'The branch protection rule of main allows force pushes, and no ruleset blocks them. The old CLI can''t read that rule without admin rights, and says nothing.'

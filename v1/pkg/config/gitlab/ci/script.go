@@ -53,17 +53,16 @@ func script() control.Control {
 	return control.Control{
 		Name:        "ci.script",
 		Description: "The commands the jobs run.",
-		Issues: append(control.UnverifiedScriptsIssues(),
-			control.Issue{
-				Code:        "ISSUE-204",
-				Setting:     "unsafe_variable_expansion",
-				Severity:    control.SeverityMedium,
-				Title:       "Unsafe variable expansion",
-				Description: "A dangerous CI variable is expanded in a shell re-interpretation context (eval, sh -c, bash -c, source, etc.). The expanded value is executed as code, enabling command injection if the variable is user-controlled.",
-				Remediation: "Avoid passing variables to commands that re-interpret input as shell code. Use the variable in a safe context (e.g. echo, env) or sanitize/allowlist values. Configure dangerous_variables and allowed_patterns in .plumber.yaml under gitlab.ci.script.unsafe_variable_expansion.",
-				Role:        control.RoleEntry,
-				EntryKind:   control.EntryUntrustedExpression,
-			},
-		),
+		Issues: append([]control.Issue{{
+			Code:        "GL-CI-SCRIPT-1",
+			OldCode:     "ISSUE-204",
+			Setting:     "unsafe_variable_expansion",
+			Severity:    control.SeverityMedium,
+			Title:       "Unsafe variable expansion",
+			Description: "A dangerous CI variable is expanded in a shell re-interpretation context (eval, sh -c, bash -c, source, etc.). The expanded value is executed as code, enabling command injection if the variable is user-controlled.",
+			Remediation: "Avoid passing variables to commands that re-interpret input as shell code. Use the variable in a safe context (e.g. echo, env) or sanitize/allowlist values. Configure dangerous_variables and allowed_patterns in .plumber.yaml under gitlab.ci.script.unsafe_variable_expansion.",
+			Role:        control.RoleEntry,
+			EntryKind:   control.EntryUntrustedExpression,
+		}}, control.UnverifiedScriptsIssues("GL-CI-SCRIPT-2")...),
 	}
 }

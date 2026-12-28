@@ -11,9 +11,9 @@ import data.gitlab.ci.include.required
 # METADATA
 # title: Required template missing
 # entrypoint: true
-# description: The pipeline includes none of the groups of required templates (ISSUE-405).
+# description: The pipeline includes none of the groups of required templates (GL-CI-INCLUDE-4).
 deny contains {
-	"code": "ISSUE-405",
+	"code": "GL-CI-INCLUDE-4",
 	"file": input.file,
 	"line": 0,
 	"message": $"The pipeline includes none of the required templates: it misses {missing}.",
@@ -22,7 +22,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-406",
+	"code": "GL-CI-INCLUDE-5",
 	"file": r.job.file,
 	"line": r.job.line,
 	"job": r.job.name,

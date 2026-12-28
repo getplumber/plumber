@@ -7,7 +7,7 @@ The suites build `plumber`, run it as a user would and compare the result with a
 | Package | Runs | Needs |
 |---|---|---|
 | `v0/local`, `v1/local` | Inputs that make no backend request: help, usage errors, `config`, `explain`, … | nothing |
-| `v0/e2e`, `v1/e2e` | One test per ISSUE code, against the provider's fixture repository. The mise codes share one | a token |
+| `v0/e2e`, `v1/e2e` | One test per issue code, against the provider's fixture repository. The mise codes share one | a token |
 | `corpus` | Ten real projects, each analyzed with the old CLI and v1, whose findings are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
 
 ## Adding a local row
@@ -37,7 +37,7 @@ On v1, `--controls` runs every check of the control that is on, so a fixture tha
 only passes the flags the rewrite has so far. With no `.plumber.yaml` in the sandbox, it runs the built-in default.
 
 The mise codes are the exception. `TestGitHubMiseExample` and `TestGitLabMiseExample` analyze the whole
-`plumber-mise-example` repository, which has one folder per code, so one run covers every mise code but ISSUE-1010. That
+`plumber-mise-example` repository, which has one folder per code, so one run covers every mise code but `MISE-CONFIG-1`. That
 one needs a repository with no mise config, so its row uses `main` of the usual fixture. Each mise code also has a local
 row, `analyze-offline-mise-*`. The two example rows are pinned to a commit: after a change in an example repository,
 move the commit in the test and read the diff of the golden.
@@ -56,13 +56,13 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
 - Keep the `action` branch on the GitHub fixture, and its commit: row 718 uses its action.
 - Keep `issue-402-ref` on the GitHub fixture as both a branch and a tag, for row 402. No rule protects the tag, so rows
   501 and 505 turn the tag check off, and row 510 only checks `v*`.
-- An action of the analyzed repository itself never raises ISSUE-701 or ISSUE-713, so those rows use `actions/checkout`,
+- An action of the analyzed repository itself never raises `GH-WORKFLOW-USES-3` or `-7`, so those rows use `actions/checkout`,
   with a configuration that doesn't trust GitHub.
 - Keep `getplumber-examples/no-such-action` free: row 716 needs a repository that doesn't exist.
 - GitHub rows 702 and 703 read live data: that `actions/create-release` is archived, and the advisories of
   `actions/download-artifact` v4.1.2. A new advisory for that version changes golden 703.
 - Keep `issue-402-ref` on the GitLab fixture as both a branch and a tag. The `issue-402` branch includes
-  `templates/build.yml` from the fixture itself at that ref, so the row raises ISSUE-402 without reading another
+  `templates/build.yml` from the fixture itself at that ref, so the row raises `GL-CI-INCLUDE-1` without reading another
   repository.
 - Keep the tags `issue-403@1.0.0` and `issue-403@1.1.0` on the GitLab fixture: the row pins the first, and the second is
   the latest. Keep the CI/CD variable `E2E_FAKE_VARIABLE` too, neither protected nor masked. Its value isn't a secret.
@@ -72,7 +72,7 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
   minute apart. GitHub's API limit fails it at once. The GitHub rows of v1 take about 50 API requests.
 - The daily run of monorepo#651 doesn't exist: GitHub only schedules workflows of the default branch.
 
-## ISSUE codes the e2e suite doesn't test
+## Issue codes the e2e suite doesn't test
 
 On GitHub, `v1/e2e` has a row for every code v1 raises, and `v0/e2e` only for some of them. Some of these could get a row
 later:

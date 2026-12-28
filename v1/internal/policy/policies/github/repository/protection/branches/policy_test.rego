@@ -17,10 +17,13 @@ owners_rule := {"type": "PULL_REQUEST", "parameters": {"requireCodeOwnerReview":
 
 branch(name, update_rule, rules) := {"name": name, "refUpdateRule": update_rule, "rules": rules}
 
-unprotected(name) := {"code": "ISSUE-501", "file": "", "line": 0, "message": $"Branch `{name}` is not protected."}
+unprotected(name) := {
+	"code": "GH-REPOSITORY-PROTECTION-1", "file": "", "line": 0,
+	"message": $"Branch `{name}` is not protected.",
+}
 
 non_compliant(name, reasons) := {
-	"code": "ISSUE-505",
+	"code": "GH-REPOSITORY-PROTECTION-2",
 	"file": "",
 	"line": 0,
 	"message": $"Branch `{name}` has non-compliant protection settings: {reasons}.",

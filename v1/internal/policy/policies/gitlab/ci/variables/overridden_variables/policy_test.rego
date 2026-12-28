@@ -41,7 +41,7 @@ test_finding_fields if {
 	set := [var("own", "SAST_DISABLED", true), var("", "DAST_DISABLED", true)]
 	found := policy.deny with input as {"config": controlled, "variables": set}
 	{[f.code, object.get(f, "job", ""), f.file, f.line] | some f in found} == {
-		["ISSUE-205", "own", "ci/own.yml", 3],
-		["ISSUE-205", "", "ci/own.yml", 3],
+		["GL-CI-VARIABLES-2", "own", "ci/own.yml", 3],
+		["GL-CI-VARIABLES-2", "", "ci/own.yml", 3],
 	}
 }

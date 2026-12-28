@@ -15,7 +15,7 @@ job(name, file, line, overrides) := {
 jobs := [job("go-build", ".gitlab-ci.yml", 4, ["script", "stage"]), job("go-test", "https://h/go.yml", 9, [])]
 
 overridden := {
-	"code": "ISSUE-406",
+	"code": "GL-CI-INCLUDE-5",
 	"file": ".gitlab-ci.yml",
 	"line": 4,
 	"job": "go-build",
@@ -28,7 +28,7 @@ cases := {
 	"no group met": {
 		"groups": [["a", "x/sast"], ["b"]],
 		"want": {{
-			"code": "ISSUE-405",
+			"code": "GL-CI-INCLUDE-4",
 			"file": ".gitlab-ci.yml",
 			"line": 0,
 			"message": "The pipeline includes none of the required templates: it misses `a`, or `b`.",

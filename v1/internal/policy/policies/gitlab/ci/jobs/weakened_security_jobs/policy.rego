@@ -11,9 +11,9 @@ package gitlab.ci.jobs.weakened_security_jobs
 # METADATA
 # title: Weakened security job
 # entrypoint: true
-# description: A security job is weakened by allow_failure, when or its rules (ISSUE-410).
+# description: A security job is weakened by allow_failure, when or its rules (GL-CI-JOBS-2).
 deny contains {
-	"code": "ISSUE-410",
+	"code": "GL-CI-JOBS-2",
 	"file": job.allow_failure.file,
 	"line": job.allow_failure.line,
 	"job": job.name,
@@ -25,7 +25,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-410",
+	"code": "GL-CI-JOBS-2",
 	"file": job.when.file,
 	"line": job.when.line,
 	"job": name,
@@ -38,7 +38,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-410",
+	"code": "GL-CI-JOBS-2",
 	"file": rule.file,
 	"line": rule.line,
 	"job": job.name,

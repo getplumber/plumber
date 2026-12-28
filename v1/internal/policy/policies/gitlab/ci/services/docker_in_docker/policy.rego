@@ -15,9 +15,9 @@ import data.lib.docker_in_docker
 # METADATA
 # title: Docker-in-Docker
 # entrypoint: true
-# description: A job uses a Docker-in-Docker service (ISSUE-412), with TLS off (ISSUE-413).
+# description: A job uses a Docker-in-Docker service (GL-CI-SERVICES-1), with TLS off (GL-CI-SERVICES-2).
 deny contains {
-	"code": "ISSUE-412",
+	"code": "GL-CI-SERVICES-1",
 	"file": service.file,
 	"line": service.line,
 	"job": job.name,
@@ -28,7 +28,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-413",
+	"code": "GL-CI-SERVICES-2",
 	"file": insecure.file,
 	"line": insecure.line,
 	"job": job.name,

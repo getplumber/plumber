@@ -64,11 +64,11 @@ test_finding if {
 		"events": {},
 	}
 	{[f.code, f.file, f.line, f.job, f.message] | some f in found} == {
-		["ISSUE-209", "ci.yml", 7, "build", concat("", [
+		["GH-WORKFLOW-RUN-2", "ci.yml", 7, "build", concat("", [
 			"The script writes `$V`, which can hold the text of `github.event.issue.body`, to `$GITHUB_ENV`, ",
 			"so whoever writes its text can change the variables of the next steps.",
 		])],
-		["ISSUE-209", "ci.yml", 8, "build", concat("", [
+		["GH-WORKFLOW-RUN-2", "ci.yml", 8, "build", concat("", [
 			"The script writes `$V`, which can hold the text of `github.head_ref`, to `$GITHUB_PATH`, ",
 			"so whoever writes its text can change the `PATH` of the next steps.",
 		])],

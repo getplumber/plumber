@@ -40,6 +40,6 @@ func container() control.Control {
 	return control.Control{
 		Name:        "workflow.container",
 		Description: "Where the jobs' container images come from and how they are referenced.",
-		Issues:      control.ForbiddenTagsIssues(),
+		Issues:      control.ForbiddenTagsIssues("GH-WORKFLOW-CONTAINER-1", "GH-WORKFLOW-CONTAINER-2"),
 	}
 }

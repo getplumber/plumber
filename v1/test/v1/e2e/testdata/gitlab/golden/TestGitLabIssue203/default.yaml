@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-203",
+        "code": "GL-CI-VARIABLES-1",
         "control": "ci.variables",
         "file": ".gitlab-ci.yml",
         "job": "",

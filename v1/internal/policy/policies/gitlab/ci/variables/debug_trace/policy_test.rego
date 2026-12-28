@@ -63,7 +63,7 @@ test_finding_fields if {
 	set := [var("build", "CI_DEBUG_TRACE", "true"), var("", "CI_DEBUG_TRACE", "1")]
 	found := policy.deny with input as {"config": forbidden, "variables": set}
 	{[f.code, object.get(f, "job", ""), f.file, f.line] | some f in found} == {
-		["ISSUE-203", "build", ".gitlab-ci.yml", 3],
-		["ISSUE-203", "", ".gitlab-ci.yml", 3],
+		["GL-CI-VARIABLES-1", "build", ".gitlab-ci.yml", 3],
+		["GL-CI-VARIABLES-1", "", ".gitlab-ci.yml", 3],
 	}
 }

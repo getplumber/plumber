@@ -5,10 +5,12 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	"github.com/getplumber/plumber/v1/pkg/config/github"
@@ -66,9 +68,10 @@ func TestNewCatalog(t *testing.T) {
 		"mise.config", "mise.lockfile", "mise.versions", "mise.sources", "mise.tasks",
 	}, names, "a control is identified by its path")
 	issue := got.Controls[0].Issues[0]
-	assert.Equal(t, "ISSUE-102", issue.Code)
+	assert.Equal(t, "GH-WORKFLOW-CONTAINER-1", issue.Code)
+	assert.Equal(t, "ISSUE-102", issue.OldCode)
 	assert.Equal(t, "forbidden_tags", issue.Setting)
-	assert.Equal(t, "https://getplumber.io/docs/cli/issues/ISSUE-102", issue.DocURL)
+	assert.Equal(t, "https://getplumber.io/docs/cli/issues/GH-WORKFLOW-CONTAINER-1", issue.DocURL)
 	assert.Equal(t, "entry", issue.Role)
 	assert.Equal(t, "mutable_dependency", issue.EntryKind)
 }
@@ -154,90 +157,118 @@ func TestTextsNameKeysByTheirPath(t *testing.T) {
 
 func TestCodesAreFrozen(t *testing.T) {
 	t.Parallel()
-	want := map[string]string{
-		"ISSUE-101":  "high",
-		"ISSUE-102":  "medium",
-		"ISSUE-103":  "high",
-		"ISSUE-201":  "medium",
-		"ISSUE-202":  "medium",
-		"ISSUE-203":  "critical",
-		"ISSUE-204":  "medium",
-		"ISSUE-205":  "high",
-		"ISSUE-207":  "critical",
-		"ISSUE-209":  "high",
-		"ISSUE-302":  "high",
-		"ISSUE-307":  "low",
-		"ISSUE-309":  "critical",
-		"ISSUE-310":  "high",
-		"ISSUE-401":  "medium",
-		"ISSUE-402":  "medium",
-		"ISSUE-403":  "low",
-		"ISSUE-404":  "medium",
-		"ISSUE-405":  "high",
-		"ISSUE-406":  "medium",
-		"ISSUE-408":  "high",
-		"ISSUE-409":  "medium",
-		"ISSUE-410":  "critical",
-		"ISSUE-411":  "high",
-		"ISSUE-412":  "high",
-		"ISSUE-413":  "high",
-		"ISSUE-414":  "high",
-		"ISSUE-415":  "high",
-		"ISSUE-417":  "high",
-		"ISSUE-423":  "low",
-		"ISSUE-501":  "critical",
-		"ISSUE-502":  "high",
-		"ISSUE-503":  "high",
-		"ISSUE-504":  "high",
-		"ISSUE-505":  "high",
-		"ISSUE-506":  "medium",
-		"ISSUE-507":  "medium",
-		"ISSUE-510":  "critical",
-		"ISSUE-511":  "high",
-		"ISSUE-512":  "high",
-		"ISSUE-601":  "critical",
-		"ISSUE-701":  "high",
-		"ISSUE-702":  "high",
-		"ISSUE-703":  "critical",
-		"ISSUE-705":  "high",
-		"ISSUE-707":  "critical",
-		"ISSUE-713":  "high",
-		"ISSUE-714":  "high",
-		"ISSUE-715":  "critical",
-		"ISSUE-716":  "low",
-		"ISSUE-718":  "medium",
-		"ISSUE-801":  "medium",
-		"ISSUE-802":  "critical",
-		"ISSUE-803":  "high",
-		"ISSUE-804":  "critical",
-		"ISSUE-1001": "high",
-		"ISSUE-1002": "high",
-		"ISSUE-1003": "high",
-		"ISSUE-1004": "high",
-		"ISSUE-1005": "medium",
-		"ISSUE-1006": "medium",
-		"ISSUE-1007": "low",
-		"ISSUE-1008": "low",
-		"ISSUE-1009": "medium",
-		"ISSUE-1010": "medium",
-		"ISSUE-1011": "high",
-		"ISSUE-1012": "high",
-		"ISSUE-1013": "high",
-		"ISSUE-1014": "high",
-		"ISSUE-1015": "high",
-		"ISSUE-1016": "medium",
-		"ISSUE-1017": "medium",
-		"ISSUE-1018": "high",
-		"ISSUE-1019": "high",
+	type code struct {
+		old      string
+		severity string
 	}
-	got := map[string]string{}
-	for _, issue := range catalogIssues() {
-		if severity, ok := got[issue.Code]; ok {
-			assert.Equal(t, severity, issue.Severity, "%s has one severity", issue.Code)
-		}
-		got[issue.Code] = issue.Severity
+	want := map[string]code{
+		"GH-REPOSITORY-PROTECTION-1":   {old: "ISSUE-501", severity: "critical"},
+		"GH-REPOSITORY-PROTECTION-2":   {old: "ISSUE-505", severity: "high"},
+		"GH-REPOSITORY-PROTECTION-3":   {old: "ISSUE-510", severity: "critical"},
+		"GH-WORKFLOW-CONTAINER-1":      {old: "ISSUE-102", severity: "medium"},
+		"GH-WORKFLOW-CONTAINER-2":      {old: "ISSUE-103", severity: "high"},
+		"GH-WORKFLOW-ENV-1":            {old: "ISSUE-203", severity: "critical"},
+		"GH-WORKFLOW-JOBS-1":           {old: "ISSUE-410", severity: "critical"},
+		"GH-WORKFLOW-PERMISSIONS-1":    {old: "ISSUE-801", severity: "medium"},
+		"GH-WORKFLOW-PERMISSIONS-2":    {old: "ISSUE-803", severity: "high"},
+		"GH-WORKFLOW-RUN-1":            {old: "ISSUE-207", severity: "critical"},
+		"GH-WORKFLOW-RUN-2":            {old: "ISSUE-209", severity: "high"},
+		"GH-WORKFLOW-RUN-3":            {old: "ISSUE-411", severity: "high"},
+		"GH-WORKFLOW-RUNNERS-1":        {old: "ISSUE-511", severity: "high"},
+		"GH-WORKFLOW-RUNNERS-2":        {old: "ISSUE-512", severity: "high"},
+		"GH-WORKFLOW-SECRETS-1":        {old: "ISSUE-302", severity: "high"},
+		"GH-WORKFLOW-SECRETS-2":        {old: "ISSUE-307", severity: "low"},
+		"GH-WORKFLOW-SECRETS-3":        {old: "ISSUE-309", severity: "critical"},
+		"GH-WORKFLOW-SECRETS-4":        {old: "ISSUE-310", severity: "high"},
+		"GH-WORKFLOW-SERVICES-1":       {old: "ISSUE-412", severity: "high"},
+		"GH-WORKFLOW-SERVICES-2":       {old: "ISSUE-413", severity: "high"},
+		"GH-WORKFLOW-SYNTAX-1":         {old: "ISSUE-423", severity: "low"},
+		"GH-WORKFLOW-TRIGGERS-1":       {old: "ISSUE-705", severity: "high"},
+		"GH-WORKFLOW-TRIGGERS-2":       {old: "ISSUE-802", severity: "critical"},
+		"GH-WORKFLOW-TRIGGERS-3":       {old: "ISSUE-804", severity: "critical"},
+		"GH-WORKFLOW-USES-1":           {old: "ISSUE-402", severity: "medium"},
+		"GH-WORKFLOW-USES-2":           {old: "ISSUE-417", severity: "high"},
+		"GH-WORKFLOW-USES-3":           {old: "ISSUE-701", severity: "high"},
+		"GH-WORKFLOW-USES-4":           {old: "ISSUE-702", severity: "high"},
+		"GH-WORKFLOW-USES-5":           {old: "ISSUE-703", severity: "critical"},
+		"GH-WORKFLOW-USES-6":           {old: "ISSUE-707", severity: "critical"},
+		"GH-WORKFLOW-USES-7":           {old: "ISSUE-713", severity: "high"},
+		"GH-WORKFLOW-USES-8":           {old: "ISSUE-714", severity: "high"},
+		"GH-WORKFLOW-USES-9":           {old: "ISSUE-715", severity: "critical"},
+		"GH-WORKFLOW-USES-10":          {old: "ISSUE-716", severity: "low"},
+		"GH-WORKFLOW-USES-11":          {old: "ISSUE-718", severity: "medium"},
+		"GL-CI-IMAGE-1":                {old: "ISSUE-101", severity: "high"},
+		"GL-CI-IMAGE-2":                {old: "ISSUE-102", severity: "medium"},
+		"GL-CI-IMAGE-3":                {old: "ISSUE-103", severity: "high"},
+		"GL-CI-INCLUDE-1":              {old: "ISSUE-402", severity: "medium"},
+		"GL-CI-INCLUDE-2":              {old: "ISSUE-403", severity: "low"},
+		"GL-CI-INCLUDE-3":              {old: "ISSUE-404", severity: "medium"},
+		"GL-CI-INCLUDE-4":              {old: "ISSUE-405", severity: "high"},
+		"GL-CI-INCLUDE-5":              {old: "ISSUE-406", severity: "medium"},
+		"GL-CI-INCLUDE-6":              {old: "ISSUE-408", severity: "high"},
+		"GL-CI-INCLUDE-7":              {old: "ISSUE-409", severity: "medium"},
+		"GL-CI-INCLUDE-8":              {old: "ISSUE-414", severity: "high"},
+		"GL-CI-JOBS-1":                 {old: "ISSUE-401", severity: "medium"},
+		"GL-CI-JOBS-2":                 {old: "ISSUE-410", severity: "critical"},
+		"GL-CI-RUN-1":                  {old: "ISSUE-415", severity: "high"},
+		"GL-CI-RUNNERS-1":              {old: "ISSUE-511", severity: "high"},
+		"GL-CI-RUNNERS-2":              {old: "ISSUE-512", severity: "high"},
+		"GL-CI-SCRIPT-1":               {old: "ISSUE-204", severity: "medium"},
+		"GL-CI-SCRIPT-2":               {old: "ISSUE-411", severity: "high"},
+		"GL-CI-SERVICES-1":             {old: "ISSUE-412", severity: "high"},
+		"GL-CI-SERVICES-2":             {old: "ISSUE-413", severity: "high"},
+		"GL-CI-VARIABLES-1":            {old: "ISSUE-203", severity: "critical"},
+		"GL-CI-VARIABLES-2":            {old: "ISSUE-205", severity: "high"},
+		"GL-PROJECT-MEMBERS-1":         {old: "ISSUE-507", severity: "medium"},
+		"GL-PROJECT-MERGE-REQUEST-1":   {old: "ISSUE-502", severity: "high"},
+		"GL-PROJECT-MERGE-REQUEST-2":   {old: "ISSUE-503", severity: "high"},
+		"GL-PROJECT-MERGE-REQUEST-3":   {old: "ISSUE-504", severity: "high"},
+		"GL-PROJECT-MERGE-REQUEST-4":   {old: "ISSUE-506", severity: "medium"},
+		"GL-PROJECT-PROTECTION-1":      {old: "ISSUE-501", severity: "critical"},
+		"GL-PROJECT-PROTECTION-2":      {old: "ISSUE-505", severity: "high"},
+		"GL-PROJECT-PROTECTION-3":      {old: "ISSUE-510", severity: "critical"},
+		"GL-PROJECT-SECURITY-POLICY-1": {old: "ISSUE-601", severity: "critical"},
+		"GL-PROJECT-VARIABLES-1":       {old: "ISSUE-201", severity: "medium"},
+		"GL-PROJECT-VARIABLES-2":       {old: "ISSUE-202", severity: "medium"},
+		"MISE-CONFIG-1":                {old: "ISSUE-1010", severity: "medium"},
+		"MISE-CONFIG-2":                {old: "ISSUE-1019", severity: "high"},
+		"MISE-LOCKFILE-1":              {old: "ISSUE-1001", severity: "high"},
+		"MISE-LOCKFILE-2":              {old: "ISSUE-1002", severity: "high"},
+		"MISE-LOCKFILE-3":              {old: "ISSUE-1003", severity: "high"},
+		"MISE-LOCKFILE-4":              {old: "ISSUE-1009", severity: "medium"},
+		"MISE-LOCKFILE-5":              {old: "ISSUE-1004", severity: "high"},
+		"MISE-LOCKFILE-6":              {old: "ISSUE-1018", severity: "high"},
+		"MISE-LOCKFILE-7":              {old: "ISSUE-1005", severity: "medium"},
+		"MISE-LOCKFILE-8":              {old: "ISSUE-1006", severity: "medium"},
+		"MISE-LOCKFILE-9":              {old: "ISSUE-1007", severity: "low"},
+		"MISE-LOCKFILE-10":             {old: "ISSUE-1008", severity: "low"},
+		"MISE-SOURCES-1":               {old: "ISSUE-1013", severity: "high"},
+		"MISE-SOURCES-2":               {old: "ISSUE-1014", severity: "high"},
+		"MISE-SOURCES-3":               {old: "ISSUE-1015", severity: "high"},
+		"MISE-SOURCES-4":               {old: "ISSUE-1016", severity: "medium"},
+		"MISE-TASKS-1":                 {old: "ISSUE-1017", severity: "medium"},
+		"MISE-VERSIONS-1":              {old: "ISSUE-1011", severity: "high"},
+		"MISE-VERSIONS-2":              {old: "ISSUE-1012", severity: "high"},
 	}
-	assert.Equal(t, want, got, "a code never changes or gets another meaning")
+	got := map[string]code{}
+	for path, issue := range catalogIssues() {
+		assert.NotContains(t, got, issue.Code, "%s raises the code of another control", path)
+		got[issue.Code] = code{old: issue.OldCode, severity: issue.Severity}
+	}
+	assert.Equal(t, want, got, "a code never changes, gets another meaning or loses its old code")
+}
+
+func TestCodesAreInOrder(t *testing.T) {
+	t.Parallel()
+	last := map[string]int{}
+	for path, issue := range catalogIssues() {
+		i := strings.LastIndex(issue.Code, "-")
+		prefix := issue.Code[:i]
+		number, err := strconv.Atoi(issue.Code[i+1:])
+		require.NoError(t, err, issue.Code)
+		assert.Equal(t, last[prefix]+1, number, "the codes of %s start at 1 and follow each other", path)
+		last[prefix] = number
+	}
 }
 
 func TestEveryTextIsSet(t *testing.T) {
@@ -265,7 +296,9 @@ func TestNestedRemediation(t *testing.T) {
 		}
 	}
 	assert.ElementsMatch(t, []string{
-		"ISSUE-402", "ISSUE-402", "ISSUE-701", "ISSUE-702", "ISSUE-703", "ISSUE-707", "ISSUE-713", "ISSUE-714", "ISSUE-715", "ISSUE-716",
+		"GL-CI-INCLUDE-1", "GH-WORKFLOW-USES-1",
+		"GH-WORKFLOW-USES-3", "GH-WORKFLOW-USES-4", "GH-WORKFLOW-USES-5", "GH-WORKFLOW-USES-6", "GH-WORKFLOW-USES-7",
+		"GH-WORKFLOW-USES-8", "GH-WORKFLOW-USES-9", "GH-WORKFLOW-USES-10",
 	}, got, "the codes a nested action can raise")
 }
 
@@ -291,9 +324,9 @@ func TestLookupIssue(t *testing.T) {
 		code string
 		want want
 	}{
-		{name: "known", code: "ISSUE-102", want: want{severity: "medium", ok: true}},
-		{name: "unknown", code: "ISSUE-999"},
-		{name: "benched", code: "ISSUE-708"},
+		{name: "known", code: "GL-CI-IMAGE-2", want: want{severity: "medium", ok: true}},
+		{name: "unknown", code: "GL-CI-IMAGE-999"},
+		{name: "old code", code: "ISSUE-102"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

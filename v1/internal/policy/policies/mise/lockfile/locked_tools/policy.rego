@@ -14,9 +14,9 @@ import data.mise.tools
 # METADATA
 # title: Tool not locked
 # entrypoint: true
-# description: The lockfile has no entry for the version a tool asks for (ISSUE-1003).
+# description: The lockfile has no entry for the version a tool asks for (MISE-LOCKFILE-3).
 deny contains {
-	"code": "ISSUE-1003",
+	"code": "MISE-LOCKFILE-3",
 	"file": config.path,
 	"line": tool.line,
 	"message": _not_locked(config.lockfile.path, tool),
@@ -31,10 +31,10 @@ deny contains {
 # title: Tool in .tool-versions
 # description: |
 #   asdf's file declares a tool that no mise config beside it does, and mise
-#   never locks that file (ISSUE-1009). A repository with no mise config uses
+#   never locks that file (MISE-LOCKFILE-4). A repository with no mise config uses
 #   asdf, so its files aren't in the input.
 deny contains {
-	"code": "ISSUE-1009",
+	"code": "MISE-LOCKFILE-4",
 	"file": file.path,
 	"line": tool.line,
 	"message": $"`{file.path}` declares `{tool.name}`, which mise reads but never locks.",

@@ -33,7 +33,7 @@ test_message[name] if {
 	some name, tc in message_cases
 	found := policy.deny with input as document(base, tc.workflow)
 	found == {{
-		"code": "ISSUE-705",
+		"code": "GH-WORKFLOW-TRIGGERS-1",
 		"file": "triage.yml",
 		"line": 5,
 		"job": "label",

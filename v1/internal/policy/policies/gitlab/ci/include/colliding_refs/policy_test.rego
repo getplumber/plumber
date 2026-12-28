@@ -7,7 +7,7 @@ include(location, ref, branch, tag) := {
 }
 
 raised(location, ref) := {
-	"code": "ISSUE-402",
+	"code": "GL-CI-INCLUDE-1",
 	"file": ".gitlab-ci.yml",
 	"line": 3,
 	"message": concat("", [

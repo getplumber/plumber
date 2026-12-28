@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-715",
+        "code": "GH-WORKFLOW-USES-9",
         "control": "workflow.uses",
         "file": "action.yml",
         "job": "",
