@@ -122,3 +122,21 @@ func TestAsdfFiles(t *testing.T) {
 		{Path: "c/.tool-versions", Known: true, Tools: []asdfTool{}, Declared: none},
 	}, got)
 }
+
+func TestMergedEntry(t *testing.T) {
+	t.Parallel()
+	got := mergedEntry("age", []model.LockfileTool{
+		{Version: "1", Backend: "b", Platforms: []model.Platform{{Name: "linux-x64", Line: 2}}, Line: 1},
+		{Version: "2", Platforms: []model.Platform{{Name: "macos-arm64", Line: 6}}, UnsupportedPlatforms: []string{"windows-x64"}, Line: 5},
+	})
+	assert.Equal(t, entry{
+		Name: "age", Version: "1", Backend: "b", Line: 1, UnsupportedPlatforms: []string{"windows-x64"},
+		Platforms: []lockedPlatform{{Name: "linux-x64", Provenance: []string{}, Line: 2}, {Name: "macos-arm64", Provenance: []string{}, Line: 6}},
+	}, got)
+}
+
+func TestSelectors(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, []osSelector{}, selectors(nil))
+	assert.Equal(t, []osSelector{{Name: "macos", Arch: "arm64"}, {Name: "windows", Arch: "x64"}, {Name: "linux"}}, selectors([]string{"darwin/aarch64", "win/amd64", "linux"}))
+}

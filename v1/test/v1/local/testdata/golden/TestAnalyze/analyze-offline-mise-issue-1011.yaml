@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-sources.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1011",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-sources/issue-1011/mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "Tool `age` asks for the forbidden version `latest`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

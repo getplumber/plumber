@@ -1,0 +1,14 @@
+version: "3.0"
+mise:
+  enabled: true
+  lockfile:
+    enabled: false
+  versions:
+    enabled: true
+    forbidden_versions: [latest]
+  sources:
+    enabled: true
+    trusted_tools: ["core:*", "aqua:FiloSottile/*"]
+    trusted_registries: ["https://github.com/FiloSottile/*"]
+    trusted_replacement: ["https://mirror.acme.io/*"]
+    trusted_options: ["https://mirror.acme.io/*"]

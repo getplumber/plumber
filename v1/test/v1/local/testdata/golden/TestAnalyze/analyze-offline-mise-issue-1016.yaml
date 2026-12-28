@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-sources.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1016",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "medium",
+        "file": "mise-sources/issue-1016/mise.toml",
+        "line": 3,
+        "job": "",
+        "message": "Tool `age` sets `platforms.linux-x64.url` to `https://mirror.example.com/age`, which isn't a trusted option."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-sources.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1012",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-sources/issue-1012/mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "The version of tool `aqua:FiloSottile/age` can't be read: the version is a template, which only mise can resolve."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

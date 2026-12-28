@@ -11,6 +11,8 @@
 package mise.mise.lockfile
 
 import data.mise.mise.exempt
+import data.mise.mise.pairing
+import data.mise.mise.request
 
 # METADATA
 # title: Lockfile missing
@@ -38,7 +40,7 @@ deny contains {
 	"message": $"`{config.path}` turns mise lockfiles off with `lockfile = false`.",
 } if {
 	some config in _configs
-	some by in _turned_off(config.settings)
+	some by in pairing.turned_off(config.settings)
 	by.path == config.path
 }
 
@@ -54,7 +56,7 @@ deny contains {
 	"message": $"`{config.path}` inherits `lockfile = false` from `{by.path}`, so mise lockfiles are off.",
 } if {
 	some config in _configs
-	some by in _turned_off(config.settings)
+	some by in pairing.turned_off(config.settings)
 	by.path != config.path
 	exempt.path(input.config.exempt_paths, by.path)
 }
@@ -235,14 +237,8 @@ _configs contains config if {
 
 _locking contains config if {
 	some config in _configs
-	_turned_off(config.settings) == []
-	config.lockfile.known
+	pairing.judged(config)
 }
-
-_turned_off(settings) := [by |
-	some by in settings
-	by.lockfile == false
-]
 
 _judged(tools) := [tool |
 	some tool in tools
@@ -276,16 +272,8 @@ _named(entry) := $"`{entry.name}` {entry.version}"
 
 _list(names) := concat(" and ", [$"`{name}`" | some name in names])
 
-_not_locked(path, tool) := $"Tool `{tool.name}` can't be matched to `{path}`: {_unreadable(tool)}." if {
-	_unreadable(tool)
+_not_locked(path, tool) := $"Tool `{tool.name}` can't be matched to `{path}`: {request.unreadable(tool)}." if {
+	request.unreadable(tool)
 } else := $"Tool `{tool.name}` can't be matched to `{path}`: its format 0 records no specifiers." if {
 	input.lockfiles[path].version < 1
 } else := $"Tool `{tool.name}` = `{tool.request}` has no entry in `{path}`."
-
-_unreadable(tool) := "the version isn't a quoted string, which mise rejects" if {
-	tool.unquoted
-} else := "the version is a template, which only mise can resolve" if {
-	contains(tool.request, "{{")
-} else := "it has no version" if {
-	trim_space(tool.request) == ""
-}

@@ -20,30 +20,16 @@ type lockfileInput struct {
 }
 
 type lockingConfig struct {
-	Path     string          `json:"path"`
-	Tools    []lockingTool   `json:"tools"`
-	Lockfile pairedLockfile  `json:"lockfile"`
-	Settings []lockfileSetBy `json:"settings"`
-}
+	pairing
 
-type pairedLockfile struct {
-	Path  string `json:"path"`
-	Known bool   `json:"known"`
-}
-
-type lockfileSetBy struct {
-	Path     string `json:"path"`
-	Lockfile bool   `json:"lockfile"`
-	Line     int    `json:"line"`
+	Tools []lockingTool `json:"tools"`
 }
 
 type lockingTool struct {
-	Name     string       `json:"name"`
-	Request  string       `json:"request"`
-	Unquoted bool         `json:"unquoted"`
-	OS       []osSelector `json:"os"`
-	Line     int          `json:"line"`
-	Entry    string       `json:"entry"`
+	requestedTool
+
+	OS    []osSelector `json:"os"`
+	Entry string       `json:"entry"`
 }
 
 type osSelector struct {
@@ -99,9 +85,10 @@ type lockfileSettings struct {
 
 func Lockfile(cfg *configmise.Mise) check.Check {
 	return check.New("lockfile", "mise.mise.lockfile", cfg.Lockfile, func(doc *document.Document) (any, error) {
+		configs, lockfiles := locking(doc)
 		input := lockfileInput{
-			Configs:      []lockingConfig{},
-			Lockfiles:    map[string]*lockfile{},
+			Configs:      configs,
+			Lockfiles:    lockfiles,
 			ToolVersions: asdfFiles(doc),
 			LocalConfigs: list(doc.LocalConfigs),
 			Config: lockfileSettings{
@@ -116,65 +103,45 @@ func Lockfile(cfg *configmise.Mise) check.Check {
 		if minimum := cfg.Lockfile.MinimumLockfileVersion; minimum != nil {
 			input.Config.MinimumLockfileVersion = *minimum
 		}
-		unread := map[string]bool{}
-		for _, f := range doc.Unread {
-			unread[f.Path] = true
-		}
-		for path, l := range doc.Lockfiles {
-			input.Lockfiles[path] = &lockfile{Version: l.LockfileVersion, Line: l.LockfileVersionLine, Entries: map[string]entry{}}
-		}
-		for _, c := range doc.Configs {
-			if c.Unread {
-				continue
-			}
-			path := c.Lockfile.Path
-			out := lockingConfig{
-				Path: c.Path, Tools: []lockingTool{}, Settings: []lockfileSetBy{},
-				Lockfile: pairedLockfile{Path: path, Known: c.Lockfile.Known && !unread[path]},
-			}
-			for _, by := range c.Lockfile.SetBy {
-				out.Settings = append(out.Settings, lockfileSetBy{Path: by.Path, Lockfile: *by.Settings.Lockfile, Line: by.Settings.LockfileLine})
-			}
-			for _, t := range c.Tools {
-				out.Tools = append(out.Tools, lockingTool{
-					Name: t.Name, Request: t.Request(), Unquoted: t.Unquoted, OS: selectors(t.OS), Line: t.Line,
-					Entry: input.Lockfiles[path].entry(doc.Lockfiles[path], t),
-				})
-			}
-			input.Configs = append(input.Configs, out)
-		}
 		return input, nil
 	}).Reads(need.Configs, need.Lockfiles, need.ToolVersions)
 }
 
-func list(values []string) []string {
-	return append([]string{}, values...)
+func locking(doc *document.Document) (configs []lockingConfig, lockfiles map[string]*lockfile) {
+	configs, lockfiles = []lockingConfig{}, map[string]*lockfile{}
+	matchers := map[string]*matcher[entry]{}
+	for path, l := range doc.Lockfiles {
+		matchers[path] = newMatcher(l, mergedEntry)
+		lockfiles[path] = &lockfile{Version: l.LockfileVersion, Line: l.LockfileVersionLine, Entries: matchers[path].entries}
+	}
+	for _, c := range doc.Configs {
+		if c.Unread {
+			continue
+		}
+		out := lockingConfig{pairing: pair(doc, c), Tools: []lockingTool{}}
+		for _, t := range c.Tools {
+			out.Tools = append(out.Tools, lockingTool{requestedTool: requested(t), OS: selectors(t.OS), Entry: matchers[c.Lockfile.Path].entry(t)})
+		}
+		configs = append(configs, out)
+	}
+	return configs, lockfiles
 }
 
-func (l *lockfile) entry(from *model.Lockfile, t model.Tool) string {
-	if l == nil {
-		return ""
-	}
-	name := model.ToolName(t.Name)
-	key := name + " " + t.Request()
-	if _, ok := l.Entries[key]; ok {
-		return key
-	}
-	found := from.Find(name, t.Request())
-	if found == nil {
-		return ""
-	}
+func mergedEntry(name string, found []model.LockfileTool) entry {
+	first := found[0]
 	e := entry{
-		Name: name, Version: found.Version, Backend: found.Backend, Line: found.Line,
-		Platforms: []lockedPlatform{}, UnsupportedPlatforms: list(found.UnsupportedPlatforms),
+		Name: name, Version: first.Version, Backend: first.Backend, Line: first.Line,
+		Platforms: []lockedPlatform{}, UnsupportedPlatforms: []string{},
 	}
-	for _, p := range found.Platforms {
-		e.Platforms = append(e.Platforms, lockedPlatform{
-			Name: p.Name, URL: cmp.Or(p.URL, p.URLAPI), Checksum: p.Checksum, Provenance: list(p.ProvenanceKinds), Line: p.Line,
-		})
+	for _, t := range found {
+		e.UnsupportedPlatforms = append(e.UnsupportedPlatforms, t.UnsupportedPlatforms...)
+		for _, p := range t.Platforms {
+			e.Platforms = append(e.Platforms, lockedPlatform{
+				Name: p.Name, URL: cmp.Or(p.URL, p.URLAPI), Checksum: p.Checksum, Provenance: list(p.ProvenanceKinds), Line: p.Line,
+			})
+		}
 	}
-	l.Entries[key] = e
-	return key
+	return e
 }
 
 func selectors(entries []string) []osSelector {

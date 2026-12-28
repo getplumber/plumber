@@ -14,6 +14,14 @@ type Lockfile struct {
 	LockfileVersion     int64
 	LockfileVersionLine int
 	Tools               map[string][]LockfileTool
+	CondaPackages       []CondaPackage
+}
+
+type CondaPackage struct {
+	Platform string
+	Name     string
+	URL      string
+	Line     int
 }
 
 type LockfileTool struct {
@@ -26,12 +34,18 @@ type LockfileTool struct {
 }
 
 type Platform struct {
-	Name            string
-	URL             string
-	URLAPI          string
-	Checksum        string
-	ProvenanceKinds []string
-	Line            int
+	Name                string
+	URL                 string
+	URLAPI              string
+	Checksum            string
+	ProvenanceKinds     []string
+	AdditionalArtifacts []Artifact
+	Line                int
+}
+
+type Artifact struct {
+	URL    string
+	URLAPI string
 }
 
 func ParseLockfile(path string, data []byte) (*Lockfile, error) {
@@ -39,7 +53,7 @@ func ParseLockfile(path string, data []byte) (*Lockfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Lockfile{Path: path, LockfileVersionLine: doc.Line("lockfile_version"), Tools: map[string][]LockfileTool{}}
+	l := &Lockfile{Path: path, LockfileVersionLine: doc.Line("lockfile_version"), Tools: map[string][]LockfileTool{}, CondaPackages: condaPackages(doc)}
 	if version, ok := doc.Values["lockfile_version"].(int64); ok {
 		l.LockfileVersion = version
 	}
@@ -86,8 +100,37 @@ func platform(name string, values map[string]any, line int) Platform {
 	return Platform{
 		Name: name, Line: line,
 		URL: text(values["url"]), URLAPI: text(values["url_api"]), Checksum: text(values["checksum"]),
-		ProvenanceKinds: provenanceKinds(values["provenance"]),
+		ProvenanceKinds: provenanceKinds(values["provenance"]), AdditionalArtifacts: artifacts(values["additional_artifacts"]),
 	}
+}
+
+func artifacts(value any) []Artifact {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	var out []Artifact
+	for _, item := range items {
+		if a, ok := item.(map[string]any); ok {
+			out = append(out, Artifact{URL: text(a["url"]), URLAPI: text(a["url_api"])})
+		}
+	}
+	return out
+}
+
+func condaPackages(doc *tomldoc.Document) []CondaPackage {
+	const section = "conda-packages"
+	var out []CondaPackage
+	platforms := table(doc.Values, section)
+	for _, platform := range slices.Sorted(maps.Keys(platforms)) {
+		packages := table(platforms, platform)
+		for _, name := range slices.Sorted(maps.Keys(packages)) {
+			out = append(out, CondaPackage{
+				Platform: platform, Name: name, URL: text(table(packages, name)["url"]), Line: doc.Line(section, platform, name),
+			})
+		}
+	}
+	return out
 }
 
 func provenanceKinds(value any) []string {
@@ -100,21 +143,4 @@ func provenanceKinds(value any) []string {
 		return slices.Sorted(maps.Keys(v))
 	}
 	return nil
-}
-
-func (l *Lockfile) Find(name, version string) *LockfileTool {
-	var found *LockfileTool
-	for _, t := range l.Tools[ToolName(name)] {
-		switch {
-		case !slices.Contains(t.Specifiers, version):
-		case found == nil:
-			t.Platforms = slices.Clone(t.Platforms)
-			t.UnsupportedPlatforms = slices.Clone(t.UnsupportedPlatforms)
-			found = &t
-		default:
-			found.Platforms = append(found.Platforms, t.Platforms...)
-			found.UnsupportedPlatforms = append(found.UnsupportedPlatforms, t.UnsupportedPlatforms...)
-		}
-	}
-	return found
 }

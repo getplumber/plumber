@@ -14,7 +14,8 @@ func ParseToolVersions(path string, data []byte) (*ToolVersions, error) {
 		line++
 		text, _, _ = strings.Cut(text, "#")
 		if fields := strings.Fields(text); len(fields) > 0 {
-			v.Tools = append(v.Tools, Tool{Name: toolOptions.ReplaceAllString(strings.TrimRight(fields[0], ":"), ""), Version: strings.Join(fields[1:], " "), Line: line})
+			name, _ := SplitOptions(strings.TrimRight(fields[0], ":"), line)
+			v.Tools = append(v.Tools, Tool{Name: name, Version: strings.Join(fields[1:], " "), Line: line})
 		}
 	}
 	return v, nil

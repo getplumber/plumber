@@ -1,0 +1,3 @@
+[settings.url_replacements]
+"https://github.com/" = "https://mirror.acme.io/"
+"https://nodejs.org/" = "https://mirror.example.com/"

@@ -108,6 +108,11 @@ var miseGlobs = []struct {
 	{key: "mise.exempt_paths", separators: []rune{'/'}},
 	{key: "mise.exempt_packages"},
 	{key: "mise.lockfile.require_provenance"},
+	{key: "mise.versions.forbidden_versions"},
+	{key: "mise.sources.trusted_tools"},
+	{key: "mise.sources.trusted_registries"},
+	{key: "mise.sources.trusted_replacement"},
+	{key: "mise.sources.trusted_options"},
 }
 
 func checkMiseGlobs(settings map[string]any) error {

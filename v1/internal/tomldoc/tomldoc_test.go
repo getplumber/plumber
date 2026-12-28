@@ -77,6 +77,8 @@ func TestParse(t *testing.T) {
 		want want
 	}{
 		{name: "empty", want: want{values: map[string]any{}}},
+		{name: "a key as long as allowed", data: strings.Repeat("a", maxKey) + " = 1", want: want{values: map[string]any{strings.Repeat("a", maxKey): int64(1)}}},
+		{name: "a key too long", data: "a = 1\nb." + strings.Repeat("a", maxKey+1) + " = 1", want: want{error: "line 2: a key is longer than 1024 bytes"}},
 		{name: "values", data: "a = 1\r\n[b]\r\nc = \"d\"\r\n", want: want{values: map[string]any{"a": int64(1), "b": map[string]any{"c": "d"}}}},
 		{name: "not TOML", data: "[tools]\nnode = \n", want: want{error: "line 2: toml: "}},
 	}
