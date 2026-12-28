@@ -8,7 +8,7 @@ component(source) := {
 }
 
 raised(source) := {
-	"code": "ISSUE-414",
+	"code": "GL-CI-INCLUDE-8",
 	"file": ".gitlab-ci.yml",
 	"line": 2,
 	"message": $"The component `{source}` comes from an untrusted source.",

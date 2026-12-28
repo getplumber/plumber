@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-207",
+        "code": "GH-WORKFLOW-RUN-1",
         "control": "workflow.run",
         "file": ".github/workflows/triage.yml",
         "job": "export",
@@ -15,7 +15,7 @@ report: |
       },
       {
         "analyzer": "github",
-        "code": "ISSUE-209",
+        "code": "GH-WORKFLOW-RUN-2",
         "control": "workflow.run",
         "file": ".github/workflows/triage.yml",
         "job": "export",

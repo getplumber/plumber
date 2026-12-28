@@ -13,9 +13,9 @@ import data.mise.tools
 # METADATA
 # title: Forbidden version
 # entrypoint: true
-# description: A tool asks for a version that a forbidden pattern matches (ISSUE-1011).
+# description: A tool asks for a version that a forbidden pattern matches (MISE-VERSIONS-1).
 deny contains {
-	"code": "ISSUE-1011",
+	"code": "MISE-VERSIONS-1",
 	"file": config.path,
 	"line": tool.line,
 	"message": $"Tool `{tool.name}` asks for the forbidden version `{tool.request}`.",
@@ -28,9 +28,9 @@ deny contains {
 
 # METADATA
 # title: Version that can't be read
-# description: A tool's version is a template, is missing or isn't a string (ISSUE-1012).
+# description: A tool's version is a template, is missing or isn't a string (MISE-VERSIONS-2).
 deny contains {
-	"code": "ISSUE-1012",
+	"code": "MISE-VERSIONS-2",
 	"file": config.path,
 	"line": tool.line,
 	"message": $"The version of tool `{tool.name}` can't be read: {reason}.",

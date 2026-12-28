@@ -10,9 +10,9 @@ import data.mise.lockfile.entries
 # METADATA
 # title: Checksum missing
 # entrypoint: true
-# description: A locked download has no checksum (ISSUE-1004).
+# description: A locked download has no checksum (MISE-LOCKFILE-5).
 deny contains {
-	"code": "ISSUE-1004",
+	"code": "MISE-LOCKFILE-5",
 	"file": path,
 	"line": platform.line,
 	"message": $"{entries.named(entry)} is locked for `{platform.name}` without a checksum.",
@@ -27,9 +27,9 @@ deny contains {
 # title: Nothing to verify
 # description: |
 #   A backend that downloads binaries has an entry with no platform, or with a
-#   platform that has neither URL nor checksum (ISSUE-1018).
+#   platform that has neither URL nor checksum (MISE-LOCKFILE-6).
 deny contains {
-	"code": "ISSUE-1018",
+	"code": "MISE-LOCKFILE-6",
 	"file": path,
 	"line": entry.line,
 	"message": concat("", [
@@ -43,7 +43,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-1018",
+	"code": "MISE-LOCKFILE-6",
 	"file": path,
 	"line": platform.line,
 	"message": $"{entries.named(entry)} is locked for `{platform.name}` with no download URL or checksum.",

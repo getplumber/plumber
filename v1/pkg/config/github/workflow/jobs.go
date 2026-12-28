@@ -50,6 +50,6 @@ func jobs() control.Control {
 	return control.Control{
 		Name:        "workflow.jobs",
 		Description: "Whether the security jobs can still fail the workflow.",
-		Issues:      control.WeakenedSecurityJobsIssues(),
+		Issues:      control.WeakenedSecurityJobsIssues("GH-WORKFLOW-JOBS-1"),
 	}
 }

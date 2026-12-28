@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-1008",
+        "code": "MISE-LOCKFILE-10",
         "analyzer": "mise",
         "control": "lockfile",
         "severity": "low",

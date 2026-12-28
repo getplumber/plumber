@@ -3,7 +3,7 @@ exit: 0
 stdout: |
   gitlab.ci.image: Where the jobs' images come from and how they are referenced.
 
-  ISSUE-101  high  Untrusted image source
+  GL-CI-IMAGE-1  high  Untrusted image source
     Setting:      gitlab.ci.image.authorized_sources
     Description:  A container image is pulled from a registry that is not
                   listed in the authorized sources. Using untrusted
@@ -12,9 +12,9 @@ stdout: |
                   .plumber.yaml under
                   gitlab.ci.image.authorized_sources.trusted_urls, or add
                   the registry to the authorized list.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-101
+    Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-1
   ────────────────────────────────────────────────────────────
-  ISSUE-102  medium  Forbidden container image tag
+  GL-CI-IMAGE-2  medium  Forbidden container image tag
     Setting:      gitlab.ci.image.forbidden_tags
     Description:  A container image in the pipeline uses a tag that is
                   forbidden by the configuration (e.g., 'latest', 'dev').
@@ -25,9 +25,9 @@ stdout: |
                   forbidden tags in .plumber.yaml under
                   github.workflow.container.forbidden_tags.tags or
                   gitlab.ci.image.forbidden_tags.tags.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-102
+    Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-2
   ────────────────────────────────────────────────────────────
-  ISSUE-103  high  Container image is not pinned by digest
+  GL-CI-IMAGE-3  high  Container image is not pinned by digest
     Setting:      gitlab.ci.image.forbidden_tags
     Description:  A container image in the pipeline is not pinned by its
                   SHA256 digest. Without digest pinning, a tag can be
@@ -37,5 +37,5 @@ stdout: |
                   registry.example.com/myimage@sha256:abc123...'. You can
                   find the digest with 'docker inspect
                   --format={{.RepoDigests}} <image>'.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-103
+    Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-3
 stderr: ""

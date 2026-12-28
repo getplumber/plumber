@@ -9,9 +9,9 @@ package github.workflow.secrets.exported_context
 # METADATA
 # title: Exported secrets context
 # entrypoint: true
-# description: An expression has toJSON(secrets) (ISSUE-309).
+# description: An expression has toJSON(secrets) (GH-WORKFLOW-SECRETS-3).
 deny contains {
-	"code": "ISSUE-309",
+	"code": "GH-WORKFLOW-SECRETS-3",
 	"file": place.file,
 	"line": place.line,
 	"job": place.job,

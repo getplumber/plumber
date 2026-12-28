@@ -21,10 +21,10 @@ off := {"settings": [{"path": "mise.toml", "lockfile": false, "line": 1}]}
 
 unknown := {"lockfile": {"known": false}}
 
-untrusted(tool, name) := ["ISSUE-1013", "mise.toml", 2, $"Tool `{tool}` is `{name}`, which isn't a trusted tool."]
+untrusted(tool, name) := ["MISE-SOURCES-1", "mise.toml", 2, $"Tool `{tool}` is `{name}`, which isn't a trusted tool."]
 
 no_entry := {[
-	"ISSUE-1013", "mise.toml", 2,
+	"MISE-SOURCES-1", "mise.toml", 2,
 	"Tool `age` can't be traced to a backend: no entry in `mise.lock` records it.",
 ]}
 
@@ -59,7 +59,7 @@ cases := {
 	"1013: an entry with no backend": {
 		"backends": [],
 		"want": {[
-			"ISSUE-1013", "mise.toml", 2,
+			"MISE-SOURCES-1", "mise.toml", 2,
 			"Tool `age` can't be traced to a backend: its entry in `mise.lock` records none.",
 		]},
 	},

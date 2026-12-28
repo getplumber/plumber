@@ -13,9 +13,9 @@ import data.lib.docker_in_docker
 # METADATA
 # title: Docker-in-Docker
 # entrypoint: true
-# description: A job has a Docker-in-Docker service (ISSUE-412), with TLS off (ISSUE-413).
+# description: A job has a Docker-in-Docker service (GH-WORKFLOW-SERVICES-1), with TLS off (GH-WORKFLOW-SERVICES-2).
 deny contains {
-	"code": "ISSUE-412",
+	"code": "GH-WORKFLOW-SERVICES-1",
 	"file": job.file,
 	"line": service.line,
 	"job": job.name,
@@ -26,7 +26,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-413",
+	"code": "GH-WORKFLOW-SERVICES-2",
 	"file": job.file,
 	"line": insecure.line,
 	"job": job.name,

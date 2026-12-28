@@ -34,7 +34,7 @@ test_workflow_env if {
 	v := variable({"scope": "workflow", "job": ""})
 	found := policy.deny with input as {"config": config, "variables": [v], "scripts": []}
 	{[f.code, f.file, f.line, f.job, f.message] | some f in found} == {[
-		"ISSUE-203", "ci.yml", 3, "",
+		"GH-WORKFLOW-ENV-1", "ci.yml", 3, "",
 		"The workflow sets the debug variable `actions_step_debug` to \"true\".",
 	]}
 }
@@ -85,7 +85,7 @@ test_script_message if {
 	text := "echo ACTIONS_RUNNER_DEBUG=true >> $GITHUB_ENV"
 	found := policy.deny with input as {"config": config, "variables": [], "scripts": [script(text)]}
 	{[f.code, f.file, f.job, f.message] | some f in found} == {[
-		"ISSUE-203", "ci.yml", "build",
+		"GH-WORKFLOW-ENV-1", "ci.yml", "build",
 		"Job `build` writes the debug variable `ACTIONS_RUNNER_DEBUG` to `$GITHUB_ENV`.",
 	]}
 }

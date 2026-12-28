@@ -12,9 +12,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Unauthorized source
 # entrypoint: true
-# description: A step or a call uses an action no setting authorizes (ISSUE-713).
+# description: A step or a call uses an action no setting authorizes (GH-WORKFLOW-USES-7).
 deny contains {
-	"code": "ISSUE-713",
+	"code": "GH-WORKFLOW-USES-7",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

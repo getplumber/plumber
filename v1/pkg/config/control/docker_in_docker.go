@@ -1,9 +1,10 @@
 package control
 
-func DockerInDockerIssues() []Issue {
+func DockerInDockerIssues(service, daemon string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-412",
+			Code:        service,
+			OldCode:     "ISSUE-412",
 			Setting:     "docker_in_docker",
 			Severity:    SeverityHigh,
 			Title:       "Docker-in-Docker service detected",
@@ -12,7 +13,8 @@ func DockerInDockerIssues() []Issue {
 			Role:        RolePrivilege,
 		},
 		{
-			Code:        "ISSUE-413",
+			Code:        daemon,
+			OldCode:     "ISSUE-413",
 			Setting:     "docker_in_docker",
 			Severity:    SeverityHigh,
 			Title:       "Docker-in-Docker with insecure daemon configuration",

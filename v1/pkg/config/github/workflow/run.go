@@ -51,7 +51,8 @@ func run() control.Control {
 		Issues: slices.Concat(
 			[]control.Issue{
 				{
-					Code:        "ISSUE-207",
+					Code:        "GH-WORKFLOW-RUN-1",
+					OldCode:     "ISSUE-207",
 					Setting:     "script_injection",
 					Severity:    control.SeverityCritical,
 					Title:       "Template injection in workflow script",
@@ -61,7 +62,8 @@ func run() control.Control {
 					EntryKind:   control.EntryUntrustedExpression,
 				},
 				{
-					Code:        "ISSUE-209",
+					Code:        "GH-WORKFLOW-RUN-2",
+					OldCode:     "ISSUE-209",
 					Setting:     "env_injection",
 					Severity:    control.SeverityHigh,
 					Title:       "Untrusted content written to $GITHUB_ENV or $GITHUB_PATH",
@@ -71,7 +73,7 @@ func run() control.Control {
 					EntryKind:   control.EntryUntrustedExpression,
 				},
 			},
-			control.UnverifiedScriptsIssues(),
+			control.UnverifiedScriptsIssues("GH-WORKFLOW-RUN-3"),
 		),
 	}
 }

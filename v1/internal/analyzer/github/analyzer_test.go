@@ -88,7 +88,7 @@ func TestAnalyzerRun(t *testing.T) {
 			provider: "github",
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:workflow.container"},
+				findings: []string{"GH-WORKFLOW-CONTAINER-2:3:workflow.container"},
 				logs:     []string{"job bad is a mapping"},
 			},
 		},
@@ -103,7 +103,7 @@ func TestAnalyzerRun(t *testing.T) {
 			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs:\n  build:\n    container: node:22\n    steps:\n      - uses: acme/a@v1\n")}},
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:workflow.container", "ISSUE-701:5:workflow.uses", "ISSUE-713:5:workflow.uses"},
+				findings: []string{"GH-WORKFLOW-CONTAINER-2:3:workflow.container", "GH-WORKFLOW-USES-3:5:workflow.uses", "GH-WORKFLOW-USES-7:5:workflow.uses"},
 				logs:     []string{"github: offline, 1 import from another repository isn't read"},
 			},
 		},

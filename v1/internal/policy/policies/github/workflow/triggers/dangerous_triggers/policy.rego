@@ -2,7 +2,7 @@
 # title: A run that outsiders can start must not check out their code
 # description: |
 #   actions/checkout must not fetch code from a fork in a run that holds the
-#   repository's secrets and that an outsider can start. ISSUE-804 covers
+#   repository's secrets and that an outsider can start. GH-WORKFLOW-TRIGGERS-3 covers
 #   pull_request_target. A workflow_run is safe when every workflow it follows
 #   is in the repository and none of them runs on a pull request. A condition
 #   on the job, on the step, or on what sets the ref clears the finding when it
@@ -44,9 +44,9 @@ _guards := {
 # METADATA
 # title: Outside code checked out with secrets
 # entrypoint: true
-# description: A run that an outsider can start checks out code from a fork (ISSUE-802).
+# description: A run that an outsider can start checks out code from a fork (GH-WORKFLOW-TRIGGERS-2).
 deny contains {
-	"code": "ISSUE-802",
+	"code": "GH-WORKFLOW-TRIGGERS-2",
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,

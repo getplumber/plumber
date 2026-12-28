@@ -8,5 +8,5 @@ import (
 
 func TestUnverifiedScriptsIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-411"}, issueCodes(UnverifiedScriptsIssues()))
+	assert.Equal(t, []string{"X-1"}, issueCodes(UnverifiedScriptsIssues("X-1")))
 }

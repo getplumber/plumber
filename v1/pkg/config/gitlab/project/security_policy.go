@@ -26,7 +26,8 @@ func securityPolicy() control.Control {
 		Description: "The security policy project linked to the project.",
 		Issues: []control.Issue{
 			{
-				Code:         "ISSUE-601",
+				Code:         "GL-PROJECT-SECURITY-POLICY-1",
+				OldCode:      "ISSUE-601",
 				Setting:      "source",
 				RequiresTier: control.TierUltimate,
 				Severity:     control.SeverityCritical,

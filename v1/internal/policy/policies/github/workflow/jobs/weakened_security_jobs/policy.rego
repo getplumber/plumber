@@ -10,9 +10,9 @@ package github.workflow.jobs.weakened_security_jobs
 # METADATA
 # title: Weakened security job
 # entrypoint: true
-# description: A security job has continue-on-error (ISSUE-410).
+# description: A security job has continue-on-error (GH-WORKFLOW-JOBS-1).
 deny contains {
-	"code": "ISSUE-410",
+	"code": "GH-WORKFLOW-JOBS-1",
 	"file": job.file,
 	"line": job.line,
 	"job": job.id,

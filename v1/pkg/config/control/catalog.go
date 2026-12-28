@@ -33,6 +33,7 @@ func (c Control) Path() string {
 
 type Issue struct {
 	Code              string `json:"code"`
+	OldCode           string `json:"oldCode,omitempty"`
 	Setting           string `json:"setting"`
 	RequiresTier      string `json:"requiresTier,omitempty"`
 	Severity          string `json:"severity"`

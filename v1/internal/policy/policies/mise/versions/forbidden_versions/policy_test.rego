@@ -6,12 +6,12 @@ cases := {
 	"allowed": {"request": "24"},
 	"1011: once, however many patterns match": {
 		"request": "lts/iron",
-		"want": {["ISSUE-1011", "mise.toml", 2, "Tool `node` asks for the forbidden version `lts/iron`."]},
+		"want": {["MISE-VERSIONS-1", "mise.toml", 2, "Tool `node` asks for the forbidden version `lts/iron`."]},
 	},
 	"1012: a template isn't compared with the patterns": {
 		"request": "lts/{{ env.LTS }}",
 		"want": {[
-			"ISSUE-1012", "mise.toml", 2,
+			"MISE-VERSIONS-2", "mise.toml", 2,
 			"The version of tool `node` can't be read: the version is a template, which only mise can resolve.",
 		]},
 	},

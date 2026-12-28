@@ -1,9 +1,10 @@
 package control
 
-func BranchesIssues() []Issue {
+func BranchesIssues(unprotected, weak string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-501",
+			Code:        unprotected,
+			OldCode:     "ISSUE-501",
 			Setting:     "branches",
 			Severity:    SeverityCritical,
 			Title:       "Branch protection missing",
@@ -12,7 +13,8 @@ func BranchesIssues() []Issue {
 			Role:        RoleGate,
 		},
 		{
-			Code:        "ISSUE-505",
+			Code:        weak,
+			OldCode:     "ISSUE-505",
 			Setting:     "branches",
 			Severity:    SeverityHigh,
 			Title:       "Branch protection configuration not compliant",
@@ -23,10 +25,11 @@ func BranchesIssues() []Issue {
 	}
 }
 
-func TagsIssues() []Issue {
+func TagsIssues(code string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-510",
+			Code:        code,
+			OldCode:     "ISSUE-510",
 			Setting:     "tags",
 			Severity:    SeverityCritical,
 			Title:       "Tag pattern not protected",

@@ -12,10 +12,10 @@ import data.mise.sources.trust
 # title: URL replacement not trusted
 # entrypoint: true
 # description: |
-#   url_replacements sends downloads to a URL that isn't trusted (ISSUE-1015).
+#   url_replacements sends downloads to a URL that isn't trusted (MISE-SOURCES-3).
 #   The lockfile keeps the original URL, so only the config shows it.
 deny contains {
-	"code": "ISSUE-1015",
+	"code": "MISE-SOURCES-3",
 	"file": config.path,
 	"line": replacement.line,
 	"message": $"Downloads from `{replacement.from}` are sent to `{replacement.to}`, which isn't a trusted replacement.",

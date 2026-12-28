@@ -19,15 +19,17 @@ import data.lib.runners
 # entrypoint: true
 # description: |
 #   A job asks for a runner no authorized entry covers, a forbidden label or
-#   a GitHub-hosted runner (ISSUE-511), or only the expressions in its runs-on
-#   decide (ISSUE-512).
-deny contains runners.finding(job, capability, verdict) if {
+#   a GitHub-hosted runner (GH-WORKFLOW-RUNNERS-1), or only the expressions in its runs-on
+#   decide (GH-WORKFLOW-RUNNERS-2).
+deny contains runners.finding(_codes, job, capability, verdict) if {
 	some job in input.jobs
 	verdicts := runners.verdicts(job.requests, input.config, _hosted)
 	verdicts != []
 	capability := capabilities.in_scope(_without_token(job), {}, input.config)
 	some verdict in verdicts
 }
+
+_codes := {"unauthorized": "GH-WORKFLOW-RUNNERS-1", "unknowable": "GH-WORKFLOW-RUNNERS-2"}
 
 _hosted := {
 	"runner": "a GitHub-hosted runner",

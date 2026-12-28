@@ -14,9 +14,11 @@ import data.lib.container
 # METADATA
 # title: Forbidden tag
 # entrypoint: true
-# description: An image is on a forbidden tag (ISSUE-102), or has no digest when one is required (ISSUE-103).
+# description: |
+#   An image is on a forbidden tag (GH-WORKFLOW-CONTAINER-1), or has no digest
+#   when one is required (GH-WORKFLOW-CONTAINER-2).
 deny contains {
-	"code": "ISSUE-102",
+	"code": "GH-WORKFLOW-CONTAINER-1",
 	"file": image.file,
 	"line": image.line,
 	"job": image.job,
@@ -34,7 +36,7 @@ deny contains {
 # METADATA
 # title: Missing digest
 deny contains {
-	"code": "ISSUE-103",
+	"code": "GH-WORKFLOW-CONTAINER-2",
 	"file": image.file,
 	"line": image.line,
 	"job": image.job,

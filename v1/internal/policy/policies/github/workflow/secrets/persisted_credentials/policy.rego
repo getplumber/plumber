@@ -13,9 +13,11 @@ package github.workflow.secrets.persisted_credentials
 # METADATA
 # title: Persisted credentials
 # entrypoint: true
-# description: A checkout keeps its credentials, and a later step uploads them (ISSUE-310) or none does (ISSUE-307).
+# description: |
+#   A checkout keeps its credentials, and a later step uploads them
+#   (GH-WORKFLOW-SECRETS-4) or none does (GH-WORKFLOW-SECRETS-2).
 deny contains {
-	"code": "ISSUE-310",
+	"code": "GH-WORKFLOW-SECRETS-4",
 	"file": place.file,
 	"line": place.line,
 	"job": place.job,
@@ -32,7 +34,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-307",
+	"code": "GH-WORKFLOW-SECRETS-2",
 	"file": place.file,
 	"line": place.line,
 	"job": place.job,

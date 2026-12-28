@@ -300,7 +300,7 @@ func (*fakeWorkspace) String() string { return "workspace" }
 
 const emptyReport = "{\n  \"findings\": []\n}\n"
 
-var twoFindings = []finding.Finding{{Code: "ISSUE-103", Line: 3}, {Code: "ISSUE-103", Line: 7}}
+var twoFindings = []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-2", Line: 3}, {Code: "GH-WORKFLOW-CONTAINER-2", Line: 7}}
 
 func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyzeCommand, cmd *cobra.Command, stdout, logs *bytes.Buffer) {
 	t.Helper()
@@ -411,7 +411,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			want: want{
 				error:    assert.NoError,
-				stdout:   []string{`"code": "ISSUE-103"`, `"analyzer": "github"`, `"line": 3`},
+				stdout:   []string{`"code": "GH-WORKFLOW-CONTAINER-2"`, `"analyzer": "github"`, `"line": 3`},
 				logs:     "found 1 finding",
 				exitCode: output.IssuesFound,
 			},

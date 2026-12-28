@@ -3,6 +3,7 @@
 package corpus
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type finding struct {
@@ -28,7 +31,7 @@ type oldIssue struct {
 
 type placeFunc func(tt corpusCase, job, page string) (id, file string)
 
-func readOldFindings(tt corpusCase, data []byte, place placeFunc) ([]finding, error) {
+func readOldFindings(tt corpusCase, data []byte, codes map[string]string, place placeFunc) ([]finding, error) {
 	var report map[string]jsontext.Value
 	if err := json.Unmarshal(data, &report); err != nil {
 		return nil, fmt.Errorf("parse the old report: %w", err)
@@ -49,7 +52,7 @@ func readOldFindings(tt corpusCase, data []byte, place placeFunc) ([]finding, er
 				continue
 			}
 			page, line := splitURL(is.URL)
-			f := finding{code: is.Code}
+			f := finding{code: cmp.Or(codes[is.Code], is.Code)}
 			f.job, f.file = place(tt, is.Job, page)
 			if f.file != "" {
 				f.line = line
@@ -58,6 +61,19 @@ func readOldFindings(tt corpusCase, data []byte, place placeFunc) ([]finding, er
 		}
 	}
 	return findings, nil
+}
+
+func newCodes(provider string) map[string]string {
+	codes := map[string]string{}
+	for _, c := range config.NewCatalog("").Controls {
+		if c.Analyzer != provider {
+			continue
+		}
+		for _, issue := range c.Issues {
+			codes[issue.OldCode] = issue.Code
+		}
+	}
+	return codes
 }
 
 func splitURL(raw string) (page string, line int) {

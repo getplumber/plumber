@@ -12,9 +12,9 @@ import data.mise.sources.trust
 # entrypoint: true
 # description: |
 #   The lockfile records a download URL of a trusted tool that matches no
-#   trusted registry (ISSUE-1014).
+#   trusted registry (MISE-SOURCES-2).
 deny contains {
-	"code": "ISSUE-1014",
+	"code": "MISE-SOURCES-2",
 	"file": path,
 	"line": download.line,
 	"message": $"`{download.name}` is locked for `{download.platform}` from `{url}`, which isn't a trusted registry.",

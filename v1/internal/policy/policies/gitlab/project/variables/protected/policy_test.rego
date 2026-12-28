@@ -11,7 +11,7 @@ variable(name, protected) := {
 }
 
 raised(shown) := {
-	"code": "ISSUE-201",
+	"code": "GL-PROJECT-VARIABLES-1",
 	"file": "",
 	"line": 0,
 	"message": $"The CI/CD settings variable {shown} is not protected and reaches pipelines on unprotected branches.",

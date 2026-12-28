@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-601",
+        "code": "GL-PROJECT-SECURITY-POLICY-1",
         "control": "project.security_policy",
         "file": "",
         "job": "",

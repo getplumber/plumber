@@ -9,9 +9,9 @@ package gitlab.ci.include.colliding_refs
 # METADATA
 # title: Colliding ref
 # entrypoint: true
-# description: An include pins a ref that is both a tag and a branch of its project (ISSUE-402).
+# description: An include pins a ref that is both a tag and a branch of its project (GL-CI-INCLUDE-1).
 deny contains {
-	"code": "ISSUE-402",
+	"code": "GL-CI-INCLUDE-1",
 	"file": inc.file,
 	"line": inc.line,
 	"message": $"The include `{inc.location}` pins the ref `{inc.ref}`, {_both}",

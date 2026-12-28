@@ -17,9 +17,9 @@ import data.lib.runners
 # entrypoint: true
 # description: |
 #   A job asks for a runner no authorized entry covers, a forbidden label or
-#   a GitLab.com hosted runner (ISSUE-511), or only the variables in its tags
-#   decide (ISSUE-512).
-deny contains runners.finding(job, capability, verdict) if {
+#   a GitLab.com hosted runner (GL-CI-RUNNERS-1), or only the variables in its tags
+#   decide (GL-CI-RUNNERS-2).
+deny contains runners.finding(_codes, job, capability, verdict) if {
 	some job in input.jobs
 	not job.trigger
 	job.tags_resolved
@@ -28,6 +28,8 @@ deny contains runners.finding(job, capability, verdict) if {
 	capability := capabilities.in_scope(job, input.scripts, input.config)
 	some verdict in verdicts
 }
+
+_codes := {"unauthorized": "GL-CI-RUNNERS-1", "unknowable": "GL-CI-RUNNERS-2"}
 
 _hosted := {
 	"runner": "a GitLab.com hosted runner",

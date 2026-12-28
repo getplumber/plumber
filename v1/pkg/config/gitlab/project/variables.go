@@ -29,7 +29,8 @@ func variables() control.Control {
 		Description: "The CI/CD variables set in the project settings.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-201",
+				Code:        "GL-PROJECT-VARIABLES-1",
+				OldCode:     "ISSUE-201",
 				Setting:     "protected",
 				Severity:    control.SeverityMedium,
 				Title:       "CI/CD settings variable is not protected",
@@ -38,7 +39,8 @@ func variables() control.Control {
 				Role:        control.RolePrivilege,
 			},
 			{
-				Code:        "ISSUE-202",
+				Code:        "GL-PROJECT-VARIABLES-2",
+				OldCode:     "ISSUE-202",
 				Setting:     "masked",
 				Severity:    control.SeverityMedium,
 				Title:       "CI/CD settings variable is not masked",

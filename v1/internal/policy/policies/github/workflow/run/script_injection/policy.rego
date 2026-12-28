@@ -15,9 +15,9 @@ import data.github.workflow.run.free_text
 # METADATA
 # title: Script injection
 # entrypoint: true
-# description: A script contains an expression whose text an outsider writes (ISSUE-207).
+# description: A script contains an expression whose text an outsider writes (GH-WORKFLOW-RUN-1).
 deny contains {
-	"code": "ISSUE-207",
+	"code": "GH-WORKFLOW-RUN-1",
 	"file": line.file,
 	"line": line.line,
 	"job": line.job,

@@ -92,7 +92,7 @@ test_finding_fields if {
 	other := fn("registry.gitlab.com/other/greet:1")
 	found := policy.deny with input as {"config": untrusting, "project": project, "functions": [other]}
 	found == {{
-		"code": "ISSUE-415",
+		"code": "GL-CI-RUN-1",
 		"file": ".gitlab-ci.yml",
 		"line": 3,
 		"job": "build",

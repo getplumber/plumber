@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-102",
+        "code": "GH-WORKFLOW-CONTAINER-1",
         "control": "workflow.container",
         "file": ".github/workflows/ci.yml",
         "image": "node:latest",
@@ -17,7 +17,7 @@ report: |
       },
       {
         "analyzer": "github",
-        "code": "ISSUE-103",
+        "code": "GH-WORKFLOW-CONTAINER-2",
         "control": "workflow.container",
         "file": ".github/workflows/ci.yml",
         "image": "node:latest",

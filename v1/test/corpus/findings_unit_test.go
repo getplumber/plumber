@@ -26,9 +26,9 @@ func TestReadOldFindings(t *testing.T) {
 			want: want{findings: []finding{{code: "ISSUE-103", job: "build", file: "ci/my jobs.yml", line: 12}}},
 		},
 		{
-			name:   "a finding with no url has no file",
+			name:   "a finding with no url has no file, and its code is the new one",
 			report: `{"imageAuthorizedSourcesResult": {"issues": [{"code": "ISSUE-101", "job": ".base"}]}}`,
-			want:   want{findings: []finding{{code: "ISSUE-101", job: ".base"}}},
+			want:   want{findings: []finding{{code: "GL-CI-IMAGE-1", job: ".base"}}},
 		},
 		{
 			name:   "a project finding has no job",
@@ -62,11 +62,28 @@ func TestReadOldFindings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := readOldFindings(corpusCase{}, []byte(tt.report), gitlabPlace)
+			got, err := readOldFindings(corpusCase{}, []byte(tt.report), map[string]string{"ISSUE-101": "GL-CI-IMAGE-1"}, gitlabPlace)
 			assert.Equal(t, tt.want.err, err != nil, "error: %v", err)
 			if !tt.want.err {
 				assert.ElementsMatch(t, tt.want.findings, got)
 			}
+		})
+	}
+}
+
+func TestNewCodes(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		provider string
+		want     string
+	}{
+		{provider: providerGitHub, want: "GH-WORKFLOW-CONTAINER-1"},
+		{provider: providerGitLab, want: "GL-CI-IMAGE-2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.provider, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, newCodes(tt.provider)["ISSUE-102"])
 		})
 	}
 }

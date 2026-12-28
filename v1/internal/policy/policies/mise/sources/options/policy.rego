@@ -13,9 +13,9 @@ import data.mise.sources.trust
 # entrypoint: true
 # description: |
 #   An option of a trusted tool points its download at a URL that isn't
-#   trusted (ISSUE-1016).
+#   trusted (MISE-SOURCES-4).
 deny contains {
-	"code": "ISSUE-1016",
+	"code": "MISE-SOURCES-4",
 	"file": config.path,
 	"line": option.line,
 	"message": $"Tool `{tool.name}` sets `{concat(".", option.path)}` to `{url}`, which isn't a trusted option.",
@@ -29,9 +29,9 @@ deny contains {
 # title: Locked option not trusted
 # description: |
 #   The backend that a lock entry records carries such an option, and mise uses
-#   it (ISSUE-1016).
+#   it (MISE-SOURCES-4).
 deny contains {
-	"code": "ISSUE-1016",
+	"code": "MISE-SOURCES-4",
 	"file": path,
 	"line": backend.line,
 	"message": $"`{backend.name}` is locked with `{setting}` set to `{url}`, which isn't a trusted option.",

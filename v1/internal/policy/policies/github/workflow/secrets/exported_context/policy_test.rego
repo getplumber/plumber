@@ -3,9 +3,9 @@ package github.workflow.secrets.exported_context_test
 import data.github.workflow.secrets.exported_context as policy
 
 cases := {
-	"every secret": {"text": "${{ toJSON(secrets) }}", "codes": {"ISSUE-309"}},
-	"another case, with spaces": {"text": "${{ tojson( Secrets ) }}", "codes": {"ISSUE-309"}},
-	"inside another call": {"text": "${{ contains(toJSON(secrets), 'x') }}", "codes": {"ISSUE-309"}},
+	"every secret": {"text": "${{ toJSON(secrets) }}", "codes": {"GH-WORKFLOW-SECRETS-3"}},
+	"another case, with spaces": {"text": "${{ tojson( Secrets ) }}", "codes": {"GH-WORKFLOW-SECRETS-3"}},
+	"inside another call": {"text": "${{ contains(toJSON(secrets), 'x') }}", "codes": {"GH-WORKFLOW-SECRETS-3"}},
 	"one secret": {"text": "${{ toJSON(secrets.NPM_TOKEN) }}", "codes": set()},
 	"another context": {"text": "${{ toJSON(github) }}", "codes": set()},
 }
@@ -29,7 +29,7 @@ test_one_finding_per_line if {
 test_finding if {
 	found := policy.deny with input as {"expressions": [expression(7, "${{ toJSON(secrets) }}")]}
 	found == {{
-		"code": "ISSUE-309",
+		"code": "GH-WORKFLOW-SECRETS-3",
 		"file": "ci.yml",
 		"line": 7,
 		"job": "deploy",

@@ -27,9 +27,9 @@ _approvals(n) := $"{n} approvals" if n != 1
 # METADATA
 # title: Too few approvals
 # entrypoint: true
-# description: No rule covering all protected branches requires enough approvals (ISSUE-502).
+# description: No rule covering all protected branches requires enough approvals (GL-PROJECT-MERGE-REQUEST-1).
 deny contains {
-	"code": "ISSUE-502",
+	"code": "GL-PROJECT-MERGE-REQUEST-1",
 	"file": "",
 	"line": 0,
 	"message": sprintf("%s requires %s, below the configured minimum of %d.", [

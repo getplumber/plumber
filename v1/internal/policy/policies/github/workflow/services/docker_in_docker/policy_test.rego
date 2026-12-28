@@ -3,12 +3,12 @@ package github.workflow.services.docker_in_docker_test
 import data.github.workflow.services.docker_in_docker as policy
 
 dind := [
-	"ISSUE-412", 6,
+	"GH-WORKFLOW-SERVICES-1", 6,
 	"Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
 ]
 
 insecure := [
-	"ISSUE-413", 9,
+	"GH-WORKFLOW-SERVICES-2", 9,
 	concat("", [
 		"Job `build` runs Docker-in-Docker with an insecure daemon: ",
 		"the `DOCKER_TLS_CERTDIR` variable is empty, so TLS is off.",

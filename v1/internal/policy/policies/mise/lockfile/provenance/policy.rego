@@ -10,9 +10,9 @@ import data.mise.lockfile.entries
 # METADATA
 # title: Provenance not trusted
 # entrypoint: true
-# description: A locked download records a provenance that isn't trusted (ISSUE-1005).
+# description: A locked download records a provenance that isn't trusted (MISE-LOCKFILE-7).
 deny contains {
-	"code": "ISSUE-1005",
+	"code": "MISE-LOCKFILE-7",
 	"file": path,
 	"line": platform.line,
 	"message": concat("", [
@@ -28,9 +28,9 @@ deny contains {
 
 # METADATA
 # title: Provenance missing
-# description: A download of a backend that must record its provenance has none (ISSUE-1006).
+# description: A download of a backend that must record its provenance has none (MISE-LOCKFILE-8).
 deny contains {
-	"code": "ISSUE-1006",
+	"code": "MISE-LOCKFILE-8",
 	"file": path,
 	"line": platform.line,
 	"message": $"{entries.named(entry)} is locked for `{platform.name}` from `{entry.backend}` without provenance.",

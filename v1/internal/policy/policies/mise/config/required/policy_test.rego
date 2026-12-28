@@ -3,7 +3,7 @@ package mise.config.required_test
 import data.mise.config.required as policy
 
 missing := {{
-	"code": "ISSUE-1010",
+	"code": "MISE-CONFIG-1",
 	"file": "",
 	"line": 0,
 	"message": concat("", [

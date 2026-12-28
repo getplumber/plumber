@@ -65,6 +65,6 @@ func protection() control.Control {
 	return control.Control{
 		Name:        "project.protection",
 		Description: "The protection of branches and tags in the project settings.",
-		Issues:      slices.Concat(control.BranchesIssues(), control.TagsIssues()),
+		Issues:      slices.Concat(control.BranchesIssues("GL-PROJECT-PROTECTION-1", "GL-PROJECT-PROTECTION-2"), control.TagsIssues("GL-PROJECT-PROTECTION-3")),
 	}
 }

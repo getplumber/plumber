@@ -28,6 +28,6 @@ func services() control.Control {
 	return control.Control{
 		Name:        "workflow.services",
 		Description: "The services the jobs start.",
-		Issues:      control.DockerInDockerIssues(),
+		Issues:      control.DockerInDockerIssues("GH-WORKFLOW-SERVICES-1", "GH-WORKFLOW-SERVICES-2"),
 	}
 }

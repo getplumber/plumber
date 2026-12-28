@@ -10,8 +10,8 @@ already covers several hosts, so it is matched as written.
 is on a forbidden tag.
 
 An image with neither tag nor digest counts as `latest`, the tag Docker pulls, on both providers. On
-GitLab the old CLI did the same, so `image: node` raises ISSUE-102.
+GitLab the old CLI did the same, so `image: node` raises `GL-CI-IMAGE-2`.
 
-`trusted_urls` patterns (ISSUE-101) are matched as the old CLI matched them, against registry/name:tag
+`trusted_urls` patterns (`GL-CI-IMAGE-1`) are matched as the old CLI matched them, against registry/name:tag
 with no `library` added: `alpine` is `docker.io/alpine:latest` and `index.docker.io/acme/app` is
 `docker.io/acme/app:latest`. The default patterns, such as `docker.io/node:*`, are written for that form.

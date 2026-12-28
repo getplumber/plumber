@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-202",
+        "code": "GL-PROJECT-VARIABLES-2",
         "control": "project.variables",
         "file": "",
         "job": "",

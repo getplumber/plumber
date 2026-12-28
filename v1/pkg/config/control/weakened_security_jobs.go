@@ -1,9 +1,10 @@
 package control
 
-func WeakenedSecurityJobsIssues() []Issue {
+func WeakenedSecurityJobsIssues(code string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-410",
+			Code:        code,
+			OldCode:     "ISSUE-410",
 			Setting:     "weakened_security_jobs",
 			Severity:    SeverityCritical,
 			Title:       "Security job weakened",

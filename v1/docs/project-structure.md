@@ -21,7 +21,7 @@ Packages marked with a step number don't exist yet.
 v1/
   cmd/plumber/main.go        build info, run the root command, exit code
   pkg/                       the API the platform imports (see Public API)
-    config/                  the .plumber.yaml types, their defaults and the catalog of ISSUE codes
+    config/                  the .plumber.yaml types, their defaults and the catalog of issue codes
       control/               what both providers share: the enabled toggle, the catalog's types, common issues
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place controls, on both providers, one file per control
@@ -137,7 +137,7 @@ and describes every key.
   ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
-- Each check has its settings, default and ISSUE codes, with their texts, in one file
+- Each check has its settings, default and issue codes, with their texts, in one file
   ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
 - Checks that span several values, such as the syntax of a `required` expression, come with the code that needs
   them.
@@ -198,12 +198,12 @@ shared code. Each row checks its tag with `git ls-remote` and analyzes the proje
 the reference, and takes the tag with `--branch <tag>`. The rewrite takes `--ref <tag>`.
 
 v1 is the candidate, and the harness compares how many findings each side has per key, until step 12 settles the
-report.
+report. It reads the new code of each finding of the old CLI from the catalog.
 
-- On GitLab, a finding on a job that the project's `.gitlab-ci.yml` defines is keyed by ISSUE code, job, file and line.
+- On GitLab, a finding on a job that the project's `.gitlab-ci.yml` defines is keyed by issue code, job, file and line.
   One on a job from an include is keyed by code and job, since the old CLI points at the `include:` line. One with no
   job is keyed by its code. The harness reads the job names from `.gitlab-ci.yml` at the pinned commit.
-- On GitHub, a finding in a workflow of the project is keyed by ISSUE code, job, file and line. One in an imported
+- On GitHub, a finding in a workflow of the project is keyed by issue code, job, file and line. One in an imported
   action or in a workflow of another repository is keyed by code, file and line, and counts once: v1 raises one finding
   per imported line, and the old CLI one per job that reaches it. A file of another repository is its URL. A finding
   with no file is keyed by its code, and its job if it has one.
@@ -269,7 +269,7 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
 15. Checks of [zizmor](https://github.com/zizmorcore/zizmor) and
     [poutine](https://github.com/boostsecurityio/poutine): first an inventory in `v1/docs/` that maps each of their
     rules to an existing check, a new one, or the reason to leave it out. Then the missing checks, one family per
-    PR, with Plumber's own ISSUE codes.
+    PR, with Plumber's own issue codes.
 16. Platform: `platform/backend` moves to the `pkg/` packages, and its stored policies to the v1 names
     ([monorepo#939](https://github.com/getplumber/monorepo/issues/939)).
 17. `config init` (monorepo#972): its questions on the v1 controls and checks, and its answers written on top of

@@ -25,14 +25,14 @@ cases := {
 	"1005: kinds that aren't trusted": {
 		"lockfiles": platform({"provenance": ["gpg", "minisign", "slsa"]}),
 		"want": {[
-			"ISSUE-1005", "mise.lock", 7,
+			"MISE-LOCKFILE-7", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `gpg` and `minisign`.",
 		]},
 	},
 	"1006: no provenance": {
 		"lockfiles": platform({"provenance": []}), "settings": {"required": ["aqua:*"]},
 		"want": {[
-			"ISSUE-1006", "mise.lock", 7,
+			"MISE-LOCKFILE-8", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` from `aqua:a/age` without provenance.",
 		]},
 	},

@@ -3,7 +3,7 @@ package github.workflow.uses.archived_test
 import data.github.workflow.uses.archived as policy
 
 cases := {
-	"archived": {"repositories": {"acme/a": {"isArchived": true}}, "codes": {"ISSUE-702"}},
+	"archived": {"repositories": {"acme/a": {"isArchived": true}}, "codes": {"GH-WORKFLOW-USES-4"}},
 	"maintained": {"repositories": {"acme/a": {"isArchived": false}}, "codes": set()},
 	"not read": {"repositories": {}, "codes": set()},
 }
@@ -17,7 +17,7 @@ test_deny[name] if {
 test_finding if {
 	found := policy.deny with input as {"references": [step], "repositories": {"acme/a": {"isArchived": true}}}
 	found == {{
-		"code": "ISSUE-702",
+		"code": "GH-WORKFLOW-USES-4",
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",

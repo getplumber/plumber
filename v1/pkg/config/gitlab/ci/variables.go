@@ -50,9 +50,10 @@ func variables() control.Control {
 	return control.Control{
 		Name:        "ci.variables",
 		Description: "The variables the CI configuration sets.",
-		Issues: append(control.DebugTraceIssues(),
+		Issues: append(control.DebugTraceIssues("GL-CI-VARIABLES-1"),
 			control.Issue{
-				Code:        "ISSUE-205",
+				Code:        "GL-CI-VARIABLES-2",
+				OldCode:     "ISSUE-205",
 				Setting:     "overridden_variables",
 				Severity:    control.SeverityHigh,
 				Title:       "Job variable overrides controlled variable",

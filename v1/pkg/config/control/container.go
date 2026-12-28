@@ -1,9 +1,10 @@
 package control
 
-func ForbiddenTagsIssues() []Issue {
+func ForbiddenTagsIssues(forbiddenTag, noDigest string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-102",
+			Code:        forbiddenTag,
+			OldCode:     "ISSUE-102",
 			Setting:     "forbidden_tags",
 			Severity:    SeverityMedium,
 			Title:       "Forbidden container image tag",
@@ -13,7 +14,8 @@ func ForbiddenTagsIssues() []Issue {
 			EntryKind:   EntryMutableDependency,
 		},
 		{
-			Code:        "ISSUE-103",
+			Code:        noDigest,
+			OldCode:     "ISSUE-103",
 			Setting:     "forbidden_tags",
 			Severity:    SeverityHigh,
 			Title:       "Container image is not pinned by digest",

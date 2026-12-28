@@ -23,7 +23,7 @@ test_deny[name] if {
 	config := {"required_groups": tc.groups}
 	found := policy.deny with input as {"uses": uses, "unread": 0, "folded": folded, "config": config}
 	found == {{
-		"code": "ISSUE-417",
+		"code": "GH-WORKFLOW-USES-2",
 		"file": "",
 		"line": 0,
 		"message": $"The workflows use none of the required actions and reusable workflows: they miss {missing}.",

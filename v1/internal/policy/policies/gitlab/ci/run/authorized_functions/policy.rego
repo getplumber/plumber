@@ -12,9 +12,9 @@ package gitlab.ci.run.authorized_functions
 # METADATA
 # title: Untrusted function source
 # entrypoint: true
-# description: A `run:` step calls a function from a source the configuration doesn't trust (ISSUE-415).
+# description: A `run:` step calls a function from a source the configuration doesn't trust (GL-CI-RUN-1).
 deny contains {
-	"code": "ISSUE-415",
+	"code": "GL-CI-RUN-1",
 	"file": fn.file,
 	"line": fn.line,
 	"job": fn.job,

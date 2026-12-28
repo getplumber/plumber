@@ -4,7 +4,7 @@ import data.gitlab.project.members.quota as policy
 
 members := {"owner": 1, "maintainer": 3, "developer": 10, "total": 20}
 
-finding(text) := {"code": "ISSUE-507", "file": "", "line": 0, "message": $"The project has {text}."}
+finding(text) := {"code": "GL-PROJECT-MEMBERS-1", "file": "", "line": 0, "message": $"The project has {text}."}
 
 test_member_quota if {
 	cases := [

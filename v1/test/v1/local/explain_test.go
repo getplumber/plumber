@@ -9,6 +9,7 @@ func TestExplain(t *testing.T) {
 	tests := []cliCase{
 		{name: "explain-control", args: []string{"explain", "gitlab.ci.image"}},
 		{name: "explain-unknown-code", args: []string{"explain", "BOGUS"}},
+		{name: "explain-new-code", args: []string{"explain", "GL-CI-IMAGE-1"}},
 		{name: "explain-code", args: []string{"explain", "ISSUE-101"}},
 		{name: "explain-code-of-two-controls", args: []string{"explain", "ISSUE-102"}},
 		{name: "explain-mise", args: []string{"explain", "mise.sources"}},

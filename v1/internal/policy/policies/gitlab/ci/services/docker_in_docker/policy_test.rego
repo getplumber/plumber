@@ -86,14 +86,14 @@ test_deny[name] if {
 test_insecure_daemon_off if {
 	jobs := [job([dind], [variable("")], [])]
 	found := policy.deny with input as {"config": {"detect_insecure_daemon": false}, "jobs": jobs}
-	{f.code | some f in found} == {"ISSUE-412"}
+	{f.code | some f in found} == {"GL-CI-SERVICES-1"}
 }
 
 test_finding_fields if {
 	jobs := [job([dind], [variable("")], [])]
 	found := policy.deny with input as {"config": {"detect_insecure_daemon": true}, "jobs": jobs}
 	{[f.code, f.job, f.file, f.line] | some f in found} == {
-		["ISSUE-412", "build", ".gitlab-ci.yml", 6],
-		["ISSUE-413", "build", "ci/a.yml", 4],
+		["GL-CI-SERVICES-1", "build", ".gitlab-ci.yml", 6],
+		["GL-CI-SERVICES-2", "build", "ci/a.yml", 4],
 	}
 }

@@ -12,9 +12,9 @@ import data.mise.exempt
 # METADATA
 # title: Mise config missing
 # entrypoint: true
-# description: No mise config outside the exempted paths (ISSUE-1010).
+# description: No mise config outside the exempted paths (MISE-CONFIG-1).
 deny contains {
-	"code": "ISSUE-1010",
+	"code": "MISE-CONFIG-1",
 	"file": "",
 	"line": 0,
 	"message": concat("", [

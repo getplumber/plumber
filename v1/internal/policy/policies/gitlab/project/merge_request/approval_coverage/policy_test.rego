@@ -3,7 +3,7 @@ package gitlab.project.merge_request.approval_coverage_test
 import data.gitlab.project.merge_request.approval_coverage as policy
 
 finding(defined) := {
-	"code": "ISSUE-504",
+	"code": "GL-PROJECT-MERGE-REQUEST-3",
 	"file": "",
 	"line": 0,
 	"message": $"No merge request approval rule applies to all protected branches ({defined} defined).",

@@ -74,7 +74,7 @@ test_guard[condition] if {
 test_finding if {
 	found := policy.deny with input as document(object.union(base, {"events": ["fork", "gollum"]}))
 	found == {{
-		"code": "ISSUE-802",
+		"code": "GH-WORKFLOW-TRIGGERS-2",
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",

@@ -10,9 +10,9 @@ import data.mise.exempt
 # METADATA
 # title: Local config committed
 # entrypoint: true
-# description: A config meant for one person is committed (ISSUE-1019).
+# description: A config meant for one person is committed (MISE-CONFIG-2).
 deny contains {
-	"code": "ISSUE-1019",
+	"code": "MISE-CONFIG-2",
 	"file": path,
 	"line": 0,
 	"message": $"`{path}` is a mise local config, and it's committed: every clone and CI run loads it.",

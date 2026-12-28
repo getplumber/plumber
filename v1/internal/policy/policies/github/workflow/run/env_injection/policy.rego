@@ -16,9 +16,9 @@ import data.github.workflow.run.free_text
 # METADATA
 # title: Environment injection
 # entrypoint: true
-# description: A script writes text of an outsider to $GITHUB_ENV or $GITHUB_PATH (ISSUE-209).
+# description: A script writes text of an outsider to $GITHUB_ENV or $GITHUB_PATH (GH-WORKFLOW-RUN-2).
 deny contains {
-	"code": "ISSUE-209",
+	"code": "GH-WORKFLOW-RUN-2",
 	"file": write.file,
 	"line": write.line,
 	"job": write.job,

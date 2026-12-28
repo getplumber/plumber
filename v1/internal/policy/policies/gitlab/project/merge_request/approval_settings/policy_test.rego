@@ -29,7 +29,7 @@ every_clause := [
 ]
 
 finding(clauses) := {
-	"code": "ISSUE-503",
+	"code": "GL-PROJECT-MERGE-REQUEST-2",
 	"file": "",
 	"line": 0,
 	"message": $"Merge request approval settings do not match the policy: {concat(", ", clauses)}.",

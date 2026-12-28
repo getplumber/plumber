@@ -50,7 +50,7 @@ own := {
 test_unverified[name] if {
 	some name, text in unverified
 	found := policy.deny with input as input_of(text, "github.com/acme/my.app")
-	{f.code | some f in found} == {"ISSUE-411"}
+	{f.code | some f in found} == {"GH-WORKFLOW-RUN-3"}
 }
 
 test_own_file[name] if {
@@ -62,7 +62,7 @@ test_own_file[name] if {
 test_own_file_of_an_unknown_repository[name] if {
 	some name, text in own
 	found := policy.deny with input as input_of(text, "")
-	{f.code | some f in found} == {"ISSUE-411"}
+	{f.code | some f in found} == {"GH-WORKFLOW-RUN-3"}
 }
 
 input_of(text, repository) := {
@@ -79,7 +79,7 @@ script(text, fields) := object.union(
 test_own_file_on_another_host[name] if {
 	some name, text in own
 	found := policy.deny with input as input_of(text, "ghes.corp.io/acme/my.app")
-	{f.code | some f in found} == {"ISSUE-411"}
+	{f.code | some f in found} == {"GH-WORKFLOW-RUN-3"}
 }
 
 test_own_file_and_trusted_url if {

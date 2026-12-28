@@ -36,7 +36,8 @@ func sources() control.Control {
 		Description: "Where mise downloads the tools from.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-1013",
+				Code:        "MISE-SOURCES-1",
+				OldCode:     "ISSUE-1013",
 				Setting:     "tools",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool is not trusted",
@@ -45,7 +46,8 @@ func sources() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1014",
+				Code:        "MISE-SOURCES-2",
+				OldCode:     "ISSUE-1014",
 				Setting:     "registries",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a locked download URL is not a trusted registry",
@@ -54,7 +56,8 @@ func sources() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1015",
+				Code:        "MISE-SOURCES-3",
+				OldCode:     "ISSUE-1015",
 				Setting:     "replacements",
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a URL replacement is not trusted",
@@ -63,7 +66,8 @@ func sources() control.Control {
 				Role:        control.RoleHygiene,
 			},
 			{
-				Code:        "ISSUE-1016",
+				Code:        "MISE-SOURCES-4",
+				OldCode:     "ISSUE-1016",
 				Setting:     "options",
 				Severity:    control.SeverityMedium,
 				Title:       "mise: a tool option sets an untrusted URL",

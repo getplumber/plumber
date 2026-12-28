@@ -24,7 +24,7 @@ test_deny[name] if {
 test_finding if {
 	found := policy.deny with input as {"lines": [line({})], "events": {}}
 	found == {{
-		"code": "ISSUE-207",
+		"code": "GH-WORKFLOW-RUN-1",
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",

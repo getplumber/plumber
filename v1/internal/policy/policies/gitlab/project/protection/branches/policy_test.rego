@@ -21,7 +21,10 @@ rule(pattern, push, merge) := {
 
 strict := rule("main", [40], [40])
 
-unprotected(name) := {"code": "ISSUE-501", "file": "", "line": 0, "message": $"Branch `{name}` is not protected."}
+unprotected(name) := {
+	"code": "GL-PROJECT-PROTECTION-1", "file": "", "line": 0,
+	"message": $"Branch `{name}` is not protected.",
+}
 
 merge_reason := "merge access level 20 is more permissive than the configured 30"
 
@@ -30,7 +33,7 @@ push_reason := "push access level 30 is more permissive than the configured 40"
 reasons := $"force push is allowed, {merge_reason}, and {push_reason}"
 
 non_compliant(name, reasons) := {
-	"code": "ISSUE-505",
+	"code": "GL-PROJECT-PROTECTION-2",
 	"file": "",
 	"line": 0,
 	"message": $"Branch `{name}` has non-compliant protection settings: {reasons}.",

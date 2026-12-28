@@ -8,5 +8,5 @@ import (
 
 func TestDebugTraceIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-203"}, issueCodes(DebugTraceIssues()))
+	assert.Equal(t, []string{"X-1"}, issueCodes(DebugTraceIssues("X-1")))
 }

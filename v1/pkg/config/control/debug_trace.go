@@ -1,9 +1,10 @@
 package control
 
-func DebugTraceIssues() []Issue {
+func DebugTraceIssues(code string) []Issue {
 	return []Issue{
 		{
-			Code:        "ISSUE-203",
+			Code:        code,
+			OldCode:     "ISSUE-203",
 			Setting:     "debug_trace",
 			Severity:    SeverityCritical,
 			Title:       "Pipeline enables CI debug trace",

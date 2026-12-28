@@ -10,9 +10,9 @@ package github.workflow.permissions.write_all_permissions
 # METADATA
 # title: Every permission granted
 # entrypoint: true
-# description: A job runs with write-all permissions (ISSUE-803).
+# description: A job runs with write-all permissions (GH-WORKFLOW-PERMISSIONS-2).
 deny contains {
-	"code": "ISSUE-803",
+	"code": "GH-WORKFLOW-PERMISSIONS-2",
 	"file": job.file,
 	"line": job.permissions.line,
 	"job": job.name,

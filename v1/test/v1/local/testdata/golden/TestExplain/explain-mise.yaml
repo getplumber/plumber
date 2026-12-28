@@ -3,7 +3,7 @@ exit: 0
 stdout: |
   mise.sources: Where mise downloads the tools from.
 
-  ISSUE-1013  high  mise: a tool is not trusted
+  MISE-SOURCES-1  high  mise: a tool is not trusted
     Setting:      mise.sources.tools
     Description:  A tool in a mise config matches no pattern of
                   `mise.sources.tools.trusted`. The pattern is matched
@@ -18,9 +18,9 @@ stdout: |
                   `aqua:` or a core tool), add it to
                   `mise.sources.tools.trusted` once you have reviewed it, or
                   list it in `mise.exempt_packages`.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1013
+    Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-1
   ────────────────────────────────────────────────────────────
-  ISSUE-1014  high  mise: a locked download URL is not a trusted registry
+  MISE-SOURCES-2  high  mise: a locked download URL is not a trusted registry
     Setting:      mise.sources.registries
     Description:  A platform entry of `mise.lock` records a download URL
                   (`url`, `url_api`, or the `url` of an additional artifact
@@ -33,9 +33,9 @@ stdout: |
                   records its URL, or add the registry to
                   `mise.sources.registries.trusted` once you operate or
                   trust it.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1014
+    Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-2
   ────────────────────────────────────────────────────────────
-  ISSUE-1015  high  mise: a URL replacement is not trusted
+  MISE-SOURCES-3  high  mise: a URL replacement is not trusted
     Setting:      mise.sources.replacements
     Description:  A mise config sets `[settings] url_replacements`, and a
                   replacement URL matches no pattern of
@@ -46,9 +46,9 @@ stdout: |
     Remediation:  Remove the replacement, or add its URL to
                   `mise.sources.replacements.trusted` once you operate or
                   trust the host.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1015
+    Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-3
   ────────────────────────────────────────────────────────────
-  ISSUE-1016  medium  mise: a tool option sets an untrusted URL
+  MISE-SOURCES-4  medium  mise: a tool option sets an untrusted URL
     Setting:      mise.sources.options
     Description:  A tool that `mise.sources.tools` does not report sets an
                   option that changes where it is downloaded from, to a URL
@@ -63,5 +63,5 @@ stdout: |
                   you operate it (a GitHub Enterprise server, an internal
                   mirror), or list the tool in `mise.exempt_packages` once
                   reviewed.
-    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1016
+    Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-4
 stderr: ""

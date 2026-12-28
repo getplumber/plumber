@@ -3,7 +3,7 @@ package github.workflow.secrets.inherited_secrets_test
 import data.github.workflow.secrets.inherited_secrets as policy
 
 cases := {
-	"every secret": {"secrets": "inherit", "codes": {"ISSUE-302"}},
+	"every secret": {"secrets": "inherit", "codes": {"GH-WORKFLOW-SECRETS-1"}},
 	"secrets by name": {"secrets": "", "codes": set()},
 }
 
@@ -16,7 +16,7 @@ test_deny[name] if {
 test_finding if {
 	found := policy.deny with input as {"calls": [call("inherit")]}
 	found == {{
-		"code": "ISSUE-302",
+		"code": "GH-WORKFLOW-SECRETS-1",
 		"file": "ci.yml",
 		"line": 5,
 		"job": "publish",

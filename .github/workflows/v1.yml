@@ -69,7 +69,7 @@ jobs:
       - name: Run the local rows
         run: make -C v1 test-integration-v1
 
-  # The e2e rows of the rewrite (test/v1/e2e), one per ISSUE code and
+  # The e2e rows of the rewrite (test/v1/e2e), one per issue code and
   # configuration, on the plumber-cli-e2e fixture repository of each provider,
   # and one row for the mise codes on plumber-mise-example, with one job per
   # provider. The old CLI's suite (test/v0/e2e) has no job: run

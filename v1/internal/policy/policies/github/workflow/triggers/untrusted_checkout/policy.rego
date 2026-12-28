@@ -14,9 +14,9 @@ _untrusted := `(?i)github\.(head_ref|event\.(number|pull_request\.(head\.(sha|re
 # METADATA
 # title: Pull request checked out with secrets
 # entrypoint: true
-# description: A pull_request_target run checks out the head of the pull request (ISSUE-804).
+# description: A pull_request_target run checks out the head of the pull request (GH-WORKFLOW-TRIGGERS-3).
 deny contains {
-	"code": "ISSUE-804",
+	"code": "GH-WORKFLOW-TRIGGERS-3",
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,

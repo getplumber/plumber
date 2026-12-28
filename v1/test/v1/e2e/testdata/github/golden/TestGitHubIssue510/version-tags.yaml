@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "github",
-        "code": "ISSUE-510",
+        "code": "GH-REPOSITORY-PROTECTION-3",
         "control": "repository.protection",
         "file": "",
         "job": "",

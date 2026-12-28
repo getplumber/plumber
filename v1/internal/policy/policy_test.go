@@ -60,12 +60,12 @@ func TestEval(t *testing.T) {
 			want: want{
 				findings: []finding.Finding{
 					{
-						Code: "ISSUE-102", Severity: "medium",
+						Code: "GH-WORKFLOW-CONTAINER-1", Severity: "medium",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
 					},
 					{
-						Code: "ISSUE-103", Severity: "high",
+						Code: "GH-WORKFLOW-CONTAINER-2", Severity: "high",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses image `node:latest` without a digest.",
 					},
@@ -170,18 +170,18 @@ func TestFindings(t *testing.T) {
 	}{
 		{
 			name: "severity of the code",
-			rs:   result([]any{map[string]any{"code": "ISSUE-102", "line": 3, "control": "a"}}),
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Line: 3, Control: "a", Severity: "medium"}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a"}}),
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium"}}, error: assert.NoError},
 		},
 		{
 			name: "severity set by the policy",
-			rs:   result([]any{map[string]any{"code": "ISSUE-102", "severity": "low"}}),
-			want: want{findings: []finding.Finding{{Code: "ISSUE-102", Severity: "low"}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "severity": "low"}}),
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Severity: "low"}}, error: assert.NoError},
 		},
 		{
 			name: "unknown code",
-			rs:   result([]any{map[string]any{"code": "ISSUE-999"}}),
-			want: want{error: errorContains("the catalog has no ISSUE-999")},
+			rs:   result([]any{map[string]any{"code": "GL-CI-IMAGE-999"}}),
+			want: want{error: errorContains("the catalog has no GL-CI-IMAGE-999")},
 		},
 		{name: "empty deny set", rs: result([]any{}), want: want{findings: []finding.Finding{}, error: assert.NoError}},
 		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no deny set")}},
@@ -203,7 +203,7 @@ func TestFindings(t *testing.T) {
 }
 
 func raisedCodes(c *ast.Compiler, module *ast.Module) []string {
-	issueCode := regexp.MustCompile(`^ISSUE-\d+$`)
+	issueCode := regexp.MustCompile(`^(GH|GL|MISE)(-[A-Z]+)+-\d+$`)
 	codes := map[string]bool{}
 	seen := map[*ast.Rule]bool{}
 	var visit func(rule *ast.Rule)

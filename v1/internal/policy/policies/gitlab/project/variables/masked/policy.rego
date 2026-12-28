@@ -8,9 +8,9 @@ package gitlab.project.variables.masked
 # METADATA
 # title: Unmasked variable
 # entrypoint: true
-# description: A CI/CD settings variable isn't masked (ISSUE-202).
+# description: A CI/CD settings variable isn't masked (GL-PROJECT-VARIABLES-2).
 deny contains {
-	"code": "ISSUE-202",
+	"code": "GL-PROJECT-VARIABLES-2",
 	"file": "",
 	"line": 0,
 	"message": $"The CI/CD settings variable {_variable(v)} is not masked and its value prints in job logs.",

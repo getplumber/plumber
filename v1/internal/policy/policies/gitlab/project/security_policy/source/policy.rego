@@ -33,9 +33,9 @@ _matches if {
 # METADATA
 # title: No security policy project
 # entrypoint: true
-# description: No security policy project is linked to the project (ISSUE-601).
+# description: No security policy project is linked to the project (GL-PROJECT-SECURITY-POLICY-1).
 deny contains {
-	"code": "ISSUE-601",
+	"code": "GL-PROJECT-SECURITY-POLICY-1",
 	"file": "",
 	"line": 0,
 	"message": $"No GitLab security policy project is linked to this project{_expected}, or the token can't read it.",
@@ -45,9 +45,9 @@ deny contains {
 
 # METADATA
 # title: Unexpected security policy project
-# description: The linked security policy project isn't the expected one (ISSUE-601).
+# description: The linked security policy project isn't the expected one (GL-PROJECT-SECURITY-POLICY-1).
 deny contains {
-	"code": "ISSUE-601",
+	"code": "GL-PROJECT-SECURITY-POLICY-1",
 	"file": "",
 	"line": 0,
 	"message": $"The linked GitLab security policy project ({_linked}) is not the expected one{_expected}.",

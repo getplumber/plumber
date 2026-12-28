@@ -12,9 +12,9 @@ import data.gitlab.ci.include.forbidden
 # METADATA
 # title: Outdated include
 # entrypoint: true
-# description: An include uses a version older than the latest one (ISSUE-403).
+# description: An include uses a version older than the latest one (GL-CI-INCLUDE-2).
 deny contains {
-	"code": "ISSUE-403",
+	"code": "GL-CI-INCLUDE-2",
 	"file": inc.file,
 	"line": inc.line,
 	"message": $"The include `{inc.source}` uses version `{inc.version}` while the latest is `{inc.latest}`.",

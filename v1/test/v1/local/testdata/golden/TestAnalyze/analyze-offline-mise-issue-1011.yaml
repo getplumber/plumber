@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-1011",
+        "code": "MISE-VERSIONS-1",
         "analyzer": "mise",
         "control": "versions",
         "severity": "high",

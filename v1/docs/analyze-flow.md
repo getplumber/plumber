@@ -155,7 +155,7 @@ the findings of all the analyzers are merged into one report and one score.
 `analyze --offline` reads the working directory, or the root of the git clone it is in, uncommitted edits included.
 Without git, or outside a clone, it reads the working directory. Each analyzer whose files are there runs, whatever the
 provider. `mise` is off by default and names no file: it runs as soon as one of its checks is on, so that a repository
-with no mise config raises ISSUE-1010. A run with nothing to analyze is an error that exits 2 and names each analyzer
+with no mise config raises `MISE-CONFIG-1`. A run with nothing to analyze is an error that exits 2 and names each analyzer
 with its first file. It needs no token, sends no request and skips the
 preflight, so imports and settings aren't read: a control that needs what only the provider gives doesn't run, and
 each analyzer logs what it didn't read. A target, `--ref`
@@ -199,7 +199,7 @@ it. A finding points at the tool in the config, or at its entry in the lockfile.
 `mise.versions` and `mise.sources` read what a config asks for, committed local configs included. A tool must be
 trusted under its key when the key names a backend (`aqua:jqlang/jq`), and under each backend its lock entry records,
 since mise installs from those. `mise.sources.registries` and `mise.sources.options` leave out the tools that
-`mise.sources.tools` reports, and check every tool when it is off. A short name that nothing records can't be trusted, so it raises ISSUE-1013, unless
+`mise.sources.tools` reports, and check every tool when it is off. A short name that nothing records can't be trusted, so it raises `MISE-SOURCES-1`, unless
 `mise.lockfile` reports the missing lockfile or entry in the same run or the run lists the file that would tell as unread. A mise file with
 a key longer than 1 KiB counts as unreadable.
 

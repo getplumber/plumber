@@ -8,5 +8,5 @@ import (
 
 func TestWeakenedSecurityJobsIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-410"}, issueCodes(WeakenedSecurityJobsIssues()))
+	assert.Equal(t, []string{"X-1"}, issueCodes(WeakenedSecurityJobsIssues("X-1")))
 }

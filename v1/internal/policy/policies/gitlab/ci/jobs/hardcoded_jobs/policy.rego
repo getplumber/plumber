@@ -10,9 +10,9 @@ package gitlab.ci.jobs.hardcoded_jobs
 # METADATA
 # title: Hardcoded job
 # entrypoint: true
-# description: A job is defined in the project's own CI files (ISSUE-401).
+# description: A job is defined in the project's own CI files (GL-CI-JOBS-1).
 deny contains {
-	"code": "ISSUE-401",
+	"code": "GL-CI-JOBS-1",
 	"file": job.file,
 	"line": job.line,
 	"job": job.name,

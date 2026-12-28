@@ -60,8 +60,8 @@ func protection() control.Control {
 		Name:        "repository.protection",
 		Description: "The protection of branches and tags in the repository settings.",
 		Issues: slices.Concat(
-			control.BranchesIssues(),
-			control.TagsIssues(),
+			control.BranchesIssues("GH-REPOSITORY-PROTECTION-1", "GH-REPOSITORY-PROTECTION-2"),
+			control.TagsIssues("GH-REPOSITORY-PROTECTION-3"),
 		),
 	}
 }

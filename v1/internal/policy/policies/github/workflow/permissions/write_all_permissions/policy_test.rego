@@ -3,7 +3,7 @@ package github.workflow.permissions.write_all_permissions_test
 import data.github.workflow.permissions.write_all_permissions as policy
 
 denied := {
-	"code": "ISSUE-803",
+	"code": "GH-WORKFLOW-PERMISSIONS-2",
 	"file": "ci.yml",
 	"line": 2,
 	"job": "build",

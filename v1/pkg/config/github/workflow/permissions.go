@@ -35,7 +35,8 @@ func permissions() control.Control {
 		Description: "The permissions the workflows give their token.",
 		Issues: []control.Issue{
 			{
-				Code:        "ISSUE-801",
+				Code:        "GH-WORKFLOW-PERMISSIONS-1",
+				OldCode:     "ISSUE-801",
 				Setting:     "missing_permissions",
 				Severity:    control.SeverityMedium,
 				Title:       "Workflow has no explicit `permissions:` block",
@@ -44,7 +45,8 @@ func permissions() control.Control {
 				Role:        control.RolePrivilege,
 			},
 			{
-				Code:        "ISSUE-803",
+				Code:        "GH-WORKFLOW-PERMISSIONS-2",
+				OldCode:     "ISSUE-803",
 				Setting:     "write_all_permissions",
 				Severity:    control.SeverityHigh,
 				Title:       "Excessive workflow permissions",

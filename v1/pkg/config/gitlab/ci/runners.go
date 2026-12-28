@@ -18,6 +18,6 @@ func runners() control.Control {
 	return control.Control{
 		Name:        "ci.runners",
 		Description: "The runners the jobs run on.",
-		Issues:      control.AuthorizedRunnersIssues(),
+		Issues:      control.AuthorizedRunnersIssues("GL-CI-RUNNERS-1", "GL-CI-RUNNERS-2"),
 	}
 }

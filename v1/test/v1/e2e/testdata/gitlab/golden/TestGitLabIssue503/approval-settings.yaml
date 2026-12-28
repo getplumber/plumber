@@ -5,7 +5,7 @@ report: |
     "findings": [
       {
         "analyzer": "gitlab",
-        "code": "ISSUE-503",
+        "code": "GL-PROJECT-MERGE-REQUEST-2",
         "control": "project.merge_request",
         "file": "",
         "job": "",

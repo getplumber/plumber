@@ -15,9 +15,9 @@ import data.lib.debug_trace
 # METADATA
 # title: Debug logging on
 # entrypoint: true
-# description: An env or a write to $GITHUB_ENV turns on a forbidden debug variable (ISSUE-203).
+# description: An env or a write to $GITHUB_ENV turns on a forbidden debug variable (GH-WORKFLOW-ENV-1).
 deny contains {
-	"code": "ISSUE-203",
+	"code": "GH-WORKFLOW-ENV-1",
 	"file": v.file,
 	"line": v.line,
 	"job": v.job,
@@ -29,7 +29,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-203",
+	"code": "GH-WORKFLOW-ENV-1",
 	"file": script.file,
 	"line": steps.line(script, offset),
 	"job": script.job,

@@ -1,6 +1,6 @@
 ---
 name: add-check
-description: Use when adding a check or an ISSUE code to v1/, or moving a control's checks to Go-built inputs.
+description: Use when adding a check or an issue code to v1/, or moving a control's checks to Go-built inputs.
 ---
 
 # Add a check
@@ -13,10 +13,12 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 ## Steps
 
-1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group: `mise/lockfile.go`), or `pkg/config/control/` when both
-   providers have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
-   turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
-   ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.
+1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group:
+   `mise/lockfile.go`), or `pkg/config/control/` when both providers have the check: its settings, its default and its
+   issue codes with their texts. `Setting` names the block that turns a code on. A new code takes the next number of
+   its control, such as `GL-CI-IMAGE-4`, and no `OldCode`. It goes in the frozen list of `pkg/config/catalog_test.go`;
+   an existing one never changes ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to
+   `docs/config-reference.md`.
 2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `scripts`, `workflows`…). Mark one
    `check.Optional` when the check copes without it. A new need is declared in the analyzer's `need` package, and its read goes in the analyzer's `needs.go`, with the field of `document.Document` it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.
 3. **Input.** In the analyzer's package for the control, one file per check, such as

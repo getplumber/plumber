@@ -24,12 +24,12 @@ cases := {
 	"a checksum": {},
 	"1004: no checksum": {
 		"lockfiles": platform({"checksum": ""}),
-		"want": {["ISSUE-1004", "mise.lock", 7, "`age` 1.3.2 is locked for `linux-x64` without a checksum."]},
+		"want": {["MISE-LOCKFILE-5", "mise.lock", 7, "`age` 1.3.2 is locked for `linux-x64` without a checksum."]},
 	},
 	"1018: no platform": {
 		"lockfiles": locks({"platforms": []}),
 		"want": {[
-			"ISSUE-1018", "mise.lock", 3,
+			"MISE-LOCKFILE-6", "mise.lock", 3,
 			"`age` 1.3.2 is locked from `aqua:a/age` with no platform, so no download URL or checksum.",
 		]},
 	},
@@ -39,7 +39,7 @@ cases := {
 	"1018: a platform with nothing to verify": {
 		"lockfiles": platform({"url": "", "checksum": ""}),
 		"want": {[
-			"ISSUE-1018", "mise.lock", 7,
+			"MISE-LOCKFILE-6", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` with no download URL or checksum.",
 		]},
 	},

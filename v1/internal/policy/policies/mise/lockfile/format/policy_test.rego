@@ -13,7 +13,7 @@ cases := {
 	"the minimum": {},
 	"1008: an old format": {
 		"settings": {"minimum_version": 6},
-		"want": {["ISSUE-1008", "mise.lock", 1, "The lockfile has format 5, older than the required format 6."]},
+		"want": {["MISE-LOCKFILE-10", "mise.lock", 1, "The lockfile has format 5, older than the required format 6."]},
 	},
 	"an exempted config": {"configs": changed({"path": "examples/mise.toml"}), "settings": {"minimum_version": 6}},
 	"lockfiles are off": {

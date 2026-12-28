@@ -20,7 +20,7 @@ evil := "https://evil.example/a"
 sets(options) := changed({"options": [{"path": path, "urls": urls, "line": 3} | some [path, urls] in options]}, {})
 
 option(name, url) := [
-	"ISSUE-1016", "mise.toml", 3,
+	"MISE-SOURCES-4", "mise.toml", 3,
 	$"Tool `age` sets `{name}` to `{url}`, which isn't a trusted option.",
 ]
 
@@ -60,7 +60,7 @@ cases := {
 	"1016: an option the lockfile adds": {
 		"backends": [object.union(backend, {"options": [{"path": ["api_url"], "urls": [evil], "line": 4}]})],
 		"want": {[
-			"ISSUE-1016", "mise.lock", 4,
+			"MISE-SOURCES-4", "mise.lock", 4,
 			$"`aqua:filosottile/age` is locked with `api_url` set to `{evil}`, which isn't a trusted option.",
 		]},
 	},

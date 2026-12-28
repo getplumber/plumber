@@ -8,7 +8,7 @@ include(version, latest) := {
 }
 
 raised(version, latest) := {
-	"code": "ISSUE-403",
+	"code": "GL-CI-INCLUDE-2",
 	"file": ".gitlab-ci.yml",
 	"line": 3,
 	"message": $"The include `gitlab.com/c/scan/scan` uses version `{version}` while the latest is `{latest}`.",

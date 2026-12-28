@@ -7,8 +7,8 @@ sha := "b4ffde65f46336ab88eb53be808477a3936bae11"
 tag := {"name": "v1"}
 
 cases := {
-	"a tag": {"ref": "v1", "revision": {}, "codes": {"ISSUE-701"}},
-	"no ref": {"ref": "", "revision": {}, "codes": {"ISSUE-701"}},
+	"a tag": {"ref": "v1", "revision": {}, "codes": {"GH-WORKFLOW-USES-3"}},
+	"no ref": {"ref": "", "revision": {}, "codes": {"GH-WORKFLOW-USES-3"}},
 	"a commit": {"ref": sha, "revision": {}, "codes": set()},
 	"an immutable release": {
 		"ref": "v1", "revision": {"tag": tag, "release": {"immutable": true}},
@@ -16,15 +16,15 @@ cases := {
 	},
 	"a release that can change": {
 		"ref": "v1", "revision": {"tag": tag, "release": {"immutable": false}},
-		"codes": {"ISSUE-701"},
+		"codes": {"GH-WORKFLOW-USES-3"},
 	},
 	"a tag with no release": {
 		"ref": "v1", "revision": {"tag": tag},
-		"codes": {"ISSUE-701"},
+		"codes": {"GH-WORKFLOW-USES-3"},
 	},
 	"an immutable release, and a branch of the same name": {
 		"ref": "v1", "revision": {"tag": tag, "branch": tag, "release": {"immutable": true}},
-		"codes": {"ISSUE-701"},
+		"codes": {"GH-WORKFLOW-USES-3"},
 	},
 }
 
@@ -80,7 +80,7 @@ test_lockfile[name] if {
 test_finding if {
 	found := policy.deny with input as input_of(step, {})
 	found == {{
-		"code": "ISSUE-701",
+		"code": "GH-WORKFLOW-USES-3",
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",

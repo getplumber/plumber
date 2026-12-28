@@ -18,9 +18,9 @@ import data.mise.exempt
 # METADATA
 # title: Required tasks missing
 # entrypoint: true
-# description: A project declares no task for some of the required patterns (ISSUE-1017).
+# description: A project declares no task for some of the required patterns (MISE-TASKS-1).
 deny contains {
-	"code": "ISSUE-1017",
+	"code": "MISE-TASKS-1",
 	"file": project.config,
 	"line": 0,
 	"message": concat("", [

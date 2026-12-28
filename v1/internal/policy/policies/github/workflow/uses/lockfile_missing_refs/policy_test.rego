@@ -35,7 +35,7 @@ test_deny[name] if {
 
 test_finding if {
 	found := policy.deny with input as input_of({}, [])
-	{[f.code, f.file, f.line, f.job] | some f in found} == {["ISSUE-718", "f.yml", 5, "build"]}
+	{[f.code, f.file, f.line, f.job] | some f in found} == {["GH-WORKFLOW-USES-11", "f.yml", 5, "build"]}
 }
 
 test_names if {

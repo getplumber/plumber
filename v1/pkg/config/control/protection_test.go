@@ -13,8 +13,8 @@ func TestProtectionIssues(t *testing.T) {
 		issues []Issue
 		want   []string
 	}{
-		{name: "branches", issues: BranchesIssues(), want: []string{"ISSUE-501", "ISSUE-505"}},
-		{name: "tags", issues: TagsIssues(), want: []string{"ISSUE-510"}},
+		{name: "branches", issues: BranchesIssues("X-1", "X-2"), want: []string{"X-1", "X-2"}},
+		{name: "tags", issues: TagsIssues("X-1"), want: []string{"X-1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

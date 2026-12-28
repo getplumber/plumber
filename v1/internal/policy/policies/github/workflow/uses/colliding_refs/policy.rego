@@ -13,9 +13,9 @@ import data.github.workflow.uses.references
 # METADATA
 # title: Colliding ref
 # entrypoint: true
-# description: A step or a call names a ref that is both a tag and a branch (ISSUE-402).
+# description: A step or a call names a ref that is both a tag and a branch (GH-WORKFLOW-USES-1).
 deny contains {
-	"code": "ISSUE-402",
+	"code": "GH-WORKFLOW-USES-1",
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,

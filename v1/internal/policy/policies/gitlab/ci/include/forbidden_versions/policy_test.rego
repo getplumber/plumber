@@ -8,7 +8,7 @@ include(version) := {
 }
 
 raised(version) := {
-	"code": "ISSUE-404",
+	"code": "GL-CI-INCLUDE-3",
 	"file": ".gitlab-ci.yml",
 	"line": 3,
 	"message": $"The include `/templates/build.yml` uses the forbidden version `{version}`.",

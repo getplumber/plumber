@@ -1,9 +1,9 @@
 differences:
-  - key: 'ISSUE-307 "check-changelog-entry" .github/workflows/enforce-changelog.yml:0'
+  - key: 'GH-WORKFLOW-SECRETS-2 "check-changelog-entry" .github/workflows/enforce-changelog.yml:0'
     reason: 'The old CLI doesn''t find the line of this checkout.'
-  - key: 'ISSUE-307 "check-changelog-entry" .github/workflows/enforce-changelog.yml:51'
+  - key: 'GH-WORKFLOW-SECRETS-2 "check-changelog-entry" .github/workflows/enforce-changelog.yml:51'
     reason: 'The old CLI doesn''t find the line of this checkout.'
-  - key: 'ISSUE-713 "check-changelog-entry" .github/workflows/enforce-changelog.yml:0'
+  - key: 'GH-WORKFLOW-USES-7 "check-changelog-entry" .github/workflows/enforce-changelog.yml:0'
     reason: 'The old CLI doesn''t find the line of this action.'
-  - key: 'ISSUE-713 "check-changelog-entry" .github/workflows/enforce-changelog.yml:39'
+  - key: 'GH-WORKFLOW-USES-7 "check-changelog-entry" .github/workflows/enforce-changelog.yml:39'
     reason: 'The old CLI doesn''t find the line of this action.'

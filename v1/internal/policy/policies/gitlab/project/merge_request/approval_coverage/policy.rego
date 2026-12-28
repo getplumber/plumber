@@ -15,9 +15,9 @@ _covered if {
 # METADATA
 # title: Protected branches without an approval rule
 # entrypoint: true
-# description: No approval rule applies to all protected branches (ISSUE-504).
+# description: No approval rule applies to all protected branches (GL-PROJECT-MERGE-REQUEST-3).
 deny contains {
-	"code": "ISSUE-504",
+	"code": "GL-PROJECT-MERGE-REQUEST-3",
 	"file": "",
 	"line": 0,
 	"message": $"No merge request approval rule applies to all protected branches ({count(input.rules)} defined).",

@@ -48,9 +48,9 @@ _deviations := [$"{subject} {_text(key, actual)} (expected {_text(key, wanted)})
 # METADATA
 # title: Non-compliant merge settings
 # entrypoint: true
-# description: The merge request settings of the project differ from the policy (ISSUE-506).
+# description: The merge request settings of the project differ from the policy (GL-PROJECT-MERGE-REQUEST-4).
 deny contains {
-	"code": "ISSUE-506",
+	"code": "GL-PROJECT-MERGE-REQUEST-4",
 	"file": "",
 	"line": 0,
 	"message": $"Merge request settings do not match the policy: {concat(", ", _deviations)}.",

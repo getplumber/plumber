@@ -17,21 +17,24 @@ cases := {
 	"committed": {},
 	"1001: no lockfile": {
 		"configs": changed({"tools": [object.union(age, {"line": 9}), age]}), "lockfiles": [],
-		"want": {["ISSUE-1001", "mise.toml", 2, "`mise.toml` declares tools, but its lockfile `mise.lock` isn't committed."]},
+		"want": {[
+			"MISE-LOCKFILE-1", "mise.toml", 2,
+			"`mise.toml` declares tools, but its lockfile `mise.lock` isn't committed.",
+		]},
 	},
 	"1001: only an exempted tool": {"configs": changed({"tools": [object.union(age, {"name": "jq"})]}), "lockfiles": []},
 	"1001: the lockfile can't be known": {"configs": changed({"lockfile": {"known": false}}), "lockfiles": []},
 	"1001: an exempted config": {"configs": changed({"path": "examples/mise.toml"}), "lockfiles": []},
 	"1002: turned off, so nothing else is judged": {
 		"configs": changed(off("mise.toml")), "lockfiles": [],
-		"want": {["ISSUE-1002", "mise.toml", 5, "`mise.toml` turns mise lockfiles off with `lockfile = false`."]},
+		"want": {["MISE-LOCKFILE-2", "mise.toml", 5, "`mise.toml` turns mise lockfiles off with `lockfile = false`."]},
 	},
 	"1002: turned on": {"configs": changed({"settings": [{"path": "mise.toml", "lockfile": true, "line": 5}]})},
 	"1002: by a parent that has its own finding": {"configs": changed(off("a/mise.toml")), "lockfiles": []},
 	"1002: by an exempted parent": {
 		"configs": changed(off("examples/mise.toml")),
 		"want": {[
-			"ISSUE-1002", "mise.toml", 0,
+			"MISE-LOCKFILE-2", "mise.toml", 0,
 			"`mise.toml` inherits `lockfile = false` from `examples/mise.toml`, so mise lockfiles are off.",
 		]},
 	},

@@ -8,5 +8,5 @@ import (
 
 func TestCollidingRefsIssues(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"ISSUE-402"}, issueCodes(CollidingRefsIssues()))
+	assert.Equal(t, []string{"X-1"}, issueCodes(CollidingRefsIssues("X-1")))
 }

@@ -1,4 +1,4 @@
 command: plumber explain ISSUE-102
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: ISSUE-102 belongs to github.workflow.container and gitlab.ci.image; run 'plumber explain github.workflow.container'\n"
+stderr: "The command is terminated due to an error: ISSUE-102 is now GH-WORKFLOW-CONTAINER-1 (github.workflow.container) and GL-CI-IMAGE-2 (gitlab.ci.image); run 'plumber explain github.workflow.container'\n"

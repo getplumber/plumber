@@ -11,9 +11,9 @@ import data.gitlab.ci.include.required
 # METADATA
 # title: Required component missing
 # entrypoint: true
-# description: The pipeline includes none of the groups of required components (ISSUE-408).
+# description: The pipeline includes none of the groups of required components (GL-CI-INCLUDE-6).
 deny contains {
-	"code": "ISSUE-408",
+	"code": "GL-CI-INCLUDE-6",
 	"file": input.file,
 	"line": 0,
 	"message": $"The pipeline includes none of the required components: it misses {missing}.",
@@ -22,7 +22,7 @@ deny contains {
 }
 
 deny contains {
-	"code": "ISSUE-409",
+	"code": "GL-CI-INCLUDE-7",
 	"file": r.job.file,
 	"line": r.job.line,
 	"job": r.job.name,

@@ -4,7 +4,7 @@ stdout: |
   {
     "findings": [
       {
-        "code": "ISSUE-102",
+        "code": "GL-CI-IMAGE-2",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "medium",
@@ -16,7 +16,7 @@ stdout: |
         "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GL-CI-IMAGE-3",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "high",
@@ -28,7 +28,7 @@ stdout: |
         "message": "Job `build` uses image `node:latest` without a digest."
       },
       {
-        "code": "ISSUE-102",
+        "code": "GL-CI-IMAGE-2",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "medium",
@@ -40,7 +40,7 @@ stdout: |
         "message": "Job `prod-eu` uses the forbidden tag `latest` of image `debian:latest`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GL-CI-IMAGE-3",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "high",
@@ -52,7 +52,7 @@ stdout: |
         "message": "Job `prod-eu` uses image `debian:latest` without a digest."
       },
       {
-        "code": "ISSUE-102",
+        "code": "GL-CI-IMAGE-2",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "medium",
@@ -64,7 +64,7 @@ stdout: |
         "message": "Job `prod` uses the forbidden tag `latest` of image `alpine:latest`."
       },
       {
-        "code": "ISSUE-103",
+        "code": "GL-CI-IMAGE-3",
         "analyzer": "gitlab",
         "control": "ci.image",
         "severity": "high",

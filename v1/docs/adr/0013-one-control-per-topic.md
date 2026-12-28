@@ -7,7 +7,7 @@ and type after `--controls`.
 
 Each check has its own `enabled` and its own settings. Two other designs were
 dropped. With settings only, each check would turn off in its own way, and the 6 checks of
-`gitlab.ci.include` would share one flat list of keys. With checks skipped by ISSUE code, a user would have to
+`gitlab.ci.include` would share one flat list of keys. With checks skipped by issue code, a user would have to
 look the codes up to read their own file.
 
 A check runs when its control and the check itself are both on. Every control is on in the built-in
@@ -31,4 +31,4 @@ A group only sorts: it has no `enabled`, so turning a check off still takes one 
 
 `--controls` takes the full path of a control or of a group, `gitlab.ci.variables` or `gitlab.ci`. For mise, that is `mise.lockfile` or `mise`. A bare `variables`
 is an error, since it would name both `gitlab.ci.variables` and `gitlab.project.variables`. It takes no check, so it can't run a single one. The report names the control, and
-the ISSUE code says which check raised the finding.
+the issue code says which check raised the finding.
