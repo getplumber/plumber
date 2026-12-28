@@ -67,7 +67,7 @@ func analyzers(ran *[]string) []Analyzer {
 			},
 			findings: []finding.Finding{{Code: "ISSUE-102", File: "b"}}},
 		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci"}, ran: ran,
-			controls: []check.Control{ctl("container", ciFile)}},
+			controls: []check.Control{ctl("ci.image", ciFile), ctl("ci.jobs", ciFile), ctl("project.members", protections)}},
 		fake{name: "mise", markers: []string{"mise.toml"}, ran: ran,
 			controls: []check.Control{ctl("mise", miseFiles)},
 			findings: []finding.Finding{{Code: "ISSUE-1001", File: "a"}}},
@@ -99,7 +99,7 @@ func TestNewPlan(t *testing.T) {
 		},
 		{
 			name: "controls with no file need read no file",
-			only: []string{"protection"},
+			only: []string{"github.protection"},
 			want: want{analyzers: []string{"github"}, ran: []string{"github.protection"}},
 		},
 		{
@@ -122,8 +122,8 @@ func TestNewPlan(t *testing.T) {
 			},
 		},
 		{
-			name: "a control alone",
-			only: []string{"container"},
+			name: "a control",
+			only: []string{"github.container"},
 			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container"}},
 		},
 		{
@@ -138,23 +138,23 @@ func TestNewPlan(t *testing.T) {
 		},
 		{
 			name: "a skipped control of an analyzer that doesn't run",
-			skip: []string{"gitlab.container", "mise"},
+			skip: []string{"gitlab.ci.image", "mise"},
 			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container", "github.protection"}},
 		},
 		{
 			name: "unknown names",
-			only: []string{"bogus", "github.bogus", "bogus"},
-			want: want{error: "unknown control names: bogus, github.bogus (valid: container, github.container, github.protection, github.workflow, gitlab.container, mise, mise.mise, protection, workflow)\nforge closed"},
+			only: []string{"bogus", "github.bogus", "bogus", "container", "ci.image", "gitlab"},
+			want: want{error: "unknown control names: bogus, github.bogus, container, ci.image, gitlab (valid: github, github.container, github.protection, github.workflow, gitlab.ci, gitlab.ci.image, gitlab.ci.jobs, gitlab.project, gitlab.project.members, mise, mise.mise)\nforge closed"},
 		},
 		{
 			name: "a control of an analyzer that doesn't run",
-			only: []string{"gitlab.container"},
-			want: want{error: "controls that no analyzer of this run has: gitlab.container\nforge closed"},
+			only: []string{"gitlab.ci.image", "gitlab.ci"},
+			want: want{error: "controls that no analyzer of this run has: gitlab.ci.image, gitlab.ci\nforge closed"},
 		},
 		{
 			name: "a control turned off",
-			only: []string{"workflow", "container"},
-			want: want{error: "controls turned off in the configuration: workflow\nforge closed"},
+			only: []string{"github.workflow", "github.container"},
+			want: want{error: "controls turned off in the configuration: github.workflow\nforge closed"},
 		},
 	}
 	for _, tt := range tests {
@@ -210,7 +210,7 @@ func TestNewPlanOffline(t *testing.T) {
 
 func TestNewPlanOfflineWithoutMarkers(t *testing.T) {
 	t.Parallel()
-	gitlab := fake{name: "gitlab", markers: []string{"/ci"}, controls: []check.Control{ctl("container", ciFile)}}
+	gitlab := fake{name: "gitlab", markers: []string{"/ci"}, controls: []check.Control{ctl("ci.image", ciFile)}}
 	mise := fake{name: "mise", controls: []check.Control{ctl("mise", miseFiles)}}
 	off := fake{name: "mise", controls: []check.Control{{Name: "mise"}}}
 	type want struct {
@@ -238,8 +238,8 @@ func TestNewPlanOfflineWithoutMarkers(t *testing.T) {
 		{
 			name:      "a control of an analyzer whose files aren't there",
 			analyzers: []Analyzer{gitlab, mise},
-			only:      []string{"container"},
-			want:      want{error: "controls that no analyzer of this run has: container"},
+			only:      []string{"gitlab.ci"},
+			want:      want{error: "controls that no analyzer of this run has: gitlab.ci"},
 		},
 	}
 	for _, tt := range tests {
@@ -344,7 +344,7 @@ func TestEmptyPlan(t *testing.T) {
 		Analyzers: analyzers(nil),
 		Workspace: files{err: errors.New("not read")},
 		Provider:  forge("github"),
-		Skip:      []string{"container", "protection", "mise"},
+		Skip:      []string{"github", "mise.mise"},
 	})
 	require.NoError(t, err)
 	assert.True(t, p.Empty())
@@ -371,6 +371,34 @@ func TestPlanClose(t *testing.T) {
 			p, err := NewPlan(t.Context(), Options{Analyzers: analyzers(nil), Workspace: files{fsys: fstest.MapFS{"w/ci.yml": {}}, closed: tt.closed}, Provider: tt.provider})
 			require.NoError(t, err)
 			require.EqualError(t, p.Close(), tt.want)
+		})
+	}
+}
+
+func TestSelected(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		only, skip []string
+		want       []string
+	}{
+		{name: "no filter", want: []string{"ci.image", "ci.variables", "project.variables"}},
+		{name: "a control", only: []string{"gitlab.ci.variables"}, want: []string{"ci.variables"}},
+		{name: "a group", only: []string{"gitlab.ci"}, want: []string{"ci.image", "ci.variables"}},
+		{name: "a skipped group", skip: []string{"gitlab.ci"}, want: []string{"project.variables"}},
+		{name: "a group without one of its controls", only: []string{"gitlab.ci"}, skip: []string{"gitlab.ci.image"}, want: []string{"ci.variables"}},
+		{name: "neither a bare name nor the block", only: []string{"variables", "ci", "gitlab", "github.ci"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got []string
+			for _, c := range []string{"ci.image", "ci.variables", "project.variables"} {
+				if selected(tt.only, tt.skip, "gitlab", c) {
+					got = append(got, c)
+				}
+			}
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

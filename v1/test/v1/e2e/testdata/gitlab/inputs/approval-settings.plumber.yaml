@@ -1,6 +1,7 @@
 version: "3.0"
 gitlab:
-  merge_request:
-    approval_settings:
-      enabled: true
-      prevent_approvals_by_committers: true
+  project:
+    merge_request:
+      approval_settings:
+        enabled: true
+        prevent_approvals_by_committers: true

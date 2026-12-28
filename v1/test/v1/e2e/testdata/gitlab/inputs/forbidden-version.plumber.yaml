@@ -1,6 +1,7 @@
 version: "3.0"
 gitlab:
-  includes:
-    forbidden_versions:
-      enabled: true
-      forbidden_versions: [issue-404]
+  ci:
+    include:
+      forbidden_versions:
+        enabled: true
+        forbidden_versions: [issue-404]

@@ -18,10 +18,11 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/mergerequest"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/protection"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/variables"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/members"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/mergerequest"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/protection"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/securitypolicy"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
@@ -31,6 +32,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	configproject "github.com/getplumber/plumber/v1/pkg/config/gitlab/project"
 )
 
 type forge string
@@ -42,7 +44,7 @@ func (forge) Close() error                               { return nil }
 
 func withFile(file string) Analyzer {
 	s := configgitlab.Default()
-	s.CIFile = file
+	s.CI.File = file
 	return New(s, nil)
 }
 
@@ -58,7 +60,7 @@ func TestAnalyzerFlags(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, []analyzer.Flag{{
 		Name:        "ci-file",
-		Key:         "gitlab.ci_file",
+		Key:         "gitlab.ci.file",
 		Usage:       "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)",
 		OfflineOnly: "a remote run reads the CI file the GitLab project names",
 	}}, Analyzer{}.Flags())
@@ -305,9 +307,10 @@ func TestAnalyzerRun(t *testing.T) {
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	noSettings := configgitlab.Default()
-	noSettings.Protection.Enabled = false
-	containerOn := controls(noSettings, nil)
-	pipelineOnly := []check.Control{{Name: "container", Checks: []check.Check{containerOn[0].Checks[0].Reads(need.Pipeline)}}}
+	noSettings.Project.Protection.Enabled = false
+	defaults := controls(noSettings, nil)
+	functions := slices.IndexFunc(defaults, func(c check.Control) bool { return c.Name == "ci.run" })
+	pipelineOnly := []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].Reads(need.Pipeline)}}}
 	type want struct {
 		error    string
 		degraded []report.Degradation
@@ -315,15 +318,15 @@ func TestAnalyzerRun(t *testing.T) {
 		requests []string
 		logs     string
 	}
-	projectOn := []check.Control{{Name: "project", Checks: []check.Check{
-		project.MemberQuota(configgitlab.MemberQuota{Enabled: true, OwnerMax: new(1)}),
-		project.SecurityPolicySource(configgitlab.SecurityPolicySource{Enabled: true}),
-	}}}
-	mergeRequestOn := []check.Control{{Name: "merge_request", Checks: []check.Check{
-		mergerequest.MinimumApprovals(configgitlab.MinimumApprovals{Enabled: true, MinimumRequiredApprovals: 1}),
-		mergerequest.ApprovalCoverage(configgitlab.ApprovalCoverage{Enabled: true}),
-		mergerequest.ApprovalSettings(configgitlab.ApprovalSettings{Enabled: true, PreventApprovalByAuthor: new(true)}),
-		mergerequest.MergeSettings(configgitlab.MergeSettings{Enabled: true, MergeMethod: new("ff")}),
+	projectOn := []check.Control{
+		{Name: "project.members", Checks: []check.Check{members.Quota(configproject.MemberQuota{Enabled: true, OwnerMax: new(1)})}},
+		{Name: "project.security_policy", Checks: []check.Check{securitypolicy.Source(configproject.SecurityPolicySource{Enabled: true})}},
+	}
+	mergeRequestOn := []check.Control{{Name: "project.merge_request", Checks: []check.Check{
+		mergerequest.MinimumApprovals(configproject.MinimumApprovals{Enabled: true, MinimumRequiredApprovals: 1}),
+		mergerequest.ApprovalCoverage(configproject.ApprovalCoverage{Enabled: true}),
+		mergerequest.ApprovalSettings(configproject.ApprovalSettings{Enabled: true, PreventApprovalByAuthor: new(true)}),
+		mergerequest.MergeSettings(configproject.MergeSettings{Enabled: true, MergeMethod: new("ff")}),
 	}}}
 	tests := []struct {
 		name        string
@@ -339,7 +342,7 @@ func TestAnalyzerRun(t *testing.T) {
 		{
 			name:     "the pipeline and the variables, each read once",
 			routes:   routes(route{body: vars}),
-			controls: containerOn,
+			controls: defaults,
 			want: want{
 				findings: []string{
 					"ISSUE-101 build .gitlab-ci.yml:2 r.example.com/b:latest",
@@ -358,7 +361,7 @@ func TestAnalyzerRun(t *testing.T) {
 		{
 			name:     "the variables are refused: the control runs, and the image isn't expanded",
 			routes:   routes(route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}),
-			controls: containerOn,
+			controls: defaults,
 			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
 		},
 		{
@@ -369,7 +372,7 @@ func TestAnalyzerRun(t *testing.T) {
 				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
 				rootPath:    {body: functionsCI},
 			},
-			controls: []check.Control{containerOn[2]},
+			controls: []check.Control{defaults[functions]},
 			want: want{
 				findings: []string{"ISSUE-415 build .gitlab-ci.yml:6 "},
 				requests: slices.Concat(session, pipelineReads),
@@ -383,16 +386,16 @@ func TestAnalyzerRun(t *testing.T) {
 				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 30}}}`},
 				commitPath:  {body: `{"id": "abc"}`},
 			},
-			controls: []check.Control{{Name: "variables", Checks: []check.Check{
-				variables.Protected(configgitlab.ProtectedVariables{Enabled: true}),
-				variables.Masked(configgitlab.MaskedVariables{Enabled: true}),
+			controls: []check.Control{{Name: "project.variables", Checks: []check.Check{
+				variables.Protected(configproject.ProtectedVariables{Enabled: true}),
+				variables.Masked(configproject.MaskedVariables{Enabled: true}),
 			}}},
 			want: want{
 				requests: session,
-				logs:     "gitlab: variable list isn't read (the token needs the Maintainer role), so these checks don't run: variables.protected, variables.masked",
+				logs:     "gitlab: variable list isn't read (the token needs the Maintainer role), so these checks don't run: project.variables.protected, project.variables.masked",
 				degraded: []report.Degradation{
-					{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true},
-					{Subject: "gitlab.variables.protected", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.variables.protected", Reason: "missing right", NotRun: true},
 				},
 			},
 		},
@@ -403,9 +406,9 @@ func TestAnalyzerRun(t *testing.T) {
 				commitPath:  {body: `{"id": "abc"}`},
 				"/api/v4/projects/1/variables?page=1&per_page=100": {body: `[{"key": "TOKEN", "value": "s", "variable_type": "env_var", "environment_scope": "*"}]`},
 			},
-			controls: []check.Control{{Name: "variables", Checks: []check.Check{
-				variables.Protected(configgitlab.ProtectedVariables{Enabled: true}),
-				variables.Masked(configgitlab.MaskedVariables{Enabled: true}),
+			controls: []check.Control{{Name: "project.variables", Checks: []check.Check{
+				variables.Protected(configproject.ProtectedVariables{Enabled: true}),
+				variables.Masked(configproject.MaskedVariables{Enabled: true}),
 			}}},
 			want: want{
 				findings: []string{"ISSUE-201  :0 ", "ISSUE-202  :0 "},
@@ -425,9 +428,9 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 			patterns:    []string{"release/*"},
 			tagPatterns: []string{"v*"},
-			controls: []check.Control{{Name: "protection", Checks: []check.Check{
-				protection.Branches(configgitlab.ProtectedBranches{Enabled: true, NamePatterns: []string{"release/*"}, DefaultMustBeProtected: true, MinPushAccessLevel: 40}),
-				protection.Tags(configgitlab.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
+			controls: []check.Control{{Name: "project.protection", Checks: []check.Check{
+				protection.Branches(configproject.ProtectedBranches{Enabled: true, NamePatterns: []string{"release/*"}, DefaultMustBeProtected: true, MinPushAccessLevel: 40}),
+				protection.Tags(configproject.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
 			}}},
 			want: want{
 				findings: []string{"ISSUE-501  :0 ", "ISSUE-505  :0 ", "ISSUE-510  :0 "},
@@ -445,13 +448,13 @@ func TestAnalyzerRun(t *testing.T) {
 				protectedBranchesPath: refused,
 				"/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain": {body: `[{"name": "main"}]`},
 			},
-			controls: []check.Control{{Name: "protection", Checks: []check.Check{
-				protection.Branches(configgitlab.ProtectedBranches{Enabled: true, DefaultMustBeProtected: true}),
+			controls: []check.Control{{Name: "project.protection", Checks: []check.Check{
+				protection.Branches(configproject.ProtectedBranches{Enabled: true, DefaultMustBeProtected: true}),
 			}}},
 			want: want{
 				requests: append(slices.Clone(session), protectedBranchesPath, "/api/v4/projects/1/repository/branches?page=1&per_page=100&search=%5Emain"),
 				logs:     "gitlab: protected branches isn't read (GET ",
-				degraded: []report.Degradation{{Subject: "gitlab.protection.branches", Reason: "missing right", NotRun: true}},
+				degraded: []report.Degradation{{Subject: "gitlab.project.protection.branches", Reason: "missing right", NotRun: true}},
 			},
 		},
 		{
@@ -481,10 +484,10 @@ func TestAnalyzerRun(t *testing.T) {
 				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
 				logs:     "gitlab: merge settings isn't read (GitLab doesn't show the project's merge settings to this token)",
 				degraded: []report.Degradation{
-					{Subject: "gitlab.merge_request.approval_coverage", Reason: "missing right", NotRun: true},
-					{Subject: "gitlab.merge_request.approval_settings", Reason: "missing right", NotRun: true},
-					{Subject: "gitlab.merge_request.merge_settings", Reason: "missing right", NotRun: true},
-					{Subject: "gitlab.merge_request.minimum_approvals", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.merge_request.approval_coverage", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.merge_request.approval_settings", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.merge_request.merge_settings", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.merge_request.minimum_approvals", Reason: "missing right", NotRun: true},
 				},
 			},
 		},
@@ -515,27 +518,27 @@ func TestAnalyzerRun(t *testing.T) {
 				requests: append(slices.Clone(session), membersPath, graphqlPath),
 				logs:     "gitlab: security policy project isn't read (GitLab doesn't show the project's security policy project to this token)",
 				degraded: []report.Degradation{
-					{Subject: "gitlab.project.member_quota", Reason: "missing right", NotRun: true},
-					{Subject: "gitlab.project.security_policy_source", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.members.quota", Reason: "missing right", NotRun: true},
+					{Subject: "gitlab.project.security_policy.source", Reason: "missing right", NotRun: true},
 				},
 			},
 		},
 		{
 			name:     "the project can't be read: the run fails",
-			controls: containerOn,
+			controls: defaults,
 			want:     want{error: "project g/p not found, or the token can't read it", requests: []string{projectPath}},
 		},
 		{
 			name:     "a provider that isn't GitLab",
 			provider: forge("github"),
-			controls: containerOn,
+			controls: defaults,
 			want:     want{error: "github gives no GitLab session"},
 		},
 		{
 			name:     "offline: the working directory, and no request",
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  image: b:latest\n")}},
 			env:      map[string]string{"CI_DEFAULT_BRANCH": "main", "CI_SERVER_FQDN": "gitlab.com", "CI_PROJECT_PATH": "g/p"},
-			controls: containerOn,
+			controls: defaults,
 			want:     want{findings: []string{"ISSUE-102 build .gitlab-ci.yml:2 b:latest", "ISSUE-103 build .gitlab-ci.yml:2 b:latest"}},
 		},
 	}
@@ -553,8 +556,8 @@ func TestAnalyzerRun(t *testing.T) {
 			}
 			in.Degraded = &analyzer.Degraded{}
 			settings := configgitlab.Default()
-			settings.Protection.Branches.NamePatterns = tt.patterns
-			settings.Protection.Tags.NamePatterns = tt.tagPatterns
+			settings.Project.Protection.Branches.NamePatterns = tt.patterns
+			settings.Project.Protection.Tags.NamePatterns = tt.tagPatterns
 			findings, err := New(settings, nil).Run(t.Context(), in, tt.controls)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.ElementsMatch(t, tt.want.requests, got.get())
@@ -691,9 +694,9 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			}
 			in.Log = zerolog.New(&logs)
 			section := &configgitlab.Gitlab{}
-			section.Pipeline.Enabled = true
-			section.Pipeline.AuthorizedRunners = tt.settings
-			section.Pipeline.AuthorizedRunners.Enabled = true
+			section.CI.Runners.Enabled = true
+			section.CI.Runners.AuthorizedRunners = tt.settings
+			section.CI.Runners.AuthorizedRunners.Enabled = true
 			a := New(section, nil)
 			findings, err := a.Run(t.Context(), in, a.Controls())
 			require.NoError(t, err)
@@ -730,12 +733,12 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "gitlab.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+			read := check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: x\n")}}, Environment: tt.environment}
-			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})
+			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "ci.image", Checks: []check.Check{read}}})
 			require.NoError(t, err)
 			assert.Equal(t, tt.environment, got)
 		})

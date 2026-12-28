@@ -15,7 +15,7 @@ ignored. A value of another type is an error: `"true"` and `0` are not booleans
 working directory, then in each parent directory. `analyze` runs on the built-in default when there is none;
 `config validate` reports an error.
 
-A control, such as `github.container`, holds checks, such as `github.container.forbidden_tags`. Both
+A control, such as `gitlab.ci.image`, holds checks, such as `gitlab.ci.image.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
 ([ADR 0013](adr/0013-one-control-per-topic.md)). The `mise` section and each of its checks have an
 `enabled` key too, which the tables below leave out.
@@ -414,21 +414,34 @@ Verifies that every workflow file under .github/workflows can be parsed as YAML;
 
 ## `gitlab`
 
-The GitLab controls. Each one covers a topic and holds the checks listed under it.
+The GitLab controls, in two groups: `ci` for what the CI configuration says, and `project` for the settings of the
+project. A group has no `enabled` key.
+
+## `gitlab.ci`
 
 | Key | Type | Description |
 |---|---|---|
-| `ci_file` | string | The CI file an `--offline` run reads, such as `ci/main.yml`. With none, it reads `.gitlab-ci.yml`. The flag is --ci-file, and it wins over the key. A remote run ignores the key and reads the CI file the project names. |
+| `file` | string | The CI file an `--offline` run reads, such as `ci/main.yml`. With none, it reads `.gitlab-ci.yml`. The flag is --ci-file, and it wins over the key. A remote run ignores the key and reads the CI file the project names. |
 
-### `gitlab.container`
+### `gitlab.ci.image`
 
-Where the jobs' container images come from and how they are referenced.
+Where the jobs' images come from and how they are referenced.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `gitlab.container.forbidden_tags`
+#### `gitlab.ci.image.authorized_sources`
+
+Verifies that container images referenced in the pipeline are pulled only from an authorized registry.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. |
+| `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as nginx or alpine. |
+
+#### `gitlab.ci.image.forbidden_tags`
 
 Flags container images referenced by mutable or forbidden tags (such as latest) and, when configured, requires images to be pinned by digest.
 
@@ -439,17 +452,216 @@ Flags container images referenced by mutable or forbidden tags (such as latest) 
 | `must_be_pinned_by_digest` | bool | When true, all images must use immutable digest references, taking precedence over the forbidden tags list. |
 | `exempt_images` | list of strings | Images exempt from both the forbidden-tag and the digest checks while they use one of the forbidden tags, matched on registry/name without tag or digest (glob patterns as in trusted_urls). |
 
-#### `gitlab.container.authorized_sources`
+### `gitlab.ci.services`
 
-Verifies that container images referenced in the pipeline are pulled only from an authorized registry.
+The services the jobs start.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.services.docker_in_docker`
+
+Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon. On GitLab, a job's services include the ones of the `default:` keyword it inherits.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. |
-| `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as nginx or alpine. |
+| `detect_insecure_daemon` | bool | When true, also flags insecure daemon configuration in jobs that use a Docker-in-Docker service. |
 
-### `gitlab.protection`
+### `gitlab.ci.script`
+
+The commands the jobs run.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.script.unsafe_variable_expansion`
+
+Detects CI variables expanded in a shell re-interpretation context such as eval or sh -c, where an attacker-controlled value could execute as code.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `dangerous_variables` | list of strings | List of CI/CD variable names whose values come from user input and should not appear in script blocks susceptible to shell injection. |
+| `allowed_patterns` | list of strings | List of regex patterns; script lines matching any of them are not flagged even if they contain a dangerous variable. |
+
+#### `gitlab.ci.script.unverified_scripts`
+
+Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_urls` | list of strings | List of URL patterns that should not trigger findings; supports wildcards. |
+
+### `gitlab.ci.variables`
+
+The variables the CI configuration sets.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.variables.debug_trace`
+
+Detects pipelines that enable CI debug tracing, which prints masked variable values into job logs.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `forbidden_variables` | list of strings | CI/CD variable names that must not be set to true. The default is CI_DEBUG_TRACE and CI_DEBUG_SERVICES; a list in the file replaces it, and an empty one checks nothing. |
+
+#### `gitlab.ci.variables.overridden_variables`
+
+Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings. It reads the project's own CI files: the CI file and its `include:local` files. A value that any other include sets isn't flagged.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `variables` | list of strings | List of CI/CD variable names that must not be defined in the pipeline file; they should only be set via GitLab CI/CD Settings > Variables. |
+
+### `gitlab.ci.jobs`
+
+Where the jobs are defined, and whether the security jobs can still fail the pipeline.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.jobs.hardcoded_jobs`
+
+Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include. On GitLab, a job in a file included with `include:local` is defined in the CI configuration, and a job in a file of the same project included with `project:` or `component:` is not. A job that redefines or extends a job of an included template, component or file comes from that include. Hidden jobs (`.name`) are left out.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+
+#### `gitlab.ci.jobs.weakened_security_jobs`
+
+Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped. On GitLab, a rule with `when: never` or `when: manual` counts when the project wrote the job, or redefined the `rules:` of an included one; the rules of an included job left as they are don't.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
+| `allow_failure_must_be_false` | control.Toggle | Toggle requiring allow_failure to be false on matched security jobs. |
+| `rules_must_not_be_redefined` | control.Toggle | Toggle requiring rules to not be redefined on matched security jobs. |
+| `when_must_not_be_manual` | control.Toggle | Toggle requiring when to not be set to manual on matched security jobs. |
+
+### `gitlab.ci.runners`
+
+The runners the jobs run on.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.runners.authorized_runners`
+
+Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
+
+On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is ISSUE-512 when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run without `CI_SERVER_FQDN` doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `applies_to.capabilities` | list of strings | The rule applies to the jobs that have one of these capabilities. The default is secrets_access. |
+| `applies_to.all_jobs` | bool | The rule applies to every job. It can't be set together with capabilities. |
+| `authorized_runners` | list of objects | The runners a job may ask for. A job passes when it matches one entry: every pattern of `labels`, and the runner `group` when it is set (GitHub only). |
+| `forbidden_labels` | list of strings | Patterns of labels no job may ask for, even when an authorized runner matches. |
+| `forbid_github_or_gitlab_hosted_runners` | bool | When true, flags a job that a runner operated by GitHub or GitLab.com could pick up. |
+
+### `gitlab.ci.include`
+
+What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.include.colliding_refs`
+
+Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs. On GitLab, it checks the `ref` of each `include:project` and the version of each component on the same GitLab instance, unless it's a full commit SHA, `latest`, `HEAD` or `~latest`. It needs one request per project and ref, and a second one when a branch has that name. It doesn't run with `--offline`.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `gitlab.ci.include.outdated`
+
+Verifies that included CI/CD components and templates use the latest available version. A component's latest version is the newest of the last 50 versions in the CI/CD catalog that still has the component. A file of another project pinned with a `ref` like `templates/go@1.2.0` has as latest the newest tag starting with `templates/go@`. Other includes have no latest version. A ref that isn't a version number, a forbidden version, and a partial version such as `1` or `1.2` that the latest one starts with aren't flagged. The check reads GitLab, so it doesn't run offline.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `gitlab.ci.include.forbidden_versions`
+
+Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. An offline run without `CI_DEFAULT_BRANCH` doesn't know it, so only the patterns count, and it says so.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `forbidden_versions` | list of strings | List of version patterns considered forbidden, such as latest, main, or HEAD. |
+| `default_branch_is_forbidden_version` | bool | Adds the project's default branch to the forbidden versions list; set false to allow includes pinned to it. |
+
+#### `gitlab.ci.include.required_templates`
+
+Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `required` | string | Human-readable boolean expression defining required templates; supports AND, OR, and parentheses, with AND binding tighter than OR. Mutually exclusive with required_groups. |
+| `required_groups` | list of lists of strings | Required templates in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
+
+#### `gitlab.ci.include.required_components`
+
+Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden. A component is named by its path without the host or the version, such as `components/sast/sast`. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `required` | string | Human-readable boolean expression defining required components; supports AND, OR, and parentheses, with AND binding tighter than OR. Mutually exclusive with required_groups. |
+| `required_groups` | list of lists of strings | Required components in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
+
+#### `gitlab.ci.include.authorized_components`
+
+Verifies that every CI/CD component the pipeline includes comes from a trusted source: an allowlisted pattern, the project's own root namespace, the same GitLab instance, or GitLab's official namespaces. In a source or a pattern, `$CI_SERVER_FQDN`, `$CI_SERVER_HOST`, `$CI_SERVER_URL`, `$CI_PROJECT_PATH`, `$CI_PROJECT_NAMESPACE` and `$CI_PROJECT_ROOT_NAMESPACE` read as the project's values. A source that still holds a variable, or has a `.` or `..` segment, is never trusted. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so only the patterns and the official namespaces count, and it says so.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_components` | list of strings | Lists component sources that are always allowed; each entry is matched against the resolved component source and supports wildcards. |
+| `trust_same_group_components` | bool | Trusts components hosted under the scanned project's root namespace on the same GitLab instance. |
+| `trust_same_instance_components` | bool | Trusts any component hosted on the same GitLab instance as the scanned project; always off on gitlab.com. |
+| `trust_gitlab_official_components` | bool | Trusts GitLab's own curated component namespaces on gitlab.com (gitlab.com/components/*, gitlab.com/gitlab-org/*). |
+
+### `gitlab.ci.run`
+
+The CI/CD functions the jobs run.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.run.authorized_functions`
+
+Verifies that every CI/CD function referenced by a job's `run:` steps comes from a trusted source: an allowlisted pattern or the project's own top-level group on the same GitLab instance. Local and `builtin://` functions are out of scope. A reference with a variable, or with a `.` or `..` segment, is never trusted.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_functions` | list of strings | Lists function sources that are always allowed; each entry is matched as literal text against the func: reference and supports wildcards. |
+| `trust_same_group_functions` | bool | Trusts function references under the project's top-level group, on the GitLab instance's host or its container registry. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so it trusts no group. |
+
+## `gitlab.project`
+
+Its controls read the API, so none of them runs offline.
+
+### `gitlab.project.protection`
 
 The protection of branches and tags in the project settings.
 
@@ -457,7 +669,7 @@ The protection of branches and tags in the project settings.
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `gitlab.protection.branches`
+#### `gitlab.project.protection.branches`
 
 Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
 that the protection GitLab applies to each meets the settings below (ISSUE-505, its reasons in the message). When
@@ -476,7 +688,7 @@ rules, the check doesn't run.
 | `min_merge_access_level` | int | Minimum access level required to merge (0 = No one, 30 = Developer, 40 = Maintainer). With 0, any level other than No one is flagged. |
 | `min_push_access_level` | int | Minimum access level required to push (0 = No one, 30 = Developer, 40 = Maintainer). With 0, any level other than No one is flagged. |
 
-#### `gitlab.protection.tags`
+#### `gitlab.project.protection.tags`
 
 Verifies that the tags in use are protected (ISSUE-510): tag updates and deletions blocked, which every GitLab
 protected tag does, and tag creation restricted to Maintainers. Tags are in use when the project has some, or when a
@@ -490,7 +702,7 @@ check reads the 1000 most recently updated tags. When the token can't read the t
 | `name_patterns` | list of strings | List of tag name patterns that must be protected; supports wildcards. Empty or unset (the default): rules on all tags (a GitHub ruleset on ~ALL, a GitLab protected tag `*`) with no exclusion must protect every tag. Otherwise each pattern is checked on its own, once an existing tag matches it or a workflow triggers on it. Workflow tag triggers never add a pattern. |
 | `require_creation_restricted` | bool | When true, tag creation must also be restricted, on top of tag updates and deletions being blocked. |
 
-### `gitlab.merge_request`
+### `gitlab.project.merge_request`
 
 The approval rules and the merge request settings of the project.
 
@@ -498,7 +710,7 @@ The approval rules and the merge request settings of the project.
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `gitlab.merge_request.minimum_approvals`
+#### `gitlab.project.merge_request.minimum_approvals`
 
 Verifies that a protected branch can't be merged with fewer approvals than the configured minimum (ISSUE-502). GitLab
 requires every rule that applies, so the check looks at the rules covering all protected branches (those on all
@@ -511,18 +723,7 @@ merge requests, so it is never enough on its own. Approval rules need GitLab Pre
 | `enabled` | bool | Turns the check on or off. Off by default. |
 | `minimum_required_approvals` | int | Fewest approvals that the strictest rule covering all protected branches must require. 1 by default. |
 
-#### `gitlab.merge_request.approval_coverage`
-
-Verifies that at least one merge request approval rule applies to all protected branches (ISSUE-504). A rule on all
-branches counts. Rules that name branches one by one don't, even when together they cover every protected branch, and
-neither do report and code owner rules, which only apply in some merge requests.
-Approval rules need GitLab Premium: a Free project has none, so it raises this code.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-
-#### `gitlab.merge_request.approval_settings`
+#### `gitlab.project.merge_request.approval_settings`
 
 Verifies that the project's merge request approval settings (author and committer approval, rule overrides,
 re-authentication, approval reset on new commits) meet the configured policy (ISSUE-503). A key left out or `false`
@@ -537,7 +738,18 @@ isn't checked. Approval settings need GitLab Premium: on a Free project, GitLab 
 | `require_re_auth_to_approve` | bool | When true, expects that approving a merge request requires re-authentication. |
 | `behavior_when_commit_is_added` | string | Least strict behavior accepted when a commit is added to an open merge request: `keep_approvals`, `remove_approvals_by_code_owners` or `remove_all_approvals`, from the least to the most strict. |
 
-#### `gitlab.merge_request.merge_settings`
+#### `gitlab.project.merge_request.approval_coverage`
+
+Verifies that at least one merge request approval rule applies to all protected branches (ISSUE-504). A rule on all
+branches counts. Rules that name branches one by one don't, even when together they cover every protected branch, and
+neither do report and code owner rules, which only apply in some merge requests.
+Approval rules need GitLab Premium: a Free project has none, so it raises this code.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+
+#### `gitlab.project.merge_request.merge_settings`
 
 Verifies that the project's merge request and merge settings (merge method, squash policy, merge trains, source-branch
 removal, the pipeline and thread merge gates) match the configured policy (ISSUE-506). When GitLab doesn't show these
@@ -557,15 +769,15 @@ settings to the token, the check doesn't run. Merged results pipelines and merge
 | `pipelines_must_succeed` | bool | Expected value of GitLab's "Pipelines must succeed" merge gate (only_allow_merge_if_pipeline_succeeds); unset means not checked. |
 | `all_threads_must_be_resolved` | bool | Expected value of GitLab's "All threads must be resolved" merge gate (only_allow_merge_if_all_discussions_are_resolved); unset means not checked. |
 
-### `gitlab.project`
+### `gitlab.project.members`
 
-The members of the project and its security policy project.
+The members of the project.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `gitlab.project.member_quota`
+#### `gitlab.project.members.quota`
 
 Verifies that the number of project members with the Owner, Maintainer and Developer roles, and the total number of
 members, stay within the configured bounds, which are inclusive (ISSUE-507). Members inherited from a group count, each
@@ -584,7 +796,15 @@ don't count. When the token can't list the members, or there are over 2000 of th
 | `total_min` | int | Fewest members at any role the project must have, access-token bots excluded. Unset asserts nothing. |
 | `total_max` | int | Most members at any role the project may have, access-token bots excluded. Unset asserts nothing. |
 
-#### `gitlab.project.security_policy_source`
+### `gitlab.project.security_policy`
+
+The security policy project linked to the project.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.project.security_policy.source`
 
 Verifies that the project links the expected GitLab security policy project (ISSUE-601). With no expected project, any
 linked one passes. A link inherited from a group isn't seen. GitLab gives the same empty answer when nothing is linked
@@ -597,7 +817,7 @@ doesn't run. Security policies need GitLab Ultimate.
 | `expected_project_id` | int | Numeric GitLab project ID the linked security policy project must match; unset requires only that some policy project is linked. |
 | `expected_project_path` | string | Full namespace/project path the linked security policy project must match, compared case-insensitively; ignored when expected_project_id is also set. |
 
-### `gitlab.variables`
+### `gitlab.project.variables`
 
 The CI/CD variables set in the project settings, read with the Maintainer role. With a lower role, or offline, its
 checks don't run. The checks judge the project's own variables, not those of its groups, and never read a value.
@@ -606,7 +826,7 @@ checks don't run. The checks judge the project's own variables, not those of its
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `gitlab.variables.protected`
+#### `gitlab.project.variables.protected`
 
 Verifies that CI/CD settings variables are marked protected so they are not exposed to pipelines running on unprotected branches.
 
@@ -614,7 +834,7 @@ Verifies that CI/CD settings variables are marked protected so they are not expo
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
 
-#### `gitlab.variables.masked`
+#### `gitlab.project.variables.masked`
 
 Verifies that CI/CD settings variables are masked so their values do not print in job logs. File variables are left
 out.
@@ -622,187 +842,6 @@ out.
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
-
-### `gitlab.pipeline`
-
-What the jobs run, where they run, how they are configured, and what the pipeline must include.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the control on or off. On by default. |
-
-#### `gitlab.pipeline.colliding_refs`
-
-Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs. On GitLab, it checks the `ref` of each `include:project` and the version of each component on the same GitLab instance, unless it's a full commit SHA, `latest`, `HEAD` or `~latest`. It needs one request per project and ref, and a second one when a branch has that name. It doesn't run with `--offline`.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `gitlab.pipeline.debug_trace`
-
-Detects pipelines that enable CI debug tracing, which prints masked variable values into job logs.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `forbidden_variables` | list of strings | CI/CD variable names that must not be set to true. The default is CI_DEBUG_TRACE and CI_DEBUG_SERVICES; a list in the file replaces it, and an empty one checks nothing. |
-
-#### `gitlab.pipeline.unverified_scripts`
-
-Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_urls` | list of strings | List of URL patterns that should not trigger findings; supports wildcards. |
-
-#### `gitlab.pipeline.docker_in_docker`
-
-Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon. On GitLab, a job's services include the ones of the `default:` keyword it inherits.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `detect_insecure_daemon` | bool | When true, also flags insecure daemon configuration in jobs that use a Docker-in-Docker service. |
-
-#### `gitlab.pipeline.weakened_security_jobs`
-
-Detects security jobs weakened by allow_failure, a rules override, or when: manual, any of which can let a critical scan be skipped. On GitLab, a rule with `when: never` or `when: manual` counts when the project wrote the job, or redefined the `rules:` of an included one; the rules of an included job left as they are don't.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
-| `allow_failure_must_be_false` | control.Toggle | Toggle requiring allow_failure to be false on matched security jobs. |
-| `rules_must_not_be_redefined` | control.Toggle | Toggle requiring rules to not be redefined on matched security jobs. |
-| `when_must_not_be_manual` | control.Toggle | Toggle requiring when to not be set to manual on matched security jobs. |
-
-#### `gitlab.pipeline.authorized_runners`
-
-Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
-
-On GitLab, a job asks for the runner its `tags:` name, or the `default:` tags it inherits. A trigger job runs on no runner and is left out. A job is also left out when the run can't read all its tags, for example when they come from an include it couldn't read. A tag that holds a variable, such as `$POOL`, is ISSUE-512 when its value decides the verdict. A pattern can hold a variable too: `${RUNNER_TAG}` matches the tag `${RUNNER_TAG}` as written. When the job's `parallel:matrix` gives that variable its values, each combination is judged on its own, up to 64. GitLab.com hosted runners are the tags `saas-*` and every untagged job, and count only for a project on gitlab.com: an offline run without `CI_SERVER_FQDN` doesn't know the host, so it leaves them out and says so. The finding points at the job's first tag, or at the job when it has none. A name in `applies_to.capabilities` that no capability declares, or a `group` on GitLab, is an error.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-| `applies_to.capabilities` | list of strings | The rule applies to the jobs that have one of these capabilities. The default is secrets_access. |
-| `applies_to.all_jobs` | bool | The rule applies to every job. It can't be set together with capabilities. |
-| `authorized_runners` | list of objects | The runners a job may ask for. A job passes when it matches one entry: every pattern of `labels`, and the runner `group` when it is set (GitHub only). |
-| `forbidden_labels` | list of strings | Patterns of labels no job may ask for, even when an authorized runner matches. |
-| `forbid_github_or_gitlab_hosted_runners` | bool | When true, flags a job that a runner operated by GitHub or GitLab.com could pick up. |
-
-#### `gitlab.pipeline.hardcoded_jobs`
-
-Flags pipeline jobs defined directly in the CI configuration instead of sourced from an approved CI/CD component or include. On GitLab, a job in a file included with `include:local` is defined in the CI configuration, and a job in a file of the same project included with `project:` or `component:` is not. A job that redefines or extends a job of an included template, component or file comes from that include. Hidden jobs (`.name`) are left out.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-
-#### `gitlab.pipeline.overridden_variables`
-
-Detects pipeline configuration that redefines a CI/CD variable that should only be set in CI/CD Settings. It reads the project's own CI files: the CI file and its `include:local` files. A value that any other include sets isn't flagged.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `variables` | list of strings | List of CI/CD variable names that must not be defined in the pipeline file; they should only be set via GitLab CI/CD Settings > Variables. |
-
-#### `gitlab.pipeline.unsafe_variable_expansion`
-
-Detects CI variables expanded in a shell re-interpretation context such as eval or sh -c, where an attacker-controlled value could execute as code.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `dangerous_variables` | list of strings | List of CI/CD variable names whose values come from user input and should not appear in script blocks susceptible to shell injection. |
-| `allowed_patterns` | list of strings | List of regex patterns; script lines matching any of them are not flagged even if they contain a dangerous variable. |
-
-#### `gitlab.pipeline.required_components`
-
-Verifies that every CI/CD component required by the configuration is included in the pipeline and that its job keys are not overridden. A component is named by its path without the host or the version, such as `components/sast/sast`. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-| `required` | string | Human-readable boolean expression defining required components; supports AND, OR, and parentheses, with AND binding tighter than OR. Mutually exclusive with required_groups. |
-| `required_groups` | list of lists of strings | Required components in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
-
-#### `gitlab.pipeline.required_templates`
-
-Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-| `required` | string | Human-readable boolean expression defining required templates; supports AND, OR, and parentheses, with AND binding tighter than OR. Mutually exclusive with required_groups. |
-| `required_groups` | list of lists of strings | Required templates in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
-
-### `gitlab.includes`
-
-The versions of the templates and components the pipeline includes.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the control on or off. On by default. |
-
-#### `gitlab.includes.outdated`
-
-Verifies that included CI/CD components and templates use the latest available version. A component's latest version is the newest of the last 50 versions in the CI/CD catalog that still has the component. A file of another project pinned with a `ref` like `templates/go@1.2.0` has as latest the newest tag starting with `templates/go@`. Other includes have no latest version. A ref that isn't a version number, a forbidden version, and a partial version such as `1` or `1.2` that the latest one starts with aren't flagged. The check reads GitLab, so it doesn't run offline.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `gitlab.includes.forbidden_versions`
-
-Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. An offline run without `CI_DEFAULT_BRANCH` doesn't know it, so only the patterns count, and it says so.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `forbidden_versions` | list of strings | List of version patterns considered forbidden, such as latest, main, or HEAD. |
-| `default_branch_is_forbidden_version` | bool | Adds the project's default branch to the forbidden versions list; set false to allow includes pinned to it. |
-
-### `gitlab.components`
-
-Where the CI/CD components come from.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the control on or off. On by default. |
-
-#### `gitlab.components.authorized_sources`
-
-Verifies that every CI/CD component the pipeline includes comes from a trusted source: an allowlisted pattern, the project's own root namespace, the same GitLab instance, or GitLab's official namespaces. In a source or a pattern, `$CI_SERVER_FQDN`, `$CI_SERVER_HOST`, `$CI_SERVER_URL`, `$CI_PROJECT_PATH`, `$CI_PROJECT_NAMESPACE` and `$CI_PROJECT_ROOT_NAMESPACE` read as the project's values. A source that still holds a variable, or has a `.` or `..` segment, is never trusted. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so only the patterns and the official namespaces count, and it says so.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_components` | list of strings | Lists component sources that are always allowed; each entry is matched against the resolved component source and supports wildcards. |
-| `trust_same_group_components` | bool | Trusts components hosted under the scanned project's root namespace on the same GitLab instance. |
-| `trust_same_instance_components` | bool | Trusts any component hosted on the same GitLab instance as the scanned project; always off on gitlab.com. |
-| `trust_gitlab_official_components` | bool | Trusts GitLab's own curated component namespaces on gitlab.com (gitlab.com/components/*, gitlab.com/gitlab-org/*). |
-
-### `gitlab.functions`
-
-Where the CI/CD functions come from.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the control on or off. On by default. |
-
-#### `gitlab.functions.authorized_sources`
-
-Verifies that every CI/CD function referenced by a job's `run:` steps comes from a trusted source: an allowlisted pattern or the project's own top-level group on the same GitLab instance. Local and `builtin://` functions are out of scope. A reference with a variable, or with a `.` or `..` segment, is never trusted.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_functions` | list of strings | Lists function sources that are always allowed; each entry is matched as literal text against the func: reference and supports wildcards. |
-| `trust_same_group_functions` | bool | Trusts function references under the project's top-level group, on the GitLab instance's host or its container registry. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the project, so it trusts no group. |
 
 ## `mise`
 

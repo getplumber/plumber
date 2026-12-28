@@ -45,9 +45,10 @@ github:
     missing_permissions:
       enabled: false
 gitlab:
-  container:
-    forbidden_tags:
-      enabled: true
+  ci:
+    image:
+      forbidden_tags:
+        enabled: true
 `},
 		},
 		{
@@ -60,9 +61,10 @@ controls:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  protection:
-    branches:
-      enabled: false
+  project:
+    protection:
+      branches:
+        enabled: false
 `},
 		},
 		{
@@ -133,11 +135,12 @@ github:
       trusted_github_actions:
         - actions/*
 gitlab:
-  container:
-    authorized_sources:
-      trusted_urls:
-        - docker.io/*
-      trust_docker_hub_official_images: false
+  ci:
+    image:
+      authorized_sources:
+        trusted_urls:
+          - docker.io/*
+        trust_docker_hub_official_images: false
 `},
 		},
 		{
@@ -149,11 +152,12 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  container:
-    authorized_sources:
-      enabled: true
-      trusted_urls: []
-      trust_docker_hub_official_images: false
+  ci:
+    image:
+      authorized_sources:
+        enabled: true
+        trusted_urls: []
+        trust_docker_hub_official_images: false
 `},
 		},
 		{
@@ -166,9 +170,10 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  protection:
-    branches:
-      enabled: false
+  project:
+    protection:
+      branches:
+        enabled: false
 `},
 		},
 		{
@@ -182,9 +187,10 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  protection:
-    branches:
-      enabled: false
+  project:
+    protection:
+      branches:
+        enabled: false
 `},
 		},
 		{
@@ -206,10 +212,11 @@ github:
     authorized_sources:
       trusted_github_actions:
 ` + yamlItems(append(Default().Github.Actions.AuthorizedSources.TrustedGitHubActions, "my-org/*")) + `gitlab:
-  container:
-    authorized_sources:
-      trusted_urls:
-        - registry.acme.com/*
+  ci:
+    image:
+      authorized_sources:
+        trusted_urls:
+          - registry.acme.com/*
 `},
 		},
 		{
@@ -222,9 +229,10 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  container:
-    authorized_sources:
-      trusted_urls: []
+  ci:
+    image:
+      authorized_sources:
+        trusted_urls: []
 `},
 		},
 		{
@@ -250,11 +258,12 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 gitlab:
-  container:
-    forbidden_tags:
-      tags:
-        - latest
-      must_be_pinned_by_digest: false
+  ci:
+    image:
+      forbidden_tags:
+        tags:
+          - latest
+        must_be_pinned_by_digest: false
 `},
 		},
 		{
@@ -279,10 +288,11 @@ github:
       allow_failure_must_be_false:
         enabled: true
 gitlab:
-  pipeline:
-    weakened_security_jobs:
-      rules_must_not_be_redefined:
-        enabled: true
+  ci:
+    jobs:
+      weakened_security_jobs:
+        rules_must_not_be_redefined:
+          enabled: true
 `},
 		},
 		{
@@ -312,7 +322,7 @@ gitlab:
 			name:  "duplicate after rename",
 			input: "gitlab:\n  controls:\n    branchMustBeProtected:\n      namePatterns: [main]\n      name_patterns: [dev]\n",
 			want: want{errText: "gitlab.controls.branchMustBeProtected.namePatterns and gitlab.controls.branchMustBeProtected.name_patterns " +
-				"both become gitlab.protection.branches.name_patterns"},
+				"both become gitlab.project.protection.branches.name_patterns"},
 		},
 		{
 			name:  "control and v1 key",
@@ -342,13 +352,13 @@ gitlab:
 		},
 		{
 			name:  "v1 key not a mapping before a control",
-			input: "gitlab:\n  container: 5\n  controls:\n    containerImageMustNotUseForbiddenTags: {enabled: true}\n",
-			want:  want{errText: "gitlab.container and gitlab.controls.containerImageMustNotUseForbiddenTags both become gitlab.container"},
+			input: "gitlab:\n  ci:\n    image: 5\n  controls:\n    containerImageMustNotUseForbiddenTags: {enabled: true}\n",
+			want:  want{errText: "gitlab.ci.image and gitlab.controls.containerImageMustNotUseForbiddenTags both become gitlab.ci.image"},
 		},
 		{
 			name:  "v1 key not a mapping after a control",
-			input: "gitlab:\n  protection: 5\n  controls:\n    branchMustBeProtected: {enabled: true}\n",
-			want:  want{errText: "gitlab.controls.branchMustBeProtected and gitlab.protection both become gitlab.protection"},
+			input: "gitlab:\n  project:\n    protection: 5\n  controls:\n    branchMustBeProtected: {enabled: true}\n",
+			want:  want{errText: "gitlab.controls.branchMustBeProtected and gitlab.project.protection both become gitlab.project.protection"},
 		},
 		{
 			name:  "duplicate in a list item",

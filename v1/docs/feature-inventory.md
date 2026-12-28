@@ -20,7 +20,7 @@ Built:
 | `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml`, or the file `--ci-file` names, and its `include:local` files, and warns once when other includes aren't read | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
-| Controls are topics with named checks (6 on GitHub, 9 on GitLab), and `--controls`, the report and the errors name the topic. `--controls container` runs it in every analyzer that has it, and `--controls github.container` in one. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
+| Controls are topics with named checks (6 on GitHub, 13 on GitLab), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
@@ -51,7 +51,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 |---|---|---|
 | `capabilities`, `capabilities defaults` | remove | No command prints the built-in list. It stays in `pkg/config/capabilities.yaml`. |
 | `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
-| `explain` | change | It takes a control, such as `explain container`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. An ISSUE code gets an error that names its control, and an unknown name one that points to `--list`. `--all` and `--json` go. |
+| `explain` | change | It takes a control, such as `explain gitlab.ci.image`, and prints what the control checks and every ISSUE code it can raise, in full. `--list` lists the controls. An ISSUE code gets an error that names its controls, and an unknown name one that points to `--list`. `--all` and `--json` go. |
 | `config view` | remove | It prints the whole configuration, hundreds of lines for a file that changes two keys. `config diff` shows what a file changes. |
 | `config resolve` | remove | `config view` that writes to a file, for the same reason. |
 | `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay, and `diff` lists only the keys whose value differs from the default. |
@@ -78,7 +78,7 @@ they are.
 | Provider | `--provider` | | | `github` or `gitlab`, when the host doesn't say it. A github.com, `*.ghe.com` or gitlab.com host wins, and a `--provider` that contradicts it is an error. `PLUMBER_ANALYZE_PROVIDER` is ignored. |
 | Ref | `--ref` | | component | Branch, tag or commit SHA, resolved to a commit before the fetch. Empty is the default branch, or `HEAD` without a target. Replaces `--branch` and `PLUMBER_ANALYZE_BRANCH`. |
 | Offline run | `--offline` | | | Reads the working directory, with no provider. It takes no target, no `--ref` and no `--provider`. The rules are in [analyze-flow.md](analyze-flow.md#analyzers). |
-| GitLab CI file | `--ci-file` | `gitlab.ci_file` | | The CI file of an offline run. Without `--offline` the flag is a usage error and the key is ignored: a remote run reads the project's CI configuration path. Replaces `--ci-config-path`. |
+| GitLab CI file | `--ci-file` | `gitlab.ci.file` | | The CI file of an offline run. Without `--offline` the flag is a usage error and the key is ignored: a remote run reads the project's CI configuration path. Replaces `--ci-config-path`. |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
 | Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
@@ -129,7 +129,7 @@ The JSON report changes:
 | Key | Decision | Why |
 |---|---|---|
 | `analyze` (new) | add | `min_score`, the option above that has a key. |
-| `gitlab.ci_file` (new) | add | The CI file of an offline run, as `--ci-file`. |
+| `gitlab.ci.file` (new) | add | The CI file of an offline run, as `--ci-file`. |
 | `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
 | `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
 | `includePlumberDefaults` | remove | A list in `.plumber.yaml` is the whole list ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` writes the built-in list and the file's together where v0 joined them. |
@@ -145,7 +145,7 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 | v0 | v1 |
 |---|---|
 | `version`, `extends` | `version: "3.0"`, no `extends` |
-| `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<control>.<check>`, `github.<control>.<check>` (table below) |
+| `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<group>.<control>.<check>`, `github.<control>.<check>` (table below) |
 | `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none. The section gets `enabled: true` in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others get `enabled: false` |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `min_score` |
@@ -161,56 +161,56 @@ one v0 used, and the lists and `trust_*` switches it leaves out are written empt
 
 A file at `version: "3.0"` that still has v0 keys, or with an empty `version`, is migrated like any v0 file.
 
-Controls (G: GitLab, H: GitHub):
+The v1 check of each v0 control:
 
-| v0 control | v1 check | On |
+| v0 control | GitLab | GitHub |
 |---|---|---|
-| `containerImageMustNotUseForbiddenTags` | `container.forbidden_tags` | G H |
-| `containerImageMustComeFromAuthorizedSources` | `container.authorized_sources` | G |
-| `branchMustBeProtected` | `protection.branches` | G H |
-| `tagMustBeProtected` | `protection.tags` | G H |
-| `mergeRequestApprovalRulesMustRequireMinimumApprovals` | `merge_request.minimum_approvals` | G |
-| `mergeRequestApprovalRulesMustCoverAllProtectedBranches` | `merge_request.approval_coverage` | G |
-| `mergeRequestApprovalSettingsMustBeCompliant` | `merge_request.approval_settings` | G |
-| `mergeRequestSettingsMustBeCompliant` | `merge_request.merge_settings` | G |
-| `numberOfProjectMembersMustRespectQuota` | `project.member_quota` | G |
-| `projectMustHaveSecurityPolicySource` | `project.security_policy_source` | G |
-| `cicdVariablesMustBeProtected` | `variables.protected` | G |
-| `cicdVariablesMustBeMasked` | `variables.masked` | G |
-| `externalRefsMustNotCollide` | `pipeline.colliding_refs` | G H |
-| `pipelineMustNotEnableDebugTrace` | `pipeline.debug_trace` | G H |
-| `pipelineMustNotExecuteUnverifiedScripts` | `pipeline.unverified_scripts` | G H |
-| `pipelineMustNotUseDockerInDocker` | `pipeline.docker_in_docker` | G H |
-| `securityJobsMustNotBeWeakened` | `pipeline.weakened_security_jobs` | G H |
-| `jobsMustRunOnAuthorizedRunners` | `pipeline.authorized_runners` | G H |
-| `pipelineMustNotIncludeHardcodedJobs` | `pipeline.hardcoded_jobs` | G |
-| `pipelineMustNotOverrideJobVariables` | `pipeline.overridden_variables` | G |
-| `pipelineMustNotUseUnsafeVariableExpansion` | `pipeline.unsafe_variable_expansion` | G |
-| `pipelineMustIncludeComponent` | `pipeline.required_components` | G |
-| `pipelineMustIncludeTemplate` | `pipeline.required_templates` | G |
-| `includesMustBeUpToDate` | `includes.outdated` | G |
-| `includesMustNotUseForbiddenVersions` | `includes.forbidden_versions` | G |
-| `componentMustComeFromAuthorizedSources` | `components.authorized_sources` | G |
-| `functionMustComeFromAuthorizedSources` | `functions.authorized_sources` | G |
-| `actionsMustBePinnedByCommitSha` | `actions.pinned_by_sha` | H |
-| `githubActionMustComeFromAuthorizedSources` | `actions.authorized_sources` | H |
-| `actionsMustNotBeArchived` | `actions.archived` | H |
-| `actionRefsMustExistUpstream` | `actions.missing_refs` | H |
-| `workflowLockfileMustListReferences` | `actions.lockfile_missing_refs` | H |
-| `actionsMustNotCarryKnownCVEs` | `actions.known_cves` | H |
-| `actionsMustNotExecuteMutableRemoteCode` | `actions.mutable_remote_code` | H |
-| `checkoutMustNotPersistCredentials` | `secrets.persisted_credentials` | H |
-| `reusableWorkflowsMustNotInheritSecrets` | `secrets.inherited_secrets` | H |
-| `workflowMustNotExportEntireSecretsContext` | `secrets.exported_context` | H |
-| `workflowMustNotInjectUserInputInScripts` | `workflow.script_injection` | H |
-| `workflowMustNotWriteUntrustedContentToGitHubEnv` | `workflow.env_injection` | H |
-| `workflowMustNotUseDangerousTriggers` | `workflow.dangerous_triggers` | H |
-| `pullRequestTargetMustNotCheckoutHead` | `workflow.untrusted_checkout` | H |
-| `untrustedTriggersMustNotWriteCache` | `workflow.untrusted_cache_writes` | H |
-| `workflowsMustDeclarePermissions` | `workflow.missing_permissions` | H |
-| `workflowMustNotGrantPermissionsWriteAll` | `workflow.write_all_permissions` | H |
-| `workflowMustIncludeRequiredActions` | `workflow.required_actions` | H |
-| `workflowsMustBeValid` | `workflow.invalid_workflows` | H |
+| `containerImageMustNotUseForbiddenTags` | `gitlab.ci.image.forbidden_tags` | `github.container.forbidden_tags` |
+| `containerImageMustComeFromAuthorizedSources` | `gitlab.ci.image.authorized_sources` | |
+| `branchMustBeProtected` | `gitlab.project.protection.branches` | `github.protection.branches` |
+| `tagMustBeProtected` | `gitlab.project.protection.tags` | `github.protection.tags` |
+| `mergeRequestApprovalRulesMustRequireMinimumApprovals` | `gitlab.project.merge_request.minimum_approvals` | |
+| `mergeRequestApprovalRulesMustCoverAllProtectedBranches` | `gitlab.project.merge_request.approval_coverage` | |
+| `mergeRequestApprovalSettingsMustBeCompliant` | `gitlab.project.merge_request.approval_settings` | |
+| `mergeRequestSettingsMustBeCompliant` | `gitlab.project.merge_request.merge_settings` | |
+| `numberOfProjectMembersMustRespectQuota` | `gitlab.project.members.quota` | |
+| `projectMustHaveSecurityPolicySource` | `gitlab.project.security_policy.source` | |
+| `cicdVariablesMustBeProtected` | `gitlab.project.variables.protected` | |
+| `cicdVariablesMustBeMasked` | `gitlab.project.variables.masked` | |
+| `externalRefsMustNotCollide` | `gitlab.ci.include.colliding_refs` | `github.pipeline.colliding_refs` |
+| `pipelineMustNotEnableDebugTrace` | `gitlab.ci.variables.debug_trace` | `github.pipeline.debug_trace` |
+| `pipelineMustNotExecuteUnverifiedScripts` | `gitlab.ci.script.unverified_scripts` | `github.pipeline.unverified_scripts` |
+| `pipelineMustNotUseDockerInDocker` | `gitlab.ci.services.docker_in_docker` | `github.pipeline.docker_in_docker` |
+| `securityJobsMustNotBeWeakened` | `gitlab.ci.jobs.weakened_security_jobs` | `github.pipeline.weakened_security_jobs` |
+| `jobsMustRunOnAuthorizedRunners` | `gitlab.ci.runners.authorized_runners` | `github.pipeline.authorized_runners` |
+| `pipelineMustNotIncludeHardcodedJobs` | `gitlab.ci.jobs.hardcoded_jobs` | |
+| `pipelineMustNotOverrideJobVariables` | `gitlab.ci.variables.overridden_variables` | |
+| `pipelineMustNotUseUnsafeVariableExpansion` | `gitlab.ci.script.unsafe_variable_expansion` | |
+| `pipelineMustIncludeComponent` | `gitlab.ci.include.required_components` | |
+| `pipelineMustIncludeTemplate` | `gitlab.ci.include.required_templates` | |
+| `includesMustBeUpToDate` | `gitlab.ci.include.outdated` | |
+| `includesMustNotUseForbiddenVersions` | `gitlab.ci.include.forbidden_versions` | |
+| `componentMustComeFromAuthorizedSources` | `gitlab.ci.include.authorized_components` | |
+| `functionMustComeFromAuthorizedSources` | `gitlab.ci.run.authorized_functions` | |
+| `actionsMustBePinnedByCommitSha` | | `github.actions.pinned_by_sha` |
+| `githubActionMustComeFromAuthorizedSources` | | `github.actions.authorized_sources` |
+| `actionsMustNotBeArchived` | | `github.actions.archived` |
+| `actionRefsMustExistUpstream` | | `github.actions.missing_refs` |
+| `workflowLockfileMustListReferences` | | `github.actions.lockfile_missing_refs` |
+| `actionsMustNotCarryKnownCVEs` | | `github.actions.known_cves` |
+| `actionsMustNotExecuteMutableRemoteCode` | | `github.actions.mutable_remote_code` |
+| `checkoutMustNotPersistCredentials` | | `github.secrets.persisted_credentials` |
+| `reusableWorkflowsMustNotInheritSecrets` | | `github.secrets.inherited_secrets` |
+| `workflowMustNotExportEntireSecretsContext` | | `github.secrets.exported_context` |
+| `workflowMustNotInjectUserInputInScripts` | | `github.workflow.script_injection` |
+| `workflowMustNotWriteUntrustedContentToGitHubEnv` | | `github.workflow.env_injection` |
+| `workflowMustNotUseDangerousTriggers` | | `github.workflow.dangerous_triggers` |
+| `pullRequestTargetMustNotCheckoutHead` | | `github.workflow.untrusted_checkout` |
+| `untrustedTriggersMustNotWriteCache` | | `github.workflow.untrusted_cache_writes` |
+| `workflowsMustDeclarePermissions` | | `github.workflow.missing_permissions` |
+| `workflowMustNotGrantPermissionsWriteAll` | | `github.workflow.write_all_permissions` |
+| `workflowMustIncludeRequiredActions` | | `github.workflow.required_actions` |
+| `workflowsMustBeValid` | | `github.workflow.invalid_workflows` |
 
 The 27 GitHub controls benched in `configuration/registry.go` have no v1 check
 ([monorepo#934](https://github.com/getplumber/monorepo/issues/934)).

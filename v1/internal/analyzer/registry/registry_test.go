@@ -39,7 +39,7 @@ func TestBuild(t *testing.T) {
 			name: "each analyzer reads its own block",
 			cfg: func() *config.Config {
 				cfg := config.Default()
-				cfg.Gitlab.CIFile = "ci/main.yml"
+				cfg.Gitlab.CI.File = "ci/main.yml"
 				return cfg
 			},
 			want: want{names: []string{"github", "gitlab", "mise"}, providers: []string{"github", "gitlab", ""}, ciMarkers: []string{"/ci/main.yml"}},
@@ -66,7 +66,7 @@ func TestFlags(t *testing.T) {
 	got := Flags()
 	assert.Equal(t, []analyzer.Flag{{
 		Name:        "ci-file",
-		Key:         "gitlab.ci_file",
+		Key:         "gitlab.ci.file",
 		Usage:       "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)",
 		OfflineOnly: "a remote run reads the CI file the GitLab project names",
 	}}, got)

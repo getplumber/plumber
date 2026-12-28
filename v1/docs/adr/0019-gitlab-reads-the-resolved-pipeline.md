@@ -32,7 +32,7 @@ environment-scoped variables aren't used: the run doesn't know whether the ref i
 deploys to, and a masked value must not appear in a finding. A variable that stays unknown leaves the image as written,
 and the check skips it as before.
 
-`--offline` reads the files on disk: `.gitlab-ci.yml`, or the file `--ci-file` or `gitlab.ci_file` names, and its
+`--offline` reads the files on disk: `.gitlab-ci.yml`, or the file `--ci-file` or `gitlab.ci.file` names, and its
 `include:local` files, nested ones included. It sends no request, so includes from other projects, templates,
 components and URLs aren't read. One warning counts them, and a run whose includes are all on disk says nothing. When
 the lint call fails online, the run falls back to the same reading of the project's files through the API, with the

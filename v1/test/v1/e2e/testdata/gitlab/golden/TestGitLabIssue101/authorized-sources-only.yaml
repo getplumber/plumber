@@ -1,4 +1,4 @@
-command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls container --config authorized-sources-only.plumber.yaml -o report.json
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls gitlab.ci.image --config authorized-sources-only.plumber.yaml -o report.json
 exit: 1
 report: |
   {
@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "gitlab",
         "code": "ISSUE-101",
-        "control": "container",
+        "control": "ci.image",
         "file": ".gitlab-ci.yml",
         "image": "registry.example.com/team/tool:1.0",
         "job": "build",

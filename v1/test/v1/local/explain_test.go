@@ -7,9 +7,11 @@ import "testing"
 func TestExplain(t *testing.T) {
 	t.Parallel()
 	tests := []cliCase{
-		{name: "explain-control", args: []string{"explain", "container"}},
+		{name: "explain-control", args: []string{"explain", "gitlab.ci.image"}},
 		{name: "explain-unknown-code", args: []string{"explain", "BOGUS"}},
 		{name: "explain-code", args: []string{"explain", "ISSUE-101"}},
+		{name: "explain-code-of-two-controls", args: []string{"explain", "ISSUE-102"}},
+		{name: "explain-mise", args: []string{"explain", "mise"}},
 		{name: "explain-no-argument", args: []string{"explain"}},
 		{name: "explain-list", args: []string{"explain", "--list"}},
 	}

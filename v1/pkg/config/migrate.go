@@ -60,7 +60,7 @@ type allowlist struct {
 
 var allowlists = []allowlist{
 	{path: "github.actions.authorized_sources", list: "trusted_github_actions", defaults: func(c *Config) any { return c.Github.Actions.AuthorizedSources }},
-	{path: "gitlab.container.authorized_sources", list: "trusted_urls", defaults: func(c *Config) any { return c.Gitlab.Container.AuthorizedSources }},
+	{path: "gitlab.ci.image.authorized_sources", list: "trusted_urls", defaults: func(c *Config) any { return c.Gitlab.CI.Image.AuthorizedSources }},
 }
 
 func Migrate(data []byte) (Migration, error) {
@@ -201,7 +201,6 @@ func (m *migration) controls(value any, from, provider string, out map[string]an
 			return err
 		}
 	}
-	providerSchema := configSchema().keys[provider]
 	for _, name := range slices.Sorted(maps.Keys(controls)) {
 		nameFrom := jsonkey.Join(from, name)
 		path, ok := controlPaths[provider][name]
@@ -209,13 +208,18 @@ func (m *migration) controls(value any, from, provider string, out map[string]an
 			m.unknown = append(m.unknown, nameFrom)
 			continue
 		}
-		controlTo := jsonkey.Join(provider, path[0])
-		section, err := m.section(out, path[0], nameFrom, controlTo)
-		if err != nil {
-			return err
+		section, at, s := out, provider, configSchema().keys[provider]
+		keys := strings.Split(path, ".")
+		last := len(keys) - 1
+		for _, key := range keys[:last] {
+			at = jsonkey.Join(at, key)
+			var err error
+			if section, err = m.section(section, key, nameFrom, at); err != nil {
+				return err
+			}
+			s = s.keys[key]
 		}
-		check := providerSchema.keys[path[0]].keys[path[1]]
-		if err := m.put(section, path[1], controls[name], check, nameFrom, jsonkey.Join(controlTo, path[1])); err != nil {
+		if err := m.put(section, keys[last], controls[name], s.keys[keys[last]], nameFrom, jsonkey.Join(at, keys[last])); err != nil {
 			return err
 		}
 	}

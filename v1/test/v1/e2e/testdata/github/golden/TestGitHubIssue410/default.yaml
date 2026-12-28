@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls github.pipeline -o report.json
 exit: 1
 report: |
   {

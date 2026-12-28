@@ -6,9 +6,19 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestContainer(t *testing.T) {
+func TestContainerIssues(t *testing.T) {
 	t.Parallel()
-	got := Container(Issue{Code: "extra"})
-	assert.Equal(t, "container", got.Name)
-	assert.Equal(t, []string{"ISSUE-102", "ISSUE-103", "extra"}, issueCodes(got))
+	tests := []struct {
+		name   string
+		issues []Issue
+		want   []string
+	}{
+		{name: "forbidden_tags", issues: ForbiddenTagsIssues(), want: []string{"ISSUE-102", "ISSUE-103"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, issueCodes(tt.issues))
+		})
+	}
 }

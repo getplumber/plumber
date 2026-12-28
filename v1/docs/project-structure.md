@@ -48,7 +48,8 @@ v1/
                              `${{ }}` can give, trace/ where a value comes from through step outputs, job outputs and
                              env, and control/<control>/ one file per check with its Go
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
-                             files offline; model/, document/, need/ and control/<control>/ as for github
+                             files offline; model/, document/ and need/ as for github, and the checks in
+                             control/ci/<control>/ and control/project/<control>/
       mise/                  the mise analyzer
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
@@ -128,9 +129,9 @@ The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no 
 and Go checks the allowed values. [config-reference.md](config-reference.md) says how the file is found and read,
 and describes every key.
 
-- A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`
-  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate`
-  rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
+- A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`. The controls of
+  `gitlab` are in two groups, so theirs sit at `gitlab.ci.<control>.<check>` and `gitlab.project.<control>.<check>`
+  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
 - Each check has its settings, default and ISSUE codes, with their texts, in one file
@@ -146,8 +147,8 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
 [Regal](https://github.com/open-policy-agent/regal) enforces it with every rule on, next to `opa fmt` and
 `opa check --strict`. A rule turned off names one rule and says why.
 
-- A check's package is its analyzer, then its control and check: `github.container.forbidden_tags` is in
-  `github/container/forbidden_tags/`. A check both providers have has a policy in each, with its own `deny` rules,
+- A check's package is its path in `.plumber.yaml`: `gitlab.ci.image.forbidden_tags` is in
+  `gitlab/ci/image/forbidden_tags/`. A check both providers have has a policy in each, with its own `deny` rules,
   codes and messages. The decisions both copies share go in `lib/<control>/`, such as `lib.container.forbidden`;
   a library function only compares, and never parses or folds data.
 - The policy is the source of truth: it reads the data its Go side shapes and the settings under `input.config`, and

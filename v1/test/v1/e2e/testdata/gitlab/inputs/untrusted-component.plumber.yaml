@@ -1,7 +1,8 @@
 version: "3.0"
 gitlab:
-  components:
-    authorized_sources:
-      enabled: true
-      trusted_components: []
-      trust_same_group_components: false
+  ci:
+    include:
+      authorized_components:
+        enabled: true
+        trusted_components: []
+        trust_same_group_components: false

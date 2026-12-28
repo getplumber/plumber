@@ -1,7 +1,8 @@
 version: "3.0"
 gitlab:
-  pipeline:
-    required_components:
-      enabled: true
-      required_groups:
-        - ["getplumber/examples/plumber-cli-e2e/scan"]
+  ci:
+    include:
+      required_components:
+        enabled: true
+        required_groups:
+          - ["getplumber/examples/plumber-cli-e2e/scan"]

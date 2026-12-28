@@ -1,5 +1,6 @@
 version: "3.0"
 gitlab:
-  variables:
-    masked:
-      enabled: true
+  project:
+    variables:
+      masked:
+        enabled: true

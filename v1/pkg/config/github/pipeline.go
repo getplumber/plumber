@@ -1,6 +1,10 @@
 package github
 
-import "github.com/getplumber/plumber/v1/pkg/config/control"
+import (
+	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+)
 
 type Pipeline struct {
 	control.Toggle
@@ -89,5 +93,16 @@ func defaultPipeline() Pipeline {
 }
 
 func pipeline() control.Control {
-	return control.Pipeline()
+	return control.Control{
+		Name:        "pipeline",
+		Description: "What the jobs run, where they run, how they are configured, and what the pipeline must include.",
+		Issues: slices.Concat(
+			control.CollidingRefsIssues(),
+			control.DebugTraceIssues(),
+			control.UnverifiedScriptsIssues(),
+			control.DockerInDockerIssues(),
+			control.WeakenedSecurityJobsIssues(),
+			control.AuthorizedRunnersIssues(),
+		),
+	}
 }

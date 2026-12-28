@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls actions --config no-trusted-source.plumber.yaml -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls github.actions --config no-trusted-source.plumber.yaml -o report.json
 exit: 1
 report: |
   {

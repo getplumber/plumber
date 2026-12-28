@@ -1,5 +1,6 @@
 version: "3.0"
 gitlab:
-  protection:
-    branches:
-      code_owner_approval_required: true
+  project:
+    protection:
+      branches:
+        code_owner_approval_required: true

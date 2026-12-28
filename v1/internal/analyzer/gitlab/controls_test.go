@@ -40,21 +40,21 @@ func TestControls(t *testing.T) {
 			name:    "default",
 			section: configgitlab.Default(),
 			want: []string{
-				"container.forbidden_tags: gitlab.container.forbidden_tags, reads pipeline, variables",
-				"container.authorized_sources: gitlab.container.authorized_sources, reads pipeline, variables",
-				"components.authorized_sources: gitlab.components.authorized_sources, reads pipeline, project",
-				"functions.authorized_sources: gitlab.functions.authorized_sources, reads pipeline, project",
-				"includes.outdated: gitlab.includes.outdated, reads pipeline, versions",
-				"includes.forbidden_versions: gitlab.includes.forbidden_versions, reads pipeline, project",
-				"pipeline.colliding_refs: gitlab.pipeline.colliding_refs, reads pipeline, refs",
-				"pipeline.debug_trace: gitlab.pipeline.debug_trace, reads pipeline",
-				"pipeline.unsafe_variable_expansion: gitlab.pipeline.unsafe_variable_expansion, reads pipeline",
-				"pipeline.overridden_variables: gitlab.pipeline.overridden_variables, reads pipeline",
-				"pipeline.unverified_scripts: gitlab.pipeline.unverified_scripts, reads pipeline",
-				"pipeline.docker_in_docker: gitlab.pipeline.docker_in_docker, reads pipeline, variables",
-				"pipeline.weakened_security_jobs: gitlab.pipeline.weakened_security_jobs, reads pipeline",
-				"protection.branches: gitlab.protection.branches, reads branches, protected branches, project",
-				"protection.tags: gitlab.protection.tags, reads protected tags, tag list, pipeline",
+				"ci.image.forbidden_tags: gitlab.ci.image.forbidden_tags, reads pipeline, variables",
+				"ci.image.authorized_sources: gitlab.ci.image.authorized_sources, reads pipeline, variables",
+				"ci.services.docker_in_docker: gitlab.ci.services.docker_in_docker, reads pipeline, variables",
+				"ci.script.unsafe_variable_expansion: gitlab.ci.script.unsafe_variable_expansion, reads pipeline",
+				"ci.script.unverified_scripts: gitlab.ci.script.unverified_scripts, reads pipeline",
+				"ci.variables.debug_trace: gitlab.ci.variables.debug_trace, reads pipeline",
+				"ci.variables.overridden_variables: gitlab.ci.variables.overridden_variables, reads pipeline",
+				"ci.jobs.weakened_security_jobs: gitlab.ci.jobs.weakened_security_jobs, reads pipeline",
+				"ci.include.colliding_refs: gitlab.ci.include.colliding_refs, reads pipeline, refs",
+				"ci.include.outdated: gitlab.ci.include.outdated, reads pipeline, versions",
+				"ci.include.forbidden_versions: gitlab.ci.include.forbidden_versions, reads pipeline, project",
+				"ci.include.authorized_components: gitlab.ci.include.authorized_components, reads pipeline, project",
+				"ci.run.authorized_functions: gitlab.ci.run.authorized_functions, reads pipeline, project",
+				"project.protection.branches: gitlab.project.protection.branches, reads branches, protected branches, project",
+				"project.protection.tags: gitlab.project.protection.tags, reads protected tags, tag list, pipeline",
 			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},
@@ -63,7 +63,7 @@ func TestControls(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got := controls(tt.section, nil)
-			assert.Equal(t, "container", got[0].Name)
+			assert.Equal(t, "ci.image", got[0].Name)
 			assert.Equal(t, tt.want, describe(got))
 		})
 	}
@@ -71,12 +71,14 @@ func TestControls(t *testing.T) {
 
 func everyCheckOn() *configgitlab.Gitlab {
 	section := configgitlab.Default()
-	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
-		if topic.Kind() != reflect.Struct {
-			continue
-		}
-		for _, field := range topic.Fields() {
-			field.FieldByName("Enabled").SetBool(true)
+	for _, group := range reflect.ValueOf(section).Elem().Fields() {
+		for _, ctl := range group.Fields() {
+			if ctl.Kind() != reflect.Struct {
+				continue
+			}
+			for _, field := range ctl.Fields() {
+				field.FieldByName("Enabled").SetBool(true)
+			}
 		}
 	}
 	return section
@@ -90,6 +92,11 @@ func checkNames(all []check.Control) []string {
 		}
 	}
 	return names
+}
+
+func turnOff(path string) string {
+	keys := strings.Split(path, ".")
+	return `{"` + strings.Join(keys, `": {"`) + `": {"enabled": false}` + strings.Repeat("}", len(keys))
 }
 
 func TestControlsFollowEnabled(t *testing.T) {
@@ -110,13 +117,13 @@ func TestControlsFollowEnabled(t *testing.T) {
 	for _, c := range all {
 		tests = append(tests, test{
 			name: c.Name,
-			off:  fmt.Sprintf(`{%q: {"enabled": false}}`, c.Name),
+			off:  turnOff(c.Name),
 			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
 		})
 		for _, ck := range c.Checks {
 			tests = append(tests, test{
 				name: c.Name + "." + ck.Name,
-				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, ck.Name),
+				off:  turnOff(c.Name + "." + ck.Name),
 				want: without(func(name string) bool { return name == c.Name+"."+ck.Name }),
 			})
 		}

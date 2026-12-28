@@ -83,8 +83,8 @@ func TestLoad(t *testing.T) {
 		{
 			name:        "PLUMBER_CONFIG is ignored",
 			env:         map[string]string{"PLUMBER_CONFIG": "missing.yaml"},
-			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
-			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
+			defaultFile: "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: false\n",
+			want:        want{change: func(c *config.Config) { c.Gitlab.CI.Image.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
 		{name: "named file", file: off, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off}},
 		{name: "file without extension", file: noExt, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: noExt}},
@@ -93,14 +93,14 @@ func TestLoad(t *testing.T) {
 		{name: "no path, no default file", want: want{change: func(*config.Config) {}}},
 		{
 			name:        "no path, default file",
-			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
-			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
+			defaultFile: "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: false\n",
+			want:        want{change: func(c *config.Config) { c.Gitlab.CI.Image.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
 		{
 			name:        "no path, default file in a parent",
 			cwd:         "sub",
-			defaultFile: "version: \"3.0\"\ngitlab:\n  container:\n    enabled: false\n",
-			want:        want{change: func(c *config.Config) { c.Gitlab.Container.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
+			defaultFile: "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: false\n",
+			want:        want{change: func(c *config.Config) { c.Gitlab.CI.Image.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
 		{name: "no path, other extensions ignored", cwd: "other", want: want{change: func(*config.Config) {}}},
 		{
@@ -239,7 +239,7 @@ func TestInFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	path := filepath.Join(dir, "p.yaml")
-	require.NoError(t, os.WriteFile(path, []byte("version: \"3.0\"\nGitLab:\n  container:\n    enabled: false\n"), 0o600))
+	require.NoError(t, os.WriteFile(path, []byte("version: \"3.0\"\nGitLab:\n  ci:\n    image:\n      enabled: false\n"), 0o600))
 	e := New()
 	_, _, err := e.Load(path)
 	require.NoError(t, err)

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,14 +26,9 @@ func TestControlPaths(t *testing.T) {
 			t.Parallel()
 			paths := controlPaths[tt.provider]
 			assert.Len(t, paths, tt.want.count)
-			provider := configSchema().keys[tt.provider]
 			for name, path := range paths {
-				control, ok := provider.keys[path[0]]
-				if !assert.Truef(t, ok, "%s: no control %s", name, path[0]) {
-					continue
-				}
-				_, ok = control.keys[path[1]]
-				assert.Truef(t, ok, "%s: no check %s.%s", name, path[0], path[1])
+				keys := append([]string{tt.provider}, strings.Split(path, ".")...)
+				assert.True(t, hasKey(reflect.TypeFor[Config](), keys), "%s: no %s", name, path)
 			}
 		})
 	}

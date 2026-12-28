@@ -41,7 +41,7 @@ func (a Analyzer) Markers() []string {
 func (Analyzer) Flags() []analyzer.Flag {
 	return []analyzer.Flag{{
 		Name:        "ci-file",
-		Key:         "gitlab.ci_file",
+		Key:         "gitlab.ci.file",
 		Usage:       "With --offline, the GitLab CI `file` to read (default: " + ConfigPath + ")",
 		OfflineOnly: "a remote run reads the CI file the GitLab project names",
 	}}
@@ -52,10 +52,10 @@ func (a Analyzer) Controls() []check.Control {
 }
 
 func (a Analyzer) file() string {
-	if a.settings.CIFile == "" {
+	if a.settings.CI.File == "" {
 		return ConfigPath
 	}
-	return strings.TrimPrefix(path.Clean("/"+a.settings.CIFile), "/")
+	return strings.TrimPrefix(path.Clean("/"+a.settings.CI.File), "/")
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {

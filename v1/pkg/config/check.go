@@ -10,7 +10,7 @@ import (
 	"github.com/gobwas/glob"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
-	"github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	"github.com/getplumber/plumber/v1/pkg/config/gitlab/project"
 )
 
 const (
@@ -137,8 +137,8 @@ func checkMiseGlobs(settings map[string]any) error {
 
 var requiredChecks = []string{
 	"github.workflow.required_actions",
-	"gitlab.pipeline.required_components",
-	"gitlab.pipeline.required_templates",
+	"gitlab.ci.include.required_components",
+	"gitlab.ci.include.required_templates",
 }
 
 func checkRequired(settings map[string]any) error {
@@ -166,9 +166,9 @@ var choices = []struct {
 	key    string
 	values []string
 }{
-	{key: "gitlab.merge_request.approval_settings.behavior_when_commit_is_added", values: []string{"keep_approvals", "remove_approvals_by_code_owners", "remove_all_approvals"}},
-	{key: "gitlab.merge_request.merge_settings.merge_method", values: []string{"merge", "ff", "rebase_merge"}},
-	{key: "gitlab.merge_request.merge_settings.squash_option", values: []string{"never", "always", "default_on", "default_off"}},
+	{key: "gitlab.project.merge_request.approval_settings.behavior_when_commit_is_added", values: []string{"keep_approvals", "remove_approvals_by_code_owners", "remove_all_approvals"}},
+	{key: "gitlab.project.merge_request.merge_settings.merge_method", values: []string{"merge", "ff", "rebase_merge"}},
+	{key: "gitlab.project.merge_request.merge_settings.squash_option", values: []string{"never", "always", "default_on", "default_off"}},
 }
 
 func checkChoices(settings map[string]any) error {
@@ -181,10 +181,10 @@ func checkChoices(settings map[string]any) error {
 	return nil
 }
 
-const memberQuotaKey = "gitlab.project.member_quota"
+const memberQuotaKey = "gitlab.project.members.quota"
 
 func checkMemberQuota(settings map[string]any) error {
-	var q gitlab.MemberQuota
+	var q project.MemberQuota
 	if err := decodeSetting(lookup(settings, memberQuotaKey), &q); err != nil {
 		return fmt.Errorf("%s: %w", memberQuotaKey, err)
 	}

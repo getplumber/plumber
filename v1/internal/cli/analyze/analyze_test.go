@@ -66,10 +66,10 @@ func TestNewCmd(t *testing.T) {
 	conf := t.TempDir()
 	v0 := writeFile(t, filepath.Join(conf, "v0.yaml"), "version: \"2.0\"\n")
 	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
-	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  container:\n    enabled: true\n")
+	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: true\n")
 	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
-	ciFile := writeFile(t, filepath.Join(conf, "ci-file.yaml"), "version: \"3.0\"\ngitlab:\n  ci_file: ci/main.yml\n")
-	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  actions:\n    enabled: false\n  container:\n    enabled: false\n  pipeline:\n    enabled: false\n  secrets:\n    enabled: false\n  workflow:\n    enabled: false\ngitlab:\n  container:\n    enabled: false\n  components:\n    enabled: false\n  functions:\n    enabled: false\n  includes:\n    enabled: false\n  pipeline:\n    enabled: false\n")
+	ciFile := writeFile(t, filepath.Join(conf, "ci-file.yaml"), "version: \"3.0\"\ngitlab:\n  ci:\n    file: ci/main.yml\n")
+	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  actions:\n    enabled: false\n  container:\n    enabled: false\n  pipeline:\n    enabled: false\n  secrets:\n    enabled: false\n  workflow:\n    enabled: false\ngitlab:\n  ci:\n    image:\n      enabled: false\n    services:\n      enabled: false\n    script:\n      enabled: false\n    variables:\n      enabled: false\n    jobs:\n      enabled: false\n    runners:\n      enabled: false\n    include:\n      enabled: false\n    run:\n      enabled: false\n")
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", work)
@@ -110,12 +110,12 @@ func TestNewCmd(t *testing.T) {
 		},
 		{
 			name: "control of the other provider",
-			args: []string{"o/r", "--provider", "github", "--controls", "gitlab.container"},
-			want: want{error: equalError("controls that no analyzer of this run has: gitlab.container"), logs: "github.com/o/r: 0 API requests sent"},
+			args: []string{"o/r", "--provider", "github", "--controls", "gitlab.ci.image"},
+			want: want{error: equalError("controls that no analyzer of this run has: gitlab.ci.image"), logs: "github.com/o/r: 0 API requests sent"},
 		},
 		{
 			name: "--controls with --skip-controls",
-			args: []string{"o/r", "--provider", "github", "--controls", "container", "--skip-controls", "container"},
+			args: []string{"o/r", "--provider", "github", "--controls", "github.container", "--skip-controls", "github.container"},
 			want: want{error: equalError("--controls and --skip-controls can't be used together")},
 		},
 		{name: "v0 configuration", args: []string{"o/r", "-c", v0}, want: want{error: errorContains(`run "plumber config migrate"`)}},
@@ -202,7 +202,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, one analyzer",
 			cwd:  "both",
-			args: []string{"--offline", "--controls", "gitlab.container"},
+			args: []string{"--offline", "--controls", "gitlab.ci.image"},
 			want: want{error: assert.NoError, logs: "analyzers: gitlab", out: "\"findings\": []"},
 		},
 		{
@@ -217,7 +217,7 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
 		},
 		{
-			name: "offline, gitlab.ci_file",
+			name: "offline, gitlab.ci.file",
 			cwd:  "custom",
 			args: []string{"--offline", "-c", ciFile},
 			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
@@ -237,7 +237,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, every control skipped",
 			cwd:  "both",
-			args: []string{"--offline", "--skip-controls", "actions,container,components,functions,includes,pipeline,mise,protection,secrets,workflow"},
+			args: []string{"--offline", "--skip-controls", "github,gitlab.ci,gitlab.project,mise"},
 			want: want{error: equalError("no control to run")},
 		},
 		{
@@ -504,7 +504,7 @@ func TestAnalyzeCommandPrintStats(t *testing.T) {
 
 func TestExitCode(t *testing.T) {
 	t.Parallel()
-	degraded := []report.Degradation{{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true}}
+	degraded := []report.Degradation{{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true}}
 	type want struct {
 		code int
 	}
@@ -544,8 +544,8 @@ func TestAnalyzeCommandPrintDegraded(t *testing.T) {
 		{name: "nothing degraded, no log"},
 		{
 			name:     "the list as a warning",
-			degraded: []report.Degradation{{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true}},
-			want:     want{logs: `{"level":"warn","message":"degraded: 1 check not run\n  gitlab.variables.masked  missing right"}` + "\n"},
+			degraded: []report.Degradation{{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true}},
+			want:     want{logs: `{"level":"warn","message":"degraded: 1 check not run\n  gitlab.project.variables.masked  missing right"}` + "\n"},
 		},
 	}
 	for _, tt := range tests {
@@ -571,14 +571,14 @@ func TestDegradedMessage(t *testing.T) {
 		{
 			name: "checks and reads, aligned",
 			degraded: []report.Degradation{
-				{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true},
-				{Subject: "gitlab.variables.protected", Reason: "missing right", NotRun: true},
+				{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true},
+				{Subject: "gitlab.project.variables.protected", Reason: "missing right", NotRun: true},
 				{Subject: "the script b.sh", Reason: "permission denied"},
 			},
 			want: want{message: "degraded: 2 checks not run, 1 read failed\n" +
-				"  gitlab.variables.masked     missing right\n" +
-				"  gitlab.variables.protected  missing right\n" +
-				"  the script b.sh             permission denied"},
+				"  gitlab.project.variables.masked     missing right\n" +
+				"  gitlab.project.variables.protected  missing right\n" +
+				"  the script b.sh                     permission denied"},
 		},
 		{
 			name:     "a file name can't add a line or drive the terminal",

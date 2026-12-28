@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls github.protection --config protected-fixture-branch.plumber.yaml -o report.json
 exit: 1
 report: |
   {

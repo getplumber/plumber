@@ -6,9 +6,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestProtection(t *testing.T) {
+func TestProtectionIssues(t *testing.T) {
 	t.Parallel()
-	got := Protection(Issue{Code: "extra"})
-	assert.Equal(t, "protection", got.Name)
-	assert.Equal(t, []string{"ISSUE-501", "ISSUE-505", "ISSUE-510", "extra"}, issueCodes(got))
+	tests := []struct {
+		name   string
+		issues []Issue
+		want   []string
+	}{
+		{name: "branches", issues: BranchesIssues(), want: []string{"ISSUE-501", "ISSUE-505"}},
+		{name: "tags", issues: TagsIssues(), want: []string{"ISSUE-510"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, issueCodes(tt.issues))
+		})
+	}
 }

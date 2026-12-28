@@ -12,8 +12,9 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-github-no-token", args: []string{"analyze", "--provider", "github", "a/b"}},
 		{name: "analyze-gitlab-no-token", args: []string{"analyze", "--provider", "gitlab", "a/b"}},
 		{name: "analyze-unknown-control", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "bogusControl"}},
-		{name: "analyze-check-as-control", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "container.forbidden_tags"}},
-		{name: "analyze-other-provider-control", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "gitlab.container"}},
+		{name: "analyze-control-without-its-block", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "variables"}},
+		{name: "analyze-check-as-control", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "gitlab.ci.image.forbidden_tags"}},
+		{name: "analyze-other-provider-control", args: []string{"analyze", "--provider", "github", "a/b", "--controls", "gitlab.ci.image"}},
 		{name: "analyze-bad-min-score", args: []string{"analyze", "--provider", "github", "a/b", "--min-score", "Z"}},
 		{name: "analyze-min-score-grade", args: []string{"analyze", "--provider", "github", "a/b", "--min-score", "B"}},
 		{
@@ -29,7 +30,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-unknown-skip-control", args: []string{"analyze", "--provider", "github", "a/b", "--skip-controls", "bogusControl"}},
 		{
 			name: "analyze-controls-and-skip-controls",
-			args: []string{"analyze", "--provider", "github", "a/b", "--controls", "container", "--skip-controls", "container"},
+			args: []string{"analyze", "--provider", "github", "a/b", "--controls", "github.container", "--skip-controls", "github.container"},
 		},
 		{name: "analyze-bad-threshold", args: []string{"analyze", "--provider", "github", "a/b", "--threshold", "150"}},
 		{name: "analyze-bad-provider", args: []string{"analyze", "--provider", "bogus", "a/b"}},
@@ -54,7 +55,12 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-merged", args: []string{"analyze", "--offline"}, inputs: []string{".github", ".gitlab-ci.yml"}},
 		{
 			name:   "analyze-offline-block-control",
-			args:   []string{"analyze", "--offline", "--controls", "gitlab.container"},
+			args:   []string{"analyze", "--offline", "--controls", "gitlab.ci.image"},
+			inputs: []string{".github", ".gitlab-ci.yml"},
+		},
+		{
+			name:   "analyze-offline-group",
+			args:   []string{"analyze", "--offline", "--controls", "gitlab.ci"},
 			inputs: []string{".github", ".gitlab-ci.yml"},
 		},
 		{
@@ -64,7 +70,7 @@ func TestAnalyze(t *testing.T) {
 		},
 		{
 			name:   "analyze-offline-include-wildcard",
-			args:   []string{"analyze", "--offline", "--ci-file", "wildcard/ci.yml", "--controls", "gitlab.container"},
+			args:   []string{"analyze", "--offline", "--ci-file", "wildcard/ci.yml", "--controls", "gitlab.ci.image"},
 			inputs: []string{"wildcard"},
 		},
 		{
@@ -79,7 +85,7 @@ func TestAnalyze(t *testing.T) {
 		},
 		{
 			name:   "analyze-offline-authorized-runners",
-			args:   []string{"analyze", "--offline", "-c", "runners.plumber.yaml", "--controls", "gitlab.pipeline"},
+			args:   []string{"analyze", "--offline", "-c", "runners.plumber.yaml", "--controls", "gitlab.ci.runners"},
 			inputs: []string{"runners", "runners.plumber.yaml"},
 		},
 		{
@@ -100,24 +106,24 @@ func TestAnalyze(t *testing.T) {
 		},
 		{
 			name:   "analyze-offline-forbidden-versions",
-			args:   []string{"analyze", "--offline", "--ci-file", "versions/ci.yml", "--controls", "gitlab.includes"},
+			args:   []string{"analyze", "--offline", "--ci-file", "versions/ci.yml", "--controls", "gitlab.ci.include"},
 			env:    []string{"CI_DEFAULT_BRANCH=develop"},
 			inputs: []string{"versions"},
 		},
 		{
 			name:   "analyze-offline-untrusted-components",
-			args:   []string{"analyze", "--offline", "--ci-file", "components/ci.yml", "--controls", "gitlab.components"},
+			args:   []string{"analyze", "--offline", "--ci-file", "components/ci.yml", "--controls", "gitlab.ci.include"},
 			env:    []string{"CI_SERVER_FQDN=git.acme.io", "CI_PROJECT_PATH=acme/app"},
 			inputs: []string{"components"},
 		},
 		{
 			name:   "analyze-offline-degraded",
-			args:   []string{"analyze", "--offline", "-c", "degraded.plumber.yaml", "--controls", "gitlab.pipeline"},
+			args:   []string{"analyze", "--offline", "-c", "degraded.plumber.yaml", "--controls", "gitlab.ci.runners"},
 			inputs: []string{"degraded", "degraded.plumber.yaml"},
 		},
 		{name: "analyze-offline-mise-required", args: []string{"analyze", "--offline"}, dir: "mise-required"},
 		{name: "analyze-offline-mise-nested", args: []string{"analyze", "--offline"}, dir: "mise-nested"},
-		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "container,mise"}, dir: "mise-unread"},
+		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "github.container,mise"}, dir: "mise-unread"},
 		{
 			name:   "analyze-offline-mise-issue-1001",
 			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
@@ -230,7 +236,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",
-			args:   []string{"analyze", "--provider", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "container"},
+			args:   []string{"analyze", "--provider", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "github.container"},
 			inputs: []string{"overlay.plumber.yaml"},
 		},
 		{

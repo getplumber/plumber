@@ -57,15 +57,15 @@ func TestCheck(t *testing.T) {
 		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  required: true\n", want: "mise: enabled is missing (want true or false)"},
 		{
 			name: "required expression that isn't valid",
-			yaml: "version: \"3.0\"\ngitlab:\n  pipeline:\n    required_templates:\n      required: a OR\n",
-			want: `gitlab.pipeline.required_templates: required "a OR": unexpected end`,
+			yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_templates:\n        required: a OR\n",
+			want: `gitlab.ci.include.required_templates: required "a OR": unexpected end`,
 		},
 		{
 			name: "required and required_groups",
 			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    required_actions:\n      required: a\n      required_groups: [[b]]\n",
 			want: "github.workflow.required_actions: required and required_groups are both set: keep one",
 		},
-		{name: "required expression", yaml: "version: \"3.0\"\ngitlab:\n  pipeline:\n    required_components:\n      required: a AND b\n"},
+		{name: "required expression", yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_components:\n        required: a AND b\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,22 +145,22 @@ func TestCheckChoices(t *testing.T) {
 		want string
 	}{
 		{name: "nothing set", yaml: "gitlab: {}\n"},
-		{name: "a known merge method", yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: ff\n"},
-		{name: "a null value asserts nothing", yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: null\n"},
+		{name: "a known merge method", yaml: "gitlab:\n  project:\n    merge_request:\n      merge_settings:\n        merge_method: ff\n"},
+		{name: "a null value asserts nothing", yaml: "gitlab:\n  project:\n    merge_request:\n      merge_settings:\n        merge_method: null\n"},
 		{
 			name: "an unknown merge method",
-			yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      merge_method: fast-forward\n",
-			want: `gitlab.merge_request.merge_settings.merge_method: unknown value "fast-forward" (want one of merge, ff, rebase_merge)`,
+			yaml: "gitlab:\n  project:\n    merge_request:\n      merge_settings:\n        merge_method: fast-forward\n",
+			want: `gitlab.project.merge_request.merge_settings.merge_method: unknown value "fast-forward" (want one of merge, ff, rebase_merge)`,
 		},
 		{
 			name: "an unknown squash option",
-			yaml: "gitlab:\n  merge_request:\n    merge_settings:\n      squash_option: sometimes\n",
-			want: `gitlab.merge_request.merge_settings.squash_option: unknown value "sometimes" (want one of never, always, default_on, default_off)`,
+			yaml: "gitlab:\n  project:\n    merge_request:\n      merge_settings:\n        squash_option: sometimes\n",
+			want: `gitlab.project.merge_request.merge_settings.squash_option: unknown value "sometimes" (want one of never, always, default_on, default_off)`,
 		},
 		{
 			name: "an unknown behavior",
-			yaml: "gitlab:\n  merge_request:\n    approval_settings:\n      behavior_when_commit_is_added: keep-approvals\n",
-			want: `gitlab.merge_request.approval_settings.behavior_when_commit_is_added: unknown value "keep-approvals" (want one of keep_approvals, remove_approvals_by_code_owners, remove_all_approvals)`,
+			yaml: "gitlab:\n  project:\n    merge_request:\n      approval_settings:\n        behavior_when_commit_is_added: keep-approvals\n",
+			want: `gitlab.project.merge_request.approval_settings.behavior_when_commit_is_added: unknown value "keep-approvals" (want one of keep_approvals, remove_approvals_by_code_owners, remove_all_approvals)`,
 		},
 	}
 	for _, tt := range tests {
@@ -180,7 +180,7 @@ func TestCheckChoices(t *testing.T) {
 
 func TestCheckMemberQuota(t *testing.T) {
 	t.Parallel()
-	const quota = "gitlab:\n  project:\n    member_quota: "
+	const quota = "gitlab:\n  project:\n    members:\n      quota: "
 	tests := []struct {
 		name string
 		yaml string
@@ -190,11 +190,11 @@ func TestCheckMemberQuota(t *testing.T) {
 		{name: "one bound", yaml: quota + "{owner_max: 3}\n"},
 		{name: "equal bounds, and zero", yaml: quota + "{owner_min: 2, owner_max: 2, developer_max: 0}\n"},
 		{name: "a null bound asserts nothing", yaml: quota + "{owner_min: 2, owner_max: null}\n"},
-		{name: "a negative minimum", yaml: quota + "{total_min: -1}\n", want: "gitlab.project.member_quota.total_min: must be at least 0 (got -1)"},
-		{name: "a negative maximum", yaml: quota + "{developer_max: -2}\n", want: "gitlab.project.member_quota.developer_max: must be at least 0 (got -2)"},
-		{name: "a minimum above the maximum", yaml: quota + "{maintainer_min: 5, maintainer_max: 2}\n", want: "gitlab.project.member_quota: maintainer_min (5) exceeds maintainer_max (2)"},
-		{name: "a bound that isn't a whole number", yaml: quota + "{owner_max: 1.5}\n", want: "gitlab.project.member_quota: the value has the wrong shape"},
-		{name: "not a block", yaml: quota + "[1]\n", want: "gitlab.project.member_quota: the value has the wrong shape"},
+		{name: "a negative minimum", yaml: quota + "{total_min: -1}\n", want: "gitlab.project.members.quota.total_min: must be at least 0 (got -1)"},
+		{name: "a negative maximum", yaml: quota + "{developer_max: -2}\n", want: "gitlab.project.members.quota.developer_max: must be at least 0 (got -2)"},
+		{name: "a minimum above the maximum", yaml: quota + "{maintainer_min: 5, maintainer_max: 2}\n", want: "gitlab.project.members.quota: maintainer_min (5) exceeds maintainer_max (2)"},
+		{name: "a bound that isn't a whole number", yaml: quota + "{owner_max: 1.5}\n", want: "gitlab.project.members.quota: the value has the wrong shape"},
+		{name: "not a block", yaml: quota + "[1]\n", want: "gitlab.project.members.quota: the value has the wrong shape"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

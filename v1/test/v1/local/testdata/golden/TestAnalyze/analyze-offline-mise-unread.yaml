@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls container,mise
+command: plumber analyze --offline --controls github.container,mise
 exit: 3
 stdout: |
   {

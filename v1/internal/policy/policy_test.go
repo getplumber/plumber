@@ -241,20 +241,21 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 		}
 		policies++
 		parts := strings.Split(path.Dir(name), "/")
-		require.Len(t, parts, 4, "%s isn't policies/<analyzer>/<control>/<check>/policy.rego", name)
-		assert.ElementsMatch(t, catalogCodes(parts[1], parts[2], parts[3]), raisedCodes(c, module), "the codes of the catalog and of %s", name)
+		require.GreaterOrEqual(t, len(parts), 4, "%s isn't policies/<analyzer>/<control>/<check>/policy.rego", name)
+		last := len(parts) - 1
+		assert.ElementsMatch(t, catalogCodes(strings.Join(parts[1:last], "."), parts[last]), raisedCodes(c, module), "the codes of the catalog and of %s", name)
 	}
 	assert.Positive(t, policies)
 }
 
-func catalogCodes(analyzer, control, check string) []string {
+func catalogCodes(control, check string) []string {
 	var codes []string
-	for _, topic := range config.NewCatalog("").Controls {
-		if topic.Name != control {
+	for _, c := range config.NewCatalog("").Controls {
+		if c.Analyzer+"."+c.Name != control {
 			continue
 		}
-		for _, issue := range topic.Issues {
-			if issue.Setting == check && slices.Contains(issue.Analyzers, analyzer) && !slices.Contains(codes, issue.Code) {
+		for _, issue := range c.Issues {
+			if issue.Setting == check && !slices.Contains(codes, issue.Code) {
 				codes = append(codes, issue.Code)
 			}
 		}

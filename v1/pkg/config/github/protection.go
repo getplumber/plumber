@@ -1,6 +1,10 @@
 package github
 
-import "github.com/getplumber/plumber/v1/pkg/config/control"
+import (
+	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+)
 
 type Protection struct {
 	control.Toggle
@@ -52,5 +56,9 @@ func defaultProtection() Protection {
 }
 
 func protection() control.Control {
-	return control.Protection()
+	return control.Control{
+		Name:        "protection",
+		Description: "The protection of branches and tags in the project settings.",
+		Issues:      slices.Concat(control.BranchesIssues(), control.TagsIssues()),
+	}
 }

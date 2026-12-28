@@ -1,0 +1,4 @@
+command: plumber explain ISSUE-102
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: ISSUE-102 belongs to github.container and gitlab.ci.image; run 'plumber explain github.container'\n"

@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls gitlab.container
+command: plumber analyze --offline --controls gitlab.ci.image
 exit: 1
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-102",
         "analyzer": "gitlab",
-        "control": "container",
+        "control": "ci.image",
         "severity": "medium",
         "file": ".gitlab-ci.yml",
         "line": 2,
@@ -18,7 +18,7 @@ stdout: |
       {
         "code": "ISSUE-103",
         "analyzer": "gitlab",
-        "control": "container",
+        "control": "ci.image",
         "severity": "high",
         "file": ".gitlab-ci.yml",
         "line": 2,
