@@ -59,7 +59,7 @@ func loadConfig(fsys fs.FS, d *document.Document, p string, location model.Locat
 	c, err := parse(fsys, p, model.ParseConfig)
 	if err != nil {
 		d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err})
-		return &document.Config{Config: &model.Config{Path: p}, Location: location, Unread: true}
+		return &document.Config{Config: &model.Config{Plumber: model.ConfigFacts{Path: p}}, Location: location, Unread: true}
 	}
 	return &document.Config{Config: c, Location: location}
 }
@@ -68,8 +68,8 @@ func loadLockfiles(fsys fs.FS, d *document.Document, tracked func(paths []string
 	users := map[string][]string{}
 	for _, c := range d.Configs {
 		p := c.Lockfile.Path
-		if _, err := fs.Lstat(fsys, p); (local || !model.IsLocal(c.Path)) && !errors.Is(err, fs.ErrNotExist) {
-			users[p] = append(users[p], c.Path)
+		if _, err := fs.Lstat(fsys, p); (local || !model.IsLocal(c.Plumber.Path)) && !errors.Is(err, fs.ErrNotExist) {
+			users[p] = append(users[p], c.Plumber.Path)
 		}
 	}
 	d.Lockfiles = map[string]*model.Lockfile{}

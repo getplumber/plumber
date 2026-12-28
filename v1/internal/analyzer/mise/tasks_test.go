@@ -142,7 +142,7 @@ func TestLoadTasksClosedFolder(t *testing.T) {
 	t.Parallel()
 	dir := checkout(t, map[string]string{"mise-tasks/a": "#!/bin/sh\n"}, nil)
 	require.NoError(t, os.Mkdir(dir+"/mise-tasks/closed", 0o000))
-	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Path: "mise.toml"}}}}
+	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Plumber: model.ConfigFacts{Path: "mise.toml"}}}}}
 	require.NoError(t, loadTasks(t.Context(), analyzer.Input{Files: os.DirFS(dir), Fetch: fetchNothing}, d, maxTaskFiles))
 	assert.Equal(t, document.Include{Name: "mise-tasks", Glob: "mise-tasks", Unread: true}, d.Projects[0].Includes[0])
 }
@@ -151,7 +151,7 @@ func TestLoadTasksCanceled(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Path: "mise.toml"}}}}
+	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Plumber: model.ConfigFacts{Path: "mise.toml"}}}}}
 	in := analyzer.Input{Files: repository(t, nil, nil), Fetch: fetchNothing}
 	assert.ErrorIs(t, loadTasks(ctx, in, d, maxTaskFiles), context.Canceled)
 }

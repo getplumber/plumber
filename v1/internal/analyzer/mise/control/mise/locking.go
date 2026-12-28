@@ -30,9 +30,9 @@ func pair(doc *document.Document, c *document.Config) pairing {
 	for _, f := range doc.Unread {
 		l.Known = l.Known && f.Path != l.Path
 	}
-	out := pairing{Path: c.Path, Lockfile: l, Settings: []lockfileSetBy{}}
+	out := pairing{Path: c.Plumber.Path, Lockfile: l, Settings: []lockfileSetBy{}}
 	for _, by := range c.Lockfile.SetBy {
-		out.Settings = append(out.Settings, lockfileSetBy{Path: by.Path, Lockfile: *by.Settings.Lockfile, Line: by.Settings.LockfileLine})
+		out.Settings = append(out.Settings, lockfileSetBy{Path: by.Plumber.Path, Lockfile: *by.Settings.Lockfile, Line: by.Settings.Plumber.LockfileLine})
 	}
 	return out
 }

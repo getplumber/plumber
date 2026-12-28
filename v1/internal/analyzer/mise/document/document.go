@@ -59,7 +59,7 @@ func (d *Document) PairLockfiles() {
 	}
 	var monorepo *Config
 	for _, c := range d.Configs {
-		if c.Location.Environment != "" || model.IsLocal(c.Path) {
+		if c.Location.Environment != "" || model.IsLocal(c.Plumber.Path) {
 			continue
 		}
 		p := at(c.Location.Project)

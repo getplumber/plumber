@@ -19,10 +19,10 @@ const noSettings = `{
 
 func TestLockfile(t *testing.T) {
 	t.Parallel()
-	node := model.Tool{Name: "node", Version: "24", Line: 2}
+	node := model.Tool{Name: "node", Version: "24", Plumber: model.ToolFacts{Line: 2}}
 	entry := model.LockfileTool{
-		Version: "24.1.0", Backend: "core:node", Specifiers: []string{"24"}, UnsupportedPlatforms: []string{"windows-x64"}, Line: 3,
-		Platforms: []model.Platform{{Name: "linux-x64", URL: "u", URLAPI: "api", Checksum: "c", ProvenanceKinds: []string{"slsa"}, Line: 5}, {Name: "macos-arm64", URLAPI: "api", Line: 7}},
+		Version: "24.1.0", Backend: "core:node", Specifiers: []string{"24"}, UnsupportedPlatforms: []string{"windows-x64"}, Plumber: model.LockfileToolFacts{Line: 3},
+		Platforms: []model.Platform{{Name: "linux-x64", URL: "u", URLAPI: "api", Checksum: "c", Plumber: model.PlatformFacts{ProvenanceKinds: []string{"slsa"}, Line: 5}}, {Name: "macos-arm64", URLAPI: "api", Plumber: model.PlatformFacts{Line: 7}}},
 	}
 	tests := []struct {
 		name string
@@ -50,10 +50,10 @@ func TestLockfile(t *testing.T) {
 			doc: document.Document{
 				Configs: []*document.Config{
 					read("a/mise.toml", node),
-					read("mise.toml", model.Tool{Name: "nodejs", Version: "24", OS: []string{"darwin/aarch64", "linux", "win/x86_64"}, Line: 2}, model.Tool{Name: "jq", Version: "1", Unquoted: true, Line: 3}),
+					read("mise.toml", model.Tool{Name: "nodejs", Version: "24", OS: []string{"darwin/aarch64", "linux", "win/x86_64"}, Plumber: model.ToolFacts{Line: 2}}, model.Tool{Name: "jq", Version: "1", Plumber: model.ToolFacts{Unquoted: true, Line: 3}}),
 				},
 				Lockfiles: map[string]*model.Lockfile{
-					"mise.lock": {Path: "mise.lock", LockfileVersion: 5, LockfileVersionLine: 1, Tools: map[string][]model.LockfileTool{"node": {entry}}},
+					"mise.lock": {Plumber: model.LockfileFacts{Path: "mise.lock", LockfileVersionLine: 1}, LockfileVersion: 5, Tools: map[string][]model.LockfileTool{"node": {entry}}},
 				},
 			},
 			want: `{"configs": [
@@ -76,9 +76,9 @@ func TestLockfile(t *testing.T) {
 			name: "what turned lockfiles off, and files that can't be read",
 			doc: document.Document{
 				Configs: []*document.Config{
-					{Config: &model.Config{Path: "a/mise.toml"}, Unread: true},
-					{Config: &model.Config{Path: "b/mise.toml"}, Lockfile: document.Lockfile{Path: "b/mise.lock", Known: true, SetBy: []*document.Config{
-						{Config: &model.Config{Path: "mise.toml", Settings: model.Settings{Lockfile: new(false), LockfileLine: 2}}},
+					{Config: &model.Config{Plumber: model.ConfigFacts{Path: "a/mise.toml"}}, Unread: true},
+					{Config: &model.Config{Plumber: model.ConfigFacts{Path: "b/mise.toml"}}, Lockfile: document.Lockfile{Path: "b/mise.lock", Known: true, SetBy: []*document.Config{
+						{Config: &model.Config{Plumber: model.ConfigFacts{Path: "mise.toml"}, Settings: model.Settings{Lockfile: new(false), Plumber: model.SettingsFacts{LockfileLine: 2}}}},
 					}}},
 				},
 				LocalConfigs: []string{"mise.local.toml"},
@@ -103,15 +103,15 @@ func TestLockfile(t *testing.T) {
 
 func TestAsdfFiles(t *testing.T) {
 	t.Parallel()
-	jq := model.Tool{Name: "jq", Line: 1}
+	jq := model.Tool{Name: "jq", Plumber: model.ToolFacts{Line: 1}}
 	got := asdfFiles(&document.Document{
-		Configs:       []*document.Config{read("mise.toml", model.Tool{Name: "node"}), {Config: &model.Config{Path: "a/mise.toml"}, Location: model.Location{Project: "a"}, Unread: true}},
+		Configs:       []*document.Config{read("mise.toml", model.Tool{Name: "node"}), {Config: &model.Config{Plumber: model.ConfigFacts{Path: "a/mise.toml"}}, Location: model.Location{Project: "a"}, Unread: true}},
 		UnreadFolders: []string{"b/.mise"},
 		ToolVersions: []*model.ToolVersions{
-			{Path: ".tool-versions", Tools: []model.Tool{{Name: "nodejs", Line: 1}}},
-			{Path: "a/.tool-versions", Tools: []model.Tool{jq}},
-			{Path: "b/.tool-versions"},
-			{Path: "c/.tool-versions"},
+			{Plumber: model.ToolVersionsFacts{Path: ".tool-versions"}, Tools: []model.Tool{{Name: "nodejs", Plumber: model.ToolFacts{Line: 1}}}},
+			{Plumber: model.ToolVersionsFacts{Path: "a/.tool-versions"}, Tools: []model.Tool{jq}},
+			{Plumber: model.ToolVersionsFacts{Path: "b/.tool-versions"}},
+			{Plumber: model.ToolVersionsFacts{Path: "c/.tool-versions"}},
 		},
 	})
 	none := map[string]any{}
@@ -126,8 +126,8 @@ func TestAsdfFiles(t *testing.T) {
 func TestMergedEntry(t *testing.T) {
 	t.Parallel()
 	got := mergedEntry("age", []model.LockfileTool{
-		{Version: "1", Backend: "b", Platforms: []model.Platform{{Name: "linux-x64", Line: 2}}, Line: 1},
-		{Version: "2", Platforms: []model.Platform{{Name: "macos-arm64", Line: 6}}, UnsupportedPlatforms: []string{"windows-x64"}, Line: 5},
+		{Version: "1", Backend: "b", Platforms: []model.Platform{{Name: "linux-x64", Plumber: model.PlatformFacts{Line: 2}}}, Plumber: model.LockfileToolFacts{Line: 1}},
+		{Version: "2", Platforms: []model.Platform{{Name: "macos-arm64", Plumber: model.PlatformFacts{Line: 6}}}, UnsupportedPlatforms: []string{"windows-x64"}, Plumber: model.LockfileToolFacts{Line: 5}},
 	})
 	assert.Equal(t, entry{
 		Name: "age", Version: "1", Backend: "b", Line: 1, UnsupportedPlatforms: []string{"windows-x64"},

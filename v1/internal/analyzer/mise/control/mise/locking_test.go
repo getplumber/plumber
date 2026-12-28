@@ -14,7 +14,7 @@ func TestPair(t *testing.T) {
 	t.Parallel()
 	c := read("mise.toml")
 	by := read(".mise.toml")
-	by.Settings = model.Settings{Lockfile: new(false), LockfileLine: 2}
+	by.Settings = model.Settings{Lockfile: new(false), Plumber: model.SettingsFacts{LockfileLine: 2}}
 	c.Lockfile.SetBy = []*document.Config{by}
 	set := []lockfileSetBy{{Path: ".mise.toml", Line: 2}}
 	assert.Equal(t, pairing{Path: "mise.toml", Lockfile: pairedLockfile{Path: "mise.lock", Known: true}, Settings: set}, pair(&document.Document{}, c))

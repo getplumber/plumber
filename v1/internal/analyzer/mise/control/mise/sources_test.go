@@ -16,8 +16,8 @@ import (
 func TestSources(t *testing.T) {
 	t.Parallel()
 	replaced := read("mise.toml",
-		model.Tool{Name: "age", Version: "1", Line: 2},
-		model.Tool{Name: "github:a/b", Version: "1", Options: []model.Option{{Path: []string{"url"}, Value: "u", Line: 4}}, Line: 3},
+		model.Tool{Name: "age", Version: "1", Plumber: model.ToolFacts{Line: 2}},
+		model.Tool{Name: "github:a/b", Version: "1", Plumber: model.ToolFacts{Options: []model.Option{{Path: []string{"url"}, Value: "u", Line: 4}}, Line: 3}},
 	)
 	replaced.Settings.URLReplacements = []model.URLReplacement{{From: "from", To: "to", Line: 7}}
 	tests := []struct {
@@ -43,10 +43,10 @@ func TestSources(t *testing.T) {
 		{
 			name: "where each tool comes from",
 			doc: document.Document{
-				Configs: []*document.Config{replaced, {Config: &model.Config{Path: "a/mise.toml"}, Unread: true}},
+				Configs: []*document.Config{replaced, {Config: &model.Config{Plumber: model.ConfigFacts{Path: "a/mise.toml"}}, Unread: true}},
 				Lockfiles: map[string]*model.Lockfile{"mise.lock": {
-					Tools:         map[string][]model.LockfileTool{"age": {{Backend: "aqua:a/age", Specifiers: []string{"1"}, Line: 5}}},
-					CondaPackages: []model.CondaPackage{{Platform: "linux-64", Name: "ncurses", URL: "n", Line: 9}},
+					Tools:         map[string][]model.LockfileTool{"age": {{Backend: "aqua:a/age", Specifiers: []string{"1"}, Plumber: model.LockfileToolFacts{Line: 5}}}},
+					CondaPackages: []model.CondaPackage{{Platform: "linux-64", Name: "ncurses", URL: "n", Plumber: model.CondaPackageFacts{Line: 9}}},
 				}},
 			},
 			want: `{"configs": [{
@@ -92,8 +92,8 @@ func TestToolOptions(t *testing.T) {
 func TestSourceOf(t *testing.T) {
 	t.Parallel()
 	got := sourceOf("fd", []model.LockfileTool{
-		{Backend: "github:a/fd[url=u]", Line: 1, Platforms: []model.Platform{{Name: "linux-x64", URL: "l", URLAPI: "api", AdditionalArtifacts: []model.Artifact{{URL: "extra"}}, Line: 3}}},
-		{Line: 9},
+		{Backend: "github:a/fd[url=u]", Plumber: model.LockfileToolFacts{Line: 1}, Platforms: []model.Platform{{Name: "linux-x64", URL: "l", URLAPI: "api", AdditionalArtifacts: []model.Artifact{{URL: "extra"}}, Plumber: model.PlatformFacts{Line: 3}}}},
+		{Plumber: model.LockfileToolFacts{Line: 9}},
 	})
 	assert.Equal(t, sourcedEntry{
 		Backends:  []lockedBackend{{Name: "github:a/fd", Options: []toolOption{{Path: []string{"url"}, URLs: []string{"u"}, Line: 1}}, Line: 1}},

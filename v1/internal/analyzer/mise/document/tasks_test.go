@@ -22,7 +22,7 @@ type described struct {
 func describe(p *Project) described {
 	g := described{folder: p.Folder, unread: p.Unread, excludes: p.Excludes, disabled: p.DisablePaths}
 	if c := p.Config(); c != nil {
-		g.config = c.Path
+		g.config = c.Plumber.Path
 	}
 	if p.ExcludesUnread {
 		g.excludes = append(g.excludes, "?")

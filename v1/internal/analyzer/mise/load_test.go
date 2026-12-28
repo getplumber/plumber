@@ -124,7 +124,7 @@ func TestLoad(t *testing.T) {
 			require.NoError(t, err)
 			got := want{configs: []string{}, lockfiles: slices.Sorted(maps.Keys(doc.Lockfiles)), local: doc.LocalConfigs, unread: []string{}}
 			for _, c := range doc.Configs {
-				got.configs = append(got.configs, c.Path)
+				got.configs = append(got.configs, c.Plumber.Path)
 			}
 			for _, f := range doc.Unread {
 				require.Error(t, f.Err)
@@ -135,7 +135,7 @@ func TestLoad(t *testing.T) {
 				got.unread = append(got.unread, p)
 			}
 			for _, f := range doc.ToolVersions {
-				got.toolVersions = append(got.toolVersions, f.Path)
+				got.toolVersions = append(got.toolVersions, f.Plumber.Path)
 			}
 			assert.Equal(t, tt.want, got)
 		})
@@ -197,7 +197,7 @@ func TestLoadFetches(t *testing.T) {
 			tt.want.error(t, err)
 			if doc != nil {
 				for _, c := range doc.Configs {
-					got.configs = append(got.configs, c.Path)
+					got.configs = append(got.configs, c.Plumber.Path)
 				}
 			}
 			tt.want.error, got.error = nil, nil
