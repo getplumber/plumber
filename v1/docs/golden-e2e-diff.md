@@ -18,9 +18,9 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 ### github/TestGitHubIssue102/forbidden-tags-only
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls github.workflow.container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so ISSUE-103 fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so `GH-WORKFLOW-CONTAINER-2` fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -30,8 +30,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-102",
-    "control": "container",
+    "code": "GH-WORKFLOW-CONTAINER-1",
+    "control": "workflow.container",
     "file": ".github/workflows/ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -42,8 +42,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "github",
-    "code": "ISSUE-103",
-    "control": "container",
+    "code": "GH-WORKFLOW-CONTAINER-2",
+    "control": "workflow.container",
     "file": ".github/workflows/ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -57,7 +57,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue103/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls github.workflow.container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -69,8 +69,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-103",
-    "control": "container",
+    "code": "GH-WORKFLOW-CONTAINER-2",
+    "control": "workflow.container",
     "file": ".github/workflows/ci.yml",
     "image": "node:22",
     "job": "build",
@@ -84,7 +84,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue203/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-203 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-203 --controls github.workflow.env -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable. The variable belongs to the workflow, so the finding names no job.
 
@@ -96,8 +96,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-203",
-    "control": "pipeline",
+    "code": "GH-WORKFLOW-ENV-1",
+    "control": "workflow.env",
     "file": ".github/workflows/ci.yml",
     "job": "",
     "line": 6,
@@ -109,7 +109,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue207/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-207 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-207 --controls workflowMustNotInjectUserInputInScripts -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-207 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-207 --controls workflowMustNotInjectUserInputInScripts -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `critical`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -121,8 +121,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-207",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-RUN-1",
+    "control": "workflow.run",
     "file": ".github/workflows/triage.yml",
     "job": "greet",
     "line": 11,
@@ -134,9 +134,9 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue209/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-209 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-209 --controls workflowMustNotWriteUntrustedContentToGitHubEnv -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-209 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-209 --controls workflowMustNotWriteUntrustedContentToGitHubEnv -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `workflow` control, so the same line also gives ISSUE-207. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `workflow.run` control, so the same line also gives `GH-WORKFLOW-RUN-1`. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
@@ -146,8 +146,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-207",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-RUN-1",
+    "control": "workflow.run",
     "file": ".github/workflows/triage.yml",
     "job": "export",
     "line": 11,
@@ -156,8 +156,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "github",
-    "code": "ISSUE-209",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-RUN-2",
+    "control": "workflow.run",
     "file": ".github/workflows/triage.yml",
     "job": "export",
     "line": 11,
@@ -169,7 +169,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue302/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-302 --controls secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-302 --controls reusableWorkflowsMustNotInheritSecrets -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-302 --controls github.workflow.secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-302 --controls reusableWorkflowsMustNotInheritSecrets -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -181,8 +181,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-302",
-    "control": "secrets",
+    "code": "GH-WORKFLOW-SECRETS-1",
+    "control": "workflow.secrets",
     "file": ".github/workflows/caller.yml",
     "job": "call",
     "line": 9,
@@ -194,7 +194,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue309/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-309 --controls secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-309 --controls workflowMustNotExportEntireSecretsContext -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-309 --controls github.workflow.secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-309 --controls workflowMustNotExportEntireSecretsContext -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -206,8 +206,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-309",
-    "control": "secrets",
+    "code": "GH-WORKFLOW-SECRETS-3",
+    "control": "workflow.secrets",
     "file": ".github/workflows/ci.yml",
     "job": "build",
     "line": 10,
@@ -219,7 +219,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue410/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls github.workflow.jobs -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -231,8 +231,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-410",
-    "control": "pipeline",
+    "code": "GH-WORKFLOW-JOBS-1",
+    "control": "workflow.jobs",
     "file": ".github/workflows/security.yml",
     "job": "trivy-scan",
     "line": 9,
@@ -244,7 +244,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue411/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-411 --controls pipeline -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-411 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -256,8 +256,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-411",
-    "control": "pipeline",
+    "code": "GH-WORKFLOW-RUN-3",
+    "control": "workflow.run",
     "file": ".github/workflows/ci.yml",
     "job": "build",
     "line": 9,
@@ -269,7 +269,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue417/required-action
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-417 --controls workflow --config required-action.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-417 --controls workflowMustIncludeRequiredActions --config required-action.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-417 --controls github.workflow.uses --config required-action.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-417 --controls workflowMustIncludeRequiredActions --config required-action.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing action.
 
@@ -281,8 +281,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-417",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-USES-2",
+    "control": "workflow.uses",
     "file": "",
     "job": "",
     "line": 0,
@@ -294,7 +294,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue423/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-423 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-423 --controls workflowsMustBeValid -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-423 --controls github.workflow.syntax -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-423 --controls workflowsMustBeValid -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message carries the YAML parser's error.
 
@@ -306,8 +306,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-423",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-SYNTAX-1",
+    "control": "workflow.syntax",
     "file": ".github/workflows/broken.yml",
     "job": "",
     "line": 0,
@@ -319,7 +319,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue501/protected-fixture-branch
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls github.repository.protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
 
@@ -331,8 +331,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-501",
-    "control": "protection",
+    "code": "GH-REPOSITORY-PROTECTION-1",
+    "control": "repository.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -344,7 +344,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue505/code-owner-approval
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-505 --controls github.repository.protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag.
 
@@ -356,8 +356,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-505",
-    "control": "protection",
+    "code": "GH-REPOSITORY-PROTECTION-2",
+    "control": "repository.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -369,7 +369,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue714/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-714 --controls actions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-714 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-714 --controls github.workflow.uses -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-714 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that fetches the script.
 
@@ -381,8 +381,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-714",
-    "control": "actions",
+    "code": "GH-WORKFLOW-USES-8",
+    "control": "workflow.uses",
     "file": "action.yml",
     "job": "",
     "line": 9,
@@ -394,7 +394,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue715/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-715 --controls actions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-715 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-715 --controls github.workflow.uses -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-715 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that decodes the code.
 
@@ -406,8 +406,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-715",
-    "control": "actions",
+    "code": "GH-WORKFLOW-USES-9",
+    "control": "workflow.uses",
     "file": "action.yml",
     "job": "",
     "line": 9,
@@ -419,7 +419,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue801/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-801 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-801 --controls workflowsMustDeclarePermissions -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-801 --controls github.workflow.permissions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-801 --controls workflowsMustDeclarePermissions -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -431,8 +431,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-801",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-PERMISSIONS-1",
+    "control": "workflow.permissions",
     "file": ".github/workflows/ci.yml",
     "job": "build",
     "line": 5,
@@ -444,7 +444,7 @@ New in the v1 report, `findings`:
 
 ### github/TestGitHubIssue803/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-803 --controls workflow -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-803 --controls workflowMustNotGrantPermissionsWriteAll -o report.json`), exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-803 --controls github.workflow.permissions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-803 --controls workflowMustNotGrantPermissionsWriteAll -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -456,8 +456,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "github",
-    "code": "ISSUE-803",
-    "control": "workflow",
+    "code": "GH-WORKFLOW-PERMISSIONS-2",
+    "control": "workflow.permissions",
     "file": ".github/workflows/ci.yml",
     "job": "build",
     "line": 4,
@@ -469,9 +469,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue102/forbidden-tags-only
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls gitlab.ci.image -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so ISSUE-103 fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so `GL-CI-IMAGE-3` fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
 
 Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -481,8 +481,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-102",
-    "control": "container",
+    "code": "GL-CI-IMAGE-2",
+    "control": "ci.image",
     "file": ".gitlab-ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -493,8 +493,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-103",
-    "control": "container",
+    "code": "GL-CI-IMAGE-3",
+    "control": "ci.image",
     "file": ".gitlab-ci.yml",
     "image": "node:latest",
     "job": "build",
@@ -508,7 +508,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue103/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-103 --controls container -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-103 --controls gitlab.ci.image -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -520,8 +520,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-103",
-    "control": "container",
+    "code": "GL-CI-IMAGE-3",
+    "control": "ci.image",
     "file": ".gitlab-ci.yml",
     "image": "node:22",
     "job": "build",
@@ -535,7 +535,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue203/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-203 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-203 --controls gitlab.ci.variables -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
 
@@ -547,8 +547,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-203",
-    "control": "pipeline",
+    "code": "GL-CI-VARIABLES-1",
+    "control": "ci.variables",
     "file": ".gitlab-ci.yml",
     "job": "",
     "line": 3,
@@ -560,7 +560,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue204/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-204 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-204 --controls pipelineMustNotUseUnsafeVariableExpansion -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-204 --controls gitlab.ci.script -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-204 --controls pipelineMustNotUseUnsafeVariableExpansion -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -572,8 +572,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-204",
-    "control": "pipeline",
+    "code": "GL-CI-SCRIPT-1",
+    "control": "ci.script",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 5,
@@ -585,7 +585,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue205/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-205 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-205 --controls pipelineMustNotOverrideJobVariables -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-205 --controls gitlab.ci.variables -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-205 --controls pipelineMustNotOverrideJobVariables -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
 
@@ -597,8 +597,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-205",
-    "control": "pipeline",
+    "code": "GL-CI-VARIABLES-2",
+    "control": "ci.variables",
     "file": ".gitlab-ci.yml",
     "job": "",
     "line": 3,
@@ -610,7 +610,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue401/hardcoded-jobs
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls pipeline --config hardcoded-jobs.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-401 --controls pipelineMustNotIncludeHardcodedJobs --config hardcoded-jobs.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls gitlab.ci.jobs --config hardcoded-jobs.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-401 --controls pipelineMustNotIncludeHardcodedJobs --config hardcoded-jobs.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -622,8 +622,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-401",
-    "control": "pipeline",
+    "code": "GL-CI-JOBS-1",
+    "control": "ci.jobs",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 3,
@@ -635,7 +635,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue402/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-402 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-402 --controls externalRefsMustNotCollide -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-402 --controls gitlab.ci.include -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-402 --controls externalRefsMustNotCollide -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of the include. v1's severity is the catalog's: `medium`. The old CLI gave `low`.
 
@@ -647,8 +647,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-402",
-    "control": "pipeline",
+    "code": "GL-CI-INCLUDE-1",
+    "control": "ci.include",
     "file": ".gitlab-ci.yml",
     "job": "",
     "line": 4,
@@ -660,7 +660,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue405/required-template
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-405 --controls pipeline --config required-template.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-405 --controls pipelineMustIncludeTemplate --config required-template.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-405 --controls gitlab.ci.include --config required-template.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-405 --controls pipelineMustIncludeTemplate --config required-template.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing template.
 
@@ -672,8 +672,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-405",
-    "control": "pipeline",
+    "code": "GL-CI-INCLUDE-4",
+    "control": "ci.include",
     "file": ".gitlab-ci.yml",
     "job": "",
     "line": 0,
@@ -685,7 +685,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue408/required-component
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls pipeline --config required-component.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-408 --controls pipelineMustIncludeComponent --config required-component.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls gitlab.ci.include --config required-component.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-408 --controls pipelineMustIncludeComponent --config required-component.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing component.
 
@@ -697,8 +697,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-408",
-    "control": "pipeline",
+    "code": "GL-CI-INCLUDE-6",
+    "control": "ci.include",
     "file": ".gitlab-ci.yml",
     "job": "",
     "line": 0,
@@ -710,7 +710,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue410/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-410 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-410 --controls gitlab.ci.jobs -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -722,8 +722,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-410",
-    "control": "pipeline",
+    "code": "GL-CI-JOBS-2",
+    "control": "ci.jobs",
     "file": ".gitlab-ci.yml",
     "job": "semgrep-sast",
     "line": 5,
@@ -735,7 +735,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue411/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-411 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-411 --controls gitlab.ci.script -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
 
@@ -747,8 +747,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-411",
-    "control": "pipeline",
+    "code": "GL-CI-SCRIPT-2",
+    "control": "ci.script",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 5,
@@ -760,7 +760,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue412/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-412 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-412 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-412 --controls gitlab.ci.services -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-412 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -772,8 +772,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-412",
-    "control": "pipeline",
+    "code": "GL-CI-SERVICES-1",
+    "control": "ci.services",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 5,
@@ -785,7 +785,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue413/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-413 --controls pipeline -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-413 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-413 --controls gitlab.ci.services -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-413 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -797,8 +797,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-412",
-    "control": "pipeline",
+    "code": "GL-CI-SERVICES-1",
+    "control": "ci.services",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 6,
@@ -807,8 +807,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-413",
-    "control": "pipeline",
+    "code": "GL-CI-SERVICES-2",
+    "control": "ci.services",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 9,
@@ -820,7 +820,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue415/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-415 --controls functions -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-415 --controls functionMustComeFromAuthorizedSources -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-415 --controls gitlab.ci.run -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-415 --controls functionMustComeFromAuthorizedSources -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
 
@@ -832,8 +832,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-415",
-    "control": "functions",
+    "code": "GL-CI-RUN-1",
+    "control": "ci.run",
     "file": ".gitlab-ci.yml",
     "job": "build",
     "line": 7,
@@ -845,9 +845,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue501/protected-fixture-branch
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls gitlab.project.protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `protection` control, so the tags, which no rule protects, also give ISSUE-510. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
 
 Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -857,8 +857,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-501",
-    "control": "protection",
+    "code": "GL-PROJECT-PROTECTION-1",
+    "control": "project.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -867,8 +867,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-510",
-    "control": "protection",
+    "code": "GL-PROJECT-PROTECTION-3",
+    "control": "project.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -880,7 +880,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue503/approval-settings
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-503 --controls merge_request --config approval-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-503 --controls mergeRequestApprovalSettingsMustBeCompliant --config approval-settings.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-503 --controls gitlab.project.merge_request --config approval-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-503 --controls mergeRequestApprovalSettingsMustBeCompliant --config approval-settings.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
 
@@ -892,8 +892,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-503",
-    "control": "merge_request",
+    "code": "GL-PROJECT-MERGE-REQUEST-2",
+    "control": "project.merge_request",
     "file": "",
     "job": "",
     "line": 0,
@@ -905,9 +905,9 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue505/code-owner-approval
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-505 --controls protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-505 --controls gitlab.project.protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The row runs the whole `protection` control, so the tags, which no rule protects, also give ISSUE-510.
+v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`.
 
 Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
@@ -917,8 +917,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-505",
-    "control": "protection",
+    "code": "GL-PROJECT-PROTECTION-2",
+    "control": "project.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -927,8 +927,8 @@ New in the v1 report, `findings`:
   },
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-510",
-    "control": "protection",
+    "code": "GL-PROJECT-PROTECTION-3",
+    "control": "project.protection",
     "file": "",
     "job": "",
     "line": 0,
@@ -940,7 +940,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue506/merge-settings
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-506 --controls merge_request --config merge-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-506 --controls mergeRequestSettingsMustBeCompliant --config merge-settings.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-506 --controls gitlab.project.merge_request --config merge-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-506 --controls mergeRequestSettingsMustBeCompliant --config merge-settings.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
 
@@ -952,8 +952,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-506",
-    "control": "merge_request",
+    "code": "GL-PROJECT-MERGE-REQUEST-4",
+    "control": "project.merge_request",
     "file": "",
     "job": "",
     "line": 0,
@@ -965,7 +965,7 @@ New in the v1 report, `findings`:
 
 ### gitlab/TestGitLabIssue601/security-policy-source
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-601 --controls project --config security-policy-source.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-601 --controls projectMustHaveSecurityPolicySource --config security-policy-source.plumber.yaml -o report.json`), exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-601 --controls gitlab.project.security_policy --config security-policy-source.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-601 --controls projectMustHaveSecurityPolicySource --config security-policy-source.plumber.yaml -o report.json`), exit 1
 
 v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message gives the expected project, and says that the token may not be able to read the link.
 
@@ -977,8 +977,8 @@ New in the v1 report, `findings`:
 [
   {
     "analyzer": "gitlab",
-    "code": "ISSUE-601",
-    "control": "project",
+    "code": "GL-PROJECT-SECURITY-POLICY-1",
+    "control": "project.security_policy",
     "file": "",
     "job": "",
     "line": 0,
@@ -1003,8 +1003,8 @@ report:
   "findings": [
     {
       "analyzer": "mise",
-      "code": "ISSUE-1010",
-      "control": "mise",
+      "code": "MISE-CONFIG-1",
+      "control": "config",
       "file": "",
       "job": "",
       "line": 0,
@@ -1017,7 +1017,7 @@ report:
 
 ### github/TestGitHubIssue307/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-307 --controls secrets -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-307 --controls github.workflow.secrets -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1028,8 +1028,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-307",
-      "control": "secrets",
+      "code": "GH-WORKFLOW-SECRETS-2",
+      "control": "workflow.secrets",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1042,7 +1042,7 @@ report:
 
 ### github/TestGitHubIssue310/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-310 --controls secrets -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-310 --controls github.workflow.secrets -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1053,8 +1053,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-310",
-      "control": "secrets",
+      "code": "GH-WORKFLOW-SECRETS-4",
+      "control": "workflow.secrets",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1067,7 +1067,7 @@ report:
 
 ### github/TestGitHubIssue402/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-402 --controls pipeline -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-402 --controls github.workflow.uses -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1078,8 +1078,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-402",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-USES-1",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1092,9 +1092,9 @@ report:
 
 ### github/TestGitHubIssue412/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls pipeline -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls github.workflow.services -o report.json`, exit 1
 
-New row: the old CLI's suite has none for this code. The old CLI never raises 412 and 413 on GitHub, because its parser doesn't read the services of a job.
+New row: the old CLI's suite has none for this code. The old CLI never raises this code nor `GH-WORKFLOW-SERVICES-2` on GitHub, because its parser doesn't read the services of a job.
 
 report:
 
@@ -1103,8 +1103,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-412",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-SERVICES-1",
+      "control": "workflow.services",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 11,
@@ -1117,9 +1117,9 @@ report:
 
 ### github/TestGitHubIssue413/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-413 --controls pipeline -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-413 --controls github.workflow.services -o report.json`, exit 1
 
-New row: the old CLI's suite has none for this code. The same service also gives ISSUE-412. The old CLI never raises them on GitHub, because its parser doesn't read the services of a job.
+New row: the old CLI's suite has none for this code. The same service also gives `GH-WORKFLOW-SERVICES-1`. The old CLI never raises them on GitHub, because its parser doesn't read the services of a job.
 
 report:
 
@@ -1128,8 +1128,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-412",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-SERVICES-1",
+      "control": "workflow.services",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 11,
@@ -1138,8 +1138,8 @@ report:
     },
     {
       "analyzer": "github",
-      "code": "ISSUE-413",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-SERVICES-2",
+      "control": "workflow.services",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 13,
@@ -1152,7 +1152,7 @@ report:
 
 ### github/TestGitHubIssue510/version-tags
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-510 --controls protection --config version-tags.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-510 --controls github.repository.protection --config version-tags.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1163,8 +1163,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-510",
-      "control": "protection",
+      "code": "GH-REPOSITORY-PROTECTION-3",
+      "control": "repository.protection",
       "file": "",
       "job": "",
       "line": 0,
@@ -1177,7 +1177,7 @@ report:
 
 ### github/TestGitHubIssue511/self-hosted-runners
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-511 --controls pipeline --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-511 --controls github.workflow.runners --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. The check is off by default, and the configuration of the row turns it on.
 
@@ -1188,8 +1188,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-511",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-RUNNERS-1",
+      "control": "workflow.runners",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 9,
@@ -1202,7 +1202,7 @@ report:
 
 ### github/TestGitHubIssue512/self-hosted-runners
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls github.workflow.runners --config self-hosted-runners.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. The check is off by default, and the configuration of the row turns it on.
 
@@ -1213,8 +1213,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-512",
-      "control": "pipeline",
+      "code": "GH-WORKFLOW-RUNNERS-2",
+      "control": "workflow.runners",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 12,
@@ -1227,7 +1227,7 @@ report:
 
 ### github/TestGitHubIssue701/no-trusted-owner
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-701 --controls actions --config no-trusted-owner.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-701 --controls github.workflow.uses --config no-trusted-owner.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. The configuration trusts no owner, so `actions/checkout` counts.
 
@@ -1238,8 +1238,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-701",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-3",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 11,
@@ -1252,7 +1252,7 @@ report:
 
 ### github/TestGitHubIssue702/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-702 --controls actions -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-702 --controls github.workflow.uses -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1263,8 +1263,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-702",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-4",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1277,7 +1277,7 @@ report:
 
 ### github/TestGitHubIssue703/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-703 --controls actions -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-703 --controls github.workflow.uses -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1288,8 +1288,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-703",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-5",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1302,7 +1302,7 @@ report:
 
 ### github/TestGitHubIssue705/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-705 --controls workflow -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-705 --controls github.workflow.triggers -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1313,8 +1313,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-705",
-      "control": "workflow",
+      "code": "GH-WORKFLOW-TRIGGERS-1",
+      "control": "workflow.triggers",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 9,
@@ -1327,7 +1327,7 @@ report:
 
 ### github/TestGitHubIssue707/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-707 --controls actions -o report.json`, exit 3
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-707 --controls github.workflow.uses -o report.json`, exit 3
 
 New row: the old CLI's suite has none for this code. It exits 3, because the action can't be read.
 
@@ -1338,8 +1338,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-707",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-6",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1352,7 +1352,7 @@ report:
 
 ### github/TestGitHubIssue713/no-trusted-source
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls actions --config no-trusted-source.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-713 --controls github.workflow.uses --config no-trusted-source.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. The configuration authorizes no source, so `actions/checkout` counts.
 
@@ -1363,8 +1363,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-713",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-7",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1377,7 +1377,7 @@ report:
 
 ### github/TestGitHubIssue716/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-716 --controls actions -o report.json`, exit 3
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-716 --controls github.workflow.uses -o report.json`, exit 3
 
 New row: the old CLI's suite has none for this code. It exits 3, because the action can't be read.
 
@@ -1388,8 +1388,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-716",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-10",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1402,7 +1402,7 @@ report:
 
 ### github/TestGitHubIssue718/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-718 --controls actions -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-718 --controls github.workflow.uses -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1413,8 +1413,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-718",
-      "control": "actions",
+      "code": "GH-WORKFLOW-USES-11",
+      "control": "workflow.uses",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1427,7 +1427,7 @@ report:
 
 ### github/TestGitHubIssue802/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-802 --controls workflow -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-802 --controls github.workflow.triggers -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1438,8 +1438,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-802",
-      "control": "workflow",
+      "code": "GH-WORKFLOW-TRIGGERS-2",
+      "control": "workflow.triggers",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1452,7 +1452,7 @@ report:
 
 ### github/TestGitHubIssue804/default
 
-`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-804 --controls workflow -o report.json`, exit 1
+`$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-804 --controls github.workflow.triggers -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1463,8 +1463,8 @@ report:
   "findings": [
     {
       "analyzer": "github",
-      "code": "ISSUE-804",
-      "control": "workflow",
+      "code": "GH-WORKFLOW-TRIGGERS-3",
+      "control": "workflow.triggers",
       "file": ".github/workflows/ci.yml",
       "job": "build",
       "line": 10,
@@ -1479,7 +1479,7 @@ report:
 
 `$ plumber analyze --provider github getplumber-examples/plumber-mise-example --ref 9fc3759b7df75a81ad8bea402d83017a3ad7c0a2 --controls mise --config mise.plumber.yaml -o report.json`, exit 1
 
-New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but ISSUE-1010.
+New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but `MISE-CONFIG-1`.
 
 report:
 
@@ -1488,8 +1488,8 @@ report:
   "findings": [
     {
       "analyzer": "mise",
-      "code": "ISSUE-1001",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-1",
+      "control": "lockfile",
       "file": "lockfile/issue-1001/mise.toml",
       "job": "",
       "line": 3,
@@ -1498,8 +1498,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1002",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-2",
+      "control": "lockfile",
       "file": "lockfile/issue-1002/mise.toml",
       "job": "",
       "line": 3,
@@ -1508,8 +1508,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1003",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-3",
+      "control": "lockfile",
       "file": "lockfile/issue-1003/mise.toml",
       "job": "",
       "line": 4,
@@ -1518,8 +1518,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1004",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-5",
+      "control": "lockfile",
       "file": "lockfile/issue-1004/mise.lock",
       "job": "",
       "line": 14,
@@ -1528,8 +1528,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1005",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-7",
+      "control": "lockfile",
       "file": "lockfile/issue-1005/mise.lock",
       "job": "",
       "line": 10,
@@ -1538,8 +1538,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1006",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-8",
+      "control": "lockfile",
       "file": "lockfile/issue-1006/mise.lock",
       "job": "",
       "line": 10,
@@ -1548,8 +1548,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1007",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-9",
+      "control": "lockfile",
       "file": "lockfile/issue-1007/mise.lock",
       "job": "",
       "line": 5,
@@ -1558,8 +1558,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1008",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-10",
+      "control": "lockfile",
       "file": "lockfile/issue-1008/mise.lock",
       "job": "",
       "line": 3,
@@ -1568,8 +1568,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1009",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-4",
+      "control": "lockfile",
       "file": "lockfile/issue-1009/.tool-versions",
       "job": "",
       "line": 2,
@@ -1578,8 +1578,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1018",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-6",
+      "control": "lockfile",
       "file": "lockfile/issue-1018/mise.lock",
       "job": "",
       "line": 5,
@@ -1588,8 +1588,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1019",
-      "control": "mise",
+      "code": "MISE-CONFIG-2",
+      "control": "config",
       "file": "lockfile/issue-1019/mise.local.toml",
       "job": "",
       "line": 0,
@@ -1598,8 +1598,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1013",
-      "control": "mise",
+      "code": "MISE-SOURCES-1",
+      "control": "sources",
       "file": "sources/issue-1013/mise.toml",
       "job": "",
       "line": 3,
@@ -1608,8 +1608,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1014",
-      "control": "mise",
+      "code": "MISE-SOURCES-2",
+      "control": "sources",
       "file": "sources/issue-1014/mise.lock",
       "job": "",
       "line": 10,
@@ -1618,8 +1618,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1015",
-      "control": "mise",
+      "code": "MISE-SOURCES-3",
+      "control": "sources",
       "file": "sources/issue-1015/mise.toml",
       "job": "",
       "line": 3,
@@ -1628,8 +1628,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1016",
-      "control": "mise",
+      "code": "MISE-SOURCES-4",
+      "control": "sources",
       "file": "sources/issue-1016/mise.toml",
       "job": "",
       "line": 4,
@@ -1638,8 +1638,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1017",
-      "control": "mise",
+      "code": "MISE-TASKS-1",
+      "control": "tasks",
       "file": "tasks/issue-1017/disabled-dir/mise.toml",
       "job": "",
       "line": 0,
@@ -1648,8 +1648,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1017",
-      "control": "mise",
+      "code": "MISE-TASKS-1",
+      "control": "tasks",
       "file": "tasks/issue-1017/skipped-task/mise.toml",
       "job": "",
       "line": 0,
@@ -1658,8 +1658,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1011",
-      "control": "mise",
+      "code": "MISE-VERSIONS-1",
+      "control": "versions",
       "file": "versions/issue-1011/mise.toml",
       "job": "",
       "line": 4,
@@ -1668,8 +1668,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1003",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-3",
+      "control": "lockfile",
       "file": "versions/issue-1012/mise.toml",
       "job": "",
       "line": 4,
@@ -1678,8 +1678,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1012",
-      "control": "mise",
+      "code": "MISE-VERSIONS-2",
+      "control": "versions",
       "file": "versions/issue-1012/mise.toml",
       "job": "",
       "line": 4,
@@ -1692,7 +1692,7 @@ report:
 
 ### gitlab/TestGitLabIssue101/authorized-sources-only
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls container --config authorized-sources-only.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-101 --controls gitlab.ci.image --config authorized-sources-only.plumber.yaml -o report.json`, exit 1
 
 The old CLI's row is `default`. This one has a configuration that leaves only the authorized sources check on.
 
@@ -1703,8 +1703,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-101",
-      "control": "container",
+      "code": "GL-CI-IMAGE-1",
+      "control": "ci.image",
       "file": ".gitlab-ci.yml",
       "image": "registry.example.com/team/tool:1.0",
       "job": "build",
@@ -1729,8 +1729,8 @@ report:
   "findings": [
     {
       "analyzer": "mise",
-      "code": "ISSUE-1010",
-      "control": "mise",
+      "code": "MISE-CONFIG-1",
+      "control": "config",
       "file": "",
       "job": "",
       "line": 0,
@@ -1743,7 +1743,7 @@ report:
 
 ### gitlab/TestGitLabIssue201/protected-variables
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls variables --config protected-variables.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls gitlab.project.variables --config protected-variables.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. It uses the branch `issue-501`, since the variable is in the project's settings.
 
@@ -1754,8 +1754,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-201",
-      "control": "variables",
+      "code": "GL-PROJECT-VARIABLES-1",
+      "control": "project.variables",
       "file": "",
       "job": "",
       "line": 0,
@@ -1768,7 +1768,7 @@ report:
 
 ### gitlab/TestGitLabIssue202/masked-variables
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls variables --config masked-variables.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls gitlab.project.variables --config masked-variables.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. It uses the branch `issue-501`, since the variable is in the project's settings.
 
@@ -1779,8 +1779,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-202",
-      "control": "variables",
+      "code": "GL-PROJECT-VARIABLES-2",
+      "control": "project.variables",
       "file": "",
       "job": "",
       "line": 0,
@@ -1793,7 +1793,7 @@ report:
 
 ### gitlab/TestGitLabIssue403/default
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-403 --controls includes -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-403 --controls gitlab.ci.include -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1804,8 +1804,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-403",
-      "control": "includes",
+      "code": "GL-CI-INCLUDE-2",
+      "control": "ci.include",
       "file": ".gitlab-ci.yml",
       "job": "",
       "line": 4,
@@ -1818,7 +1818,7 @@ report:
 
 ### gitlab/TestGitLabIssue404/forbidden-version
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-404 --controls includes --config forbidden-version.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-404 --controls gitlab.ci.include --config forbidden-version.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1829,8 +1829,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-404",
-      "control": "includes",
+      "code": "GL-CI-INCLUDE-3",
+      "control": "ci.include",
       "file": ".gitlab-ci.yml",
       "job": "",
       "line": 4,
@@ -1843,7 +1843,7 @@ report:
 
 ### gitlab/TestGitLabIssue406/overridden-template
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-406 --controls pipeline --config overridden-template.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-406 --controls gitlab.ci.include --config overridden-template.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1854,8 +1854,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-406",
-      "control": "pipeline",
+      "code": "GL-CI-INCLUDE-5",
+      "control": "ci.include",
       "file": ".gitlab-ci.yml",
       "job": "build",
       "line": 7,
@@ -1868,7 +1868,7 @@ report:
 
 ### gitlab/TestGitLabIssue409/overridden-component
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-409 --controls pipeline --config overridden-component.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-409 --controls gitlab.ci.include --config overridden-component.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1879,8 +1879,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-409",
-      "control": "pipeline",
+      "code": "GL-CI-INCLUDE-7",
+      "control": "ci.include",
       "file": ".gitlab-ci.yml",
       "job": "scan",
       "line": 5,
@@ -1893,7 +1893,7 @@ report:
 
 ### gitlab/TestGitLabIssue414/untrusted-component
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-414 --controls components --config untrusted-component.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-414 --controls gitlab.ci.include --config untrusted-component.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1904,8 +1904,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-414",
-      "control": "components",
+      "code": "GL-CI-INCLUDE-8",
+      "control": "ci.include",
       "file": ".gitlab-ci.yml",
       "job": "",
       "line": 3,
@@ -1918,7 +1918,7 @@ report:
 
 ### gitlab/TestGitLabIssue511/authorized-runners
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls pipeline --config authorized-runners.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls gitlab.ci.runners --config authorized-runners.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code. It uses the branch `issue-401`, whose job asks for no runner tag.
 
@@ -1929,8 +1929,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-511",
-      "control": "pipeline",
+      "code": "GL-CI-RUNNERS-1",
+      "control": "ci.runners",
       "file": ".gitlab-ci.yml",
       "job": "build",
       "line": 3,
@@ -1943,7 +1943,7 @@ report:
 
 ### gitlab/TestGitLabIssue512/unknown-runner
 
-`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-512 --controls pipeline --config unknown-runner.plumber.yaml -o report.json`, exit 1
+`$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-512 --controls gitlab.ci.runners --config unknown-runner.plumber.yaml -o report.json`, exit 1
 
 New row: the old CLI's suite has none for this code.
 
@@ -1954,8 +1954,8 @@ report:
   "findings": [
     {
       "analyzer": "gitlab",
-      "code": "ISSUE-512",
-      "control": "pipeline",
+      "code": "GL-CI-RUNNERS-2",
+      "control": "ci.runners",
       "file": ".gitlab-ci.yml",
       "job": "build",
       "line": 4,
@@ -1970,7 +1970,7 @@ report:
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-mise-example --ref e90969f1bec9336bf7c154fb5d0266e1e50a913d --controls mise --config mise.plumber.yaml -o report.json`, exit 1
 
-New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but ISSUE-1010.
+New row: the old CLI's suite has none for the mise codes. It analyzes the whole `plumber-mise-example` repository, which has one folder per code, so one report shows every mise code but `MISE-CONFIG-1`.
 
 report:
 
@@ -1979,8 +1979,8 @@ report:
   "findings": [
     {
       "analyzer": "mise",
-      "code": "ISSUE-1001",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-1",
+      "control": "lockfile",
       "file": "lockfile/issue-1001/mise.toml",
       "job": "",
       "line": 3,
@@ -1989,8 +1989,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1002",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-2",
+      "control": "lockfile",
       "file": "lockfile/issue-1002/mise.toml",
       "job": "",
       "line": 3,
@@ -1999,8 +1999,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1003",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-3",
+      "control": "lockfile",
       "file": "lockfile/issue-1003/mise.toml",
       "job": "",
       "line": 4,
@@ -2009,8 +2009,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1004",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-5",
+      "control": "lockfile",
       "file": "lockfile/issue-1004/mise.lock",
       "job": "",
       "line": 14,
@@ -2019,8 +2019,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1005",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-7",
+      "control": "lockfile",
       "file": "lockfile/issue-1005/mise.lock",
       "job": "",
       "line": 10,
@@ -2029,8 +2029,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1006",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-8",
+      "control": "lockfile",
       "file": "lockfile/issue-1006/mise.lock",
       "job": "",
       "line": 10,
@@ -2039,8 +2039,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1007",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-9",
+      "control": "lockfile",
       "file": "lockfile/issue-1007/mise.lock",
       "job": "",
       "line": 5,
@@ -2049,8 +2049,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1008",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-10",
+      "control": "lockfile",
       "file": "lockfile/issue-1008/mise.lock",
       "job": "",
       "line": 3,
@@ -2059,8 +2059,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1009",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-4",
+      "control": "lockfile",
       "file": "lockfile/issue-1009/.tool-versions",
       "job": "",
       "line": 2,
@@ -2069,8 +2069,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1018",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-6",
+      "control": "lockfile",
       "file": "lockfile/issue-1018/mise.lock",
       "job": "",
       "line": 5,
@@ -2079,8 +2079,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1019",
-      "control": "mise",
+      "code": "MISE-CONFIG-2",
+      "control": "config",
       "file": "lockfile/issue-1019/mise.local.toml",
       "job": "",
       "line": 0,
@@ -2089,8 +2089,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1013",
-      "control": "mise",
+      "code": "MISE-SOURCES-1",
+      "control": "sources",
       "file": "sources/issue-1013/mise.toml",
       "job": "",
       "line": 3,
@@ -2099,8 +2099,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1014",
-      "control": "mise",
+      "code": "MISE-SOURCES-2",
+      "control": "sources",
       "file": "sources/issue-1014/mise.lock",
       "job": "",
       "line": 10,
@@ -2109,8 +2109,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1015",
-      "control": "mise",
+      "code": "MISE-SOURCES-3",
+      "control": "sources",
       "file": "sources/issue-1015/mise.toml",
       "job": "",
       "line": 3,
@@ -2119,8 +2119,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1016",
-      "control": "mise",
+      "code": "MISE-SOURCES-4",
+      "control": "sources",
       "file": "sources/issue-1016/mise.toml",
       "job": "",
       "line": 4,
@@ -2129,8 +2129,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1017",
-      "control": "mise",
+      "code": "MISE-TASKS-1",
+      "control": "tasks",
       "file": "tasks/issue-1017/disabled-dir/mise.toml",
       "job": "",
       "line": 0,
@@ -2139,8 +2139,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1017",
-      "control": "mise",
+      "code": "MISE-TASKS-1",
+      "control": "tasks",
       "file": "tasks/issue-1017/skipped-task/mise.toml",
       "job": "",
       "line": 0,
@@ -2149,8 +2149,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1011",
-      "control": "mise",
+      "code": "MISE-VERSIONS-1",
+      "control": "versions",
       "file": "versions/issue-1011/mise.toml",
       "job": "",
       "line": 4,
@@ -2159,8 +2159,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1003",
-      "control": "mise",
+      "code": "MISE-LOCKFILE-3",
+      "control": "lockfile",
       "file": "versions/issue-1012/mise.toml",
       "job": "",
       "line": 4,
@@ -2169,8 +2169,8 @@ report:
     },
     {
       "analyzer": "mise",
-      "code": "ISSUE-1012",
-      "control": "mise",
+      "code": "MISE-VERSIONS-2",
+      "control": "versions",
       "file": "versions/issue-1012/mise.toml",
       "job": "",
       "line": 4,
