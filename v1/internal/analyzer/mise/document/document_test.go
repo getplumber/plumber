@@ -15,7 +15,7 @@ func TestDocumentProblems(t *testing.T) {
 
 func config(path string) *Config {
 	location, _ := model.Locate(path)
-	return &Config{Config: &model.Config{Path: path}, Location: location}
+	return &Config{Config: &model.Config{Plumber: model.ConfigFacts{Path: path}}, Location: location}
 }
 
 func monorepo(path string) *Config {
@@ -91,7 +91,7 @@ func TestDocumentPairLockfiles(t *testing.T) {
 			d.PairLockfiles()
 			got := want{path: tt.config.Lockfile.Path, known: tt.config.Lockfile.Known}
 			for _, by := range tt.config.Lockfile.SetBy {
-				got.setBy = append(got.setBy, by.Path)
+				got.setBy = append(got.setBy, by.Plumber.Path)
 			}
 			assert.Equal(t, tt.want, got)
 		})

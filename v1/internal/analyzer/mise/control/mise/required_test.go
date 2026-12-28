@@ -14,7 +14,7 @@ import (
 
 func read(path string, tools ...model.Tool) *document.Config {
 	location, _ := model.Locate(path)
-	return &document.Config{Config: &model.Config{Path: path, Tools: tools}, Location: location, Lockfile: document.Lockfile{Path: location.LockfileName(), Known: true}}
+	return &document.Config{Config: &model.Config{Plumber: model.ConfigFacts{Path: path}, Tools: tools}, Location: location, Lockfile: document.Lockfile{Path: location.LockfileName(), Known: true}}
 }
 
 func TestRequired(t *testing.T) {

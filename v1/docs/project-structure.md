@@ -89,8 +89,14 @@ Rules for the code:
   `internal/analyzer/control/<control>`, such as the image references of `container`
   ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A model keeps the names and nesting of what it reads: the official GitHub, GitLab or mise schema for a file, and the
-  API's own names for an answer, such as the includes of GitLab's lint API. It holds only what the checks read. A
-  field that Plumber works out itself never takes a schema name with another meaning.
+  API's own names for an answer, such as the includes of GitLab's lint API. It holds only what the checks read.
+  - A field that Plumber works out itself goes under a field named `Plumber`, never next to the schema's: the line of a
+    job is `job.Plumber.Line`. The types of these fields are in the model's `plumber.go`.
+  - A small type that is ours as a whole stays as it is, such as a value with its position (`Scalar`, `Keyword`).
+  - The models of GitLab's project settings (`MergeSettings`, `ApprovalRule`, `BranchRule`) use the names of our
+    configuration keys instead of the API's.
+  - The input of a policy never embeds a model type that has a `Plumber` field: a field that moves in the model would
+    leave the input without a compile error. The check copies what the policy needs into a type of its own.
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
 

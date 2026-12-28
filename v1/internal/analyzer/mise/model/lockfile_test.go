@@ -17,7 +17,7 @@ func TestParseLockfile(t *testing.T) {
 		data string
 		want want
 	}{
-		{name: "empty", want: want{lockfile: &Lockfile{Path: "mise.lock", Tools: map[string][]LockfileTool{}}, error: assert.NoError}},
+		{name: "empty", want: want{lockfile: &Lockfile{Plumber: LockfileFacts{Path: "mise.lock"}, Tools: map[string][]LockfileTool{}}, error: assert.NoError}},
 		{name: "not TOML", data: "[", want: want{error: assert.Error}},
 		{
 			name: "entries with quoted platforms",
@@ -44,16 +44,16 @@ unsupported_platforms = ["windows-x64"]
 [[tools.nodejs]]
 version = "24"
 `,
-			want: want{lockfile: &Lockfile{Path: "mise.lock", LockfileVersion: 5, LockfileVersionLine: 1, Tools: map[string][]LockfileTool{"age": {
+			want: want{lockfile: &Lockfile{Plumber: LockfileFacts{Path: "mise.lock", LockfileVersionLine: 1}, LockfileVersion: 5, Tools: map[string][]LockfileTool{"age": {
 				{
-					Version: "1.3.2", Backend: "aqua:FiloSottile/age", Specifiers: []string{"1", "latest"}, Line: 3,
+					Version: "1.3.2", Backend: "aqua:FiloSottile/age", Specifiers: []string{"1", "latest"}, Plumber: LockfileToolFacts{Line: 3},
 					Platforms: []Platform{
-						{Name: "linux-x64", URL: "u", Checksum: "sha256:0", ProvenanceKinds: []string{"cosign", "slsa"}, Line: 12},
-						{Name: "macos-arm64", URLAPI: "api", ProvenanceKinds: []string{"minisign"}, Line: 8},
+						{Name: "linux-x64", URL: "u", Checksum: "sha256:0", Plumber: PlatformFacts{ProvenanceKinds: []string{"cosign", "slsa"}, Line: 12}},
+						{Name: "macos-arm64", URLAPI: "api", Plumber: PlatformFacts{ProvenanceKinds: []string{"minisign"}, Line: 8}},
 					},
 				},
-				{Version: "1.4.0", UnsupportedPlatforms: []string{"windows-x64"}, Line: 17},
-			}, "node": {{Version: "24", Line: 21}}}}, error: assert.NoError},
+				{Version: "1.4.0", UnsupportedPlatforms: []string{"windows-x64"}, Plumber: LockfileToolFacts{Line: 17}},
+			}, "node": {{Version: "24", Plumber: LockfileToolFacts{Line: 21}}}}}, error: assert.NoError},
 		},
 		{
 			name: "a table per tool with nested platforms, and values of the wrong type",
@@ -71,10 +71,10 @@ additional_artifacts = [{ url = "a", url_api = "b" }, 1]
 [conda-packages.linux-64]
 ncurses = { url = "n" }
 `,
-			want: want{lockfile: &Lockfile{Path: "mise.lock", Tools: map[string][]LockfileTool{
-				"age": {{Platforms: []Platform{{Name: "linux-x64", URL: "u", Line: 3}}, Line: 1}},
-				"go":  {{Platforms: []Platform{{Name: "linux-x64", AdditionalArtifacts: []Artifact{{URL: "a", URLAPI: "b"}}, Line: 9}}, Line: 9}},
-			}, CondaPackages: []CondaPackage{{Platform: "linux-64", Name: "ncurses", URL: "n", Line: 13}}}, error: assert.NoError},
+			want: want{lockfile: &Lockfile{Plumber: LockfileFacts{Path: "mise.lock"}, Tools: map[string][]LockfileTool{
+				"age": {{Platforms: []Platform{{Name: "linux-x64", URL: "u", Plumber: PlatformFacts{Line: 3}}}, Plumber: LockfileToolFacts{Line: 1}}},
+				"go":  {{Platforms: []Platform{{Name: "linux-x64", AdditionalArtifacts: []Artifact{{URL: "a", URLAPI: "b"}}, Plumber: PlatformFacts{Line: 9}}}, Plumber: LockfileToolFacts{Line: 9}}},
+			}, CondaPackages: []CondaPackage{{Platform: "linux-64", Name: "ncurses", URL: "n", Plumber: CondaPackageFacts{Line: 13}}}}, error: assert.NoError},
 		},
 	}
 	for _, tt := range tests {

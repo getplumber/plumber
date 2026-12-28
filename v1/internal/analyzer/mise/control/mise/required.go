@@ -21,7 +21,7 @@ func Required(cfg *configmise.Mise) check.Check {
 	return check.New("required", "mise.mise.required", control.Toggle{Enabled: cfg.Required}, func(doc *document.Document) (any, error) {
 		configs := make([]string, 0, len(doc.Configs)+len(doc.UnreadFolders))
 		for _, c := range doc.Configs {
-			configs = append(configs, c.Path)
+			configs = append(configs, c.Plumber.Path)
 		}
 		configs = append(configs, doc.UnreadFolders...)
 		return requiredInput{

@@ -38,7 +38,7 @@ type Task struct {
 
 func (p *Project) Config() *Config {
 	for _, c := range p.Configs {
-		if !model.IsLocal(c.Path) {
+		if !model.IsLocal(c.Plumber.Path) {
 			return c
 		}
 	}
@@ -61,7 +61,7 @@ func (d *Document) GroupProjects() {
 		at(model.FolderProject(folder)).Unread = true
 	}
 	for _, c := range d.Configs {
-		if c.Location.Environment != "" && !model.IsLocal(c.Path) {
+		if c.Location.Environment != "" && !model.IsLocal(c.Plumber.Path) {
 			continue
 		}
 		for _, folder := range model.Parents(c.Location.Project) {
@@ -75,7 +75,7 @@ func (d *Document) GroupProjects() {
 	passed := map[string]*cascade{}
 	for _, p := range d.Projects {
 		slices.SortFunc(p.Configs, func(a, b *Config) int {
-			return cmp.Or(cmp.Compare(b.Location.Precedence(b.Path), a.Location.Precedence(a.Path)), cmp.Compare(b.Path, a.Path))
+			return cmp.Or(cmp.Compare(b.Location.Precedence(b.Plumber.Path), a.Location.Precedence(a.Plumber.Path)), cmp.Compare(b.Plumber.Path, a.Plumber.Path))
 		})
 		passed[p.Folder] = p.resolve(passed[model.Parent(p.Folder)])
 	}

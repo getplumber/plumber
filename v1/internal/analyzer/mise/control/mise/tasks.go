@@ -72,7 +72,7 @@ func Tasks(cfg *configmise.Mise) check.Check {
 				_, ok := input.Folders[folder]
 				return !ok
 			})
-			input.Projects = append(input.Projects, tasksProject{Config: c.Path, Folders: folders})
+			input.Projects = append(input.Projects, tasksProject{Config: c.Plumber.Path, Folders: folders})
 		}
 		for g, tasks := range doc.Tasks {
 			input.Includes[g] = make([]task, 0, len(tasks))
@@ -93,7 +93,7 @@ func folderTasks(p *document.Project) taskFolder {
 	}
 	for _, c := range p.Configs {
 		for _, t := range c.Tasks {
-			out.Tasks = append(out.Tasks, declared(t, c.Path))
+			out.Tasks = append(out.Tasks, declared(t, c.Plumber.Path))
 		}
 		out.Skip = append(out.Skip, c.Settings.Task.Skip...)
 	}

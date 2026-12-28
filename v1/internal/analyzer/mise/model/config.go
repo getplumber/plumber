@@ -11,24 +11,24 @@ import (
 )
 
 type Config struct {
-	Path       string
 	Tools      []Tool
 	Tasks      []Task
 	TaskConfig TaskConfig
 	Settings   Settings
 	Monorepo   Monorepo
+
+	Plumber ConfigFacts
 }
 
 type Tool struct {
-	Name     string
-	Version  string
-	Path     string
-	Prefix   string
-	Ref      string
-	Unquoted bool
-	OS       []string
-	Options  []Option
-	Line     int
+	Name    string
+	Version string
+	Path    string
+	Prefix  string
+	Ref     string
+	OS      []string
+
+	Plumber ToolFacts
 }
 
 func (t Tool) Request() string {
@@ -50,9 +50,10 @@ var refKinds = []string{"branch", "ref", "rev", "tag"}
 
 type Settings struct {
 	Lockfile        *bool
-	LockfileLine    int
 	URLReplacements []URLReplacement
 	Task            TaskSettings
+
+	Plumber SettingsFacts
 }
 
 type URLReplacement struct {
@@ -70,9 +71,9 @@ func ParseConfig(path string, data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Config{Path: path, Tools: tools(doc), Tasks: tasks(table(doc.Values, "tasks")), TaskConfig: taskConfig(table(doc.Values, "task_config"))}
+	c := &Config{Tools: tools(doc), Tasks: tasks(table(doc.Values, "tasks")), TaskConfig: taskConfig(table(doc.Values, "task_config")), Plumber: ConfigFacts{Path: path}}
 	if on, ok := table(doc.Values, "settings")["lockfile"].(bool); ok {
-		c.Settings = Settings{Lockfile: &on, LockfileLine: doc.Line("settings", "lockfile")}
+		c.Settings = Settings{Lockfile: &on, Plumber: SettingsFacts{LockfileLine: doc.Line("settings", "lockfile")}}
 	}
 	c.Settings.Task = taskSettings(table(doc.Values, "settings"))
 	replacements := table(table(doc.Values, "settings"), "url_replacements")
@@ -112,7 +113,7 @@ func tools(doc *tomldoc.Document) []Tool {
 		found := requests(doc, all[key], "tools", key)
 		for i := range found {
 			found[i].Name = name
-			found[i].Options = slices.Concat(options, found[i].Options)
+			found[i].Plumber.Options = slices.Concat(options, found[i].Plumber.Options)
 		}
 		out = append(out, found...)
 	}
@@ -130,18 +131,18 @@ func requests(doc *tomldoc.Document, value any, path ...string) []Tool {
 	case map[string]any:
 		return []Tool{request(doc, v, path)}
 	}
-	t := Tool{Line: doc.Line(path...)}
-	t.Version, t.Unquoted = version(value)
+	t := Tool{Plumber: ToolFacts{Line: doc.Line(path...)}}
+	t.Version, t.Plumber.Unquoted = version(value)
 	return []Tool{t}
 }
 
 func request(doc *tomldoc.Document, values map[string]any, path []string) Tool {
-	t := Tool{Line: doc.Line(path...), OS: texts(values["os"]), Options: readOptions(values, func(at ...string) int {
+	t := Tool{OS: texts(values["os"]), Plumber: ToolFacts{Line: doc.Line(path...), Options: readOptions(values, func(at ...string) int {
 		return doc.Line(slices.Concat(path, at)...)
-	})}
+	})}}
 	if v, ok := values["version"]; ok {
-		t.Line = doc.Line(append(slices.Clone(path), "version")...)
-		t.Version, t.Unquoted = version(v)
+		t.Plumber.Line = doc.Line(append(slices.Clone(path), "version")...)
+		t.Version, t.Plumber.Unquoted = version(v)
 		return t
 	}
 	t.Path, t.Prefix, t.Ref = text(values["path"]), text(values["prefix"]), text(values["ref"])

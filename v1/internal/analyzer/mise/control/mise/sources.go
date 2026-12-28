@@ -120,7 +120,7 @@ func sourced(doc *document.Document, c *document.Config, m *matcher[sourcedEntry
 		out.URLReplacements = append(out.URLReplacements, urlReplacement(r))
 	}
 	for _, t := range c.Tools {
-		out.Tools = append(out.Tools, sourcedTool{Name: t.Name, Entry: m.entry(t), Options: toolOptions(t.Options), Line: t.Line})
+		out.Tools = append(out.Tools, sourcedTool{Name: t.Name, Entry: m.entry(t), Options: toolOptions(t.Plumber.Options), Line: t.Plumber.Line})
 	}
 	return out
 }
@@ -128,12 +128,12 @@ func sourced(doc *document.Document, c *document.Config, m *matcher[sourcedEntry
 func sourceOf(name string, found []model.LockfileTool) sourcedEntry {
 	out := sourcedEntry{Backends: []lockedBackend{}, Downloads: []download{}}
 	for _, t := range found {
-		if backend, options := model.SplitOptions(t.Backend, t.Line); backend != "" {
-			out.Backends = append(out.Backends, lockedBackend{Name: backend, Options: toolOptions(options), Line: t.Line})
+		if backend, options := model.SplitOptions(t.Backend, t.Plumber.Line); backend != "" {
+			out.Backends = append(out.Backends, lockedBackend{Name: backend, Options: toolOptions(options), Line: t.Plumber.Line})
 		}
 		for _, p := range t.Platforms {
 			for _, a := range slices.Insert(slices.Clone(p.AdditionalArtifacts), 0, model.Artifact{URL: p.URL, URLAPI: p.URLAPI}) {
-				out.Downloads = append(out.Downloads, download{Name: name, Platform: p.Name, URL: a.URL, URLAPI: a.URLAPI, Line: p.Line})
+				out.Downloads = append(out.Downloads, download{Name: name, Platform: p.Name, URL: a.URL, URLAPI: a.URLAPI, Line: p.Plumber.Line})
 			}
 		}
 	}
@@ -143,7 +143,7 @@ func sourceOf(name string, found []model.LockfileTool) sourcedEntry {
 func condaDownloads(l *model.Lockfile) []download {
 	out := []download{}
 	for _, p := range l.CondaPackages {
-		out = append(out, download{Name: p.Name, Platform: p.Platform, URL: p.URL, Line: p.Line})
+		out = append(out, download{Name: p.Name, Platform: p.Platform, URL: p.URL, Line: p.Plumber.Line})
 	}
 	return out
 }

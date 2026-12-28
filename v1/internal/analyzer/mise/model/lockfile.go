@@ -10,18 +10,19 @@ import (
 )
 
 type Lockfile struct {
-	Path                string
-	LockfileVersion     int64
-	LockfileVersionLine int
-	Tools               map[string][]LockfileTool
-	CondaPackages       []CondaPackage
+	LockfileVersion int64
+	Tools           map[string][]LockfileTool
+	CondaPackages   []CondaPackage
+
+	Plumber LockfileFacts
 }
 
 type CondaPackage struct {
 	Platform string
 	Name     string
 	URL      string
-	Line     int
+
+	Plumber CondaPackageFacts
 }
 
 type LockfileTool struct {
@@ -30,7 +31,8 @@ type LockfileTool struct {
 	Specifiers           []string
 	Platforms            []Platform
 	UnsupportedPlatforms []string
-	Line                 int
+
+	Plumber LockfileToolFacts
 }
 
 type Platform struct {
@@ -38,9 +40,9 @@ type Platform struct {
 	URL                 string
 	URLAPI              string
 	Checksum            string
-	ProvenanceKinds     []string
 	AdditionalArtifacts []Artifact
-	Line                int
+
+	Plumber PlatformFacts
 }
 
 type Artifact struct {
@@ -53,7 +55,7 @@ func ParseLockfile(path string, data []byte) (*Lockfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &Lockfile{Path: path, LockfileVersionLine: doc.Line("lockfile_version"), Tools: map[string][]LockfileTool{}, CondaPackages: condaPackages(doc)}
+	l := &Lockfile{Tools: map[string][]LockfileTool{}, CondaPackages: condaPackages(doc), Plumber: LockfileFacts{Path: path, LockfileVersionLine: doc.Line("lockfile_version")}}
 	if version, ok := doc.Values["lockfile_version"].(int64); ok {
 		l.LockfileVersion = version
 	}
@@ -77,7 +79,7 @@ func ParseLockfile(path string, data []byte) (*Lockfile, error) {
 func lockedTool(doc *tomldoc.Document, entry map[string]any, path ...string) LockfileTool {
 	t := LockfileTool{
 		Version: text(entry["version"]), Backend: text(entry["backend"]), Specifiers: texts(entry["specifiers"]),
-		UnsupportedPlatforms: texts(entry["unsupported_platforms"]), Line: doc.Line(path...),
+		UnsupportedPlatforms: texts(entry["unsupported_platforms"]), Plumber: LockfileToolFacts{Line: doc.Line(path...)},
 	}
 	add := func(name string, value any, keys ...string) {
 		if p, ok := value.(map[string]any); ok {
@@ -98,9 +100,9 @@ func lockedTool(doc *tomldoc.Document, entry map[string]any, path ...string) Loc
 
 func platform(name string, values map[string]any, line int) Platform {
 	return Platform{
-		Name: name, Line: line,
-		URL: text(values["url"]), URLAPI: text(values["url_api"]), Checksum: text(values["checksum"]),
-		ProvenanceKinds: provenanceKinds(values["provenance"]), AdditionalArtifacts: artifacts(values["additional_artifacts"]),
+		Name: name, URL: text(values["url"]), URLAPI: text(values["url_api"]), Checksum: text(values["checksum"]),
+		AdditionalArtifacts: artifacts(values["additional_artifacts"]),
+		Plumber:             PlatformFacts{Line: line, ProvenanceKinds: provenanceKinds(values["provenance"])},
 	}
 }
 
@@ -126,7 +128,7 @@ func condaPackages(doc *tomldoc.Document) []CondaPackage {
 		packages := table(platforms, platform)
 		for _, name := range slices.Sorted(maps.Keys(packages)) {
 			out = append(out, CondaPackage{
-				Platform: platform, Name: name, URL: text(table(packages, name)["url"]), Line: doc.Line(section, platform, name),
+				Platform: platform, Name: name, URL: text(table(packages, name)["url"]), Plumber: CondaPackageFacts{Line: doc.Line(section, platform, name)},
 			})
 		}
 	}

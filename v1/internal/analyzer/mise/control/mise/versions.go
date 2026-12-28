@@ -32,7 +32,7 @@ type versionsSettings struct {
 }
 
 func requested(t model.Tool) requestedTool {
-	return requestedTool{Name: t.Name, Request: t.Request(), Unquoted: t.Unquoted, Line: t.Line}
+	return requestedTool{Name: t.Name, Request: t.Request(), Unquoted: t.Plumber.Unquoted, Line: t.Plumber.Line}
 }
 
 func Versions(cfg *configmise.Mise) check.Check {
@@ -43,7 +43,7 @@ func Versions(cfg *configmise.Mise) check.Check {
 			ExemptPaths:       list(cfg.ExemptPaths),
 		}}
 		for _, c := range doc.Configs {
-			out := versionsConfig{Path: c.Path, Tools: []requestedTool{}}
+			out := versionsConfig{Path: c.Plumber.Path, Tools: []requestedTool{}}
 			for _, t := range c.Tools {
 				out.Tools = append(out.Tools, requested(t))
 			}

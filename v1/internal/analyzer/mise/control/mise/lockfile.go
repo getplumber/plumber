@@ -112,7 +112,7 @@ func locking(doc *document.Document) (configs []lockingConfig, lockfiles map[str
 	matchers := map[string]*matcher[entry]{}
 	for path, l := range doc.Lockfiles {
 		matchers[path] = newMatcher(l, mergedEntry)
-		lockfiles[path] = &lockfile{Version: l.LockfileVersion, Line: l.LockfileVersionLine, Entries: matchers[path].entries}
+		lockfiles[path] = &lockfile{Version: l.LockfileVersion, Line: l.Plumber.LockfileVersionLine, Entries: matchers[path].entries}
 	}
 	for _, c := range doc.Configs {
 		if c.Unread {
@@ -130,14 +130,14 @@ func locking(doc *document.Document) (configs []lockingConfig, lockfiles map[str
 func mergedEntry(name string, found []model.LockfileTool) entry {
 	first := found[0]
 	e := entry{
-		Name: name, Version: first.Version, Backend: first.Backend, Line: first.Line,
+		Name: name, Version: first.Version, Backend: first.Backend, Line: first.Plumber.Line,
 		Platforms: []lockedPlatform{}, UnsupportedPlatforms: []string{},
 	}
 	for _, t := range found {
 		e.UnsupportedPlatforms = append(e.UnsupportedPlatforms, t.UnsupportedPlatforms...)
 		for _, p := range t.Platforms {
 			e.Platforms = append(e.Platforms, lockedPlatform{
-				Name: p.Name, URL: cmp.Or(p.URL, p.URLAPI), Checksum: p.Checksum, Provenance: list(p.ProvenanceKinds), Line: p.Line,
+				Name: p.Name, URL: cmp.Or(p.URL, p.URLAPI), Checksum: p.Checksum, Provenance: list(p.Plumber.ProvenanceKinds), Line: p.Plumber.Line,
 			})
 		}
 	}
@@ -176,13 +176,13 @@ func asdfFiles(doc *document.Document) []toolVersions {
 	}
 	out := []toolVersions{}
 	for _, file := range doc.ToolVersions {
-		project := model.Parent(file.Path)
-		f := toolVersions{Path: file.Path, Known: !unread[project], Tools: []asdfTool{}, Declared: declared[project]}
+		project := model.Parent(file.Plumber.Path)
+		f := toolVersions{Path: file.Plumber.Path, Known: !unread[project], Tools: []asdfTool{}, Declared: declared[project]}
 		if f.Declared == nil {
 			f.Declared = map[string]any{}
 		}
 		for _, t := range file.Tools {
-			f.Tools = append(f.Tools, asdfTool{Name: t.Name, MiseName: model.ToolName(t.Name), Line: t.Line})
+			f.Tools = append(f.Tools, asdfTool{Name: t.Name, MiseName: model.ToolName(t.Name), Line: t.Plumber.Line})
 		}
 		out = append(out, f)
 	}
