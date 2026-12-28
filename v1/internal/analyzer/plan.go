@@ -38,7 +38,7 @@ type Options struct {
 }
 
 func NewPlan(ctx context.Context, o Options) (*Plan, error) {
-	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment}, workspace: o.Workspace}
+	p := &Plan{input: Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment, Tracked: o.Workspace.Tracked}, workspace: o.Workspace}
 	if err := p.build(ctx, o); err != nil {
 		return nil, errors.Join(err, p.Close())
 	}
@@ -61,9 +61,10 @@ func (p *Plan) build(ctx context.Context, o Options) error {
 	if err := checkNames(candidates, slices.Concat(o.Only, o.Skip)); err != nil {
 		return err
 	}
+	candidates = slices.DeleteFunc(candidates, func(s step) bool { return !onProvider(s.analyzer, *in) })
 	var applicable, steps []step
 	for _, candidate := range candidates {
-		if !applies(candidate.analyzer, *in) {
+		if !hasSubject(candidate, *in) {
 			continue
 		}
 		applicable = append(applicable, candidate)
@@ -71,17 +72,17 @@ func (p *Plan) build(ctx context.Context, o Options) error {
 			steps = append(steps, s)
 		}
 	}
+	off := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool {
+		return !named(candidates, o.Skip, n, turnedOff) || named(steps, nil, n, anyControl)
+	})
+	if len(off) > 0 {
+		return fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
+	}
 	if in.Offline() && len(applicable) == 0 {
 		return fmt.Errorf("nothing to analyze in %s: no file of %s", p.workspace, describe(o.Analyzers))
 	}
 	if missing := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool { return named(applicable, o.Skip, n, anyControl) }); len(missing) > 0 {
 		return fmt.Errorf("controls that no analyzer of this run has: %s", strings.Join(missing, ", "))
-	}
-	off := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool {
-		return !named(applicable, o.Skip, n, turnedOff) || named(steps, nil, n, anyControl)
-	})
-	if len(off) > 0 {
-		return fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
 	}
 	p.steps = steps
 	return nil

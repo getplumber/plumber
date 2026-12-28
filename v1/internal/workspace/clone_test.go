@@ -152,3 +152,8 @@ func TestCloneClose(t *testing.T) {
 	_, err = os.Stat(dir)
 	require.ErrorIs(t, err, fs.ErrNotExist)
 }
+
+func TestCloneTracked(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, []string{"a"}, (&Clone{}).Tracked(t.Context(), []string{"a"}))
+}

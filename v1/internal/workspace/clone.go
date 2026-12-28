@@ -52,6 +52,10 @@ func (c *Clone) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	return c.clone.FS(), nil
 }
 
+func (*Clone) Tracked(_ context.Context, paths []string) []string {
+	return paths
+}
+
 func (c *Clone) Close() error {
 	if c.clone == nil {
 		return nil

@@ -47,6 +47,8 @@ func (f files) Files(_ context.Context, paths []string) (fs.FS, error) {
 	return f.fsys, f.err
 }
 
+func (files) Tracked(_ context.Context, paths []string) []string { return paths[:1] }
+
 func (f files) Close() error { return f.closed }
 
 func (files) String() string { return "workspace" }
@@ -62,9 +64,9 @@ func analyzers(ran *[]string) []Analyzer {
 				ctl("protection", protections),
 			},
 			findings: []finding.Finding{{Code: "ISSUE-102", File: "b"}}},
-		fake{name: "gitlab", provider: "gitlab", ran: ran,
+		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci"}, ran: ran,
 			controls: []check.Control{ctl("container", ciFile)}},
-		fake{name: "mise", ran: ran,
+		fake{name: "mise", markers: []string{"mise.toml"}, ran: ran,
 			controls: []check.Control{ctl("mise", miseFiles)},
 			findings: []finding.Finding{{Code: "ISSUE-1001", File: "a"}}},
 	}
@@ -193,13 +195,61 @@ func TestNewPlanOffline(t *testing.T) {
 		want      string
 	}{
 		{name: "the workspace can't be read, and is closed", workspace: files{err: errors.New("gone"), closed: errors.New("busy")}, want: "gone\nbusy"},
-		{name: "no analyzer has a file in it", workspace: files{fsys: fstest.MapFS{"README.md": {}}}, want: "nothing to analyze in workspace: no file of github (w)"},
+		{name: "no analyzer has a file in it", workspace: files{fsys: fstest.MapFS{"README.md": {}}}, want: "nothing to analyze in workspace: no file of github (w), gitlab (ci) or mise (mise.toml)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := NewPlan(t.Context(), Options{Analyzers: analyzers(nil), Workspace: tt.workspace})
 			require.EqualError(t, err, tt.want)
+		})
+	}
+}
+
+func TestNewPlanOfflineWithoutMarkers(t *testing.T) {
+	t.Parallel()
+	gitlab := fake{name: "gitlab", markers: []string{"/ci"}, controls: []check.Control{ctl("container", ciFile)}}
+	mise := fake{name: "mise", controls: []check.Control{ctl("mise", miseFiles)}}
+	off := fake{name: "mise", controls: []check.Control{{Name: "mise"}}}
+	type want struct {
+		analyzers []string
+		error     string
+	}
+	tests := []struct {
+		name      string
+		analyzers []Analyzer
+		only      []string
+		want      want
+	}{
+		{name: "an analyzer with no marker runs when a check is on", analyzers: []Analyzer{gitlab, mise}, want: want{analyzers: []string{"mise"}}},
+		{
+			name:      "with every check off, there is nothing to analyze",
+			analyzers: []Analyzer{gitlab, off},
+			want:      want{error: "nothing to analyze in workspace: no file of gitlab (ci) or mise (no check turned on)"},
+		},
+		{
+			name:      "its control asked for by name is turned off",
+			analyzers: []Analyzer{gitlab, off},
+			only:      []string{"mise"},
+			want:      want{error: "controls turned off in the configuration: mise"},
+		},
+		{
+			name:      "a control of an analyzer whose files aren't there",
+			analyzers: []Analyzer{gitlab, mise},
+			only:      []string{"container"},
+			want:      want{error: "controls that no analyzer of this run has: container"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			p, err := NewPlan(t.Context(), Options{Log: zerolog.Nop(), Analyzers: tt.analyzers, Workspace: files{fsys: fstest.MapFS{"README.md": {}}}, Only: tt.only})
+			if tt.want.error != "" {
+				require.EqualError(t, err, tt.want.error)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.analyzers, p.Analyzers())
 		})
 	}
 }
@@ -269,6 +319,7 @@ func TestPlanRun(t *testing.T) {
 			assert.Equal(t, report.Report{Findings: tt.want.findings}, got)
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
+			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))
 		})
 	}
 }

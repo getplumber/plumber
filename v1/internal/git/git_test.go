@@ -270,3 +270,35 @@ func TestRedact(t *testing.T) {
 		})
 	}
 }
+
+//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+func TestRepoTracked(t *testing.T) {
+	sandbox(t)
+	dir := realDir(t)
+	gitIn(t, dir, "init", "-q")
+	commit(t, dir, map[string]string{"a/mise.local.toml": "", "b c.toml": "", "x1": ""})
+	repo, err := Open(t.Context(), dir)
+	require.NoError(t, err)
+	type want struct {
+		tracked []string
+		error   assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name  string
+		repo  *Repo
+		paths []string
+		want  want
+	}{
+		{name: "no path", repo: repo, want: want{error: assert.NoError}},
+		{name: "tracked ones only", repo: repo, paths: []string{"a/mise.local.toml", "b c.toml", "new.toml"}, want: want{tracked: []string{"a/mise.local.toml", "b c.toml"}, error: assert.NoError}},
+		{name: "a path isn't a pattern", repo: repo, paths: []string{"x*"}, want: want{tracked: []string{}, error: assert.NoError}},
+		{name: "not a clone anymore", repo: &Repo{root: filepath.Join(dir, "gone")}, paths: []string{"a"}, want: want{error: assert.Error}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := tt.repo.Tracked(t.Context(), tt.paths)
+			tt.want.error(t, err)
+			assert.Equal(t, tt.want.tracked, got)
+		})
+	}
+}

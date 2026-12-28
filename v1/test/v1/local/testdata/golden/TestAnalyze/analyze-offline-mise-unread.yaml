@@ -1,0 +1,35 @@
+command: plumber analyze --offline --controls container,mise
+exit: 3
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "github",
+        "control": "container",
+        "severity": "medium",
+        "file": ".github/workflows/ci.yml",
+        "line": 5,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "github",
+        "control": "container",
+        "severity": "high",
+        "file": ".github/workflows/ci.yml",
+        "line": 5,
+        "job": "build",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `node:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  WRN found 2 findings
+  WRN degraded: 1 read failed
+    mise.toml  line 1: toml: expected ']' to close table name

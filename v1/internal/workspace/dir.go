@@ -4,6 +4,8 @@ import (
 	"context"
 	"io/fs"
 	"os"
+
+	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 type Dir struct {
@@ -25,6 +27,21 @@ func (d *Dir) String() string {
 
 func (d *Dir) Files(context.Context, []string) (fs.FS, error) {
 	return d.root.FS(), nil
+}
+
+func (d *Dir) Tracked(ctx context.Context, paths []string) []string {
+	if len(paths) == 0 {
+		return nil
+	}
+	repo, err := git.Open(ctx, d.path)
+	if err != nil {
+		return paths
+	}
+	tracked, err := repo.Tracked(ctx, paths)
+	if err != nil {
+		return paths
+	}
+	return tracked
 }
 
 func (d *Dir) Close() error {

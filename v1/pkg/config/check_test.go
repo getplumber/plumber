@@ -81,6 +81,30 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestCheckMiseGlobs(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		patterns []any
+		want     string
+	}{
+		{name: "none"},
+		{name: "valid", patterns: []any{"examples/**", "a/{b,c}/*"}},
+		{name: "invalid", patterns: []any{"examples/**", "[a"}, want: `mise.exempt_paths: pattern "[a" isn't a valid glob: `},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := checkMiseGlobs(map[string]any{"mise": map[string]any{"exempt_paths": tt.patterns}})
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.want)
+		})
+	}
+}
+
 func TestCheckMiseEnabled(t *testing.T) {
 	t.Parallel()
 	tests := []struct {

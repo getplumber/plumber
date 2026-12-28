@@ -1,0 +1,19 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1010",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "medium",
+        "file": "",
+        "line": 0,
+        "job": "",
+        "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding
