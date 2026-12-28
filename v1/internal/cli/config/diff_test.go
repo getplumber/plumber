@@ -15,7 +15,7 @@ import (
 
 func TestNewDiffCmd(t *testing.T) {
 	t.Parallel()
-	overlay := writeFile(t, "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
+	overlay := writeFile(t, "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n")
 	same := writeFile(t, "version: \"3.0\"\n")
 	invalid := writeFile(t, "version: \"2.0\"\n")
 	type want struct {
@@ -27,7 +27,7 @@ func TestNewDiffCmd(t *testing.T) {
 		args []string
 		want want
 	}{
-		{name: "changed key", args: []string{"-c", overlay}, want: want{stdout: overlay + " changes 1 key from the default:\n  github.container.enabled: true → false\n"}},
+		{name: "changed key", args: []string{"-c", overlay}, want: want{stdout: overlay + " changes 1 key from the default:\n  github.workflow.container.enabled: true → false\n"}},
 		{name: "no change", args: []string{"--config", same}, want: want{stdout: same + " changes nothing from the default.\n"}},
 		{name: "invalid file", args: []string{"-c", invalid}, want: want{error: "plumber config migrate"}},
 		{name: "missing file", args: []string{"-c", filepath.Join(t.TempDir(), "missing.yaml")}, want: want{error: "missing.yaml"}},
@@ -104,18 +104,21 @@ func TestDiff(t *testing.T) {
 	}{
 		{name: "same as the default", change: func(*plumberconfig.Config) {}, want: nil},
 		{
-			name:   "keys in field order",
-			change: func(c *plumberconfig.Config) { c.Gitlab.CI.Image.Enabled = false; c.Github.Container.Enabled = false },
+			name: "keys in field order",
+			change: func(c *plumberconfig.Config) {
+				c.Gitlab.CI.Image.Enabled = false
+				c.Github.Workflow.Container.Enabled = false
+			},
 			want: []change{
-				{key: "github.container.enabled", from: "true", to: "false"},
+				{key: "github.workflow.container.enabled", from: "true", to: "false"},
 				{key: "gitlab.ci.image.enabled", from: "true", to: "false"},
 			},
 		},
 		{
 			name:   "list",
-			change: func(c *plumberconfig.Config) { c.Github.Container.ForbiddenTags.Tags = []string{"latest"} },
+			change: func(c *plumberconfig.Config) { c.Github.Workflow.Container.ForbiddenTags.Tags = []string{"latest"} },
 			want: []change{{
-				key:  "github.container.forbidden_tags.tags",
+				key:  "github.workflow.container.forbidden_tags.tags",
 				from: `["latest","dev","development","staging","main","master"]`,
 				to:   `["latest"]`,
 			}},

@@ -136,7 +136,7 @@ func checkMiseGlobs(settings map[string]any) error {
 }
 
 var requiredChecks = []string{
-	"github.workflow.required_actions",
+	"github.workflow.uses.required_actions",
 	"gitlab.ci.include.required_components",
 	"gitlab.ci.include.required_templates",
 }

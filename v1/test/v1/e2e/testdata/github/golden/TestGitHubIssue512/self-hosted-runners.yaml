@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls github.pipeline --config self-hosted-runners.plumber.yaml -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-512 --controls github.workflow.runners --config self-hosted-runners.plumber.yaml -o report.json
 exit: 1
 report: |
   {
@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "github",
         "code": "ISSUE-512",
-        "control": "pipeline",
+        "control": "workflow.runners",
         "file": ".github/workflows/ci.yml",
         "job": "build",
         "line": 12,

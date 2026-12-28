@@ -14,7 +14,8 @@ catalog doesn't know stops the run, because the finding would have no severity.
 
 A control holds its issues directly. A level for the checks in between would need titles and descriptions that
 repeat those of the issues. The `setting` of an issue names the check of `.plumber.yaml` that raises it
-([ADR 0013](0013-one-control-per-topic.md)): `ISSUE-102` has `forbidden_tags`, in `gitlab.ci.image` and in `github.container`.
+([ADR 0013](0013-one-control-per-topic.md)): `ISSUE-102` has `forbidden_tags`, in `gitlab.ci.image` and in
+`github.workflow.container`.
 `docs/config-reference.md` describes the checks.
 
 An issue is in the file of its settings and default, so adding one means editing one file. The issues that GitHub

@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c runners.plumber.yaml --controls github.pipeline
+command: plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners
 exit: 1
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "github",
-        "control": "pipeline",
+        "control": "workflow.runners",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
         "line": 8,
@@ -16,7 +16,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "github",
-        "control": "pipeline",
+        "control": "workflow.runners",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
         "line": 19,
@@ -26,7 +26,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "github",
-        "control": "pipeline",
+        "control": "workflow.runners",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
         "line": 35,
@@ -36,7 +36,7 @@ stdout: |
       {
         "code": "ISSUE-512",
         "analyzer": "github",
-        "control": "pipeline",
+        "control": "workflow.runners",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
         "line": 39,
@@ -46,6 +46,5 @@ stdout: |
     ]
   }
 stderr: |
-  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
   WRN github: offline, 1 import from another repository isn't read
   WRN found 4 findings

@@ -18,7 +18,7 @@ func needs(in analyzer.Input, doc *document.Document, controls []check.Control, 
 		once.Do(func() { err = newImporter(in, doc, controls).run(ctx) })
 		return err
 	}
-	settings := newSettings(in, s.Protection)
+	settings := newSettings(in, s.Repository.Protection)
 	return map[string]analyzer.Read{
 		need.Imports.Name:      imports,
 		need.Repositories.Name: imports,

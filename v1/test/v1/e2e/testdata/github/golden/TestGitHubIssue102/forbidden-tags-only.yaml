@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls github.container -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls github.workflow.container -o report.json
 exit: 1
 report: |
   {
@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "github",
         "code": "ISSUE-102",
-        "control": "container",
+        "control": "workflow.container",
         "file": ".github/workflows/ci.yml",
         "image": "node:latest",
         "job": "build",
@@ -18,7 +18,7 @@ report: |
       {
         "analyzer": "github",
         "code": "ISSUE-103",
-        "control": "container",
+        "control": "workflow.container",
         "file": ".github/workflows/ci.yml",
         "image": "node:latest",
         "job": "build",

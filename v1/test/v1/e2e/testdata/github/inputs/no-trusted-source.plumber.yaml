@@ -1,6 +1,7 @@
 version: "3.0"
 github:
-  actions:
-    authorized_sources:
-      trust_github_official_actions: false
-      minimum_stars: 0
+  workflow:
+    uses:
+      authorized_sources:
+        trust_github_official_actions: false
+        minimum_stars: 0

@@ -72,9 +72,12 @@ Recognizer finds a capability by the patterns of its fields. It carries at least
 
 ## `github`
 
-The GitHub controls. Each one covers a topic and holds the checks listed under it.
+The GitHub controls, in two groups: `workflow` for what the workflows say, and `repository` for the settings of the
+repository. A group has no `enabled` key.
 
-### `github.container`
+## `github.workflow`
+
+### `github.workflow.container`
 
 Where the jobs' container images come from and how they are referenced.
 
@@ -82,7 +85,7 @@ Where the jobs' container images come from and how they are referenced.
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.container.forbidden_tags`
+#### `github.workflow.container.forbidden_tags`
 
 Flags container images referenced by mutable or forbidden tags (such as latest) and, when configured, requires images to be pinned by digest.
 
@@ -93,79 +96,15 @@ Flags container images referenced by mutable or forbidden tags (such as latest) 
 | `must_be_pinned_by_digest` | bool | When true, all images must use immutable digest references, taking precedence over the forbidden tags list. |
 | `exempt_images` | list of strings | Images exempt from both the forbidden-tag and the digest checks while they use one of the forbidden tags, matched on registry/name without tag or digest (glob patterns). |
 
-### `github.protection`
+### `github.workflow.services`
 
-The protection of branches and tags in the project settings.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the control on or off. On by default. |
-
-#### `github.protection.branches`
-
-Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
-that what branch protection rules and rulesets enforce together meets the settings below (ISSUE-505, its reasons in the
-message). A setting is met when either of the two enforces it. For each wildcard pattern, a run reads the branches whose
-name has the text before the wildcard, up to 1,000.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `name_patterns` | list of strings | List of branch name patterns that must be protected; supports wildcards. |
-| `default_must_be_protected` | bool | When true, also requires the project's default branch to be protected, in addition to the name_patterns list. |
-| `allow_force_push` | bool | When false, force push must be disabled on protected branches. |
-| `code_owner_approval_required` | bool | When true, code owner approval is required. |
-
-#### `github.protection.tags`
-
-Verifies that the tags in use are protected (ISSUE-510) by active rulesets, the organization's included: tag updates and
-deletions blocked, and tag creation restricted. For each wildcard pattern, a run reads the 1,000 most recent tags with the
-text before the wildcard in their name.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `name_patterns` | list of strings | List of tag name patterns that must be protected; supports wildcards. Empty or unset (the default): rules on all tags (a GitHub ruleset on ~ALL, a GitLab protected tag `*`) with no exclusion must protect every tag. Otherwise each pattern is checked on its own, once an existing tag matches it or a workflow triggers on it. Workflow tag triggers never add a pattern. |
-| `require_creation_restricted` | bool | When true, tag creation must also be restricted, on top of tag updates and deletions being blocked. |
-
-### `github.pipeline`
-
-What the jobs run, where they run and how they are configured.
+The services the jobs start.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.pipeline.colliding_refs`
-
-Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs.
-
-It covers the actions and the reusable workflows, and says when the two names point at different commits. It asks GitHub,
-so it doesn't run offline.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.pipeline.debug_trace`
-
-Detects pipelines that enable CI debug tracing, which prints masked variable values into job logs.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `forbidden_variables` | list of strings | CI/CD variable names that must not be set to true. The default is ACTIONS_STEP_DEBUG and ACTIONS_RUNNER_DEBUG; a list in the file replaces it, and an empty one checks nothing. |
-
-#### `github.pipeline.unverified_scripts`
-
-Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_urls` | list of strings | List of URL patterns that should not trigger findings; supports wildcards. |
-
-#### `github.pipeline.docker_in_docker`
+#### `github.workflow.services.docker_in_docker`
 
 Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with an insecure, TLS-disabled daemon.
 
@@ -174,7 +113,65 @@ Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with 
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `detect_insecure_daemon` | bool | When true, also flags insecure daemon configuration in jobs that use a Docker-in-Docker service. |
 
-#### `github.pipeline.weakened_security_jobs`
+### `github.workflow.env`
+
+The environment variables the workflows set.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.workflow.env.debug_trace`
+
+Detects pipelines that enable CI debug tracing, which prints masked variable values into job logs.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `forbidden_variables` | list of strings | CI/CD variable names that must not be set to true. The default is ACTIONS_STEP_DEBUG and ACTIONS_RUNNER_DEBUG; a list in the file replaces it, and an empty one checks nothing. |
+
+### `github.workflow.run`
+
+The scripts the steps run.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.workflow.run.script_injection`
+
+Detects workflow run scripts that inline user-controlled template expressions directly, letting attacker-controlled values break out and execute commands.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.run.env_injection`
+
+Detects workflows that write user-controlled content to GITHUB_ENV or GITHUB_PATH, letting an attacker override variables or hijack later steps.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.run.unverified_scripts`
+
+Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_urls` | list of strings | List of URL patterns that should not trigger findings; supports wildcards. |
+
+### `github.workflow.jobs`
+
+Whether the security jobs can still fail the workflow.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.workflow.jobs.weakened_security_jobs`
 
 Detects security jobs with `continue-on-error: true`, which hides a failed scan.
 
@@ -184,7 +181,15 @@ Detects security jobs with `continue-on-error: true`, which hides a failed scan.
 | `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
 | `allow_failure_must_be_false` | control.Toggle | When enabled, reports the matched security jobs that have `continue-on-error: true`. |
 
-#### `github.pipeline.authorized_runners`
+### `github.workflow.runners`
+
+The runners the jobs run on.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.workflow.runners.authorized_runners`
 
 Verifies that the jobs in scope, by default the ones that read secrets, ask for an authorized runner. It is off in the built-in default, and needs at least one of `authorized_runners`, `forbidden_labels` and `forbid_github_or_gitlab_hosted_runners`.
 
@@ -201,15 +206,36 @@ A job has a capability because of what it uses or runs itself, or through the co
 | `forbidden_labels` | list of strings | Patterns of labels no job may ask for, even when an authorized runner matches. |
 | `forbid_github_or_gitlab_hosted_runners` | bool | When true, flags a job that a runner operated by GitHub or GitLab.com could pick up. |
 
-### `github.actions`
+### `github.workflow.uses`
 
-The third-party actions the workflows use.
+The actions and reusable workflows the workflows use: where they come from, their versions, and the ones that must be there.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.actions.pinned_by_sha`
+#### `github.workflow.uses.colliding_refs`
+
+Flags external CI references pinned to a name that exists upstream as both a tag and a branch, since the ambiguity can silently switch which revision runs.
+
+It covers the actions and the reusable workflows, and says when the two names point at different commits. It asks GitHub,
+so it doesn't run offline.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.uses.required_actions`
+
+Verifies that every action or reusable workflow declared as required in the configuration is actually referenced by the project's workflows.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `required` | string | Human-readable boolean expression defining required actions or reusable workflows; each entry is an owner/repo[/path] prefix matched ref-agnostically. Mutually exclusive with required_groups. |
+| `required_groups` | list of lists of strings | Required actions or reusable workflows in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
+
+#### `github.workflow.uses.pinned_by_sha`
 
 Requires third-party GitHub Actions to be pinned to a full commit SHA instead of a mutable tag or branch reference.
 
@@ -223,21 +249,7 @@ Server, releases aren't read, so the tag of an immutable release is flagged.
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `trusted_owners` | list of strings | Owners (`acme`) and repositories (`acme/tools`) exempt from the pin-by-SHA requirement, matched case-insensitively. A repository covers its root action and the ones in its folders. Only owners already inside the workflow's trust boundary should be listed. |
 
-#### `github.actions.authorized_sources`
-
-Verifies that third-party GitHub Actions referenced in workflows come from an authorized owner, org allowlist, or minimum-popularity source.
-
-Stars never authorize a reusable workflow. Offline, they aren't read, so `minimum_stars` authorizes nothing.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-| `trust_github_official_actions` | bool | Trusts first-party GitHub-owned actions (actions/*, github/*). |
-| `trust_same_org_actions` | bool | Trusts actions whose owner is the same org or user as the scanned repository. |
-| `minimum_stars` | int | When greater than 0, trusts any action whose upstream repository has at least this many GitHub stars; 0 disables the star check. |
-| `trusted_github_actions` | list of strings | Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively. |
-
-#### `github.actions.archived`
+#### `github.workflow.uses.archived`
 
 Flags actions hosted in a GitHub repository that has been archived, since it no longer receives maintenance or security fixes.
 
@@ -247,29 +259,7 @@ It covers the actions and the reusable workflows, and doesn't run offline.
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-#### `github.actions.missing_refs`
-
-Verifies that a pinned action commit SHA actually exists in the action's upstream repository.
-
-It covers the actions and the reusable workflows, and doesn't run offline. An import whose commit is missing can't be
-read either, so the run also lists it and exits 3.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.actions.lockfile_missing_refs`
-
-Verifies that `.github/workflows/actions.lock` lists every remote action used by each workflow it covers, since a missing one stops the run or fails the step.
-
-A repository with no lockfile has no finding. The check doesn't run on a lockfile that can't be read or has a version
-other than v0.0.2 and v0.0.3, and the run exits 3.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.actions.known_cves`
+#### `github.workflow.uses.known_cves`
 
 Verifies that the pinned version of every third-party action is free of published security advisories in the GitHub Advisory Database.
 
@@ -283,7 +273,43 @@ and finds nothing on GitHub Enterprise Server, where Plumber doesn't read adviso
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-#### `github.actions.mutable_remote_code`
+#### `github.workflow.uses.missing_refs`
+
+Verifies that a pinned action commit SHA actually exists in the action's upstream repository.
+
+It covers the actions and the reusable workflows, and doesn't run offline. An import whose commit is missing can't be
+read either, so the run also lists it and exits 3.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.uses.lockfile_missing_refs`
+
+Verifies that `.github/workflows/actions.lock` lists every remote action used by each workflow it covers, since a missing one stops the run or fails the step.
+
+A repository with no lockfile has no finding. The check doesn't run on a lockfile that can't be read or has a version
+other than v0.0.2 and v0.0.3, and the run exits 3.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.uses.authorized_sources`
+
+Verifies that third-party GitHub Actions referenced in workflows come from an authorized owner, org allowlist, or minimum-popularity source.
+
+Stars never authorize a reusable workflow. Offline, they aren't read, so `minimum_stars` authorizes nothing.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trust_github_official_actions` | bool | Trusts first-party GitHub-owned actions (actions/*, github/*). |
+| `trust_same_org_actions` | bool | Trusts actions whose owner is the same org or user as the scanned repository. |
+| `minimum_stars` | int | When greater than 0, trusts any action whose upstream repository has at least this many GitHub stars; 0 disables the star check. |
+| `trusted_github_actions` | list of strings | Lists action sources that are always allowed; each entry is an exact owner/repo or an owner/* wildcard, matched case-insensitively. |
+
+#### `github.workflow.uses.mutable_remote_code`
 
 Detects third-party actions whose own source fetches and executes code from a mutable ref without verifying it against a checksum, including obfuscated fetch-then-execute patterns.
 
@@ -296,7 +322,7 @@ when nothing worse is found, and the run exits 3. Offline, only the repository's
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-### `github.secrets`
+### `github.workflow.secrets`
 
 How the workflows handle secrets and credentials.
 
@@ -304,15 +330,7 @@ How the workflows handle secrets and credentials.
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.secrets.persisted_credentials`
-
-Detects checkout steps that persist credentials in .git/config, especially when a later step uploads that path into an artifact.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.secrets.inherited_secrets`
+#### `github.workflow.secrets.inherited_secrets`
 
 Detects reusable workflow calls made with secrets: inherit, which forwards every secret visible to the caller regardless of what the reusable workflow needs.
 
@@ -320,7 +338,15 @@ Detects reusable workflow calls made with secrets: inherit, which forwards every
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-#### `github.secrets.exported_context`
+#### `github.workflow.secrets.persisted_credentials`
+
+Detects checkout steps that persist credentials in .git/config, especially when a later step uploads that path into an artifact.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.secrets.exported_context`
 
 Flags workflow steps that serialize the entire secrets context with toJSON(secrets), exposing every secret the job can access.
 
@@ -328,47 +354,15 @@ Flags workflow steps that serialize the entire secrets context with toJSON(secre
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-### `github.workflow`
+### `github.workflow.triggers`
 
-The workflows' triggers, permissions and scripts, and the actions they must use.
+What the events that start the workflows let untrusted code do.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.workflow.script_injection`
-
-Detects workflow run scripts that inline user-controlled template expressions directly, letting attacker-controlled values break out and execute commands.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.workflow.env_injection`
-
-Detects workflows that write user-controlled content to GITHUB_ENV or GITHUB_PATH, letting an attacker override variables or hijack later steps.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.workflow.dangerous_triggers`
-
-Detects workflows reachable via a trigger that runs with base-repository secrets while being influenceable by an unprivileged caller, combined with checking out fork-controlled code.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.workflow.untrusted_checkout`
-
-Detects pull_request_target workflows that explicitly check out the pull request head, combining access to base-repo secrets with PR-author-controlled code.
-
-| Key | Type | Description |
-|---|---|---|
-| `enabled` | bool | Turns the check on or off. On by default. |
-
-#### `github.workflow.untrusted_cache_writes`
+#### `github.workflow.triggers.untrusted_cache_writes`
 
 Flags jobs granted cache write (cache-mode: write or write-only) on an event GitHub restricts to read-only cache access, such as pull_request_target, issue_comment or workflow_run: code in such a run can poison the caches default-branch runs restore.
 
@@ -378,7 +372,31 @@ Flags jobs granted cache write (cache-mode: write or write-only) on an event Git
 | `exempt_workflows` | list of strings | List of glob patterns matched against the workflow file name, such as triage.yml; the check skips every job of a matching workflow. A workflow imported from another repository is named with its ref, such as build.yml@v1. |
 | `exempt_jobs` | list of strings | List of glob patterns matched against the namespaced job name (<workflow>/<job>), such as triage/label; the check skips a matching job. A job of an imported workflow is named with the ref, such as build.yml@v1/label. |
 
-#### `github.workflow.missing_permissions`
+#### `github.workflow.triggers.dangerous_triggers`
+
+Detects workflows reachable via a trigger that runs with base-repository secrets while being influenceable by an unprivileged caller, combined with checking out fork-controlled code.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `github.workflow.triggers.untrusted_checkout`
+
+Detects pull_request_target workflows that explicitly check out the pull request head, combining access to base-repo secrets with PR-author-controlled code.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+### `github.workflow.permissions`
+
+The permissions the workflows give their token.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.workflow.permissions.missing_permissions`
 
 Verifies that workflows declare an explicit permissions block instead of falling back to the repository's default GITHUB_TOKEN permissions.
 
@@ -386,7 +404,7 @@ Verifies that workflows declare an explicit permissions block instead of falling
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-#### `github.workflow.write_all_permissions`
+#### `github.workflow.permissions.write_all_permissions`
 
 Detects workflow permissions blocks that grant write-all, giving the GITHUB_TOKEN write access to every API scope.
 
@@ -394,23 +412,60 @@ Detects workflow permissions blocks that grant write-all, giving the GITHUB_TOKE
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
-#### `github.workflow.required_actions`
+### `github.workflow.syntax`
 
-Verifies that every action or reusable workflow declared as required in the configuration is actually referenced by the project's workflows.
+Whether GitHub can read the workflows.
 
 | Key | Type | Description |
 |---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
-| `required` | string | Human-readable boolean expression defining required actions or reusable workflows; each entry is an owner/repo[/path] prefix matched ref-agnostically. Mutually exclusive with required_groups. |
-| `required_groups` | list of lists of strings | Required actions or reusable workflows in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
+| `enabled` | bool | Turns the control on or off. On by default. |
 
-#### `github.workflow.invalid_workflows`
+#### `github.workflow.syntax.invalid_workflows`
 
 Verifies that every workflow file under .github/workflows can be parsed as YAML; GitHub shows a file it cannot read as invalid and does not run it, so that workflow silently does nothing. GitHub's own schema checks, such as a job without runs-on, are out of scope.
 
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
+
+## `github.repository`
+
+Its control reads the API, so it doesn't run offline.
+
+### `github.repository.protection`
+
+The protection of branches and tags in the repository settings.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `github.repository.protection.branches`
+
+Verifies that the default branch and the branches matching `name_patterns`, when they exist, are protected (ISSUE-501), and
+that what branch protection rules and rulesets enforce together meets the settings below (ISSUE-505, its reasons in the
+message). A setting is met when either of the two enforces it. For each wildcard pattern, a run reads the branches whose
+name has the text before the wildcard, up to 1,000.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `name_patterns` | list of strings | List of branch name patterns that must be protected; supports wildcards. |
+| `default_must_be_protected` | bool | When true, also requires the project's default branch to be protected, in addition to the name_patterns list. |
+| `allow_force_push` | bool | When false, force push must be disabled on protected branches. |
+| `code_owner_approval_required` | bool | When true, code owner approval is required. |
+
+#### `github.repository.protection.tags`
+
+Verifies that the tags in use are protected (ISSUE-510) by active rulesets, the organization's included: tag updates and
+deletions blocked, and tag creation restricted. For each wildcard pattern, a run reads the 1,000 most recent tags with the
+text before the wildcard in their name.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `name_patterns` | list of strings | List of tag name patterns that must be protected; supports wildcards. Empty or unset (the default): rules on all tags (a GitHub ruleset on ~ALL, a GitLab protected tag `*`) with no exclusion must protect every tag. Otherwise each pattern is checked on its own, once an existing tag matches it or a workflow triggers on it. Workflow tag triggers never add a pattern. |
+| `require_creation_restricted` | bool | When true, tag creation must also be restricted, on top of tag updates and deletions being blocked. |
 
 ## `gitlab`
 

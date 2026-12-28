@@ -62,7 +62,10 @@ func TestAnalyzerMarkers(t *testing.T) {
 
 func containerOnly() *configgithub.Github {
 	settings := config.Default().Github
-	settings.Workflow.Enabled, settings.Protection.Enabled = false, false
+	w := &settings.Workflow
+	w.Run.ScriptInjection.Enabled, w.Run.EnvInjection.Enabled = false, false
+	w.Triggers.Enabled, w.Permissions.Enabled, w.Syntax.Enabled = false, false, false
+	settings.Repository.Protection.Enabled = false
 	return settings
 }
 
@@ -85,7 +88,7 @@ func TestAnalyzerRun(t *testing.T) {
 			provider: "github",
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:container"},
+				findings: []string{"ISSUE-103:3:workflow.container"},
 				logs:     []string{"job bad is a mapping"},
 			},
 		},
@@ -100,7 +103,7 @@ func TestAnalyzerRun(t *testing.T) {
 			files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs:\n  build:\n    container: node:22\n    steps:\n      - uses: acme/a@v1\n")}},
 			want: want{
 				error:    assert.NoError,
-				findings: []string{"ISSUE-103:3:container", "ISSUE-701:5:actions", "ISSUE-713:5:actions"},
+				findings: []string{"ISSUE-103:3:workflow.container", "ISSUE-701:5:workflow.uses", "ISSUE-713:5:workflow.uses"},
 				logs:     []string{"github: offline, 1 import from another repository isn't read"},
 			},
 		},
@@ -149,7 +152,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "github.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+			read := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
 			})
@@ -185,7 +188,7 @@ func TestAnalyzerRunDegraded(t *testing.T) {
 			workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + tt.ref + "\"}\n"
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, Degraded: &analyzer.Degraded{}}
 			settings := config.Default().Github
-			settings.Protection.Enabled = false
+			settings.Repository.Protection.Enabled = false
 			_, err := New(settings, nil).Run(t.Context(), in, controls(settings, nil))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())

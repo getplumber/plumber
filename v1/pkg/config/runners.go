@@ -23,7 +23,7 @@ const (
 var capabilityName = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 
 var runnerChecks = []string{
-	"github.pipeline.authorized_runners",
+	"github.workflow.runners.authorized_runners",
 	"gitlab.ci.runners.authorized_runners",
 }
 

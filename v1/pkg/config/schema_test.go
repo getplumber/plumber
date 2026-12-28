@@ -86,7 +86,7 @@ func TestCheckKeys(t *testing.T) {
 		settings map[string]any
 		want     want
 	}{
-		{name: "known keys", settings: map[string]any{"version": "3.0", "github": map[string]any{"container": map[string]any{"enabled": false}}}},
+		{name: "known keys", settings: map[string]any{"version": "3.0", "github": map[string]any{"workflow": map[string]any{"container": map[string]any{"enabled": false}}}}},
 		{name: "value that decodes itself", settings: map[string]any{"analyze": map[string]any{"min_score": map[string]any{"Whatever": "A"}}}},
 		{name: "key in another case", settings: map[string]any{"GitHub": map[string]any{}}, want: want{error: `key "GitHub" must be snake_case: write "github"`}},
 		{
@@ -96,13 +96,13 @@ func TestCheckKeys(t *testing.T) {
 		},
 		{
 			name:     "near miss",
-			settings: map[string]any{"github": map[string]any{"container": map[string]any{"enabeld": true}}},
-			want:     want{error: `unknown key "github.container.enabeld": did you mean "enabled"?`},
+			settings: map[string]any{"github": map[string]any{"workflow": map[string]any{"container": map[string]any{"enabeld": true}}}},
+			want:     want{error: `unknown key "github.workflow.container.enabeld": did you mean "enabled"?`},
 		},
 		{
 			name:     "unknown key",
-			settings: map[string]any{"github": map[string]any{"container": map[string]any{"not_a_real_option": true}}},
-			want:     want{error: `unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`},
+			settings: map[string]any{"github": map[string]any{"workflow": map[string]any{"container": map[string]any{"not_a_real_option": true}}}},
+			want:     want{error: `unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`},
 		},
 		{
 			name:     "key in a list item",

@@ -93,7 +93,7 @@ failed, whatever the findings.
 Examples:
   plumber analyze owner/repo --provider github
   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
-  plumber analyze --skip-controls github.container
+  plumber analyze --skip-controls github.workflow.container
   plumber analyze --offline`
 )
 

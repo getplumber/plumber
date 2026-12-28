@@ -1,6 +1,7 @@
 version: "3.0"
 github:
-  protection:
-    tags:
-      name_patterns:
-        - v*
+  repository:
+    protection:
+      tags:
+        name_patterns:
+          - v*

@@ -22,7 +22,7 @@ and the check's settings under `config`.
 The policy decides: which tags are forbidden, which repositories are exempt, that an exemption only covers a forbidden
 tag, that an image with neither tag nor digest runs `latest`, which sources are trusted, and that an unresolved image
 is left out. Policies stay grouped by analyzer, then control:
-`policies/github/container/forbidden_tags/` and `policies/gitlab/ci/image/forbidden_tags/` each hold their `deny`
+`policies/github/workflow/container/forbidden_tags/` and `policies/gitlab/ci/image/forbidden_tags/` each hold their `deny`
 rules, codes and messages, so a reader sees all a forge raises in one file. The decisions both share, what is
 forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, and what a
 group of required names misses in `policies/lib/required/`, so a fix can't reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go

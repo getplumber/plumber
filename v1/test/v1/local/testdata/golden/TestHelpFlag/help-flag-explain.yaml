@@ -10,7 +10,7 @@ stdout: |
 
   Examples:
     plumber explain gitlab.ci.image
-    plumber explain github.container
+    plumber explain github.workflow.container
     plumber explain --list
 
   Usage:

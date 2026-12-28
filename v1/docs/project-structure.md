@@ -46,7 +46,8 @@ v1/
       github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,
                              document/ what a check reads, need/ the needs its checks read, expression/ the values a
                              `${{ }}` can give, trace/ where a value comes from through step outputs, job outputs and
-                             env, and control/<control>/ one file per check with its Go
+                             env, and the checks, one file each, in
+                             control/workflow/<control>/ and control/repository/<control>/
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/ and need/ as for github, and the checks in
                              control/ci/<control>/ and control/project/<control>/
@@ -85,7 +86,7 @@ Rules for the code:
   its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
   every node, and each check builds its policy's input from it in Go, in a package per control under its analyzer,
-  such as `internal/analyzer/gitlab/control/pipeline`. The document lives in the analyzer's `document` and the
+  such as `internal/analyzer/gitlab/control/ci/jobs`. The document lives in the analyzer's `document` and the
   needs in its `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
   `internal/analyzer/control/<control>`, such as the image references of `container`
   ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
@@ -129,8 +130,8 @@ The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no 
 and Go checks the allowed values. [config-reference.md](config-reference.md) says how the file is found and read,
 and describes every key.
 
-- A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`. The controls of
-  `gitlab` are in two groups, so theirs sit at `gitlab.ci.<control>.<check>` and `gitlab.project.<control>.<check>`
+- A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`. The controls of a
+  provider are in two groups, such as `gitlab.ci` and `gitlab.project`, so theirs sit at `<block>.<group>.<control>.<check>`
   ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
@@ -225,7 +226,7 @@ on the [board](https://github.com/orgs/getplumber/projects/1/views/18). Every st
 - applies the decisions of [feature-inventory.md](feature-inventory.md) and explains each golden change in its PR;
 - reads the old code as it is after the last sync from `main`.
 
-Steps 1 to 7 are done: the skeleton, the `container.forbidden_tags` tracer, the config model, `completion`,
+Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config model, `completion`,
 `explain` and the `config` commands. `score-compare` isn't rewritten, and its rows go at the switch.
 
 8. `analyze` inputs: `--ref` (branch, tag or commit), `--min-score` with its `analyze:` key, the target, preflight,

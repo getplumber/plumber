@@ -67,7 +67,7 @@ func TestJoin(t *testing.T) {
 		want   string
 	}{
 		{name: "top level", key: "github", want: "github"},
-		{name: "nested", prefix: "github.container", key: "enabled", want: "github.container.enabled"},
+		{name: "nested", prefix: "github.workflow.container", key: "enabled", want: "github.workflow.container.enabled"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

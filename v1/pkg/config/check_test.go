@@ -32,7 +32,7 @@ func TestCheck(t *testing.T) {
 		yaml string
 		want string
 	}{
-		{name: "v1 settings", yaml: "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n"},
+		{name: "v1 settings", yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n"},
 		{name: "only the version", yaml: "version: \"3.0\"\n"},
 		{name: "no settings", want: `version is missing (want "3.0")`},
 		{name: "version as a number", yaml: "version: 3.0\n", want: `version must be a string: write version: "3.0", in quotes`},
@@ -48,11 +48,11 @@ func TestCheck(t *testing.T) {
 		{name: "github controls", yaml: "github:\n  controls:\n    a: true\n", want: v0},
 		{name: "gitlab controls", yaml: "version: \"3.0\"\ngitlab:\n  controls: {}\n", want: v0},
 		{name: "key in another case", yaml: "version: \"3.0\"\nGitHub: {}\n", want: `key "GitHub" must be snake_case: write "github"`},
-		{name: "key with a dash", yaml: "version: \"3.0\"\ngithub:\n  container:\n    forbidden-tags: {enabled: true}\n", want: `key "github.container.forbidden-tags" must be snake_case: write "forbidden_tags"`},
+		{name: "key with a dash", yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      forbidden-tags: {enabled: true}\n", want: `key "github.workflow.container.forbidden-tags" must be snake_case: write "forbidden_tags"`},
 		{
 			name: "unknown key",
-			yaml: "version: \"3.0\"\ngithub:\n  container:\n    not_a_real_option: true\n",
-			want: `unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`,
+			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      not_a_real_option: true\n",
+			want: `unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`,
 		},
 		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  required: true\n", want: "mise: enabled is missing (want true or false)"},
 		{
@@ -62,8 +62,8 @@ func TestCheck(t *testing.T) {
 		},
 		{
 			name: "required and required_groups",
-			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    required_actions:\n      required: a\n      required_groups: [[b]]\n",
-			want: "github.workflow.required_actions: required and required_groups are both set: keep one",
+			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    uses:\n      required_actions:\n        required: a\n        required_groups: [[b]]\n",
+			want: "github.workflow.uses.required_actions: required and required_groups are both set: keep one",
 		},
 		{name: "required expression", yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_components:\n        required: a AND b\n"},
 	}

@@ -23,7 +23,7 @@ stdout: |
     Remediation:  Pin the image to a specific immutable version tag (e.g.,
                   'python:3.12.1' instead of 'python:latest'). Configure
                   forbidden tags in .plumber.yaml under
-                  github.container.forbidden_tags.tags or
+                  github.workflow.container.forbidden_tags.tags or
                   gitlab.ci.image.forbidden_tags.tags.
     Docs:         https://getplumber.io/docs/cli/issues/ISSUE-102
   ────────────────────────────────────────────────────────────

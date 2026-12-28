@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
-	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/pipeline"
+	shared "github.com/getplumber/plumber/v1/internal/analyzer/control/runners"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"

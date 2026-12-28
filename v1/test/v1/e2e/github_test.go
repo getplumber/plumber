@@ -8,7 +8,7 @@ func TestGitHubIssue102(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "forbidden-tags-only",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-102", "--controls", "github.container", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-102", "--controls", "github.workflow.container", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -22,7 +22,7 @@ func TestGitHubIssue103(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-103", "--controls", "github.container", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-103", "--controls", "github.workflow.container", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -36,7 +36,7 @@ func TestGitHubIssue203(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-203", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-203", "--controls", "github.workflow.env", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -50,7 +50,7 @@ func TestGitHubIssue207(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-207", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-207", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -64,7 +64,7 @@ func TestGitHubIssue209(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-209", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-209", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -78,7 +78,7 @@ func TestGitHubIssue302(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-302", "--controls", "github.secrets", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-302", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -92,7 +92,7 @@ func TestGitHubIssue307(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-307", "--controls", "github.secrets", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-307", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -106,7 +106,7 @@ func TestGitHubIssue309(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-309", "--controls", "github.secrets", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-309", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -120,7 +120,7 @@ func TestGitHubIssue310(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-310", "--controls", "github.secrets", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-310", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -134,7 +134,7 @@ func TestGitHubIssue402(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-402", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-402", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -148,7 +148,7 @@ func TestGitHubIssue410(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-410", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-410", "--controls", "github.workflow.jobs", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -162,7 +162,7 @@ func TestGitHubIssue411(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-411", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-411", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -176,7 +176,7 @@ func TestGitHubIssue412(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-412", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-412", "--controls", "github.workflow.services", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -190,7 +190,7 @@ func TestGitHubIssue413(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-413", "--controls", "github.pipeline", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-413", "--controls", "github.workflow.services", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -204,7 +204,7 @@ func TestGitHubIssue417(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "required-action",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-417", "--controls", "github.workflow", "--config", "required-action.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-417", "--controls", "github.workflow.uses", "--config", "required-action.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"required-action.plumber.yaml"},
 		},
 	}
@@ -219,7 +219,7 @@ func TestGitHubIssue423(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-423", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-423", "--controls", "github.workflow.syntax", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -233,7 +233,7 @@ func TestGitHubIssue501(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "protected-fixture-branch",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-501", "--controls", "github.protection", "--config", "protected-fixture-branch.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-501", "--controls", "github.repository.protection", "--config", "protected-fixture-branch.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"protected-fixture-branch.plumber.yaml"},
 		},
 	}
@@ -248,7 +248,7 @@ func TestGitHubIssue505(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "code-owner-approval",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-505", "--controls", "github.protection", "--config", "code-owner-approval.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-505", "--controls", "github.repository.protection", "--config", "code-owner-approval.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"code-owner-approval.plumber.yaml"},
 		},
 	}
@@ -263,7 +263,7 @@ func TestGitHubIssue510(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "version-tags",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-510", "--controls", "github.protection", "--config", "version-tags.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-510", "--controls", "github.repository.protection", "--config", "version-tags.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"version-tags.plumber.yaml"},
 		},
 	}
@@ -278,7 +278,7 @@ func TestGitHubIssue511(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "self-hosted-runners",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-511", "--controls", "github.pipeline", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-511", "--controls", "github.workflow.runners", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"self-hosted-runners.plumber.yaml"},
 		},
 	}
@@ -293,7 +293,7 @@ func TestGitHubIssue512(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "self-hosted-runners",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-512", "--controls", "github.pipeline", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-512", "--controls", "github.workflow.runners", "--config", "self-hosted-runners.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"self-hosted-runners.plumber.yaml"},
 		},
 	}
@@ -308,7 +308,7 @@ func TestGitHubIssue701(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "no-trusted-owner",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-701", "--controls", "github.actions", "--config", "no-trusted-owner.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-701", "--controls", "github.workflow.uses", "--config", "no-trusted-owner.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"no-trusted-owner.plumber.yaml"},
 		},
 	}
@@ -323,7 +323,7 @@ func TestGitHubIssue702(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-702", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-702", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -337,7 +337,7 @@ func TestGitHubIssue703(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-703", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-703", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -351,7 +351,7 @@ func TestGitHubIssue705(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-705", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-705", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -365,7 +365,7 @@ func TestGitHubIssue707(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-707", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-707", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -379,7 +379,7 @@ func TestGitHubIssue713(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name:   "no-trusted-source",
-			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-713", "--controls", "github.actions", "--config", "no-trusted-source.plumber.yaml", "-o", "report.json"},
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-713", "--controls", "github.workflow.uses", "--config", "no-trusted-source.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"no-trusted-source.plumber.yaml"},
 		},
 	}
@@ -394,7 +394,7 @@ func TestGitHubIssue714(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-714", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-714", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -408,7 +408,7 @@ func TestGitHubIssue715(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-715", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-715", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -422,7 +422,7 @@ func TestGitHubIssue716(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-716", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-716", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -436,7 +436,7 @@ func TestGitHubIssue718(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-718", "--controls", "github.actions", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-718", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -450,7 +450,7 @@ func TestGitHubIssue801(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-801", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-801", "--controls", "github.workflow.permissions", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -464,7 +464,7 @@ func TestGitHubIssue802(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-802", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-802", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -478,7 +478,7 @@ func TestGitHubIssue803(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-803", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-803", "--controls", "github.workflow.permissions", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {
@@ -492,7 +492,7 @@ func TestGitHubIssue804(t *testing.T) {
 	tests := []e2eCase{
 		{
 			name: "default",
-			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-804", "--controls", "github.workflow", "-o", "report.json"},
+			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-804", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
 	for _, tt := range tests {

@@ -56,14 +56,14 @@ func (f files) Close() error { return f.closed }
 func (files) String() string { return "workspace" }
 
 func analyzers(ran *[]string) []Analyzer {
-	images := ctl("container", workflows, check.Optional(variables))
+	images := ctl("workflow.container", workflows, check.Optional(variables))
 	images.Checks[0] = images.Checks[0].WarnsOffline("the variables aren't known")
 	return []Analyzer{
 		fake{name: "github", provider: "github", markers: []string{"/w/"}, ran: ran,
 			controls: []check.Control{
 				images,
-				{Name: "workflow"},
-				ctl("protection", protections),
+				{Name: "workflow.syntax"},
+				ctl("repository.protection", protections),
 			},
 			findings: []finding.Finding{{Code: "ISSUE-102", File: "b"}}},
 		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci"}, ran: ran,
@@ -94,13 +94,13 @@ func TestNewPlan(t *testing.T) {
 			want: want{
 				analyzers: []string{"github", "mise"},
 				paths:     []string{"/w/*", "mise.toml"},
-				ran:       []string{"github.container", "github.protection", "mise.mise"},
+				ran:       []string{"github.workflow.container", "github.repository.protection", "mise.mise"},
 			},
 		},
 		{
 			name: "controls with no file need read no file",
-			only: []string{"github.protection"},
-			want: want{analyzers: []string{"github"}, ran: []string{"github.protection"}},
+			only: []string{"github.repository.protection"},
+			want: want{analyzers: []string{"github"}, ran: []string{"github.repository.protection"}},
 		},
 		{
 			name:    "offline, a check with a need only the provider gives doesn't run, and an optional one runs",
@@ -108,23 +108,23 @@ func TestNewPlan(t *testing.T) {
 			want: want{
 				analyzers: []string{"github"},
 				paths:     []string{"/w/*"},
-				ran:       []string{"github.container"},
-				logs: `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: protection.check"}` + "\n" +
+				ran:       []string{"github.workflow.container"},
+				logs: `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: repository.protection.check"}` + "\n" +
 					`{"level":"warn","message":"github: offline, the variables aren't known"}` + "\n",
 			},
 		},
 		{
 			name:    "offline, a run of provider controls alone",
 			offline: true,
-			only:    []string{"github.protection"},
+			only:    []string{"github.repository.protection"},
 			want: want{
-				logs: `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: protection.check"}` + "\n",
+				logs: `{"level":"info","message":"github: offline, the provider isn't read, so these checks don't run: repository.protection.check"}` + "\n",
 			},
 		},
 		{
 			name: "a control",
-			only: []string{"github.container"},
-			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container"}},
+			only: []string{"github.workflow.container"},
+			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.workflow.container"}},
 		},
 		{
 			name: "a control after its block",
@@ -133,18 +133,18 @@ func TestNewPlan(t *testing.T) {
 		},
 		{
 			name: "a skipped control",
-			skip: []string{"github.container"},
-			want: want{analyzers: []string{"github", "mise"}, paths: []string{"/w/*", "mise.toml"}, ran: []string{"github.protection", "mise.mise"}},
+			skip: []string{"github.workflow.container"},
+			want: want{analyzers: []string{"github", "mise"}, paths: []string{"/w/*", "mise.toml"}, ran: []string{"github.repository.protection", "mise.mise"}},
 		},
 		{
 			name: "a skipped control of an analyzer that doesn't run",
 			skip: []string{"gitlab.ci.image", "mise"},
-			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.container", "github.protection"}},
+			want: want{analyzers: []string{"github"}, paths: []string{"/w/*"}, ran: []string{"github.workflow.container", "github.repository.protection"}},
 		},
 		{
 			name: "unknown names",
 			only: []string{"bogus", "github.bogus", "bogus", "container", "ci.image", "gitlab"},
-			want: want{error: "unknown control names: bogus, github.bogus, container, ci.image, gitlab (valid: github, github.container, github.protection, github.workflow, gitlab.ci, gitlab.ci.image, gitlab.ci.jobs, gitlab.project, gitlab.project.members, mise, mise.mise)\nforge closed"},
+			want: want{error: "unknown control names: bogus, github.bogus, container, ci.image, gitlab (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.syntax, gitlab.ci, gitlab.ci.image, gitlab.ci.jobs, gitlab.project, gitlab.project.members, mise, mise.mise)\nforge closed"},
 		},
 		{
 			name: "a control of an analyzer that doesn't run",
@@ -153,8 +153,8 @@ func TestNewPlan(t *testing.T) {
 		},
 		{
 			name: "a control turned off",
-			only: []string{"github.workflow", "github.container"},
-			want: want{error: "controls turned off in the configuration: github.workflow\nforge closed"},
+			only: []string{"github.workflow.syntax", "github.workflow.container"},
+			want: want{error: "controls turned off in the configuration: github.workflow.syntax\nforge closed"},
 		},
 	}
 	for _, tt := range tests {
@@ -331,7 +331,7 @@ func TestPlanRun(t *testing.T) {
 
 func TestPlanRunFails(t *testing.T) {
 	t.Parallel()
-	broken := fake{name: "github", controls: []check.Control{ctl("container")}, err: errors.New("boom")}
+	broken := fake{name: "github", controls: []check.Control{ctl("workflow.container")}, err: errors.New("boom")}
 	p, err := NewPlan(t.Context(), Options{Analyzers: []Analyzer{broken}, Workspace: files{}, Provider: forge("github")})
 	require.NoError(t, err)
 	_, err = p.Run(t.Context())
@@ -344,7 +344,7 @@ func TestEmptyPlan(t *testing.T) {
 		Analyzers: analyzers(nil),
 		Workspace: files{err: errors.New("not read")},
 		Provider:  forge("github"),
-		Skip:      []string{"github", "mise.mise"},
+		Skip:      []string{"github.workflow", "github.repository", "mise.mise"},
 	})
 	require.NoError(t, err)
 	assert.True(t, p.Empty())
