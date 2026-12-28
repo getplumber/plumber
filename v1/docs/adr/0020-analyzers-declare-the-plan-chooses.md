@@ -10,7 +10,7 @@ An analyzer doesn't decide whether it runs. Its name is its block, and it declar
 - `Provider()`: the forge it runs on, `github` or `gitlab`, or nothing for any forge, like `mise`;
 - `Markers()`: the files whose presence means it applies offline. The `gitlab` marker is its CI file, taken
   from `gitlab.ci.file`. An analyzer with no marker, like `mise`, applies offline when one of its checks is on:
-  `mise.required` reports a repository with no mise file, and a config can sit in any folder;
+  `mise.config.required` reports a repository with no mise file, and a config can sit in any folder;
 - `Flags()`: its own flags, each with the configuration key it binds and its usage. `--ci-file` is a flag of
   `gitlab`. A flag that works offline only says why, and a remote run that sets it is a usage error;
 - `Controls()`: its controls, each check with the needs it reads ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).

@@ -1,0 +1,7 @@
+version: "3.0"
+mise:
+  enabled: true
+  sources:
+    registries:
+      enabled: true
+      trusted: ["https://github.com/FiloSottile/*"]

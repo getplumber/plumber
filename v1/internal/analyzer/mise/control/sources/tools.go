@@ -1,0 +1,37 @@
+package sources
+
+import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/shape"
+	"github.com/getplumber/plumber/v1/internal/check"
+	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
+)
+
+type toolsInput struct {
+	Configs   []sourcedConfig            `json:"configs"`
+	Lockfiles map[string]sourcedLockfile `json:"lockfiles"`
+	Unread    []string                   `json:"unread"`
+	Running   []string                   `json:"running"`
+	Config    toolsSettings              `json:"config"`
+}
+
+type toolsSettings struct {
+	shape.Exemptions
+
+	TrustedTools []string `json:"trusted_tools"`
+}
+
+func Tools(cfg configmise.Trust, exempt shape.Exemptions) check.Check {
+	return check.New("tools", "mise.sources.tools", cfg, func(doc *document.Document) (any, error) {
+		configs, lockfiles := sourced(doc)
+		input := toolsInput{Configs: configs, Lockfiles: lockfiles, Unread: []string{}, Running: shape.List(doc.Running), Config: toolsSettings{
+			Exemptions:   exempt,
+			TrustedTools: shape.List(cfg.Trusted),
+		}}
+		for _, f := range doc.Unread {
+			input.Unread = append(input.Unread, f.Path)
+		}
+		return input, nil
+	}).Reads(need.Configs, need.Lockfiles, need.LocalLockfiles)
+}

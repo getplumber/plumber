@@ -28,7 +28,7 @@ func NewCatalog(cliVersion string) Catalog {
 	c := Catalog{Version: catalogVersion, CLIVersion: cliVersion}
 	c.add(AnalyzerGitHub, github.Controls()...)
 	c.add(AnalyzerGitLab, gitlab.Controls()...)
-	c.add(AnalyzerMise, mise.Control())
+	c.add(AnalyzerMise, mise.Controls()...)
 	return c
 }
 

@@ -2,11 +2,12 @@ version: "3.0"
 mise:
   enabled: true
   lockfile:
-    enabled: true
-    require_checksums: true
-    require_provenance: ["aqua:*"]
-    trusted_provenance: [slsa]
-    required_platforms: [linux-x64, macos-arm64, windows-x64]
-    minimum_lockfile_version: 5
+    provenance:
+      required: ["aqua:*"]
+      trusted: [slsa]
+    platforms:
+      required: [linux-x64, macos-arm64, windows-x64]
+    format:
+      minimum_version: 5
   versions:
     enabled: false

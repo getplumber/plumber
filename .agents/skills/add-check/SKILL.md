@@ -13,7 +13,7 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 ## Steps
 
-1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go`, or `pkg/config/control/` when both
+1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group: `mise/lockfile.go`), or `pkg/config/control/` when both
    providers have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
    turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
    ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.

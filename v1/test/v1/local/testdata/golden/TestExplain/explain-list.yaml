@@ -31,5 +31,9 @@ stdout: |
     gitlab.project.variables        The CI/CD variables set in the project settings.
 
   mise:
-    mise                            The mise files of the repository: lockfiles, versions, sources and tasks.
+    mise.config                     The mise configs of the repository: having one, and committing no local config.
+    mise.lockfile                   The mise lockfiles, which pin what every tool request installs.
+    mise.sources                    Where mise downloads the tools from.
+    mise.tasks                      The tasks the mise projects declare.
+    mise.versions                   The tool versions the mise configs ask for.
 stderr: ""

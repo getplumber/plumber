@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -204,4 +205,21 @@ func TestLoadFetches(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func TestLoadUnreadLockfile(t *testing.T) {
+	t.Parallel()
+	on := control.Toggle{Enabled: true}
+	ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(need.Lockfiles)
+	in := analyzer.Input{Fetch: fetchNothing, Tracked: tracksAll, Files: fstest.MapFS{
+		"mise.toml": {}, "mise.lock": {Data: []byte("[tools\n")}, "mise.local.toml": {}, "a/mise.toml": {},
+	}}
+	doc, err := Load(t.Context(), in, []check.Control{check.NewControl("lockfile", on, ck)})
+	require.NoError(t, err)
+	known := map[string]bool{}
+	for _, c := range doc.Configs {
+		known[c.Plumber.Path] = c.Lockfile.Known
+	}
+	assert.Equal(t, map[string]bool{"mise.toml": false, "mise.local.toml": true, "a/mise.toml": true}, known)
+	assert.Equal(t, []string{"lockfile.x"}, doc.Running)
 }

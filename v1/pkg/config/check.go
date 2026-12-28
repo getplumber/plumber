@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -89,15 +88,6 @@ func checkMiseEnabled(settings map[string]any) error {
 	if _, ok := mise["enabled"]; !ok {
 		return errors.New("mise: enabled is missing (want true or false)")
 	}
-	for _, key := range slices.Sorted(maps.Keys(mise)) {
-		check, ok := mise[key].(map[string]any)
-		if !ok {
-			continue
-		}
-		if _, ok := check["enabled"]; !ok {
-			return fmt.Errorf("mise.%s: enabled is missing (want true or false)", key)
-		}
-	}
 	return nil
 }
 
@@ -107,13 +97,13 @@ var miseGlobs = []struct {
 }{
 	{key: "mise.exempt_paths", separators: []rune{'/'}},
 	{key: "mise.exempt_packages"},
-	{key: "mise.lockfile.require_provenance"},
-	{key: "mise.versions.forbidden_versions"},
-	{key: "mise.sources.trusted_tools"},
-	{key: "mise.sources.trusted_registries"},
-	{key: "mise.sources.trusted_replacement"},
-	{key: "mise.sources.trusted_options"},
-	{key: "mise.tasks.required"},
+	{key: "mise.lockfile.provenance.required"},
+	{key: "mise.versions.forbidden_versions.versions"},
+	{key: "mise.sources.tools.trusted"},
+	{key: "mise.sources.registries.trusted"},
+	{key: "mise.sources.replacements.trusted"},
+	{key: "mise.sources.options.trusted"},
+	{key: "mise.tasks.required_tasks.required"},
 }
 
 func checkMiseGlobs(settings map[string]any) error {

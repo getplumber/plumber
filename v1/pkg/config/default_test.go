@@ -16,7 +16,7 @@ func TestDefault(t *testing.T) {
 	require.NotNil(t, got.Mise)
 	assert.Equal(t, Analyze{}, got.Analyze)
 	got.Github.Workflow.Container.ForbiddenTags.Tags[0] = "changed"
-	got.Mise.Versions.ForbiddenVersions[0] = "changed"
+	got.Mise.Versions.ForbiddenVersions.Versions[0] = "changed"
 	assert.Equal(t, "latest", Default().Github.Workflow.Container.ForbiddenTags.Tags[0])
-	assert.Equal(t, "latest", Default().Mise.Versions.ForbiddenVersions[0])
+	assert.Equal(t, "latest", Default().Mise.Versions.ForbiddenVersions.Versions[0])
 }

@@ -251,7 +251,7 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 func catalogCodes(control, check string) []string {
 	var codes []string
 	for _, c := range config.NewCatalog("").Controls {
-		if c.Analyzer+"."+c.Name != control {
+		if c.Path() != control {
 			continue
 		}
 		for _, issue := range c.Issues {

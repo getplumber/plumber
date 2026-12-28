@@ -24,7 +24,7 @@ v1/
     config/                  the .plumber.yaml types, their defaults and the catalog of ISSUE codes
       control/               what both providers share: the enabled toggle, the catalog's types, common issues
       github/ gitlab/        each provider's controls, one file per control
-      mise/                  the mise-en-place checks, on both providers, one file per check
+      mise/                  the mise-en-place controls, on both providers, one file per control
     identity/                finding identity (10)
     gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (16)
   internal/
@@ -51,7 +51,8 @@ v1/
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/ and need/ as for github, and the checks in
                              control/ci/<control>/ and control/project/<control>/
-      mise/                  the mise analyzer
+      mise/                  the mise analyzer: model/, document/ and need/ as for github, the data several checks
+                             read in shape/, and the checks in control/<control>/
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
     capability/              reads the shell of a CI script: its lines, the images it runs and the repository scripts
@@ -131,7 +132,8 @@ and Go checks the allowed values. [config-reference.md](config-reference.md) say
 and describes every key.
 
 - A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`. The controls of a
-  provider are in two groups, such as `gitlab.ci` and `gitlab.project`, so theirs sit at `<block>.<group>.<control>.<check>`
+  provider are in two groups, such as `gitlab.ci` and `gitlab.project`, so theirs sit at `<block>.<group>.<control>.<check>`.
+  mise has no group: `mise.<control>.<check>`
   ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).

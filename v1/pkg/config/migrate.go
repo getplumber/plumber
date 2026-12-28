@@ -51,6 +51,7 @@ type migration struct {
 	claimed  map[string]bool
 	includes map[string]any
 	unknown  []string
+	v0Mise   bool
 }
 
 type allowlist struct {
@@ -80,7 +81,11 @@ func Migrate(data []byte) (Migration, error) {
 	}
 	m := &migration{sources: map[string]string{versionKey: versionKey}, claimed: map[string]bool{}, includes: map[string]any{}}
 	out := map[string]any{versionKey: Version}
-	err = m.walk(v0, configSchema(), "", "", out)
+	rest, err := m.mise(v0, out)
+	if err != nil {
+		return Migration{}, err
+	}
+	err = m.walk(rest, configSchema(), "", "", out)
 	if err != nil {
 		return Migration{}, err
 	}
@@ -88,7 +93,11 @@ func Migrate(data []byte) (Migration, error) {
 		slices.Sort(m.unknown)
 		return Migration{}, &UnknownKeysError{Keys: m.unknown}
 	}
-	keepV0Meaning(out, v0, m.includes)
+	_, overlay := v0["extends"]
+	if m.v0Mise {
+		keepMiseMeaning(out, !overlay)
+	}
+	keepV0Meaning(out, overlay, m.includes)
 	encoded, err := encode(out)
 	if err != nil {
 		return Migration{}, err
@@ -208,22 +217,26 @@ func (m *migration) controls(value any, from, provider string, out map[string]an
 			m.unknown = append(m.unknown, nameFrom)
 			continue
 		}
-		section, at, s := out, provider, configSchema().keys[provider]
-		keys := strings.Split(path, ".")
-		last := len(keys) - 1
-		for _, key := range keys[:last] {
-			at = jsonkey.Join(at, key)
-			var err error
-			if section, err = m.section(section, key, nameFrom, at); err != nil {
-				return err
-			}
-			s = s.keys[key]
-		}
-		if err := m.put(section, keys[last], controls[name], s.keys[keys[last]], nameFrom, jsonkey.Join(at, keys[last])); err != nil {
+		if err := m.place(out, provider, path, controls[name], nameFrom); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (m *migration) place(out map[string]any, block, path string, value any, from string) error {
+	at, s := block, configSchema().keys[block]
+	keys := strings.Split(path, ".")
+	last := len(keys) - 1
+	for _, key := range keys[:last] {
+		at = jsonkey.Join(at, key)
+		var err error
+		if out, err = m.section(out, key, from, at); err != nil {
+			return err
+		}
+		s = s.keys[key]
+	}
+	return m.put(out, keys[last], value, s.keys[keys[last]], from, jsonkey.Join(at, keys[last]))
 }
 
 func (m *migration) put(out map[string]any, key string, value any, s *schema, from, to string) error {
@@ -310,9 +323,7 @@ func stringKeys(value any, path string) error {
 	return nil
 }
 
-func keepV0Meaning(out, v0, includes map[string]any) {
-	_, overlay := v0["extends"]
-	enableMise(out, !overlay)
+func keepV0Meaning(out map[string]any, overlay bool, includes map[string]any) {
 	def := Default()
 	for _, a := range allowlists {
 		path := strings.Split(a.path, ".")
@@ -398,32 +409,8 @@ func emptyMissing(out map[string]any, defaults map[string]reflect.Value) {
 	}
 }
 
-func enableMise(out map[string]any, legacy bool) {
-	mise, ok := out["mise"].(map[string]any)
-	if !ok {
-		return
-	}
-	setDefault(mise, enabledKey, legacy)
-	s := configSchema().keys["mise"]
-	for _, key := range s.order {
-		if child := s.keys[key]; child == nil || !present(child.keys, enabledKey) {
-			continue
-		}
-		if check, ok := mise[key].(map[string]any); ok {
-			setDefault(check, enabledKey, true)
-		} else if legacy && mise[key] == nil {
-			mise[key] = map[string]any{enabledKey: false}
-		}
-	}
-}
-
-func present[V any](m map[string]V, key string) bool {
-	_, ok := m[key]
-	return ok
-}
-
 func setDefault(m map[string]any, key string, value any) {
-	if !present(m, key) {
+	if _, ok := m[key]; !ok {
 		m[key] = value
 	}
 }

@@ -54,7 +54,7 @@ func TestCheck(t *testing.T) {
 			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      not_a_real_option: true\n",
 			want: `unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`,
 		},
-		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  required: true\n", want: "mise: enabled is missing (want true or false)"},
+		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  exempt_paths: []\n", want: "mise: enabled is missing (want true or false)"},
 		{
 			name: "required expression that isn't valid",
 			yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_templates:\n        required: a OR\n",
@@ -93,12 +93,12 @@ func TestCheckMiseGlobs(t *testing.T) {
 		{name: "valid", key: "exempt_paths", patterns: []any{"examples/**", "a/{b,c}/*"}},
 		{name: "invalid", key: "exempt_paths", patterns: []any{1, "examples/**", "[a"}, want: `mise.exempt_paths: pattern "[a" isn't a valid glob: `},
 		{name: "invalid package", key: "exempt_packages", patterns: []any{"[a"}, want: "mise.exempt_packages: "},
-		{name: "invalid backend", key: "require_provenance", patterns: []any{"[a"}, want: "mise.lockfile.require_provenance: "},
+		{name: "invalid backend", key: "required", patterns: []any{"[a"}, want: "mise.lockfile.provenance.required: "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkMiseGlobs(map[string]any{"mise": map[string]any{tt.key: tt.patterns, "lockfile": map[string]any{tt.key: tt.patterns}}})
+			err := checkMiseGlobs(map[string]any{"mise": map[string]any{tt.key: tt.patterns, "lockfile": map[string]any{"provenance": map[string]any{tt.key: tt.patterns}}}})
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
@@ -116,13 +116,8 @@ func TestCheckMiseEnabled(t *testing.T) {
 		want     string
 	}{
 		{name: "no mise", settings: map[string]any{}},
-		{name: "mise check with enabled", settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"enabled": true}, "x": 1}}},
-		{name: "mise without enabled", settings: map[string]any{"mise": map[string]any{"required": true}}, want: "mise: enabled is missing (want true or false)"},
-		{
-			name:     "mise check without enabled",
-			settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{"required": []any{"lint"}}}},
-			want:     "mise.tasks: enabled is missing (want true or false)",
-		},
+		{name: "with enabled, whatever its controls say", settings: map[string]any{"mise": map[string]any{"enabled": true, "tasks": map[string]any{}, "x": 1}}},
+		{name: "mise without enabled", settings: map[string]any{"mise": map[string]any{"tasks": map[string]any{"enabled": true}}}, want: "mise: enabled is missing (want true or false)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,12 +1,14 @@
 package document
 
 import (
+	"iter"
 	"path"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
 )
 
 type Document struct {
+	Running       []string
 	Configs       []*Config
 	LocalConfigs  []string
 	Lockfiles     map[string]*model.Lockfile
@@ -35,6 +37,16 @@ type UnreadFile struct {
 	Path   string
 	Err    error
 	UsedBy []string
+}
+
+func (d *Document) ReadConfigs() iter.Seq[*Config] {
+	return func(yield func(*Config) bool) {
+		for _, c := range d.Configs {
+			if !c.Unread && !yield(c) {
+				return
+			}
+		}
+	}
 }
 
 func (*Document) Problems() []string {

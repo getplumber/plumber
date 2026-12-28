@@ -6,10 +6,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestVersions(t *testing.T) {
+func TestDefaultVersions(t *testing.T) {
 	t.Parallel()
-	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Versions{}))
 	got := defaultVersions()
 	assert.True(t, got.Enabled)
-	assert.Contains(t, got.ForbiddenVersions, "latest")
+	assert.True(t, got.ForbiddenVersions.Enabled)
+	assert.Contains(t, got.ForbiddenVersions.Versions, "latest")
+}
+
+func TestVersions(t *testing.T) {
+	t.Parallel()
+	got := versions()
+	assert.Equal(t, "versions", got.Name)
+	assert.Equal(t, []string{"forbidden_versions"}, settingsOf(got))
 }

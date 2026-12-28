@@ -6,9 +6,16 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestDefaultTasks(t *testing.T) {
+	t.Parallel()
+	got := defaultTasks()
+	assert.True(t, got.Enabled, "turning its check on is enough")
+	assert.Equal(t, RequiredTasks{Required: []string{}}, got.RequiredTasks)
+}
+
 func TestTasks(t *testing.T) {
 	t.Parallel()
-	assert.JSONEq(t, `{"enabled": false}`, jsonOf(t, Tasks{}))
-	assert.JSONEq(t, `{"enabled": true, "required": ["lint"]}`, jsonOf(t, Tasks{Enabled: true, Required: []string{"lint"}}))
-	assert.Equal(t, Tasks{}, defaultTasks())
+	got := tasks()
+	assert.Equal(t, "tasks", got.Name)
+	assert.Equal(t, []string{"required_tasks"}, settingsOf(got))
 }

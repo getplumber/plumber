@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1001",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1001/mise.toml",
         "job": "",
         "line": 3,
@@ -16,7 +16,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1002",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1002/mise.toml",
         "job": "",
         "line": 3,
@@ -26,7 +26,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1003",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1003/mise.toml",
         "job": "",
         "line": 4,
@@ -36,7 +36,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1004",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1004/mise.lock",
         "job": "",
         "line": 14,
@@ -46,7 +46,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1005",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1005/mise.lock",
         "job": "",
         "line": 10,
@@ -56,7 +56,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1006",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1006/mise.lock",
         "job": "",
         "line": 10,
@@ -66,7 +66,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1007",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1007/mise.lock",
         "job": "",
         "line": 5,
@@ -76,7 +76,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1008",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1008/mise.lock",
         "job": "",
         "line": 3,
@@ -86,7 +86,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1009",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1009/.tool-versions",
         "job": "",
         "line": 2,
@@ -96,7 +96,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1018",
-        "control": "mise",
+        "control": "lockfile",
         "file": "lockfile/issue-1018/mise.lock",
         "job": "",
         "line": 5,
@@ -106,7 +106,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1019",
-        "control": "mise",
+        "control": "config",
         "file": "lockfile/issue-1019/mise.local.toml",
         "job": "",
         "line": 0,
@@ -116,7 +116,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1013",
-        "control": "mise",
+        "control": "sources",
         "file": "sources/issue-1013/mise.toml",
         "job": "",
         "line": 3,
@@ -126,7 +126,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1014",
-        "control": "mise",
+        "control": "sources",
         "file": "sources/issue-1014/mise.lock",
         "job": "",
         "line": 10,
@@ -136,7 +136,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1015",
-        "control": "mise",
+        "control": "sources",
         "file": "sources/issue-1015/mise.toml",
         "job": "",
         "line": 3,
@@ -146,7 +146,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1016",
-        "control": "mise",
+        "control": "sources",
         "file": "sources/issue-1016/mise.toml",
         "job": "",
         "line": 4,
@@ -156,7 +156,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1017",
-        "control": "mise",
+        "control": "tasks",
         "file": "tasks/issue-1017/disabled-dir/mise.toml",
         "job": "",
         "line": 0,
@@ -166,7 +166,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1017",
-        "control": "mise",
+        "control": "tasks",
         "file": "tasks/issue-1017/skipped-task/mise.toml",
         "job": "",
         "line": 0,
@@ -176,7 +176,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1011",
-        "control": "mise",
+        "control": "versions",
         "file": "versions/issue-1011/mise.toml",
         "job": "",
         "line": 4,
@@ -186,7 +186,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1003",
-        "control": "mise",
+        "control": "lockfile",
         "file": "versions/issue-1012/mise.toml",
         "job": "",
         "line": 4,
@@ -196,7 +196,7 @@ report: |
       {
         "analyzer": "mise",
         "code": "ISSUE-1012",
-        "control": "mise",
+        "control": "versions",
         "file": "versions/issue-1012/mise.toml",
         "job": "",
         "line": 4,

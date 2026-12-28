@@ -58,7 +58,6 @@ func TestControlPath(t *testing.T) {
 		want    string
 	}{
 		{name: "a control of a group", control: Control{Analyzer: "gitlab", Name: "ci.image"}, want: "gitlab.ci.image"},
-		{name: "a block that is its own control", control: Control{Analyzer: "mise", Name: "mise"}, want: "mise"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -88,7 +88,8 @@ mise:
   enabled: true
   lockfile:
     enabled: true
-    require_checksums: true
+    checksums:
+      enabled: true
   versions:
     enabled: false
   sources:
@@ -112,7 +113,8 @@ mise:
   enabled: false
   lockfile:
     enabled: true
-    require_checksums: false
+    checksums:
+      enabled: false
 `},
 		},
 		{

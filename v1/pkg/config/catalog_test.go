@@ -62,7 +62,8 @@ func TestNewCatalog(t *testing.T) {
 		"github.workflow.permissions", "github.workflow.syntax", "github.repository.protection",
 		"gitlab.ci.image", "gitlab.ci.services", "gitlab.ci.script", "gitlab.ci.variables", "gitlab.ci.jobs", "gitlab.ci.runners",
 		"gitlab.ci.include", "gitlab.ci.run", "gitlab.project.protection", "gitlab.project.merge_request",
-		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables", "mise",
+		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables",
+		"mise.config", "mise.lockfile", "mise.versions", "mise.sources", "mise.tasks",
 	}, names, "a control is identified by its path")
 	issue := got.Controls[0].Issues[0]
 	assert.Equal(t, "ISSUE-102", issue.Code)
@@ -82,9 +83,14 @@ func TestNewCatalogReturnsNewValues(t *testing.T) {
 
 func TestIssuesMatchSettings(t *testing.T) {
 	t.Parallel()
-	want := []string{"mise.required"}
-	for _, block := range settingBlocks(reflect.TypeFor[mise.Mise]()) {
-		want = append(want, "mise."+block)
+	var want []string
+	for ctl := range reflect.TypeFor[mise.Mise]().Fields() {
+		if ctl.Anonymous || ctl.Type.Kind() != reflect.Struct {
+			continue
+		}
+		for _, setting := range settingBlocks(ctl.Type) {
+			want = append(want, "mise."+jsonName(ctl)+"."+setting)
+		}
 	}
 	for block, typ := range map[string]reflect.Type{"github": reflect.TypeFor[github.Github](), "gitlab": reflect.TypeFor[gitlab.Gitlab]()} {
 		for group := range typ.Fields() {
@@ -129,7 +135,7 @@ func hasKey(typ reflect.Type, path []string) bool {
 func TestTextsNameKeysByTheirPath(t *testing.T) {
 	t.Parallel()
 	root := reflect.TypeFor[Config]()
-	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|actions\.lock|ci\.yml)(\W|$)`)
+	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|config\.local\.toml|tasks\.lint|actions\.lock|ci\.yml)(\W|$)`)
 	blocks := []string{"github", "gitlab", "mise"}
 	for _, c := range NewCatalog("").Controls {
 		blocks = append(blocks, strings.Split(c.Name, ".")...)

@@ -1,41 +1,63 @@
 package mise
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
 func TestControls(t *testing.T) {
 	t.Parallel()
-	on := control.Toggle{Enabled: true}
+	defaults := configmise.Default()
+	defaults.Enabled = true
+	off := everyCheckOn()
+	off.Enabled = false
 	tests := []struct {
 		name string
-		mise configmise.Mise
+		mise *configmise.Mise
 		want []string
 	}{
-		{name: "off", mise: configmise.Mise{Required: true}},
-		{name: "on, nothing required", mise: configmise.Mise{Toggle: on}},
-		{name: "required", mise: configmise.Mise{Toggle: on, Required: true}, want: []string{"required"}},
-		{name: "lockfile", mise: configmise.Mise{Toggle: on, Lockfile: configmise.Lockfile{Toggle: on}}, want: []string{"lockfile"}},
-		{name: "versions", mise: configmise.Mise{Toggle: on, Versions: configmise.Versions{Toggle: on}}, want: []string{"versions"}},
-		{name: "sources", mise: configmise.Mise{Toggle: on, Sources: configmise.Sources{Toggle: on}}, want: []string{"sources"}},
-		{name: "tasks", mise: configmise.Mise{Toggle: on, Tasks: configmise.Tasks{Toggle: on}}, want: []string{"tasks"}},
+		{name: "the block is off", mise: off},
+		{name: "the default, turned on", mise: defaults, want: []string{
+			"config.local_files", "lockfile.committed", "lockfile.locked_tools", "lockfile.checksums", "lockfile.provenance",
+			"lockfile.platforms", "lockfile.format", "versions.forbidden_versions",
+		}},
+		{name: "every check", mise: everyCheckOn(), want: []string{
+			"config.required", "config.local_files", "lockfile.committed", "lockfile.locked_tools", "lockfile.checksums", "lockfile.provenance",
+			"lockfile.platforms", "lockfile.format", "versions.forbidden_versions", "sources.tools", "sources.registries", "sources.replacements",
+			"sources.options", "tasks.required_tasks",
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got []string
-			for _, c := range controls(&tt.mise) {
-				assert.Equal(t, "mise", c.Name)
+			for _, c := range controls(tt.mise) {
 				for _, ck := range c.Checks {
-					got = append(got, ck.Name)
+					assert.Equal(t, "mise."+c.Name+"."+ck.Name, ck.Policy)
+					got = append(got, c.Name+"."+ck.Name)
 				}
 			}
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+func everyCheckOn() *configmise.Mise {
+	mise := configmise.Default()
+	mise.Enabled = true
+	for field, ctl := range reflect.ValueOf(mise).Elem().Fields() {
+		if field.Anonymous || ctl.Kind() != reflect.Struct {
+			continue
+		}
+		for check, value := range ctl.Fields() {
+			if !check.Anonymous {
+				value.FieldByName("Enabled").SetBool(true)
+			}
+		}
+	}
+	return mise
 }

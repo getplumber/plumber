@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-1009",
         "analyzer": "mise",
-        "control": "mise",
+        "control": "lockfile",
         "severity": "medium",
         "file": "mise-lockfile/issue-1009/.tool-versions",
         "line": 2,
