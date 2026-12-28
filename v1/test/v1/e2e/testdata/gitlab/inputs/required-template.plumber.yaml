@@ -1,7 +1,8 @@
 version: "3.0"
 gitlab:
-  pipeline:
-    required_templates:
-      enabled: true
-      required_groups:
-        - ["templates/go/go"]
+  ci:
+    include:
+      required_templates:
+        enabled: true
+        required_groups:
+          - ["templates/go/go"]

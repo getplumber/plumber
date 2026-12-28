@@ -30,12 +30,17 @@ counts as an individual finding.
 ## What is checked
 
 **Control**:
-A topic of the CI/CD configuration, such as `container`, that groups checks. `--controls` takes a control name alone,
-for every analyzer that has it, or after its block of `.plumber.yaml`, such as `github.container`.
+A topic of the CI/CD configuration, such as `gitlab.ci.image`, that holds checks. Its name is its path in
+`.plumber.yaml`, and `--controls` takes it in full.
 _Avoid_: rule, policy (for this meaning), CTRL id, controller
 
+**Group**:
+The controls of a provider that look at the same thing: `gitlab.ci` for what the CI configuration says, and
+`gitlab.project` for the project's settings. `--controls gitlab.ci` runs the whole group. A group has no `enabled`.
+_Avoid_: section, category
+
 **Check**:
-One verification inside a control, such as `container.forbidden_tags`, with its own `enabled` and settings. It names
+One verification inside a control, such as `gitlab.ci.image.forbidden_tags`, with its own `enabled` and settings. It names
 the needs it reads and builds its policy's input from them.
 _Avoid_: sub-control, rule
 

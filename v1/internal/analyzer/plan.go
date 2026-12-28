@@ -144,11 +144,16 @@ func named(steps []step, skip []string, name string, keep func(check.Control) bo
 }
 
 func matches(name, analyzer, control string) bool {
-	return name == control || name == qualified(analyzer, control)
+	full := qualified(analyzer, control)
+	return name == full || name == groupOf(full)
 }
 
 func qualified(analyzer, control string) string {
 	return analyzer + "." + control
+}
+
+func groupOf(full string) string {
+	return full[:strings.LastIndex(full, ".")]
 }
 
 func selected(only, skip []string, analyzer, control string) bool {
@@ -162,7 +167,8 @@ func checkNames(candidates []step, names []string) error {
 	var valid []string
 	for _, s := range candidates {
 		for _, c := range s.controls {
-			valid = append(valid, c.Name, qualified(s.analyzer.Name(), c.Name))
+			full := qualified(s.analyzer.Name(), c.Name)
+			valid = append(valid, full, groupOf(full))
 		}
 	}
 	var unknown []string

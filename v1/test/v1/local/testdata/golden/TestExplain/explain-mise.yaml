@@ -1,0 +1,269 @@
+command: plumber explain mise
+exit: 0
+stdout: |
+  mise: The mise files of the repository: lockfiles, versions, sources and tasks.
+
+  ISSUE-1001  high  mise: tools are declared and the lockfile is not committed
+    Setting:      mise.lockfile
+    Description:  A mise config file declares tools in `[tools]`, but the
+                  lockfile mise writes them to (`mise.lock`, or
+                  `mise.<env>.lock` for `mise.<env>.toml`) is not committed.
+                  Without it, every `mise install` resolves versions and
+                  download URLs at install time, so CI can install a
+                  different build than the one that was reviewed, and
+                  nothing checks the downloaded bytes against a recorded
+                  checksum.
+    Remediation:  Turn lockfiles on with `[settings] lockfile = true` in the
+                  config, run `mise lock`, and commit the lockfile. Install
+                  in CI with `mise install --locked` (or `jdx/mise-action`,
+                  which adds it when a lockfile exists).
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1001
+  ────────────────────────────────────────────────────────────
+  ISSUE-1002  high  mise: lockfiles are turned off
+    Setting:      mise.lockfile
+    Description:  A mise config sets `[settings] lockfile = false`. mise
+                  then never reads or writes a lockfile for the project, so
+                  tool versions and downloads are resolved at install time
+                  on every machine and in CI.
+    Remediation:  Remove `lockfile = false` (or set it to `true`), run `mise
+                  lock`, and commit the lockfile.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1002
+  ────────────────────────────────────────────────────────────
+  ISSUE-1003  high  mise: a tool is not locked
+    Setting:      mise.lockfile
+    Description:  A tool request in a mise config has no entry in the
+                  lockfile whose `specifiers` contain that request: the
+                  lockfile is stale or incomplete, so mise resolves the tool
+                  at install time. The same finding is raised when Plumber
+                  cannot read the request statically (a template value) or
+                  when the lockfile uses format 0, which records no
+                  `specifiers`: Plumber cannot prove the tool is locked, so
+                  it does not pass it.
+    Remediation:  Run `mise lock` and commit the updated lockfile. For a
+                  format 0 lockfile, run `mise lock --upgrade` to move it to
+                  the current format. Replace a templated version with a
+                  literal one, or list the tool in `mise.exempt_packages` if
+                  the exception is intentional.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1003
+  ────────────────────────────────────────────────────────────
+  ISSUE-1004  high  mise: a tool is locked without a checksum
+    Setting:      mise.lockfile
+    Description:  A platform entry of `mise.lock` records a download URL but
+                  no `checksum`. mise then cannot verify that the bytes it
+                  downloads are the ones that were locked, so a release
+                  asset replaced upstream (a re-published GitHub release, a
+                  compromised mirror) is installed without notice.
+    Remediation:  Run `mise lock` so mise records the checksum, and prefer a
+                  backend that publishes checksums (aqua, core tools). If
+                  the source publishes none, list the tool in
+                  `mise.exempt_packages` once you have reviewed it.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1004
+  ────────────────────────────────────────────────────────────
+  ISSUE-1005  medium  mise: a tool is locked with an untrusted provenance
+    Setting:      mise.lockfile
+    Description:  A platform entry of `mise.lock` records a provenance of a
+                  kind that is not in `mise.lockfile.trusted_provenance`.
+                  mise verifies a download against the provenance its
+                  lockfile records, so a kind you do not trust is the only
+                  proof of who built the tool.
+    Remediation:  Lock the tool from a source that publishes a trusted
+                  provenance (`mise lock` records it), add the kind to
+                  `mise.lockfile.trusted_provenance` once you have reviewed
+                  it, or list the tool in `mise.exempt_packages`.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1005
+  ────────────────────────────────────────────────────────────
+  ISSUE-1006  medium  mise: a tool is locked without a provenance
+    Setting:      mise.lockfile
+    Description:  A download locked in `mise.lock` comes from a backend
+                  listed in `mise.lockfile.require_provenance`, but its
+                  platform entry records no `provenance` (SLSA, cosign,
+                  minisign or GitHub attestations). The checksum only proves
+                  the bytes did not change after locking; provenance proves
+                  who built them.
+    Remediation:  Run `mise lock` with a mise version that records
+                  provenance, use a source that publishes it, or remove the
+                  backend from `mise.lockfile.require_provenance`.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1006
+  ────────────────────────────────────────────────────────────
+  ISSUE-1007  low  mise: a required platform is not locked
+    Setting:      mise.lockfile
+    Description:  A tool that locks per-platform downloads has no entry for
+                  a platform listed in `mise.lockfile.required_platforms`.
+                  CI or developers on that platform resolve the download at
+                  install time, outside the lockfile.
+    Remediation:  Run `mise lock --platform <platform>` for the missing
+                  platforms (or set `lockfile_platforms`) and commit the
+                  lockfile.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1007
+  ────────────────────────────────────────────────────────────
+  ISSUE-1008  low  mise: the lockfile format is older than the minimum
+    Setting:      mise.lockfile
+    Description:  The lockfile's `lockfile_version` is older than
+                  `mise.lockfile.minimum_lockfile_version`. Older formats
+                  record less: format 0 has no `specifiers`, so it cannot
+                  prove which request a locked version belongs to.
+    Remediation:  Run `mise lock --upgrade` to move the lockfile to the
+                  current format, and commit it.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1008
+  ────────────────────────────────────────────────────────────
+  ISSUE-1009  medium  mise: a tool is declared in asdf's .tool-versions
+    Setting:      mise.lockfile
+    Description:  A tool is declared in a `.tool-versions` file and in no
+                  mise config of the same directory. mise reads
+                  `.tool-versions` but never locks it, so the tool's version
+                  and download are resolved at install time.
+    Remediation:  Move the tool to the `[tools]` table of `mise.toml`, run
+                  `mise lock`, and commit the lockfile.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1009
+  ────────────────────────────────────────────────────────────
+  ISSUE-1010  medium  mise: the repository has no mise config
+    Setting:      mise.required
+    Description:  `mise.required` is set, and the repository commits no mise
+                  config outside `mise.exempt_paths` (a `.tool-versions`
+                  file alone does not count). The tools CI installs are then
+                  not declared, locked or checked with mise.
+    Remediation:  Declare the tools CI uses in a `mise.toml`, run `mise
+                  lock`, and commit both files. Remove `mise.required` if
+                  this repository does not use mise.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1010
+  ────────────────────────────────────────────────────────────
+  ISSUE-1011  high  mise: a tool uses a forbidden version
+    Setting:      mise.versions
+    Description:  A tool request in a mise config matches a pattern of
+                  `mise.versions.forbidden_versions` (`latest`, `lts`,
+                  `stable`, `nightly`, `prefix:`, `system`, ...). The
+                  lockfile may still pin a version, but the next `mise lock
+                  --bump`, `mise upgrade` or regenerated lockfile moves it
+                  with no change in the config, so the version is never
+                  reviewed where people review it.
+    Remediation:  Write an exact version in the config (`terraform =
+                  "1.9.8"`), run `mise lock`, and commit both files, or list
+                  the tool in `mise.exempt_packages` if the exception is
+                  intentional.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1011
+  ────────────────────────────────────────────────────────────
+  ISSUE-1012  high  mise: a tool version cannot be read statically
+    Setting:      mise.versions
+    Description:  A tool request in a mise config is a template (`{{
+                  env.NODE_VERSION }}`), is empty, or is not a quoted string
+                  (`node = 24`, which mise rejects). Plumber reads files and
+                  never runs mise, so it cannot tell which version is
+                  requested or check it against
+                  `mise.versions.forbidden_versions`: it reports the request
+                  instead of passing it.
+    Remediation:  Write the version as a quoted literal (`node =
+                  "24.11.1"`), run `mise lock`, and commit both files. List
+                  the tool in `mise.exempt_packages` if the version has to
+                  come from the environment.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1012
+  ────────────────────────────────────────────────────────────
+  ISSUE-1013  high  mise: a tool is not trusted
+    Setting:      mise.sources
+    Description:  A tool in a mise config matches no pattern of
+                  `mise.sources.trusted_tools`. The pattern is matched
+                  against the tool's full mise name: its key when it names a
+                  backend (`aqua:jqlang/jq`, `github:org/repo`), and the
+                  backend its `mise.lock` entry records, which is the only
+                  one a shorthand (`terraform`) has. The backend decides
+                  where mise downloads the tool from and how it verifies it.
+                  A shorthand with no lock entry can't be traced to a
+                  backend, so it is reported too.
+    Remediation:  Install the tool from a trusted backend (for example
+                  `aqua:` or a core tool), add it to
+                  `mise.sources.trusted_tools` once you have reviewed it, or
+                  list it in `mise.exempt_packages`.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1013
+  ────────────────────────────────────────────────────────────
+  ISSUE-1014  high  mise: a locked download URL is not a trusted registry
+    Setting:      mise.sources
+    Description:  A platform entry of `mise.lock` records a download URL
+                  (`url`, `url_api`, or the `url` of an additional artifact
+                  or a conda package) that matches no pattern of
+                  `mise.sources.trusted_registries`. That is what `mise
+                  install --locked` downloads, so a change to `mise.lock`
+                  alone can point a trusted tool at any host. Checked only
+                  when `mise.sources.trusted_registries` is set.
+    Remediation:  Run `mise lock` from a trusted source so the lockfile
+                  records its URL, or add the registry to
+                  `mise.sources.trusted_registries` once you operate or
+                  trust it.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1014
+  ────────────────────────────────────────────────────────────
+  ISSUE-1015  high  mise: a URL replacement is not trusted
+    Setting:      mise.sources
+    Description:  A mise config sets `[settings] url_replacements`, and a
+                  replacement URL matches no pattern of
+                  `mise.sources.trusted_replacement`. mise sends the
+                  download to the replacement first, while `mise.lock` keeps
+                  the original URL, so the lockfile alone does not show
+                  where tools come from.
+    Remediation:  Remove the replacement, or add its URL to
+                  `mise.sources.trusted_replacement` once you operate or
+                  trust the host.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1015
+  ────────────────────────────────────────────────────────────
+  ISSUE-1016  medium  mise: a tool option sets an untrusted URL
+    Setting:      mise.sources
+    Description:  A trusted tool sets an option that changes where it is
+                  downloaded from, to a URL that matches no pattern of
+                  `mise.sources.trusted_options`: `api_url` or `endpoint`
+                  (the server), `url` or `platforms.<platform>.url` (the
+                  asset itself), or a package index (`registry_url`,
+                  `source`, `indexes`, `install_env`, or the arguments of
+                  pipx, uv, npm, pnpm, bun and aube).
+    Remediation:  Remove the option so the backend fetches from its own
+                  source, add the URL to `mise.sources.trusted_options` if
+                  you operate it (a GitHub Enterprise server, an internal
+                  mirror), or list the tool in `mise.exempt_packages` once
+                  reviewed.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1016
+  ────────────────────────────────────────────────────────────
+  ISSUE-1017  medium  mise: a project misses required tasks
+    Setting:      mise.tasks
+    Description:  A mise project (a directory holding a mise config) does
+                  not declare the tasks `mise.tasks.required` asks for. When
+                  CI runs `mise run <task>`, the tasks the organization
+                  expects (lint, test, a security scan) are the steps that
+                  actually run, so a project without them skips those steps.
+                  Tasks count from `[tasks]` tables, TOML task files,
+                  executable files of the task directories, and parent
+                  directories, as `mise run` sees them. Tasks from a remote
+                  (`git::`, `oci::`, `zip::`) or templated include are not
+                  read, so they never satisfy the requirement.
+    Remediation:  Declare the missing tasks in the project's `mise.toml`
+                  (`[tasks.lint]`) or as executable files in `mise-tasks/`,
+                  or list the project's path in `mise.exempt_paths` if it is
+                  not meant to run them.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1017
+  ────────────────────────────────────────────────────────────
+  ISSUE-1018  high  mise: a tool is locked without a download URL or checksum
+    Setting:      mise.lockfile
+    Description:  A lock entry in `mise.lock` records nothing mise can
+                  verify a download against: a tool from a backend that
+                  downloads a per-platform binary (aqua, github, gitlab,
+                  ubi, http) is locked with no platform table, or a platform
+                  table has neither `url` nor `checksum`. mise then resolves
+                  and downloads the binary at install time with no checksum
+                  to check it against.
+    Remediation:  Run `mise lock --platform <platforms>` so mise records the
+                  URL and checksum of each platform, and commit the
+                  lockfile. List the tool in `mise.exempt_packages` if its
+                  source publishes no downloadable asset you can lock.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1018
+  ────────────────────────────────────────────────────────────
+  ISSUE-1019  high  mise: a local config is committed
+    Setting:      mise.lockfile
+    Description:  A mise local config (`mise.local.toml`,
+                  `mise.<env>.local.toml`, `config.local.toml` or a
+                  `conf.d/*.local.toml` fragment) is committed to the
+                  repository. mise loads it on every clone, CI included, so
+                  its tools, settings and environment apply to everyone. A
+                  local config is meant for one machine and must not be
+                  committed
+                  (https://mise.jdx.dev/glossary.html#mise-local-toml), and
+                  a reviewer reading `mise.toml` does not see what it adds.
+    Remediation:  Move what CI needs into `mise.toml` and lock it with `mise
+                  lock`, delete the local config from the repository (`git
+                  rm --cached`), and add `*.local.toml` to `.gitignore`.
+    Docs:         https://getplumber.io/docs/cli/issues/ISSUE-1019
+stderr: ""

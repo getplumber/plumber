@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c runners.plumber.yaml --controls gitlab.pipeline
+command: plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners
 exit: 1
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 2,
@@ -16,7 +16,7 @@ stdout: |
       {
         "code": "ISSUE-512",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 8,
@@ -26,7 +26,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 14,
@@ -36,7 +36,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 26,
@@ -46,7 +46,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 29,
@@ -56,7 +56,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 32,
@@ -66,7 +66,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 35,
@@ -76,7 +76,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 42,
@@ -86,7 +86,7 @@ stdout: |
       {
         "code": "ISSUE-511",
         "analyzer": "gitlab",
-        "control": "pipeline",
+        "control": "ci.runners",
         "severity": "high",
         "file": "runners/ci.yml",
         "line": 49,
@@ -96,5 +96,4 @@ stdout: |
     ]
   }
 stderr: |
-  INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
   WRN found 9 findings

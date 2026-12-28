@@ -1,0 +1,4 @@
+command: plumber analyze --provider github a/b --controls variables
+exit: 2
+stdout: ""
+stderr: "The command is terminated due to an error: unknown control names: variables (valid: github, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.mise)\n"

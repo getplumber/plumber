@@ -14,14 +14,14 @@ catalog doesn't know stops the run, because the finding would have no severity.
 
 A control holds its issues directly. A level for the checks in between would need titles and descriptions that
 repeat those of the issues. The `setting` of an issue names the check of `.plumber.yaml` that raises it
-([ADR 0013](0013-one-control-per-topic.md)): `ISSUE-102` has `forbidden_tags`, in the control `container`.
+([ADR 0013](0013-one-control-per-topic.md)): `ISSUE-102` has `forbidden_tags`, in `gitlab.ci.image` and in `github.container`.
 `docs/config-reference.md` describes the checks.
 
 An issue is in the file of its settings and default, so adding one means editing one file. The issues that GitHub
-and GitLab share are described once, in `pkg/config/control`, and `config.NewCatalog` works out the providers of
-each issue. The texts aren't part of the `Config` type, so a file can't set them and `config view` doesn't print them.
+and GitLab share are described once, in `pkg/config/control`, and each provider's control lists them. The catalog
+keeps the two controls apart, since their names differ, and a shared code is in both. The texts aren't part of the `Config` type, so a file can't set them and `config view` doesn't print them.
 
-A control is identified by its name, such as `container`. The old CLI also gives each control a `CTRL-` id. v1 has
+A control is identified by its path in `.plumber.yaml`, such as `gitlab.ci.image`. The old CLI also gives each control a `CTRL-` id. v1 has
 none: a number says neither what a control does nor which provider it belongs to.
 
 mise counts as a provider in the catalog, because its settings have their own section in `.plumber.yaml`. Its

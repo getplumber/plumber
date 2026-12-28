@@ -27,15 +27,15 @@ func TestDegradedList(t *testing.T) {
 			fill: func(d *Degraded) {
 				var wg sync.WaitGroup
 				wg.Go(func() { d.NotRead("the script b.sh", "permission denied") })
-				wg.Go(func() { d.NotRun("gitlab.variables.protected", "missing right") })
+				wg.Go(func() { d.NotRun("gitlab.project.variables.protected", "missing right") })
 				wg.Go(func() { d.NotRead("the resolved pipeline", "call failed (502)") })
-				wg.Go(func() { d.NotRun("gitlab.variables.masked", "missing right") })
-				wg.Go(func() { d.NotRun("gitlab.variables.masked", "missing right") })
+				wg.Go(func() { d.NotRun("gitlab.project.variables.masked", "missing right") })
+				wg.Go(func() { d.NotRun("gitlab.project.variables.masked", "missing right") })
 				wg.Wait()
 			},
 			want: want{list: []report.Degradation{
-				{Subject: "gitlab.variables.masked", Reason: "missing right", NotRun: true},
-				{Subject: "gitlab.variables.protected", Reason: "missing right", NotRun: true},
+				{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true},
+				{Subject: "gitlab.project.variables.protected", Reason: "missing right", NotRun: true},
 				{Subject: "the resolved pipeline", Reason: "call failed (502)"},
 				{Subject: "the script b.sh", Reason: "permission denied"},
 			}},

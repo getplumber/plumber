@@ -4,7 +4,7 @@ A check lists the data it reads, its needs, from a set its analyzer defines. The
 `variables`, `project` (its path and hosts, which cost no request), `refs` and `scripts` (the shell scripts of the
 repository that the jobs run), the `github` analyzer `workflows` and `imports`, and `mise`
 `configs`, `lockfiles` and `tool_versions`. A need says whether an offline run can read it, and which paths of the repository it reads, if any. A
-check marks each need as required, or optional when it copes without it: GitLab's `container.forbidden_tags` reads
+check marks each need as required, or optional when it copes without it: `gitlab.ci.image.forbidden_tags` reads
 `pipeline` and, optionally, `variables`, since the policy leaves out an image whose variable stays unknown.
 
 The process environment isn't a need: every run reads it, offline too, since it costs nothing and matters most when
@@ -13,7 +13,7 @@ Plumber runs in a pipeline. `analyze` reads it once, with the workspace, and eac
 trust is decided with that check.
 
 A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's package for
-its control, one file per check, such as `internal/analyzer/gitlab/control/container/forbidden_tags.go`. It names the needs and changes the data, never deciding
+its control, one file per check, such as `internal/analyzer/gitlab/control/ci/image/forbidden_tags.go`. It names the needs and changes the data, never deciding
 anything: it picks the image each job runs with its file and line, resolves variables, splits each reference into
 name, tag and digest, and folds names into a canonical form, on both sides: the repository of an image and the
 patterns of `exempt_images`. An image it can't resolve stays in, marked `resolved: false`. The input holds that data,
@@ -22,7 +22,7 @@ and the check's settings under `config`.
 The policy decides: which tags are forbidden, which repositories are exempt, that an exemption only covers a forbidden
 tag, that an image with neither tag nor digest runs `latest`, which sources are trusted, and that an unresolved image
 is left out. Policies stay grouped by analyzer, then control:
-`policies/github/container/forbidden_tags/` and `policies/gitlab/container/forbidden_tags/` each hold their `deny`
+`policies/github/container/forbidden_tags/` and `policies/gitlab/ci/image/forbidden_tags/` each hold their `deny`
 rules, codes and messages, so a reader sees all a forge raises in one file. The decisions both share, what is
 forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, and what a
 group of required names misses in `policies/lib/required/`, so a fix can't reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go

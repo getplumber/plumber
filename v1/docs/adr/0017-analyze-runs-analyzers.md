@@ -24,10 +24,10 @@ The names follow from this:
 - Packages and policies are grouped by analyzer, then by control: `internal/analyzer/github` and
   `internal/policy/policies/github/<control>/`. A check both providers have has a policy in each
   ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
-- `--controls github.container` names a control by its analyzer, which is its block. A control named alone,
-  `container`, runs in every analyzer that has it.
+- `--controls github.container` names a control by its path, which starts with its analyzer
+  ([ADR 0013](0013-one-control-per-topic.md)).
 - Each finding carries its analyzer in the report.
-- A code in the catalog lists the analyzers that raise it.
+- A control in the catalog has its analyzer.
 
 The provider comes from the host, then `--provider`, then the configuration file, as
 [analyze-flow.md](../analyze-flow.md#inputs-configuration-and-preflight) says. `--offline` has no provider: each

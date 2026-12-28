@@ -77,12 +77,11 @@ root of the git clone it is in, uncommitted edits included. The github and
 gitlab analyzers run when their files are there, and mise when the configuration
 turns it on. It needs no token and sends no request, so imports and settings
 aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
-or gitlab.ci_file names, and its include:local files, and it warns when other
+or gitlab.ci.file names, and its include:local files, and it warns when other
 includes aren't read. --offline takes no target, no --ref and no --provider.
 
---controls and --skip-controls take a control alone, such as container, for
-every analyzer that has it, or after the block of .plumber.yaml it is in, such
-as github.container.
+--controls and --skip-controls take the path of a control in .plumber.yaml, such
+as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
 
 The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
 on GitLab.
@@ -126,7 +125,7 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 		c.env.BindFlag(f.Key, fs.Lookup(f.Name))
 	}
 	flag.AddConfig(fs, &c.opts.Config)
-	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): container, or github.container")
+	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
 	fs.String("min-score", "", "Lowest `score` that passes, from 0 to 100 (default: 100, any finding fails)")
 	c.env.BindFlag("analyze.min_score", fs.Lookup("min-score"))

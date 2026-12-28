@@ -1,0 +1,46 @@
+package include
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+)
+
+func TestVersionedOf(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		includes []versionedInclude
+	}
+	tests := []struct {
+		name string
+		ci   *model.Config
+		want want
+	}{
+		{
+			name: "the version of each pinned include, at the line that brings it in",
+			ci: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{
+				{Plumber: model.IncludedFacts{Kind: "component", Latest: "1.2", File: "ci/scan.yml", Line: 3}, Location: "gitlab.com/c/ci/scan@1.0", Ref: "1.0"},
+				{Plumber: model.IncludedFacts{Kind: "project", Latest: "1.1", Line: 5}, Location: "/t.yml", Ref: "lib@1.0"},
+				{Plumber: model.IncludedFacts{Kind: "project", Line: 7}, Location: "/u.yml", Ref: "main"},
+				{Plumber: model.IncludedFacts{Kind: "project", Line: 9}, Location: "/v.yml", Ref: "a@b@1"},
+				{Plumber: model.IncludedFacts{Kind: "template", Line: 11}, Location: "Jobs/SAST.gitlab-ci.yml"},
+			}},
+			want: want{includes: []versionedInclude{
+				{Source: "gitlab.com/c/ci/scan", Version: "1.0", Latest: "1.2", File: "ci/scan.yml", Line: 3},
+				{Source: "/t.yml", Version: "1.0", Latest: "1.1", File: ".gitlab-ci.yml", Line: 5},
+				{Source: "/u.yml", Version: "main", File: ".gitlab-ci.yml", Line: 7},
+				{Source: "/v.yml", Version: "a@b@1", File: ".gitlab-ci.yml", Line: 9},
+			}},
+		},
+		{name: "no include", ci: &model.Config{}, want: want{includes: []versionedInclude{}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{includes: versionedOf(&document.Document{CI: tt.ci})})
+		})
+	}
+}

@@ -69,8 +69,8 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{
 			name: "list replaced",
-			yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: [edge]\n",
-			want: want{change: func(c *Config) { c.Gitlab.Container.ForbiddenTags.Tags = []string{"edge"} }},
+			yaml: "gitlab:\n  ci:\n    image:\n      forbidden_tags:\n        tags: [edge]\n",
+			want: want{change: func(c *Config) { c.Gitlab.CI.Image.ForbiddenTags.Tags = []string{"edge"} }},
 		},
 		{
 			name: "list of objects replaced",
@@ -81,8 +81,8 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{
 			name: "check off by default turned on",
-			yaml: "gitlab:\n  merge_request:\n    approval_coverage:\n      enabled: true\n",
-			want: want{change: func(c *Config) { c.Gitlab.MergeRequest.ApprovalCoverage.Enabled = true }},
+			yaml: "gitlab:\n  project:\n    merge_request:\n      approval_coverage:\n        enabled: true\n",
+			want: want{change: func(c *Config) { c.Gitlab.Project.MergeRequest.ApprovalCoverage.Enabled = true }},
 		},
 		{
 			name: "mise and capabilities",
@@ -98,7 +98,7 @@ func TestDecoderConfig(t *testing.T) {
 		{name: "list for a min score", yaml: "analyze:\n  min_score: [90]\n", want: want{error: "min_score"}},
 		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
 		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
-		{name: "string for a list", yaml: "gitlab:\n  container:\n    forbidden_tags:\n      tags: a,b\n", want: want{error: "tags"}},
+		{name: "string for a list", yaml: "gitlab:\n  ci:\n    image:\n      forbidden_tags:\n        tags: a,b\n", want: want{error: "tags"}},
 		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
 		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "want a number from 0 to 100"}},
 		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "want a number from 0 to 100"}},

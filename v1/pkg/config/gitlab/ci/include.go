@@ -1,0 +1,161 @@
+package ci
+
+import "github.com/getplumber/plumber/v1/pkg/config/control"
+
+type Include struct {
+	control.Toggle
+
+	CollidingRefs        CollidingRefs        `json:"colliding_refs"`
+	Outdated             OutdatedIncludes     `json:"outdated"`
+	ForbiddenVersions    ForbiddenVersions    `json:"forbidden_versions"`
+	RequiredTemplates    RequiredTemplates    `json:"required_templates"`
+	RequiredComponents   RequiredComponents   `json:"required_components"`
+	AuthorizedComponents AuthorizedComponents `json:"authorized_components"`
+}
+
+type CollidingRefs struct {
+	control.Toggle
+}
+
+type OutdatedIncludes struct {
+	control.Toggle
+}
+
+type ForbiddenVersions struct {
+	control.Toggle
+
+	ForbiddenVersions []string `json:"forbidden_versions,omitzero"`
+
+	DefaultBranchIsForbiddenVersion bool `json:"default_branch_is_forbidden_version"`
+}
+
+type RequiredTemplates struct {
+	control.Toggle
+	control.Required
+}
+
+type RequiredComponents struct {
+	control.Toggle
+	control.Required
+}
+
+type AuthorizedComponents struct {
+	control.Toggle
+
+	TrustedComponents []string `json:"trusted_components,omitzero"`
+
+	TrustSameGroupComponents bool `json:"trust_same_group_components"`
+
+	TrustSameInstanceComponents bool `json:"trust_same_instance_components"`
+
+	TrustGitLabOfficialComponents bool `json:"trust_gitlab_official_components"`
+}
+
+func defaultInclude() Include {
+	return Include{
+		Enabled: true,
+		CollidingRefs: CollidingRefs{
+			Enabled: true,
+		},
+		Outdated: OutdatedIncludes{
+			Enabled: true,
+		},
+		ForbiddenVersions: ForbiddenVersions{
+			Enabled: true,
+			ForbiddenVersions: []string{
+				"latest",
+				"~latest",
+				"main",
+				"master",
+				"HEAD",
+			},
+			DefaultBranchIsForbiddenVersion: true,
+		},
+		RequiredTemplates: RequiredTemplates{
+			Required: control.Required{RequiredGroups: [][]string{}},
+		},
+		RequiredComponents: RequiredComponents{
+			Required: control.Required{RequiredGroups: [][]string{}},
+		},
+		AuthorizedComponents: AuthorizedComponents{
+			Enabled:                       true,
+			TrustedComponents:             []string{"gitlab.com/getplumber/*"},
+			TrustSameGroupComponents:      true,
+			TrustSameInstanceComponents:   true,
+			TrustGitLabOfficialComponents: true,
+		},
+	}
+}
+
+func include() control.Control {
+	return control.Control{
+		Name:        "ci.include",
+		Description: "What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.",
+		Issues: append(control.CollidingRefsIssues(),
+			control.Issue{
+				Code:        "ISSUE-403",
+				Setting:     "outdated",
+				Severity:    control.SeverityLow,
+				Title:       "Outdated template",
+				Description: "An included CI/CD component or template is not using the latest available version. Outdated versions may miss security patches, bug fixes, or improvements.",
+				Remediation: "Update the include to use the latest version. Check the component/template repository for the latest release and update the version reference in your .gitlab-ci.yml.",
+				Role:        control.RoleHygiene,
+			},
+			control.Issue{
+				Code:        "ISSUE-404",
+				Setting:     "forbidden_versions",
+				Severity:    control.SeverityMedium,
+				Title:       "Forbidden include version",
+				Description: "An included CI/CD component or template uses a version that is explicitly forbidden (e.g., a mutable branch reference like 'main' instead of a tagged version).",
+				Remediation: "Replace the forbidden version with an authorized version format. Use semantic version tags (e.g., '1.2.3' or '~latest') instead of branch names or mutable references as configured in .plumber.yaml.",
+				Role:        control.RoleEntry,
+				EntryKind:   control.EntryMutableDependency,
+			},
+			control.Issue{
+				Code:        "ISSUE-405",
+				Setting:     "required_templates",
+				Severity:    control.SeverityHigh,
+				Title:       "Missing required template",
+				Description: "A CI/CD template required by the configuration is not included in the pipeline. This means a mandatory workflow step is missing.",
+				Remediation: "Add the required template to your .gitlab-ci.yml using 'include:' with the template path specified in your .plumber.yaml under gitlab.ci.include.required_templates.",
+				Role:        control.RoleGate,
+			},
+			control.Issue{
+				Code:        "ISSUE-406",
+				Setting:     "required_templates",
+				Severity:    control.SeverityMedium,
+				Title:       "Forbidden override of required template",
+				Description: "A required CI/CD template is included but some of its job keys are overridden locally, which may alter the intended behavior.",
+				Remediation: "Remove the local overrides on the template's jobs. If customization is needed, check if the template provides variables for configuration instead of overriding job keys directly.",
+				Role:        control.RoleHygiene,
+			},
+			control.Issue{
+				Code:        "ISSUE-408",
+				Setting:     "required_components",
+				Severity:    control.SeverityHigh,
+				Title:       "Missing required component",
+				Description: "A CI/CD component required by the configuration is not included in the pipeline. This means a mandatory compliance check or security scan is missing.",
+				Remediation: "Add the required component to your .gitlab-ci.yml using 'include:' with the component path specified in your .plumber.yaml under gitlab.ci.include.required_components.",
+				Role:        control.RoleGate,
+			},
+			control.Issue{
+				Code:        "ISSUE-409",
+				Setting:     "required_components",
+				Severity:    control.SeverityMedium,
+				Title:       "Forbidden override of required component",
+				Description: "A required CI/CD component is included but some of its job keys are overridden locally, which may alter the intended behavior of the compliance check.",
+				Remediation: "Remove the local overrides on the component's jobs. If customization is needed, check if the component provides input variables for configuration instead of overriding job keys directly.",
+				Role:        control.RoleHygiene,
+			},
+			control.Issue{
+				Code:        "ISSUE-414",
+				Setting:     "authorized_components",
+				Severity:    control.SeverityHigh,
+				Title:       "Untrusted GitLab CI/CD component source",
+				Description: "A GitLab CI/CD component is included from a source that is not trusted: not on an explicit allowlist, not under the scanned project's own namespace, not on the same GitLab instance (when that trust is enabled), and not one of GitLab's official namespaces on gitlab.com (when that trust is enabled). Components run arbitrary code with the job's full context (variables, secrets, CI_JOB_TOKEN), so an untrusted source increases supply chain attack risk.",
+				Remediation: "Include components only from a trusted source: add it to .plumber.yaml under gitlab.ci.include.authorized_components.trusted_components, or rely on trust_same_group_components / trust_same_instance_components if it already lives in your own namespace or instance, or on trust_gitlab_official_components for GitLab's official gitlab.com/components/* and gitlab.com/gitlab-org/* components.",
+				Role:        control.RoleHygiene,
+			},
+		),
+	}
+}

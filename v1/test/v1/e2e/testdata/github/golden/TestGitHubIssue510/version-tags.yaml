@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-510 --controls protection --config version-tags.plumber.yaml -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-510 --controls github.protection --config version-tags.plumber.yaml -o report.json
 exit: 1
 report: |
   {

@@ -1,7 +1,6 @@
 package config
 
 import (
-	"slices"
 	"sync"
 
 	"github.com/getplumber/plumber/v1/pkg/config/control"
@@ -33,23 +32,13 @@ func NewCatalog(cliVersion string) Catalog {
 	return c
 }
 
-func (c *Catalog) add(analyzer string, topics ...control.Control) {
-	for _, topic := range topics {
-		t := slices.IndexFunc(c.Controls, func(known control.Control) bool { return known.Name == topic.Name })
-		if t < 0 {
-			t = len(c.Controls)
-			c.Controls = append(c.Controls, control.Control{Name: topic.Name, Description: topic.Description})
+func (c *Catalog) add(analyzer string, controls ...control.Control) {
+	for _, ctl := range controls {
+		ctl.Analyzer = analyzer
+		for i := range ctl.Issues {
+			ctl.Issues[i].DocURL = docsURL + ctl.Issues[i].Code
 		}
-		merged := &c.Controls[t]
-		for _, issue := range topic.Issues {
-			i := slices.IndexFunc(merged.Issues, func(known control.Issue) bool { return known.Code == issue.Code })
-			if i < 0 {
-				i = len(merged.Issues)
-				issue.DocURL = docsURL + issue.Code
-				merged.Issues = append(merged.Issues, issue)
-			}
-			merged.Issues[i].Analyzers = append(merged.Issues[i].Analyzers, analyzer)
-		}
+		c.Controls = append(c.Controls, ctl)
 	}
 }
 
@@ -65,6 +54,5 @@ var issuesByCode = sync.OnceValue(func() map[string]control.Issue {
 
 func LookupIssue(code string) (control.Issue, bool) {
 	issue, ok := issuesByCode()[code]
-	issue.Analyzers = slices.Clone(issue.Analyzers)
 	return issue, ok
 }

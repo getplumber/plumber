@@ -1,6 +1,7 @@
 version: "3.0"
 gitlab:
-  merge_request:
-    merge_settings:
-      enabled: true
-      merge_method: ff
+  project:
+    merge_request:
+      merge_settings:
+        enabled: true
+        merge_method: ff

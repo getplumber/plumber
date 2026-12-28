@@ -24,7 +24,7 @@ var capabilityName = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
 
 var runnerChecks = []string{
 	"github.pipeline.authorized_runners",
-	"gitlab.pipeline.authorized_runners",
+	"gitlab.ci.runners.authorized_runners",
 }
 
 type runnerCheck struct {

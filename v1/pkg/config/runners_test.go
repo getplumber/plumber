@@ -12,7 +12,7 @@ import (
 func TestCheckCapabilities(t *testing.T) {
 	t.Parallel()
 	const (
-		gl = "gitlab:\n  pipeline:\n    authorized_runners:\n"
+		gl = "gitlab:\n  ci:\n    runners:\n      authorized_runners:\n"
 		gh = "github:\n  pipeline:\n    authorized_runners:\n"
 	)
 	type want struct {
@@ -63,38 +63,38 @@ func TestCheckCapabilities(t *testing.T) {
 			yaml: "capabilities:\n  - name: x\n    recognizers: [{gitlab_keywords: [\"[z-a]\"]}]\n",
 			want: want{`capabilities: "x": recognizer 0: gitlab_keywords: pattern "[z-a]" isn't a valid glob: invalid range: z-a`},
 		},
-		{name: "a built-in scope", yaml: gl + "      enabled: true\n      applies_to: {capabilities: [secret_detection]}\n      forbidden_labels: [shared]\n"},
-		{name: "a declared scope", yaml: "capabilities:\n  - name: deploy\n    recognizers: [{commands: [\"helm *\"]}]\n" + gl + "      applies_to: {capabilities: [deploy]}\n"},
-		{name: "an unknown scope", yaml: gl + "      applies_to: {capabilities: [deploy]}\n", want: want{`gitlab.pipeline.authorized_runners: applies_to: no capability is named "deploy"`}},
+		{name: "a built-in scope", yaml: gl + "        enabled: true\n        applies_to: {capabilities: [secret_detection]}\n        forbidden_labels: [shared]\n"},
+		{name: "a declared scope", yaml: "capabilities:\n  - name: deploy\n    recognizers: [{commands: [\"helm *\"]}]\n" + gl + "        applies_to: {capabilities: [deploy]}\n"},
+		{name: "an unknown scope", yaml: gl + "        applies_to: {capabilities: [deploy]}\n", want: want{`gitlab.ci.runners.authorized_runners: applies_to: no capability is named "deploy"`}},
 		{
 			name: "both scopes",
-			yaml: gl + "      applies_to: {capabilities: [secrets_access], all_jobs: true}\n",
-			want: want{"gitlab.pipeline.authorized_runners: applies_to: set capabilities or all_jobs, not both"},
+			yaml: gl + "        applies_to: {capabilities: [secrets_access], all_jobs: true}\n",
+			want: want{"gitlab.ci.runners.authorized_runners: applies_to: set capabilities or all_jobs, not both"},
 		},
 		{
 			name: "a group on GitLab",
-			yaml: gl + "      authorized_runners: [{group: prod}]\n",
-			want: want{"gitlab.pipeline.authorized_runners: authorized_runners[0]: group is for GitHub, a GitLab runner has tags only"},
+			yaml: gl + "        authorized_runners: [{group: prod}]\n",
+			want: want{"gitlab.ci.runners.authorized_runners: authorized_runners[0]: group is for GitHub, a GitLab runner has tags only"},
 		},
 		{name: "a group on GitHub", yaml: gh + "      authorized_runners: [{group: prod}]\n"},
-		{name: "an empty entry", yaml: gl + "      authorized_runners: [{}]\n", want: want{"gitlab.pipeline.authorized_runners: authorized_runners[0]: set labels, group or both"}},
+		{name: "an empty entry", yaml: gl + "        authorized_runners: [{}]\n", want: want{"gitlab.ci.runners.authorized_runners: authorized_runners[0]: set labels, group or both"}},
 		{
 			name: "a label that isn't a glob",
-			yaml: gl + "      authorized_runners: [{labels: [\"[z-a]\"]}]\n",
-			want: want{`gitlab.pipeline.authorized_runners: authorized_runners[0]: pattern "[z-a]" isn't a valid glob: invalid range: z-a`},
+			yaml: gl + "        authorized_runners: [{labels: [\"[z-a]\"]}]\n",
+			want: want{`gitlab.ci.runners.authorized_runners: authorized_runners[0]: pattern "[z-a]" isn't a valid glob: invalid range: z-a`},
 		},
 		{
 			name: "a forbidden label that isn't a glob",
-			yaml: gl + "      forbidden_labels: [\"a\\\\\"]\n",
-			want: want{`gitlab.pipeline.authorized_runners: forbidden_labels: pattern "a\\" isn't a valid glob: \ at end of pattern`},
+			yaml: gl + "        forbidden_labels: [\"a\\\\\"]\n",
+			want: want{`gitlab.ci.runners.authorized_runners: forbidden_labels: pattern "a\\" isn't a valid glob: \ at end of pattern`},
 		},
 		{
 			name: "on with no rule",
-			yaml: gl + "      enabled: true\n",
-			want: want{"gitlab.pipeline.authorized_runners: set at least one of authorized_runners, forbidden_labels and forbid_github_or_gitlab_hosted_runners"},
+			yaml: gl + "        enabled: true\n",
+			want: want{"gitlab.ci.runners.authorized_runners: set at least one of authorized_runners, forbidden_labels and forbid_github_or_gitlab_hosted_runners"},
 		},
-		{name: "on with the hosted rule", yaml: gl + "      enabled: true\n      forbid_github_or_gitlab_hosted_runners: true\n"},
-		{name: "a block of the wrong shape", yaml: gl + "      forbidden_labels: shared\n", want: want{"gitlab.pipeline.authorized_runners: the value has the wrong shape"}},
+		{name: "on with the hosted rule", yaml: gl + "        enabled: true\n        forbid_github_or_gitlab_hosted_runners: true\n"},
+		{name: "a block of the wrong shape", yaml: gl + "        forbidden_labels: shared\n", want: want{"gitlab.ci.runners.authorized_runners: the value has the wrong shape"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -1,4 +1,4 @@
-command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls pipeline --config required-component.plumber.yaml -o report.json
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls gitlab.ci.include --config required-component.plumber.yaml -o report.json
 exit: 1
 report: |
   {
@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "gitlab",
         "code": "ISSUE-408",
-        "control": "pipeline",
+        "control": "ci.include",
         "file": ".gitlab-ci.yml",
         "job": "",
         "line": 0,

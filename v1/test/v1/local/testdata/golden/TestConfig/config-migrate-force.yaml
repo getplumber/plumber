@@ -15,12 +15,13 @@ files:
           trusted_github_actions:
             - my-org/*
     gitlab:
-      container:
-        forbidden_tags:
-          enabled: true
-          tags:
-            - latest
-            - dev
+      ci:
+        image:
+          forbidden_tags:
+            enabled: true
+            tags:
+              - latest
+              - dev
     mise:
       enabled: false
       lockfile:

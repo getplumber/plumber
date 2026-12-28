@@ -119,7 +119,7 @@ read that commit.
 Usage errors, besides a malformed target and a provider that can't be settled:
 
 - an unknown name in `--controls` or `--skip-controls`, a check given as a control, or both flags together;
-- a name in `--controls` that no analyzer of the run has, such as `gitlab.container` on a GitHub repository;
+- a name in `--controls` that no analyzer of the run has, such as `gitlab.ci.image` on a GitHub repository;
 - a `min_score` that isn't a whole number from 0 to 100.
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
@@ -147,8 +147,8 @@ that mark it offline, its own flags, such as `--ci-file` for `gitlab`, and its c
 repository's files or its settings. The plan picks the analyzers of the run from those
 declarations ([ADR 0020](adr/0020-analyzers-declare-the-plan-chooses.md)).
 
-A control is named alone, such as `container`, for every analyzer of the run that has it, or after its block, such as
-`github.container`. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
+`--controls` and `--skip-controls` take the path of a control in `.plumber.yaml`, such as `gitlab.ci.variables`, or of a
+group, such as `gitlab.ci`. A shorter name, such as `variables`, is an error that lists the valid ones. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
 configuration turns every control off, the run warns, reads no file and exits 0 with an empty report. Each finding carries the analyzer that raised it, and
 the findings of all the analyzers are merged into one report and one score.
 
@@ -160,7 +160,7 @@ with its first file. It needs no token, sends no request and skips the
 preflight, so imports and settings aren't read: a control that needs what only the provider gives doesn't run, and
 each analyzer logs what it didn't read. A target, `--ref`
 or `--provider` with `--offline` is a usage error. The run exits 0 or 1 like any other: the offline run was asked for,
-so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci_file`
+so it isn't degraded. On GitLab, an offline run reads `.gitlab-ci.yml`, or the file `--ci-file` or the `gitlab.ci.file`
 key names, and the `include:local` files it reaches. `*` and `**` match as on
 GitLab, except that they also find files git ignores. They skip nested clones. When the pipeline has other includes (another project, a
 template, a component or a URL), one warning counts them. It knows the project only from the variables GitLab CI
@@ -262,9 +262,9 @@ and ends with exit 3 (degraded), even when it has findings. A "not run" check do
 
 ```
 WRN degraded: 2 checks not run, 1 read failed
-  gitlab.variables.masked     missing right
-  gitlab.variables.protected  missing right
-  the script ci/deploy.sh     permission denied
+  gitlab.project.variables.masked     missing right
+  gitlab.project.variables.protected  missing right
+  the script ci/deploy.sh             permission denied
 ```
 
 The reason is "missing right" for a refused call or a role too low for the read, "call failed (502)" for another HTTP

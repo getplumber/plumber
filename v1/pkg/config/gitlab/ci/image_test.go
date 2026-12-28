@@ -1,0 +1,12 @@
+package ci
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestImage(t *testing.T) {
+	t.Parallel()
+	assert.ElementsMatch(t, []string{"enabled", "forbidden_tags", "authorized_sources"}, jsonKeys(t, Image{}))
+}

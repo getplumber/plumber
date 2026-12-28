@@ -8,9 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func issueCodes(c Control) []string {
+func issueCodes(issues []Issue) []string {
 	var codes []string
-	for _, issue := range c.Issues {
+	for _, issue := range issues {
 		codes = append(codes, issue.Code)
 	}
 	return codes

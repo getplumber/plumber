@@ -20,7 +20,7 @@ func catalogIssues() iter.Seq2[string, control.Issue] {
 	return func(yield func(string, control.Issue) bool) {
 		for _, c := range NewCatalog("").Controls {
 			for _, issue := range c.Issues {
-				if !yield(c.Name, issue) {
+				if !yield(c.Path(), issue) {
 					return
 				}
 			}
@@ -54,16 +54,17 @@ func TestNewCatalog(t *testing.T) {
 	assert.Equal(t, "1.2.3", got.CLIVersion)
 	var names []string
 	for _, c := range got.Controls {
-		names = append(names, c.Name)
+		names = append(names, c.Path())
 	}
 	assert.Equal(t, []string{
-		"container", "protection", "pipeline", "actions", "secrets", "workflow", "merge_request",
-		"project", "variables", "includes", "components", "functions", "mise",
-	}, names, "a control is identified by its name")
+		"github.container", "github.protection", "github.pipeline", "github.actions", "github.secrets", "github.workflow",
+		"gitlab.ci.image", "gitlab.ci.services", "gitlab.ci.script", "gitlab.ci.variables", "gitlab.ci.jobs", "gitlab.ci.runners",
+		"gitlab.ci.include", "gitlab.ci.run", "gitlab.project.protection", "gitlab.project.merge_request",
+		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables", "mise",
+	}, names, "a control is identified by its path")
 	issue := got.Controls[0].Issues[0]
 	assert.Equal(t, "ISSUE-102", issue.Code)
 	assert.Equal(t, "forbidden_tags", issue.Setting)
-	assert.Equal(t, []string{"github", "gitlab"}, issue.Analyzers)
 	assert.Equal(t, "https://getplumber.io/docs/cli/issues/ISSUE-102", issue.DocURL)
 	assert.Equal(t, "entry", issue.Role)
 	assert.Equal(t, "mutable_dependency", issue.EntryKind)
@@ -72,43 +73,35 @@ func TestNewCatalog(t *testing.T) {
 func TestNewCatalogReturnsNewValues(t *testing.T) {
 	t.Parallel()
 	got := NewCatalog("")
-	got.Controls[0].Issues[0].Analyzers[0] = "changed"
 	got.Controls[0].Issues[0].Severity = "changed"
 	want := NewCatalog("").Controls[0].Issues[0]
-	assert.Equal(t, "github", want.Analyzers[0])
 	assert.Equal(t, "medium", want.Severity)
 }
 
 func TestIssuesMatchSettings(t *testing.T) {
 	t.Parallel()
-	want := map[string][]string{"mise.required": {"mise"}}
+	want := []string{"mise.required"}
 	for _, block := range settingBlocks(reflect.TypeFor[mise.Mise]()) {
-		want["mise."+block] = []string{"mise"}
+		want = append(want, "mise."+block)
 	}
-	sections := []struct {
-		analyzer string
-		typ      reflect.Type
-	}{
-		{analyzer: "github", typ: reflect.TypeFor[github.Github]()},
-		{analyzer: "gitlab", typ: reflect.TypeFor[gitlab.Gitlab]()},
+	for ctl := range reflect.TypeFor[github.Github]().Fields() {
+		for _, block := range settingBlocks(ctl.Type) {
+			want = append(want, "github."+jsonName(ctl)+"."+block)
+		}
 	}
-	for _, section := range sections {
-		for topic := range section.typ.Fields() {
-			for _, block := range settingBlocks(topic.Type) {
-				name := jsonName(topic) + "." + block
-				want[name] = append(want[name], section.analyzer)
+	for group := range reflect.TypeFor[gitlab.Gitlab]().Fields() {
+		for ctl := range group.Type.Fields() {
+			for _, block := range settingBlocks(ctl.Type) {
+				want = append(want, "gitlab."+jsonName(group)+"."+jsonName(ctl)+"."+block)
 			}
 		}
 	}
-	got := map[string][]string{}
+	var got []string
 	for name, issue := range catalogIssues() {
-		setting := name + "." + issue.Setting
-		if analyzers, ok := got[setting]; ok {
-			assert.Equal(t, analyzers, issue.Analyzers, "%s has other analyzers than the rest of %s", issue.Code, setting)
-		}
-		got[setting] = issue.Analyzers
+		got = append(got, name+"."+issue.Setting)
 	}
-	assert.Equal(t, want, got)
+	slices.Sort(got)
+	assert.ElementsMatch(t, want, slices.Compact(got))
 }
 
 func jsonName(field reflect.StructField) string {
@@ -137,17 +130,16 @@ func hasKey(typ reflect.Type, path []string) bool {
 func TestTextsNameKeysByTheirPath(t *testing.T) {
 	t.Parallel()
 	root := reflect.TypeFor[Config]()
-	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|actions\.lock)(\W|$)`)
-	sections := []string{"github", "gitlab"}
-	var controls []string
+	notKeys := regexp.MustCompile(`^(github\.(com|event|head_ref|run_id)|gitlab\.com|mise\.(lock|toml|local|jdx)|actions\.lock|ci\.yml)(\W|$)`)
+	blocks := []string{"github", "gitlab", "mise"}
 	for _, c := range NewCatalog("").Controls {
-		controls = append(controls, c.Name)
+		blocks = append(blocks, strings.Split(c.Name, ".")...)
 	}
 	dotted := regexp.MustCompile(`[a-z_]+(?:\.[a-z_]+)+`)
 	for _, issue := range catalogIssues() {
 		for _, key := range dotted.FindAllString(issue.Description+" "+issue.Remediation+" "+issue.NestedRemediation, -1) {
 			path := strings.Split(key, ".")
-			if notKeys.MatchString(key) || !slices.Contains(slices.Concat(sections, controls), path[0]) {
+			if notKeys.MatchString(key) || !slices.Contains(blocks, path[0]) {
 				continue
 			}
 			assert.True(t, hasKey(root, path), "%s: .plumber.yaml has no %s", issue.Code, key)
@@ -235,7 +227,9 @@ func TestCodesAreFrozen(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, issue := range catalogIssues() {
-		assert.NotContains(t, got, issue.Code, "the catalog lists a code once")
+		if severity, ok := got[issue.Code]; ok {
+			assert.Equal(t, severity, issue.Severity, "%s has one severity", issue.Code)
+		}
 		got[issue.Code] = issue.Severity
 	}
 	assert.Equal(t, want, got, "a code never changes or gets another meaning")
@@ -244,7 +238,7 @@ func TestCodesAreFrozen(t *testing.T) {
 func TestEveryTextIsSet(t *testing.T) {
 	t.Parallel()
 	for _, c := range NewCatalog("").Controls {
-		assert.NotEmpty(t, c.Description, c.Name)
+		assert.NotEmpty(t, c.Description, c.Path())
 	}
 	for _, issue := range catalogIssues() {
 		assert.NotEmpty(t, issue.Title, issue.Code)
@@ -266,7 +260,7 @@ func TestNestedRemediation(t *testing.T) {
 		}
 	}
 	assert.ElementsMatch(t, []string{
-		"ISSUE-402", "ISSUE-701", "ISSUE-702", "ISSUE-703", "ISSUE-707", "ISSUE-713", "ISSUE-714", "ISSUE-715", "ISSUE-716",
+		"ISSUE-402", "ISSUE-402", "ISSUE-701", "ISSUE-702", "ISSUE-703", "ISSUE-707", "ISSUE-713", "ISSUE-714", "ISSUE-715", "ISSUE-716",
 	}, got, "the codes a nested action can raise")
 }
 
@@ -303,13 +297,4 @@ func TestLookupIssue(t *testing.T) {
 			assert.Equal(t, tt.want, want{severity: got.Severity, ok: ok})
 		})
 	}
-}
-
-func TestLookupIssueReturnsNewValues(t *testing.T) {
-	t.Parallel()
-	got, ok := LookupIssue("ISSUE-102")
-	assert.True(t, ok)
-	got.Analyzers[0] = "changed"
-	want, _ := LookupIssue("ISSUE-102")
-	assert.Equal(t, "github", want.Analyzers[0])
 }

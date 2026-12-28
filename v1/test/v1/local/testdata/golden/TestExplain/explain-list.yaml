@@ -2,24 +2,28 @@ command: plumber explain --list
 exit: 0
 stdout: |
   github:
-    github.actions        The third-party actions the workflows use.
-    github.container      Where the jobs' container images come from and how they are referenced.
-    github.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
-    github.protection     The protection of branches and tags in the project settings.
-    github.secrets        How the workflows handle secrets and credentials.
-    github.workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
+    github.actions                  The third-party actions the workflows use.
+    github.container                Where the jobs' container images come from and how they are referenced.
+    github.pipeline                 What the jobs run, where they run, how they are configured, and what the pipeline must include.
+    github.protection               The protection of branches and tags in the project settings.
+    github.secrets                  How the workflows handle secrets and credentials.
+    github.workflow                 The workflows' triggers, permissions and scripts, and the actions they must use.
 
   gitlab:
-    gitlab.components     Where the CI/CD components come from.
-    gitlab.container      Where the jobs' container images come from and how they are referenced.
-    gitlab.functions      Where the CI/CD functions come from.
-    gitlab.includes       The versions of the templates and components the pipeline includes.
-    gitlab.merge_request  The approval rules and the merge request settings of the project.
-    gitlab.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
-    gitlab.project        The members of the project and its security policy project.
-    gitlab.protection     The protection of branches and tags in the project settings.
-    gitlab.variables      The CI/CD variables set in the project settings.
+    gitlab.ci.image                 Where the jobs' images come from and how they are referenced.
+    gitlab.ci.include               What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.
+    gitlab.ci.jobs                  Where the jobs are defined, and whether the security jobs can still fail the pipeline.
+    gitlab.ci.run                   The CI/CD functions the jobs run.
+    gitlab.ci.runners               The runners the jobs run on.
+    gitlab.ci.script                The commands the jobs run.
+    gitlab.ci.services              The services the jobs start.
+    gitlab.ci.variables             The variables the CI configuration sets.
+    gitlab.project.members          The members of the project.
+    gitlab.project.merge_request    The approval rules and the merge request settings of the project.
+    gitlab.project.protection       The protection of branches and tags in the project settings.
+    gitlab.project.security_policy  The security policy project linked to the project.
+    gitlab.project.variables        The CI/CD variables set in the project settings.
 
   mise:
-    mise.mise             The mise files of the repository: lockfiles, versions, sources and tasks.
+    mise                            The mise files of the repository: lockfiles, versions, sources and tasks.
 stderr: ""

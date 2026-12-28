@@ -105,10 +105,10 @@ func TestDiff(t *testing.T) {
 		{name: "same as the default", change: func(*plumberconfig.Config) {}, want: nil},
 		{
 			name:   "keys in field order",
-			change: func(c *plumberconfig.Config) { c.Gitlab.Container.Enabled = false; c.Github.Container.Enabled = false },
+			change: func(c *plumberconfig.Config) { c.Gitlab.CI.Image.Enabled = false; c.Github.Container.Enabled = false },
 			want: []change{
 				{key: "github.container.enabled", from: "true", to: "false"},
-				{key: "gitlab.container.enabled", from: "true", to: "false"},
+				{key: "gitlab.ci.image.enabled", from: "true", to: "false"},
 			},
 		},
 		{

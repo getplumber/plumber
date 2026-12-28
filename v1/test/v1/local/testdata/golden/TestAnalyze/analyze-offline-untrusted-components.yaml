@@ -1,4 +1,4 @@
-command: plumber analyze --offline --ci-file components/ci.yml --controls gitlab.components
+command: plumber analyze --offline --ci-file components/ci.yml --controls gitlab.ci.include
 exit: 1
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-414",
         "analyzer": "gitlab",
-        "control": "components",
+        "control": "ci.include",
         "severity": "high",
         "file": "components/ci.yml",
         "line": 6,
@@ -16,7 +16,7 @@ stdout: |
       {
         "code": "ISSUE-414",
         "analyzer": "gitlab",
-        "control": "components",
+        "control": "ci.include",
         "severity": "high",
         "file": "components/ci.yml",
         "line": 7,
@@ -26,5 +26,7 @@ stdout: |
     ]
   }
 stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+  WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
   WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
   WRN found 2 findings

@@ -78,7 +78,7 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.R
 			return err
 		},
 		need.Branches.Name: func(ctx context.Context) (err error) {
-			f.branches, err = r.branches(ctx, s.Protection.Branches.NamePatterns)
+			f.branches, err = r.branches(ctx, s.Project.Protection.Branches.NamePatterns)
 			return err
 		},
 		need.ProtectedTags.Name: func(ctx context.Context) (err error) {
@@ -86,7 +86,7 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.R
 			return err
 		},
 		need.Tags.Name: func(ctx context.Context) (err error) {
-			f.tags, err = r.tags(ctx, protection.TagPatterns(s.Protection.Tags.NamePatterns))
+			f.tags, err = r.tags(ctx, protection.TagPatterns(s.Project.Protection.Tags.NamePatterns))
 			return err
 		},
 		need.ApprovalRules.Name: func(ctx context.Context) (err error) {

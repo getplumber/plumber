@@ -4,6 +4,7 @@ github:
   container:
     enabled: false
 gitlab:
-  container:
-    forbidden_tags:
-      enabled: false
+  ci:
+    image:
+      forbidden_tags:
+        enabled: false

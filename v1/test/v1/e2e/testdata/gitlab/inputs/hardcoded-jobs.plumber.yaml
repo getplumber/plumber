@@ -1,5 +1,6 @@
 version: "3.0"
 gitlab:
-  pipeline:
-    hardcoded_jobs:
-      enabled: true
+  ci:
+    jobs:
+      hardcoded_jobs:
+        enabled: true

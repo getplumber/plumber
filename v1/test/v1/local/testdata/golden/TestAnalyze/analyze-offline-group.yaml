@@ -1,0 +1,36 @@
+command: plumber analyze --offline --controls gitlab.ci
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-102",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "medium",
+        "file": ".gitlab-ci.yml",
+        "line": 2,
+        "job": "build",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+      },
+      {
+        "code": "ISSUE-103",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 2,
+        "job": "build",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `build` uses image `alpine:latest` without a digest."
+      }
+    ]
+  }
+stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+  WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+  WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+  WRN found 2 findings

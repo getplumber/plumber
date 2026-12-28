@@ -33,12 +33,11 @@ stdout: |
   gitlab analyzers run when their files are there, and mise when the configuration
   turns it on. It needs no token and sends no request, so imports and settings
   aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
-  or gitlab.ci_file names, and its include:local files, and it warns when other
+  or gitlab.ci.file names, and its include:local files, and it warns when other
   includes aren't read. --offline takes no target, no --ref and no --provider.
 
-  --controls and --skip-controls take a control alone, such as container, for
-  every analyzer that has it, or after the block of .plumber.yaml it is in, such
-  as github.container.
+  --controls and --skip-controls take the path of a control in .plumber.yaml, such
+  as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
 
   The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
   on GitLab.
@@ -62,7 +61,7 @@ stdout: |
         --offline[=true|false]    Read the files of the working directory: no provider, no token, no imports or settings
         --ci-file file            With --offline, the GitLab CI file to read (default: .gitlab-ci.yml)
     -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
-        --controls strings        Run only the listed controls (comma-separated): container, or github.container
+        --controls strings        Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci
         --skip-controls strings   Run every control but the listed ones (comma-separated)
         --min-score score         Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
     -o, --output string           Write the JSON report to this file instead of stdout

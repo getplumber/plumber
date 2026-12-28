@@ -37,5 +37,9 @@ func defaultContainer() Container {
 }
 
 func container() control.Control {
-	return control.Container()
+	return control.Control{
+		Name:        "container",
+		Description: "Where the jobs' container images come from and how they are referenced.",
+		Issues:      control.ForbiddenTagsIssues(),
+	}
 }
