@@ -1,0 +1,17 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref main --controls mise --config mise-required.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "mise",
+        "code": "ISSUE-1010",
+        "control": "mise",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
+        "severity": "medium"
+      }
+    ]
+  }

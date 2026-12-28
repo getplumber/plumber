@@ -30,13 +30,13 @@ Built:
 | Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | Unknown keys are ignored |
 | The `mise` section and each of its checks must say `enabled` | A check that doesn't say is on |
+| The `mise` checks run the same way offline and on both providers. A mise file that can't be read is listed, the other findings stay, and the run exits 3 | An unreadable mise file stops the run |
 
 Planned:
 
 | Change | Step |
 |---|---|
 | A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 10, 11 |
-| The `mise` analyzer runs the checks of the old CLI, offline and on both providers (monorepo#1054) | right after 11 |
 | `plumber doctor` checks the setup and the rights of the token, check by check (monorepo#1053) | after v1 ships |
 | Three scores, Static, Depth and Settings, with no gate of their own | 10 to 12 |
 | The checks of zizmor and poutine | 15 |
