@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1017",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "medium",
+        "file": "api/mise.toml",
+        "line": 0,
+        "job": "",
+        "message": "`api/mise.toml` doesn't declare the required tasks: missing `lint` and `test`. Tasks from `git::https://github.com/acme/tasks.git//ci?ref=v1` weren't read."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

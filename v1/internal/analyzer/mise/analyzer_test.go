@@ -2,10 +2,12 @@ package mise
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/report"
@@ -65,11 +67,14 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{name: "an invalid glob", files: fstest.MapFS{}, exempt: []string{"[a"}, want: want{error: assert.Error}},
 	}
+	failing := analyzer.Input{Files: repository(t, nil, map[string]string{".mise": "x"}), Fetch: func(context.Context, []string) ([]string, error) { return nil, errors.New("no network") }}
+	_, err := New(&configmise.Mise{}).Run(t.Context(), failing, nil)
+	require.EqualError(t, err, "no network")
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			a := New(&configmise.Mise{Enabled: true, Required: true, Lockfile: configmise.Lockfile{Toggle: control.Toggle{Enabled: true}}, ExemptPaths: tt.exempt})
-			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Tracked: func(_ context.Context, paths []string) []string { return paths }}
+			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Fetch: fetchNothing, Tracked: tracksAll}
 			found, err := a.Run(t.Context(), in, a.Controls())
 			tt.want.error(t, err)
 			var codes []string

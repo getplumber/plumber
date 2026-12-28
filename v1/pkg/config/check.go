@@ -113,6 +113,7 @@ var miseGlobs = []struct {
 	{key: "mise.sources.trusted_registries"},
 	{key: "mise.sources.trusted_replacement"},
 	{key: "mise.sources.trusted_options"},
+	{key: "mise.tasks.required"},
 }
 
 func checkMiseGlobs(settings map[string]any) error {

@@ -3,6 +3,7 @@ package model
 import (
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -27,6 +28,14 @@ var (
 	miseFile   = regexp.MustCompile(`^\.?mise(?:\.([^.]+))?\.toml$`)
 	configFile = regexp.MustCompile(`^config(?:\.([^.]+))?\.toml$`)
 )
+
+var byPrecedence = []string{
+	".config/mise/conf.d/*.toml", ".config/mise/conf.d/*/mise.toml",
+	".config/mise/config.toml", ".config/mise/mise.toml", ".config/mise.toml",
+	".mise/conf.d/*.toml", ".mise/conf.d/*/mise.toml", ".mise/config.toml",
+	"mise/conf.d/*.toml", "mise/conf.d/*/mise.toml", "mise/config.toml",
+	"mise.toml", ".mise.toml",
+}
 
 type Location struct {
 	Project     string
@@ -53,6 +62,18 @@ func Locate(config string) (Location, bool) {
 	return Location{}, false
 }
 
+func (l Location) Precedence(config string) int {
+	config = strings.TrimPrefix(strings.TrimPrefix(config, l.Project), "/")
+	local := 0
+	if IsLocal(config) && path.Base(path.Dir(config)) != fragmentsDir {
+		config, local = strings.TrimSuffix(config, ".local.toml")+".toml", len(byPrecedence)
+	}
+	return local + slices.IndexFunc(byPrecedence, func(pattern string) bool {
+		ok, err := path.Match(pattern, config)
+		return ok && err == nil
+	})
+}
+
 func (l Location) LockfileName() string {
 	if l.Environment == "" {
 		return "mise.lock"
@@ -72,6 +93,13 @@ func IsLocal(p string) bool {
 
 func IsFile(p string) bool {
 	return IsConfig(p) || IsLocal(p) || path.Base(p) == ToolVersionsName
+}
+
+func IsLockfile(p string) bool {
+	return slices.ContainsFunc(LockfilePatterns, func(pattern string) bool {
+		ok, err := path.Match(pattern, path.Base(p))
+		return ok && err == nil
+	})
 }
 
 func IsDir(name string) bool {

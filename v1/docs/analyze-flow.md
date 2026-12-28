@@ -202,6 +202,15 @@ since mise installs from those. A short name that nothing records can't be trust
 `mise.lockfile` already reports the missing entry or the run lists the file that would tell as unread. A mise file with
 a key longer than 1 KiB counts as unreadable.
 
+`mise.tasks` compares the required tasks with what `mise run` offers in each project, a folder with a mise config: the
+`[tasks]` tables, the TOML task files and the executable files of its task folders, and those of every parent folder, even one without a config. The
+task folders are the ones `task_config.includes` lists, or mise's usual ones, such as `mise-tasks`.
+`task_config.excludes`, `task_config.cascade`, `task.skip` and `task.disable_paths` apply as in mise. The tasks of a
+`mise.<env>.toml` don't count, since mise loads it only on request. An include that is remote, is a template or leaves
+the repository can't meet a requirement, and the finding names it. So does one past 20,000 files or tasks in the
+run. A project isn't judged when its config, or a parent's, can't be read. An exclude that can't be resolved could cover
+any task, so no task of the includes counts then.
+
 ## Resolve
 
 A run resolves every level. It lists each import that the token can't read, or that no longer exists, and exits 3.

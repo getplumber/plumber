@@ -29,6 +29,10 @@ func (d *Dir) Files(context.Context, []string) (fs.FS, error) {
 	return d.root.FS(), nil
 }
 
+func (*Dir) Fetch(context.Context, []string) (refused []string, err error) {
+	return nil, nil
+}
+
 func (d *Dir) Tracked(ctx context.Context, paths []string) []string {
 	if len(paths) == 0 {
 		return nil

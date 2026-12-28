@@ -1,0 +1,7 @@
+command: plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise
+exit: 0
+stdout: |
+  {
+    "findings": []
+  }
+stderr: ""

@@ -1,0 +1,10 @@
+version: "3.0"
+mise:
+  enabled: true
+  lockfile:
+    enabled: false
+  versions:
+    enabled: false
+  tasks:
+    enabled: true
+    required: [lint, test]

@@ -1,7 +1,10 @@
 package mise
 
 import (
+	"context"
+	"errors"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -9,11 +12,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/pkg/config/control"
 )
+
+func fetchNothing(context.Context, []string) ([]string, error) { return nil, nil }
+
+func tracksAll(_ context.Context, paths []string) []string { return paths }
 
 func TestLoad(t *testing.T) {
 	t.Parallel()
@@ -103,7 +111,7 @@ func TestLoad(t *testing.T) {
 			on := control.Toggle{Enabled: true}
 			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(tt.needs...)
 			controls := []check.Control{check.NewControl("mise", on, ck)}
-			doc := Load(repository(t, tt.files, tt.links), func(paths []string) []string {
+			in := analyzer.Input{Files: repository(t, tt.files, tt.links), Fetch: fetchNothing, Tracked: func(_ context.Context, paths []string) []string {
 				var out []string
 				for _, p := range paths {
 					if slices.Contains(tt.tracked, p) {
@@ -111,7 +119,9 @@ func TestLoad(t *testing.T) {
 					}
 				}
 				return out
-			}, controls)
+			}}
+			doc, err := Load(t.Context(), in, controls)
+			require.NoError(t, err)
 			got := want{configs: []string{}, lockfiles: slices.Sorted(maps.Keys(doc.Lockfiles)), local: doc.LocalConfigs, unread: []string{}}
 			for _, c := range doc.Configs {
 				got.configs = append(got.configs, c.Path)
@@ -127,6 +137,70 @@ func TestLoad(t *testing.T) {
 			for _, f := range doc.ToolVersions {
 				got.toolVersions = append(got.toolVersions, f.Path)
 			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestLoadFetches(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		fetched [][]string
+		configs []string
+		error   assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		links map[string]string
+		fails string
+		needs []check.Need
+		want  want
+	}{
+		{name: "no link: nothing more to fetch", files: map[string]string{"mise.toml": ""}, want: want{configs: []string{"mise.toml"}, error: assert.NoError}},
+		{
+			name:  "the target of a linked mise folder",
+			links: map[string]string{"app/.mise": "../shared"},
+			want:  want{fetched: [][]string{{"app/.mise"}}, configs: []string{"app/.mise/config.toml"}, error: assert.NoError},
+		},
+		{
+			name:  "the task folders",
+			files: map[string]string{"mise.toml": "[task_config]\nincludes = [\"scripts\", \"git::x\"]\n", "a/mise.toml": "[task_config]\nincludes = [\"../scripts\"]\n"},
+			needs: []check.Need{need.Tasks},
+			want:  want{fetched: [][]string{{"scripts"}}, configs: []string{"a/mise.toml", "mise.toml"}, error: assert.NoError},
+		},
+		{name: "a link that can't be fetched", links: map[string]string{".mise": "shared"}, fails: ".mise", want: want{fetched: [][]string{{".mise"}}, error: assert.Error}},
+		{
+			name:  "a task folder that can't be fetched",
+			files: map[string]string{"mise.toml": "[task_config]\nincludes = [\"scripts\"]\n"},
+			fails: "scripts",
+			needs: []check.Need{need.Tasks},
+			want:  want{fetched: [][]string{{"scripts"}}, error: assert.Error},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			on := control.Toggle{Enabled: true}
+			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(tt.needs...)
+			dir := checkout(t, tt.files, tt.links)
+			var got want
+			in := analyzer.Input{Files: os.DirFS(dir), Tracked: tracksAll, Fetch: func(_ context.Context, globs []string) ([]string, error) {
+				got.fetched = append(got.fetched, globs)
+				if slices.Contains(globs, tt.fails) {
+					return nil, errors.New("no network")
+				}
+				write(t, dir, map[string]string{"shared/config.toml": ""})
+				return nil, nil
+			}}
+			doc, err := Load(t.Context(), in, []check.Control{check.NewControl("mise", on, ck)})
+			tt.want.error(t, err)
+			if doc != nil {
+				for _, c := range doc.Configs {
+					got.configs = append(got.configs, c.Path)
+				}
+			}
+			tt.want.error, got.error = nil, nil
 			assert.Equal(t, tt.want, got)
 		})
 	}

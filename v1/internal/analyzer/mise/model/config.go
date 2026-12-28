@@ -11,10 +11,12 @@ import (
 )
 
 type Config struct {
-	Path     string
-	Tools    []Tool
-	Settings Settings
-	Monorepo Monorepo
+	Path       string
+	Tools      []Tool
+	Tasks      []Task
+	TaskConfig TaskConfig
+	Settings   Settings
+	Monorepo   Monorepo
 }
 
 type Tool struct {
@@ -50,6 +52,7 @@ type Settings struct {
 	Lockfile        *bool
 	LockfileLine    int
 	URLReplacements []URLReplacement
+	Task            TaskSettings
 }
 
 type URLReplacement struct {
@@ -67,10 +70,11 @@ func ParseConfig(path string, data []byte) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Config{Path: path, Tools: tools(doc)}
+	c := &Config{Path: path, Tools: tools(doc), Tasks: tasks(table(doc.Values, "tasks")), TaskConfig: taskConfig(table(doc.Values, "task_config"))}
 	if on, ok := table(doc.Values, "settings")["lockfile"].(bool); ok {
 		c.Settings = Settings{Lockfile: &on, LockfileLine: doc.Line("settings", "lockfile")}
 	}
+	c.Settings.Task = taskSettings(table(doc.Values, "settings"))
 	replacements := table(table(doc.Values, "settings"), "url_replacements")
 	for _, from := range slices.Sorted(maps.Keys(replacements)) {
 		for _, to := range texts(replacements[from]) {

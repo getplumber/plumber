@@ -194,6 +194,12 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1016"},
 		},
 		{
+			name:   "analyze-offline-mise-issue-1017",
+			args:   []string{"analyze", "--offline", "-c", "mise-tasks.plumber.yaml", "--controls", "mise"},
+			dir:    "mise-tasks/issue-1017",
+			inputs: []string{"mise-tasks.plumber.yaml"},
+		},
+		{
 			name:   "analyze-offline-mise-issue-1018",
 			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
 			inputs: []string{"mise-lockfile.plumber.yaml", "mise-lockfile/issue-1018"},
@@ -208,6 +214,12 @@ func TestAnalyze(t *testing.T) {
 			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
 			dir:    "mise-lockfile/locked",
 			inputs: []string{"mise-lockfile.plumber.yaml"},
+		},
+		{
+			name:   "analyze-offline-mise-tasks",
+			args:   []string{"analyze", "--offline", "-c", "mise-tasks.plumber.yaml", "--controls", "mise"},
+			dir:    "mise-tasks/declared",
+			inputs: []string{"mise-tasks.plumber.yaml"},
 		},
 		{
 			name:   "analyze-offline-mise-lockfile-unread",

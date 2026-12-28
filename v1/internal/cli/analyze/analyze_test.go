@@ -290,6 +290,8 @@ func (f *fakeWorkspace) Files(_ context.Context, paths []string) (fs.FS, error) 
 	return f.files, f.err
 }
 
+func (*fakeWorkspace) Fetch(context.Context, []string) ([]string, error) { return nil, nil }
+
 func (*fakeWorkspace) Tracked(_ context.Context, paths []string) []string { return paths }
 
 func (f *fakeWorkspace) Close() error { return f.closeErr }

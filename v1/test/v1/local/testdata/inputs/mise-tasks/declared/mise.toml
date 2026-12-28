@@ -1,0 +1,6 @@
+[tasks.check]
+alias = "lint"
+run = "golangci-lint run"
+
+[task_config]
+includes = ["scripts"]
