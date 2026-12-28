@@ -64,10 +64,10 @@ func TestEvaluate(t *testing.T) {
 	t.Parallel()
 	image := map[string]any{"ref": "node:22", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "tag": "22", "digest": "", "repository": "docker.io/library/node"}
 	config := map[string]any{"tags": []string{"latest"}, "must_be_pinned_by_digest": true, "exempt_images": []string{}}
-	pinned := check.New("forbidden_tags", "github.container.forbidden_tags", on, func(problems) (any, error) {
+	pinned := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", on, func(problems) (any, error) {
 		return map[string]any{"images": []any{image}, "config": config}, nil
 	})
-	missing := check.New("missing", "github.container.missing", on, func(problems) (any, error) { return map[string]any{}, nil })
+	missing := check.New("missing", "github.workflow.container.missing", on, func(problems) (any, error) { return map[string]any{}, nil })
 	type want struct {
 		findings []finding.Finding
 		error    assert.ErrorAssertionFunc
@@ -98,7 +98,7 @@ func TestEvaluate(t *testing.T) {
 		{
 			name:     "a check without its policy",
 			controls: []check.Control{{Name: "container", Checks: []check.Check{missing}}},
-			want:     want{error: errorContains("container.missing: data.github.container.missing.deny returned no deny set")},
+			want:     want{error: errorContains("container.missing: data.github.workflow.container.missing.deny returned no deny set")},
 		},
 	}
 	for _, tt := range tests {

@@ -35,8 +35,8 @@ A topic of the CI/CD configuration, such as `gitlab.ci.image`, that holds checks
 _Avoid_: rule, policy (for this meaning), CTRL id, controller
 
 **Group**:
-The controls of a provider that look at the same thing: `gitlab.ci` for what the CI configuration says, and
-`gitlab.project` for the project's settings. `--controls gitlab.ci` runs the whole group. A group has no `enabled`.
+The controls of a provider that look at the same thing: `gitlab.ci` and `github.workflow` for what the CI
+configuration says, `gitlab.project` and `github.repository` for the project's settings. `--controls gitlab.ci` runs the whole group. A group has no `enabled`.
 _Avoid_: section, category
 
 **Check**:

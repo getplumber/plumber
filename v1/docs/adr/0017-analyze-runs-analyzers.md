@@ -24,7 +24,7 @@ The names follow from this:
 - Packages and policies are grouped by analyzer, then by control: `internal/analyzer/github` and
   `internal/policy/policies/github/<control>/`. A check both providers have has a policy in each
   ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
-- `--controls github.container` names a control by its path, which starts with its analyzer
+- `--controls github.workflow.container` names a control by its path, which starts with its analyzer
   ([ADR 0013](0013-one-control-per-topic.md)).
 - Each finding carries its analyzer in the report.
 - A control in the catalog has its analyzer.

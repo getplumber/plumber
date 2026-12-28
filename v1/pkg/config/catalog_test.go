@@ -57,7 +57,9 @@ func TestNewCatalog(t *testing.T) {
 		names = append(names, c.Path())
 	}
 	assert.Equal(t, []string{
-		"github.container", "github.protection", "github.pipeline", "github.actions", "github.secrets", "github.workflow",
+		"github.workflow.container", "github.workflow.services", "github.workflow.env", "github.workflow.run", "github.workflow.jobs",
+		"github.workflow.runners", "github.workflow.uses", "github.workflow.secrets", "github.workflow.triggers",
+		"github.workflow.permissions", "github.workflow.syntax", "github.repository.protection",
 		"gitlab.ci.image", "gitlab.ci.services", "gitlab.ci.script", "gitlab.ci.variables", "gitlab.ci.jobs", "gitlab.ci.runners",
 		"gitlab.ci.include", "gitlab.ci.run", "gitlab.project.protection", "gitlab.project.merge_request",
 		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables", "mise",
@@ -84,15 +86,12 @@ func TestIssuesMatchSettings(t *testing.T) {
 	for _, block := range settingBlocks(reflect.TypeFor[mise.Mise]()) {
 		want = append(want, "mise."+block)
 	}
-	for ctl := range reflect.TypeFor[github.Github]().Fields() {
-		for _, block := range settingBlocks(ctl.Type) {
-			want = append(want, "github."+jsonName(ctl)+"."+block)
-		}
-	}
-	for group := range reflect.TypeFor[gitlab.Gitlab]().Fields() {
-		for ctl := range group.Type.Fields() {
-			for _, block := range settingBlocks(ctl.Type) {
-				want = append(want, "gitlab."+jsonName(group)+"."+jsonName(ctl)+"."+block)
+	for block, typ := range map[string]reflect.Type{"github": reflect.TypeFor[github.Github](), "gitlab": reflect.TypeFor[gitlab.Gitlab]()} {
+		for group := range typ.Fields() {
+			for ctl := range group.Type.Fields() {
+				for _, setting := range settingBlocks(ctl.Type) {
+					want = append(want, block+"."+jsonName(group)+"."+jsonName(ctl)+"."+setting)
+				}
 			}
 		}
 	}

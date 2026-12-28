@@ -65,11 +65,11 @@ func TestNewCmd(t *testing.T) {
 	sandbox(t)
 	conf := t.TempDir()
 	v0 := writeFile(t, filepath.Join(conf, "v0.yaml"), "version: \"2.0\"\n")
-	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
+	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n")
 	onlyGitLab := writeFile(t, filepath.Join(conf, "gitlab.yaml"), "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: true\n")
 	badScore := writeFile(t, filepath.Join(conf, "bad.yaml"), "version: \"3.0\"\nanalyze:\n  min_score: Z\n")
 	ciFile := writeFile(t, filepath.Join(conf, "ci-file.yaml"), "version: \"3.0\"\ngitlab:\n  ci:\n    file: ci/main.yml\n")
-	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  actions:\n    enabled: false\n  container:\n    enabled: false\n  pipeline:\n    enabled: false\n  secrets:\n    enabled: false\n  workflow:\n    enabled: false\ngitlab:\n  ci:\n    image:\n      enabled: false\n    services:\n      enabled: false\n    script:\n      enabled: false\n    variables:\n      enabled: false\n    jobs:\n      enabled: false\n    runners:\n      enabled: false\n    include:\n      enabled: false\n    run:\n      enabled: false\n")
+	allOff := writeFile(t, filepath.Join(conf, "all-off.yaml"), "version: \"3.0\"\ngithub:\n  workflow:\n    uses:\n      enabled: false\n    container:\n      enabled: false\n    services:\n      enabled: false\n    env:\n      enabled: false\n    run:\n      enabled: false\n    jobs:\n      enabled: false\n    runners:\n      enabled: false\n    secrets:\n      enabled: false\n    triggers:\n      enabled: false\n    permissions:\n      enabled: false\n    syntax:\n      enabled: false\ngitlab:\n  ci:\n    image:\n      enabled: false\n    services:\n      enabled: false\n    script:\n      enabled: false\n    variables:\n      enabled: false\n    jobs:\n      enabled: false\n    runners:\n      enabled: false\n    include:\n      enabled: false\n    run:\n      enabled: false\n")
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", work)
@@ -115,14 +115,14 @@ func TestNewCmd(t *testing.T) {
 		},
 		{
 			name: "--controls with --skip-controls",
-			args: []string{"o/r", "--provider", "github", "--controls", "github.container", "--skip-controls", "github.container"},
+			args: []string{"o/r", "--provider", "github", "--controls", "github.workflow.container", "--skip-controls", "github.workflow.container"},
 			want: want{error: equalError("--controls and --skip-controls can't be used together")},
 		},
 		{name: "v0 configuration", args: []string{"o/r", "-c", v0}, want: want{error: errorContains(`run "plumber config migrate"`)}},
 		{
 			name: "control turned off in the configuration",
-			args: []string{"https://github.com/o/r", "--config", off, "--controls", "github.container"},
-			want: want{error: equalError("controls turned off in the configuration: github.container"), logs: "github.com/o/r: 0 API requests sent"},
+			args: []string{"https://github.com/o/r", "--config", off, "--controls", "github.workflow.container"},
+			want: want{error: equalError("controls turned off in the configuration: github.workflow.container"), logs: "github.com/o/r: 0 API requests sent"},
 		},
 		{name: "missing configuration named with -c", args: []string{"o/r", "-c", "missing.yaml"}, want: want{error: errorContains("missing.yaml")}},
 		{
@@ -237,14 +237,14 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, every control skipped",
 			cwd:  "both",
-			args: []string{"--offline", "--skip-controls", "github,gitlab.ci,gitlab.project,mise"},
+			args: []string{"--offline", "--skip-controls", "github.workflow,github.repository,gitlab.ci,gitlab.project,mise"},
 			want: want{error: equalError("no control to run")},
 		},
 		{
 			name: "offline, a control of an analyzer with no files",
 			cwd:  "clean",
-			args: []string{"--offline", "--controls", "github.container"},
-			want: want{error: equalError("controls that no analyzer of this run has: github.container")},
+			args: []string{"--offline", "--controls", "github.workflow.container"},
+			want: want{error: equalError("controls that no analyzer of this run has: github.workflow.container")},
 		},
 	}
 	for _, tt := range tests {
@@ -315,7 +315,7 @@ func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyze
 		Analyzers: registry.Build(config.Default()),
 		Workspace: ws,
 		Provider:  fakeProvider{},
-		Only:      []string{"github.container"},
+		Only:      []string{"github.workflow.container"},
 	})
 	require.NoError(t, err)
 	c.plan = plan

@@ -9,282 +9,296 @@ files:
     analyze:
       min_score: null
     github:
-      container:
-        enabled: true
-        forbidden_tags:
-          enabled: true
-          tags:
-            - latest
-            - dev
-            - development
-            - staging
-            - main
-            - master
-          must_be_pinned_by_digest: true
-          exempt_images: []
-      protection:
-        enabled: true
-        branches:
-          enabled: true
-          name_patterns:
-            - main
-            - master
-            - release/*
-            - production
-            - dev
-          default_must_be_protected: true
-          allow_force_push: false
-          code_owner_approval_required: false
-        tags:
-          enabled: true
-          name_patterns: []
-          require_creation_restricted: true
-      pipeline:
-        enabled: true
-        colliding_refs:
-          enabled: true
-        debug_trace:
-          enabled: true
-          forbidden_variables:
-            - ACTIONS_STEP_DEBUG
-            - ACTIONS_RUNNER_DEBUG
-        unverified_scripts:
-          enabled: true
-          trusted_urls: []
-        docker_in_docker:
-          enabled: true
-          detect_insecure_daemon: true
-        weakened_security_jobs:
-          enabled: true
-          security_job_patterns:
-            - '*codeql*'
-            - '*dependency-review*'
-            - '*trufflehog*'
-            - '*gitleaks*'
-            - '*osv-scanner*'
-            - '*semgrep*'
-            - '*trivy*'
-            - '*snyk*'
-            - '*-sast'
-            - '*-sast-*'
-            - '*-scan'
-            - '*scan*'
-            - '*-security'
-            - '*-security-*'
-            - '*-audit'
-            - '*-audit-*'
-            - '*secret*detect*'
-            - '*detect*secret*'
-          allow_failure_must_be_false:
-            enabled: true
-        authorized_runners:
-          enabled: false
-          applies_to:
-            capabilities: []
-            all_jobs: false
-          authorized_runners: []
-          forbidden_labels: []
-          forbid_github_or_gitlab_hosted_runners: false
-      actions:
-        enabled: true
-        pinned_by_sha:
-          enabled: true
-          trusted_owners:
-            - actions
-            - github
-            - dependabot
-        authorized_sources:
-          enabled: true
-          trust_github_official_actions: true
-          trust_same_org_actions: true
-          minimum_stars: 20000
-          trusted_github_actions:
-            - aws-actions/*
-            - google-github-actions/*
-            - googleapis/*
-            - Azure/*
-            - cloudflare/*
-            - hashicorp/*
-            - pulumi/*
-            - digitalocean/*
-            - ibm/*
-            - oracle-actions/*
-            - canonical/*
-            - fastly/*
-            - docker/*
-            - gradle/*
-            - goreleaser/*
-            - bazel-contrib/*
-            - jfrog/*
-            - jfrog-fastci/*
-            - dagger/*
-            - buildkite/*
-            - CircleCI-Public/*
-            - earthly/*
-            - pypa/*
-            - ruby/*
-            - denoland/*
-            - oven-sh/*
-            - astral-sh/*
-            - golangci/*
-            - dart-lang/*
-            - erlef/*
-            - haskell-actions/*
-            - julia-actions/*
-            - ocaml/*
-            - conda-incubator/*
-            - r-lib/*
-            - sbt/*
-            - VirtusLab/*
-            - gleam-lang/*
-            - getplumber/*
-            - step-security/*
-            - ossf/*
-            - sigstore/*
-            - slsa-framework/*
-            - aquasecurity/*
-            - anchore/*
-            - snyk/*
-            - SonarSource/*
-            - trufflesecurity/*
-            - gitleaks/*
-            - chainguard-dev/*
-            - GitGuardian/*
-            - bridgecrewio/*
-            - zaproxy/*
-            - Checkmarx/*
-            - veracode/*
-            - tenable/*
-            - semgrep/*
-            - in-toto/*
-            - sonatype/*
-            - sonatype-nexus-community/*
-            - checkmarx-ts/*
-            - Qualys/*
-            - orcasecurity/*
-            - oxsecurity/*
-            - codecov/*
-            - getsentry/*
-            - DataDog/*
-            - cypress-io/*
-            - CodSpeedHQ/*
-            - codspeedhq/*
-            - JetBrains/*
-            - microsoft/*
-            - atlassian/*
-            - Shopify/*
-            - netlify/*
-            - planetscale/*
-            - supabase/*
-            - expo/*
-            - grafana/*
-            - honeycombio/*
-            - newrelic/*
-            - saucelabs/*
-            - mongodb/*
-            - adobe/*
-            - facebook/*
-            - helm/*
-            - kubernetes-sigs/*
-            - opentofu/*
-            - ansible/*
-            - ansible-community/*
-            - pnpm/*
-            - anthropics/*
-            - openai/*
-            - slackapi/*
-            - google/*
-            - golang/*
-            - dependabot/*
-            - rubygems/*
-            - apple-actions/*
-            - redhat-actions/*
-            - graalvm/*
-            - arduino/*
-            - msys2/*
-            - android-actions/*
-            - changesets/*
-            - tauri-apps/*
-            - biomejs/*
-            - bufbuild/*
-            - reviewdog/*
-            - hadolint/*
-            - gittools/*
-            - fsfe/*
-            - cachix/*
-            - nix-community/*
-            - DeterminateSystems/*
-            - 1Password/*
-            - tailscale/*
-            - octokit/*
-            - NuGet/*
-            - depot/*
-            - chromaui/*
-            - signpath/*
-            - rust-lang/*
-            - apache/*
-            - Homebrew/*
-            - PyO3/*
-            - EmbarkStudios/*
-            - bytecodealliance/*
-            - emscripten-core/*
-            - devcontainers/*
-            - renovatebot/*
-            - prefix-dev/*
-            - scientific-python/*
-            - browserstack/*
-            - digicert/*
-            - zizmorcore/*
-            - go-task/*
-            - namespacelabs/*
-            - voidzero-dev/*
-            - crowdin/*
-            - linear/*
-            - qltysh/*
-            - flatpak/*
-            - peter-evans/*
-        archived:
-          enabled: true
-        missing_refs:
-          enabled: true
-        lockfile_missing_refs:
-          enabled: true
-        known_cves:
-          enabled: true
-        mutable_remote_code:
-          enabled: true
-      secrets:
-        enabled: true
-        persisted_credentials:
-          enabled: true
-        inherited_secrets:
-          enabled: true
-        exported_context:
-          enabled: true
       workflow:
-        enabled: true
-        script_injection:
+        container:
           enabled: true
-        env_injection:
+          forbidden_tags:
+            enabled: true
+            tags:
+              - latest
+              - dev
+              - development
+              - staging
+              - main
+              - master
+            must_be_pinned_by_digest: true
+            exempt_images: []
+        services:
           enabled: true
-        dangerous_triggers:
+          docker_in_docker:
+            enabled: true
+            detect_insecure_daemon: true
+        env:
           enabled: true
-        untrusted_checkout:
+          debug_trace:
+            enabled: true
+            forbidden_variables:
+              - ACTIONS_STEP_DEBUG
+              - ACTIONS_RUNNER_DEBUG
+        run:
           enabled: true
-        untrusted_cache_writes:
+          script_injection:
+            enabled: true
+          env_injection:
+            enabled: true
+          unverified_scripts:
+            enabled: true
+            trusted_urls: []
+        jobs:
           enabled: true
-          exempt_workflows: []
-          exempt_jobs: []
-        missing_permissions:
+          weakened_security_jobs:
+            enabled: true
+            security_job_patterns:
+              - '*codeql*'
+              - '*dependency-review*'
+              - '*trufflehog*'
+              - '*gitleaks*'
+              - '*osv-scanner*'
+              - '*semgrep*'
+              - '*trivy*'
+              - '*snyk*'
+              - '*-sast'
+              - '*-sast-*'
+              - '*-scan'
+              - '*scan*'
+              - '*-security'
+              - '*-security-*'
+              - '*-audit'
+              - '*-audit-*'
+              - '*secret*detect*'
+              - '*detect*secret*'
+            allow_failure_must_be_false:
+              enabled: true
+        runners:
           enabled: true
-        write_all_permissions:
+          authorized_runners:
+            enabled: false
+            applies_to:
+              capabilities: []
+              all_jobs: false
+            authorized_runners: []
+            forbidden_labels: []
+            forbid_github_or_gitlab_hosted_runners: false
+        uses:
           enabled: true
-        required_actions:
-          enabled: false
-          required: ""
-          required_groups: []
-        invalid_workflows:
+          colliding_refs:
+            enabled: true
+          required_actions:
+            enabled: false
+            required: ""
+            required_groups: []
+          pinned_by_sha:
+            enabled: true
+            trusted_owners:
+              - actions
+              - github
+              - dependabot
+          archived:
+            enabled: true
+          known_cves:
+            enabled: true
+          missing_refs:
+            enabled: true
+          lockfile_missing_refs:
+            enabled: true
+          authorized_sources:
+            enabled: true
+            trust_github_official_actions: true
+            trust_same_org_actions: true
+            minimum_stars: 20000
+            trusted_github_actions:
+              - aws-actions/*
+              - google-github-actions/*
+              - googleapis/*
+              - Azure/*
+              - cloudflare/*
+              - hashicorp/*
+              - pulumi/*
+              - digitalocean/*
+              - ibm/*
+              - oracle-actions/*
+              - canonical/*
+              - fastly/*
+              - docker/*
+              - gradle/*
+              - goreleaser/*
+              - bazel-contrib/*
+              - jfrog/*
+              - jfrog-fastci/*
+              - dagger/*
+              - buildkite/*
+              - CircleCI-Public/*
+              - earthly/*
+              - pypa/*
+              - ruby/*
+              - denoland/*
+              - oven-sh/*
+              - astral-sh/*
+              - golangci/*
+              - dart-lang/*
+              - erlef/*
+              - haskell-actions/*
+              - julia-actions/*
+              - ocaml/*
+              - conda-incubator/*
+              - r-lib/*
+              - sbt/*
+              - VirtusLab/*
+              - gleam-lang/*
+              - getplumber/*
+              - step-security/*
+              - ossf/*
+              - sigstore/*
+              - slsa-framework/*
+              - aquasecurity/*
+              - anchore/*
+              - snyk/*
+              - SonarSource/*
+              - trufflesecurity/*
+              - gitleaks/*
+              - chainguard-dev/*
+              - GitGuardian/*
+              - bridgecrewio/*
+              - zaproxy/*
+              - Checkmarx/*
+              - veracode/*
+              - tenable/*
+              - semgrep/*
+              - in-toto/*
+              - sonatype/*
+              - sonatype-nexus-community/*
+              - checkmarx-ts/*
+              - Qualys/*
+              - orcasecurity/*
+              - oxsecurity/*
+              - codecov/*
+              - getsentry/*
+              - DataDog/*
+              - cypress-io/*
+              - CodSpeedHQ/*
+              - codspeedhq/*
+              - JetBrains/*
+              - microsoft/*
+              - atlassian/*
+              - Shopify/*
+              - netlify/*
+              - planetscale/*
+              - supabase/*
+              - expo/*
+              - grafana/*
+              - honeycombio/*
+              - newrelic/*
+              - saucelabs/*
+              - mongodb/*
+              - adobe/*
+              - facebook/*
+              - helm/*
+              - kubernetes-sigs/*
+              - opentofu/*
+              - ansible/*
+              - ansible-community/*
+              - pnpm/*
+              - anthropics/*
+              - openai/*
+              - slackapi/*
+              - google/*
+              - golang/*
+              - dependabot/*
+              - rubygems/*
+              - apple-actions/*
+              - redhat-actions/*
+              - graalvm/*
+              - arduino/*
+              - msys2/*
+              - android-actions/*
+              - changesets/*
+              - tauri-apps/*
+              - biomejs/*
+              - bufbuild/*
+              - reviewdog/*
+              - hadolint/*
+              - gittools/*
+              - fsfe/*
+              - cachix/*
+              - nix-community/*
+              - DeterminateSystems/*
+              - 1Password/*
+              - tailscale/*
+              - octokit/*
+              - NuGet/*
+              - depot/*
+              - chromaui/*
+              - signpath/*
+              - rust-lang/*
+              - apache/*
+              - Homebrew/*
+              - PyO3/*
+              - EmbarkStudios/*
+              - bytecodealliance/*
+              - emscripten-core/*
+              - devcontainers/*
+              - renovatebot/*
+              - prefix-dev/*
+              - scientific-python/*
+              - browserstack/*
+              - digicert/*
+              - zizmorcore/*
+              - go-task/*
+              - namespacelabs/*
+              - voidzero-dev/*
+              - crowdin/*
+              - linear/*
+              - qltysh/*
+              - flatpak/*
+              - peter-evans/*
+          mutable_remote_code:
+            enabled: true
+        secrets:
           enabled: true
+          inherited_secrets:
+            enabled: true
+          persisted_credentials:
+            enabled: true
+          exported_context:
+            enabled: true
+        triggers:
+          enabled: true
+          untrusted_cache_writes:
+            enabled: true
+            exempt_workflows: []
+            exempt_jobs: []
+          dangerous_triggers:
+            enabled: true
+          untrusted_checkout:
+            enabled: true
+        permissions:
+          enabled: true
+          missing_permissions:
+            enabled: true
+          write_all_permissions:
+            enabled: true
+        syntax:
+          enabled: true
+          invalid_workflows:
+            enabled: true
+      repository:
+        protection:
+          enabled: true
+          branches:
+            enabled: true
+            name_patterns:
+              - main
+              - master
+              - release/*
+              - production
+              - dev
+            default_must_be_protected: true
+            allow_force_push: false
+            code_owner_approval_required: false
+          tags:
+            enabled: true
+            name_patterns: []
+            require_creation_restricted: true
     gitlab:
       ci:
         file: ""

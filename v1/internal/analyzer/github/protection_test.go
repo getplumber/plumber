@@ -11,7 +11,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+	configrepository "github.com/getplumber/plumber/v1/pkg/config/github/repository"
 )
 
 type settingsRepository struct {
@@ -165,7 +165,7 @@ func TestSettingsBranches(t *testing.T) {
 			t.Parallel()
 			client, queries := gitHub(t, "github.com", tt.repository.answer, answered)
 			degraded := &analyzer.Degraded{}
-			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configgithub.Protection{Branches: configgithub.ProtectedBranches{NamePatterns: tt.patterns}})
+			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configrepository.Protection{Branches: configrepository.ProtectedBranches{NamePatterns: tt.patterns}})
 			main, branches, err := r.branches(t.Context())
 			tt.want.error(t, err)
 			var names []string
@@ -220,7 +220,7 @@ func TestSettingsRulesets(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			client, _ := gitHub(t, "github.com", tt.repository.answer, answered)
-			rulesets, err := newSettings(analyzer.Input{Provider: client}, configgithub.Protection{}).rulesets(t.Context())
+			rulesets, err := newSettings(analyzer.Input{Provider: client}, configrepository.Protection{}).rulesets(t.Context())
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.rulesets, rulesets)
 		})
@@ -262,7 +262,7 @@ func TestSettingsTags(t *testing.T) {
 			t.Parallel()
 			client, queries := gitHub(t, "github.com", tt.repository.answer, answered)
 			degraded := &analyzer.Degraded{}
-			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configgithub.Protection{Tags: configgithub.ProtectedTags{NamePatterns: tt.patterns}})
+			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configrepository.Protection{Tags: configrepository.ProtectedTags{NamePatterns: tt.patterns}})
 			tags, err := r.tags(t.Context())
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.tags, tags)
@@ -287,7 +287,7 @@ func TestSettingsRead(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			r := newSettings(tt.provider, configgithub.Protection{})
+			r := newSettings(tt.provider, configrepository.Protection{})
 			require.Nil(t, r.s)
 			tt.want.error(t, r.read(t.Context()))
 			_, _, err := r.branches(t.Context())

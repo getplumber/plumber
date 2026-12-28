@@ -13,7 +13,7 @@ func TestCheckCapabilities(t *testing.T) {
 	t.Parallel()
 	const (
 		gl = "gitlab:\n  ci:\n    runners:\n      authorized_runners:\n"
-		gh = "github:\n  pipeline:\n    authorized_runners:\n"
+		gh = "github:\n  workflow:\n    runners:\n      authorized_runners:\n"
 	)
 	type want struct {
 		error string
@@ -76,7 +76,7 @@ func TestCheckCapabilities(t *testing.T) {
 			yaml: gl + "        authorized_runners: [{group: prod}]\n",
 			want: want{"gitlab.ci.runners.authorized_runners: authorized_runners[0]: group is for GitHub, a GitLab runner has tags only"},
 		},
-		{name: "a group on GitHub", yaml: gh + "      authorized_runners: [{group: prod}]\n"},
+		{name: "a group on GitHub", yaml: gh + "        authorized_runners: [{group: prod}]\n"},
 		{name: "an empty entry", yaml: gl + "        authorized_runners: [{}]\n", want: want{"gitlab.ci.runners.authorized_runners: authorized_runners[0]: set labels, group or both"}},
 		{
 			name: "a label that isn't a glob",

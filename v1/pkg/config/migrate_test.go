@@ -42,8 +42,9 @@ gitlab:
 			want: want{yaml: `version: "3.0"
 github:
   workflow:
-    missing_permissions:
-      enabled: false
+    permissions:
+      missing_permissions:
+        enabled: false
 gitlab:
   ci:
     image:
@@ -128,12 +129,13 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 github:
-  actions:
-    authorized_sources:
-      trust_github_official_actions: false
-      trust_same_org_actions: false
-      trusted_github_actions:
-        - actions/*
+  workflow:
+    uses:
+      authorized_sources:
+        trust_github_official_actions: false
+        trust_same_org_actions: false
+        trusted_github_actions:
+          - actions/*
 gitlab:
   ci:
     image:
@@ -208,10 +210,11 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 github:
-  actions:
-    authorized_sources:
-      trusted_github_actions:
-` + yamlItems(append(Default().Github.Actions.AuthorizedSources.TrustedGitHubActions, "my-org/*")) + `gitlab:
+  workflow:
+    uses:
+      authorized_sources:
+        trusted_github_actions:
+` + yamlItems(append(Default().Github.Workflow.Uses.AuthorizedSources.TrustedGitHubActions, "my-org/*")) + `gitlab:
   ci:
     image:
       authorized_sources:
@@ -282,11 +285,12 @@ gitlab:
 `,
 			want: want{yaml: `version: "3.0"
 github:
-  pipeline:
-    weakened_security_jobs:
-      enabled: true
-      allow_failure_must_be_false:
+  workflow:
+    jobs:
+      weakened_security_jobs:
         enabled: true
+        allow_failure_must_be_false:
+          enabled: true
 gitlab:
   ci:
     jobs:
@@ -326,14 +330,14 @@ gitlab:
 		},
 		{
 			name:  "control and v1 key",
-			input: "github:\n  container:\n    forbidden_tags: {enabled: true}\n  controls:\n    containerImageMustNotUseForbiddenTags: {enabled: false}\n",
-			want: want{errText: "github.container.forbidden_tags and github.controls.containerImageMustNotUseForbiddenTags " +
-				"both become github.container.forbidden_tags"},
+			input: "github:\n  workflow:\n    container:\n      forbidden_tags: {enabled: true}\n  controls:\n    containerImageMustNotUseForbiddenTags: {enabled: false}\n",
+			want: want{errText: "github.controls.containerImageMustNotUseForbiddenTags and github.workflow.container.forbidden_tags " +
+				"both become github.workflow.container.forbidden_tags"},
 		},
 		{
 			name:  "no version",
 			input: "github:\n  controls:\n    workflowsMustBeValid:\n      enabled: false\n",
-			want:  want{yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    invalid_workflows:\n      enabled: false\n"},
+			want:  want{yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    syntax:\n      invalid_workflows:\n        enabled: false\n"},
 		},
 		{name: "int version 2", input: "version: 2\n", want: want{yaml: "version: \"3.0\"\n"}},
 		{name: "null version", input: "version:\n", want: want{yaml: "version: \"3.0\"\n"}},
@@ -423,7 +427,7 @@ capabilities:
 func yamlItems(items []string) string {
 	var b strings.Builder
 	for _, item := range items {
-		b.WriteString("        - " + item + "\n")
+		b.WriteString("          - " + item + "\n")
 	}
 	return b.String()
 }

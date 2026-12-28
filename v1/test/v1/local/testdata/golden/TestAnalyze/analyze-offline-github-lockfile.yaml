@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls github.actions,github.pipeline
+command: plumber analyze --offline --controls github.workflow.uses
 exit: 1
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 6,
@@ -16,7 +16,7 @@ stdout: |
       {
         "code": "ISSUE-718",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "medium",
         "file": ".github/workflows/locked.yml",
         "line": 7,
@@ -26,7 +26,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 8,
@@ -36,7 +36,7 @@ stdout: |
       {
         "code": "ISSUE-718",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "medium",
         "file": ".github/workflows/locked.yml",
         "line": 8,
@@ -46,7 +46,7 @@ stdout: |
       {
         "code": "ISSUE-718",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "medium",
         "file": ".github/workflows/locked.yml",
         "line": 9,
@@ -56,7 +56,7 @@ stdout: |
       {
         "code": "ISSUE-701",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 13,
@@ -66,7 +66,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 13,
@@ -76,7 +76,7 @@ stdout: |
       {
         "code": "ISSUE-718",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "medium",
         "file": ".github/workflows/locked.yml",
         "line": 13,
@@ -86,7 +86,7 @@ stdout: |
       {
         "code": "ISSUE-701",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 15,
@@ -96,7 +96,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/locked.yml",
         "line": 15,
@@ -106,7 +106,7 @@ stdout: |
       {
         "code": "ISSUE-701",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/unlocked.yml",
         "line": 6,
@@ -116,7 +116,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/unlocked.yml",
         "line": 6,
@@ -126,7 +126,7 @@ stdout: |
       {
         "code": "ISSUE-701",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/unlocked.yml",
         "line": 7,
@@ -136,7 +136,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": ".github/workflows/unlocked.yml",
         "line": 7,
@@ -146,7 +146,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": "tools/action.yml",
         "line": 5,
@@ -156,7 +156,7 @@ stdout: |
       {
         "code": "ISSUE-701",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": "tools/action.yml",
         "line": 6,
@@ -166,7 +166,7 @@ stdout: |
       {
         "code": "ISSUE-713",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "high",
         "file": "tools/action.yml",
         "line": 6,
@@ -176,7 +176,7 @@ stdout: |
       {
         "code": "ISSUE-718",
         "analyzer": "github",
-        "control": "actions",
+        "control": "workflow.uses",
         "severity": "medium",
         "file": "tools/action.yml",
         "line": 6,
@@ -186,7 +186,7 @@ stdout: |
     ]
   }
 stderr: |
-  INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs
   WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes

@@ -17,7 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
-	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+	configrepository "github.com/getplumber/plumber/v1/pkg/config/github/repository"
 )
 
 const (
@@ -88,7 +88,7 @@ type settings struct {
 	err   error
 }
 
-func newSettings(in analyzer.Input, cfg configgithub.Protection) *settings {
+func newSettings(in analyzer.Input, cfg configrepository.Protection) *settings {
 	r := &settings{in: in, tagLimit: maxRefs}
 	r.branchNames, r.branchSearches = split(cfg.Branches.NamePatterns)
 	patterns := protection.TagPatterns(cfg.Tags.NamePatterns)

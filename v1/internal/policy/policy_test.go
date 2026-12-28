@@ -55,7 +55,7 @@ func TestEval(t *testing.T) {
 	}{
 		{
 			name:  "findings with the severity of their code",
-			pkg:   "github.container.forbidden_tags",
+			pkg:   "github.workflow.container.forbidden_tags",
 			input: settings(node),
 			want: want{
 				findings: []finding.Finding{
@@ -75,21 +75,21 @@ func TestEval(t *testing.T) {
 		},
 		{
 			name:  "no finding",
-			pkg:   "github.container.forbidden_tags",
+			pkg:   "github.workflow.container.forbidden_tags",
 			input: settings(),
 			want:  want{findings: []finding.Finding{}, error: assert.NoError},
 		},
 		{
 			name:  "no such policy",
-			pkg:   "github.container.missing",
+			pkg:   "github.workflow.container.missing",
 			input: settings(),
-			want:  want{error: errorContains("data.github.container.missing.deny returned no deny set")},
+			want:  want{error: errorContains("data.github.workflow.container.missing.deny returned no deny set")},
 		},
 		{
 			name:  "input not encodable",
-			pkg:   "github.container.forbidden_tags",
+			pkg:   "github.workflow.container.forbidden_tags",
 			input: func() {},
-			want:  want{error: errorContains("evaluate data.github.container.forbidden_tags.deny")},
+			want:  want{error: errorContains("evaluate data.github.workflow.container.forbidden_tags.deny")},
 		},
 	}
 	for _, tt := range tests {

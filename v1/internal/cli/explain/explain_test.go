@@ -94,7 +94,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "issue code of two controls",
 			args: []string{"ISSUE-102"},
-			want: want{error: assert.Error, message: "ISSUE-102 belongs to github.container and gitlab.ci.image; run 'plumber explain github.container'"},
+			want: want{error: assert.Error, message: "ISSUE-102 belongs to github.workflow.container and gitlab.ci.image; run 'plumber explain github.workflow.container'"},
 		},
 		{
 			name: "control without its block",

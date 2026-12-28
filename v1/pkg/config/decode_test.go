@@ -54,18 +54,18 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{
 			name: "check turned off, its other keys kept",
-			yaml: "github:\n  container:\n    forbidden_tags:\n      enabled: false\n",
-			want: want{change: func(c *Config) { c.Github.Container.ForbiddenTags.Enabled = false }},
+			yaml: "github:\n  workflow:\n    container:\n      forbidden_tags:\n        enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Workflow.Container.ForbiddenTags.Enabled = false }},
 		},
 		{
 			name: "control turned off, its checks kept",
-			yaml: "github:\n  container:\n    enabled: false\n",
-			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
+			yaml: "github:\n  workflow:\n    container:\n      enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Workflow.Container.Enabled = false }},
 		},
 		{
 			name: "key in another case",
-			yaml: "GitHub:\n  Container:\n    Enabled: false\n",
-			want: want{change: func(c *Config) { c.Github.Container.Enabled = false }},
+			yaml: "GitHub:\n  Workflow:\n    Container:\n      Enabled: false\n",
+			want: want{change: func(c *Config) { c.Github.Workflow.Container.Enabled = false }},
 		},
 		{
 			name: "list replaced",
@@ -74,9 +74,9 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{
 			name: "list of objects replaced",
-			yaml: "github:\n  pipeline:\n    authorized_runners: {authorized_runners: [{group: g}]}\n",
+			yaml: "github:\n  workflow:\n    runners:\n      authorized_runners: {authorized_runners: [{group: g}]}\n",
 			want: want{change: func(c *Config) {
-				c.Github.Pipeline.AuthorizedRunners.AuthorizedRunners = []control.AuthorizedRunner{{Group: "g"}}
+				c.Github.Workflow.Runners.AuthorizedRunners.AuthorizedRunners = []control.AuthorizedRunner{{Group: "g"}}
 			}},
 		},
 		{
@@ -93,13 +93,13 @@ func TestDecoderConfig(t *testing.T) {
 				c.Capabilities = []Capability{{Name: "sbom", Recognizers: []Recognizer{{Tool: "syft", Images: []string{"anchore/syft*"}}}}}
 			}},
 		},
-		{name: "null keeps the default", yaml: "github:\n  container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
+		{name: "null keeps the default", yaml: "github:\n  workflow:\n    container: ~\ngitlab: {}\n", want: want{change: func(*Config) {}}},
 		{name: "resolve depth is unknown", yaml: "analyze:\n  resolve_depth: max\n", want: want{error: "resolve_depth"}},
 		{name: "list for a min score", yaml: "analyze:\n  min_score: [90]\n", want: want{error: "min_score"}},
-		{name: "empty string for a boolean", yaml: "github:\n  container:\n    enabled: \"\"\n", want: want{error: "github.container.enabled"}},
-		{name: "number for a boolean", yaml: "github:\n  container:\n    enabled: 0\n", want: want{error: "github.container.enabled"}},
+		{name: "empty string for a boolean", yaml: "github:\n  workflow:\n    container:\n      enabled: \"\"\n", want: want{error: "github.workflow.container.enabled"}},
+		{name: "number for a boolean", yaml: "github:\n  workflow:\n    container:\n      enabled: 0\n", want: want{error: "github.workflow.container.enabled"}},
 		{name: "string for a list", yaml: "gitlab:\n  ci:\n    image:\n      forbidden_tags:\n        tags: a,b\n", want: want{error: "tags"}},
-		{name: "unknown key", yaml: "github:\n  container:\n    enable: false\n", want: want{error: "invalid keys: enable"}},
+		{name: "unknown key", yaml: "github:\n  workflow:\n    container:\n      enable: false\n", want: want{error: "invalid keys: enable"}},
 		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "want a number from 0 to 100"}},
 		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "want a number from 0 to 100"}},
 		{name: "grade", yaml: "analyze:\n  min_score: B\n", want: want{error: `"B" is a grade: give points, B starts at 71`}},

@@ -40,32 +40,32 @@ func TestControls(t *testing.T) {
 			name:    "default",
 			section: configgithub.Default(),
 			want: []string{
-				"container.forbidden_tags: github.container.forbidden_tags, reads workflows, imports",
-				"protection.branches: github.protection.branches, reads branches",
-				"protection.tags: github.protection.tags, reads workflows, rulesets, tags",
-				"pipeline.colliding_refs: github.pipeline.colliding_refs, reads workflows, imports, revisions, lockfile",
-				"pipeline.debug_trace: github.pipeline.debug_trace, reads workflows, imports",
-				"pipeline.unverified_scripts: github.pipeline.unverified_scripts, reads workflows, imports",
-				"pipeline.docker_in_docker: github.pipeline.docker_in_docker, reads workflows, imports",
-				"pipeline.weakened_security_jobs: github.pipeline.weakened_security_jobs, reads workflows, imports",
-				"actions.pinned_by_sha: github.actions.pinned_by_sha, reads workflows, imports, revisions, lockfile",
-				"actions.authorized_sources: github.actions.authorized_sources, reads workflows, imports, repositories",
-				"actions.archived: github.actions.archived, reads workflows, imports, repositories",
-				"actions.missing_refs: github.actions.missing_refs, reads workflows, imports, revisions",
-				"actions.lockfile_missing_refs: github.actions.lockfile_missing_refs, reads workflows, imports, lockfile",
-				"actions.known_cves: github.actions.known_cves, reads workflows, imports, advisories",
-				"actions.mutable_remote_code: github.actions.mutable_remote_code, reads workflows, imports, sources",
-				"secrets.persisted_credentials: github.secrets.persisted_credentials, reads workflows, imports",
-				"secrets.inherited_secrets: github.secrets.inherited_secrets, reads workflows, imports",
-				"secrets.exported_context: github.secrets.exported_context, reads workflows, imports",
-				"workflow.script_injection: github.workflow.script_injection, reads workflows, imports",
-				"workflow.env_injection: github.workflow.env_injection, reads workflows, imports",
-				"workflow.dangerous_triggers: github.workflow.dangerous_triggers, reads workflows, imports",
-				"workflow.untrusted_checkout: github.workflow.untrusted_checkout, reads workflows, imports",
-				"workflow.untrusted_cache_writes: github.workflow.untrusted_cache_writes, reads workflows, imports",
-				"workflow.missing_permissions: github.workflow.missing_permissions, reads workflows",
-				"workflow.write_all_permissions: github.workflow.write_all_permissions, reads workflows",
-				"workflow.invalid_workflows: github.workflow.invalid_workflows, reads workflows",
+				"workflow.container.forbidden_tags: github.workflow.container.forbidden_tags, reads workflows, imports",
+				"workflow.services.docker_in_docker: github.workflow.services.docker_in_docker, reads workflows, imports",
+				"workflow.env.debug_trace: github.workflow.env.debug_trace, reads workflows, imports",
+				"workflow.run.script_injection: github.workflow.run.script_injection, reads workflows, imports",
+				"workflow.run.env_injection: github.workflow.run.env_injection, reads workflows, imports",
+				"workflow.run.unverified_scripts: github.workflow.run.unverified_scripts, reads workflows, imports",
+				"workflow.jobs.weakened_security_jobs: github.workflow.jobs.weakened_security_jobs, reads workflows, imports",
+				"workflow.uses.colliding_refs: github.workflow.uses.colliding_refs, reads workflows, imports, revisions, lockfile",
+				"workflow.uses.pinned_by_sha: github.workflow.uses.pinned_by_sha, reads workflows, imports, revisions, lockfile",
+				"workflow.uses.archived: github.workflow.uses.archived, reads workflows, imports, repositories",
+				"workflow.uses.known_cves: github.workflow.uses.known_cves, reads workflows, imports, advisories",
+				"workflow.uses.missing_refs: github.workflow.uses.missing_refs, reads workflows, imports, revisions",
+				"workflow.uses.lockfile_missing_refs: github.workflow.uses.lockfile_missing_refs, reads workflows, imports, lockfile",
+				"workflow.uses.authorized_sources: github.workflow.uses.authorized_sources, reads workflows, imports, repositories",
+				"workflow.uses.mutable_remote_code: github.workflow.uses.mutable_remote_code, reads workflows, imports, sources",
+				"workflow.secrets.inherited_secrets: github.workflow.secrets.inherited_secrets, reads workflows, imports",
+				"workflow.secrets.persisted_credentials: github.workflow.secrets.persisted_credentials, reads workflows, imports",
+				"workflow.secrets.exported_context: github.workflow.secrets.exported_context, reads workflows, imports",
+				"workflow.triggers.untrusted_cache_writes: github.workflow.triggers.untrusted_cache_writes, reads workflows, imports",
+				"workflow.triggers.dangerous_triggers: github.workflow.triggers.dangerous_triggers, reads workflows, imports",
+				"workflow.triggers.untrusted_checkout: github.workflow.triggers.untrusted_checkout, reads workflows, imports",
+				"workflow.permissions.missing_permissions: github.workflow.permissions.missing_permissions, reads workflows",
+				"workflow.permissions.write_all_permissions: github.workflow.permissions.write_all_permissions, reads workflows",
+				"workflow.syntax.invalid_workflows: github.workflow.syntax.invalid_workflows, reads workflows",
+				"repository.protection.branches: github.repository.protection.branches, reads branches",
+				"repository.protection.tags: github.repository.protection.tags, reads workflows, rulesets, tags",
 			},
 		},
 		{name: "every control left out", section: &configgithub.Github{}},
@@ -74,7 +74,7 @@ func TestControls(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			got := controls(tt.section, nil)
-			assert.Equal(t, "container", got[0].Name)
+			assert.Equal(t, "workflow.container", got[0].Name)
 			assert.Equal(t, tt.want, describe(got))
 		})
 	}
@@ -82,9 +82,11 @@ func TestControls(t *testing.T) {
 
 func everyCheckOn() *configgithub.Github {
 	section := configgithub.Default()
-	for _, topic := range reflect.ValueOf(section).Elem().Fields() {
-		for _, field := range topic.Fields() {
-			field.FieldByName("Enabled").SetBool(true)
+	for _, group := range reflect.ValueOf(section).Elem().Fields() {
+		for _, ctl := range group.Fields() {
+			for _, field := range ctl.Fields() {
+				field.FieldByName("Enabled").SetBool(true)
+			}
 		}
 	}
 	return section
@@ -98,6 +100,11 @@ func checkNames(all []check.Control) []string {
 		}
 	}
 	return names
+}
+
+func turnOff(path string) string {
+	keys := strings.Split(path, ".")
+	return `{"` + strings.Join(keys, `": {"`) + `": {"enabled": false}` + strings.Repeat("}", len(keys))
 }
 
 func TestControlsFollowEnabled(t *testing.T) {
@@ -118,13 +125,13 @@ func TestControlsFollowEnabled(t *testing.T) {
 	for _, c := range all {
 		tests = append(tests, test{
 			name: c.Name,
-			off:  fmt.Sprintf(`{%q: {"enabled": false}}`, c.Name),
+			off:  turnOff(c.Name),
 			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
 		})
 		for _, ck := range c.Checks {
 			tests = append(tests, test{
 				name: c.Name + "." + ck.Name,
-				off:  fmt.Sprintf(`{%q: {%q: {"enabled": false}}}`, c.Name, ck.Name),
+				off:  turnOff(c.Name + "." + ck.Name),
 				want: without(func(name string) bool { return name == c.Name+"."+ck.Name }),
 			})
 		}

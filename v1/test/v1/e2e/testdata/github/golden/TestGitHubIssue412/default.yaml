@@ -1,4 +1,4 @@
-command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls github.pipeline -o report.json
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-412 --controls github.workflow.services -o report.json
 exit: 1
 report: |
   {
@@ -6,7 +6,7 @@ report: |
       {
         "analyzer": "github",
         "code": "ISSUE-412",
-        "control": "pipeline",
+        "control": "workflow.services",
         "file": ".github/workflows/ci.yml",
         "job": "build",
         "line": 11,

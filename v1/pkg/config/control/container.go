@@ -8,7 +8,7 @@ func ForbiddenTagsIssues() []Issue {
 			Severity:    SeverityMedium,
 			Title:       "Forbidden container image tag",
 			Description: "A container image in the pipeline uses a tag that is forbidden by the configuration (e.g., 'latest', 'dev'). Mutable tags make builds non-reproducible because the underlying image can change without notice.",
-			Remediation: "Pin the image to a specific immutable version tag (e.g., 'python:3.12.1' instead of 'python:latest'). Configure forbidden tags in .plumber.yaml under github.container.forbidden_tags.tags or gitlab.ci.image.forbidden_tags.tags.",
+			Remediation: "Pin the image to a specific immutable version tag (e.g., 'python:3.12.1' instead of 'python:latest'). Configure forbidden tags in .plumber.yaml under github.workflow.container.forbidden_tags.tags or gitlab.ci.image.forbidden_tags.tags.",
 			Role:        RoleEntry,
 			EntryKind:   EntryMutableDependency,
 		},

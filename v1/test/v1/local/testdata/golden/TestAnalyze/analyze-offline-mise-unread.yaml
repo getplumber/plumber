@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls github.container,mise
+command: plumber analyze --offline --controls github.workflow.container,mise
 exit: 3
 stdout: |
   {
@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-102",
         "analyzer": "github",
-        "control": "container",
+        "control": "workflow.container",
         "severity": "medium",
         "file": ".github/workflows/ci.yml",
         "line": 5,
@@ -18,7 +18,7 @@ stdout: |
       {
         "code": "ISSUE-103",
         "analyzer": "github",
-        "control": "container",
+        "control": "workflow.container",
         "severity": "high",
         "file": ".github/workflows/ci.yml",
         "line": 5,

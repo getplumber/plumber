@@ -1,34 +1,22 @@
 package github
 
-import "github.com/getplumber/plumber/v1/pkg/config/control"
+import (
+	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/pkg/config/github/repository"
+	"github.com/getplumber/plumber/v1/pkg/config/github/workflow"
+)
 
 type Github struct {
-	Container  Container  `json:"container"`
-	Protection Protection `json:"protection"`
-	Pipeline   Pipeline   `json:"pipeline"`
-	Actions    Actions    `json:"actions"`
-	Secrets    Secrets    `json:"secrets"`
-	Workflow   Workflow   `json:"workflow"`
+	Workflow   workflow.Workflow     `json:"workflow"`
+	Repository repository.Repository `json:"repository"`
 }
 
 func Default() *Github {
-	return &Github{
-		Container:  defaultContainer(),
-		Protection: defaultProtection(),
-		Pipeline:   defaultPipeline(),
-		Actions:    defaultActions(),
-		Secrets:    defaultSecrets(),
-		Workflow:   defaultWorkflow(),
-	}
+	return &Github{Workflow: workflow.Default(), Repository: repository.Default()}
 }
 
 func Controls() []control.Control {
-	return []control.Control{
-		container(),
-		protection(),
-		pipeline(),
-		actions(),
-		secrets(),
-		workflow(),
-	}
+	return slices.Concat(workflow.Controls(), repository.Controls())
 }

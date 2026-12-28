@@ -2,9 +2,7 @@ package github
 
 import (
 	"encoding/json"
-	"maps"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,40 +15,33 @@ func TestGithub(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(Github{})
 	require.NoError(t, err)
-	var got map[string]control.Toggle
+	var got map[string]map[string]control.Toggle
 	require.NoError(t, json.Unmarshal(data, &got))
-	assert.Equal(t, map[string]control.Toggle{"container": {}, "protection": {}, "pipeline": {}, "actions": {}, "secrets": {}, "workflow": {}}, got, "the zero section lists every topic, turned off")
-}
-
-func jsonKeys(t *testing.T, v any) []string {
-	t.Helper()
-	data, err := json.Marshal(v)
-	require.NoError(t, err)
-	var m map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &m))
-	return slices.Collect(maps.Keys(m))
+	assert.Equal(t, map[string]map[string]control.Toggle{
+		"workflow":   {"container": {}, "services": {}, "env": {}, "run": {}, "jobs": {}, "runners": {}, "uses": {}, "secrets": {}, "triggers": {}, "permissions": {}, "syntax": {}},
+		"repository": {"protection": {}},
+	}, got, "the zero section lists every control, turned off")
 }
 
 func TestDefault(t *testing.T) {
 	t.Parallel()
-	off := []string{
-		"Pipeline.AuthorizedRunners",
-		"Workflow.RequiredActions",
-	}
+	off := []string{"Workflow.Runners.AuthorizedRunners", "Workflow.Uses.RequiredActions"}
 	got := Default()
 	var gotOff []string
-	topics := reflect.ValueOf(got).Elem()
-	for topicField, topic := range topics.Fields() {
-		assert.True(t, topic.FieldByName("Enabled").Bool(), "%s is off by default", topicField.Name)
-		for checkField, check := range topic.Fields() {
-			if !checkField.Anonymous && !check.FieldByName("Enabled").Bool() {
-				gotOff = append(gotOff, topicField.Name+"."+checkField.Name)
+	for groupField, group := range reflect.ValueOf(got).Elem().Fields() {
+		for controlField, ctl := range group.Fields() {
+			name := groupField.Name + "." + controlField.Name
+			assert.True(t, ctl.FieldByName("Enabled").Bool(), "%s is off by default", name)
+			for checkField, check := range ctl.Fields() {
+				if !checkField.Anonymous && !check.FieldByName("Enabled").Bool() {
+					gotOff = append(gotOff, name+"."+checkField.Name)
+				}
 			}
 		}
 	}
 	assert.ElementsMatch(t, off, gotOff, "checks off by default")
-	got.Container.ForbiddenTags.Tags[0] = "changed"
-	assert.Equal(t, "latest", Default().Container.ForbiddenTags.Tags[0])
+	got.Workflow.Container.ForbiddenTags.Tags[0] = "changed"
+	assert.Equal(t, "latest", Default().Workflow.Container.ForbiddenTags.Tags[0])
 }
 
 func TestControls(t *testing.T) {
@@ -59,5 +50,8 @@ func TestControls(t *testing.T) {
 	for _, c := range Controls() {
 		got = append(got, c.Name)
 	}
-	assert.Equal(t, []string{"container", "protection", "pipeline", "actions", "secrets", "workflow"}, got)
+	assert.Equal(t, []string{
+		"workflow.container", "workflow.services", "workflow.env", "workflow.run", "workflow.jobs", "workflow.runners", "workflow.uses", "workflow.secrets", "workflow.triggers", "workflow.permissions", "workflow.syntax",
+		"repository.protection",
+	}, got)
 }

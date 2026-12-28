@@ -2,12 +2,18 @@ command: plumber explain --list
 exit: 0
 stdout: |
   github:
-    github.actions                  The third-party actions the workflows use.
-    github.container                Where the jobs' container images come from and how they are referenced.
-    github.pipeline                 What the jobs run, where they run, how they are configured, and what the pipeline must include.
-    github.protection               The protection of branches and tags in the project settings.
-    github.secrets                  How the workflows handle secrets and credentials.
-    github.workflow                 The workflows' triggers, permissions and scripts, and the actions they must use.
+    github.repository.protection    The protection of branches and tags in the repository settings.
+    github.workflow.container       Where the jobs' container images come from and how they are referenced.
+    github.workflow.env             The environment variables the workflows set.
+    github.workflow.jobs            Whether the security jobs can still fail the workflow.
+    github.workflow.permissions     The permissions the workflows give their token.
+    github.workflow.run             The scripts the steps run.
+    github.workflow.runners         The runners the jobs run on.
+    github.workflow.secrets         How the workflows handle secrets and credentials.
+    github.workflow.services        The services the jobs start.
+    github.workflow.syntax          Whether GitHub can read the workflows.
+    github.workflow.triggers        What the events that start the workflows let untrusted code do.
+    github.workflow.uses            The actions and reusable workflows the workflows use: where they come from, their versions, and the ones that must be there.
 
   gitlab:
     gitlab.ci.image                 Where the jobs' images come from and how they are referenced.

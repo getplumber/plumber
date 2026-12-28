@@ -13,8 +13,8 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 ## Steps
 
-1. **Configuration.** In `pkg/config/<block>/<control>.go` (on GitLab, `<control>` is a path such as `ci/image`), or `pkg/config/control/<control>.go` when both providers
-   have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
+1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go`, or `pkg/config/control/` when both
+   providers have the check: its settings, its default and its ISSUE codes with their texts. `Setting` names the block that
    turns a code on. A new code goes in the frozen list of `pkg/config/catalog_test.go`; an existing one never changes
    ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to `docs/config-reference.md`.
 2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `scripts`, `workflows`…). Mark one
@@ -30,10 +30,10 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    in `internal/analyzer/control/<control>/`, such as `container.ForbiddenTagsInput`.
 4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`, such as
    `image.ForbiddenTags(c.ForbiddenTags)`.
-5. **Policy.** `internal/policy/policies/<block>/<control>/<check>/policy.rego`, package named after the path. A check
+5. **Policy.** `internal/policy/policies/<block>/<group>/<control>/<check>/policy.rego`, package named after the path. A check
    both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
    `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one control share go
-   in `policies/<block>/<control>/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
+   in `policies/<block>/<group>/<control>/<name>/`, which isn't a check. Each `deny` rule has `# METADATA` with a title, a description and
    `entrypoint: true`, and returns `{code, file, line, message}`. Rules hold every decision: matching the
    settings, exemptions, what is left out. Data work found here, like parsing or folding a name, goes back to step 3.
 6. **Tests.** `policy_test.rego` beside it is table-driven, like Go: a `cases` object keyed by name, and

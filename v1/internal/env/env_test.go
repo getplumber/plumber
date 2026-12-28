@@ -47,12 +47,12 @@ func TestLoad(t *testing.T) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600))
 		return name
 	}
-	off := write("off.yaml", "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
-	noExt := write("custom", "version: \"3.0\"\ngithub:\n  container:\n    enabled: false\n")
-	upper := write("upper.yaml", "version: \"3.0\"\nGitHub:\n  Container:\n    Enabled: false\n")
-	unknown := write("unknown.yaml", "version: \"3.0\"\ngithub:\n  container:\n    not_a_real_option: true\n")
+	off := write("off.yaml", "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n")
+	noExt := write("custom", "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n")
+	upper := write("upper.yaml", "version: \"3.0\"\nGitHub:\n  Workflow:\n    Container:\n      Enabled: false\n")
+	unknown := write("unknown.yaml", "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      not_a_real_option: true\n")
 	emptyControls := write("controls.yaml", "version: \"3.0\"\ncontrols: {}\n")
-	wrongType := write("type.yaml", "version: \"3.0\"\ngithub:\n  container:\n    enabled: [true]\n")
+	wrongType := write("type.yaml", "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: [true]\n")
 	empty := write("empty.yaml", "")
 	broken := write("broken.yaml", "version: \"3.0\"\ngithub: [controls\n")
 	list := write("list.yaml", "- a\n")
@@ -86,9 +86,9 @@ func TestLoad(t *testing.T) {
 			defaultFile: "version: \"3.0\"\ngitlab:\n  ci:\n    image:\n      enabled: false\n",
 			want:        want{change: func(c *config.Config) { c.Gitlab.CI.Image.Enabled = false }, file: filepath.Join(dir, config.DefaultFile)},
 		},
-		{name: "named file", file: off, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off}},
-		{name: "file without extension", file: noExt, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: noExt}},
-		{name: "keys in another case", file: upper, want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: upper}},
+		{name: "named file", file: off, want: want{change: func(c *config.Config) { c.Github.Workflow.Container.Enabled = false }, file: off}},
+		{name: "file without extension", file: noExt, want: want{change: func(c *config.Config) { c.Github.Workflow.Container.Enabled = false }, file: noExt}},
+		{name: "keys in another case", file: upper, want: want{change: func(c *config.Config) { c.Github.Workflow.Container.Enabled = false }, file: upper}},
 		{name: "v0 empty controls", file: emptyControls, want: want{error: "read controls.yaml: this is a v0 configuration"}},
 		{name: "no path, no default file", want: want{change: func(*config.Config) {}}},
 		{
@@ -107,7 +107,7 @@ func TestLoad(t *testing.T) {
 			name: "PLUMBER_VERSION leaves the file alone",
 			file: off,
 			env:  map[string]string{"PLUMBER_VERSION": "2.0", "PLUMBER_GITHUB": "x"},
-			want: want{change: func(c *config.Config) { c.Github.Container.Enabled = false }, file: off},
+			want: want{change: func(c *config.Config) { c.Github.Workflow.Container.Enabled = false }, file: off},
 		},
 		{name: "a second load forgets the first file", first: off, want: want{change: func(*config.Config) {}}},
 		{name: "no path, invalid default file", defaultFile: "version: \"2.0\"\n", want: want{error: "/.plumber.yaml: this is a v0 configuration"}},
@@ -116,7 +116,7 @@ func TestLoad(t *testing.T) {
 		{name: "broken YAML", file: broken, want: want{error: "read broken.yaml: parse the configuration: yaml: line "}},
 		{name: "not a mapping", file: list, want: want{error: "read list.yaml: parse the configuration: "}},
 		{name: "directory", file: "sub", want: want{error: "read the configuration: "}},
-		{name: "unknown key", file: unknown, want: want{error: `read unknown.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
+		{name: "unknown key", file: unknown, want: want{error: `read unknown.yaml: unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`}},
 		{name: "value of the wrong type", file: wrongType, want: want{error: "read type.yaml: decode the configuration: "}},
 		{name: "nothing set", want: want{change: func(*config.Config) {}}},
 		{name: "file only", file: static, want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }, file: static}},

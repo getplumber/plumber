@@ -46,7 +46,7 @@ A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
 
 Examples:
   plumber explain gitlab.ci.image
-  plumber explain github.container
+  plumber explain github.workflow.container
   plumber explain --list`,
 		Args:              c.readArgs,
 		ValidArgsFunction: c.completeControl,

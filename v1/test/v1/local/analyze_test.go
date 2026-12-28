@@ -30,7 +30,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-unknown-skip-control", args: []string{"analyze", "--provider", "github", "a/b", "--skip-controls", "bogusControl"}},
 		{
 			name: "analyze-controls-and-skip-controls",
-			args: []string{"analyze", "--provider", "github", "a/b", "--controls", "github.container", "--skip-controls", "github.container"},
+			args: []string{"analyze", "--provider", "github", "a/b", "--controls", "github.workflow.container", "--skip-controls", "github.workflow.container"},
 		},
 		{name: "analyze-bad-threshold", args: []string{"analyze", "--provider", "github", "a/b", "--threshold", "150"}},
 		{name: "analyze-bad-provider", args: []string{"analyze", "--provider", "bogus", "a/b"}},
@@ -90,18 +90,18 @@ func TestAnalyze(t *testing.T) {
 		},
 		{
 			name: "analyze-offline-github-authorized-runners",
-			args: []string{"analyze", "--offline", "-c", "runners.plumber.yaml", "--controls", "github.pipeline"},
+			args: []string{"analyze", "--offline", "-c", "runners.plumber.yaml", "--controls", "github.workflow.runners"},
 			dir:  "github-runners",
 		},
 		{
 			name: "analyze-offline-github-lockfile",
-			args: []string{"analyze", "--offline", "--controls", "github.actions,github.pipeline"},
+			args: []string{"analyze", "--offline", "--controls", "github.workflow.uses"},
 			env:  []string{"GITHUB_REPOSITORY=b/r"},
 			dir:  "github-lockfile",
 		},
 		{
 			name: "analyze-offline-github-own-action",
-			args: []string{"analyze", "--offline", "--controls", "github.actions"},
+			args: []string{"analyze", "--offline", "--controls", "github.workflow.uses"},
 			dir:  "github-own-action",
 		},
 		{
@@ -123,7 +123,7 @@ func TestAnalyze(t *testing.T) {
 		},
 		{name: "analyze-offline-mise-required", args: []string{"analyze", "--offline"}, dir: "mise-required"},
 		{name: "analyze-offline-mise-nested", args: []string{"analyze", "--offline"}, dir: "mise-nested"},
-		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "github.container,mise"}, dir: "mise-unread"},
+		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "github.workflow.container,mise"}, dir: "mise-unread"},
 		{
 			name:   "analyze-offline-mise-issue-1001",
 			args:   []string{"analyze", "--offline", "-c", "mise-lockfile.plumber.yaml", "--controls", "mise"},
@@ -236,7 +236,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-ci-file-with-target", args: []string{"analyze", "--provider", "gitlab", "a/b", "--ci-file", "gitlab/local.yml"}},
 		{
 			name:   "analyze-config-off",
-			args:   []string{"analyze", "--provider", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "github.container"},
+			args:   []string{"analyze", "--provider", "github", "a/b", "-c", "overlay.plumber.yaml", "--controls", "github.workflow.container"},
 			inputs: []string{"overlay.plumber.yaml"},
 		},
 		{

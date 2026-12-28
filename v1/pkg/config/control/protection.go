@@ -31,7 +31,7 @@ func TagsIssues() []Issue {
 			Severity:    SeverityCritical,
 			Title:       "Tag pattern not protected",
 			Description: "Tags in use (all tags by default, or the configured patterns) are not fully protected: anyone with push access can move, delete or create a release tag, and ship code that consumers pinned to that tag, or that a tag-triggered release workflow publishes, without review.",
-			Remediation: "Protect all tags with one rule. On GitLab: Settings > Repository > Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings > Rulesets > Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With github.protection.tags.name_patterns or gitlab.project.protection.tags.name_patterns set in .plumber.yaml, target those patterns instead.",
+			Remediation: "Protect all tags with one rule. On GitLab: Settings > Repository > Protected tags, add `*` with Maintainers (or a narrower set) allowed to create. On GitHub: Settings > Rulesets > Rulesets, add an active tag ruleset targeting All tags with Restrict creations, Restrict updates and Restrict deletions, and grant your release automation a bypass. With github.repository.protection.tags.name_patterns or gitlab.project.protection.tags.name_patterns set in .plumber.yaml, target those patterns instead.",
 			Role:        RoleGate,
 		},
 	}

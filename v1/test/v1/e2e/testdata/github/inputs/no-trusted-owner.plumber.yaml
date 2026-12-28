@@ -1,5 +1,6 @@
 version: "3.0"
 github:
-  actions:
-    pinned_by_sha:
-      trusted_owners: []
+  workflow:
+    uses:
+      pinned_by_sha:
+        trusted_owners: []

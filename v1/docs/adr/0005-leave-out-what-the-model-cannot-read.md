@@ -2,7 +2,7 @@
 
 A node whose shape the provider's schema doesn't allow is left out of the model and recorded as a problem, which the
 analyzer logs as a warning. Parsing goes on, so one bad node doesn't hide the findings of the rest of the file. On
-GitHub, a workflow file that GitHub refuses as a whole is left out the same way, and `workflow.invalid_workflows`
+GitHub, a workflow file that GitHub refuses as a whole is left out the same way, and `github.workflow.syntax.invalid_workflows`
 reports it: invalid YAML, a key that isn't a string or is defined twice whatever its case, or a file, `jobs` or `name`
 of the wrong type. GitLab has a single CI file, so there invalid YAML is an error.
 

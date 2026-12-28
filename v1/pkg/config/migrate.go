@@ -41,8 +41,8 @@ var (
 	errBothControls = errors.New("both controls and gitlab.controls are set: merge them under gitlab.controls")
 	droppedKeys     = []string{versionKey, "extends", "engine"}
 	droppedFields   = []string{
-		"github.pipeline.weakened_security_jobs.rules_must_not_be_redefined",
-		"github.pipeline.weakened_security_jobs.when_must_not_be_manual",
+		"github.workflow.jobs.weakened_security_jobs.rules_must_not_be_redefined",
+		"github.workflow.jobs.weakened_security_jobs.when_must_not_be_manual",
 	}
 )
 
@@ -59,7 +59,7 @@ type allowlist struct {
 }
 
 var allowlists = []allowlist{
-	{path: "github.actions.authorized_sources", list: "trusted_github_actions", defaults: func(c *Config) any { return c.Github.Actions.AuthorizedSources }},
+	{path: "github.workflow.uses.authorized_sources", list: "trusted_github_actions", defaults: func(c *Config) any { return c.Github.Workflow.Uses.AuthorizedSources }},
 	{path: "gitlab.ci.image.authorized_sources", list: "trusted_urls", defaults: func(c *Config) any { return c.Gitlab.CI.Image.AuthorizedSources }},
 }
 
