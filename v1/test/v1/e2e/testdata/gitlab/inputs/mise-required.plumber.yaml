@@ -1,0 +1,8 @@
+version: "3.0"
+mise:
+  enabled: true
+  required: true
+  lockfile:
+    enabled: false
+  versions:
+    enabled: false

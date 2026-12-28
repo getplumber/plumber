@@ -19,6 +19,9 @@ const (
 const (
 	githubTarget = "getplumber-examples/plumber-cli-e2e"
 	gitlabTarget = "getplumber/examples/plumber-cli-e2e"
+
+	githubMiseTarget = "getplumber-examples/plumber-mise-example"
+	gitlabMiseTarget = "getplumber/examples/plumber-mise-example"
 )
 
 var plumberBin string

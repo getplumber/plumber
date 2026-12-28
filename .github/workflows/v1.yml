@@ -71,7 +71,8 @@ jobs:
 
   # The e2e rows of the rewrite (test/v1/e2e), one per ISSUE code and
   # configuration, on the plumber-cli-e2e fixture repository of each provider,
-  # one job per provider. The old CLI's suite (test/v0/e2e) has no job: run
+  # and one row for the mise codes on plumber-mise-example, with one job per
+  # provider. The old CLI's suite (test/v0/e2e) has no job: run
   # `make -C v1 test-e2e` locally.
   cli-v1-e2e-github:
     name: CLI suite (v1, e2e, GitHub)
@@ -118,9 +119,10 @@ jobs:
           go-version-file: go.mod
 
       # The secret is a fine-grained GitLab token of a Maintainer that reads the
-      # fixture project only: Project, Repository, Branch, Commit, Repository Tag,
-      # CI Config, Variable, Protected Branch, Protected Tag, Approval
-      # Configuration and Approval Rule, all Read.
+      # two fixture projects only, plumber-cli-e2e and plumber-mise-example:
+      # Project, Repository, Branch, Commit, Repository Tag, CI Config, Variable,
+      # Protected Branch, Protected Tag, Approval Configuration and Approval
+      # Rule, all Read.
       - name: Run the GitLab e2e rows
         env:
           GITLAB_TOKEN: ${{ secrets.PLUMBER_E2E_GITLAB_TOKEN }}

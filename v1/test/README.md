@@ -7,7 +7,7 @@ The suites build `plumber`, run it as a user would and compare the result with a
 | Package | Runs | Needs |
 |---|---|---|
 | `v0/local`, `v1/local` | Inputs that make no backend request: help, usage errors, `config`, `explain`, … | nothing |
-| `v0/e2e`, `v1/e2e` | One test per ISSUE code, against the provider's fixture repository | a token |
+| `v0/e2e`, `v1/e2e` | One test per ISSUE code, against the provider's fixture repository. The mise codes share one | a token |
 | `corpus` | Ten real projects, each analyzed with the old CLI and v1, whose findings are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
 
 ## Adding a local row
@@ -36,6 +36,12 @@ its own `action` branch, or an `actions/*` one at a fixed version.
 On v1, `--controls` runs every check of the control that is on, so a fixture that breaks two of them shows both. A row
 only passes the flags the rewrite has so far. With no `.plumber.yaml` in the sandbox, it runs the built-in default.
 
+The mise codes are the exception. `TestGitHubMiseExample` and `TestGitLabMiseExample` analyze the whole
+`plumber-mise-example` repository, which has one folder per code, so one run covers every mise code but ISSUE-1010. That
+one needs a repository with no mise config, so its row uses `main` of the usual fixture. Each mise code also has a local
+row, `analyze-offline-mise-*`. The two example rows are pinned to a commit: after a change in an example repository,
+move the commit in the test and read the diff of the golden.
+
 Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v1/e2e`.
 
 ## Running the e2e suites
@@ -46,6 +52,7 @@ Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./te
   less, they report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
+- Keep `main` of both fixtures without a mise config, for row 1010.
 - Keep the `action` branch on the GitHub fixture, and its commit: row 718 uses its action.
 - Keep `issue-402-ref` on the GitHub fixture as both a branch and a tag, for row 402. No rule protects the tag, so rows
   501 and 505 turn the tag check off, and row 510 only checks `v*`.

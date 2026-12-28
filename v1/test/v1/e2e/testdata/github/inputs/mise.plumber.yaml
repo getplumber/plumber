@@ -1,0 +1,23 @@
+version: "3.0"
+mise:
+  enabled: true
+  required: true
+  exempt_paths: ["exempt-path/**"]
+  lockfile:
+    enabled: true
+    require_checksums: true
+    require_provenance: ["aqua:*"]
+    trusted_provenance: [slsa, github-attestations, cosign]
+    required_platforms: [linux-x64, macos-arm64]
+    minimum_lockfile_version: 5
+  versions:
+    enabled: true
+  sources:
+    enabled: true
+    trusted_tools: ["core:*", "aqua:*", "github:FiloSottile/*"]
+    trusted_registries: ["https://github.com/*", "https://nodejs.org/*"]
+    trusted_replacement: []
+    trusted_options: []
+  tasks:
+    enabled: true
+    required: [lint, test]

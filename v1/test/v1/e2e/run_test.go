@@ -62,14 +62,14 @@ var tokens = map[string]*providerToken{
 		name:    "GitHub",
 		read:    sync.OnceValue(func() string { return cmp.Or(os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")) }),
 		export:  "GITHUB_TOKEN (or GH_TOKEN)",
-		access:  "read access to getplumber-examples/plumber-cli-e2e",
+		access:  "read access to getplumber-examples/plumber-cli-e2e and plumber-mise-example",
 		plumber: "GITHUB_TOKEN",
 	},
 	providerGitLab: {
 		name:    "GitLab",
 		read:    sync.OnceValue(func() string { return os.Getenv("GITLAB_TOKEN") }),
 		export:  "GITLAB_TOKEN",
-		access:  "read access to getplumber/examples/plumber-cli-e2e",
+		access:  "read access to getplumber/examples/plumber-cli-e2e and plumber-mise-example",
 		plumber: "GITLAB_TOKEN",
 	},
 }

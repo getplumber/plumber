@@ -54,7 +54,8 @@ Read what the task needs:
 5. The black-box suites protect behavior, and a row exists because its behavior is worth protecting. `test/v0` runs the
    old CLI and `test/v1` the rewrite, with the same file, test, row and golden names. The four packages share no code.
    When you add or change a command, flag, output format or exit code, add or update its row in the same PR.
-6. Local rows run offline, with no token. e2e rows run one ISSUE code each against a fixture repository.
+6. Local rows run offline, with no token. e2e rows run one ISSUE code each against a fixture repository,
+   except the mise codes, which share one row ([test/README.md](test/README.md)).
 7. Every row has a golden file, and one without it fails. Read the diff of a golden before you commit it, and say in the
    PR why each v1 golden that changes, or differs from its v0 namesake, does.
 8. Run `make -C v1 lint` before you open a PR: 0 issues, with the golangci-lint version `v1.yml` pins (v2.15.0). A

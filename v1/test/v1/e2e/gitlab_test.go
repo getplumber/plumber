@@ -426,3 +426,33 @@ func TestGitLabIssue601(t *testing.T) {
 		})
 	}
 }
+
+func TestGitLabIssue1010(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "mise-required",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "main", "--controls", "mise", "--config", "mise-required.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"mise-required.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
+
+func TestGitLabMiseExample(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "mise",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabMiseTarget, "--ref", "e90969f1bec9336bf7c154fb5d0266e1e50a913d", "--controls", "mise", "--config", "mise.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"mise.plumber.yaml"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, providerGitLab, tt)
+		})
+	}
+}
