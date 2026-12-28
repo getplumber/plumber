@@ -56,7 +56,7 @@ func TestFailingJobs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			jobs := []model.Job{{ID: "lint"}, {ID: "analyze", ContinueOnError: model.Scalar{Value: "true", Line: 5}}}
-			assert.Equal(t, tt.want.jobs, failingJobs(&document.Document{Workflows: []*model.Workflow{{Path: tt.path, Jobs: jobs}}}))
+			assert.Equal(t, tt.want.jobs, failingJobs(&document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: tt.path}, Jobs: jobs}}}))
 		})
 	}
 }

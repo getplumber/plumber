@@ -34,10 +34,10 @@ func workflowCalls(doc *document.Document) []workflowCall {
 				continue
 			}
 			passed := job.Secrets.Inherit
-			if !text.Spend(w.Path, job.Uses, passed.Value) {
+			if !text.Spend(w.Plumber.Path, job.Uses, passed.Value) {
 				break
 			}
-			out = append(out, workflowCall{File: w.Path, Line: passed.Line, Job: job.ID, Uses: job.Uses, Secrets: passed.Value})
+			out = append(out, workflowCall{File: w.Plumber.Path, Line: passed.Line, Job: job.ID, Uses: job.Uses, Secrets: passed.Value})
 		}
 	}
 	text.Report(doc, "the calls")

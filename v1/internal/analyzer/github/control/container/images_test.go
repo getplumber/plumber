@@ -13,7 +13,7 @@ import (
 func TestImages(t *testing.T) {
 	t.Parallel()
 	workflow := func(jobs ...model.Job) []*model.Workflow {
-		return []*model.Workflow{{Path: "ci.yml", Jobs: jobs}}
+		return []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: jobs}}
 	}
 	image := func(ref string, line int) shared.Image {
 		return shared.Image{Ref: ref, Job: "build", File: "ci.yml", Line: line, Resolved: true}
@@ -26,43 +26,43 @@ func TestImages(t *testing.T) {
 	}{
 		{
 			name:      "the job's container",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "node:22", Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "node:22", Plumber: model.ContainerFacts{Line: 4}}}),
 			want:      []shared.Image{image("node:22", 4)},
 		},
 		{
 			name: "each image of a matrix, at the container's line",
 			workflows: workflow(model.Job{ID: "build", Container: &model.Container{
-				Image: "${{ matrix.image }}", Line: 4, Resolved: []string{"node:22", "node:latest"},
+				Image: "${{ matrix.image }}", Plumber: model.ContainerFacts{Line: 4, Resolved: []string{"node:22", "node:latest"}},
 			}}),
 			want: []shared.Image{image("node:22", 4), image("node:latest", 4)},
 		},
 		{
 			name: "docker:// steps",
 			workflows: workflow(model.Job{ID: "build", Steps: []model.Step{
-				{Uses: "actions/checkout@v6", Line: 6},
-				{Uses: "docker://alpine:3", Line: 7},
+				{Uses: "actions/checkout@v6", Plumber: model.StepFacts{Line: 6}},
+				{Uses: "docker://alpine:3", Plumber: model.StepFacts{Line: 7}},
 			}}),
 			want: []shared.Image{image("alpine:3", 7)},
 		},
 		{
 			name:      "an expression that isn't resolved",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "${{ matrix.image }}", Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Image: "${{ matrix.image }}", Plumber: model.ContainerFacts{Line: 4}}}),
 			want:      []shared.Image{{Ref: "${{ matrix.image }}", Job: "build", File: "ci.yml", Line: 4}},
 		},
 		{
 			name:      "an empty container",
-			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Line: 4}}),
+			workflows: workflow(model.Job{ID: "build", Container: &model.Container{Plumber: model.ContainerFacts{Line: 4}}}),
 		},
 		{
 			name: "imports: a workflow, the image of a docker action, and the docker:// steps of a composite one",
 			imports: document.Imports{
-				Workflows: []*model.Workflow{{Path: "w.yml", Jobs: []model.Job{{
-					ID: "b", Container: &model.Container{Image: "go:1", Line: 2}, Steps: []model.Step{{Uses: "./a"}, {Uses: "./b"}, {Uses: "./c"}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "w.yml"}, Jobs: []model.Job{{
+					ID: "b", Container: &model.Container{Image: "go:1", Plumber: model.ContainerFacts{Line: 2}}, Steps: []model.Step{{Uses: "./a"}, {Uses: "./b"}, {Uses: "./c"}},
 				}}}},
 				Actions: []*model.Action{
-					{Path: "a/action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Using: "docker", Image: "docker://alpine:3", ImageLine: 3}},
-					{Path: "b/action.yml", Reference: model.Reference{Path: "b"}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/a@v1", Line: 4}, {Uses: "docker://node:22", Line: 5}}}},
-					{Path: "c/action.yml", Reference: model.Reference{Path: "c"}, Runs: model.Runs{Using: "docker", Image: "Dockerfile", ImageLine: 3}},
+					{Plumber: model.File{Path: "a/action.yml", Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Using: "docker", Image: "docker://alpine:3", Plumber: model.RunsFacts{ImageLine: 3}}},
+					{Plumber: model.File{Path: "b/action.yml", Reference: model.Reference{Path: "b"}}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/a@v1", Plumber: model.StepFacts{Line: 4}}, {Uses: "docker://node:22", Plumber: model.StepFacts{Line: 5}}}}},
+					{Plumber: model.File{Path: "c/action.yml", Reference: model.Reference{Path: "c"}}, Runs: model.Runs{Using: "docker", Image: "Dockerfile", Plumber: model.RunsFacts{ImageLine: 3}}},
 				},
 			},
 			want: []shared.Image{

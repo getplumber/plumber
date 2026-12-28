@@ -18,7 +18,7 @@ func run(line int, text string) model.Step {
 
 func docOf(steps []model.Step, actions ...*model.Action) *document.Document {
 	return &document.Document{
-		Workflows: []*model.Workflow{{Path: ".github/workflows/ci.yml", Jobs: []model.Job{{ID: "build", Steps: steps}}}},
+		Workflows: []*model.Workflow{{Plumber: model.File{Path: ".github/workflows/ci.yml"}, Jobs: []model.Job{{ID: "build", Steps: steps}}}},
 		Imports:   document.Imports{Actions: actions},
 		Degraded:  &analyzer.Degraded{},
 	}
@@ -40,7 +40,7 @@ func TestScripts(t *testing.T) {
 			name: "of a job and of an action it uses",
 			doc: docOf(
 				[]model.Step{{Run: model.Scalar{Value: "a\nb", Line: 4, Literal: true}}, {Uses: "./a"}},
-				&model.Action{Path: "a/action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: []model.Step{run(7, "c")}}},
+				&model.Action{Plumber: model.File{Path: "a/action.yml", Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Steps: []model.Step{run(7, "c")}}},
 			),
 			want: want{scripts: []script{
 				{File: ci, Line: 4, Job: "build", Text: "a\nb", Literal: true},

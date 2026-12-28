@@ -56,13 +56,13 @@ func variables(doc *document.Document) []variable {
 		}
 	}
 	for _, w := range doc.AllWorkflows() {
-		add(w.Path, "", "workflow", w.Env)
+		add(w.Plumber.Path, "", "workflow", w.Env)
 		for _, job := range w.Jobs {
-			add(w.Path, job.ID, "", job.Env)
+			add(w.Plumber.Path, job.ID, "", job.Env)
 		}
 	}
 	for _, step := range doc.AllSteps() {
-		add(step.Workflow.Path, step.Job.ID, "", step.Env)
+		add(step.Workflow.Plumber.Path, step.Job.ID, "", step.Env)
 	}
 	text.Report(doc, "the variables")
 	return out

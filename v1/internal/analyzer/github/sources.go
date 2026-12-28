@@ -89,7 +89,7 @@ func scanDefinition(src *document.Source, dir, address, text string) (declared s
 	}
 	if image, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
 		parsed := container.ParseReference(image)
-		src.Image = &document.SourceImage{Uses: a.Runs.Image, Tag: parsed.Tag, Digest: parsed.Digest, File: address, Line: a.Runs.ImageLine}
+		src.Image = &document.SourceImage{Uses: a.Runs.Image, Tag: parsed.Tag, Digest: parsed.Digest, File: address, Line: a.Runs.Plumber.ImageLine}
 		return "", nil
 	}
 	if strings.EqualFold(a.Runs.Image, model.Dockerfile) {

@@ -13,8 +13,7 @@ type RunsOn struct {
 	Labels []Scalar `json:"labels,omitempty"`
 	Group  Scalar   `json:"group,omitzero"`
 
-	OneText      bool                `json:"-"`
-	Combinations []map[string]string `json:"-"`
+	Plumber RunsOnFacts `json:"-"`
 }
 
 func MatrixVariable() *regexp.Regexp {
@@ -36,7 +35,7 @@ func runsOn(node *yaml.Node, lists labelLists, combinations func() []map[string]
 	if node == nil {
 		return nil
 	}
-	out := &RunsOn{OneText: node.Kind == yaml.ScalarNode}
+	out := &RunsOn{Plumber: RunsOnFacts{OneText: node.Kind == yaml.ScalarNode}}
 	labels := node
 	if node.Kind == yaml.MappingNode {
 		labels = yamldoc.Value(node, "labels")
@@ -47,7 +46,7 @@ func runsOn(node *yaml.Node, lists labelLists, combinations func() []map[string]
 	out.Labels = lists.of(labels)
 	readsMatrix := func(s Scalar) bool { return matrixValueExpr.MatchString(s.Value) }
 	if readsMatrix(out.Group) || slices.ContainsFunc(out.Labels, readsMatrix) {
-		out.Combinations = combinations()
+		out.Plumber.Combinations = combinations()
 	}
 	return out
 }

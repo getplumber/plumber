@@ -23,7 +23,7 @@ func TestDocumentCallers(t *testing.T) {
 	t.Parallel()
 	const ci = ".github/workflows/ci.yml"
 	action := func(ref model.Reference, uses ...string) *model.Action {
-		return &model.Action{Path: ref.String() + "/action.yml", Reference: ref, Runs: model.Runs{Steps: usesSteps(uses...)}}
+		return &model.Action{Plumber: model.File{Path: ref.String() + "/action.yml", Reference: ref}, Runs: model.Runs{Steps: usesSteps(uses...)}}
 	}
 	remote := func(dir string) model.Reference {
 		return model.Reference{Owner: "acme", Repo: "ci", Path: dir, Ref: "v1"}
@@ -84,7 +84,7 @@ func TestDocumentCallers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			doc := &Document{
-				Workflows: []*model.Workflow{{Path: ci, Jobs: []model.Job{{Steps: usesSteps(tt.uses...)}}}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: ci}, Jobs: []model.Job{{Steps: usesSteps(tt.uses...)}}}},
 				Imports:   Imports{Actions: tt.actions}, Lockfile: tt.lockfile, Degraded: &analyzer.Degraded{},
 			}
 			got := doc.Callers()

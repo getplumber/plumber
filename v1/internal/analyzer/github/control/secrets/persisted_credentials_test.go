@@ -27,7 +27,7 @@ func TestPersistedCredentials(t *testing.T) {
 func TestCredentials(t *testing.T) {
 	t.Parallel()
 	step := func(line int, uses string, with map[string]string) model.Step {
-		s := model.Step{Line: line, Uses: uses, With: map[string]model.Scalar{}}
+		s := model.Step{Plumber: model.StepFacts{Line: line}, Uses: uses, With: map[string]model.Scalar{}}
 		for name, value := range with {
 			s.With[name] = model.Scalar{Value: value}
 		}
@@ -43,7 +43,7 @@ func TestCredentials(t *testing.T) {
 	}{
 		{
 			name: "the inputs of both actions",
-			doc: &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: []model.Step{
+			doc: &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{
 				step(3, "Actions/Checkout@v4", map[string]string{"Persist-Credentials": " false ", "path": "./repo/"}),
 				step(4, "actions/upload-artifact@v3", map[string]string{"path": "dist\n\n!x", "include-hidden-files": "true"}),
 			}}}}}},
@@ -56,7 +56,7 @@ func TestCredentials(t *testing.T) {
 		},
 		{
 			name: "their defaults",
-			doc: &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: []model.Step{
+			doc: &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{
 				step(3, "actions/upload-artifact@v4", nil), step(4, "actions/checkout@v4", nil),
 			}}}}}},
 			want: want{input: credentialsInput{

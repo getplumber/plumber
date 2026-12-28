@@ -87,11 +87,11 @@ func (d *Document) findReferences() []Reference {
 	}
 	for _, w := range d.AllWorkflows() {
 		for _, job := range w.Jobs {
-			add(Reference{Uses: job.Uses, File: w.Path, Line: job.UsesLine, Job: job.ID, Workflow: true}, w.Reference)
+			add(Reference{Uses: job.Uses, File: w.Plumber.Path, Line: job.Plumber.UsesLine, Job: job.ID, Workflow: true}, w.Plumber.Reference)
 		}
 	}
 	for _, step := range d.AllSteps() {
-		add(Reference{Uses: step.Uses, File: step.Workflow.Path, Line: step.Line, Job: step.Job.ID}, step.Workflow.Reference)
+		add(Reference{Uses: step.Uses, File: step.Workflow.Plumber.Path, Line: step.Plumber.Line, Job: step.Job.ID}, step.Workflow.Plumber.Reference)
 	}
 	text.Report(d, "the references")
 	return out

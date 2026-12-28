@@ -86,7 +86,7 @@ func TestLoad(t *testing.T) {
 			assert.NotNil(t, in.Workflows, "Workflows is nil, want a list: the policy input has no null")
 			got := []string{}
 			for _, w := range in.Workflows {
-				got = append(got, w.Path)
+				got = append(got, w.Plumber.Path)
 			}
 			assert.Equal(t, tt.want.workflows, got)
 			var invalid []string

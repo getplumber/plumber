@@ -53,10 +53,10 @@ func newOrder(doc *document.Document) *order {
 func (o *order) workflow(w *model.Workflow) {
 	o.work, o.text = 0, document.Budget{}
 	for _, job := range w.Jobs {
-		o.steps(place{file: &w.File, job: job.ID}, slices.All(job.Steps))
+		o.steps(place{file: &w.Plumber, job: job.ID}, slices.All(job.Steps))
 	}
 	if o.work > maxFileWork {
-		o.doc.Degraded.NotRead("the uploads that follow the checkouts of "+w.Path, "the file has too many steps to follow")
+		o.doc.Degraded.NotRead("the uploads that follow the checkouts of "+w.Plumber.Path, "the file has too many steps to follow")
 	}
 }
 
@@ -129,7 +129,7 @@ func (o *order) checkout(at place, s model.Step, ref model.Reference) effects {
 		return effects{}
 	}
 	o.checkouts = append(o.checkouts, checkout{
-		File: at.file.Path, Line: s.Line, Job: at.job, Uses: s.Uses, Ref: ref.Ref,
+		File: at.file.Path, Line: s.Plumber.Line, Job: at.job, Uses: s.Uses, Ref: ref.Ref,
 		PersistCredentials: at.call.Resolve(input(s, "persist-credentials", "true")), Directory: directory,
 	})
 	o.later = append(o.later, map[int]bool{})
@@ -147,7 +147,7 @@ func (o *order) upload(at place, s model.Step, ref model.Reference) effects {
 		return effects{}
 	}
 	o.uploads = append(o.uploads, upload{
-		File: at.file.Path, Line: s.Line, Uses: s.Uses, Ref: ref.Ref,
+		File: at.file.Path, Line: s.Plumber.Line, Uses: s.Uses, Ref: ref.Ref,
 		HiddenFiles: at.call.Resolve(input(s, "include-hidden-files", "false")), Patterns: patterns(paths),
 	})
 	return effects{uploads: map[int]bool{len(o.uploads) - 1: true}}
@@ -158,7 +158,7 @@ func (o *order) action(call *document.Call) effects {
 		return e
 	}
 	o.done[call] = effects{}
-	o.done[call] = o.steps(place{file: &call.Action.File, call: call}, call.Steps())
+	o.done[call] = o.steps(place{file: &call.Action.Plumber, call: call}, call.Steps())
 	e := o.done[call]
 	if o.work > maxFileWork {
 		delete(o.done, call)

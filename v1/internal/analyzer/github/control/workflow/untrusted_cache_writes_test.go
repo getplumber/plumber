@@ -38,10 +38,10 @@ func TestCacheJobs(t *testing.T) {
 			name: "the job's cache-mode, else its workflow's",
 			doc: &document.Document{Workflows: []*model.Workflow{
 				{
-					Path: ".github/workflows/ci.yml", On: model.On{"push": {}, "fork": {}}, CacheMode: &model.CacheMode{Value: "write", Line: 2},
+					Plumber: model.File{Path: ".github/workflows/ci.yml"}, On: model.On{"push": {}, "fork": {}}, CacheMode: &model.CacheMode{Value: "write", Line: 2},
 					Jobs: []model.Job{{ID: "a"}, {ID: "b", CacheMode: &model.CacheMode{Value: "x", Line: 6}}},
 				},
-				{Path: "none.yml", Jobs: []model.Job{{ID: "c"}}},
+				{Plumber: model.File{Path: "none.yml"}, Jobs: []model.Job{{ID: "c"}}},
 			}},
 			want: want{jobs: []cacheJob{
 				{
@@ -73,10 +73,10 @@ func TestWorkflowName(t *testing.T) {
 		workflow *model.Workflow
 		want     want
 	}{
-		{name: "own", workflow: &model.Workflow{Path: ".github/workflows/ci.yaml"}, want: want{file: "ci.yaml", prefix: "ci"}},
+		{name: "own", workflow: &model.Workflow{Plumber: model.File{Path: ".github/workflows/ci.yaml"}}, want: want{file: "ci.yaml", prefix: "ci"}},
 		{
 			name:     "imported",
-			workflow: &model.Workflow{Reference: model.Reference{Owner: "acme", Repo: "ci", Path: ".github/workflows/ci.yml", Ref: "feat/x"}},
+			workflow: &model.Workflow{Plumber: model.File{Reference: model.Reference{Owner: "acme", Repo: "ci", Path: ".github/workflows/ci.yml", Ref: "feat/x"}}},
 			want:     want{file: "ci.yml@feat/x", prefix: "ci.yml@feat/x"},
 		},
 	}

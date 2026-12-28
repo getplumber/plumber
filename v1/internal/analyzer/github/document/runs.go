@@ -33,18 +33,18 @@ func (r Run) under(condition string) Run {
 func (d *Document) Runs() map[string][]Run {
 	s := starter{runs: map[string][]Run{}, workflows: map[string]*model.Workflow{}, actions: d.actionsByKey()}
 	for _, w := range d.Workflows {
-		s.workflows[model.Reference{Path: w.Path}.Key()] = w
+		s.workflows[model.Reference{Path: w.Plumber.Path}.Key()] = w
 	}
 	maps.Copy(s.workflows, d.Imports.Own)
 	for _, w := range d.Imports.Workflows {
-		s.workflows[w.Reference.Key()] = w
+		s.workflows[w.Plumber.Reference.Key()] = w
 	}
 	for _, w := range d.Workflows {
 		run := Run{Workflow: w, Conditions: []string{}}
 		if len(run.Events()) == 0 {
 			continue
 		}
-		s.runs[w.Path] = append(s.runs[w.Path], run)
+		s.runs[w.Plumber.Path] = append(s.runs[w.Plumber.Path], run)
 		s.jobs(w, run)
 	}
 	return s.runs
@@ -59,14 +59,14 @@ type starter struct {
 func (s *starter) jobs(w *model.Workflow, run Run) {
 	for _, job := range w.Jobs {
 		started := run.under(job.If)
-		if ref, ok := model.WorkflowReference(job.Uses, w.Reference); ok {
+		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
 			if called := s.workflows[ref.Key()]; called != nil && called != run.Workflow {
-				if next, added := s.add(called.Path, started); added {
+				if next, added := s.add(called.Plumber.Path, started); added {
 					s.jobs(called, next)
 				}
 			}
 		}
-		s.steps(job.Steps, w.Reference, started)
+		s.steps(job.Steps, w.Plumber.Reference, started)
 	}
 }
 
@@ -74,8 +74,8 @@ func (s *starter) steps(steps []model.Step, from model.Reference, run Run) {
 	for _, step := range steps {
 		ref, ok := model.ActionReference(step.Uses, from)
 		if a := s.actions[ref.Key()]; ok && a != nil {
-			if next, added := s.add(a.Path, run.under(step.If)); added {
-				s.steps(a.Runs.Steps, a.Reference, next)
+			if next, added := s.add(a.Plumber.Path, run.under(step.If)); added {
+				s.steps(a.Runs.Steps, a.Plumber.Reference, next)
 			}
 		}
 	}

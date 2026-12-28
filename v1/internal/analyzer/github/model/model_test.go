@@ -38,7 +38,7 @@ func TestParse(t *testing.T) {
 			name: "reusable workflow",
 			yaml: "jobs:\n  a:\n    uses: ./.github/workflows/b.yml\n  b:\n    uses: [x]\n",
 			want: want{
-				jobs:     []Job{{ID: "a", Line: 2, Uses: "./.github/workflows/b.yml", UsesLine: 3}, {ID: "b", Line: 4}},
+				jobs:     []Job{{ID: "a", Plumber: JobFacts{Line: 2, UsesLine: 3}, Uses: "./.github/workflows/b.yml"}, {ID: "b", Plumber: JobFacts{Line: 4}}},
 				problems: []yamldoc.Problem{{Line: 5, Message: "uses is a string"}},
 				error:    assert.NoError,
 			},
@@ -47,7 +47,7 @@ func TestParse(t *testing.T) {
 		{
 			name: "container string",
 			yaml: "jobs:\n  build:\n    container: node:latest\n",
-			want: want{jobs: []Job{{ID: "build", Line: 2, Container: &Container{Image: "node:latest", Line: 3}}}, error: assert.NoError},
+			want: want{jobs: []Job{{ID: "build", Plumber: JobFacts{Line: 2}, Container: &Container{Image: "node:latest", Plumber: ContainerFacts{Line: 3}}}}, error: assert.NoError},
 		},
 		{
 			name: "container object and steps",
@@ -63,8 +63,8 @@ func TestParse(t *testing.T) {
 `,
 			want: want{
 				jobs: []Job{
-					{ID: "build", Line: 2, Container: &Container{Image: "node:22", Line: 4}, Steps: []Step{{Line: 6, Run: Scalar{Value: "echo", Line: 6}}, {Uses: "docker://alpine:3", Line: 7}}},
-					{ID: "test", Line: 8, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 9}}, OneText: true}},
+					{ID: "build", Plumber: JobFacts{Line: 2}, Container: &Container{Image: "node:22", Plumber: ContainerFacts{Line: 4}}, Steps: []Step{{Plumber: StepFacts{Line: 6}, Run: Scalar{Value: "echo", Line: 6}}, {Uses: "docker://alpine:3", Plumber: StepFacts{Line: 7}}}},
+					{ID: "test", Plumber: JobFacts{Line: 8}, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 9}}, Plumber: RunsOnFacts{OneText: true}}},
 				},
 				error: assert.NoError,
 			},
@@ -89,39 +89,38 @@ func TestParse(t *testing.T) {
 `,
 			want: want{
 				jobs: []Job{{
-					ID: "build", Line: 2, ContinueOnError: Scalar{Value: "true", Line: 3},
+					ID: "build", Plumber: JobFacts{Line: 2}, ContinueOnError: Scalar{Value: "true", Line: 3},
 					Services: []Container{
-						{Image: "docker:${{ matrix.version }}-dind", Line: 9, Env: map[string]Scalar{"DOCKER_TLS_CERTDIR": {Line: 11}},
+						{Image: "docker:${{ matrix.version }}-dind", Plumber: ContainerFacts{Line: 9, Resolved: []string{"docker:27-dind", "docker:28-dind"}}, Env: map[string]Scalar{"DOCKER_TLS_CERTDIR": {Line: 11}},
 							Credentials: map[string]Scalar{"username": {Value: "me", Line: 12}, "password": {Value: "x", Line: 12}},
-							Resolved:    []string{"docker:27-dind", "docker:28-dind"},
 						},
-						{Image: "postgres:18", Line: 13},
+						{Image: "postgres:18", Plumber: ContainerFacts{Line: 13}},
 					},
 				}},
 				error: assert.NoError,
 			},
 		},
-		{name: "services that aren't a mapping", yaml: "jobs:\n  build:\n    services: [a]\n", want: want{jobs: []Job{{ID: "build", Line: 2}}, error: assert.NoError}},
+		{name: "services that aren't a mapping", yaml: "jobs:\n  build:\n    services: [a]\n", want: want{jobs: []Job{{ID: "build", Plumber: JobFacts{Line: 2}}}, error: assert.NoError}},
 		{
 			name: "container object without image",
 			yaml: "jobs:\n  build:\n    container:\n      env: {}\n",
-			want: want{jobs: []Job{{ID: "build", Line: 2}}, error: assert.NoError},
+			want: want{jobs: []Job{{ID: "build", Plumber: JobFacts{Line: 2}}}, error: assert.NoError},
 		},
 		{
 			name: "alias",
 			yaml: "x: &img node:20\njobs:\n  build:\n    container: *img\n",
-			want: want{jobs: []Job{{ID: "build", Line: 3, Container: &Container{Image: "node:20", Line: 1}}}, error: assert.NoError},
+			want: want{jobs: []Job{{ID: "build", Plumber: JobFacts{Line: 3}, Container: &Container{Image: "node:20", Plumber: ContainerFacts{Line: 1}}}}, error: assert.NoError},
 		},
 		{
 			name: "null container",
 			yaml: "jobs:\n  a:\n    container: ~\n  b:\n    container:\n      image: null\n",
-			want: want{jobs: []Job{{ID: "a", Line: 2}, {ID: "b", Line: 4}}, error: assert.NoError},
+			want: want{jobs: []Job{{ID: "a", Plumber: JobFacts{Line: 2}}, {ID: "b", Plumber: JobFacts{Line: 4}}}, error: assert.NoError},
 		},
 		{
 			name: "merge key",
 			yaml: "x: &base\n  container: node:20\njobs:\n  build:\n    <<: *base\n    runs-on: ubuntu-latest\n",
 			want: want{jobs: []Job{{
-				ID: "build", Line: 4, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 6}}, OneText: true}, Container: &Container{Image: "node:20", Line: 2},
+				ID: "build", Plumber: JobFacts{Line: 4}, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 6}}, Plumber: RunsOnFacts{OneText: true}}, Container: &Container{Image: "node:20", Plumber: ContainerFacts{Line: 2}},
 			}}, error: assert.NoError},
 		},
 		{
@@ -134,8 +133,8 @@ func TestParse(t *testing.T) {
     container: ${{ matrix.image }}
 `,
 			want: want{
-				jobs: []Job{{ID: "build", Line: 2, Container: &Container{
-					Image: "${{ matrix.image }}", Line: 6, Resolved: []string{"node:22", "node:latest"},
+				jobs: []Job{{ID: "build", Plumber: JobFacts{Line: 2}, Container: &Container{
+					Image: "${{ matrix.image }}", Plumber: ContainerFacts{Line: 6, Resolved: []string{"node:22", "node:latest"}},
 				}}},
 				error: assert.NoError,
 			},
@@ -144,7 +143,7 @@ func TestParse(t *testing.T) {
 			name: "wrong shapes",
 			yaml: "jobs:\n  a: 1\n  b:\n    container: [x]\n    steps: {}\n  c:\n    steps:\n      - x\n      - uses: [y]\n",
 			want: want{
-				jobs: []Job{{ID: "a", Line: 2}, {ID: "b", Line: 3}, {ID: "c", Line: 6, Steps: []Step{{Line: 9}}}},
+				jobs: []Job{{ID: "a", Plumber: JobFacts{Line: 2}}, {ID: "b", Plumber: JobFacts{Line: 3}}, {ID: "c", Plumber: JobFacts{Line: 6}, Steps: []Step{{Plumber: StepFacts{Line: 9}}}}},
 				problems: []yamldoc.Problem{
 					{Line: 2, Message: "job a is a mapping"},
 					{Line: 4, Message: "a container image is a string"},
@@ -175,7 +174,7 @@ func TestParse(t *testing.T) {
 				return
 			}
 			assert.Equal(t, tt.want.jobs, w.Jobs)
-			assert.Equal(t, tt.want.problems, w.Problems)
+			assert.Equal(t, tt.want.problems, w.Plumber.Problems)
 		})
 	}
 }
@@ -211,13 +210,13 @@ jobs:
       - run: echo
 `,
 			want: want{workflow: &Workflow{
-				Path: "ci.yml", Name: "CI", On: On{"push": {}}, Env: map[string]Scalar{"A": {Value: "a", Line: 3}}, CacheMode: &CacheMode{Value: "read", Line: 4},
+				Plumber: File{Path: "ci.yml"}, Name: "CI", On: On{"push": {}}, Env: map[string]Scalar{"A": {Value: "a", Line: 3}}, CacheMode: &CacheMode{Value: "read", Line: 4},
 				Jobs: []Job{{
-					ID: "build", Line: 6, If: "true", Env: map[string]Scalar{"B": {Value: "b", Line: 8}}, Outputs: map[string]Scalar{"c": {Value: "d", Line: 9}},
+					ID: "build", Plumber: JobFacts{Line: 6}, If: "true", Env: map[string]Scalar{"B": {Value: "b", Line: 8}}, Outputs: map[string]Scalar{"c": {Value: "d", Line: 9}},
 					CacheMode: &CacheMode{Value: "write", Line: 10},
 					Steps: []Step{
-						{ID: "s", Line: 14, If: "failure()", Uses: "acme/a@v1", With: map[string]Scalar{"ref": {Value: "main", Line: 15}}, Env: map[string]Scalar{"E": {Value: "e", Line: 16}}},
-						{Line: 17, Run: Scalar{Value: "echo", Line: 17}},
+						{ID: "s", Plumber: StepFacts{Line: 14}, If: "failure()", Uses: "acme/a@v1", With: map[string]Scalar{"ref": {Value: "main", Line: 15}}, Env: map[string]Scalar{"E": {Value: "e", Line: 16}}},
+						{Plumber: StepFacts{Line: 17}, Run: Scalar{Value: "echo", Line: 17}},
 					},
 				}},
 			}},
@@ -266,38 +265,38 @@ func TestWorkflowJob(t *testing.T) {
 		want want
 	}{
 		{name: "no container, no step", yaml: "test:\n  runs-on: ubuntu-latest\n", want: want{job: Job{
-			ID: "test", Line: 1, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 2}}, OneText: true},
+			ID: "test", Plumber: JobFacts{Line: 1}, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 2}}, Plumber: RunsOnFacts{OneText: true}},
 		}}},
 		{
 			name: "container and steps",
 			yaml: "build:\n  container:\n    image: node:22\n  steps:\n    - run: echo\n    - uses: docker://alpine:3\n",
 			want: want{job: Job{
-				ID: "build", Line: 1, Container: &Container{Image: "node:22", Line: 3},
-				Steps: []Step{{Line: 5, Run: Scalar{Value: "echo", Line: 5}}, {Uses: "docker://alpine:3", Line: 6}},
+				ID: "build", Plumber: JobFacts{Line: 1}, Container: &Container{Image: "node:22", Plumber: ContainerFacts{Line: 3}},
+				Steps: []Step{{Plumber: StepFacts{Line: 5}, Run: Scalar{Value: "echo", Line: 5}}, {Uses: "docker://alpine:3", Plumber: StepFacts{Line: 6}}},
 			}},
 		},
 		{
 			name: "container resolved with the matrix",
 			yaml: "build:\n  strategy:\n    matrix:\n      v: [22, 20]\n  container: node:${{ matrix.v }}\n",
-			want: want{job: Job{ID: "build", Line: 1, Container: &Container{
-				Image: "node:${{ matrix.v }}", Line: 5, Resolved: []string{"node:20", "node:22"},
+			want: want{job: Job{ID: "build", Plumber: JobFacts{Line: 1}, Container: &Container{
+				Image: "node:${{ matrix.v }}", Plumber: ContainerFacts{Line: 5, Resolved: []string{"node:20", "node:22"}},
 			}}},
 		},
 		{
 			name: "not a mapping",
 			yaml: "a: 1\n",
-			want: want{job: Job{ID: "a", Line: 1}, problems: []yamldoc.Problem{{Line: 1, Message: "job a is a mapping"}}},
+			want: want{job: Job{ID: "a", Plumber: JobFacts{Line: 1}}, problems: []yamldoc.Problem{{Line: 1, Message: "job a is a mapping"}}},
 		},
 		{
 			name: "steps not a sequence",
 			yaml: "b:\n  steps: {}\n",
-			want: want{job: Job{ID: "b", Line: 1}, problems: []yamldoc.Problem{{Line: 2, Message: "the steps of job b are a sequence"}}},
+			want: want{job: Job{ID: "b", Plumber: JobFacts{Line: 1}}, problems: []yamldoc.Problem{{Line: 2, Message: "the steps of job b are a sequence"}}},
 		},
 		{
 			name: "step not a mapping, uses not a string",
 			yaml: "c:\n  steps:\n    - x\n    - uses: [y]\n",
 			want: want{
-				job: Job{ID: "c", Line: 1, Steps: []Step{{Line: 4}}},
+				job: Job{ID: "c", Plumber: JobFacts{Line: 1}, Steps: []Step{{Plumber: StepFacts{Line: 4}}}},
 				problems: []yamldoc.Problem{
 					{Line: 3, Message: "a step of job c is a mapping"},
 					{Line: 4, Message: "uses is a string"},
@@ -312,7 +311,7 @@ func TestWorkflowJob(t *testing.T) {
 			w := &Workflow{}
 			got := w.job(m.Content[0], yamldoc.Resolve(m.Content[1]), labelLists{})
 			assert.Equal(t, tt.want.job, got)
-			assert.Equal(t, tt.want.problems, w.Problems)
+			assert.Equal(t, tt.want.problems, w.Plumber.Problems)
 		})
 	}
 }
@@ -328,7 +327,7 @@ func TestContainerReferences(t *testing.T) {
 		want      want
 	}{
 		{name: "as written", container: Container{Image: "a"}, want: want{references: []string{"a"}}},
-		{name: "from the matrix", container: Container{Image: "${{ matrix.i }}", Resolved: []string{"a", "b"}}, want: want{references: []string{"a", "b"}}},
+		{name: "from the matrix", container: Container{Image: "${{ matrix.i }}", Plumber: ContainerFacts{Resolved: []string{"a", "b"}}}, want: want{references: []string{"a", "b"}}},
 		{name: "empty"},
 	}
 	for _, tt := range tests {
@@ -351,8 +350,8 @@ func TestWorkflowContainer(t *testing.T) {
 		want want
 	}{
 		{name: "no container"},
-		{name: "string", yaml: "node:latest\n", want: want{container: &Container{Image: "node:latest", Line: 1}}},
-		{name: "mapping with an image", yaml: "env: {}\nimage: node:22\n", want: want{container: &Container{Image: "node:22", Line: 2, Env: map[string]Scalar{}}}},
+		{name: "string", yaml: "node:latest\n", want: want{container: &Container{Image: "node:latest", Plumber: ContainerFacts{Line: 1}}}},
+		{name: "mapping with an image", yaml: "env: {}\nimage: node:22\n", want: want{container: &Container{Image: "node:22", Plumber: ContainerFacts{Line: 2}, Env: map[string]Scalar{}}}},
 		{name: "mapping without an image", yaml: "env: {}\n"},
 		{name: "mapping with a null image", yaml: "image: ~\n"},
 		{name: "sequence", yaml: "[x]\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "a container image is a string"}}}},
@@ -367,7 +366,7 @@ func TestWorkflowContainer(t *testing.T) {
 			t.Parallel()
 			w := &Workflow{}
 			assert.Equal(t, tt.want.container, w.container(node(t, tt.yaml), nil))
-			assert.Equal(t, tt.want.problems, w.Problems)
+			assert.Equal(t, tt.want.problems, w.Plumber.Problems)
 		})
 	}
 }
@@ -398,9 +397,9 @@ func TestWorkflowProblem(t *testing.T) {
 			t.Parallel()
 			w := &Workflow{}
 			for _, line := range tt.lines {
-				w.problem(&yaml.Node{Line: line}, "m")
+				w.Plumber.problem(&yaml.Node{Line: line}, "m")
 			}
-			assert.Equal(t, tt.want.problems, w.Problems)
+			assert.Equal(t, tt.want.problems, w.Plumber.Problems)
 		})
 	}
 }

@@ -78,10 +78,10 @@ func TestDocumentReferences(t *testing.T) {
 		{
 			name: "steps, calls and the steps of an action",
 			jobs: []model.Job{
-				{ID: "build", Steps: []model.Step{{Line: 4}, {Line: 5, Uses: "Acme/CI/Sub@V1"}, {Line: 6, Uses: "./a"}}},
-				{ID: "call", Uses: "acme/ci/.github/workflows/x.yml@v2", UsesLine: 9},
+				{ID: "build", Steps: []model.Step{{Plumber: model.StepFacts{Line: 4}}, {Plumber: model.StepFacts{Line: 5}, Uses: "Acme/CI/Sub@V1"}, {Plumber: model.StepFacts{Line: 6}, Uses: "./a"}}},
+				{ID: "call", Uses: "acme/ci/.github/workflows/x.yml@v2", Plumber: model.JobFacts{UsesLine: 9}},
 			},
-			actions: []*model.Action{{Path: action, Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: []model.Step{{Line: 3, Uses: "acme/b@v1"}}}}},
+			actions: []*model.Action{{Plumber: model.File{Path: action, Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Steps: []model.Step{{Plumber: model.StepFacts{Line: 3}, Uses: "acme/b@v1"}}}}},
 			want: want{references: []Reference{
 				{
 					Uses: "acme/ci/.github/workflows/x.yml@v2", File: ci, Line: 9, Job: "call", Workflow: true,
@@ -94,8 +94,8 @@ func TestDocumentReferences(t *testing.T) {
 		},
 		{
 			name:    "a step that names an action next to the imported one",
-			jobs:    []model.Job{{ID: "build", Steps: []model.Step{{Line: 5, Uses: "acme/ci/a@v2"}}}},
-			actions: []*model.Action{{Path: "u", Reference: model.Reference{Owner: "Acme", Repo: "ci", Path: "a", Ref: "v2"}, Runs: model.Runs{Steps: []model.Step{{Line: 3, Uses: "$/inner"}}}}},
+			jobs:    []model.Job{{ID: "build", Steps: []model.Step{{Plumber: model.StepFacts{Line: 5}, Uses: "acme/ci/a@v2"}}}},
+			actions: []*model.Action{{Plumber: model.File{Path: "u", Reference: model.Reference{Owner: "Acme", Repo: "ci", Path: "a", Ref: "v2"}}, Runs: model.Runs{Steps: []model.Step{{Plumber: model.StepFacts{Line: 3}, Uses: "$/inner"}}}}},
 			want: want{references: []Reference{
 				{Uses: "acme/ci/a@v2", File: ci, Line: 5, Job: "build", Name: "acme/ci/a", Owner: "acme", Repository: "acme/ci", Ref: "v2", Revision: "acme/ci@v2", Key: "acme/ci/a@v2"},
 				{Uses: "$/inner", File: "u", Line: 3, Name: "$/inner", Owner: "$", Repository: "$/inner", Revision: "$/inner@", Key: "acme/ci/inner@v2", Local: true},
@@ -103,12 +103,12 @@ func TestDocumentReferences(t *testing.T) {
 		},
 		{
 			name: "a text that names no repository",
-			jobs: []model.Job{{ID: "build", Steps: []model.Step{{Line: 5, Uses: "acme@v1"}}}},
+			jobs: []model.Job{{ID: "build", Steps: []model.Step{{Plumber: model.StepFacts{Line: 5}, Uses: "acme@v1"}}}},
 			want: want{references: []Reference{{Uses: "acme@v1", File: ci, Line: 5, Job: "build", Ref: "v1"}}},
 		},
 		{
 			name: "past the text of a file",
-			jobs: []model.Job{{ID: "build", Steps: []model.Step{{Line: 5, Uses: "acme/a@v1"}, {Line: 6, Uses: long}}}},
+			jobs: []model.Job{{ID: "build", Steps: []model.Step{{Plumber: model.StepFacts{Line: 5}, Uses: "acme/a@v1"}, {Plumber: model.StepFacts{Line: 6}, Uses: long}}}},
 			want: want{
 				references: []Reference{
 					{Uses: "acme/a@v1", File: ci, Line: 5, Job: "build", Name: "acme/a", Owner: "acme", Repository: "acme/a", Ref: "v1", Revision: "acme/a@v1", Key: "acme/a@v1"},
@@ -121,7 +121,7 @@ func TestDocumentReferences(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			doc := &Document{
-				Workflows: []*model.Workflow{{Path: ci, Jobs: tt.jobs}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: ci}, Jobs: tt.jobs}},
 				Imports:   Imports{Actions: tt.actions}, Degraded: &analyzer.Degraded{},
 			}
 			assert.Equal(t, tt.want.references, doc.References())

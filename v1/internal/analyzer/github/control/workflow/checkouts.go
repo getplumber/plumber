@@ -32,15 +32,15 @@ func checkoutsOf(doc *document.Document) []checkout {
 		started[file] = runsOf(runs)
 	}
 	for tracer, step := range tracedSteps(doc) {
-		ref := checkoutRef(step.Step, step.Workflow.Reference)
+		ref := checkoutRef(step.Step, step.Workflow.Plumber.Reference)
 		if ref == "" {
 			continue
 		}
-		file := step.Workflow.Path
+		file := step.Workflow.Plumber.Path
 		sources, limit := tracer.Sources(ref, step.Job, step.Step)
-		notFollowed(doc, fmt.Sprintf("the ref of the checkout at %s:%d", file, step.Line), limit)
+		notFollowed(doc, fmt.Sprintf("the ref of the checkout at %s:%d", file, step.Plumber.Line), limit)
 		out = append(out, checkout{
-			File: file, Line: step.Line, Job: step.Job.ID,
+			File: file, Line: step.Plumber.Line, Job: step.Job.ID,
 			Refs:       refs(ref, sources),
 			Conditions: model.Conditions(step.Job.If, step.If),
 			Runs:       append([]run{}, started[file]...),

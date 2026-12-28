@@ -80,7 +80,7 @@ func (d *Document) AllSteps() []Step {
 		add(w)
 	}
 	for _, a := range d.Actions() {
-		add(&model.Workflow{File: a.File, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
+		add(&model.Workflow{Plumber: a.Plumber, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
 	}
 	return out
 }
@@ -88,7 +88,7 @@ func (d *Document) AllSteps() []Step {
 func (d *Document) actionsByKey() map[string]*model.Action {
 	out := map[string]*model.Action{}
 	for _, a := range d.Actions() {
-		out[a.Reference.Key()] = a
+		out[a.Plumber.Reference.Key()] = a
 	}
 	return out
 }
@@ -96,10 +96,10 @@ func (d *Document) actionsByKey() map[string]*model.Action {
 func (d *Document) files() []*model.File {
 	files := make([]*model.File, 0, len(d.Workflows)+len(d.Imports.Workflows)+len(d.Imports.Actions))
 	for _, w := range d.AllWorkflows() {
-		files = append(files, &w.File)
+		files = append(files, &w.Plumber)
 	}
 	for _, a := range d.Imports.Actions {
-		files = append(files, &a.File)
+		files = append(files, &a.Plumber)
 	}
 	return files
 }

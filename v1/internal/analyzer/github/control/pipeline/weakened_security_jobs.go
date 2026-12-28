@@ -41,13 +41,13 @@ func failingJobs(doc *document.Document) []failingJob {
 	out := []failingJob{}
 	text := document.Budget{}
 	for _, w := range doc.AllWorkflows() {
-		file := strings.TrimSuffix(path.Base(w.Path), path.Ext(w.Path))
+		file := strings.TrimSuffix(path.Base(w.Plumber.Path), path.Ext(w.Plumber.Path))
 		for _, job := range w.Jobs {
-			if job.ContinueOnError.Value == "" || !text.Spend(w.Path, job.ID, job.ContinueOnError.Value) {
+			if job.ContinueOnError.Value == "" || !text.Spend(w.Plumber.Path, job.ID, job.ContinueOnError.Value) {
 				continue
 			}
 			out = append(out, failingJob{
-				File: w.Path, Line: job.ContinueOnError.Line, ID: job.ID,
+				File: w.Plumber.Path, Line: job.ContinueOnError.Line, ID: job.ID,
 				Workflow: file, ContinueOnError: job.ContinueOnError.Value,
 			})
 		}

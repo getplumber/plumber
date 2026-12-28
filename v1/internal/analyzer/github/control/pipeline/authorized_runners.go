@@ -54,12 +54,12 @@ func runnerJobs(doc *document.Document, allJobs bool) []runnerJob {
 			if len(ask.Labels) == 0 && ask.Group == "" {
 				continue
 			}
-			spend := func(texts ...string) bool { return runners.Spend(w.Path, texts...) }
-			requests, ok := labelSyntax.Requests(ask, job.RunsOn.Combinations, spend)
+			spend := func(texts ...string) bool { return runners.Spend(w.Plumber.Path, texts...) }
+			requests, ok := labelSyntax.Requests(ask, job.RunsOn.Plumber.Combinations, spend)
 			if !ok || !spend(job.ID) {
 				break
 			}
-			j := runnerJob{Name: job.ID, File: w.Path, Line: runnerLine(*job.RunsOn), Requests: requests}
+			j := runnerJob{Name: job.ID, File: w.Plumber.Path, Line: runnerLine(*job.RunsOn), Requests: requests}
 			if !allJobs {
 				j.subjects = reader.of(w, job)
 			}
@@ -75,7 +75,7 @@ func runnerAskOf(job model.Job) shared.RunnerAsk {
 	if job.RunsOn == nil || job.Uses != "" {
 		return shared.RunnerAsk{}
 	}
-	ask := shared.RunnerAsk{Group: strings.TrimSpace(job.RunsOn.Group.Value), OneText: job.RunsOn.OneText}
+	ask := shared.RunnerAsk{Group: strings.TrimSpace(job.RunsOn.Group.Value), OneText: job.RunsOn.Plumber.OneText}
 	for _, s := range job.RunsOn.Labels {
 		if text := strings.TrimSpace(s.Value); text != "" {
 			ask.Labels = append(ask.Labels, text)

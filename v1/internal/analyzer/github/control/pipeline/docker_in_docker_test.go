@@ -44,7 +44,7 @@ func TestServiceJobs(t *testing.T) {
 		{name: "too much text", job: model.Job{ID: strings.Repeat("a", document.MaxFileText), Services: []model.Container{{Image: "a"}}}, want: want{jobs: []serviceJob{}}},
 		{
 			name: "a service and the client's host",
-			job:  model.Job{ID: "build", Services: []model.Container{{Image: "redis:7", Line: 7}}, Env: scalar(9, "DOCKER_HOST", "tcp://docker:2375")},
+			job:  model.Job{ID: "build", Services: []model.Container{{Image: "redis:7", Plumber: model.ContainerFacts{Line: 7}}}, Env: scalar(9, "DOCKER_HOST", "tcp://docker:2375")},
 			want: want{jobs: []serviceJob{{
 				Name: "build", File: "ci.yml",
 				Services:   []service{{Line: 7, Ref: "redis:7", Name: "redis", Tag: "7", TLSCertDir: []setting{}}},
@@ -55,7 +55,7 @@ func TestServiceJobs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			doc := &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{tt.job}}}, Degraded: &analyzer.Degraded{}}
+			doc := &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{tt.job}}}, Degraded: &analyzer.Degraded{}}
 			assert.Equal(t, tt.want.jobs, serviceJobs(doc))
 		})
 	}
@@ -81,7 +81,7 @@ func TestServices(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			job := model.Job{Services: []model.Container{{
-				Image: "Docker:${{ matrix.v }}", Line: 5, Resolved: []string{"Docker:27-dind", "Docker:28-dind"}, Env: scalar(6, "DOCKER_TLS_CERTDIR", ""),
+				Image: "Docker:${{ matrix.v }}", Plumber: model.ContainerFacts{Line: 5, Resolved: []string{"Docker:27-dind", "Docker:28-dind"}}, Env: scalar(6, "DOCKER_TLS_CERTDIR", ""),
 			}}}
 			assert.Equal(t, tt.want.services, services(job, "ci.yml", document.Budget{"ci.yml": tt.spent}))
 		})

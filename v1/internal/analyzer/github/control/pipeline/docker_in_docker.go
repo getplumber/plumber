@@ -49,12 +49,12 @@ func serviceJobs(doc *document.Document) []serviceJob {
 	text := document.Budget{}
 	for _, w := range doc.AllWorkflows() {
 		for _, job := range w.Jobs {
-			if len(job.Services) == 0 || !text.Spend(w.Path, job.ID) {
+			if len(job.Services) == 0 || !text.Spend(w.Plumber.Path, job.ID) {
 				continue
 			}
 			out = append(out, serviceJob{
-				Name: job.ID, File: w.Path, Services: services(job, w.Path, text),
-				DockerHost: settings("DOCKER_HOST", w.Path, text, clientEnvironments(w, job)...),
+				Name: job.ID, File: w.Plumber.Path, Services: services(job, w.Plumber.Path, text),
+				DockerHost: settings("DOCKER_HOST", w.Plumber.Path, text, clientEnvironments(w, job)...),
 			})
 		}
 	}
@@ -68,7 +68,7 @@ func services(job model.Job, file string, text document.Budget) []service {
 		for _, ref := range s.References() {
 			if text.Spend(file, ref) {
 				name, tag := shared.NameAndTag(ref)
-				out = append(out, service{Line: s.Line, Ref: ref, Name: name, Tag: tag, TLSCertDir: settings("DOCKER_TLS_CERTDIR", file, text, s.Env)})
+				out = append(out, service{Line: s.Plumber.Line, Ref: ref, Name: name, Tag: tag, TLSCertDir: settings("DOCKER_TLS_CERTDIR", file, text, s.Env)})
 			}
 		}
 	}

@@ -23,7 +23,7 @@ func permissionsOf(doc *document.Document) permissionsInput {
 	for _, w := range doc.Workflows {
 		for _, job := range w.Jobs {
 			in.Jobs = append(in.Jobs, permissionsJob{
-				Name: job.ID, File: w.Path, Line: job.Line, Permissions: cmp.Or(job.Permissions, w.Permissions),
+				Name: job.ID, File: w.Plumber.Path, Line: job.Plumber.Line, Permissions: cmp.Or(job.Permissions, w.Permissions),
 			})
 		}
 	}
