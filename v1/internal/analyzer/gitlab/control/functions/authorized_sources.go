@@ -53,7 +53,7 @@ func functionSourcesOf(doc *document.Document, cfg configgitlab.FunctionAuthoriz
 		},
 	}
 	for _, job := range doc.CI.Jobs {
-		for _, fn := range job.Functions {
+		for _, fn := range job.Plumber.Functions {
 			if fn.Kind != model.Remote {
 				continue
 			}

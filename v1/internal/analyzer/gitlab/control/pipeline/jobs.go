@@ -15,11 +15,11 @@ type originJob struct {
 func originOf(job model.Job) originJob {
 	return originJob{
 		Name:      job.Name,
-		File:      job.File,
-		Line:      job.Line,
-		Origin:    job.Origin,
-		Include:   job.Include,
-		Overrides: append([]string{}, job.Overrides...),
-		InInclude: job.InInclude,
+		File:      job.Plumber.File,
+		Line:      job.Plumber.Line,
+		Origin:    job.Plumber.Origin,
+		Include:   job.Plumber.Include,
+		Overrides: append([]string{}, job.Plumber.Overrides...),
+		InInclude: job.Plumber.InInclude,
 	}
 }

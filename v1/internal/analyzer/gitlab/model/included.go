@@ -13,22 +13,11 @@ import (
 const ComponentKind = "component"
 
 type Included struct {
-	RefFacts
-
-	Kind     string
 	Location string
-	Path     string
-	Names    []string
 	Project  string
 	Ref      string
-	File     string
-	Line     int
-}
 
-type RefFacts struct {
-	Branch bool
-	Tag    bool
-	Latest string
+	Plumber IncludedFacts
 }
 
 func PinnedVersion(ref string) (name, version string, ok bool) {
@@ -61,7 +50,7 @@ func NewIncluded(kind, location, ref string) Included {
 	if name, _, ok := PinnedVersion(ref); kind == "project" && ok {
 		add(name)
 	}
-	return Included{Kind: kind, Location: location, Path: path, Names: names, Ref: ref}
+	return Included{Location: location, Ref: ref, Plumber: IncludedFacts{Kind: kind, Path: path, Names: names}}
 }
 
 func componentPath(location string) (path, version string) {
@@ -76,7 +65,7 @@ func (s Source) Included() []Included {
 	var out []Included
 	for _, n := range s.entries() {
 		for _, inc := range included(n) {
-			inc.File = s.File
+			inc.Plumber.File = s.File
 			out = append(out, inc)
 		}
 	}
@@ -84,7 +73,7 @@ func (s Source) Included() []Included {
 }
 
 func (inc Included) Source() string {
-	if inc.Kind == ComponentKind {
+	if inc.Plumber.Kind == ComponentKind {
 		source, _, _ := strings.CutLast(inc.Location, "@")
 		return source
 	}
@@ -92,15 +81,15 @@ func (inc Included) Source() string {
 }
 
 func (inc Included) Entry(own []Included) (file string, line int) {
-	path := strings.TrimPrefix(inc.Path, "/")
+	path := strings.TrimPrefix(inc.Plumber.Path, "/")
 	i := slices.IndexFunc(own, func(o Included) bool {
-		return o.Kind == inc.Kind && strings.TrimPrefix(o.Path, "/") == path &&
+		return o.Plumber.Kind == inc.Plumber.Kind && strings.TrimPrefix(o.Plumber.Path, "/") == path &&
 			strings.EqualFold(o.Project, inc.Project) && sameRef(o.Ref, inc.Ref)
 	})
 	if i < 0 {
 		return "", 0
 	}
-	return own[i].File, own[i].Line
+	return own[i].Plumber.File, own[i].Plumber.Line
 }
 
 func sameRef(written, resolved string) bool {
@@ -113,13 +102,13 @@ func included(n *yaml.Node) []Included {
 		if strings.HasPrefix(n.Value, "https://") || strings.HasPrefix(n.Value, "http://") {
 			inc = NewIncluded("remote", n.Value, "")
 		}
-		inc.Line = n.Line
+		inc.Plumber.Line = n.Line
 		return []Included{inc}
 	}
 	for _, kind := range []string{"local", "remote", "template", ComponentKind} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
 			inc := NewIncluded(kind, v.Value, "")
-			inc.Line = v.Line
+			inc.Plumber.Line = v.Line
 			return []Included{inc}
 		}
 	}
@@ -141,7 +130,7 @@ func included(n *yaml.Node) []Included {
 		if f != nil && yamldoc.Resolve(f).Kind == yaml.ScalarNode {
 			f = yamldoc.Resolve(f)
 			inc := NewIncluded("project", f.Value, ref)
-			inc.Project, inc.Line = project.Value, cmp.Or(line, f.Line)
+			inc.Project, inc.Plumber.Line = project.Value, cmp.Or(line, f.Line)
 			out = append(out, inc)
 		}
 	}

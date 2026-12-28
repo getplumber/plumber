@@ -11,10 +11,10 @@ import (
 func TestWrittenVariables(t *testing.T) {
 	t.Parallel()
 	ci := &model.Config{
-		ProjectFiles: []string{".gitlab-ci.yml"},
-		Variables:    map[string]model.Variable{"ROOT": {Value: "r", File: ".gitlab-ci.yml", Line: 2}},
+		Plumber:   model.ConfigFacts{ProjectFiles: []string{".gitlab-ci.yml"}},
+		Variables: map[string]model.Variable{"ROOT": {Value: "r", Plumber: model.VariableFacts{File: ".gitlab-ci.yml", Line: 2}}},
 		Jobs: []model.Job{
-			{Name: "build", Variables: map[string]model.Variable{"b": {Value: "b", File: "ci/a.yml", Line: 4}}},
+			{Name: "build", Variables: map[string]model.Variable{"b": {Value: "b", Plumber: model.VariableFacts{File: "ci/a.yml", Line: 4}}}},
 			{Name: "test"},
 		},
 	}
@@ -26,7 +26,7 @@ func TestWrittenVariables(t *testing.T) {
 
 func TestWritten(t *testing.T) {
 	t.Parallel()
-	ci := &model.Config{ProjectFiles: []string{"ci/own.yml"}}
+	ci := &model.Config{Plumber: model.ConfigFacts{ProjectFiles: []string{"ci/own.yml"}}}
 	tests := []struct {
 		name string
 		vars map[string]model.Variable
@@ -35,7 +35,7 @@ func TestWritten(t *testing.T) {
 		{name: "none", want: []writtenVariable{}},
 		{
 			name: "sorted by name, keyed in upper case, own when a project file is where the variable was found",
-			vars: map[string]model.Variable{"b": {Value: "2", File: "t.yml"}, "A": {Value: "1", File: "ci/own.yml"}, "C": {Value: "3", File: "ci/own.yml", Unlocated: true}},
+			vars: map[string]model.Variable{"b": {Value: "2", Plumber: model.VariableFacts{File: "t.yml"}}, "A": {Value: "1", Plumber: model.VariableFacts{File: "ci/own.yml"}}, "C": {Value: "3", Plumber: model.VariableFacts{File: "ci/own.yml", Unlocated: true}}},
 			want: []writtenVariable{
 				{Name: "A", Key: "A", Value: "1", Job: "build", File: "ci/own.yml", Own: true},
 				{Name: "C", Key: "C", Value: "3", Job: "build", File: "ci/own.yml"},

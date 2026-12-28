@@ -48,7 +48,7 @@ func TestConfigOrigin(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, c.Jobs, 1)
 			got := c.Jobs[0]
-			assert.Equal(t, tt.want, want{origin: Origin{Kind: got.Origin, Location: got.Include}, overrides: got.Overrides})
+			assert.Equal(t, tt.want, want{origin: Origin{Kind: got.Plumber.Origin, Location: got.Plumber.Include}, overrides: got.Plumber.Overrides})
 		})
 	}
 }

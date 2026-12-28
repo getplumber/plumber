@@ -39,42 +39,41 @@ func TestNewIncluded(t *testing.T) {
 	}{
 		{
 			name: "a component, without its host and version", kind: "component", location: "gitlab.com/components/sast/sast@1.2",
-			want: want{included: Included{Kind: "component", Location: "gitlab.com/components/sast/sast@1.2", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}, Ref: "1.2"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "component", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab.com/components/sast/sast@1.2"}}, Location: "gitlab.com/components/sast/sast@1.2", Ref: "1.2"}},
 		},
 		{
 			name: "a component on the server's host", kind: "component", location: "$CI_SERVER_FQDN/g/c/scan@~latest",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}, Ref: "~latest"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "component", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_FQDN/g/c/scan@~latest"}}, Location: "$CI_SERVER_FQDN/g/c/scan@~latest", Ref: "~latest"}},
 		},
 		{
 			name: "a component on the server's host name", kind: "component", location: "$CI_SERVER_HOST/g/c/scan@1",
-			want: want{included: Included{Kind: "component", Location: "$CI_SERVER_HOST/g/c/scan@1", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}, Ref: "1"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "component", Path: "g/c/scan", Names: []string{"g/c/scan", "$CI_SERVER_HOST/g/c/scan@1"}}, Location: "$CI_SERVER_HOST/g/c/scan@1", Ref: "1"}},
 		},
 		{
 			name: "a component on a host with a port and no dot", kind: "component", location: "gitlab-internal:8443/components/sast/sast@1",
 			want: want{included: Included{
-				Kind: "component", Location: "gitlab-internal:8443/components/sast/sast@1", Path: "components/sast/sast",
-				Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"}, Ref: "1",
+				Plumber: IncludedFacts{Kind: "component", Path: "components/sast/sast", Names: []string{"components/sast/sast", "gitlab-internal:8443/components/sast/sast@1"}}, Location: "gitlab-internal:8443/components/sast/sast@1", Ref: "1",
 			}},
 		},
 		{
 			name: "a local file in a folder with a dot keeps its folder", kind: "local", location: "configs.d/build.yml",
-			want: want{included: Included{Kind: "local", Location: "configs.d/build.yml", Path: "configs.d/build.yml", Names: []string{"configs.d/build.yml", "configs.d/build"}}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "local", Path: "configs.d/build.yml", Names: []string{"configs.d/build.yml", "configs.d/build"}}, Location: "configs.d/build.yml"}},
 		},
 		{
 			name: "a template, also without its extension", kind: "template", location: "Jobs/SAST.gitlab-ci.yml",
-			want: want{included: Included{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Path: "Jobs/SAST.gitlab-ci.yml", Names: []string{"Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"}}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "template", Path: "Jobs/SAST.gitlab-ci.yml", Names: []string{"Jobs/SAST.gitlab-ci.yml", "Jobs/SAST.gitlab-ci"}}, Location: "Jobs/SAST.gitlab-ci.yml"}},
 		},
 		{
 			name: "a project file on a template ref", kind: "project", location: "/go.yaml", ref: "templates/go/go@0.1.0",
-			want: want{included: Included{Kind: "project", Location: "/go.yaml", Path: "/go.yaml", Names: []string{"/go.yaml", "/go", "templates/go/go"}, Ref: "templates/go/go@0.1.0"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "project", Path: "/go.yaml", Names: []string{"/go.yaml", "/go", "templates/go/go"}}, Location: "/go.yaml", Ref: "templates/go/go@0.1.0"}},
 		},
 		{
 			name: "a project file on a ref with no template", kind: "project", location: "/a.json", ref: "main",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}, Ref: "main"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "project", Path: "/a.json", Names: []string{"/a.json"}}, Location: "/a.json", Ref: "main"}},
 		},
 		{
 			name: "a ref with two @ isn't a template ref", kind: "project", location: "/a.json", ref: "a@b@c",
-			want: want{included: Included{Kind: "project", Location: "/a.json", Path: "/a.json", Names: []string{"/a.json"}, Ref: "a@b@c"}},
+			want: want{included: Included{Plumber: IncludedFacts{Kind: "project", Path: "/a.json", Names: []string{"/a.json"}}, Location: "/a.json", Ref: "a@b@c"}},
 		},
 	}
 	for _, tt := range tests {
@@ -88,8 +87,8 @@ func TestNewIncluded(t *testing.T) {
 func TestSourceIncluded(t *testing.T) {
 	t.Parallel()
 	at := func(inc Included, line int) Included {
-		inc.File, inc.Line = "ci.yml", line
-		if inc.Kind == "project" {
+		inc.Plumber.File, inc.Plumber.Line = "ci.yml", line
+		if inc.Plumber.Kind == "project" {
 			inc.Project = "g/p"
 		}
 		return inc

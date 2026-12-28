@@ -16,7 +16,7 @@ func (c *Config) setting(r ref) *Keyword {
 	return &Keyword{Value: r.node.Value, File: r.file, Line: r.node.Line}
 }
 
-func (c *Config) rules(r ref) []Keyword {
+func (c *Config) ruleWhens(r ref) []Keyword {
 	var out []Keyword
 	c.items(r, func(rule ref) {
 		if rule.node.Kind != yaml.MappingNode {
@@ -29,25 +29,25 @@ func (c *Config) rules(r ref) []Keyword {
 	return out
 }
 
-type Condition struct {
+type Rule struct {
 	If   string `json:"if"`
 	When string `json:"when"`
 }
 
-func (c *Config) conditions(r ref) []Condition {
-	var out []Condition
-	c.items(r, func(rule ref) {
-		if rule.node.Kind != yaml.MappingNode {
+func (c *Config) rules(r ref) []Rule {
+	var out []Rule
+	c.items(r, func(item ref) {
+		if item.node.Kind != yaml.MappingNode {
 			return
 		}
-		var cond Condition
-		if k := c.setting(c.value(rule, "if")); k != nil {
-			cond.If = k.Value
+		var rule Rule
+		if k := c.setting(c.value(item, "if")); k != nil {
+			rule.If = k.Value
 		}
-		if k := c.setting(c.value(rule, "when")); k != nil {
-			cond.When = k.Value
+		if k := c.setting(c.value(item, "when")); k != nil {
+			rule.When = k.Value
 		}
-		out = append(out, cond)
+		out = append(out, rule)
 	})
 	return out
 }

@@ -31,15 +31,11 @@ type LintInclude struct {
 
 type Include struct {
 	LintInclude
-	RefFacts
 
-	Project      string
-	Ref          string
-	ReportedFile string
-	InProject    bool
-	Origin       Origin
-	Data         []byte
-	Err          error
+	Project string
+	Ref     string
+
+	Plumber IncludeFacts
 }
 
 func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
@@ -54,31 +50,31 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 	}
 	for i := range c.Jobs {
 		j, l := &c.Jobs[i], at[c.Jobs[i].Name]
-		j.File, j.Line = l.File, l.Line
+		j.Plumber.File, j.Plumber.Line = l.Plumber.File, l.Plumber.Line
 		locate(j.Image, l.Image)
-		locateFunctions(j, l.Functions)
-		locateVariables(j.Variables, l.Variables, j.File, j.Line)
-		locateScripts(j, l.Scripts)
+		locateFunctions(j, l.Plumber.Functions)
+		locateVariables(j.Variables, l.Variables, j.Plumber.File, j.Plumber.Line)
+		locateScripts(j, l.Plumber.Scripts)
 		locateServices(j, l.Services)
-		j.Origin, j.Include, j.Project, j.Overrides, j.InInclude = l.Origin, l.Include, l.Project, l.Overrides, l.InInclude
-		j.OwnRules = l.OwnRules && slices.Equal(l.Conditions, j.Conditions)
-		locateTags(j, l.Tags, located.Path)
+		j.Plumber.Origin, j.Plumber.Include, j.Plumber.Project, j.Plumber.Overrides, j.Plumber.InInclude = l.Plumber.Origin, l.Plumber.Include, l.Plumber.Project, l.Plumber.Overrides, l.Plumber.InInclude
+		j.Plumber.OwnRules = l.Plumber.OwnRules && slices.Equal(l.Rules, j.Rules)
+		locateTags(j, l.Tags, located.Plumber.Path)
 		locateKeyword(j.AllowFailure, l.AllowFailure, j)
 		locateKeyword(j.When, l.When, j)
-		for i := range j.Rules {
+		for i := range j.Plumber.RuleWhens {
 			var at *Keyword
-			if i < len(l.Rules) {
-				at = &l.Rules[i]
+			if i < len(l.Plumber.RuleWhens) {
+				at = &l.Plumber.RuleWhens[i]
 			}
-			locateKeyword(&j.Rules[i], at, j)
+			locateKeyword(&j.Plumber.RuleWhens[i], at, j)
 		}
 	}
-	locate(c.Default, located.Default)
+	locate(c.Plumber.DefaultImage, located.Plumber.DefaultImage)
 	locateVariables(c.Variables, located.Variables, "", 0)
-	c.ProjectFiles = located.ProjectFiles
-	c.Problems = located.Problems
+	c.Plumber.ProjectFiles = located.Plumber.ProjectFiles
+	c.Plumber.Problems = located.Plumber.Problems
 	for _, msg := range c.reached {
-		c.Problems = append(c.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + msg})
+		c.Plumber.Problems = append(c.Plumber.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + msg})
 	}
 	return c, nil
 }
@@ -99,9 +95,9 @@ func locate(img, at *Image) {
 	if img == nil {
 		return
 	}
-	img.File, img.Line = "", 0
+	img.Plumber.File, img.Plumber.Line = "", 0
 	if at != nil {
-		img.File, img.Line = at.File, at.Line
+		img.Plumber.File, img.Plumber.Line = at.Plumber.File, at.Plumber.Line
 	}
 }
 
@@ -109,7 +105,7 @@ func locateKeyword(k, at *Keyword, j *Job) {
 	if k == nil {
 		return
 	}
-	k.File, k.Line = j.File, j.Line
+	k.File, k.Line = j.Plumber.File, j.Plumber.Line
 	if at != nil && at.Value == k.Value {
 		k.File, k.Line = at.File, at.Line
 	}
@@ -118,7 +114,7 @@ func locateKeyword(k, at *Keyword, j *Job) {
 func locateTags(j *Job, at []Keyword, path string) {
 	for i := range j.Tags {
 		t := &j.Tags[i]
-		t.File, t.Line = cmp.Or(j.File, path), j.Line
+		t.File, t.Line = cmp.Or(j.Plumber.File, path), j.Plumber.Line
 		if k := slices.IndexFunc(at, func(l Keyword) bool { return l.Value == t.Value }); k >= 0 {
 			t.File, t.Line = at[k].File, at[k].Line
 		}
@@ -126,9 +122,9 @@ func locateTags(j *Job, at []Keyword, path string) {
 }
 
 func locateFunctions(j *Job, at []Function) {
-	for i := range j.Functions {
-		f := &j.Functions[i]
-		f.File, f.Line = j.File, j.Line
+	for i := range j.Plumber.Functions {
+		f := &j.Plumber.Functions[i]
+		f.File, f.Line = j.Plumber.File, j.Plumber.Line
 		if i < len(at) && at[i].Ref == f.Ref {
 			f.File, f.Line = at[i].File, at[i].Line
 		}
@@ -137,18 +133,18 @@ func locateFunctions(j *Job, at []Function) {
 
 func locateVariables(vars, at map[string]Variable, file string, line int) {
 	for name, v := range vars {
-		v.File, v.Line, v.Unlocated = file, line, true
+		v.Plumber.File, v.Plumber.Line, v.Plumber.Unlocated = file, line, true
 		if l, ok := at[name]; ok {
-			v.File, v.Line, v.Unlocated = l.File, l.Line, false
+			v.Plumber.File, v.Plumber.Line, v.Plumber.Unlocated = l.Plumber.File, l.Plumber.Line, false
 		}
 		vars[name] = v
 	}
 }
 
 func locateScripts(j *Job, at []Script) {
-	for i := range j.Scripts {
-		s := &j.Scripts[i]
-		s.File, s.Line = j.File, j.Line
+	for i := range j.Plumber.Scripts {
+		s := &j.Plumber.Scripts[i]
+		s.File, s.Line = j.Plumber.File, j.Plumber.Line
 		if i < len(at) && at[i].Text == s.Text {
 			s.File, s.Line = at[i].File, at[i].Line
 		}
@@ -158,9 +154,9 @@ func locateScripts(j *Job, at []Script) {
 func locateServices(j *Job, at []Image) {
 	for i := range j.Services {
 		s := &j.Services[i]
-		s.File, s.Line = j.File, j.Line
-		if i < len(at) && at[i].Ref == s.Ref {
-			s.File, s.Line = at[i].File, at[i].Line
+		s.Plumber.File, s.Plumber.Line = j.Plumber.File, j.Plumber.Line
+		if i < len(at) && at[i].Name == s.Name {
+			s.Plumber.File, s.Plumber.Line = at[i].Plumber.File, at[i].Plumber.Line
 		}
 	}
 }

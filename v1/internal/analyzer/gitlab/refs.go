@@ -46,7 +46,7 @@ func (r *reader) collisions(ctx context.Context, includes []model.Include) {
 	})
 	for i := range includes {
 		if p, ok := pinOf(&includes[i]); ok {
-			includes[i].Branch, includes[i].Tag = found[p].branch, found[p].tag
+			includes[i].Plumber.Branch, includes[i].Plumber.Tag = found[p].branch, found[p].tag
 		}
 	}
 }

@@ -24,10 +24,10 @@ func TestConfigVariables(t *testing.T) {
 			name: "scalars, value mappings, expand false",
 			yaml: "A: a\nB: 2\nC:\n  value: c\n  description: d\nD:\n  value: $X\n  expand: false\nE: null\nF:\n  description: d\nG: [x]\n",
 			want: want{vars: map[string]Variable{
-				"A": {Value: "a", File: "v.yml", Line: 1},
-				"B": {Value: "2", File: "v.yml", Line: 2},
-				"C": {Value: "c", File: "v.yml", Line: 3},
-				"D": {Value: "$X", Raw: true, File: "v.yml", Line: 6},
+				"A": {Value: "a", Plumber: VariableFacts{File: "v.yml", Line: 1}},
+				"B": {Value: "2", Plumber: VariableFacts{File: "v.yml", Line: 2}},
+				"C": {Value: "c", Plumber: VariableFacts{File: "v.yml", Line: 3}},
+				"D": {Value: "$X", Raw: true, Plumber: VariableFacts{File: "v.yml", Line: 6}},
 			}},
 		},
 	}
@@ -82,15 +82,15 @@ func TestConfigExpand(t *testing.T) {
 			c.Expand(tt.cicd)
 			var images, services []string
 			for _, j := range c.Jobs {
-				images = append(images, j.Image.Ref)
+				images = append(images, j.Image.Name)
 				for _, s := range j.Services {
-					services = append(services, s.Ref)
+					services = append(services, s.Name)
 				}
 			}
 			assert.Equal(t, tt.want.images, images)
 			assert.Equal(t, tt.want.services, services)
 			if tt.want.dflt != "" {
-				assert.Equal(t, tt.want.dflt, c.Default.Ref)
+				assert.Equal(t, tt.want.dflt, c.Plumber.DefaultImage.Name)
 			}
 		})
 	}

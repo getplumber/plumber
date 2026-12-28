@@ -78,20 +78,20 @@ func authorizedRunnersOf(doc *document.Document, cfg control.AuthorizedRunners, 
 
 func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 	out := runnerJob{
-		Name: job.Name, File: cmp.Or(job.File, ci.Path), Line: job.Line, Trigger: job.Trigger, Resolved: !job.UnresolvedTags,
+		Name: job.Name, File: cmp.Or(job.Plumber.File, ci.Plumber.Path), Line: job.Plumber.Line, Trigger: job.Plumber.Trigger, Resolved: !job.Plumber.UnresolvedTags,
 		Requests: runnerRequests(job),
 		Images:   []string{}, Templates: []string{}, Components: []string{}, Projects: []string{},
-		Reports:  append([]string{}, job.Reports...),
-		Keywords: append([]string{}, job.Keywords...),
+		Reports:  append([]string{}, job.Plumber.Reports...),
+		Keywords: append([]string{}, job.Plumber.Keywords...),
 		Commands: []string{}, Scripts: []string{},
 	}
 	if len(job.Tags) > 0 {
 		out.File, out.Line = job.Tags[0].File, job.Tags[0].Line
 	}
 	if img := ci.JobImage(job); img != nil {
-		out.Images = append(out.Images, container.RepositoryKey(img.Ref))
+		out.Images = append(out.Images, container.RepositoryKey(img.Name))
 	}
-	for _, s := range job.Scripts {
+	for _, s := range job.Plumber.Scripts {
 		script := capability.Read(s.Text)
 		out.Commands = append(out.Commands, script.Commands...)
 		out.Scripts = append(out.Scripts, script.Paths...)
@@ -99,15 +99,15 @@ func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 			out.Images = append(out.Images, container.RepositoryKey(ref))
 		}
 	}
-	switch job.Origin {
+	switch job.Plumber.Origin {
 	case "template":
-		out.Templates = append(out.Templates, job.Include)
+		out.Templates = append(out.Templates, job.Plumber.Include)
 	case "component":
-		location, _, _ := strings.CutLast(job.Include, "@")
+		location, _, _ := strings.CutLast(job.Plumber.Include, "@")
 		out.Components = append(out.Components, location)
 	case "project":
-		if job.Project != "" {
-			out.Projects = append(out.Projects, job.Project)
+		if job.Plumber.Project != "" {
+			out.Projects = append(out.Projects, job.Plumber.Project)
 		}
 	}
 	return out
@@ -118,6 +118,6 @@ func runnerRequests(job model.Job) []shared.RunnerRequest {
 	for i, t := range job.Tags {
 		tags[i] = t.Value
 	}
-	requests, _ := tagSyntax.Requests(shared.RunnerAsk{Labels: tags}, job.Matrix, func(...string) bool { return true })
+	requests, _ := tagSyntax.Requests(shared.RunnerAsk{Labels: tags}, job.Plumber.Matrix, func(...string) bool { return true })
 	return requests
 }

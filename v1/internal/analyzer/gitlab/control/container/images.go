@@ -12,15 +12,15 @@ func jobImages(ci *model.Config) []shared.Image {
 	var images []shared.Image
 	for _, job := range ci.Jobs {
 		img := ci.JobImage(job)
-		if job.Trigger || img == nil {
+		if job.Plumber.Trigger || img == nil {
 			continue
 		}
 		images = append(images, shared.Image{
-			Ref:      img.Ref,
+			Ref:      img.Name,
 			Job:      job.Name,
-			File:     cmp.Or(img.File, job.File, ci.Path),
-			Line:     img.Line,
-			Resolved: !strings.Contains(img.Ref, "$"),
+			File:     cmp.Or(img.Plumber.File, job.Plumber.File, ci.Plumber.Path),
+			Line:     img.Plumber.Line,
+			Resolved: !strings.Contains(img.Name, "$"),
 		})
 	}
 	return images

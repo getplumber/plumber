@@ -18,8 +18,8 @@ type tagsInput struct {
 }
 
 type tagJob struct {
-	Only  []string          `json:"only"`
-	Rules []model.Condition `json:"rules"`
+	Only  []string     `json:"only"`
+	Rules []model.Rule `json:"rules"`
 }
 
 func Tags(cfg configgitlab.ProtectedTags) check.Check {
@@ -41,8 +41,8 @@ func tagsOf(doc *document.Document, cfg configgitlab.ProtectedTags) tagsInput {
 		Config:   cfg,
 	}
 	for _, j := range doc.CI.Jobs {
-		if len(j.Only) > 0 || len(j.Conditions) > 0 {
-			in.Jobs = append(in.Jobs, tagJob{Only: j.Only, Rules: j.Conditions})
+		if len(j.Only) > 0 || len(j.Rules) > 0 {
+			in.Jobs = append(in.Jobs, tagJob{Only: j.Only, Rules: j.Rules})
 		}
 	}
 	return in

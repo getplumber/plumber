@@ -38,7 +38,7 @@ func TestUnsafeExpansionOf(t *testing.T) {
 		{
 			name: "each script line with its job",
 			ci: &model.Config{Jobs: []model.Job{
-				{Name: "eval", Scripts: []model.Script{{Text: `eval "$CI_COMMIT_MESSAGE"`, File: ".gitlab-ci.yml", Line: 4}}},
+				{Name: "eval", Plumber: model.JobFacts{Scripts: []model.Script{{Text: `eval "$CI_COMMIT_MESSAGE"`, File: ".gitlab-ci.yml", Line: 4}}}},
 				{Name: "none"},
 			}},
 			cfg: configgitlab.UnsafeVariableExpansion{DangerousVariables: []string{"CI_COMMIT_MESSAGE"}, AllowedPatterns: []string{"^echo-safe"}},

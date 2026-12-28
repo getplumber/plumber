@@ -37,8 +37,8 @@ func TestLoad(t *testing.T) {
 			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [a.yml, b.yml]\nbuild:\n  image: node:22\n")}, "a.yml": {Data: []byte("lint: {}\n")}},
 			want: want{
 				jobs: []model.Job{
-					{Name: "lint", File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded},
-					{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &model.Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}},
+					{Name: "lint", Plumber: model.JobFacts{File: "a.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded}},
+					{Name: "build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}}, Image: &model.Image{Name: "node:22", Plumber: model.ImageFacts{File: ".gitlab-ci.yml", Line: 3}}},
 				},
 				includes: []model.Included{entry(model.NewIncluded("local", "a.yml", ""), ".gitlab-ci.yml", 1), entry(model.NewIncluded("local", "b.yml", ""), ".gitlab-ci.yml", 1)},
 				unread:   1,
@@ -57,7 +57,7 @@ func TestLoad(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.path, in.CI.Path)
+			assert.Equal(t, tt.path, in.CI.Plumber.Path)
 			assert.Equal(t, tt.want.jobs, in.CI.Jobs)
 			assert.Equal(t, tt.want.includes, in.CI.Includes)
 			assert.Equal(t, tt.want.unread, unread)
@@ -85,16 +85,15 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("own:\n  image: $R/o:1\n")}},
 				Merged:     []byte("own:\n  image: $R/o:1\nx:\n  image: x:1\n"),
 				Includes: []model.Include{
-					{Type: "file", Location: "/x.yml", Ref: "t/x@1.0", ReportedFile: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")},
-					{Type: "template", Location: "Gone.yml", ReportedFile: "gone.yml", Err: fs.ErrNotExist},
+					{Type: "file", Location: "/x.yml", Ref: "t/x@1.0", Plumber: model.IncludeFacts{ReportedFile: "https://h/o/l/-/blob/s/x.yml", Origin: model.Origin{Kind: "project", Location: "/x.yml"}, Data: []byte("x:\n  image: x:1\n")}},
+					{Type: "template", Location: "Gone.yml", Plumber: model.IncludeFacts{ReportedFile: "gone.yml", Err: fs.ErrNotExist}},
 				},
 			},
 			vars: map[string]model.Variable{"R": {Value: "r"}},
 			want: want{jobs: []model.Job{
-				{Name: "own", File: "ci.yml", Line: 1, Image: &model.Image{Ref: "r/o:1", File: "ci.yml", Line: 2}, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}},
+				{Name: "own", Plumber: model.JobFacts{File: "ci.yml", Line: 1, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}}, Image: &model.Image{Name: "r/o:1", Plumber: model.ImageFacts{File: "ci.yml", Line: 2}}},
 				{
-					Name: "x", File: "https://h/o/l/-/blob/s/x.yml", Line: 1, Image: &model.Image{Ref: "x:1", File: "https://h/o/l/-/blob/s/x.yml", Line: 2},
-					InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true, Keywords: []string{"image"},
+					Name: "x", Plumber: model.JobFacts{File: "https://h/o/l/-/blob/s/x.yml", Line: 1, InheritDefaultImage: true, Origin: "project", Include: "/x.yml", InInclude: true, Keywords: []string{"image"}}, Image: &model.Image{Name: "x:1", Plumber: model.ImageFacts{File: "https://h/o/l/-/blob/s/x.yml", Line: 2}},
 				},
 			}, includes: []model.Included{model.NewIncluded("project", "/x.yml", "t/x@1.0"), model.NewIncluded("template", "Gone.yml", "")}},
 		},
@@ -105,14 +104,11 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  component: $CI_SERVER_FQDN/g/c/scan@1\n  inputs: {job_name: sast}\nsast:\n  stage: s\n")}},
 				Merged:     []byte("sast:\n  stage: s\n  script: [x]\n"),
 				Includes: []model.Include{{
-					Type: "component", Location: "gitlab.com/g/c/scan@1", ReportedFile: "gitlab.com/g/c/scan@1",
-					Origin: model.Origin{Kind: "component", Location: "gitlab.com/g/c/scan@1"},
-					Data:   []byte("spec:\n  inputs:\n    job_name: {default: scan}\n---\n\"$[[ inputs.job_name ]]\":\n  script: [x]\n"),
+					Type: "component", Location: "gitlab.com/g/c/scan@1", Plumber: model.IncludeFacts{ReportedFile: "gitlab.com/g/c/scan@1", Origin: model.Origin{Kind: "component", Location: "gitlab.com/g/c/scan@1"}, Data: []byte("spec:\n  inputs:\n    job_name: {default: scan}\n---\n\"$[[ inputs.job_name ]]\":\n  script: [x]\n")},
 				}},
 			},
 			want: want{jobs: []model.Job{{
-				Name: "sast", File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"}, InInclude: true,
-				Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}}, Keywords: []string{"script", "stage"},
+				Name: "sast", Plumber: model.JobFacts{File: "ci.yml", Line: 4, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/scan@1", Overrides: []string{"stage"}, InInclude: true, Scripts: []model.Script{{Text: "x", File: "gitlab.com/g/c/scan@1", Line: 6}}, Keywords: []string{"script", "stage"}},
 			}}, includes: []model.Included{entry(model.NewIncluded("component", "gitlab.com/g/c/scan@1", ""), "ci.yml", 2)}},
 		},
 		{
@@ -122,13 +118,11 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  project: g/p\n  ref: v1\n  file: /t.yml\nx:\n  stage: s\n")}},
 				Merged:     []byte("x:\n  stage: s\n  script: [x]\n"),
 				Includes: []model.Include{{
-					Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", ReportedFile: "t.yml", InProject: true,
-					Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("x:\n  script: [x]\n"),
+					Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", Plumber: model.IncludeFacts{ReportedFile: "t.yml", InProject: true, Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("x:\n  script: [x]\n")},
 				}},
 			},
 			want: want{jobs: []model.Job{{
-				Name: "x", File: "ci.yml", Line: 5, InheritDefaultImage: true, Origin: "project", Include: "/t.yml", Project: "g/p", Overrides: []string{"stage"}, InInclude: true,
-				Scripts: []model.Script{{Text: "x", File: "t.yml", Line: 2}}, Keywords: []string{"script", "stage"},
+				Name: "x", Plumber: model.JobFacts{File: "ci.yml", Line: 5, InheritDefaultImage: true, Origin: "project", Include: "/t.yml", Project: "g/p", Overrides: []string{"stage"}, InInclude: true, Scripts: []model.Script{{Text: "x", File: "t.yml", Line: 2}}, Keywords: []string{"script", "stage"}},
 			}}, includes: []model.Included{entry(model.NewIncluded("project", "/t.yml", "v1"), "ci.yml", 3)}},
 		},
 		{
@@ -138,17 +132,15 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include: ci/a.yml\n")}},
 				Merged:     []byte("{}\n"),
 				Includes: []model.Include{
-					{Type: "local", Location: "/ci/a.yml", ReportedFile: "ci/a.yml", InProject: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"},
-						Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")},
-					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Branch: true, Tag: true, ReportedFile: "https://h/g/lib/-/blob/s/t.yml",
-						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/lib", Ref: "v1"}, Data: []byte("{}\n")},
+					{Type: "local", Location: "/ci/a.yml", Plumber: model.IncludeFacts{ReportedFile: "ci/a.yml", InProject: true, Origin: model.Origin{Kind: "local", Location: "/ci/a.yml"}, Data: []byte("include:\n  project: g/lib\n  ref: v1\n  file: /t.yml\n")}},
+					{Type: "file", Location: "/t.yml", Project: "g/lib", Ref: "v1", Plumber: model.IncludeFacts{Branch: true, Tag: true, ReportedFile: "https://h/g/lib/-/blob/s/t.yml", Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/lib", Ref: "v1"}, Data: []byte("{}\n")}},
 				},
 			},
 			want: want{jobs: []model.Job{}, includes: []model.Included{
 				entry(model.NewIncluded("local", "/ci/a.yml", ""), "ci.yml", 1),
 				func() model.Included {
 					inc := entry(model.NewIncluded("project", "/t.yml", "v1"), "ci/a.yml", 3)
-					inc.Branch, inc.Tag = true, true
+					inc.Plumber.Branch, inc.Plumber.Tag = true, true
 					return inc
 				}(),
 			}},
@@ -160,10 +152,8 @@ func TestResolve(t *testing.T) {
 				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  project: g/p\n  ref: v1\n  file: /t.yml\n")}},
 				Merged:     []byte("{}\n"),
 				Includes: []model.Include{
-					{Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", ReportedFile: "t.yml", InProject: true,
-						Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("include:\n  project: g/lib\n  ref: v2\n  file: /n.yml\n")},
-					{Type: "file", Location: "/n.yml", Project: "g/lib", Ref: "v2", ReportedFile: "https://h/g/lib/-/blob/s/n.yml",
-						Origin: model.Origin{Kind: "project", Location: "/n.yml", Project: "g/lib", Ref: "v2"}, Data: []byte("{}\n")},
+					{Type: "file", Location: "/t.yml", Project: "g/p", Ref: "v1", Plumber: model.IncludeFacts{ReportedFile: "t.yml", InProject: true, Origin: model.Origin{Kind: "project", Location: "/t.yml", Project: "g/p", Ref: "v1"}, Data: []byte("include:\n  project: g/lib\n  ref: v2\n  file: /n.yml\n")}},
+					{Type: "file", Location: "/n.yml", Project: "g/lib", Ref: "v2", Plumber: model.IncludeFacts{ReportedFile: "https://h/g/lib/-/blob/s/n.yml", Origin: model.Origin{Kind: "project", Location: "/n.yml", Project: "g/lib", Ref: "v2"}, Data: []byte("{}\n")}},
 				},
 			},
 			want: want{jobs: []model.Job{}, includes: []model.Included{
@@ -174,7 +164,7 @@ func TestResolve(t *testing.T) {
 		{
 			name:     "main file missing",
 			pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: fstest.MapFS{}, Merged: []byte("x: {}\n")},
-			want:     want{jobs: []model.Job{{Name: "x", InheritDefaultImage: true}}, includes: []model.Included{}},
+			want:     want{jobs: []model.Job{{Name: "x", Plumber: model.JobFacts{InheritDefaultImage: true}}}, includes: []model.Included{}},
 		},
 		{
 			name:     "main file unreadable",
@@ -203,6 +193,6 @@ func TestResolve(t *testing.T) {
 }
 
 func entry(inc model.Included, file string, line int) model.Included {
-	inc.File, inc.Line = file, line
+	inc.Plumber.File, inc.Plumber.Line = file, line
 	return inc
 }

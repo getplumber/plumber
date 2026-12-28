@@ -41,11 +41,9 @@ func TestWeakenedJobsOf(t *testing.T) {
 		{
 			name: "each job with its allow_failure, when and rules, and the settings as flags",
 			ci: &model.Config{Jobs: []model.Job{{
-				Name: "semgrep-sast", File: ".gitlab-ci.yml", Line: 3, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml", Overrides: []string{"rules"},
+				Name: "semgrep-sast", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 3, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml", Overrides: []string{"rules"}, RuleWhens: []model.Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 7}}, OwnRules: true},
 				AllowFailure: &model.Keyword{Value: "true", File: ".gitlab-ci.yml", Line: 4},
 				When:         &model.Keyword{Value: "manual", File: ".gitlab-ci.yml", Line: 5},
-				Rules:        []model.Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 7}},
-				OwnRules:     true,
 			}}},
 			cfg: on,
 			want: `{
@@ -64,7 +62,7 @@ func TestWeakenedJobsOf(t *testing.T) {
 		},
 		{
 			name: "a job with none of them",
-			ci:   &model.Config{Jobs: []model.Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"}}},
+			ci:   &model.Config{Jobs: []model.Job{{Name: "build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"}}}},
 			want: `{
 				"jobs": [{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": [], "in_include": false, "rules": [], "own_rules": false}],
 				"config": {

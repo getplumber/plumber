@@ -38,8 +38,8 @@ func TestDebugTraceOf(t *testing.T) {
 		{
 			name: "job and root variables, keyed in upper case, with the forbidden names in upper case",
 			ci: &model.Config{
-				Variables: map[string]model.Variable{"CI_DEBUG_SERVICES": {Value: "true", File: ".gitlab-ci.yml", Line: 2}},
-				Jobs:      []model.Job{{Name: "on", Variables: map[string]model.Variable{"ci_debug_trace": {Value: " Yes ", File: "ci/a.yml", Line: 7}}}},
+				Variables: map[string]model.Variable{"CI_DEBUG_SERVICES": {Value: "true", Plumber: model.VariableFacts{File: ".gitlab-ci.yml", Line: 2}}},
+				Jobs:      []model.Job{{Name: "on", Variables: map[string]model.Variable{"ci_debug_trace": {Value: " Yes ", Plumber: model.VariableFacts{File: "ci/a.yml", Line: 7}}}}},
 			},
 			cfg: configgitlab.DebugTrace{ForbiddenVariables: []string{"ci_debug_trace"}},
 			want: `{

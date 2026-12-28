@@ -55,7 +55,7 @@ func TestForbiddenVersionsOf(t *testing.T) {
 	}
 	cfg := configgitlab.ForbiddenVersions{ForbiddenVersions: []string{"main"}, DefaultBranchIsForbiddenVersion: true}
 	settings := forbiddenVersionsSettings{ForbiddenVersions: []string{"main"}, DefaultBranchIsForbiddenVersion: true}
-	ci := &model.Config{Path: ".gitlab-ci.yml", Includes: []model.Included{{Kind: "project", Location: "/t.yml", Ref: "develop", Line: 2}}}
+	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{{Plumber: model.IncludedFacts{Kind: "project", Line: 2}, Location: "/t.yml", Ref: "develop"}}}
 	includes := []versionedInclude{{Source: "/t.yml", Version: "develop", File: ".gitlab-ci.yml", Line: 2}}
 	tests := []struct {
 		name string

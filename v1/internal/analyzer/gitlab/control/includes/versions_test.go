@@ -21,12 +21,12 @@ func TestVersionedOf(t *testing.T) {
 	}{
 		{
 			name: "the version of each pinned include, at the line that brings it in",
-			ci: &model.Config{Path: ".gitlab-ci.yml", Includes: []model.Included{
-				{Kind: "component", Location: "gitlab.com/c/ci/scan@1.0", Ref: "1.0", Latest: "1.2", File: "ci/scan.yml", Line: 3},
-				{Kind: "project", Location: "/t.yml", Ref: "lib@1.0", Latest: "1.1", Line: 5},
-				{Kind: "project", Location: "/u.yml", Ref: "main", Line: 7},
-				{Kind: "project", Location: "/v.yml", Ref: "a@b@1", Line: 9},
-				{Kind: "template", Location: "Jobs/SAST.gitlab-ci.yml", Line: 11},
+			ci: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{
+				{Plumber: model.IncludedFacts{Kind: "component", Latest: "1.2", File: "ci/scan.yml", Line: 3}, Location: "gitlab.com/c/ci/scan@1.0", Ref: "1.0"},
+				{Plumber: model.IncludedFacts{Kind: "project", Latest: "1.1", Line: 5}, Location: "/t.yml", Ref: "lib@1.0"},
+				{Plumber: model.IncludedFacts{Kind: "project", Line: 7}, Location: "/u.yml", Ref: "main"},
+				{Plumber: model.IncludedFacts{Kind: "project", Line: 9}, Location: "/v.yml", Ref: "a@b@1"},
+				{Plumber: model.IncludedFacts{Kind: "template", Line: 11}, Location: "Jobs/SAST.gitlab-ci.yml"},
 			}},
 			want: want{includes: []versionedInclude{
 				{Source: "gitlab.com/c/ci/scan", Version: "1.0", Latest: "1.2", File: "ci/scan.yml", Line: 3},

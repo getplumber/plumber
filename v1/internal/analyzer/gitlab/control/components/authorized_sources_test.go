@@ -59,11 +59,11 @@ func TestComponentSourcesOf(t *testing.T) {
 		TrustedComponents:        []string{"${CI_SERVER_FQDN}/Shared/*", "$OTHER/x/*"},
 		TrustSameGroupComponents: true,
 	}
-	ci := &model.Config{Path: ".gitlab-ci.yml", Includes: []model.Included{
-		{Kind: "component", Location: "${CI_SERVER_FQDN}/Acme/scan@1.0", Line: 2},
-		{Kind: "component", Location: "$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/lint@1", Line: 3},
-		{Kind: "component", Location: "gitlab.com/c/../x/build@2", File: "ci/a.yml", Line: 4},
-		{Kind: "project", Location: "/t.yml", Ref: "main", Line: 6},
+	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{
+		{Plumber: model.IncludedFacts{Kind: "component", Line: 2}, Location: "${CI_SERVER_FQDN}/Acme/scan@1.0"},
+		{Plumber: model.IncludedFacts{Kind: "component", Line: 3}, Location: "$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/lint@1"},
+		{Plumber: model.IncludedFacts{Kind: "component", File: "ci/a.yml", Line: 4}, Location: "gitlab.com/c/../x/build@2"},
+		{Plumber: model.IncludedFacts{Kind: "project", Line: 6}, Location: "/t.yml", Ref: "main"},
 	}}
 	tests := []struct {
 		name string

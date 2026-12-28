@@ -37,8 +37,8 @@ func TestHardcodedJobsOf(t *testing.T) {
 		{
 			name: "every job with its origin",
 			ci: &model.Config{Jobs: []model.Job{
-				{Name: "build", File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"},
-				{Name: "sast", File: "https://h/sast.yml", Line: 2, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml"},
+				{Name: "build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"}},
+				{Name: "sast", Plumber: model.JobFacts{File: "https://h/sast.yml", Line: 2, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml"}},
 			}},
 			want: `{"jobs": [
 				{"name": "build", "file": ".gitlab-ci.yml", "line": 1, "origin": "hardcoded", "include": "", "overrides": [], "in_include": false},

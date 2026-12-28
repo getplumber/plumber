@@ -21,11 +21,9 @@ type SettingsVariable struct {
 
 type Variable struct {
 	Value string `json:"value"`
-	Raw   bool   `json:"-"`
-	File  string `json:"file,omitempty"`
-	Line  int    `json:"line,omitempty"`
+	Raw   bool   `json:"raw,omitempty"`
 
-	Unlocated bool `json:"-"`
+	Plumber VariableFacts `json:"-"`
 }
 
 var predefined = map[string]Variable{"CI_TEMPLATE_REGISTRY_HOST": {Value: "registry.gitlab.com"}}
@@ -36,7 +34,7 @@ func (c *Config) variables(r ref) map[string]Variable {
 	}
 	out := map[string]Variable{}
 	yamldoc.Pairs(r.node, func(k, v *yaml.Node) {
-		at := Variable{File: cmp.Or(c.files[k], r.file), Line: k.Line}
+		at := Variable{Plumber: VariableFacts{File: cmp.Or(c.files[k], r.file), Line: k.Line}}
 		if v.Kind == yaml.MappingNode {
 			value := yamldoc.Value(v, "value")
 			expand := yamldoc.Value(v, "expand")
@@ -58,17 +56,17 @@ func (c *Config) Expand(cicd map[string]Variable) {
 	for i := range c.Jobs {
 		j := &c.Jobs[i]
 		lookup := c.lookup(cicd, j.Variables)
-		if j.Image != nil && strings.Contains(j.Image.Ref, "$") {
-			j.Image.Ref = expand(j.Image.Ref, lookup, 0)
+		if j.Image != nil && strings.Contains(j.Image.Name, "$") {
+			j.Image.Name = expand(j.Image.Name, lookup, 0)
 		}
 		for k := range j.Services {
-			if s := &j.Services[k]; strings.Contains(s.Ref, "$") {
-				s.Ref = expand(s.Ref, lookup, 0)
+			if s := &j.Services[k]; strings.Contains(s.Name, "$") {
+				s.Name = expand(s.Name, lookup, 0)
 			}
 		}
 	}
-	if c.Default != nil && strings.Contains(c.Default.Ref, "$") {
-		c.Default.Ref = expand(c.Default.Ref, c.lookup(cicd, nil), 0)
+	if c.Plumber.DefaultImage != nil && strings.Contains(c.Plumber.DefaultImage.Name, "$") {
+		c.Plumber.DefaultImage.Name = expand(c.Plumber.DefaultImage.Name, c.lookup(cicd, nil), 0)
 	}
 }
 

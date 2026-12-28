@@ -37,13 +37,13 @@ func TestDockerInDockerOf(t *testing.T) {
 		{
 			name: "services parsed in lower case, the TLS variables the job resolves",
 			ci: &model.Config{
-				Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "tcp://docker:2375", File: ".gitlab-ci.yml", Line: 2}},
+				Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "tcp://docker:2375", Plumber: model.VariableFacts{File: ".gitlab-ci.yml", Line: 2}}},
 				Jobs: []model.Job{
 					{Name: "none"},
 					{
 						Name:      "dind",
-						Services:  []model.Image{{Ref: "registry.example.com/mirror/Docker:24-DIND", File: "ci/a.yml", Line: 2}, {Ref: "docker:27-dind@sha256:abc", File: "ci/a.yml", Line: 3}},
-						Variables: map[string]model.Variable{"docker_tls_certdir": {Value: "", File: "ci/a.yml", Line: 4}},
+						Services:  []model.Image{{Name: "registry.example.com/mirror/Docker:24-DIND", Plumber: model.ImageFacts{File: "ci/a.yml", Line: 2}}, {Name: "docker:27-dind@sha256:abc", Plumber: model.ImageFacts{File: "ci/a.yml", Line: 3}}},
+						Variables: map[string]model.Variable{"docker_tls_certdir": {Value: "", Plumber: model.VariableFacts{File: "ci/a.yml", Line: 4}}},
 					},
 				},
 			},

@@ -123,9 +123,9 @@ func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]mod
 		return doc, err
 	}
 	for _, inc := range p.Includes {
-		if inc.Err != nil {
-			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", name, inc.Type, inc.Location, p.ConfigPath, inc.Err)
-			in.Degraded.NotRead(fmt.Sprintf("the %s include %s", inc.Type, inc.Location), reason(inc.Err))
+		if inc.Plumber.Err != nil {
+			in.Log.Warn().Msgf("%s: the %s include %s isn't read, so its jobs point at %s: %v", name, inc.Type, inc.Location, p.ConfigPath, inc.Plumber.Err)
+			in.Degraded.NotRead(fmt.Sprintf("the %s include %s", inc.Type, inc.Location), reason(inc.Plumber.Err))
 		}
 	}
 	return Resolve(p, vars)

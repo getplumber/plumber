@@ -222,7 +222,7 @@ func TestConfigRunner(t *testing.T) {
 			i := slices.IndexFunc(c.Jobs, func(j Job) bool { return j.Name == tt.job })
 			require.GreaterOrEqual(t, i, 0)
 			j := c.Jobs[i]
-			assert.Equal(t, tt.want, want{project: j.Project, tags: j.Tags, unread: j.UnresolvedTags, keywords: j.Keywords, reports: j.Reports, matrix: j.Matrix})
+			assert.Equal(t, tt.want, want{project: j.Plumber.Project, tags: j.Tags, unread: j.Plumber.UnresolvedTags, keywords: j.Plumber.Keywords, reports: j.Plumber.Reports, matrix: j.Plumber.Matrix})
 		})
 	}
 }

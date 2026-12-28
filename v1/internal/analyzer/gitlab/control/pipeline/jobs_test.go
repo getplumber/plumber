@@ -17,12 +17,12 @@ func TestOriginOf(t *testing.T) {
 	}{
 		{
 			name: "a job of an include, with the keys the project redefines",
-			job:  model.Job{Name: "sast", File: "ci/a.yml", Line: 3, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml", Overrides: []string{"rules"}},
+			job:  model.Job{Name: "sast", Plumber: model.JobFacts{File: "ci/a.yml", Line: 3, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml", Overrides: []string{"rules"}}},
 			want: originJob{Name: "sast", File: "ci/a.yml", Line: 3, Origin: "template", Include: "Jobs/SAST.gitlab-ci.yml", Overrides: []string{"rules"}},
 		},
 		{
 			name: "a hardcoded job redefines nothing",
-			job:  model.Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"},
+			job:  model.Job{Name: "build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded"}},
 			want: originJob{Name: "build", File: ".gitlab-ci.yml", Line: 1, Origin: "hardcoded", Overrides: []string{}},
 		},
 	}

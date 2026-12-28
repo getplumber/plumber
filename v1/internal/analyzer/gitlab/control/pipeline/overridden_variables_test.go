@@ -38,9 +38,9 @@ func TestOverriddenVariablesOf(t *testing.T) {
 		{
 			name: "a variable is own when one of the project's files sets it",
 			ci: &model.Config{
-				ProjectFiles: []string{".gitlab-ci.yml", "ci/own.yml"},
-				Variables:    map[string]model.Variable{"SAST_DISABLED": {Value: "true", File: "https://gitlab.com/t/-/raw/main/t.yml", Line: 3}},
-				Jobs:         []model.Job{{Name: "own", Variables: map[string]model.Variable{"SAST_DISABLED": {Value: "true", File: "ci/own.yml", Line: 3}}}},
+				Plumber:   model.ConfigFacts{ProjectFiles: []string{".gitlab-ci.yml", "ci/own.yml"}},
+				Variables: map[string]model.Variable{"SAST_DISABLED": {Value: "true", Plumber: model.VariableFacts{File: "https://gitlab.com/t/-/raw/main/t.yml", Line: 3}}},
+				Jobs:      []model.Job{{Name: "own", Variables: map[string]model.Variable{"SAST_DISABLED": {Value: "true", Plumber: model.VariableFacts{File: "ci/own.yml", Line: 3}}}}},
 			},
 			cfg: configgitlab.OverriddenVariables{Variables: []string{"SAST_DISABLED"}},
 			want: `{

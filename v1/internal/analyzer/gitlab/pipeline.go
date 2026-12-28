@@ -59,18 +59,18 @@ func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.In
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
-		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Origin: origins[i]}
+		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Plumber: model.IncludeFacts{Origin: origins[i]}}
 		src, file, err := r.source(inc)
 		if err != nil {
-			out[i].Err = err
+			out[i].Plumber.Err = err
 			continue
 		}
-		out[i].ReportedFile, out[i].InProject = file, inc.Blob != "" && file != inc.Blob
+		out[i].Plumber.ReportedFile, out[i].Plumber.InProject = file, inc.Blob != "" && file != inc.Blob
 		if src.component {
 			out[i].Project, out[i].Ref = src.project, src.ref
 		}
 		g.Go(func() error {
-			out[i].Data, out[i].Err = r.fetch(ctx, src)
+			out[i].Plumber.Data, out[i].Plumber.Err = r.fetch(ctx, src)
 			return nil
 		})
 	}

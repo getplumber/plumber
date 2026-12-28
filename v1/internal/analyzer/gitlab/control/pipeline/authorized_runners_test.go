@@ -98,7 +98,7 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 		},
 		{
 			name: "a job no file says where it comes from: the CI file",
-			doc:  &document.Document{CI: &model.Config{Path: "ci.yml", Jobs: []model.Job{{Name: "build"}}}},
+			doc:  &document.Document{CI: &model.Config{Plumber: model.ConfigFacts{Path: "ci.yml"}, Jobs: []model.Job{{Name: "build"}}}},
 			want: `{"host": "", "scripts": {}, "config": ` + settings + `, "jobs": [
 				{"name": "build", "file": "ci.yml", "line": 0, "trigger": false, "tags_resolved": true, "requests": [{"labels": [], "written": [], "matrix": {}}],
 					"images": [], "gitlab_include_template": [], "gitlab_include_component": [], "gitlab_include_project": [],

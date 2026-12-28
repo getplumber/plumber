@@ -1,0 +1,66 @@
+package model
+
+type ConfigFacts struct {
+	Path         string
+	ProjectFiles []string
+	DefaultImage *Image
+	Problems     []Problem
+}
+
+type JobFacts struct {
+	File                string
+	Line                int
+	Origin              string
+	Include             string
+	Project             string
+	InInclude           bool
+	Overrides           []string
+	Trigger             bool
+	Unresolved          bool
+	InheritDefaultImage bool
+	UnresolvedTags      bool
+	Keywords            []string
+	Scripts             []Script
+	Functions           []Function
+	Reports             []string
+	Matrix              []map[string]string
+	RuleWhens           []Keyword
+	OwnRules            bool
+}
+
+type ImageFacts struct {
+	File string
+	Line int
+}
+
+type VariableFacts struct {
+	File      string
+	Line      int
+	Unlocated bool
+}
+
+type RefFacts struct {
+	Branch bool
+	Tag    bool
+	Latest string
+}
+
+type IncludedFacts struct {
+	RefFacts
+
+	Kind  string
+	Path  string
+	Names []string
+	File  string
+	Line  int
+}
+
+type IncludeFacts struct {
+	RefFacts
+
+	ReportedFile string
+	InProject    bool
+	Origin       Origin
+	Data         []byte
+	Err          error
+}

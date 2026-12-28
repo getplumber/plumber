@@ -32,7 +32,7 @@ func written(ci *model.Config, vars map[string]model.Variable, job string) []wri
 		v := vars[name]
 		out = append(out, writtenVariable{
 			Name: name, Key: strings.ToUpper(name), Value: v.Value, Job: job,
-			File: v.File, Line: v.Line, Own: !v.Unlocated && slices.Contains(ci.ProjectFiles, v.File),
+			File: v.Plumber.File, Line: v.Plumber.Line, Own: !v.Plumber.Unlocated && slices.Contains(ci.Plumber.ProjectFiles, v.Plumber.File),
 		})
 	}
 	return out

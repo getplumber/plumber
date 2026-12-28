@@ -19,15 +19,15 @@ func versionedOf(doc *document.Document) []versionedInclude {
 	out := []versionedInclude{}
 	for _, inc := range doc.CI.Includes {
 		version := inc.Ref
-		if _, v, ok := model.PinnedVersion(inc.Ref); inc.Kind == "project" && ok {
+		if _, v, ok := model.PinnedVersion(inc.Ref); inc.Plumber.Kind == "project" && ok {
 			version = v
 		}
 		if version == "" {
 			continue
 		}
 		out = append(out, versionedInclude{
-			Source: inc.Source(), Version: version, Latest: inc.Latest,
-			File: cmp.Or(inc.File, doc.CI.Path), Line: inc.Line,
+			Source: inc.Source(), Version: version, Latest: inc.Plumber.Latest,
+			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}
 	return out
