@@ -24,10 +24,11 @@ type serviceJob struct {
 }
 
 type service struct {
-	model.Image
-
+	Ref  string `json:"ref"`
 	Name string `json:"name"`
 	Tag  string `json:"tag"`
+	File string `json:"file"`
+	Line int    `json:"line"`
 }
 
 type dockerInDockerSettings struct {
@@ -56,8 +57,8 @@ func dockerInDockerOf(doc *document.Document, cfg configgitlab.DockerInDocker) d
 			DockerHost: lookup(doc.CI, job, "DOCKER_HOST"),
 		}
 		for _, s := range job.Services {
-			name, tag := shared.NameAndTag(s.Ref)
-			sj.Services = append(sj.Services, service{Image: s, Name: name, Tag: tag})
+			name, tag := shared.NameAndTag(s.Name)
+			sj.Services = append(sj.Services, service{Ref: s.Name, Name: name, Tag: tag, File: s.Plumber.File, Line: s.Plumber.Line})
 		}
 		in.Jobs = append(in.Jobs, sj)
 	}

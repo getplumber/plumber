@@ -21,7 +21,7 @@ func TestForbiddenTags(t *testing.T) {
 	assert.Equal(t, "forbidden_tags", ck.Name)
 	assert.Equal(t, "gitlab.container.forbidden_tags", ck.Policy)
 	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
-	doc := &document.Document{CI: &model.Config{Path: ".gitlab-ci.yml", Jobs: []model.Job{{Name: "build", Image: &model.Image{Ref: "node", Line: 2}}}}}
+	doc := &document.Document{CI: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Jobs: []model.Job{{Name: "build", Image: &model.Image{Name: "node", Plumber: model.ImageFacts{Line: 2}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	data, err := json.Marshal(got)

@@ -54,7 +54,7 @@ func (r *reader) latestVersions(ctx context.Context, includes []model.Include) {
 	})
 	for i := range includes {
 		if l, ok := lookupOf(&includes[i]); ok {
-			includes[i].Latest = newest(versionsOf(found[l], &includes[i]))
+			includes[i].Plumber.Latest = newest(versionsOf(found[l], &includes[i]))
 		}
 	}
 }

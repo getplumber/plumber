@@ -20,7 +20,7 @@ func TestOutdated(t *testing.T) {
 		needs        []check.Need
 		input        any
 	}
-	ci := &model.Config{Path: ".gitlab-ci.yml", Includes: []model.Included{{Kind: "project", Location: "/t.yml", Ref: "lib@1.0", Latest: "1.1", Line: 2}}}
+	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{{Plumber: model.IncludedFacts{Kind: "project", Latest: "1.1", Line: 2}, Location: "/t.yml", Ref: "lib@1.0"}}}
 	tests := []struct {
 		name      string
 		forbidden configgitlab.ForbiddenVersions

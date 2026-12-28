@@ -69,14 +69,14 @@ func TestTagsOf(t *testing.T) {
 				CI: &model.Config{Jobs: []model.Job{
 					{Name: "build"},
 					{Name: "release", Only: []string{"tags"}},
-					{Name: "publish", Conditions: []model.Condition{{If: "$CI_COMMIT_TAG"}}},
+					{Name: "publish", Rules: []model.Rule{{If: "$CI_COMMIT_TAG"}}},
 				}},
 			},
 			want: want{input: tagsInput{
 				Patterns: []string{"v*"},
 				Tags:     []string{"v1"},
 				Rules:    []model.TagRule{{Pattern: "**"}},
-				Jobs:     []tagJob{{Only: []string{"tags"}}, {Rules: []model.Condition{{If: "$CI_COMMIT_TAG"}}}},
+				Jobs:     []tagJob{{Only: []string{"tags"}}, {Rules: []model.Rule{{If: "$CI_COMMIT_TAG"}}}},
 				Config:   cfg,
 			}},
 		},

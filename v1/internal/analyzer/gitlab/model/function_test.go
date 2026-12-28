@@ -111,7 +111,7 @@ func TestFunctions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			assert.Equal(t, tt.want.functions, c.Jobs[0].Functions)
+			assert.Equal(t, tt.want.functions, c.Jobs[0].Plumber.Functions)
 		})
 	}
 }

@@ -31,7 +31,7 @@ func config(t *testing.T, src string) *Config {
 	t.Helper()
 	c, err := parse([]byte(src))
 	require.NoError(t, err)
-	c.Problems = nil
+	c.Plumber.Problems = nil
 	return c
 }
 
@@ -57,13 +57,13 @@ func repeatedExtends() string {
 }
 
 func job(name string, line int, img *Image) Job {
-	return Job{Name: name, File: ".gitlab-ci.yml", Line: line, Image: img, InheritDefaultImage: true}
+	return Job{Name: name, Plumber: JobFacts{File: ".gitlab-ci.yml", Line: line, InheritDefaultImage: true}, Image: img}
 }
 
 func withoutKeywords(jobs []Job) []Job {
 	out := slices.Clone(jobs)
 	for i := range out {
-		out[i].Keywords, out[i].Only, out[i].Conditions = nil, nil, nil
+		out[i].Plumber.Keywords, out[i].Only, out[i].Rules = nil, nil, nil
 	}
 	return out
 }
@@ -88,7 +88,7 @@ func TestParse(t *testing.T) {
 			name: "reference in a loop",
 			yaml: ".a:\n  image: !reference [.a, image]\nbuild:\n  extends: .a\n",
 			want: want{
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true}},
+				jobs:  []Job{{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true}}},
 				error: assert.NoError,
 			},
 		},
@@ -96,7 +96,7 @@ func TestParse(t *testing.T) {
 			name: "extends deeper than GitLab follows",
 			yaml: deepExtends(),
 			want: want{
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
+				jobs:  []Job{{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 40, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}}},
 				error: assert.NoError,
 			},
 		},
@@ -104,7 +104,7 @@ func TestParse(t *testing.T) {
 			name: "job image string",
 			yaml: "---\nbuild:\n  image: node:latest\n  script:\n  - node --version\n",
 			want: want{
-				jobs:  []Job{job("build", 2, &Image{Ref: "node:latest", File: ".gitlab-ci.yml", Line: 3})},
+				jobs:  []Job{job("build", 2, &Image{Name: "node:latest", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 3}})},
 				error: assert.NoError,
 			},
 		},
@@ -112,7 +112,7 @@ func TestParse(t *testing.T) {
 			name: "image object, hidden job and keywords",
 			yaml: "stages: [build]\nvariables: {A: b}\n.tmpl:\n  image: x\nbuild:\n  image:\n    name: node:22\n    entrypoint: ['']\ntest:\n  script: [echo]\n",
 			want: want{
-				jobs:  []Job{job("build", 5, &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 7}), job("test", 9, nil)},
+				jobs:  []Job{job("build", 5, &Image{Name: "node:22", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 7}}), job("test", 9, nil)},
 				error: assert.NoError,
 			},
 		},
@@ -120,7 +120,7 @@ func TestParse(t *testing.T) {
 			name: "default image",
 			yaml: "default:\n  image: ruby:3\nimage: old:1\nbuild:\n  script: [x]\n",
 			want: want{
-				dflt:  &Image{Ref: "ruby:3", File: ".gitlab-ci.yml", Line: 2},
+				dflt:  &Image{Name: "ruby:3", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}},
 				jobs:  []Job{job("build", 4, nil)},
 				error: assert.NoError,
 			},
@@ -129,7 +129,7 @@ func TestParse(t *testing.T) {
 			name: "top-level image",
 			yaml: "image: old:1\nbuild:\n  script: [x]\n",
 			want: want{
-				dflt:  &Image{Ref: "old:1", File: ".gitlab-ci.yml", Line: 1},
+				dflt:  &Image{Name: "old:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 1}},
 				jobs:  []Job{job("build", 2, nil)},
 				error: assert.NoError,
 			},
@@ -138,7 +138,7 @@ func TestParse(t *testing.T) {
 			name: "spec header",
 			yaml: "spec:\n  inputs: {}\n---\nbuild:\n  image: node:20\n",
 			want: want{
-				jobs:  []Job{job("build", 4, &Image{Ref: "node:20", File: ".gitlab-ci.yml", Line: 5})},
+				jobs:  []Job{job("build", 4, &Image{Name: "node:20", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 5}})},
 				error: assert.NoError,
 			},
 		},
@@ -162,7 +162,7 @@ func TestParse(t *testing.T) {
 			name: "jobs a top-level merge key brings",
 			yaml: ".t: &t\n  k:\n    image: b:latest\n    script: x\n<<: *t\nown:\n  image: c:1\n",
 			want: want{
-				jobs:  []Job{job("own", 6, &Image{Ref: "c:1", File: ".gitlab-ci.yml", Line: 7}), job("k", 2, &Image{Ref: "b:latest", File: ".gitlab-ci.yml", Line: 3})},
+				jobs:  []Job{job("own", 6, &Image{Name: "c:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 7}}), job("k", 2, &Image{Name: "b:latest", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 3}})},
 				error: assert.NoError,
 			},
 		},
@@ -170,7 +170,7 @@ func TestParse(t *testing.T) {
 			name: "merge key",
 			yaml: ".base: &base\n  image: node:latest\nbuild:\n  <<: *base\n  script: [x]\n",
 			want: want{
-				jobs:  []Job{job("build", 3, &Image{Ref: "node:latest", File: ".gitlab-ci.yml", Line: 2})},
+				jobs:  []Job{job("build", 3, &Image{Name: "node:latest", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}})},
 				error: assert.NoError,
 			},
 		},
@@ -179,10 +179,10 @@ func TestParse(t *testing.T) {
 			yaml: ".a:\n  image: a:1\n.b:\n  extends: .a\n  image: b:1\nfrom-a:\n  extends: .a\nfrom-b:\n  extends: [.b]\nlast-wins:\n  extends: [.b, .a]\nown-wins:\n  extends: .b\n  image: own:1\n",
 			want: want{
 				jobs: []Job{
-					job("from-a", 6, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
-					job("from-b", 8, &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 5}),
-					job("last-wins", 10, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
-					job("own-wins", 12, &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 14}),
+					job("from-a", 6, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}),
+					job("from-b", 8, &Image{Name: "b:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 5}}),
+					job("last-wins", 10, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}),
+					job("own-wins", 12, &Image{Name: "own:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 14}}),
 				},
 				error: assert.NoError,
 			},
@@ -191,7 +191,7 @@ func TestParse(t *testing.T) {
 			name: "extends merges the image mapping",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image:\n    entrypoint: ['']\n",
 			want: want{
-				jobs:  []Job{job("build", 3, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2})},
+				jobs:  []Job{job("build", 3, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}})},
 				error: assert.NoError,
 			},
 		},
@@ -200,9 +200,9 @@ func TestParse(t *testing.T) {
 			yaml: "build:\n  extends: .included\nloop:\n  extends: loop\nlist:\n  extends: [.a, 1, [x]]\n.a:\n  image: a:1\n",
 			want: want{
 				jobs: []Job{
-					{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
-					{Name: "loop", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
-					{Name: "list", File: ".gitlab-ci.yml", Line: 5, Image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 8}, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true},
+					{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
+					{Name: "loop", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
+					{Name: "list", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}, Image: &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 8}}},
 				},
 				error: assert.NoError,
 			},
@@ -231,9 +231,9 @@ all:
 `,
 			want: want{
 				jobs: []Job{
-					{Name: "deploy", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true},
-					{Name: "no-default", File: ".gitlab-ci.yml", Line: 5},
-					{Name: "some-defaults", File: ".gitlab-ci.yml", Line: 8},
+					{Name: "deploy", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true}},
+					{Name: "no-default", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 5}},
+					{Name: "some-defaults", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 8}},
 					job("with-image", 11, nil),
 					job("variables-only", 14, nil),
 					job("all", 17, nil),
@@ -246,9 +246,9 @@ all:
 			yaml: ".a:\n  image: a:1\n.b:\n  image: !reference [.a, image]\nbuild:\n  image: !reference [.b, image]\nname:\n  image:\n    name: !reference [.a, image]\nmissing:\n  image: !reference [.included, image]\n",
 			want: want{
 				jobs: []Job{
-					job("build", 5, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
-					job("name", 7, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}),
-					{Name: "missing", File: ".gitlab-ci.yml", Line: 10, InheritDefaultImage: true, Unresolved: true},
+					job("build", 5, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}),
+					job("name", 7, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}),
+					{Name: "missing", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 10, InheritDefaultImage: true, Unresolved: true}},
 				},
 				error: assert.NoError,
 			},
@@ -280,11 +280,11 @@ all:
 				return
 			}
 			for i := range c.Jobs {
-				c.Jobs[i].Scripts, c.Jobs[i].Origin = nil, ""
+				c.Jobs[i].Plumber.Scripts, c.Jobs[i].Plumber.Origin = nil, ""
 			}
-			assert.Equal(t, tt.want.dflt, c.Default)
+			assert.Equal(t, tt.want.dflt, c.Plumber.DefaultImage)
 			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
-			assert.Equal(t, tt.want.problems, c.Problems)
+			assert.Equal(t, tt.want.problems, c.Plumber.Problems)
 		})
 	}
 }
@@ -341,40 +341,39 @@ func TestConfigJob(t *testing.T) {
 		{
 			name: "variables of the jobs it extends, its own win",
 			yaml: ".a:\n  variables:\n    A: a\n    B: base\nbuild:\n  extends: .a\n  variables:\n    B: own\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true, Variables: map[string]Variable{
-				"A": {Value: "a", File: ".gitlab-ci.yml", Line: 3},
-				"B": {Value: "own", File: ".gitlab-ci.yml", Line: 8},
+			want: want{job: Job{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 5, InheritDefaultImage: true}, Variables: map[string]Variable{
+				"A": {Value: "a", Plumber: VariableFacts{File: ".gitlab-ci.yml", Line: 3}},
+				"B": {Value: "own", Plumber: VariableFacts{File: ".gitlab-ci.yml", Line: 8}},
 			}}},
 		},
 		{
 			name: "scripts and services, from the default it inherits",
 			yaml: "default:\n  before_script: [b]\n  services: [docker:dind]\nbuild:\n  script: s\n",
 			want: want{job: Job{
-				Name: "build", File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true,
-				Scripts: []Script{
+				Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 4, InheritDefaultImage: true, Scripts: []Script{
 					{Text: "b", File: ".gitlab-ci.yml", Line: 2},
 					{Text: "s", File: ".gitlab-ci.yml", Line: 5},
-				},
-				Services: []Image{{Ref: "docker:dind", File: ".gitlab-ci.yml", Line: 3}},
+				}},
+				Services: []Image{{Name: "docker:dind", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 3}}},
 			}},
 		},
-		{name: "own image", yaml: "build:\n  image: node:22\n", want: want{job: job("build", 1, &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 2})}},
+		{name: "own image", yaml: "build:\n  image: node:22\n", want: want{job: job("build", 1, &Image{Name: "node:22", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}})}},
 		{
 			name: "image of the job it extends",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n",
-			want: want{job: job("build", 3, &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2})},
+			want: want{job: job("build", 3, &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}})},
 		},
 		{
 			name: "own image wins",
 			yaml: ".a:\n  image: a:1\nbuild:\n  extends: .a\n  image: own:1\n",
-			want: want{job: job("build", 3, &Image{Ref: "own:1", File: ".gitlab-ci.yml", Line: 5})},
+			want: want{job: job("build", 3, &Image{Name: "own:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 5}})},
 		},
 		{
 			name: "trigger of the job it extends",
 			yaml: ".t:\n  trigger: other/project\nbuild:\n  extends: .t\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true}},
+			want: want{job: Job{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Trigger: true}}},
 		},
-		{name: "inherits no default", yaml: "build:\n  inherit:\n    default: false\n", want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1}}},
+		{name: "inherits no default", yaml: "build:\n  inherit:\n    default: false\n", want: want{job: Job{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1}}}},
 		{
 			name: "own inherit wins over the one it extends",
 			yaml: ".a:\n  inherit:\n    default: false\nbuild:\n  extends: .a\n  inherit:\n    default: true\n",
@@ -383,12 +382,12 @@ func TestConfigJob(t *testing.T) {
 		{
 			name: "extends a job the file doesn't have",
 			yaml: "build:\n  extends: .included\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}},
+			want: want{job: Job{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true, UnresolvedTags: true}}},
 		},
 		{
 			name: "image that references a job the file doesn't have",
 			yaml: "build:\n  image: !reference [.included, image]\n",
-			want: want{job: Job{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}},
+			want: want{job: Job{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Unresolved: true}}},
 		},
 	}
 	for _, tt := range tests {
@@ -402,7 +401,7 @@ func TestConfigJob(t *testing.T) {
 				}
 			})
 			got := c.job(key)
-			got.Origin, got.Keywords = "", nil
+			got.Plumber.Origin, got.Plumber.Keywords = "", nil
 			assert.Equal(t, tt.want.job, got)
 		})
 	}
@@ -489,7 +488,7 @@ func TestConfigItems(t *testing.T) {
 			c.left -= tt.used
 			var got want
 			c.items(c.top("x"), func(ref) { got.items++ })
-			got.problems = c.Problems
+			got.problems = c.Plumber.Problems
 			assert.Equal(t, tt.want, got)
 		})
 	}
@@ -531,13 +530,13 @@ func TestConfigItemsOfEveryJob(t *testing.T) {
 			t.Parallel()
 			c, err := parse([]byte(sharedList(tt.jobs)))
 			require.NoError(t, err)
-			got := want{jobs: len(c.Jobs), first: len(c.Jobs[0].Scripts), last: len(c.Jobs[len(c.Jobs)-1].Scripts)}
+			got := want{jobs: len(c.Jobs), first: len(c.Jobs[0].Plumber.Scripts), last: len(c.Jobs[len(c.Jobs)-1].Plumber.Scripts)}
 			for _, j := range c.Jobs {
-				if j.Matrix != nil {
+				if j.Plumber.Matrix != nil {
 					got.matrices++
 				}
 			}
-			for _, p := range c.Problems {
+			for _, p := range c.Plumber.Problems {
 				got.problems = append(got.problems, p.String())
 			}
 			assert.Equal(t, tt.want, got)
@@ -552,7 +551,7 @@ func TestConfigServices(t *testing.T) {
 		problems []string
 	}
 	at := func(ref string, line int) Image {
-		return Image{Ref: ref, File: ".gitlab-ci.yml", Line: line}
+		return Image{Name: ref, Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: line}}
 	}
 	tests := []struct {
 		name string
@@ -578,7 +577,7 @@ func TestConfigServices(t *testing.T) {
 			chain, _ := c.chain("build")
 			assert.Equal(t, tt.want.services, c.services(c.keyword(chain, nil, "services")))
 			var problems []string
-			for _, p := range c.Problems {
+			for _, p := range c.Plumber.Problems {
 				problems = append(problems, p.String())
 			}
 			assert.Equal(t, tt.want.problems, problems)
@@ -726,11 +725,11 @@ func TestConfigImage(t *testing.T) {
 		want want
 	}{
 		{name: "no image", yaml: ".j:\n  script: [x]\n", want: want{resolved: true}},
-		{name: "string", yaml: ".j:\n  image: node:22\n", want: want{image: &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 2}, resolved: true}},
+		{name: "string", yaml: ".j:\n  image: node:22\n", want: want{image: &Image{Name: "node:22", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}, resolved: true}},
 		{
 			name: "mapping with a name",
 			yaml: ".j:\n  image:\n    name: node:22\n    entrypoint: ['']\n",
-			want: want{image: &Image{Ref: "node:22", File: ".gitlab-ci.yml", Line: 3}, resolved: true},
+			want: want{image: &Image{Name: "node:22", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 3}}, resolved: true},
 		},
 		{name: "mapping without a name", yaml: ".j:\n  image:\n    entrypoint: ['']\n", want: want{resolved: true}},
 		{
@@ -741,12 +740,12 @@ func TestConfigImage(t *testing.T) {
 		{
 			name: "reference",
 			yaml: ".a:\n  image: a:1\n.j:\n  image: !reference [.a, image]\n",
-			want: want{image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}, resolved: true},
+			want: want{image: &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}, resolved: true},
 		},
 		{
 			name: "name that is a reference",
 			yaml: ".a:\n  image: a:1\n.j:\n  image:\n    name: !reference [.a, image]\n",
-			want: want{image: &Image{Ref: "a:1", File: ".gitlab-ci.yml", Line: 2}, resolved: true},
+			want: want{image: &Image{Name: "a:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 2}}, resolved: true},
 		},
 		{name: "reference to a job the file doesn't have", yaml: ".j:\n  image: !reference [.included, image]\n"},
 		{name: "name that references a job the file doesn't have", yaml: ".j:\n  image:\n    name: !reference [.included, image]\n"},
@@ -758,7 +757,7 @@ func TestConfigImage(t *testing.T) {
 			got, resolved := c.image(c.value(c.top(".j"), "image"))
 			assert.Equal(t, tt.want.image, got)
 			assert.Equal(t, tt.want.resolved, resolved)
-			assert.Equal(t, tt.want.problems, c.Problems)
+			assert.Equal(t, tt.want.problems, c.Plumber.Problems)
 		})
 	}
 }
@@ -831,7 +830,7 @@ func TestConfigProblem(t *testing.T) {
 			for _, line := range tt.lines {
 				c.problem(ref{node: &yaml.Node{Line: line}}, "m")
 			}
-			assert.Equal(t, tt.want.problems, c.Problems)
+			assert.Equal(t, tt.want.problems, c.Plumber.Problems)
 		})
 	}
 }
@@ -868,11 +867,9 @@ func TestBuild(t *testing.T) {
 			},
 			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
 				{
-					Name: "scan", File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"}, InInclude: true,
-					Scripts: []Script{{Text: "s", File: "c@1", Line: 2}},
-					Rules:   []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}}, OwnRules: true,
+					Name: "scan", Plumber: JobFacts{File: "ci/a.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", Overrides: []string{"rules", "when"}, InInclude: true, Scripts: []Script{{Text: "s", File: "c@1", Line: 2}}, RuleWhens: []Keyword{{Value: "never", File: "ci/a.yml", Line: 4}}, OwnRules: true},
 				},
-				{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded},
+				{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded}},
 			}},
 		},
 		{
@@ -880,8 +877,7 @@ func TestBuild(t *testing.T) {
 			main:     ".base:\n  rules: [{when: never}]\n",
 			includes: []Source{from("component", "c@1", Decode("c@1", []byte(".base:\n  rules: [{when: always}]\nscan:\n  extends: .base\n")))},
 			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{
-				Name: "scan", File: "c@1", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true,
-				Rules: []Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 2}}, OwnRules: true,
+				Name: "scan", Plumber: JobFacts{File: "c@1", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true, RuleWhens: []Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 2}}, OwnRules: true},
 			}}},
 		},
 		{
@@ -889,8 +885,7 @@ func TestBuild(t *testing.T) {
 			main:     ".base:\n  rules: [{when: never}]\n",
 			includes: []Source{from("component", "c@1", Decode("c@1", []byte(".base: {}\nscan:\n  extends: .base\n  rules: [{when: always}]\n")))},
 			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{
-				Name: "scan", File: "c@1", Line: 2, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true,
-				Rules: []Keyword{{Value: "always", File: "c@1", Line: 4}},
+				Name: "scan", Plumber: JobFacts{File: "c@1", Line: 2, InheritDefaultImage: true, Origin: "component", Include: "c@1", InInclude: true, RuleWhens: []Keyword{{Value: "always", File: "c@1", Line: 4}}},
 			}}},
 		},
 		{
@@ -898,8 +893,8 @@ func TestBuild(t *testing.T) {
 			main:     "include: ci/a.yml\nbuild:\n  image: b:1\n",
 			includes: []Source{own(Decode("ci/a.yml", []byte("lint:\n  image: l:1\n"))), own(Decode("ci/a.yml", nil))},
 			want: want{files: []string{".gitlab-ci.yml", "ci/a.yml"}, jobs: []Job{
-				{Name: "lint", File: "ci/a.yml", Line: 1, Image: &Image{Ref: "l:1", File: "ci/a.yml", Line: 2}, InheritDefaultImage: true, Origin: Hardcoded},
-				{Name: "build", File: ".gitlab-ci.yml", Line: 2, Image: &Image{Ref: "b:1", File: ".gitlab-ci.yml", Line: 3}, InheritDefaultImage: true, Origin: Hardcoded},
+				{Name: "lint", Plumber: JobFacts{File: "ci/a.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded}, Image: &Image{Name: "l:1", Plumber: ImageFacts{File: "ci/a.yml", Line: 2}}},
+				{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Origin: Hardcoded}, Image: &Image{Name: "b:1", Plumber: ImageFacts{File: ".gitlab-ci.yml", Line: 3}}},
 			}},
 		},
 		{
@@ -911,15 +906,13 @@ func TestBuild(t *testing.T) {
 			},
 			want: want{
 				files: []string{".gitlab-ci.yml"},
-				dflt:  &Image{Ref: "d:1", File: "b.yml", Line: 2},
+				dflt:  &Image{Name: "d:1", Plumber: ImageFacts{File: "b.yml", Line: 2}},
 				jobs: []Job{
 					{
-						Name: "test", File: ".gitlab-ci.yml", Line: 1, Image: &Image{Ref: "a:1", File: "a.yml", Line: 2}, InheritDefaultImage: true,
-						Origin: "template", Include: "Jobs/A.yml", Overrides: []string{"stage"}, InInclude: true,
+						Name: "test", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: "template", Include: "Jobs/A.yml", Overrides: []string{"stage"}, InInclude: true}, Image: &Image{Name: "a:1", Plumber: ImageFacts{File: "a.yml", Line: 2}},
 					},
 					{
-						Name: "own", File: ".gitlab-ci.yml", Line: 3, Image: &Image{Ref: "base:1", File: "b.yml", Line: 4}, InheritDefaultImage: true,
-						Origin: "component", Include: "gitlab.com/g/c/base@1",
+						Name: "own", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 3, InheritDefaultImage: true, Origin: "component", Include: "gitlab.com/g/c/base@1"}, Image: &Image{Name: "base:1", Plumber: ImageFacts{File: "b.yml", Line: 4}},
 					},
 				},
 			},
@@ -931,7 +924,7 @@ func TestBuild(t *testing.T) {
 				Decode("a.yml", []byte("x:\n  image: a:1\n")),
 				Decode("b.yml", []byte("\nx:\n  image: b:1\n")),
 			},
-			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{Name: "x", File: "b.yml", Line: 2, Image: &Image{Ref: "b:1", File: "b.yml", Line: 3}, InheritDefaultImage: true, InInclude: true}}},
+			want: want{files: []string{".gitlab-ci.yml"}, jobs: []Job{{Name: "x", Plumber: JobFacts{File: "b.yml", Line: 2, InheritDefaultImage: true, InInclude: true}, Image: &Image{Name: "b:1", Plumber: ImageFacts{File: "b.yml", Line: 3}}}}},
 		},
 		{
 			name: "an include that isn't valid is a problem, not an error",
@@ -944,7 +937,7 @@ func TestBuild(t *testing.T) {
 			},
 			want: want{
 				files: []string{".gitlab-ci.yml"},
-				jobs:  []Job{{Name: "build", File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded}},
+				jobs:  []Job{{Name: "build", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded}}},
 				problems: []string{
 					"bad.yml: yaml: line 1: did not find expected node content",
 					"list.yml: line 1: a CI configuration is a mapping",
@@ -963,11 +956,11 @@ func TestBuild(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want.dflt, c.Default)
-			assert.Equal(t, tt.want.files, c.ProjectFiles)
+			assert.Equal(t, tt.want.dflt, c.Plumber.DefaultImage)
+			assert.Equal(t, tt.want.files, c.Plumber.ProjectFiles)
 			assert.Equal(t, tt.want.jobs, withoutKeywords(c.Jobs))
 			var problems []string
-			for _, p := range c.Problems {
+			for _, p := range c.Plumber.Problems {
 				problems = append(problems, p.String())
 			}
 			assert.Equal(t, tt.want.problems, problems)
@@ -977,21 +970,21 @@ func TestBuild(t *testing.T) {
 
 func TestConfigJobImage(t *testing.T) {
 	t.Parallel()
-	own := &Image{Ref: "node:22"}
-	def := &Image{Ref: "ruby:3"}
+	own := &Image{Name: "node:22"}
+	def := &Image{Name: "ruby:3"}
 	tests := []struct {
 		name string
 		ci   *Config
 		job  Job
 		want *Image
 	}{
-		{name: "its own", ci: &Config{Default: def}, job: Job{Image: own, InheritDefaultImage: true}, want: own},
-		{name: "the default", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true}, want: def},
-		{name: "an empty default", ci: &Config{Default: &Image{}}, job: Job{InheritDefaultImage: true}},
-		{name: "an empty image takes the default", ci: &Config{Default: def}, job: Job{Image: &Image{}, InheritDefaultImage: true}, want: def},
-		{name: "a chain that isn't resolved", ci: &Config{Default: def}, job: Job{InheritDefaultImage: true, Unresolved: true}},
-		{name: "the default isn't inherited", ci: &Config{Default: def}},
-		{name: "none", ci: &Config{}, job: Job{InheritDefaultImage: true}},
+		{name: "its own", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Image: own, Plumber: JobFacts{InheritDefaultImage: true}}, want: own},
+		{name: "the default", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true}}, want: def},
+		{name: "an empty default", ci: &Config{Plumber: ConfigFacts{DefaultImage: &Image{}}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true}}},
+		{name: "an empty image takes the default", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Image: &Image{}, Plumber: JobFacts{InheritDefaultImage: true}}, want: def},
+		{name: "a chain that isn't resolved", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true, Unresolved: true}}},
+		{name: "the default isn't inherited", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}},
+		{name: "none", ci: &Config{}, job: Job{Plumber: JobFacts{InheritDefaultImage: true}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

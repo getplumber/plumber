@@ -22,8 +22,8 @@ func TestAuthorizedSources(t *testing.T) {
 	assert.Equal(t, "gitlab.functions.authorized_sources", ck.Policy)
 	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{Jobs: []model.Job{{
-		Name:      "build",
-		Functions: []model.Function{{Ref: "registry.gitlab.com/acme/greet:1", Kind: model.Remote, File: ".gitlab-ci.yml", Line: 4}},
+		Name:    "build",
+		Plumber: model.JobFacts{Functions: []model.Function{{Ref: "registry.gitlab.com/acme/greet:1", Kind: model.Remote, File: ".gitlab-ci.yml", Line: 4}}},
 	}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
@@ -92,7 +92,7 @@ func TestFunctionSourcesOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			doc := &document.Document{CI: &model.Config{Jobs: []model.Job{{Name: "build", Functions: tt.functions}}}, Project: tt.project}
+			doc := &document.Document{CI: &model.Config{Jobs: []model.Job{{Name: "build", Plumber: model.JobFacts{Functions: tt.functions}}}}, Project: tt.project}
 			data, err := json.Marshal(functionSourcesOf(doc, tt.cfg))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))

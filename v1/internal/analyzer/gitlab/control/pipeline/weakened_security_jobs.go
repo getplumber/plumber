@@ -50,8 +50,8 @@ func weakenedJobsOf(doc *document.Document, cfg configgitlab.WeakenedSecurityJob
 			originJob:    originOf(job),
 			AllowFailure: job.AllowFailure,
 			When:         job.When,
-			Rules:        append([]model.Keyword{}, job.Rules...),
-			OwnRules:     job.OwnRules,
+			Rules:        append([]model.Keyword{}, job.Plumber.RuleWhens...),
+			OwnRules:     job.Plumber.OwnRules,
 		})
 	}
 	return in

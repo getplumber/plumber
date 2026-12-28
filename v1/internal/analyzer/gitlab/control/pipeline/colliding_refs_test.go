@@ -36,8 +36,8 @@ func TestCollidingRefsOf(t *testing.T) {
 	}{
 		{
 			name: "each pinned include, in the main file when no file of the project writes it",
-			ci: &model.Config{Path: ".gitlab-ci.yml", Includes: []model.Included{
-				{Location: "gitlab.com/c/scan/scan@v1", Ref: "v1", File: "ci/scan.yml", Line: 3, Branch: true, Tag: true},
+			ci: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{
+				{Location: "gitlab.com/c/scan/scan@v1", Ref: "v1", Plumber: model.IncludedFacts{File: "ci/scan.yml", Line: 3, Branch: true, Tag: true}},
 				{Location: "/t.yml", Ref: "main"},
 				{Location: "Jobs/SAST.gitlab-ci.yml"},
 			}},

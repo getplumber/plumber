@@ -33,7 +33,7 @@ type Document struct {
 
 func (d *Document) Problems() []string {
 	var out []string
-	for _, p := range d.CI.Problems {
+	for _, p := range d.CI.Plumber.Problems {
 		out = append(out, p.String())
 	}
 	return out

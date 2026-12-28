@@ -35,7 +35,7 @@ func collidingRefsOf(doc *document.Document) collidingRefsInput {
 			continue
 		}
 		in.Includes = append(in.Includes, pinnedInclude{
-			Location: inc.Location, Ref: inc.Ref, File: cmp.Or(inc.File, doc.CI.Path), Line: inc.Line, Branch: inc.Branch, Tag: inc.Tag,
+			Location: inc.Location, Ref: inc.Ref, File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line, Branch: inc.Plumber.Branch, Tag: inc.Plumber.Tag,
 		})
 	}
 	return in

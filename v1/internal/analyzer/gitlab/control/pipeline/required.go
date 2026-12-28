@@ -23,19 +23,19 @@ type requiredSettings struct {
 
 func requiredOf(doc *document.Document, components bool, req control.Required) requiredInput {
 	in := requiredInput{
-		File:     doc.CI.Path,
+		File:     doc.CI.Plumber.Path,
 		Includes: []requiredInclude{},
 		Jobs:     []originJob{},
 		Config:   requiredSettings{RequiredGroups: req.Resolved()},
 	}
 	for _, inc := range doc.CI.Includes {
-		if (inc.Kind == "component") != components {
+		if (inc.Plumber.Kind == "component") != components {
 			continue
 		}
-		in.Includes = append(in.Includes, requiredInclude{Location: inc.Location, Names: inc.Names})
+		in.Includes = append(in.Includes, requiredInclude{Location: inc.Location, Names: inc.Plumber.Names})
 	}
 	for _, job := range doc.CI.Jobs {
-		if job.Include != "" {
+		if job.Plumber.Include != "" {
 			in.Jobs = append(in.Jobs, originOf(job))
 		}
 	}

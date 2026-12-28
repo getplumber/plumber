@@ -143,7 +143,7 @@ func TestReaderLatestVersions(t *testing.T) {
 			assert.Equal(t, tt.want.degraded, r.degraded.List())
 			latest := make([]string, len(tt.includes))
 			for i, inc := range tt.includes {
-				latest[i] = inc.Latest
+				latest[i] = inc.Plumber.Latest
 			}
 			assert.Equal(t, tt.want.latest, latest)
 			assert.ElementsMatch(t, tt.want.requests, got.get()[before:])

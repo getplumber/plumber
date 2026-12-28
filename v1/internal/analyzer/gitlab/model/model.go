@@ -15,13 +15,11 @@ import (
 )
 
 type Config struct {
-	Path         string              `json:"path"`
-	ProjectFiles []string            `json:"project_files"`
-	Default      *Image              `json:"default,omitempty"`
-	Variables    map[string]Variable `json:"variables,omitempty"`
-	Includes     []Included          `json:"includes"`
-	Jobs         []Job               `json:"jobs"`
-	Problems     []Problem           `json:"-"`
+	Variables map[string]Variable `json:"variables,omitempty"`
+	Includes  []Included          `json:"includes"`
+	Jobs      []Job               `json:"jobs"`
+
+	Plumber ConfigFacts `json:"-"`
 
 	root    *yaml.Node
 	keys    map[string]int
@@ -34,33 +32,17 @@ type Config struct {
 }
 
 type Job struct {
-	Name                string              `json:"name"`
-	File                string              `json:"file"`
-	Line                int                 `json:"line"`
-	Image               *Image              `json:"image,omitempty"`
-	InheritDefaultImage bool                `json:"inherit_default_image"`
-	Trigger             bool                `json:"trigger,omitempty"`
-	Unresolved          bool                `json:"unresolved,omitempty"`
-	Functions           []Function          `json:"functions,omitempty"`
-	Variables           map[string]Variable `json:"variables,omitempty"`
-	Scripts             []Script            `json:"scripts,omitempty"`
-	Services            []Image             `json:"services,omitempty"`
-	Origin              string              `json:"origin"`
-	Include             string              `json:"include,omitempty"`
-	Overrides           []string            `json:"overrides,omitempty"`
-	InInclude           bool                `json:"in_include,omitempty"`
-	AllowFailure        *Keyword            `json:"allow_failure,omitempty"`
-	When                *Keyword            `json:"when,omitempty"`
-	Rules               []Keyword           `json:"rules,omitempty"`
-	OwnRules            bool                `json:"own_rules,omitempty"`
-	Project             string              `json:"-"`
-	Tags                []Keyword           `json:"-"`
-	UnresolvedTags      bool                `json:"-"`
-	Keywords            []string            `json:"-"`
-	Reports             []string            `json:"-"`
-	Matrix              []map[string]string `json:"-"`
-	Only                []string            `json:"-"`
-	Conditions          []Condition         `json:"-"`
+	Name         string              `json:"name"`
+	Image        *Image              `json:"image,omitempty"`
+	Services     []Image             `json:"services,omitempty"`
+	Variables    map[string]Variable `json:"variables,omitempty"`
+	Tags         []Keyword           `json:"tags,omitempty"`
+	AllowFailure *Keyword            `json:"allow_failure,omitempty"`
+	When         *Keyword            `json:"when,omitempty"`
+	Rules        []Rule              `json:"rules,omitempty"`
+	Only         []string            `json:"only,omitempty"`
+
+	Plumber JobFacts `json:"-"`
 }
 
 type Source struct {
@@ -92,9 +74,9 @@ func (p Problem) String() string {
 }
 
 type Image struct {
-	Ref  string `json:"ref"`
-	File string `json:"file"`
-	Line int    `json:"line"`
+	Name string `json:"name"`
+
+	Plumber ImageFacts `json:"-"`
 }
 
 type ref struct {
@@ -120,7 +102,7 @@ func Build(main Source, includes []Source) (*Config, error) {
 }
 
 func (c *Config) globals() {
-	c.Default = c.defaultImage()
+	c.Plumber.DefaultImage = c.defaultImage()
 	c.Variables = c.variables(c.top("variables"))
 }
 
@@ -129,21 +111,21 @@ func merge(main Source, includes []Source) (*Config, error) {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
 	c := &Config{
-		Path: main.File, ProjectFiles: []string{main.File}, Includes: []Included{}, Jobs: []Job{},
+		Includes: []Included{}, Jobs: []Job{}, Plumber: ConfigFacts{Path: main.File, ProjectFiles: []string{main.File}},
 		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{}, left: maxConfigItems,
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
 	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
 	for _, src := range slices.Concat(external, own, []Source{main}) {
-		if src.Own && !slices.Contains(c.ProjectFiles, src.File) {
-			c.ProjectFiles = append(c.ProjectFiles, src.File)
+		if src.Own && !slices.Contains(c.Plumber.ProjectFiles, src.File) {
+			c.Plumber.ProjectFiles = append(c.Plumber.ProjectFiles, src.File)
 		}
 		if !src.Own && src.File != main.File {
 			c.origins[src.File] = src.Origin
 		}
 		switch {
 		case src.err != nil:
-			c.Problems = append(c.Problems, Problem{File: src.File, Message: src.err.Error()})
+			c.Plumber.Problems = append(c.Plumber.Problems, Problem{File: src.File, Message: src.err.Error()})
 		case src.root == nil:
 		case src.root.Kind != yaml.MappingNode:
 			c.problem(ref{src.root, src.File}, "a CI configuration is a mapping")
@@ -229,7 +211,7 @@ func root(data []byte) (node, spec *yaml.Node, err error) {
 func (c *Config) top(name string) ref {
 	i, ok := c.keys[name]
 	if !ok || yamldoc.IsNull(c.root.Content[i+1]) {
-		return ref{file: c.Path}
+		return ref{file: c.Plumber.Path}
 	}
 	v := c.root.Content[i+1]
 	return ref{v, c.files[v]}
@@ -255,11 +237,11 @@ func (c *Config) defaultImage() *Image {
 }
 
 func (c *Config) JobImage(job Job) *Image {
-	if job.Image != nil && job.Image.Ref != "" {
+	if job.Image != nil && job.Image.Name != "" {
 		return job.Image
 	}
-	if job.InheritDefaultImage && !job.Unresolved && c.Default != nil && c.Default.Ref != "" {
-		return c.Default
+	if job.Plumber.InheritDefaultImage && !job.Plumber.Unresolved && c.Plumber.DefaultImage != nil && c.Plumber.DefaultImage.Name != "" {
+		return c.Plumber.DefaultImage
 	}
 	return nil
 }
@@ -278,7 +260,7 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 }
 
 func (c *Config) job(key *yaml.Node) Job {
-	j := Job{Name: key.Value, File: c.files[key], Line: key.Line}
+	j := Job{Name: key.Value, Plumber: JobFacts{File: c.files[key], Line: key.Line}}
 	chain, gap := c.chain(key.Value)
 	for _, r := range slices.Backward(chain) {
 		vars := c.variables(c.value(r, "variables"))
@@ -287,23 +269,23 @@ func (c *Config) job(key *yaml.Node) Job {
 		}
 		maps.Copy(j.Variables, vars)
 	}
-	j.Image, j.Unresolved = c.chainImage(chain, gap < 0)
-	j.Functions = c.functions(chain)
-	j.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
+	j.Image, j.Plumber.Unresolved = c.chainImage(chain, gap < 0)
+	j.Plumber.Functions = c.functions(chain)
+	j.Plumber.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
 	inherit := inheritOf(chain)
-	j.InheritDefaultImage = inheritsDefault(inherit, "image")
-	j.Scripts = c.scripts(chain, inherit)
+	j.Plumber.InheritDefaultImage = inheritsDefault(inherit, "image")
+	j.Plumber.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	o, overrides := c.origin(key)
-	j.Origin, j.Include, j.Project, j.Overrides = o.Kind, o.Location, o.Project, overrides
-	_, j.InInclude = c.external(key.Value)
+	j.Plumber.Origin, j.Plumber.Include, j.Plumber.Project, j.Plumber.Overrides = o.Kind, o.Location, o.Project, overrides
+	_, j.Plumber.InInclude = c.external(key.Value)
 	j.AllowFailure = c.setting(c.first(chain, "allow_failure"))
 	j.When = c.setting(c.first(chain, "when"))
 	rules := c.first(chain, "rules")
-	j.Rules, j.OwnRules = c.rules(rules), c.own(rules.file)
-	j.Conditions, j.Only = c.conditions(rules), c.only(c.first(chain, "only"))
-	j.Tags, j.UnresolvedTags = c.tags(chain, gap, inherit)
-	j.Keywords, j.Reports, j.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
+	j.Plumber.RuleWhens, j.Plumber.OwnRules = c.ruleWhens(rules), c.own(rules.file)
+	j.Rules, j.Only = c.rules(rules), c.only(c.first(chain, "only"))
+	j.Tags, j.Plumber.UnresolvedTags = c.tags(chain, gap, inherit)
+	j.Plumber.Keywords, j.Plumber.Reports, j.Plumber.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j
 }
 
@@ -502,7 +484,7 @@ func (c *Config) image(r ref) (img *Image, resolved bool) {
 		c.problem(r, "an image is a string")
 		return nil, true
 	}
-	return &Image{Ref: r.node.Value, File: r.file, Line: r.node.Line}, true
+	return &Image{Name: r.node.Value, Plumber: ImageFacts{File: r.file, Line: r.node.Line}}, true
 }
 
 const maxReferences = 10
@@ -512,7 +494,7 @@ func (c *Config) resolve(r ref) (ref, bool) {
 		if r.node == nil || r.node.Tag != "!reference" || r.node.Kind != yaml.SequenceNode {
 			return r, true
 		}
-		target := ref{c.root, c.Path}
+		target := ref{c.root, c.Plumber.Path}
 		for _, key := range r.node.Content {
 			if name := yamldoc.Resolve(key).Value; target.node == c.root {
 				target = c.top(name)
@@ -529,7 +511,7 @@ func (c *Config) resolve(r ref) (ref, bool) {
 }
 
 func (c *Config) problem(r ref, msg string) {
-	if p := (Problem{File: r.file, Line: r.node.Line, Message: msg}); !slices.Contains(c.Problems, p) {
-		c.Problems = append(c.Problems, p)
+	if p := (Problem{File: r.file, Line: r.node.Line, Message: msg}); !slices.Contains(c.Plumber.Problems, p) {
+		c.Plumber.Problems = append(c.Plumber.Problems, p)
 	}
 }

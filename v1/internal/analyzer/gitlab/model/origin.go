@@ -25,7 +25,7 @@ var overridingKeys = []string{
 }
 
 func (c *Config) own(file string) bool {
-	return slices.Contains(c.ProjectFiles, file)
+	return slices.Contains(c.Plumber.ProjectFiles, file)
 }
 
 func (c *Config) origin(key *yaml.Node) (o Origin, overrides []string) {

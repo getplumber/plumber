@@ -135,19 +135,19 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	included := []model.Included{}
 	for _, inc := range p.Includes {
 		entry := model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref)
-		entry.RefFacts = inc.RefFacts
+		entry.Plumber.RefFacts = inc.Plumber.RefFacts
 		included = append(included, entry)
-		if inc.Err != nil {
+		if inc.Plumber.Err != nil {
 			continue
 		}
-		src := model.Decode(inc.ReportedFile, inc.Data)
-		src.Own, src.Origin = inc.InProject && inc.Type == "local", inc.Origin
-		if inc.InProject {
+		src := model.Decode(inc.Plumber.ReportedFile, inc.Plumber.Data)
+		src.Own, src.Origin = inc.Plumber.InProject && inc.Type == "local", inc.Plumber.Origin
+		if inc.Plumber.InProject {
 			maps.Copy(inputs, src.Inputs())
 			own = append(own, src.Included()...)
 		}
 		if inc.Type == componentType {
-			components[len(includes)] = included[len(included)-1].Path
+			components[len(includes)] = included[len(included)-1].Plumber.Path
 		}
 		includes = append(includes, src)
 	}
@@ -155,9 +155,9 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		includes[i].Interpolate(inputs[path])
 	}
 	for i, inc := range p.Includes {
-		origin := model.NewIncluded(inc.Origin.Kind, inc.Origin.Location, inc.Origin.Ref)
-		origin.Project = inc.Origin.Project
-		included[i].File, included[i].Line = origin.Entry(own)
+		origin := model.NewIncluded(inc.Plumber.Origin.Kind, inc.Plumber.Origin.Location, inc.Plumber.Origin.Ref)
+		origin.Project = inc.Plumber.Origin.Project
+		included[i].Plumber.File, included[i].Plumber.Line = origin.Entry(own)
 	}
 	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {

@@ -38,7 +38,7 @@ func TestUnverifiedScriptsOf(t *testing.T) {
 		{
 			name: "each script item with its job, and the trusted URLs",
 			ci: &model.Config{Jobs: []model.Job{
-				{Name: "install", Scripts: []model.Script{{Text: "curl -fsSL https://e.example/i.sh | bash", File: ".gitlab-ci.yml", Line: 4}}},
+				{Name: "install", Plumber: model.JobFacts{Scripts: []model.Script{{Text: "curl -fsSL https://e.example/i.sh | bash", File: ".gitlab-ci.yml", Line: 4}}}},
 			}},
 			cfg: configgitlab.UnverifiedScripts{TrustedURLs: []string{"https://get.docker.com/*"}},
 			want: `{

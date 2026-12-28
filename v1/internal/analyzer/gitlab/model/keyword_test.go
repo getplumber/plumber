@@ -11,7 +11,7 @@ func TestConfigKeywords(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		allowFailure, when *Keyword
-		rules              []Keyword
+		ruleWhens          []Keyword
 	}
 	at := func(value string, line int) *Keyword {
 		return &Keyword{Value: value, File: ".gitlab-ci.yml", Line: line}
@@ -25,12 +25,12 @@ func TestConfigKeywords(t *testing.T) {
 		{
 			name: "the job's own",
 			yaml: "build:\n  allow_failure: true\n  when: manual\n  rules:\n    - if: $X\n    - when: never\n",
-			want: want{allowFailure: at("true", 2), when: at("manual", 3), rules: []Keyword{*at("never", 6)}},
+			want: want{allowFailure: at("true", 2), when: at("manual", 3), ruleWhens: []Keyword{*at("never", 6)}},
 		},
 		{
 			name: "from the job it extends, and through references",
 			yaml: ".r:\n  rules:\n    - when: manual\n.b:\n  when: manual\nbuild:\n  extends: .b\n  rules:\n    - !reference [.r, rules]\n    - when: always\n",
-			want: want{when: at("manual", 5), rules: []Keyword{*at("manual", 3), *at("always", 10)}},
+			want: want{when: at("manual", 5), ruleWhens: []Keyword{*at("manual", 3), *at("always", 10)}},
 		},
 		{
 			name: "not a value: a mapping, a rule that isn't a mapping, a reference to nothing",
@@ -44,15 +44,15 @@ func TestConfigKeywords(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, c.Jobs)
 			j := c.Jobs[len(c.Jobs)-1]
-			assert.Equal(t, tt.want, want{allowFailure: j.AllowFailure, when: j.When, rules: j.Rules})
+			assert.Equal(t, tt.want, want{allowFailure: j.AllowFailure, when: j.When, ruleWhens: j.Plumber.RuleWhens})
 		})
 	}
 }
 
-func TestConfigConditions(t *testing.T) {
+func TestConfigRules(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		conditions []Condition
+		rules []Rule
 	}
 	tests := []struct {
 		name string
@@ -63,7 +63,7 @@ func TestConfigConditions(t *testing.T) {
 		{
 			name: "each rule's if and when, from the job it extends",
 			yaml: ".t:\n  rules:\n    - if: $CI_COMMIT_TAG\n    - when: never\nbuild:\n  extends: .t\n",
-			want: want{conditions: []Condition{{If: "$CI_COMMIT_TAG"}, {When: "never"}}},
+			want: want{rules: []Rule{{If: "$CI_COMMIT_TAG"}, {When: "never"}}},
 		},
 		{name: "a rule that isn't a mapping", yaml: "build:\n  rules: [x]\n"},
 	}
@@ -72,7 +72,7 @@ func TestConfigConditions(t *testing.T) {
 			t.Parallel()
 			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, want{conditions: c.Jobs[len(c.Jobs)-1].Conditions})
+			assert.Equal(t, tt.want, want{rules: c.Jobs[len(c.Jobs)-1].Rules})
 		})
 	}
 }

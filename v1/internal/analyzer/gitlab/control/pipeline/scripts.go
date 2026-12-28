@@ -11,7 +11,7 @@ type jobScript struct {
 func jobScripts(ci *model.Config) []jobScript {
 	out := []jobScript{}
 	for _, job := range ci.Jobs {
-		for _, s := range job.Scripts {
+		for _, s := range job.Plumber.Scripts {
 			out = append(out, jobScript{Script: s, Job: job.Name})
 		}
 	}

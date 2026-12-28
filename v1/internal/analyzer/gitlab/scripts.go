@@ -56,10 +56,10 @@ func readScripts(in analyzer.Input, files fs.FS, ci *model.Config) map[string][]
 func scriptPaths(ci *model.Config) []string {
 	var out []string
 	for _, job := range ci.Jobs {
-		if job.Trigger {
+		if job.Plumber.Trigger {
 			continue
 		}
-		for _, s := range job.Scripts {
+		for _, s := range job.Plumber.Scripts {
 			out = append(out, capability.Read(s.Text).Paths...)
 		}
 	}

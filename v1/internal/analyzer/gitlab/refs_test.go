@@ -93,7 +93,7 @@ func TestReaderCollisions(t *testing.T) {
 			assert.Equal(t, tt.want.degraded, r.degraded.List())
 			collides := make([]bool, len(tt.includes))
 			for i, inc := range tt.includes {
-				collides[i] = inc.Branch && inc.Tag
+				collides[i] = inc.Plumber.Branch && inc.Plumber.Tag
 			}
 			assert.Equal(t, tt.want.collides, collides)
 			assert.ElementsMatch(t, tt.want.requests, got.get()[before:])

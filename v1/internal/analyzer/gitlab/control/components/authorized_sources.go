@@ -64,14 +64,14 @@ func componentSourcesOf(doc *document.Document, cfg configgitlab.ComponentAuthor
 		},
 	}
 	for _, inc := range doc.CI.Includes {
-		if inc.Kind != model.ComponentKind {
+		if inc.Plumber.Kind != model.ComponentKind {
 			continue
 		}
 		source := expand(inc.Source(), known)
 		canonical := strings.ToLower(source)
 		in.Components = append(in.Components, sourcedComponent{
 			Source: source, Canonical: canonical, Variable: strings.Contains(canonical, "$"), DotSegment: dotSegment(canonical),
-			File: cmp.Or(inc.File, doc.CI.Path), Line: inc.Line,
+			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}
 	for _, pattern := range cfg.TrustedComponents {
