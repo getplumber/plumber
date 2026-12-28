@@ -45,12 +45,12 @@ func (d *Document) findCallers() map[string][]Caller {
 	actions := d.actionsByKey()
 	inside := map[*model.Action][]use{}
 	for _, a := range actions {
-		inside[a] = usesOf(a.Runs.Steps, a.Reference, actions)
+		inside[a] = usesOf(a.Runs.Steps, a.Plumber.Reference, actions)
 	}
 	total := 0
 	for _, w := range d.AllWorkflows() {
-		start := Caller{Workflow: w.Path, Own: w.Reference.Own(), Via: []string{}}
-		out[w.Path] = []Caller{start}
+		start := Caller{Workflow: w.Plumber.Path, Own: w.Plumber.Reference.Own(), Via: []string{}}
+		out[w.Plumber.Path] = []Caller{start}
 		var next []visit
 		seen := map[visitKey]bool{}
 		follow := func(uses []use, caller Caller) {
@@ -67,7 +67,7 @@ func (d *Document) findCallers() map[string][]Caller {
 			}
 		}
 		for _, job := range w.Jobs {
-			follow(usesOf(job.Steps, w.Reference, actions), start)
+			follow(usesOf(job.Steps, w.Plumber.Reference, actions), start)
 		}
 		for len(next) > 0 {
 			v := next[0]
@@ -77,7 +77,7 @@ func (d *Document) findCallers() map[string][]Caller {
 				d.Degraded.NotRead("the workflows that reach each action", "there are too many of them")
 				return out
 			}
-			out[v.action.Path] = append(out[v.action.Path], v.caller)
+			out[v.action.Plumber.Path] = append(out[v.action.Plumber.Path], v.caller)
 			follow(inside[v.action], v.caller)
 		}
 	}

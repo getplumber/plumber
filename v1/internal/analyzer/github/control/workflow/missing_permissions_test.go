@@ -19,7 +19,7 @@ func TestMissingPermissions(t *testing.T) {
 	assert.Equal(t, "missing_permissions", ck.Name)
 	assert.Equal(t, "github.workflow.missing_permissions", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows}, ck.Needs)
-	doc := &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "build", Line: 4}}}}}
+	doc := &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "build", Plumber: model.JobFacts{Line: 4}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)
 	assert.Equal(t, permissionsOf(doc), got)

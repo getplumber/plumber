@@ -17,11 +17,11 @@ func scripts(doc *document.Document) []script {
 	out := []script{}
 	text := document.Budget{}
 	for _, step := range doc.AllSteps() {
-		if step.Run == (model.Scalar{}) || !text.Spend(step.Workflow.Path, step.Job.ID, step.Run.Value) {
+		if step.Run == (model.Scalar{}) || !text.Spend(step.Workflow.Plumber.Path, step.Job.ID, step.Run.Value) {
 			continue
 		}
 		out = append(out, script{
-			File: step.Workflow.Path, Line: step.Run.Line, Job: step.Job.ID,
+			File: step.Workflow.Plumber.Path, Line: step.Run.Line, Job: step.Job.ID,
 			Text: step.Run.Value, Literal: step.Run.Literal,
 		})
 	}

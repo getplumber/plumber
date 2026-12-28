@@ -46,11 +46,11 @@ func TestVariables(t *testing.T) {
 		{
 			name: "of the workflow, the job, its steps and the actions",
 			doc: &document.Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Env: scalar(1, "Debug", "1"), Jobs: []model.Job{{
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Env: scalar(1, "Debug", "1"), Jobs: []model.Job{{
 					ID: "build", Env: scalar(2, "Debug", "1"), Steps: []model.Step{{Env: scalar(3, "Debug", "1")}, {Uses: "./a"}},
 				}}}},
 				Imports: document.Imports{Actions: []*model.Action{{
-					Path: "a/action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: []model.Step{{Env: scalar(4, "Debug", "1")}}},
+					Plumber: model.File{Path: "a/action.yml", Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Steps: []model.Step{{Env: scalar(4, "Debug", "1")}}},
 				}}},
 			},
 			want: want{variables: []variable{
@@ -59,7 +59,7 @@ func TestVariables(t *testing.T) {
 		},
 		{
 			name: "sorted by name, with the key in upper case",
-			doc:  &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Env: map[string]model.Scalar{"b": {Value: "2", Line: 4}, "A": {Value: "1", Line: 5}}}}},
+			doc:  &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Env: map[string]model.Scalar{"b": {Value: "2", Line: 4}, "A": {Value: "1", Line: 5}}}}},
 			want: want{variables: []variable{
 				{File: "ci.yml", Line: 5, Scope: "workflow", Name: "A", Key: "A", Value: "1"},
 				{File: "ci.yml", Line: 4, Scope: "workflow", Name: "b", Key: "B", Value: "2"},
@@ -68,7 +68,7 @@ func TestVariables(t *testing.T) {
 		{
 			name: "too much text",
 			doc: &document.Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Env: scalar(1, "Debug", strings.Repeat("a", document.MaxFileText)), Jobs: []model.Job{{ID: "build", Env: scalar(2, "Debug", "1")}}}}, Degraded: &analyzer.Degraded{},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Env: scalar(1, "Debug", strings.Repeat("a", document.MaxFileText)), Jobs: []model.Job{{ID: "build", Env: scalar(2, "Debug", "1")}}}}, Degraded: &analyzer.Degraded{},
 			},
 			want: want{variables: []variable{}, degraded: []report.Degradation{{Subject: "the variables of ci.yml", Reason: "the file has too many of them"}}},
 		},

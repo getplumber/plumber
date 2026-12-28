@@ -67,7 +67,7 @@ func newImporter(in analyzer.Input, doc *document.Document, controls []check.Con
 
 func (i *importer) run(ctx context.Context) error {
 	for _, w := range i.doc.Workflows {
-		i.workflow(w, imported{chain: []string{w.Path}})
+		i.workflow(w, imported{chain: []string{w.Plumber.Path}})
 	}
 	i.facts.ownSource()
 	if len(i.next) == 0 && len(i.facts.sources) == 0 {
@@ -156,7 +156,7 @@ func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
 
 func (i *importer) ownWorkflow(ref model.Reference) {
 	for _, w := range i.doc.Workflows {
-		if w.Path == ref.Path {
+		if w.Plumber.Path == ref.Path {
 			if i.doc.Imports.Own == nil {
 				i.doc.Imports.Own = map[string]*model.Workflow{}
 			}
@@ -170,7 +170,7 @@ func (i *importer) addWorkflow(file string, imp imported, data []byte) error {
 	if err != nil {
 		return err
 	}
-	w.Reference, w.Chain = imp.ref, imp.chain
+	w.Plumber.Reference, w.Plumber.Chain = imp.ref, imp.chain
 	i.doc.Imports.Workflows = append(i.doc.Imports.Workflows, w)
 	i.workflow(w, imp)
 	return nil
@@ -181,7 +181,7 @@ func (i *importer) addAction(file string, imp imported, data []byte) error {
 	if err != nil {
 		return err
 	}
-	a.Reference, a.Chain = imp.ref, imp.chain
+	a.Plumber.Reference, a.Plumber.Chain = imp.ref, imp.chain
 	i.doc.Imports.Actions = append(i.doc.Imports.Actions, a)
 	i.steps(a.Runs.Steps, imp)
 	return nil

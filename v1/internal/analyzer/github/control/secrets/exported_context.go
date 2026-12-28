@@ -39,17 +39,17 @@ type collector struct {
 func expressions(doc *document.Document) []located {
 	c := collector{seen: map[located]bool{}, text: document.Budget{}, out: []located{}}
 	for _, w := range doc.AllWorkflows() {
-		c.values(w.Path, "", w.Env)
+		c.values(w.Plumber.Path, "", w.Env)
 		for _, job := range w.Jobs {
-			c.values(w.Path, job.ID, job.Env, job.Outputs, job.With)
+			c.values(w.Plumber.Path, job.ID, job.Env, job.Outputs, job.With)
 			if job.Secrets != nil {
-				c.values(w.Path, job.ID, job.Secrets.Named)
+				c.values(w.Plumber.Path, job.ID, job.Secrets.Named)
 			}
 		}
 	}
 	for _, step := range doc.AllSteps() {
-		c.value(step.Workflow.Path, step.Job.ID, step.Run)
-		c.values(step.Workflow.Path, step.Job.ID, step.Env, step.With)
+		c.value(step.Workflow.Plumber.Path, step.Job.ID, step.Run)
+		c.values(step.Workflow.Plumber.Path, step.Job.ID, step.Env, step.With)
 	}
 	c.text.Report(doc, "the expressions")
 	return c.out

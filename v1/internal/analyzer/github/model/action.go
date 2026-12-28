@@ -26,10 +26,10 @@ func RootPaths(files []string) []string {
 }
 
 type Action struct {
-	File
-
 	Inputs map[string]Input
 	Runs   Runs
+
+	Plumber File
 }
 
 type Input struct {
@@ -37,15 +37,16 @@ type Input struct {
 }
 
 type Runs struct {
-	Using     string
-	Main      string
-	Image     string
-	ImageLine int
-	Steps     []Step
+	Using string
+	Main  string
+	Image string
+	Steps []Step
+
+	Plumber RunsFacts
 }
 
 func ParseAction(path string, data []byte) (*Action, error) {
-	a := &Action{Path: path}
+	a := &Action{Plumber: File{Path: path}}
 	root, err := decode(data)
 	if err != nil {
 		return nil, err
@@ -54,7 +55,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		return a, nil
 	}
 	if root.Kind != yaml.MappingNode {
-		a.problem(root, "an action is a mapping")
+		a.Plumber.problem(root, "an action is a mapping")
 		return a, nil
 	}
 	a.Inputs = inputs(yamldoc.Value(root, "inputs"))
@@ -63,7 +64,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		return a, nil
 	}
 	if runs.Kind != yaml.MappingNode {
-		a.problem(runs, "runs is a mapping")
+		a.Plumber.problem(runs, "runs is a mapping")
 		return a, nil
 	}
 	using := yamldoc.Value(runs, "using")
@@ -74,10 +75,10 @@ func ParseAction(path string, data []byte) (*Action, error) {
 	a.Runs.Main = scalar(yamldoc.Value(runs, "main"))
 	switch strings.ToLower(strings.TrimSpace(using.Value)) {
 	case "composite":
-		a.Runs.Steps = a.steps(yamldoc.Value(runs, "steps"), "the action")
+		a.Runs.Steps = a.Plumber.steps(yamldoc.Value(runs, "steps"), "the action")
 	case "docker":
 		if image := yamldoc.Value(runs, "image"); image != nil {
-			a.Runs.Image, a.Runs.ImageLine = image.Value, image.Line
+			a.Runs.Image, a.Runs.Plumber.ImageLine = image.Value, image.Line
 		}
 	}
 	return a, nil

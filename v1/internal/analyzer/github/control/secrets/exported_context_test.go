@@ -37,7 +37,7 @@ func TestExpressions(t *testing.T) {
 		return out
 	}
 	doc := func(w model.Workflow) *document.Document {
-		w.Path = "ci.yml"
+		w.Plumber.Path = "ci.yml"
 		return &document.Document{Workflows: []*model.Workflow{&w}, Degraded: &analyzer.Degraded{}}
 	}
 	at := func(line int, job, text string) located {

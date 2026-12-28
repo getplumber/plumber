@@ -17,11 +17,11 @@ func TestTracedSteps(t *testing.T) {
 	steps := func(lines ...int) []model.Job {
 		var out []model.Step
 		for _, l := range lines {
-			out = append(out, model.Step{Line: l})
+			out = append(out, model.Step{Plumber: model.StepFacts{Line: l}})
 		}
 		return []model.Job{{Steps: out}}
 	}
-	doc := &document.Document{Workflows: []*model.Workflow{{Path: "a", Jobs: steps(1, 2)}, {Path: "b", Jobs: steps(3)}}}
+	doc := &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "a"}, Jobs: steps(1, 2)}, {Plumber: model.File{Path: "b"}, Jobs: steps(3)}}}
 	type want struct {
 		steps   []string
 		tracers int
@@ -40,7 +40,7 @@ func TestTracedSteps(t *testing.T) {
 			var got want
 			tracers := map[any]bool{}
 			for tracer, step := range tracedSteps(doc) {
-				got.steps = append(got.steps, fmt.Sprintf("%s:%d", step.Workflow.Path, step.Line))
+				got.steps = append(got.steps, fmt.Sprintf("%s:%d", step.Workflow.Plumber.Path, step.Plumber.Line))
 				tracers[tracer] = true
 				if len(got.steps) == tt.stop {
 					break
@@ -92,12 +92,12 @@ func TestFileEvents(t *testing.T) {
 			name: "own workflows keep their events, and an import has those of its callers",
 			doc: &document.Document{
 				Workflows: []*model.Workflow{
-					{Path: dir + "a.yml", On: model.On{"push": {}, "issues": {}}, Jobs: call("acme/ci/" + dir + "r.yml@v1")},
-					{Path: dir + "b.yml", On: model.On{"push": {}, "fork": {}, "workflow_call": {}}, Jobs: call("acme/ci/" + dir + "r.yml@v1")},
-					{Path: dir + "c.yml", On: model.On{"workflow_call": {}}},
+					{Plumber: model.File{Path: dir + "a.yml"}, On: model.On{"push": {}, "issues": {}}, Jobs: call("acme/ci/" + dir + "r.yml@v1")},
+					{Plumber: model.File{Path: dir + "b.yml"}, On: model.On{"push": {}, "fork": {}, "workflow_call": {}}, Jobs: call("acme/ci/" + dir + "r.yml@v1")},
+					{Plumber: model.File{Path: dir + "c.yml"}, On: model.On{"workflow_call": {}}},
 				},
 				Imports: document.Imports{Workflows: []*model.Workflow{{
-					Path: "r", Reference: model.Reference{Owner: "acme", Repo: "ci", Path: dir + "r.yml", Ref: "v1"}, On: model.On{"workflow_call": {}},
+					Plumber: model.File{Path: "r", Reference: model.Reference{Owner: "acme", Repo: "ci", Path: dir + "r.yml", Ref: "v1"}}, On: model.On{"workflow_call": {}},
 				}}},
 			},
 			want: want{events: map[string][]string{

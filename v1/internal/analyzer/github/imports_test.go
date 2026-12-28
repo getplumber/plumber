@@ -394,7 +394,7 @@ func TestImporterRun(t *testing.T) {
 			assert.Equal(t, tt.want.unread, doc.Imports.Unread)
 			var own map[string]string
 			for key, w := range doc.Imports.Own {
-				own = map[string]string{key: w.Path}
+				own = map[string]string{key: w.Plumber.Path}
 			}
 			assert.Equal(t, tt.want.own, own)
 			var invalid []string

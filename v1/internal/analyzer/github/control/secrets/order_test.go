@@ -23,7 +23,7 @@ func steps(uses ...string) []model.Step {
 		if name, ok := names[u]; ok {
 			u = name
 		}
-		out = append(out, model.Step{Line: i + 1, Uses: u})
+		out = append(out, model.Step{Plumber: model.StepFacts{Line: i + 1}, Uses: u})
 	}
 	return out
 }
@@ -39,7 +39,7 @@ func call(checkout string) model.Step {
 }
 
 func action(name string, uses ...string) *model.Action {
-	return &model.Action{Path: name, Reference: model.Reference{Path: name}, Runs: model.Runs{Steps: steps(uses...)}}
+	return &model.Action{Plumber: model.File{Path: name, Reference: model.Reference{Path: name}}, Runs: model.Runs{Steps: steps(uses...)}}
 }
 
 func TestOrder(t *testing.T) {
@@ -79,7 +79,7 @@ func TestOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			w := &model.Workflow{Path: "ci.yml"}
+			w := &model.Workflow{Plumber: model.File{Path: "ci.yml"}}
 			for i, s := range tt.jobs {
 				w.Jobs = append(w.Jobs, model.Job{ID: strconv.Itoa(i), Steps: s})
 			}
@@ -164,7 +164,7 @@ func TestOrderInputs(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			input := credentials(&document.Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{Steps: []model.Step{{Uses: "./a", With: tt.with}}}}}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{Steps: []model.Step{{Uses: "./a", With: tt.with}}}}}},
 				Imports:   document.Imports{Actions: []*model.Action{wrapper}}, Degraded: &analyzer.Degraded{},
 			})
 			require.Len(t, input.Checkouts, 1)

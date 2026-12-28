@@ -49,10 +49,10 @@ func TestUsedNames(t *testing.T) {
 				}}},
 				Imports: document.Imports{
 					Workflows: []*model.Workflow{{
-						Reference: model.Reference{Owner: "Acme", Repo: "CI", Path: ".github/workflows/b.yml", Ref: "v1"},
-						Jobs:      []model.Job{{Steps: []model.Step{{Uses: "acme/lint@v1"}}}},
+						Plumber: model.File{Reference: model.Reference{Owner: "Acme", Repo: "CI", Path: ".github/workflows/b.yml", Ref: "v1"}},
+						Jobs:    []model.Job{{Steps: []model.Step{{Uses: "acme/lint@v1"}}}},
 					}},
-					Actions: []*model.Action{{Reference: model.Reference{Path: "ci/Outer"}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/scan@v1"}}}}},
+					Actions: []*model.Action{{Plumber: model.File{Reference: model.Reference{Path: "ci/Outer"}}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/scan@v1"}}}}},
 				},
 			},
 			want: want{names: []string{

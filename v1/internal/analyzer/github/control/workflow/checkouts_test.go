@@ -14,7 +14,7 @@ import (
 )
 
 func checkoutStep(line int, ref string) model.Step {
-	return model.Step{Line: line, Uses: "actions/checkout@v6", With: map[string]model.Scalar{"ref": {Value: ref}}}
+	return model.Step{Plumber: model.StepFacts{Line: line}, Uses: "actions/checkout@v6", With: map[string]model.Scalar{"ref": {Value: ref}}}
 }
 
 func TestCheckoutsOf(t *testing.T) {
@@ -34,13 +34,13 @@ func TestCheckoutsOf(t *testing.T) {
 			name: "of the workflows and of an imported action, those with a ref",
 			doc: &document.Document{
 				Workflows: []*model.Workflow{{
-					Path: "ci.yml", On: model.On{"workflow_run": {Workflows: []string{"CI"}}},
+					Plumber: model.File{Path: "ci.yml"}, On: model.On{"workflow_run": {Workflows: []string{"CI"}}},
 					Jobs: []model.Job{{ID: "a", If: "job", Steps: []model.Step{
 						checkoutStep(3, "${{ github.sha }}"), {Uses: "actions/checkout@v6"}, {Uses: "acme/co@v1", If: "step"},
 					}}},
 				}},
 				Imports: document.Imports{Actions: []*model.Action{{
-					Path: "co", Reference: model.Reference{Owner: "acme", Repo: "co", Ref: "v1"}, Runs: model.Runs{Steps: []model.Step{checkoutStep(9, "main")}},
+					Plumber: model.File{Path: "co", Reference: model.Reference{Owner: "acme", Repo: "co", Ref: "v1"}}, Runs: model.Runs{Steps: []model.Step{checkoutStep(9, "main")}},
 				}}},
 			},
 			want: want{checkouts: []checkout{
@@ -57,7 +57,7 @@ func TestCheckoutsOf(t *testing.T) {
 		{
 			name: "a ref that can't be followed to the end",
 			doc: &document.Document{Workflows: []*model.Workflow{{
-				Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: []model.Step{checkoutStep(3, "${{ "+strings.Repeat("(", 100)+" }}")}}},
+				Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{checkoutStep(3, "${{ "+strings.Repeat("(", 100)+" }}")}}},
 			}}},
 			want: want{
 				checkouts: []checkout{{File: "ci.yml", Line: 3, Job: "a", Refs: source(strings.Repeat("(", 100)), Conditions: []string{}, Runs: []run{}}},

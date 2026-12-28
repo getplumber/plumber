@@ -78,7 +78,7 @@ jobs:
 			t.Parallel()
 			action, err := model.ParseAction("deploy/action.yml", []byte(tt.action))
 			require.NoError(t, err)
-			action.Reference = model.Reference{Path: "deploy"}
+			action.Plumber.Reference = model.Reference{Path: "deploy"}
 			w := workflowOf(t, ciPath, tt.text)
 			doc := &document.Document{Workflows: []*model.Workflow{w}, Imports: document.Imports{Actions: []*model.Action{action}}}
 			assert.Equal(t, tt.want, want{subjects: newSubjectReader(doc).of(w, w.Jobs[0])})

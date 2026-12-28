@@ -55,7 +55,7 @@ type Calls struct {
 func (d *Document) Calls() *Calls {
 	c := &Calls{actions: map[string]*model.Action{}, made: map[string]map[string]*Call{}}
 	for _, a := range d.Imports.Actions {
-		c.actions[a.Reference.Key()] = a
+		c.actions[a.Plumber.Reference.Key()] = a
 	}
 	return c
 }
@@ -152,7 +152,7 @@ func (d *Document) running() map[*model.Action]map[int]bool {
 	for _, w := range d.AllWorkflows() {
 		for _, job := range w.Jobs {
 			for _, step := range job.Steps {
-				walk.Follow(step, w.Reference, nil)
+				walk.Follow(step, w.Plumber.Reference, nil)
 			}
 		}
 	}
@@ -162,7 +162,7 @@ func (d *Document) running() map[*model.Action]map[int]bool {
 		}
 		for i, step := range call.Steps() {
 			out[call.Action][i] = true
-			walk.Follow(step, call.Action.Reference, call)
+			walk.Follow(step, call.Action.Plumber.Reference, call)
 		}
 	}
 	return out

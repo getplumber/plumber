@@ -22,11 +22,11 @@ func TestCalls(t *testing.T) {
 	t.Parallel()
 	gate := func(unset string) *model.Action {
 		return &model.Action{
-			Reference: model.Reference{Path: "gate"}, Inputs: map[string]model.Input{"Flag": {Default: model.Scalar{Value: unset}}},
-			Runs: model.Runs{Steps: []model.Step{{Line: 1, If: "inputs.flag != 'false'"}, {Line: 2}}},
+			Plumber: model.File{Reference: model.Reference{Path: "gate"}}, Inputs: map[string]model.Input{"Flag": {Default: model.Scalar{Value: unset}}},
+			Runs: model.Runs{Steps: []model.Step{{Plumber: model.StepFacts{Line: 1}, If: "inputs.flag != 'false'"}, {Plumber: model.StepFacts{Line: 2}}}},
 		}
 	}
-	outer := &model.Action{Reference: model.Reference{Path: "outer"}, Runs: model.Runs{Steps: []model.Step{
+	outer := &model.Action{Plumber: model.File{Reference: model.Reference{Path: "outer"}}, Runs: model.Runs{Steps: []model.Step{
 		{Uses: "./gate", With: values(map[string]string{"flag": "fal${{ inputs.end }}"})},
 	}}}
 	type want struct {
@@ -68,7 +68,7 @@ func TestCalls(t *testing.T) {
 			}
 			if call != nil {
 				for _, step := range call.Steps() {
-					got.steps = append(got.steps, step.Line)
+					got.steps = append(got.steps, step.Plumber.Line)
 				}
 			}
 			assert.Equal(t, tt.want, got)
@@ -78,7 +78,7 @@ func TestCalls(t *testing.T) {
 
 func TestCallsOf(t *testing.T) {
 	t.Parallel()
-	doc := &Document{Imports: Imports{Actions: []*model.Action{{Reference: model.Reference{Path: "a"}}}}}
+	doc := &Document{Imports: Imports{Actions: []*model.Action{{Plumber: model.File{Reference: model.Reference{Path: "a"}}}}}}
 	many := map[string]string{}
 	for i := range 101 {
 		many[fmt.Sprintf("i%d", i)] = "x"
@@ -117,9 +117,9 @@ func TestCallsOf(t *testing.T) {
 func TestDocumentActions(t *testing.T) {
 	t.Parallel()
 	action := func(name string, steps ...model.Step) *model.Action {
-		return &model.Action{Reference: model.Reference{Path: name}, Runs: model.Runs{Steps: steps}}
+		return &model.Action{Plumber: model.File{Reference: model.Reference{Path: name}}, Runs: model.Runs{Steps: steps}}
 	}
-	gated := model.Step{Line: 1, Uses: "./inner", If: "inputs.on == 'yes'"}
+	gated := model.Step{Plumber: model.StepFacts{Line: 1}, Uses: "./inner", If: "inputs.on == 'yes'"}
 	call := func(on string) model.Step {
 		return model.Step{Uses: "./outer", With: values(map[string]string{"on": on})}
 	}
@@ -141,13 +141,13 @@ func TestDocumentActions(t *testing.T) {
 			doc := &Document{
 				Workflows: []*model.Workflow{{Jobs: []model.Job{{Steps: tt.steps}}}},
 				Imports: Imports{Actions: []*model.Action{
-					action("outer", gated, model.Step{Line: 2}), action("inner", model.Step{Line: 3}, model.Step{Line: 4, Uses: "./inner"}),
+					action("outer", gated, model.Step{Plumber: model.StepFacts{Line: 2}}), action("inner", model.Step{Plumber: model.StepFacts{Line: 3}}, model.Step{Plumber: model.StepFacts{Line: 4}, Uses: "./inner"}),
 				}},
 			}
 			var got want
 			for _, a := range doc.Actions() {
 				for _, s := range a.Runs.Steps {
-					got.steps = append(got.steps, fmt.Sprintf("%s %d", a.Reference.Path, s.Line))
+					got.steps = append(got.steps, fmt.Sprintf("%s %d", a.Plumber.Reference.Path, s.Plumber.Line))
 				}
 			}
 			assert.Equal(t, tt.want, got)
@@ -180,7 +180,7 @@ func TestCallResolve(t *testing.T) {
 func TestCallsWalk(t *testing.T) {
 	t.Parallel()
 	action := func(path string, uses ...string) *model.Action {
-		a := &model.Action{Reference: model.Reference{Path: path}}
+		a := &model.Action{Plumber: model.File{Reference: model.Reference{Path: path}}}
 		for _, u := range uses {
 			a.Runs.Steps = append(a.Runs.Steps, model.Step{Uses: u})
 		}
@@ -209,12 +209,12 @@ func TestCallsWalk(t *testing.T) {
 			}
 			var got want
 			for call := range walk.All() {
-				got.paths = append(got.paths, call.Action.Reference.Path)
+				got.paths = append(got.paths, call.Action.Plumber.Reference.Path)
 				if len(got.paths) == tt.stop {
 					break
 				}
 				for _, step := range call.Steps() {
-					walk.Follow(step, call.Action.Reference, call)
+					walk.Follow(step, call.Action.Plumber.Reference, call)
 				}
 			}
 			assert.Equal(t, tt.want, got)

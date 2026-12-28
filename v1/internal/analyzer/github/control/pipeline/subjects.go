@@ -38,7 +38,7 @@ func newSubjectReader(doc *document.Document) *subjectReader {
 }
 
 func (r *subjectReader) of(w *model.Workflow, job model.Job) subjects {
-	j := jobSubjects{file: w.Path, reader: r, seen: map[subject]bool{}, scripts: map[string]bool{}}
+	j := jobSubjects{file: w.Plumber.Path, reader: r, seen: map[subject]bool{}, scripts: map[string]bool{}}
 	j.permissions(job.Permissions)
 	j.condition(job.If)
 	j.references(r.workflowEnv(w))
@@ -58,7 +58,7 @@ func (r *subjectReader) of(w *model.Workflow, job model.Job) subjects {
 		if !j.step(step) {
 			return j.out
 		}
-		walk.Follow(step, w.Reference, nil)
+		walk.Follow(step, w.Plumber.Reference, nil)
 	}
 	for call := range walk.All() {
 		j.image(call.Action.Runs.Image)
@@ -66,7 +66,7 @@ func (r *subjectReader) of(w *model.Workflow, job model.Job) subjects {
 			if !j.step(step) {
 				return j.out
 			}
-			walk.Follow(step, call.Action.Reference, call)
+			walk.Follow(step, call.Action.Plumber.Reference, call)
 		}
 	}
 	return j.out

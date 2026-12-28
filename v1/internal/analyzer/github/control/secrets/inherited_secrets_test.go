@@ -32,7 +32,7 @@ func TestWorkflowCalls(t *testing.T) {
 	const uses = "acme/ci/.github/workflows/w.yml@v1"
 	inherit := &model.Secrets{Inherit: model.Scalar{Value: "inherit", Line: 4}}
 	doc := func(job model.Job) *document.Document {
-		return &document.Document{Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{job}}}, Degraded: &analyzer.Degraded{}}
+		return &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{job}}}, Degraded: &analyzer.Degraded{}}
 	}
 	type want struct {
 		calls    []workflowCall

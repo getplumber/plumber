@@ -14,22 +14,20 @@ import (
 const WorkflowsDir = ".github/workflows"
 
 type Workflow struct {
-	File
-
 	Name        string            `json:"name,omitempty"`
 	On          On                `json:"on,omitempty"`
 	Permissions *Permissions      `json:"permissions,omitempty"`
 	Env         map[string]Scalar `json:"env,omitempty"`
 	CacheMode   *CacheMode        `json:"cache-mode,omitempty"`
 	Jobs        []Job             `json:"jobs"`
+
+	Plumber File `json:"-"`
 }
 
 type Job struct {
 	ID              string            `json:"id"`
-	Line            int               `json:"line"`
 	If              string            `json:"if,omitempty"`
 	Uses            string            `json:"uses,omitempty"`
-	UsesLine        int               `json:"-"`
 	Permissions     *Permissions      `json:"permissions,omitempty"`
 	Env             map[string]Scalar `json:"env,omitempty"`
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
@@ -41,19 +39,21 @@ type Job struct {
 	Steps           []Step            `json:"steps,omitempty"`
 	With            map[string]Scalar `json:"with,omitempty"`
 	Secrets         *Secrets          `json:"secrets,omitempty"`
+
+	Plumber JobFacts `json:"-"`
 }
 
 type Container struct {
 	Image       string            `json:"image"`
-	Line        int               `json:"line"`
 	Env         map[string]Scalar `json:"env,omitempty"`
 	Credentials map[string]Scalar `json:"credentials,omitempty"`
-	Resolved    []string          `json:"resolved,omitempty"`
+
+	Plumber ContainerFacts `json:"-"`
 }
 
 func (c Container) References() []string {
-	if len(c.Resolved) > 0 {
-		return c.Resolved
+	if len(c.Plumber.Resolved) > 0 {
+		return c.Plumber.Resolved
 	}
 	if c.Image == "" {
 		return nil
@@ -63,12 +63,13 @@ func (c Container) References() []string {
 
 type Step struct {
 	ID   string            `json:"id,omitempty"`
-	Line int               `json:"line"`
 	If   string            `json:"if,omitempty"`
 	Uses string            `json:"uses,omitempty"`
 	With map[string]Scalar `json:"with,omitempty"`
 	Run  Scalar            `json:"run,omitzero"`
 	Env  map[string]Scalar `json:"env,omitempty"`
+
+	Plumber StepFacts `json:"-"`
 }
 
 func Conditions(ifs ...string) []string {
@@ -76,7 +77,7 @@ func Conditions(ifs ...string) []string {
 }
 
 func Parse(path string, data []byte) (*Workflow, error) {
-	w := &Workflow{Path: path, Jobs: []Job{}}
+	w := &Workflow{Plumber: File{Path: path}, Jobs: []Job{}}
 	root, err := decode(data)
 	if err != nil {
 		return nil, err
@@ -104,9 +105,9 @@ func Parse(path string, data []byte) (*Workflow, error) {
 }
 
 func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
-	j := Job{ID: key.Value, Line: key.Line}
+	j := Job{ID: key.Value, Plumber: JobFacts{Line: key.Line}}
 	if node.Kind != yaml.MappingNode {
-		w.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
+		w.Plumber.problem(node, fmt.Sprintf("job %s is a mapping", j.ID))
 		return j
 	}
 	j.If = scalar(yamldoc.Value(node, "if"))
@@ -123,10 +124,10 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	j.RunsOn = runsOn(yamldoc.Value(node, "runs-on"), labels, combinations)
 	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
 	j.Services = w.services(yamldoc.Value(node, "services"), combinations)
-	if uses := w.uses(node); uses != nil {
-		j.Uses, j.UsesLine = uses.Value, uses.Line
+	if uses := w.Plumber.uses(node); uses != nil {
+		j.Uses, j.Plumber.UsesLine = uses.Value, uses.Line
 	}
-	j.Steps = w.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
+	j.Steps = w.Plumber.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
 	return j
 }
 
@@ -142,12 +143,12 @@ func (w *Workflow) container(node *yaml.Node, combinations func() []map[string]s
 		}
 	}
 	if image.Kind != yaml.ScalarNode {
-		w.problem(image, "a container image is a string")
+		w.Plumber.problem(image, "a container image is a string")
 		return nil
 	}
 	return &Container{
-		Image: image.Value, Line: image.Line,
-		Env: scalars(yamldoc.Value(node, "env")), Credentials: scalars(yamldoc.Value(node, "credentials")), Resolved: expandMatrixRef(image.Value, combinations),
+		Image: image.Value, Env: scalars(yamldoc.Value(node, "env")), Credentials: scalars(yamldoc.Value(node, "credentials")),
+		Plumber: ContainerFacts{Line: image.Line, Resolved: expandMatrixRef(image.Value, combinations)},
 	}
 }
 

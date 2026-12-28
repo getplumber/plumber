@@ -20,18 +20,18 @@ func images(doc *document.Document) []shared.Image {
 				continue
 			}
 			for _, ref := range c.References() {
-				add(ref, job.ID, w.Path, c.Line)
+				add(ref, job.ID, w.Plumber.Path, c.Plumber.Line)
 			}
 		}
 	}
 	for _, a := range doc.Actions() {
 		if ref, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
-			add(ref, "", a.Path, a.Runs.ImageLine)
+			add(ref, "", a.Plumber.Path, a.Runs.Plumber.ImageLine)
 		}
 	}
 	for _, step := range doc.AllSteps() {
 		if ref, ok := strings.CutPrefix(step.Uses, model.DockerPrefix); ok {
-			add(ref, step.Job.ID, step.Workflow.Path, step.Line)
+			add(ref, step.Job.ID, step.Workflow.Plumber.Path, step.Plumber.Line)
 		}
 	}
 	return out

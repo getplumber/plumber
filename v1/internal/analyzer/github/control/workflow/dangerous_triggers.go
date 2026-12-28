@@ -27,7 +27,7 @@ func DangerousTriggers(cfg configgithub.DangerousTriggers) check.Check {
 func upstreams(doc *document.Document) []upstreamTrigger {
 	out := []upstreamTrigger{}
 	for _, w := range doc.Workflows {
-		out = append(out, upstreamTrigger{Name: w.Name, Path: w.Path, Events: w.On.Events()})
+		out = append(out, upstreamTrigger{Name: w.Name, Path: w.Plumber.Path, Events: w.On.Events()})
 	}
 	return out
 }

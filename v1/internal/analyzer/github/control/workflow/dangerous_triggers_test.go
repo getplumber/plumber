@@ -37,8 +37,8 @@ func TestUpstreams(t *testing.T) {
 		{
 			name: "the own workflows only",
 			doc: &document.Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Name: "CI", On: model.On{"push": {}}}, {Path: "x.yml"}},
-				Imports:   document.Imports{Workflows: []*model.Workflow{{Path: "remote"}}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Name: "CI", On: model.On{"push": {}}}, {Plumber: model.File{Path: "x.yml"}}},
+				Imports:   document.Imports{Workflows: []*model.Workflow{{Plumber: model.File{Path: "remote"}}}},
 			},
 			want: want{upstreams: []upstreamTrigger{{Name: "CI", Path: "ci.yml", Events: []string{"push"}}, {Path: "x.yml", Events: []string{}}}},
 		},

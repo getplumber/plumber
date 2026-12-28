@@ -11,13 +11,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
-type File struct {
-	Path      string            `json:"path"`
-	Reference Reference         `json:"-"`
-	Chain     []string          `json:"-"`
-	Problems  []yamldoc.Problem `json:"-"`
-}
-
 func decode(data []byte) (*yaml.Node, error) {
 	var doc yaml.Node
 	err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc)
@@ -59,17 +52,17 @@ func (f *File) steps(node *yaml.Node, owner string) []Step {
 			continue
 		}
 		step := Step{
-			ID:   scalar(yamldoc.Value(s, "id")),
-			Line: s.Line,
-			If:   scalar(yamldoc.Value(s, "if")),
-			With: scalars(yamldoc.Value(s, "with")),
-			Env:  scalars(yamldoc.Value(s, "env")),
+			ID:      scalar(yamldoc.Value(s, "id")),
+			If:      scalar(yamldoc.Value(s, "if")),
+			With:    scalars(yamldoc.Value(s, "with")),
+			Env:     scalars(yamldoc.Value(s, "env")),
+			Plumber: StepFacts{Line: s.Line},
 		}
 		if run := yamldoc.Value(s, "run"); run != nil {
 			step.Run = located(run)
 		}
 		if uses := f.uses(s); uses != nil {
-			step.Uses, step.Line = uses.Value, uses.Line
+			step.Uses, step.Plumber.Line = uses.Value, uses.Line
 		}
 		steps = append(steps, step)
 	}

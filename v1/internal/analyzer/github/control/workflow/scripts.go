@@ -38,7 +38,7 @@ func fileEvents(doc *document.Document) map[string][]string {
 		}
 	}
 	for _, w := range doc.Workflows {
-		out[w.Path] = append(out[w.Path], w.On.Events()...)
+		out[w.Plumber.Path] = append(out[w.Plumber.Path], w.On.Events()...)
 	}
 	for file, events := range out {
 		slices.Sort(events)

@@ -64,9 +64,9 @@ func cacheJobs(doc *document.Document) []cacheJob {
 				continue
 			}
 			out = append(out, cacheJob{
-				Name: job.ID, File: w.Path, Workflow: file, Qualified: prefix + "/" + job.ID,
+				Name: job.ID, File: w.Plumber.Path, Workflow: file, Qualified: prefix + "/" + job.ID,
 				CacheMode: cacheModeInput{Value: mode.Value, Possible: possibleModes(mode.Value), Line: mode.Line, Inherited: job.CacheMode == nil},
-				Events:    events(runs[w.Path]),
+				Events:    events(runs[w.Plumber.Path]),
 			})
 		}
 	}
@@ -74,11 +74,11 @@ func cacheJobs(doc *document.Document) []cacheJob {
 }
 
 func workflowName(w *model.Workflow) (file, prefix string) {
-	if !w.Reference.Own() {
-		file = path.Base(w.Reference.Path) + "@" + w.Reference.Ref
+	if !w.Plumber.Reference.Own() {
+		file = path.Base(w.Plumber.Reference.Path) + "@" + w.Plumber.Reference.Ref
 		return file, file
 	}
-	file = path.Base(w.Path)
+	file = path.Base(w.Plumber.Path)
 	return file, strings.TrimSuffix(file, path.Ext(file))
 }
 

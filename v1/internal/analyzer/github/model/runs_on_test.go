@@ -40,12 +40,12 @@ func TestRunsOn(t *testing.T) {
 		want want
 	}{
 		{name: "none"},
-		{name: "one label", yaml: "corp\n", want: want{&RunsOn{Labels: []Scalar{{Value: "corp", Line: 1}}, OneText: true}}},
+		{name: "one label", yaml: "corp\n", want: want{&RunsOn{Labels: []Scalar{{Value: "corp", Line: 1}}, Plumber: RunsOnFacts{OneText: true}}}},
 		{name: "a list", yaml: "- self-hosted\n- \"\"\n- ${{ matrix.os }}\n", want: want{&RunsOn{
-			Labels: []Scalar{{Value: "self-hosted", Line: 1}, {Value: "${{ matrix.os }}", Line: 3}}, Combinations: combinations,
+			Labels: []Scalar{{Value: "self-hosted", Line: 1}, {Value: "${{ matrix.os }}", Line: 3}}, Plumber: RunsOnFacts{Combinations: combinations},
 		}}},
 		{name: "a group and a label", yaml: "group: g\nlabels: corp\n", want: want{&RunsOn{Labels: []Scalar{{Value: "corp", Line: 2}}, Group: Scalar{Value: "g", Line: 1}}}},
-		{name: "a group of the matrix", yaml: "group: ${{ matrix.os }}\n", want: want{&RunsOn{Group: Scalar{Value: "${{ matrix.os }}", Line: 1}, Combinations: combinations}}},
+		{name: "a group of the matrix", yaml: "group: ${{ matrix.os }}\n", want: want{&RunsOn{Group: Scalar{Value: "${{ matrix.os }}", Line: 1}, Plumber: RunsOnFacts{Combinations: combinations}}}},
 		{name: "neither", yaml: "a: b\n", want: want{&RunsOn{}}},
 	}
 	for _, tt := range tests {

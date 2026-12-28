@@ -41,17 +41,17 @@ func TestDocumentRuns(t *testing.T) {
 		return job
 	}
 	call := func(ifs, u string) model.Job { return model.Job{If: ifs, Uses: u} }
-	top := &model.Workflow{Path: dir + "top.yml", On: model.On{"push": {}}}
-	other := &model.Workflow{Path: dir + "other.yml", On: model.On{"fork": {}}}
-	called := &model.Workflow{Path: dir + "called.yml", On: model.On{"workflow_call": {}}}
-	remote := &model.Workflow{Path: "remote", Reference: model.Reference{Owner: "acme", Repo: "ci", Path: dir + "r.yml", Ref: "v1"}}
+	top := &model.Workflow{Plumber: model.File{Path: dir + "top.yml"}, On: model.On{"push": {}}}
+	other := &model.Workflow{Plumber: model.File{Path: dir + "other.yml"}, On: model.On{"fork": {}}}
+	called := &model.Workflow{Plumber: model.File{Path: dir + "called.yml"}, On: model.On{"workflow_call": {}}}
+	remote := &model.Workflow{Plumber: model.File{Path: "remote", Reference: model.Reference{Owner: "acme", Repo: "ci", Path: dir + "r.yml", Ref: "v1"}}}
 	with := func(w *model.Workflow, jobs ...model.Job) *model.Workflow {
 		c := *w
 		c.Jobs = jobs
 		return &c
 	}
-	ownAction := &model.Action{Path: "a/action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/b@v1"}, {Uses: "./a"}}}}
-	remoteAction := &model.Action{Path: "b", Reference: model.Reference{Owner: "acme", Repo: "b", Ref: "v1"}}
+	ownAction := &model.Action{Plumber: model.File{Path: "a/action.yml", Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Steps: []model.Step{{Uses: "acme/b@v1"}, {Uses: "./a"}}}}
+	remoteAction := &model.Action{Plumber: model.File{Path: "b", Reference: model.Reference{Owner: "acme", Repo: "b", Ref: "v1"}}}
 	type run struct {
 		workflow   string
 		conditions []string
@@ -72,15 +72,15 @@ func TestDocumentRuns(t *testing.T) {
 				with(other, call("", "./"+dir+"called.yml")), called,
 			}},
 			want: want{runs: map[string][]run{
-				top.Path:    {{top.Path, []string{}}},
-				other.Path:  {{other.Path, []string{}}},
-				called.Path: {{top.Path, []string{"x"}}, {top.Path, []string{"y"}}, {top.Path, []string{}}, {other.Path, []string{}}},
+				top.Plumber.Path:    {{top.Plumber.Path, []string{}}},
+				other.Plumber.Path:  {{other.Plumber.Path, []string{}}},
+				called.Plumber.Path: {{top.Plumber.Path, []string{"x"}}, {top.Plumber.Path, []string{"y"}}, {top.Plumber.Path, []string{}}, {other.Plumber.Path, []string{}}},
 			}},
 		},
 		{
 			name: "workflows that call each other",
 			doc:  &Document{Workflows: []*model.Workflow{with(top, call("", "./"+dir+"called.yml")), with(called, call("", "./"+dir+"called.yml"))}},
-			want: want{runs: map[string][]run{top.Path: {{top.Path, []string{}}}, called.Path: {{top.Path, []string{}}}}},
+			want: want{runs: map[string][]run{top.Plumber.Path: {{top.Plumber.Path, []string{}}}, called.Plumber.Path: {{top.Plumber.Path, []string{}}}}},
 		},
 		{
 			name: "the actions of an imported workflow",
@@ -88,7 +88,7 @@ func TestDocumentRuns(t *testing.T) {
 				Workflows: []*model.Workflow{with(top, call("x", "Acme/ci/"+dir+"r.yml@v1"))},
 				Imports:   Imports{Workflows: []*model.Workflow{with(remote, uses("step", "acme/b@v1"))}, Actions: []*model.Action{remoteAction}},
 			},
-			want: want{runs: map[string][]run{top.Path: {{top.Path, []string{}}}, "remote": {{top.Path, []string{"x"}}}, "b": {{top.Path, []string{"x", "job", "step"}}}}},
+			want: want{runs: map[string][]run{top.Plumber.Path: {{top.Plumber.Path, []string{}}}, "remote": {{top.Plumber.Path, []string{"x"}}}, "b": {{top.Plumber.Path, []string{"x", "job", "step"}}}}},
 		},
 		{
 			name: "an own workflow called by the name of the repository",
@@ -96,13 +96,13 @@ func TestDocumentRuns(t *testing.T) {
 				Workflows: []*model.Workflow{with(top, call("", "me/repo/"+dir+"called.yml@main")), called},
 				Imports:   Imports{Own: map[string]*model.Workflow{"me/repo/" + dir + "called.yml@main": called}},
 			},
-			want: want{runs: map[string][]run{top.Path: {{top.Path, []string{}}}, called.Path: {{top.Path, []string{}}}}},
+			want: want{runs: map[string][]run{top.Plumber.Path: {{top.Plumber.Path, []string{}}}, called.Plumber.Path: {{top.Plumber.Path, []string{}}}}},
 		},
 		{
 			name: "an action and the ones it uses, under the job and the step",
 			doc:  &Document{Workflows: []*model.Workflow{with(top, uses("step", "./a", "acme/unread@v1", ""))}, Imports: Imports{Actions: []*model.Action{ownAction, remoteAction}}},
 			want: want{runs: map[string][]run{
-				top.Path: {{top.Path, []string{}}}, "a/action.yml": {{top.Path, []string{"job", "step"}}}, "b": {{top.Path, []string{"job", "step"}}},
+				top.Plumber.Path: {{top.Plumber.Path, []string{}}}, "a/action.yml": {{top.Plumber.Path, []string{"job", "step"}}}, "b": {{top.Plumber.Path, []string{"job", "step"}}},
 			}},
 		},
 	}
@@ -112,7 +112,7 @@ func TestDocumentRuns(t *testing.T) {
 			got := map[string][]run{}
 			for file, runs := range tt.doc.Runs() {
 				for _, r := range runs {
-					got[file] = append(got[file], run{r.Workflow.Path, r.Conditions})
+					got[file] = append(got[file], run{r.Workflow.Plumber.Path, r.Conditions})
 				}
 			}
 			assert.Equal(t, tt.want.runs, got)
@@ -129,7 +129,7 @@ func TestDocumentRunsBounded(t *testing.T) {
 			steps = append(steps, model.Step{Uses: fmt.Sprintf("./a%d", i+1), If: fmt.Sprintf("%d-%d", i, j)})
 		}
 		actions = append(actions, &model.Action{
-			Path: strconv.Itoa(i), Reference: model.Reference{Path: fmt.Sprintf("a%d", i)}, Runs: model.Runs{Steps: steps},
+			Plumber: model.File{Path: strconv.Itoa(i), Reference: model.Reference{Path: fmt.Sprintf("a%d", i)}}, Runs: model.Runs{Steps: steps},
 		})
 	}
 	type want struct {
@@ -144,7 +144,7 @@ func TestDocumentRunsBounded(t *testing.T) {
 		{
 			name: "more conditions than are kept end in a run under none",
 			doc: &Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", On: model.On{"push": {}}, Jobs: []model.Job{{Steps: []model.Step{{Uses: "./a0"}}}}}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, On: model.On{"push": {}}, Jobs: []model.Job{{Steps: []model.Step{{Uses: "./a0"}}}}}},
 				Imports:   Imports{Actions: actions},
 			},
 			want: want{runs: maxGuardedRuns + 1, last: []string{}},

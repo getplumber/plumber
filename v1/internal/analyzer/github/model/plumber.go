@@ -1,0 +1,33 @@
+package model
+
+import "github.com/getplumber/plumber/v1/internal/yamldoc"
+
+type File struct {
+	Path      string
+	Reference Reference
+	Chain     []string
+	Problems  []yamldoc.Problem
+}
+
+type JobFacts struct {
+	Line     int
+	UsesLine int
+}
+
+type StepFacts struct {
+	Line int
+}
+
+type ContainerFacts struct {
+	Line     int
+	Resolved []string
+}
+
+type RunsFacts struct {
+	ImageLine int
+}
+
+type RunsOnFacts struct {
+	OneText      bool
+	Combinations []map[string]string
+}

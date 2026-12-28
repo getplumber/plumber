@@ -180,16 +180,16 @@ func TestRunnerJobs(t *testing.T) {
 	}{
 		{
 			name: "the jobs that ask for a runner, those of an imported workflow too", text: text,
-			want: want{jobs: []job{{name: "build", file: ciPath, line: 9, requests: 2, commands: []string{"make"}}, {name: "scan", file: imported.Path, line: 3, requests: 1}}},
+			want: want{jobs: []job{{name: "build", file: ciPath, line: 9, requests: 2, commands: []string{"make"}}, {name: "scan", file: imported.Plumber.Path, line: 3, requests: 1}}},
 		},
 		{
 			name: "every job: what it can do isn't read", text: text, allJobs: true,
-			want: want{jobs: []job{{name: "build", file: ciPath, line: 9, requests: 2}, {name: "scan", file: imported.Path, line: 3, requests: 1}}},
+			want: want{jobs: []job{{name: "build", file: ciPath, line: 9, requests: 2}, {name: "scan", file: imported.Plumber.Path, line: 3, requests: 1}}},
 		},
 		{
 			name: "too much text", text: "jobs:\n  a: {runs-on: " + strings.Repeat("a", document.MaxFileText) + "}\n",
 			want: want{
-				jobs:     []job{{name: "scan", file: imported.Path, line: 3, requests: 1}},
+				jobs:     []job{{name: "scan", file: imported.Plumber.Path, line: 3, requests: 1}},
 				degraded: []report.Degradation{{Subject: "the runners of " + ciPath, Reason: "the file has too many of them"}},
 			},
 		},
@@ -231,7 +231,7 @@ func TestRunnerAskOf(t *testing.T) {
 		{name: "no runs-on"},
 		{name: "a call of a workflow", job: model.Job{Uses: "./w.yml", RunsOn: &model.RunsOn{Labels: labels("a")}}},
 		{name: "blanks", job: model.Job{RunsOn: &model.RunsOn{Labels: labels(" a ", " "), Group: model.Scalar{Value: " g "}}}, want: want{shared.RunnerAsk{Labels: []string{"a"}, Group: "g"}}},
-		{name: "one text", job: model.Job{RunsOn: &model.RunsOn{Labels: labels("a=1/b=2"), OneText: true}}, want: want{shared.RunnerAsk{Labels: []string{"a=1/b=2"}, OneText: true}}},
+		{name: "one text", job: model.Job{RunsOn: &model.RunsOn{Labels: labels("a=1/b=2"), Plumber: model.RunsOnFacts{OneText: true}}}, want: want{shared.RunnerAsk{Labels: []string{"a=1/b=2"}, OneText: true}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -32,7 +32,7 @@ func EnvInjection(cfg configgithub.EnvInjection) check.Check {
 func envWrites(doc *document.Document) []envWrite {
 	out := []envWrite{}
 	for tracer, step := range tracedSteps(doc) {
-		file := step.Workflow.Path
+		file := step.Workflow.Plumber.Path
 		writes, limit := tracer.Writes(step.Job, step.Step)
 		notFollowed(doc, fmt.Sprintf("the writes of the script at %s:%d", file, step.Run.Line), limit)
 		for _, w := range writes {

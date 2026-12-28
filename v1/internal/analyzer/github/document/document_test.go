@@ -24,24 +24,24 @@ func TestDocumentProblems(t *testing.T) {
 		want      want
 	}{
 		{name: "no workflow"},
-		{name: "no problem", workflows: []*model.Workflow{{Path: "a.yml"}}},
+		{name: "no problem", workflows: []*model.Workflow{{Plumber: model.File{Path: "a.yml"}}}},
 		{
 			name: "each problem with the path of its workflow",
 			workflows: []*model.Workflow{
-				{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}, {Line: 5, Message: "y"}}},
-				{Path: "b.yml"},
-				{Path: "c.yml", Problems: []yamldoc.Problem{{Line: 1, Message: "z"}}},
+				{Plumber: model.File{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}, {Line: 5, Message: "y"}}}},
+				{Plumber: model.File{Path: "b.yml"}},
+				{Plumber: model.File{Path: "c.yml", Problems: []yamldoc.Problem{{Line: 1, Message: "z"}}}},
 			},
 			want: want{problems: []string{"a.yml: line 2: x", "a.yml: line 5: y", "c.yml: line 1: z"}},
 		},
 		{
 			name:    "problems of an action",
-			imports: Imports{Actions: []*model.Action{{Path: "action.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}}},
+			imports: Imports{Actions: []*model.Action{{Plumber: model.File{Path: "action.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}}}},
 			want:    want{problems: []string{"action.yml: line 2: x"}},
 		},
 		{
 			name:      "invalid files after the problems",
-			workflows: []*model.Workflow{{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}},
+			workflows: []*model.Workflow{{Plumber: model.File{Path: "a.yml", Problems: []yamldoc.Problem{{Line: 2, Message: "x"}}}}},
 			invalid:   []InvalidFile{{Path: "b.yml", Err: errors.New("yaml: line 1: bad")}},
 			imports:   Imports{Invalid: []InvalidFile{{Path: "a/action.yml", Err: errors.New("bad")}}},
 			want:      want{problems: []string{"a.yml: line 2: x", "parse b.yml: yaml: line 1: bad", "parse a/action.yml: bad"}},
@@ -69,10 +69,10 @@ func TestDocumentChains(t *testing.T) {
 		{
 			name: "imports only",
 			doc: &Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml"}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}}},
 				Imports: Imports{
-					Workflows: []*model.Workflow{{Path: "w", Chain: []string{"ci.yml", "acme/ci/w.yml@v1"}}},
-					Actions:   []*model.Action{{Path: "a", Chain: []string{"ci.yml", "acme/a@v1"}}},
+					Workflows: []*model.Workflow{{Plumber: model.File{Path: "w", Chain: []string{"ci.yml", "acme/ci/w.yml@v1"}}}},
+					Actions:   []*model.Action{{Plumber: model.File{Path: "a", Chain: []string{"ci.yml", "acme/a@v1"}}}},
 				},
 			},
 			want: want{chains: map[string][]string{"w": {"ci.yml", "acme/ci/w.yml@v1"}, "a": {"ci.yml", "acme/a@v1"}}},
@@ -109,7 +109,7 @@ func TestInvalidFileString(t *testing.T) {
 
 func TestDocumentAllWorkflows(t *testing.T) {
 	t.Parallel()
-	own, imported := &model.Workflow{Path: "ci.yml"}, &model.Workflow{Path: "w"}
+	own, imported := &model.Workflow{Plumber: model.File{Path: "ci.yml"}}, &model.Workflow{Plumber: model.File{Path: "w"}}
 	type want struct {
 		workflows []*model.Workflow
 	}
@@ -137,7 +137,7 @@ func TestDocumentAllSteps(t *testing.T) {
 	type want struct {
 		steps []string
 	}
-	one := func(line int) []model.Step { return []model.Step{{Line: line}} }
+	one := func(line int) []model.Step { return []model.Step{{Plumber: model.StepFacts{Line: line}}} }
 	tests := []struct {
 		name string
 		doc  *Document
@@ -146,10 +146,10 @@ func TestDocumentAllSteps(t *testing.T) {
 		{
 			name: "of the workflows, then of the imported workflows and actions",
 			doc: &Document{
-				Workflows: []*model.Workflow{{Path: "ci.yml", Jobs: []model.Job{{ID: "a", Steps: one(1)}, {ID: "b", Steps: []model.Step{{Line: 2, Uses: "./a"}}}}}},
+				Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "a", Steps: one(1)}, {ID: "b", Steps: []model.Step{{Plumber: model.StepFacts{Line: 2}, Uses: "./a"}}}}}},
 				Imports: Imports{
-					Workflows: []*model.Workflow{{Path: "w", Jobs: []model.Job{{ID: "c", Steps: one(3)}}}},
-					Actions:   []*model.Action{{Path: "action.yml", Reference: model.Reference{Path: "a"}, Runs: model.Runs{Steps: one(4)}}},
+					Workflows: []*model.Workflow{{Plumber: model.File{Path: "w"}, Jobs: []model.Job{{ID: "c", Steps: one(3)}}}},
+					Actions:   []*model.Action{{Plumber: model.File{Path: "action.yml", Reference: model.Reference{Path: "a"}}, Runs: model.Runs{Steps: one(4)}}},
 				},
 			},
 			want: want{steps: []string{"ci.yml a 1", "ci.yml b 2", "w c 3", "action.yml  4"}},
@@ -161,7 +161,7 @@ func TestDocumentAllSteps(t *testing.T) {
 			t.Parallel()
 			var got []string
 			for _, s := range tt.doc.AllSteps() {
-				got = append(got, fmt.Sprintf("%s %s %d", s.Workflow.Path, s.Job.ID, s.Line))
+				got = append(got, fmt.Sprintf("%s %s %d", s.Workflow.Plumber.Path, s.Job.ID, s.Plumber.Line))
 			}
 			assert.Equal(t, tt.want.steps, got)
 		})
