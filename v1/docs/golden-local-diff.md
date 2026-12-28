@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 48 | 49 | 9 | 44 |
+| 48 | 73 | 9 | 44 |
 
 ## Changed
 
@@ -1125,9 +1125,10 @@ stdout:
 - plumber/runs/<provider>/<owner>/<repo>.json (plumber/runs/local/<hash>.json
 - without a project), where plumber explain -a N reads an attack path back.
 + With --offline, analyze reads the files of the working directory, or of the
-+ root of the git clone it is in, uncommitted edits included. Each analyzer whose
-+ files are there runs. It needs no token and sends no request, so imports and
-+ settings aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
++ root of the git clone it is in, uncommitted edits included. The github and
++ gitlab analyzers run when their files are there, and mise when the configuration
++ turns it on. It needs no token and sends no request, so imports and settings
++ aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
 + or gitlab.ci_file names, and its include:local files, and it warns when other
 + includes aren't read. --offline takes no target, no --ref and no --provider.
 
@@ -3014,6 +3015,705 @@ WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, s
 WRN found 5 findings
 ```
 
+### TestAnalyze/analyze-offline-mise-issue-1001
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1001.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1001",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1001/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "`mise-lockfile/issue-1001/mise.toml` declares tools, but its lockfile `mise-lockfile/issue-1001/mise.lock` isn't committed."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1002
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1002.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1002",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1002/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "`mise-lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1003
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1003.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1003",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1003/mise.toml",
+      "line": 3,
+      "job": "",
+      "message": "Tool `age` = `1.3` has no entry in `mise-lockfile/issue-1003/mise.lock`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1004
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1004.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1004",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1004/mise.lock",
+      "line": 13,
+      "job": "",
+      "message": "`node` 24.1.0 is locked for `macos-arm64` without a checksum."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1005
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1005.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1005",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "mise-lockfile/issue-1005/mise.lock",
+      "line": 13,
+      "job": "",
+      "message": "`age` 1.3.2 is locked for `macos-arm64` with an untrusted provenance: `minisign`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1006
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1006.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1006",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "mise-lockfile/issue-1006/mise.lock",
+      "line": 13,
+      "job": "",
+      "message": "`age` 1.3.2 is locked for `macos-arm64` from `aqua:FiloSottile/age` without provenance."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1007
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1007. One finding names every platform the tool isn't locked for.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1007",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "low",
+      "file": "mise-lockfile/issue-1007/mise.lock",
+      "line": 3,
+      "job": "",
+      "message": "`node` 24.1.0 isn't locked for `macos-arm64` and `windows-x64`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1008
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1008.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1008",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "low",
+      "file": "mise-lockfile/issue-1008/mise.lock",
+      "line": 1,
+      "job": "",
+      "message": "The lockfile has format 4, older than the required format 5."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1009
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1009.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1009",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "mise-lockfile/issue-1009/.tool-versions",
+      "line": 2,
+      "job": "",
+      "message": "`mise-lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1011
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1011.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1011",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-sources/issue-1011/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "Tool `age` asks for the forbidden version `latest`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1012
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1012.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1012",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-sources/issue-1012/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "The version of tool `aqua:FiloSottile/age` can't be read: the version is a template, which only mise can resolve."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1013
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1013.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1013",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-sources/issue-1013/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "Tool `gh` is `github:cli/cli`, which isn't a trusted tool."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1014
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1014.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1014",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-sources/issue-1014/mise.lock",
+      "line": 8,
+      "job": "",
+      "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age.tar.gz`, which isn't a trusted registry."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1015
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1015.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1015",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-sources/issue-1015/mise.toml",
+      "line": 3,
+      "job": "",
+      "message": "Downloads from `https://nodejs.org/` are sent to `https://mirror.example.com/`, which isn't a trusted replacement."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1016
+
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1016.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1016",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "mise-sources/issue-1016/mise.toml",
+      "line": 3,
+      "job": "",
+      "message": "Tool `age` sets `platforms.linux-x64.url` to `https://mirror.example.com/age`, which isn't a trusted option."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1017
+
+`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1017. The finding also names the include that can't be read, a git repository.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1017",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "api/mise.toml",
+      "line": 0,
+      "job": "",
+      "message": "`api/mise.toml` doesn't declare the required tasks: missing `lint` and `test`. Tasks from `git::https://github.com/acme/tasks.git//ci?ref=v1` weren't read."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1018
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1018.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1018",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1018/mise.lock",
+      "line": 3,
+      "job": "",
+      "message": "`age` 1.3.2 is locked from `aqua:FiloSottile/age` with no platform, so no download URL or checksum."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1019
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1019.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1019",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "high",
+      "file": "mise-lockfile/issue-1019/mise.local.toml",
+      "line": 0,
+      "job": "",
+      "message": "`mise-lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-locked
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 0
+
+New in v1: `--offline` reads the files of the working directory and sends no request. Every tool is locked as the configuration asks, so there is no finding.
+
+stdout:
+
+```
+{
+  "findings": []
+}
+```
+
+### TestAnalyze/analyze-offline-mise-lockfile-unread
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 3
+
+New in v1: `--offline` reads the files of the working directory and sends no request. A `mise.lock` that isn't valid TOML is listed, and the run exits 3.
+
+stdout:
+
+```
+{
+  "findings": []
+}
+```
+
+stderr:
+
+```
+WRN degraded: 1 read failed
+  mise.lock  line 1: toml: invalid character at start of key: U+003C '<'
+```
+
+### TestAnalyze/analyze-offline-mise-nested
+
+`$ plumber analyze --offline`, exit 0
+
+New in v1: `--offline` reads the files of the working directory and sends no request. `mise.required` is satisfied by a mise config in a subfolder, so there is no finding.
+
+stdout:
+
+```
+{
+  "findings": []
+}
+```
+
+### TestAnalyze/analyze-offline-mise-required
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1010: the repository has no mise config.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-1010",
+      "analyzer": "mise",
+      "control": "mise",
+      "severity": "medium",
+      "file": "",
+      "line": 0,
+      "job": "",
+      "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-tasks
+
+`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise`, exit 0
+
+New in v1: `--offline` reads the files of the working directory and sends no request. Every project offers the required tasks, so there is no finding.
+
+stdout:
+
+```
+{
+  "findings": []
+}
+```
+
+### TestAnalyze/analyze-offline-mise-unread
+
+`$ plumber analyze --offline --controls container,mise`, exit 3
+
+New in v1: `--offline` reads the files of the working directory and sends no request. A `mise.toml` that isn't valid TOML is listed, and the run exits 3. The findings of the other analyzers stay. The old CLI stopped.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "ISSUE-102",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "medium",
+      "file": ".github/workflows/ci.yml",
+      "line": 5,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
+    },
+    {
+      "code": "ISSUE-103",
+      "analyzer": "github",
+      "control": "container",
+      "severity": "high",
+      "file": ".github/workflows/ci.yml",
+      "line": 5,
+      "job": "build",
+      "image": "node:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `node:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 2 findings
+WRN degraded: 1 read failed
+  mise.toml  line 1: toml: expected ']' to close table name
+```
+
 ### TestAnalyze/analyze-offline-no-origin
 
 `$ plumber analyze --offline`, exit 1
@@ -3143,7 +3843,7 @@ New in v1: `--offline` in a directory with no file to analyze is an error, not a
 stderr:
 
 ```
-The command is terminated due to an error: nothing to analyze in <WORK>: no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (mise.toml, ...)
+The command is terminated due to an error: nothing to analyze in <WORK>: no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (no check turned on)
 ```
 
 ### TestAnalyze/analyze-offline-untrusted-components
