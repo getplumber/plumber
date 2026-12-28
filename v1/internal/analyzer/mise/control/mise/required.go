@@ -1,8 +1,6 @@
 package mise
 
 import (
-	"slices"
-
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/check"
@@ -21,15 +19,11 @@ type requiredSettings struct {
 
 func Required(cfg *configmise.Mise) check.Check {
 	return check.New("required", "mise.mise.required", control.Toggle{Enabled: cfg.Required}, func(doc *document.Document) (any, error) {
-		configs := make([]string, 0, len(doc.Configs)+len(doc.Unread))
+		configs := make([]string, 0, len(doc.Configs)+len(doc.UnreadFolders))
 		for _, c := range doc.Configs {
 			configs = append(configs, c.Path)
 		}
-		for _, f := range doc.Unread {
-			configs = append(configs, f.Path)
-		}
-		slices.Sort(configs)
-		configs = slices.Compact(configs)
+		configs = append(configs, doc.UnreadFolders...)
 		return requiredInput{
 			Configs: configs,
 			Config:  requiredSettings{ExemptPaths: append([]string{}, cfg.ExemptPaths...)},

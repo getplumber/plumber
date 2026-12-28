@@ -186,8 +186,15 @@ is no separate static step: see the next section.
 The `mise` analyzer reads the mise configs of every folder, and follows a symlink inside the repository. It leaves out
 `node_modules`, `vendor`, nested clones and the hidden folders that mise doesn't read. A `*.local.toml` that git doesn't
 track is someone's own file, so it isn't read. A config or a mise folder that can't be read, isn't valid TOML or is
-larger than 2 MiB is a failed read: the run lists it,
-keeps its other findings and exits 3, unless `mise.exempt_paths` covers it.
+larger than 2 MiB is a failed read: the run lists it, keeps its other findings and exits 3, unless `mise.exempt_paths`
+covers it.
+
+`mise.lockfile` pairs each config with the lockfile mise writes for it, by mise's own rules: `mise.lock` beside the
+config, `mise.<env>.lock` for the config of one environment, or a shared one at the root when a root config sets
+`[monorepo] lockfile = true`. The tools of a config aren't judged when its lockfile can't be read, nor when a config
+that could move that lockfile or turn it off can't be. Only a lockfile that git tracks counts, since the clone of a CI
+job has no other. A lockfile that a checked config uses is reported as a failed read even if `mise.exempt_paths` covers
+it. A finding points at the tool in the config, or at its entry in the lockfile.
 
 ## Resolve
 

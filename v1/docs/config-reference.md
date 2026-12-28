@@ -826,7 +826,7 @@ Every mise config has a committed, up to date lockfile with checksums.
 |---|---|---|
 | `require_checksums` | bool | Reports a locked download that has no checksum. |
 | `require_provenance` | list of strings | Backends (globs allowed, such as aqua:*) whose locked downloads must record a provenance (ISSUE-1006). |
-| `trusted_provenance` | list of strings | Provenance kinds a locked download may record (ISSUE-1005). Absent means the built-in list; an empty list trusts no kind. |
+| `trusted_provenance` | list of strings | Provenance kinds a locked download may record (ISSUE-1005). Absent trusts the four kinds mise records: `slsa`, `github-attestations`, `cosign` and `minisign`. An empty list trusts none. |
 | `required_platforms` | list of strings | Platforms (such as linux-x64) every tool that locks downloads must lock. |
 | `minimum_lockfile_version` | int | Oldest accepted lockfile_version. |
 

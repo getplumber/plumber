@@ -1,0 +1,24 @@
+lockfile_version = 5
+
+[[tools.node]]
+version = "24.1.0"
+backend = "core:node"
+specifiers = ["prefix:24"]
+unsupported_platforms = ["windows-x64"]
+
+[tools.node."platforms.linux-x64"]
+url = "https://example.com/node-linux-x64.tar.gz"
+checksum = "sha256:0000"
+
+[tools.node."platforms.macos-arm64"]
+url = "https://example.com/node-macos-arm64.tar.gz"
+checksum = "sha256:0000"
+
+[[tools.shellcheck]]
+version = "0.10.0"
+backend = "core:shellcheck"
+specifiers = ["0.10.0"]
+
+[tools.shellcheck."platforms.linux-x64"]
+url = "https://example.com/shellcheck-linux-x64.tar.gz"
+checksum = "sha256:0000"

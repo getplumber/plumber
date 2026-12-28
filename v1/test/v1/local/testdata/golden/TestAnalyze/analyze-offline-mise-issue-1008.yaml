@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1008",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "low",
+        "file": "mise-lockfile/issue-1008/mise.lock",
+        "line": 1,
+        "job": "",
+        "message": "The lockfile has format 4, older than the required format 5."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

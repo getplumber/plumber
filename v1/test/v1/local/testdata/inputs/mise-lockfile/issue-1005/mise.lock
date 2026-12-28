@@ -1,0 +1,21 @@
+lockfile_version = 5
+
+[[tools.age]]
+version = "1.3.2"
+backend = "aqua:FiloSottile/age"
+specifiers = ["1.3"]
+
+[tools.age."platforms.linux-x64"]
+url = "https://example.com/age-linux-x64.tar.gz"
+checksum = "sha256:0000"
+provenance = "slsa"
+
+[tools.age."platforms.macos-arm64"]
+url = "https://example.com/age-macos-arm64.tar.gz"
+checksum = "sha256:0000"
+provenance = "minisign"
+
+[tools.age."platforms.windows-x64"]
+url = "https://example.com/age-windows-x64.tar.gz"
+checksum = "sha256:0000"
+provenance = "slsa"

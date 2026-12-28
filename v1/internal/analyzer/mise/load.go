@@ -4,40 +4,93 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"path"
 	"slices"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
+	"github.com/getplumber/plumber/v1/internal/check"
 )
 
 const maxBytes = 2 << 20
 
-func Load(fsys fs.FS, tracked func(paths []string) []string) *document.Document {
-	configs, unread := walk(fsys)
-	d := &document.Document{Configs: []*model.Config{}, Unread: unread}
-	for _, p := range withoutPersonal(configs, tracked) {
-		c, err := readConfig(fsys, p)
-		if err != nil {
-			d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err})
-			c = &model.Config{Path: p}
+func Load(fsys fs.FS, tracked func(paths []string) []string, controls []check.Control) *document.Document {
+	files, unread := walk(fsys)
+	d := &document.Document{Unread: unread}
+	for _, f := range unread {
+		d.UnreadFolders = append(d.UnreadFolders, f.Path)
+	}
+	local := slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !model.IsLocal(p) })
+	d.LocalConfigs = tracked(local)
+	files = slices.DeleteFunc(files, func(p string) bool { return model.IsLocal(p) && !slices.Contains(d.LocalConfigs, p) })
+	for _, p := range files {
+		if location, ok := model.Locate(p); ok {
+			d.Configs = append(d.Configs, loadConfig(fsys, d, p, location))
 		}
-		d.Configs = append(d.Configs, c)
+	}
+	d.PairLockfiles()
+	if check.Reads(controls, need.Lockfiles) {
+		loadLockfiles(fsys, d, tracked)
+	}
+	if check.Reads(controls, need.ToolVersions) && len(d.Configs) > 0 {
+		loadToolVersions(fsys, d, files)
 	}
 	return d
 }
 
-func withoutPersonal(configs []string, tracked func(paths []string) []string) []string {
-	var local []string
-	for _, p := range configs {
-		if model.IsLocal(p) {
-			local = append(local, p)
-		}
+func loadConfig(fsys fs.FS, d *document.Document, p string, location model.Location) *document.Config {
+	c, err := parse(fsys, p, model.ParseConfig)
+	if err != nil {
+		d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err})
+		return &document.Config{Config: &model.Config{Path: p}, Location: location, Unread: true}
 	}
-	committed := tracked(local)
-	return slices.DeleteFunc(configs, func(p string) bool { return model.IsLocal(p) && !slices.Contains(committed, p) })
+	return &document.Config{Config: c, Location: location}
 }
 
-func readConfig(fsys fs.FS, p string) (*model.Config, error) {
+func loadLockfiles(fsys fs.FS, d *document.Document, tracked func(paths []string) []string) {
+	users := map[string][]string{}
+	for _, c := range d.Configs {
+		p := c.Lockfile.Path
+		if _, err := fs.Lstat(fsys, p); !model.IsLocal(c.Path) && !errors.Is(err, fs.ErrNotExist) {
+			users[p] = append(users[p], c.Path)
+		}
+	}
+	d.Lockfiles = map[string]*model.Lockfile{}
+	for _, p := range tracked(slices.Sorted(maps.Keys(users))) {
+		l, err := parse(fsys, p, model.ParseLockfile)
+		if err != nil {
+			d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err, UsedBy: users[p]})
+			continue
+		}
+		d.Lockfiles[p] = l
+	}
+}
+
+func loadToolVersions(fsys fs.FS, d *document.Document, files []string) {
+	for _, p := range files {
+		if path.Base(p) != model.ToolVersionsName {
+			continue
+		}
+		v, err := parse(fsys, p, model.ParseToolVersions)
+		if err != nil {
+			d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err})
+			continue
+		}
+		d.ToolVersions = append(d.ToolVersions, v)
+	}
+}
+
+func parse[T any](fsys fs.FS, p string, read func(name string, data []byte) (*T, error)) (*T, error) {
+	data, err := readFile(fsys, p)
+	if err != nil {
+		return nil, err
+	}
+	return read(p, data)
+}
+
+func readFile(fsys fs.FS, p string) ([]byte, error) {
 	info, err := fs.Stat(fsys, p)
 	if err != nil {
 		return nil, err
@@ -48,9 +101,5 @@ func readConfig(fsys fs.FS, p string) (*model.Config, error) {
 	if info.Size() > maxBytes {
 		return nil, fmt.Errorf("larger than %d MiB", maxBytes>>20)
 	}
-	data, err := fs.ReadFile(fsys, p)
-	if err != nil {
-		return nil, err
-	}
-	return model.ParseConfig(p, data)
+	return fs.ReadFile(fsys, p)
 }

@@ -44,7 +44,7 @@ func (a Analyzer) Controls() []check.Control {
 }
 
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
-	doc := Load(in.Files, func(paths []string) []string { return in.Tracked(ctx, paths) })
+	doc := Load(in.Files, func(paths []string) []string { return in.Tracked(ctx, paths) }, controls)
 	if err := a.reportUnread(in.Degraded, doc.Unread); err != nil {
 		return nil, err
 	}
@@ -60,8 +60,12 @@ func (a Analyzer) reportUnread(degraded *analyzer.Degraded, unread []document.Un
 		}
 		exempt = append(exempt, g)
 	}
+	isExempt := func(p string) bool {
+		return slices.ContainsFunc(exempt, func(g *glob.Pattern) bool { return g.Match(p) })
+	}
 	for _, f := range unread {
-		if !slices.ContainsFunc(exempt, func(g *glob.Pattern) bool { return g.Match(f.Path) }) {
+		used := slices.ContainsFunc(f.UsedBy, func(p string) bool { return !isExempt(p) })
+		if used || !isExempt(f.Path) {
 			degraded.NotRead(f.Path, analyzer.Reason(f.Err))
 		}
 	}

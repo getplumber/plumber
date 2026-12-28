@@ -103,3 +103,61 @@ func TestIsLocal(t *testing.T) {
 		})
 	}
 }
+
+func TestIsFile(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[string]bool{"mise.toml": true, "mise.ci.local.toml": true, "a/.tool-versions": true, "mise.lock": false} {
+		assert.Equal(t, want, IsFile(p), p)
+	}
+}
+
+func TestLocate(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		location Location
+		lockfile string
+	}
+	tests := []struct {
+		config string
+		want   want
+	}{
+		{config: "mise.toml", want: want{lockfile: "mise.lock"}},
+		{config: "a/.mise.ci.toml", want: want{location: Location{Project: "a", Folder: "a", Environment: "ci"}, lockfile: "mise.ci.lock"}},
+		{config: ".config/mise.toml", want: want{location: Location{Folder: ".config"}, lockfile: "mise.lock"}},
+		{config: "a/.config/mise/config.toml", want: want{location: Location{Project: "a", Folder: "a/.config/mise"}, lockfile: "mise.lock"}},
+		{config: ".config/.mise/config.toml", want: want{location: Location{Project: ".config", Folder: ".config/.mise"}, lockfile: "mise.lock"}},
+		{config: "a/mise/conf.d/b/c.local.toml", want: want{location: Location{Project: "a", Folder: "a/mise"}, lockfile: "mise.lock"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.config, func(t *testing.T) {
+			t.Parallel()
+			got, ok := Locate(tt.config)
+			assert.True(t, ok)
+			assert.Equal(t, tt.want, want{location: got, lockfile: got.LockfileName()})
+		})
+	}
+}
+
+func TestLocateFolderNamedMise(t *testing.T) {
+	t.Parallel()
+	for config, project := range map[string]string{
+		"packages/mise/mise.toml": "packages/mise", ".mise/mise.toml": ".mise", "a/.config/mise/mise.toml": "a", "packages/mise/config.toml": "packages",
+	} {
+		got, ok := Locate(config)
+		assert.True(t, ok)
+		assert.Equal(t, project, got.Project, config)
+	}
+}
+
+func TestFolderProject(t *testing.T) {
+	t.Parallel()
+	for dir, want := range map[string]string{".mise": "", "a/mise": "a", "a/.config": "a", "a/.config/mise/conf.d": "a", ".mise/conf.d": ""} {
+		assert.Equal(t, want, FolderProject(dir), dir)
+	}
+}
+
+func TestParents(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, []string{""}, Parents(""))
+	assert.Equal(t, []string{"a/b", "a", ""}, Parents("a/b"))
+}

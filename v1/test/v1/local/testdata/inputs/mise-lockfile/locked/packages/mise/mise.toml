@@ -1,0 +1,2 @@
+[tools]
+shellcheck = { version = "0.10.0", os = ["linux"] }

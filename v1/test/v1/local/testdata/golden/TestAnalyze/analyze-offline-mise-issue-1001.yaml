@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1001",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-lockfile/issue-1001/mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "`mise-lockfile/issue-1001/mise.toml` declares tools, but its lockfile `mise-lockfile/issue-1001/mise.lock` isn't committed."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

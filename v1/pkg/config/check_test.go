@@ -85,17 +85,20 @@ func TestCheckMiseGlobs(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
+		key      string
 		patterns []any
 		want     string
 	}{
-		{name: "none"},
-		{name: "valid", patterns: []any{"examples/**", "a/{b,c}/*"}},
-		{name: "invalid", patterns: []any{"examples/**", "[a"}, want: `mise.exempt_paths: pattern "[a" isn't a valid glob: `},
+		{name: "none", key: "exempt_paths"},
+		{name: "valid", key: "exempt_paths", patterns: []any{"examples/**", "a/{b,c}/*"}},
+		{name: "invalid", key: "exempt_paths", patterns: []any{1, "examples/**", "[a"}, want: `mise.exempt_paths: pattern "[a" isn't a valid glob: `},
+		{name: "invalid package", key: "exempt_packages", patterns: []any{"[a"}, want: "mise.exempt_packages: "},
+		{name: "invalid backend", key: "require_provenance", patterns: []any{"[a"}, want: "mise.lockfile.require_provenance: "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkMiseGlobs(map[string]any{"mise": map[string]any{"exempt_paths": tt.patterns}})
+			err := checkMiseGlobs(map[string]any{"mise": map[string]any{tt.key: tt.patterns, "lockfile": map[string]any{tt.key: tt.patterns}}})
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return

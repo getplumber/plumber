@@ -14,3 +14,15 @@ test_path[name] if {
 	found := {true | exempt.path(tc.patterns, "examples/a/mise.toml")}
 	found == {true | tc.want}
 }
+
+tool_cases := {
+	"no pattern": {"patterns": [], "want": false},
+	"another tool": {"patterns": ["jq"], "want": false},
+	"a star crosses every character": {"patterns": ["jq", "aqua:*"], "want": true},
+}
+
+test_tool[name] if {
+	some name, tc in tool_cases
+	found := {true | exempt.tool(tc.patterns, "aqua:jqlang/jq")}
+	found == {true | tc.want}
+}

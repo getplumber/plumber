@@ -12,6 +12,11 @@ import (
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
+func read(path string, tools ...model.Tool) *document.Config {
+	location, _ := model.Locate(path)
+	return &document.Config{Config: &model.Config{Path: path, Tools: tools}, Location: location, Lockfile: document.Lockfile{Path: location.LockfileName(), Known: true}}
+}
+
 func TestRequired(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -24,13 +29,13 @@ func TestRequired(t *testing.T) {
 		{
 			name: "the path of each config, and the exempted paths",
 			cfg:  configmise.Mise{Required: true, ExemptPaths: []string{"examples/**"}},
-			doc:  document.Document{Configs: []*model.Config{{Path: "a/mise.toml"}, {Path: "mise.toml"}}},
+			doc:  document.Document{Configs: []*document.Config{read("a/mise.toml"), read("mise.toml")}},
 			want: `{"configs": ["a/mise.toml", "mise.toml"], "config": {"exempt_paths": ["examples/**"]}}`,
 		},
 		{
-			name: "what couldn't be read is there, once",
-			doc:  document.Document{Configs: []*model.Config{{Path: "mise.toml"}}, Unread: []document.UnreadFile{{Path: "mise.toml"}, {Path: ".mise"}}},
-			want: `{"configs": [".mise", "mise.toml"], "config": {"exempt_paths": []}}`,
+			name: "a folder that couldn't be read, but no other file",
+			doc:  document.Document{Configs: []*document.Config{read("mise.toml")}, UnreadFolders: []string{".mise"}, Unread: []document.UnreadFile{{Path: ".mise"}, {Path: ".tool-versions"}}},
+			want: `{"configs": ["mise.toml", ".mise"], "config": {"exempt_paths": []}}`,
 		},
 	}
 	for _, tt := range tests {

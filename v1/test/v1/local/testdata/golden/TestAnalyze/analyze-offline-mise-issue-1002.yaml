@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1002",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "high",
+        "file": "mise-lockfile/issue-1002/mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "`mise-lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

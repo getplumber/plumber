@@ -18,26 +18,26 @@ type folder struct {
 
 type walker struct {
 	fsys     fs.FS
-	configs  []string
-	files    []fs.FileInfo
+	files    []string
+	infos    []fs.FileInfo
 	links    []string
 	followed []folder
 	unread   []document.UnreadFile
 }
 
-func walk(fsys fs.FS) (configs []string, unread []document.UnreadFile) {
+func walk(fsys fs.FS) (files []string, unread []document.UnreadFile) {
 	w := &walker{fsys: fsys}
-	w.configs = w.visit(".")
+	w.files = w.visit(".")
 	if len(w.links) > 0 {
-		w.files = w.stat(w.configs)
+		w.infos = w.stat(w.files)
 	}
 	for len(w.links) > 0 {
 		link := w.links[0]
 		w.links = w.links[1:]
 		w.follow(link)
 	}
-	slices.Sort(w.configs)
-	return w.configs, w.unread
+	slices.Sort(w.files)
+	return w.files, w.unread
 }
 
 func (w *walker) visit(dir string) []string {
@@ -49,21 +49,21 @@ func (w *walker) visit(dir string) []string {
 	if dir != "." && slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == ".git" }) {
 		return nil
 	}
-	var configs []string
+	var files []string
 	for _, e := range entries {
 		p := path.Join(dir, e.Name())
 		switch {
 		case e.IsDir():
 			if !skipped(e.Name()) {
-				configs = append(configs, w.visit(p)...)
+				files = append(files, w.visit(p)...)
 			}
-		case model.IsConfig(p):
-			configs = append(configs, p)
+		case model.IsFile(p):
+			files = append(files, p)
 		case e.Type()&fs.ModeSymlink != 0 && !skipped(e.Name()):
 			w.links = append(w.links, p)
 		}
 	}
-	return configs
+	return files
 }
 
 func skipped(name string) bool {
@@ -85,13 +85,13 @@ func (w *walker) follow(link string) {
 		return
 	}
 	w.followed = append(w.followed, target)
-	for _, config := range w.visit(link) {
-		files := w.stat([]string{config})
-		if len(files) == 1 && slices.ContainsFunc(w.files, func(f fs.FileInfo) bool { return os.SameFile(f, files[0]) }) {
+	for _, file := range w.visit(link) {
+		infos := w.stat([]string{file})
+		if len(infos) == 1 && slices.ContainsFunc(w.infos, func(f fs.FileInfo) bool { return os.SameFile(f, infos[0]) }) {
 			continue
 		}
-		w.configs = append(w.configs, config)
-		w.files = append(w.files, files...)
+		w.files = append(w.files, file)
+		w.infos = append(w.infos, infos...)
 	}
 }
 
@@ -99,14 +99,14 @@ func (f folder) same(other folder) bool {
 	return f.name == other.name && os.SameFile(f.info, other.info)
 }
 
-func (w *walker) stat(configs []string) []fs.FileInfo {
-	files := make([]fs.FileInfo, 0, len(configs))
-	for _, config := range configs {
-		if info, err := fs.Stat(w.fsys, config); err == nil {
-			files = append(files, info)
+func (w *walker) stat(files []string) []fs.FileInfo {
+	infos := make([]fs.FileInfo, 0, len(files))
+	for _, file := range files {
+		if info, err := fs.Stat(w.fsys, file); err == nil {
+			infos = append(infos, info)
 		}
 	}
-	return files
+	return infos
 }
 
 func (w *walker) notRead(dir string, err error) {

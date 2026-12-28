@@ -1,0 +1,5 @@
+[monorepo]
+lockfile = true
+
+[tools]
+nodejs = { prefix = "24" }

@@ -10,6 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
@@ -56,12 +57,18 @@ func TestAnalyzerRun(t *testing.T) {
 			exempt: []string{"docs/*", "examples/**"},
 			want:   want{error: assert.NoError},
 		},
+		{
+			name:   "an exempted lockfile that a config needs",
+			files:  fstest.MapFS{"a/mise.toml": {}, "a/mise.lock": broken, "examples/mise.toml": {}, "examples/mise.lock": broken},
+			exempt: []string{"**.lock", "examples/**"},
+			want:   want{degraded: unread("a/mise.lock"), error: assert.NoError},
+		},
 		{name: "an invalid glob", files: fstest.MapFS{}, exempt: []string{"[a"}, want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			a := New(&configmise.Mise{Enabled: true, Required: true, ExemptPaths: tt.exempt})
+			a := New(&configmise.Mise{Enabled: true, Required: true, Lockfile: configmise.Lockfile{Toggle: control.Toggle{Enabled: true}}, ExemptPaths: tt.exempt})
 			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Tracked: func(_ context.Context, paths []string) []string { return paths }}
 			found, err := a.Run(t.Context(), in, a.Controls())
 			tt.want.error(t, err)

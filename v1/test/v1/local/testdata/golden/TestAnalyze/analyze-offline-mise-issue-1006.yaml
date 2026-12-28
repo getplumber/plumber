@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1006",
+        "analyzer": "mise",
+        "control": "mise",
+        "severity": "medium",
+        "file": "mise-lockfile/issue-1006/mise.lock",
+        "line": 13,
+        "job": "",
+        "message": "`age` 1.3.2 is locked for `macos-arm64` from `aqua:FiloSottile/age` without provenance."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding
