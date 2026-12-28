@@ -28,7 +28,7 @@ func Load(ctx context.Context, in analyzer.Input, controls []check.Control) (*do
 		}
 		files, _, unread = walk(fsys)
 	}
-	d := &document.Document{Unread: unread}
+	d := &document.Document{Running: checkNames(controls), Unread: unread}
 	for _, f := range unread {
 		d.UnreadFolders = append(d.UnreadFolders, f.Path)
 	}
@@ -55,6 +55,16 @@ func Load(ctx context.Context, in analyzer.Input, controls []check.Control) (*do
 	return d, nil
 }
 
+func checkNames(controls []check.Control) []string {
+	var names []string
+	for _, c := range controls {
+		for _, ck := range c.Checks {
+			names = append(names, c.Name+"."+ck.Name)
+		}
+	}
+	return names
+}
+
 func loadConfig(fsys fs.FS, d *document.Document, p string, location model.Location) *document.Config {
 	c, err := parse(fsys, p, model.ParseConfig)
 	if err != nil {
@@ -77,6 +87,9 @@ func loadLockfiles(fsys fs.FS, d *document.Document, tracked func(paths []string
 		l, err := parse(fsys, p, model.ParseLockfile)
 		if err != nil {
 			d.Unread = append(d.Unread, document.UnreadFile{Path: p, Err: err, UsedBy: users[p]})
+			for _, c := range d.Configs {
+				c.Lockfile.Known = c.Lockfile.Known && c.Lockfile.Path != p
+			}
 			continue
 		}
 		d.Lockfiles[p] = l

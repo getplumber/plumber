@@ -6,14 +6,12 @@ two deliberate gaps.
 It sets no score gate. A run with no gate needs 100 points, but `analyze` applies that. A `min_score`
 in the default would be a gate that nobody wrote.
 
-The mise checks are off, and a file that has a `mise` section must say `enabled` there and in each of
-its checks. The old CLI turned on a check that didn't say. With a default that is off, staying silent
-would turn it off without warning, so it is an error. `mise.sources` and `mise.tasks` are off in the
-default because no list of trusted tools or required tasks fits every repository. The GitHub and GitLab
-controls need no `enabled` in the file: each one is on in the default, and a check that is off there
-stays off until the file turns it on ([ADR 0013](0013-one-control-per-topic.md)).
+The `mise` block is off, and a file that has one must say `enabled` there. The old CLI turned on a block
+that didn't say. With a default that is off, staying silent would turn it off without warning, so it is
+an error. Its controls need no `enabled` in the file, like those of GitHub and GitLab: each one is on in
+the default, and a check that is off there stays off until the file turns it on ([ADR 0013](0013-one-control-per-topic.md)).
 
-Some mise lists are pointers (`trusted_provenance`, `trusted_registries`), because an absent list and
-an empty one differ: absent means the built-in list or no check, and empty trusts nothing.
+The checks of `mise.sources` and `mise.tasks` are off because no list of trusted tools or required tasks
+fits every repository. An empty list of trusted values trusts nothing.
 
 `Default` returns new values on every call, so a caller can change them.

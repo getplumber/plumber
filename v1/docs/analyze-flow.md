@@ -198,8 +198,9 @@ it. A finding points at the tool in the config, or at its entry in the lockfile.
 
 `mise.versions` and `mise.sources` read what a config asks for, committed local configs included. A tool must be
 trusted under its key when the key names a backend (`aqua:jqlang/jq`), and under each backend its lock entry records,
-since mise installs from those. A short name that nothing records can't be trusted, so it raises ISSUE-1013, unless
-`mise.lockfile` already reports the missing entry or the run lists the file that would tell as unread. A mise file with
+since mise installs from those. `mise.sources.registries` and `mise.sources.options` leave out the tools that
+`mise.sources.tools` reports, and check every tool when it is off. A short name that nothing records can't be trusted, so it raises ISSUE-1013, unless
+`mise.lockfile` reports the missing lockfile or entry in the same run or the run lists the file that would tell as unread. A mise file with
 a key longer than 1 KiB counts as unreadable.
 
 `mise.tasks` compares the required tasks with what `mise run` offers in each project, a folder with a mise config: the

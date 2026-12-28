@@ -36,7 +36,7 @@ _Avoid_: rule, policy (for this meaning), CTRL id, controller
 
 **Group**:
 The controls of a provider that look at the same thing: `gitlab.ci` and `github.workflow` for what the CI
-configuration says, `gitlab.project` and `github.repository` for the project's settings. `--controls gitlab.ci` runs the whole group. A group has no `enabled`.
+configuration says, `gitlab.project` and `github.repository` for the project's settings. `--controls gitlab.ci` runs the whole group. A group has no `enabled`. mise has none: `--controls mise` runs the whole block.
 _Avoid_: section, category
 
 **Check**:

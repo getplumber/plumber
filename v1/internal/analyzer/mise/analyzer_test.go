@@ -12,7 +12,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/pkg/config"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
 
@@ -28,9 +27,10 @@ func TestAnalyzerNames(t *testing.T) {
 func TestAnalyzerControls(t *testing.T) {
 	t.Parallel()
 	controls := New(config.Default().Mise).Controls()
-	assert.Len(t, controls, 1)
-	assert.Equal(t, "mise", controls[0].Name)
-	assert.Empty(t, controls[0].Checks)
+	assert.Len(t, controls, 5)
+	for _, c := range controls {
+		assert.Empty(t, c.Checks, "%s: the mise block is off by default", c.Name)
+	}
 }
 
 func TestAnalyzerRun(t *testing.T) {
@@ -73,7 +73,9 @@ func TestAnalyzerRun(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			a := New(&configmise.Mise{Enabled: true, Required: true, Lockfile: configmise.Lockfile{Toggle: control.Toggle{Enabled: true}}, ExemptPaths: tt.exempt})
+			settings := configmise.Default()
+			settings.Enabled, settings.Config.Required.Enabled, settings.ExemptPaths = true, true, tt.exempt
+			a := New(settings)
 			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Fetch: fetchNothing, Tracked: tracksAll}
 			found, err := a.Run(t.Context(), in, a.Controls())
 			tt.want.error(t, err)

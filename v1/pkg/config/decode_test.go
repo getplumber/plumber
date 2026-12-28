@@ -86,10 +86,10 @@ func TestDecoderConfig(t *testing.T) {
 		},
 		{
 			name: "mise and capabilities",
-			yaml: "mise:\n  enabled: true\n  lockfile:\n    enabled: true\n    trusted_provenance: []\ncapabilities:\n  - name: sbom\n    recognizers:\n      - tool: syft\n        images: [\"anchore/syft*\"]\n",
+			yaml: "mise:\n  enabled: true\n  lockfile:\n    provenance:\n      trusted: []\ncapabilities:\n  - name: sbom\n    recognizers:\n      - tool: syft\n        images: [\"anchore/syft*\"]\n",
 			want: want{change: func(c *Config) {
 				c.Mise.Enabled = true
-				c.Mise.Lockfile.TrustedProvenance = &[]string{}
+				c.Mise.Lockfile.Provenance.Trusted = []string{}
 				c.Capabilities = []Capability{{Name: "sbom", Recognizers: []Recognizer{{Tool: "syft", Images: []string{"anchore/syft*"}}}}}
 			}},
 		},

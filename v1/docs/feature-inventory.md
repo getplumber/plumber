@@ -20,7 +20,7 @@ Built:
 | `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml`, or the file `--ci-file` names, and its `include:local` files, and warns once when other includes aren't read | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
-| Controls are topics with named checks (12 on GitHub, 13 on GitLab), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
+| Controls are topics with named checks (12 on GitHub, 13 on GitLab, 5 for mise), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` or `--controls mise` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
@@ -29,7 +29,7 @@ Built:
 | `--log-level` on every command sets the log level: `debug`, `info` (default), `warn` or `error`. Another value is an error | `--verbose` |
 | Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | Unknown keys are ignored |
-| The `mise` section and each of its checks must say `enabled` | A check that doesn't say is on |
+| The `mise` section must say `enabled`. Its 5 checks become 14, in 5 controls, each with its own `enabled` | A section that doesn't say is on. One check covers the whole lockfile |
 | The `mise` checks run the same way offline and on both providers. A mise file that can't be read is listed, the other findings stay, and the run exits 3 | An unreadable mise file stops the run |
 
 Planned:
@@ -146,7 +146,7 @@ Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-contr
 |---|---|
 | `version`, `extends` | `version: "3.0"`, no `extends` |
 | `gitlab.controls.<name>`, `github.controls.<name>` | `gitlab.<group>.<control>.<check>`, `github.<group>.<control>.<check>` (table below) |
-| `mise` | `mise`, fields in snake_case (`lockfile.require_checksums`, `exempt_packages`, …). `enabled` is required in the section and in each check. `config migrate` writes `enabled: true` in each check that has none. The section gets `enabled: true` in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others get `enabled: false` |
+| `mise` | `mise`, with the checks below. `enabled` is required in the section. `config migrate` writes `enabled: true` there in a file without `extends` and `enabled: false` in one with it, as v0 read them. In a file without `extends`, v0 ran only the checks the file listed, so the others are turned off |
 | `capabilities` | `capabilities` (its keys are already snake_case) |
 | none (`analyze` is new) | `analyze`: `min_score` |
 
@@ -211,6 +211,27 @@ The v1 check of each v0 control:
 | `workflowMustNotGrantPermissionsWriteAll` | | `github.workflow.permissions.write_all_permissions` |
 | `workflowMustIncludeRequiredActions` | | `github.workflow.uses.required_actions` |
 | `workflowsMustBeValid` | | `github.workflow.syntax.invalid_workflows` |
+
+The keys of `mise`:
+
+| v0 | v1 |
+|---|---|
+| `required` | `config.required.enabled` |
+| `lockfile.enabled` | `lockfile.enabled`, and `config.local_files.enabled` when it is false |
+| `lockfile.requireChecksums` | `lockfile.checksums.enabled` |
+| `lockfile.requireProvenance` | `lockfile.provenance.required` |
+| `lockfile.trustedProvenance` | `lockfile.provenance.trusted` |
+| `lockfile.requiredPlatforms` | `lockfile.platforms.required` |
+| `lockfile.minimumLockfileVersion` | `lockfile.format.minimum_version` |
+| `versions.forbiddenVersions` | `versions.forbidden_versions.versions` |
+| `sources.enabled` | `sources.enabled`, and `enabled` in `tools`, `replacements` and `options` |
+| `sources.trustedTools` | `sources.tools.trusted` |
+| `sources.trustedRegistries` | `sources.registries.trusted`. v0 checked the URLs only when it was set, so `registries` is then on |
+| `sources.trustedReplacement` | `sources.replacements.trusted` |
+| `sources.trustedOptions` | `sources.options.trusted` |
+| `tasks.enabled` | `tasks.enabled` and `tasks.required_tasks.enabled` |
+| `tasks.required` | `tasks.required_tasks.required` |
+| `exemptPackages`, `exemptPaths` | `exempt_packages`, `exempt_paths` |
 
 The 27 GitHub controls benched in `configuration/registry.go` have no v1 check
 ([monorepo#934](https://github.com/getplumber/monorepo/issues/934)).

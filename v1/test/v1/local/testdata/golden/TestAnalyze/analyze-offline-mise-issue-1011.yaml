@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-1011",
         "analyzer": "mise",
-        "control": "mise",
+        "control": "versions",
         "severity": "high",
         "file": "mise-sources/issue-1011/mise.toml",
         "line": 2,

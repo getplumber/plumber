@@ -1,31 +1,28 @@
 package mise
 
-import (
-	"slices"
-
-	"github.com/getplumber/plumber/v1/pkg/config/control"
-)
+import "github.com/getplumber/plumber/v1/pkg/config/control"
 
 type Mise struct {
 	control.Toggle
 
-	Required bool `json:"required"`
+	Config Config `json:"config"`
 
-	Lockfile Lockfile `json:"lockfile,omitzero"`
+	Lockfile Lockfile `json:"lockfile"`
 
-	Versions Versions `json:"versions,omitzero"`
+	Versions Versions `json:"versions"`
 
-	Sources Sources `json:"sources,omitzero"`
+	Sources Sources `json:"sources"`
 
-	Tasks Tasks `json:"tasks,omitzero"`
+	Tasks Tasks `json:"tasks"`
 
-	ExemptPackages []string `json:"exempt_packages,omitzero"`
+	ExemptPackages []string `json:"exempt_packages"`
 
-	ExemptPaths []string `json:"exempt_paths,omitzero"`
+	ExemptPaths []string `json:"exempt_paths"`
 }
 
 func Default() *Mise {
 	return &Mise{
+		Config:         defaultConfig(),
 		Lockfile:       defaultLockfile(),
 		Versions:       defaultVersions(),
 		Sources:        defaultSources(),
@@ -35,30 +32,6 @@ func Default() *Mise {
 	}
 }
 
-func Control() control.Control {
-	return control.Control{
-		Name:        "mise",
-		Description: "The mise files of the repository: lockfiles, versions, sources and tasks.",
-		Issues: slices.Concat(
-			lockfile(),
-			versions(),
-			sources(),
-			tasks(),
-			presence(),
-		),
-	}
-}
-
-func presence() []control.Issue {
-	return []control.Issue{
-		{
-			Code:        "ISSUE-1010",
-			Setting:     "required",
-			Severity:    control.SeverityMedium,
-			Title:       "mise: the repository has no mise config",
-			Description: "`mise.required` is set, and the repository commits no mise config outside `mise.exempt_paths` (a `.tool-versions` file alone does not count). The tools CI installs are then not declared, locked or checked with mise.",
-			Remediation: "Declare the tools CI uses in a `mise.toml`, run `mise lock`, and commit both files. Remove `mise.required` if this repository does not use mise.",
-			Role:        control.RoleHygiene,
-		},
-	}
+func Controls() []control.Control {
+	return []control.Control{config(), lockfile(), versions(), sources(), tasks()}
 }

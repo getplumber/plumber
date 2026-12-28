@@ -10,38 +10,70 @@ files:
       min_score: null
     mise:
       enabled: false
-      required: false
+      config:
+        enabled: true
+        required:
+          enabled: false
+        local_files:
+          enabled: true
       lockfile:
         enabled: true
-        require_checksums: true
-        require_provenance: []
-        trusted_provenance: null
-        required_platforms: []
-        minimum_lockfile_version: null
+        committed:
+          enabled: true
+        locked_tools:
+          enabled: true
+        checksums:
+          enabled: true
+        provenance:
+          enabled: true
+          required: []
+          trusted:
+            - slsa
+            - github-attestations
+            - cosign
+            - minisign
+        platforms:
+          enabled: true
+          required: []
+        format:
+          enabled: true
+          minimum_version: 0
       versions:
         enabled: true
         forbidden_versions:
-          - latest
-          - lts
-          - lts/*
-          - lts-*
-          - stable
-          - nightly
-          - beta
-          - branch:*
-          - path:*
-          - system
-          - sub-*
-          - prefix:*
+          enabled: true
+          versions:
+            - latest
+            - lts
+            - lts/*
+            - lts-*
+            - stable
+            - nightly
+            - beta
+            - branch:*
+            - path:*
+            - system
+            - sub-*
+            - prefix:*
       sources:
-        enabled: false
-        trusted_tools: []
-        trusted_registries: null
-        trusted_replacement: []
-        trusted_options: []
+        enabled: true
+        tools:
+          enabled: false
+          trusted: []
+        registries:
+          enabled: false
+          trusted: []
+        replacements:
+          enabled: false
+          trusted: []
+        options:
+          enabled: false
+          trusted: []
       tasks:
-        enabled: false
-        required: []
+        enabled: true
+        required_tasks:
+          enabled: false
+          required: []
       exempt_packages: []
       exempt_paths: []
     capabilities: []

@@ -11,7 +11,7 @@ func TestExplain(t *testing.T) {
 		{name: "explain-unknown-code", args: []string{"explain", "BOGUS"}},
 		{name: "explain-code", args: []string{"explain", "ISSUE-101"}},
 		{name: "explain-code-of-two-controls", args: []string{"explain", "ISSUE-102"}},
-		{name: "explain-mise", args: []string{"explain", "mise"}},
+		{name: "explain-mise", args: []string{"explain", "mise.sources"}},
 		{name: "explain-no-argument", args: []string{"explain"}},
 		{name: "explain-list", args: []string{"explain", "--list"}},
 	}

@@ -27,4 +27,5 @@ files:
       enabled: false
       lockfile:
         enabled: true
-        require_checksums: false
+        checksums:
+          enabled: false

@@ -4,11 +4,18 @@ mise:
   lockfile:
     enabled: false
   versions:
-    enabled: true
-    forbidden_versions: [latest]
+    forbidden_versions:
+      versions: [latest]
   sources:
-    enabled: true
-    trusted_tools: ["core:*", "aqua:FiloSottile/*"]
-    trusted_registries: ["https://github.com/FiloSottile/*"]
-    trusted_replacement: ["https://mirror.acme.io/*"]
-    trusted_options: ["https://mirror.acme.io/*"]
+    tools:
+      enabled: true
+      trusted: ["core:*", "aqua:FiloSottile/*"]
+    registries:
+      enabled: true
+      trusted: ["https://github.com/FiloSottile/*"]
+    replacements:
+      enabled: true
+      trusted: ["https://mirror.acme.io/*"]
+    options:
+      enabled: true
+      trusted: ["https://mirror.acme.io/*"]

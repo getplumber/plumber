@@ -190,6 +190,18 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1014"},
 		},
 		{
+			name:   "analyze-offline-mise-tools-off",
+			args:   []string{"analyze", "--offline", "-c", "mise-tools-off.plumber.yaml", "--controls", "mise.sources"},
+			dir:    "mise-sources/issue-1014",
+			inputs: []string{"mise-tools-off.plumber.yaml"},
+		},
+		{
+			name:   "analyze-offline-mise-sources-alone",
+			args:   []string{"analyze", "--offline", "-c", "mise-sources-alone.plumber.yaml", "--controls", "mise.sources"},
+			dir:    "mise-lockfile/issue-1001",
+			inputs: []string{"mise-sources-alone.plumber.yaml"},
+		},
+		{
 			name:   "analyze-offline-mise-issue-1015",
 			args:   []string{"analyze", "--offline", "-c", "mise-sources.plumber.yaml", "--controls", "mise"},
 			inputs: []string{"mise-sources.plumber.yaml", "mise-sources/issue-1015"},

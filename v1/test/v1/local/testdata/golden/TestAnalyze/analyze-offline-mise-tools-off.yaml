@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-tools-off.plumber.yaml --controls mise.sources
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1014",
+        "analyzer": "mise",
+        "control": "sources",
+        "severity": "high",
+        "file": "mise.lock",
+        "line": 8,
+        "job": "",
+        "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age.tar.gz`, which isn't a trusted registry."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

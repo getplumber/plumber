@@ -17,8 +17,8 @@ working directory, then in each parent directory. `analyze` runs on the built-in
 
 A control, such as `gitlab.ci.image`, holds checks, such as `gitlab.ci.image.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
-([ADR 0013](adr/0013-one-control-per-topic.md)). The `mise` section and each of its checks have an
-`enabled` key too, which the tables below leave out.
+([ADR 0013](adr/0013-one-control-per-topic.md)). The `mise` block has one too, and a
+file that has the block must say it.
 
 ## Config
 
@@ -30,7 +30,7 @@ The top level of the file.
 | `analyze` | Analyze | The options that decide what a run checks. |
 | `github` | github.Github | The GitHub controls. |
 | `gitlab` | gitlab.Gitlab | The GitLab controls, and the CI file of an offline run. |
-| `mise` | mise.Mise | The mise-en-place checks, on both providers. |
+| `mise` | mise.Mise | The mise-en-place controls, on both providers. |
 | `capabilities` | list of Capability | Declares the capabilities a run recognizes in the pipeline, on top of the built-in ones. |
 
 ## Analyze
@@ -900,53 +900,174 @@ out.
 
 ## `mise`
 
-The mise-en-place checks, on both providers. Each check runs when the block and its own enabled key are on.
+The mise-en-place controls, on both providers. The block is off by default, and a file that has one must say `enabled`.
 
 | Key | Type | Description |
 |---|---|---|
-| `required` | bool | Reports a repository with no mise config (ISSUE-1010). A .tool-versions file alone doesn't count: it is asdf's file. |
-| `lockfile` | Lockfile | Checks that every mise config has a committed, up to date lockfile with checksums. |
-| `versions` | Versions | Checks that no tool request uses a forbidden version. |
-| `sources` | Sources | Checks where tools are fetched from: their backend, the settings that redirect fetching, and the tool options that change the download location. |
-| `tasks` | Tasks | Checks that every mise project declares the required tasks. |
-| `exempt_packages` | list of strings | Tool keys exempted from every mise check, globs allowed (such as aqua:my-org/*). |
-| `exempt_paths` | list of strings | Repository paths whose mise files are not checked, globs with / as separator (such as examples/**). |
+| `enabled` | bool | Turns every mise control on or off. Off by default. |
+| `exempt_packages` | list of strings | Tool keys exempted from every mise check, globs allowed (such as `aqua:my-org/*`). |
+| `exempt_paths` | list of strings | Repository paths whose mise files are not checked, globs with `/` as separator (such as `examples/**`). |
+
+### `mise.config`
+
+The mise configs of the repository: having one, and committing no local config.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `mise.config.required`
+
+The repository has a mise config. A `.tool-versions` file alone doesn't count: it is asdf's file. Raises ISSUE-1010.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+
+#### `mise.config.local_files`
+
+No mise local config, such as `mise.local.toml`, is committed. Raises ISSUE-1019.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
 
 ### `mise.lockfile`
 
-Every mise config has a committed, up to date lockfile with checksums.
+The mise lockfiles, which pin what every tool request installs.
 
 | Key | Type | Description |
 |---|---|---|
-| `require_checksums` | bool | Reports a locked download that has no checksum. |
-| `require_provenance` | list of strings | Backends (globs allowed, such as aqua:*) whose locked downloads must record a provenance (ISSUE-1006). |
-| `trusted_provenance` | list of strings | Provenance kinds a locked download may record (ISSUE-1005). Absent trusts the four kinds mise records: `slsa`, `github-attestations`, `cosign` and `minisign`. An empty list trusts none. |
-| `required_platforms` | list of strings | Platforms (such as linux-x64) every tool that locks downloads must lock. |
-| `minimum_lockfile_version` | int | Oldest accepted lockfile_version. |
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `mise.lockfile.committed`
+
+Every config that declares tools has a committed lockfile, and none turns lockfiles off. Raises ISSUE-1001 and ISSUE-1002.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `mise.lockfile.locked_tools`
+
+Every tool request has an entry in the lockfile, and no tool is only in `.tool-versions`. Raises ISSUE-1003 and ISSUE-1009.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `mise.lockfile.checksums`
+
+Every locked download has a checksum. Raises ISSUE-1004 and ISSUE-1018.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
+#### `mise.lockfile.provenance`
+
+What a locked download says about who built it. Raises ISSUE-1005 and ISSUE-1006.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `required` | list of strings | Backends whose locked downloads must record a provenance, globs allowed (such as `aqua:*`). None by default. |
+| `trusted` | list of strings | Provenance kinds a locked download may record. By default, the four that mise records: `slsa`, `github-attestations`, `cosign` and `minisign`. An empty list trusts none. |
+
+#### `mise.lockfile.platforms`
+
+Every tool that locks downloads has one for each required platform it is installed on. Raises ISSUE-1007.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `required` | list of strings | Platforms to lock (such as `linux-x64`). None by default, so the check finds nothing. |
+
+#### `mise.lockfile.format`
+
+No lockfile has a format older than the minimum. Raises ISSUE-1008.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `minimum_version` | int | Oldest `lockfile_version` accepted. 0 by default, so the check finds nothing. |
 
 ### `mise.versions`
 
-No tool request uses a forbidden version.
+The tool versions the mise configs ask for.
 
 | Key | Type | Description |
 |---|---|---|
-| `forbidden_versions` | list of strings | Version requests a tool must not use, globs allowed (such as latest or lts/*). |
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `mise.versions.forbidden_versions`
+
+No tool request uses a forbidden version, or one that can't be read without running mise. Raises ISSUE-1011 and ISSUE-1012.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `versions` | list of strings | Version requests a tool must not use, globs allowed (such as `latest` or `lts/*`). |
 
 ### `mise.sources`
 
-Where tools are fetched from, through their backend, the settings that redirect fetching, and the tool options that change the download location.
+Where mise downloads the tools from.
+
+`registries` and `options` leave out the tools that `tools` reports. When `tools` is off, they check every tool.
 
 | Key | Type | Description |
 |---|---|---|
-| `trusted_tools` | list of strings | Tools that may be installed, matched against the tool's full mise name and the backend its lock entry records, globs allowed (ISSUE-1013). |
-| `trusted_registries` | list of strings | Download URLs mise.lock may record, globs allowed (ISSUE-1014). Absent leaves the URLs unchecked; an empty list trusts none. |
-| `trusted_replacement` | list of strings | URLs a url_replacements entry may send downloads to, globs allowed (ISSUE-1015). Empty trusts none. |
-| `trusted_options` | list of strings | URLs a tool option (api_url, endpoint, url, platforms.<p>.url, package indexes) may point at, globs allowed (ISSUE-1016). Empty trusts none. |
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `mise.sources.tools`
+
+Every tool is trusted. Raises ISSUE-1013.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `trusted` | list of strings | Tools that may be installed, matched against the tool's full mise name and the backend its lock entry records, globs allowed. An empty list trusts none. |
+
+#### `mise.sources.registries`
+
+Every download URL in the lockfile is trusted. Raises ISSUE-1014.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `trusted` | list of strings | Download URLs `mise.lock` may record, globs allowed. An empty list trusts none. |
+
+#### `mise.sources.replacements`
+
+Every `url_replacements` entry sends downloads to a trusted URL. Raises ISSUE-1015.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `trusted` | list of strings | URLs a `url_replacements` entry may send downloads to, globs allowed. An empty list trusts none. |
+
+#### `mise.sources.options`
+
+Every tool option that changes the download location points at a trusted URL. Raises ISSUE-1016.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `trusted` | list of strings | URLs a tool option (`api_url`, `endpoint`, `url`, `platforms.<p>.url`, package indexes) may point at, globs allowed. An empty list trusts none. |
 
 ### `mise.tasks`
 
-Every mise project declares the required tasks.
+The tasks the mise projects declare.
 
 | Key | Type | Description |
 |---|---|---|
-| `required` | list of strings | Tasks every mise project must declare, by name or alias, globs allowed (such as lint:*). |
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `mise.tasks.required_tasks`
+
+Every mise project declares the required tasks. Raises ISSUE-1017.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. Off by default. |
+| `required` | list of strings | Tasks every mise project must declare, by name or alias, globs allowed (such as `lint:*`). |

@@ -1,0 +1,19 @@
+command: plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "ISSUE-1013",
+        "analyzer": "mise",
+        "control": "sources",
+        "severity": "high",
+        "file": "mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "Tool `node` can't be traced to a backend: no entry in `mise.lock` records it."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

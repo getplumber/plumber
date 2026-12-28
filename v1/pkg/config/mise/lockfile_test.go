@@ -6,15 +6,21 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestLockfileTrusted(t *testing.T) {
+func TestDefaultLockfile(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"slsa", "github-attestations", "cosign", "minisign"}, Lockfile{}.Trusted())
-	assert.Empty(t, Lockfile{TrustedProvenance: &[]string{}}.Trusted())
+	got := defaultLockfile()
+	assert.True(t, got.Enabled)
+	assert.True(t, got.Committed.Enabled)
+	assert.True(t, got.LockedTools.Enabled)
+	assert.True(t, got.Checksums.Enabled)
+	assert.Equal(t, Provenance{Enabled: true, Required: []string{}, Trusted: []string{"slsa", "github-attestations", "cosign", "minisign"}}, got.Provenance)
+	assert.Equal(t, Platforms{Enabled: true, Required: []string{}}, got.Platforms)
+	assert.Equal(t, Format{Enabled: true}, got.Format)
 }
 
 func TestLockfile(t *testing.T) {
 	t.Parallel()
-	assert.JSONEq(t, `{"enabled": false, "require_checksums": false}`, jsonOf(t, Lockfile{}))
-	assert.JSONEq(t, `{"enabled": false, "require_checksums": false, "trusted_provenance": []}`, jsonOf(t, Lockfile{TrustedProvenance: &[]string{}}))
-	assert.JSONEq(t, `{"enabled": true, "require_checksums": true}`, jsonOf(t, defaultLockfile()))
+	got := lockfile()
+	assert.Equal(t, "lockfile", got.Name)
+	assert.Equal(t, []string{"committed", "locked_tools", "checksums", "provenance", "platforms", "format"}, settingsOf(got))
 }

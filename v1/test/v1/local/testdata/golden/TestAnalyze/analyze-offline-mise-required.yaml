@@ -6,7 +6,7 @@ stdout: |
       {
         "code": "ISSUE-1010",
         "analyzer": "mise",
-        "control": "mise",
+        "control": "config",
         "severity": "medium",
         "file": "",
         "line": 0,

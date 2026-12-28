@@ -6,5 +6,6 @@ mise:
   versions:
     enabled: false
   tasks:
-    enabled: true
-    required: [lint, test]
+    required_tasks:
+      enabled: true
+      required: [lint, test]

@@ -1,6 +1,7 @@
 package document
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -95,5 +96,16 @@ func TestDocumentPairLockfiles(t *testing.T) {
 			}
 			assert.Equal(t, tt.want, got)
 		})
+	}
+}
+
+func TestDocumentReadConfigs(t *testing.T) {
+	t.Parallel()
+	a, b, c := &Config{}, &Config{Unread: true}, &Config{}
+	d := &Document{Configs: []*Config{a, b, c}}
+	assert.Equal(t, []*Config{a, c}, slices.Collect(d.ReadConfigs()))
+	for first := range d.ReadConfigs() {
+		assert.Same(t, a, first)
+		break
 	}
 }

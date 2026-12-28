@@ -28,9 +28,6 @@ type Control struct {
 }
 
 func (c Control) Path() string {
-	if c.Name == c.Analyzer {
-		return c.Name
-	}
 	return c.Analyzer + "." + c.Name
 }
 
