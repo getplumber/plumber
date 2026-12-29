@@ -4,10 +4,10 @@
 
 How v1's built-in default configuration (`config.Default()`, written in Go in `pkg/config`)
 differs from the old CLI's (`defaultConfig/.plumber.yaml`). v1 renames every key: a control of v0,
-`<provider>.controls.<name>`, becomes a check of a v1 control, `<provider>.<control>.<check>`, and
+`<provider>.controls.<name>`, becomes a check of a v1 control, `<provider>.<group>.<control>.<check>`, and
 every key becomes snake_case ([feature-inventory.md](feature-inventory.md#key-names-in-v1)). The old
 default is compared after those renames, one entry per check and per other top-level key. Every v1
-control also has its own `enabled: true`, which v0 has no match for. Both sides are read
+control of a provider also has its own `enabled: true`, which v0 has no match for. Both sides are read
 as JSON, the way v1 writes its default, so comments and quoting don't show. v1 leaves out the keys it
 doesn't set (a nil list or pointer, an empty expression, a zero `analyze` option).
 
@@ -19,22 +19,11 @@ This document goes away at the switch (step 13 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 4 | 0 | 53 | 0 |
+| 5 | 0 | 52 | 0 |
 
 ## Changed
 
-### github.pipeline.authorized_runners
-
-v0: `github.controls.jobsMustRunOnAuthorizedRunners`
-
-v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the other booleans. v0 leaves the key commented out, which means the same. The check is off in both.
-
-```diff
-  enabled: false
-+ forbid_github_or_gitlab_hosted_runners: false
-```
-
-### github.pipeline.weakened_security_jobs
+### github.workflow.jobs.weakened_security_jobs
 
 v0: `github.controls.securityJobsMustNotBeWeakened`
 
@@ -55,7 +44,18 @@ v0: `github.controls.securityJobsMustNotBeWeakened`
 -     enabled: true
 ```
 
-### gitlab.pipeline.authorized_runners
+### github.workflow.runners.authorized_runners
+
+v0: `github.controls.jobsMustRunOnAuthorizedRunners`
+
+v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the other booleans. v0 leaves the key commented out, which means the same. The check is off in both.
+
+```diff
+  enabled: false
++ forbid_github_or_gitlab_hosted_runners: false
+```
+
+### gitlab.ci.runners.authorized_runners
 
 v0: `gitlab.controls.jobsMustRunOnAuthorizedRunners`
 
@@ -64,6 +64,94 @@ v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the ot
 ```diff
   enabled: false
 + forbid_github_or_gitlab_hosted_runners: false
+```
+
+### mise
+
+v1 splits the block into 5 controls and 14 checks, each with its own `enabled`. The block is off in both, and `config migrate` keeps the meaning of a v0 block.
+
+```diff
++ config:
++     enabled: true
++     local_files:
++         enabled: true
++     required:
++         enabled: false
+  enabled: false
+  exempt_packages: []
+  exempt_paths: []
+  lockfile:
++     checksums:
++         enabled: true
++     committed:
++         enabled: true
+      enabled: true
+-     require_checksums: true
+- required: false
++     format:
++         enabled: true
++         minimum_version: 0
++     locked_tools:
++         enabled: true
++     platforms:
++         enabled: true
++         required: []
++     provenance:
++         enabled: true
++         required: []
++         trusted:
++             - slsa
++             - github-attestations
++             - cosign
++             - minisign
++ sources:
++     enabled: true
++     options:
++         enabled: false
++         trusted: []
++     registries:
++         enabled: false
++         trusted: []
++     replacements:
++         enabled: false
++         trusted: []
++     tools:
++         enabled: false
++         trusted: []
++ tasks:
++     enabled: true
++     required_tasks:
++         enabled: false
++         required: []
+  versions:
+      enabled: true
+      forbidden_versions:
+-         - latest
+-         - lts
+-         - lts/*
+-         - lts-*
+-         - stable
+-         - nightly
+-         - beta
+-         - branch:*
+-         - path:*
+-         - system
+-         - sub-*
+-         - prefix:*
++         enabled: true
++         versions:
++             - latest
++             - lts
++             - lts/*
++             - lts-*
++             - stable
++             - nightly
++             - beta
++             - branch:*
++             - path:*
++             - system
++             - sub-*
++             - prefix:*
 ```
 
 ### version
@@ -83,59 +171,58 @@ None.
 
 The same values under v1's key. The v0 key follows when it differs.
 
-- `github.actions.archived` (v0: `github.controls.actionsMustNotBeArchived`)
-- `github.actions.authorized_sources` (v0: `github.controls.githubActionMustComeFromAuthorizedSources`)
-- `github.actions.known_cves` (v0: `github.controls.actionsMustNotCarryKnownCVEs`)
-- `github.actions.lockfile_missing_refs` (v0: `github.controls.workflowLockfileMustListReferences`)
-- `github.actions.missing_refs` (v0: `github.controls.actionRefsMustExistUpstream`)
-- `github.actions.mutable_remote_code` (v0: `github.controls.actionsMustNotExecuteMutableRemoteCode`)
-- `github.actions.pinned_by_sha` (v0: `github.controls.actionsMustBePinnedByCommitSha`)
-- `github.container.forbidden_tags` (v0: `github.controls.containerImageMustNotUseForbiddenTags`)
-- `github.pipeline.colliding_refs` (v0: `github.controls.externalRefsMustNotCollide`)
-- `github.pipeline.debug_trace` (v0: `github.controls.pipelineMustNotEnableDebugTrace`)
-- `github.pipeline.docker_in_docker` (v0: `github.controls.pipelineMustNotUseDockerInDocker`)
-- `github.pipeline.unverified_scripts` (v0: `github.controls.pipelineMustNotExecuteUnverifiedScripts`)
-- `github.protection.branches` (v0: `github.controls.branchMustBeProtected`)
-- `github.protection.tags` (v0: `github.controls.tagMustBeProtected`)
-- `github.secrets.exported_context` (v0: `github.controls.workflowMustNotExportEntireSecretsContext`)
-- `github.secrets.inherited_secrets` (v0: `github.controls.reusableWorkflowsMustNotInheritSecrets`)
-- `github.secrets.persisted_credentials` (v0: `github.controls.checkoutMustNotPersistCredentials`)
-- `github.workflow.dangerous_triggers` (v0: `github.controls.workflowMustNotUseDangerousTriggers`)
-- `github.workflow.env_injection` (v0: `github.controls.workflowMustNotWriteUntrustedContentToGitHubEnv`)
-- `github.workflow.invalid_workflows` (v0: `github.controls.workflowsMustBeValid`)
-- `github.workflow.missing_permissions` (v0: `github.controls.workflowsMustDeclarePermissions`)
-- `github.workflow.required_actions` (v0: `github.controls.workflowMustIncludeRequiredActions`)
-- `github.workflow.script_injection` (v0: `github.controls.workflowMustNotInjectUserInputInScripts`)
-- `github.workflow.untrusted_cache_writes` (v0: `github.controls.untrustedTriggersMustNotWriteCache`)
-- `github.workflow.untrusted_checkout` (v0: `github.controls.pullRequestTargetMustNotCheckoutHead`)
-- `github.workflow.write_all_permissions` (v0: `github.controls.workflowMustNotGrantPermissionsWriteAll`)
-- `gitlab.components.authorized_sources` (v0: `gitlab.controls.componentMustComeFromAuthorizedSources`)
-- `gitlab.container.authorized_sources` (v0: `gitlab.controls.containerImageMustComeFromAuthorizedSources`)
-- `gitlab.container.forbidden_tags` (v0: `gitlab.controls.containerImageMustNotUseForbiddenTags`)
-- `gitlab.functions.authorized_sources` (v0: `gitlab.controls.functionMustComeFromAuthorizedSources`)
-- `gitlab.includes.forbidden_versions` (v0: `gitlab.controls.includesMustNotUseForbiddenVersions`)
-- `gitlab.includes.outdated` (v0: `gitlab.controls.includesMustBeUpToDate`)
-- `gitlab.merge_request.approval_coverage` (v0: `gitlab.controls.mergeRequestApprovalRulesMustCoverAllProtectedBranches`)
-- `gitlab.merge_request.approval_settings` (v0: `gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant`)
-- `gitlab.merge_request.merge_settings` (v0: `gitlab.controls.mergeRequestSettingsMustBeCompliant`)
-- `gitlab.merge_request.minimum_approvals` (v0: `gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals`)
-- `gitlab.pipeline.colliding_refs` (v0: `gitlab.controls.externalRefsMustNotCollide`)
-- `gitlab.pipeline.debug_trace` (v0: `gitlab.controls.pipelineMustNotEnableDebugTrace`)
-- `gitlab.pipeline.docker_in_docker` (v0: `gitlab.controls.pipelineMustNotUseDockerInDocker`)
-- `gitlab.pipeline.hardcoded_jobs` (v0: `gitlab.controls.pipelineMustNotIncludeHardcodedJobs`)
-- `gitlab.pipeline.overridden_variables` (v0: `gitlab.controls.pipelineMustNotOverrideJobVariables`)
-- `gitlab.pipeline.required_components` (v0: `gitlab.controls.pipelineMustIncludeComponent`)
-- `gitlab.pipeline.required_templates` (v0: `gitlab.controls.pipelineMustIncludeTemplate`)
-- `gitlab.pipeline.unsafe_variable_expansion` (v0: `gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion`)
-- `gitlab.pipeline.unverified_scripts` (v0: `gitlab.controls.pipelineMustNotExecuteUnverifiedScripts`)
-- `gitlab.pipeline.weakened_security_jobs` (v0: `gitlab.controls.securityJobsMustNotBeWeakened`)
-- `gitlab.project.member_quota` (v0: `gitlab.controls.numberOfProjectMembersMustRespectQuota`)
-- `gitlab.project.security_policy_source` (v0: `gitlab.controls.projectMustHaveSecurityPolicySource`)
-- `gitlab.protection.branches` (v0: `gitlab.controls.branchMustBeProtected`)
-- `gitlab.protection.tags` (v0: `gitlab.controls.tagMustBeProtected`)
-- `gitlab.variables.masked` (v0: `gitlab.controls.cicdVariablesMustBeMasked`)
-- `gitlab.variables.protected` (v0: `gitlab.controls.cicdVariablesMustBeProtected`)
-- `mise`
+- `github.repository.protection.branches` (v0: `github.controls.branchMustBeProtected`)
+- `github.repository.protection.tags` (v0: `github.controls.tagMustBeProtected`)
+- `github.workflow.container.forbidden_tags` (v0: `github.controls.containerImageMustNotUseForbiddenTags`)
+- `github.workflow.env.debug_trace` (v0: `github.controls.pipelineMustNotEnableDebugTrace`)
+- `github.workflow.permissions.missing_permissions` (v0: `github.controls.workflowsMustDeclarePermissions`)
+- `github.workflow.permissions.write_all_permissions` (v0: `github.controls.workflowMustNotGrantPermissionsWriteAll`)
+- `github.workflow.run.env_injection` (v0: `github.controls.workflowMustNotWriteUntrustedContentToGitHubEnv`)
+- `github.workflow.run.script_injection` (v0: `github.controls.workflowMustNotInjectUserInputInScripts`)
+- `github.workflow.run.unverified_scripts` (v0: `github.controls.pipelineMustNotExecuteUnverifiedScripts`)
+- `github.workflow.secrets.exported_context` (v0: `github.controls.workflowMustNotExportEntireSecretsContext`)
+- `github.workflow.secrets.inherited_secrets` (v0: `github.controls.reusableWorkflowsMustNotInheritSecrets`)
+- `github.workflow.secrets.persisted_credentials` (v0: `github.controls.checkoutMustNotPersistCredentials`)
+- `github.workflow.services.docker_in_docker` (v0: `github.controls.pipelineMustNotUseDockerInDocker`)
+- `github.workflow.syntax.invalid_workflows` (v0: `github.controls.workflowsMustBeValid`)
+- `github.workflow.triggers.dangerous_triggers` (v0: `github.controls.workflowMustNotUseDangerousTriggers`)
+- `github.workflow.triggers.untrusted_cache_writes` (v0: `github.controls.untrustedTriggersMustNotWriteCache`)
+- `github.workflow.triggers.untrusted_checkout` (v0: `github.controls.pullRequestTargetMustNotCheckoutHead`)
+- `github.workflow.uses.archived` (v0: `github.controls.actionsMustNotBeArchived`)
+- `github.workflow.uses.authorized_sources` (v0: `github.controls.githubActionMustComeFromAuthorizedSources`)
+- `github.workflow.uses.colliding_refs` (v0: `github.controls.externalRefsMustNotCollide`)
+- `github.workflow.uses.known_cves` (v0: `github.controls.actionsMustNotCarryKnownCVEs`)
+- `github.workflow.uses.lockfile_missing_refs` (v0: `github.controls.workflowLockfileMustListReferences`)
+- `github.workflow.uses.missing_refs` (v0: `github.controls.actionRefsMustExistUpstream`)
+- `github.workflow.uses.mutable_remote_code` (v0: `github.controls.actionsMustNotExecuteMutableRemoteCode`)
+- `github.workflow.uses.pinned_by_sha` (v0: `github.controls.actionsMustBePinnedByCommitSha`)
+- `github.workflow.uses.required_actions` (v0: `github.controls.workflowMustIncludeRequiredActions`)
+- `gitlab.ci.image.authorized_sources` (v0: `gitlab.controls.containerImageMustComeFromAuthorizedSources`)
+- `gitlab.ci.image.forbidden_tags` (v0: `gitlab.controls.containerImageMustNotUseForbiddenTags`)
+- `gitlab.ci.include.authorized_components` (v0: `gitlab.controls.componentMustComeFromAuthorizedSources`)
+- `gitlab.ci.include.colliding_refs` (v0: `gitlab.controls.externalRefsMustNotCollide`)
+- `gitlab.ci.include.forbidden_versions` (v0: `gitlab.controls.includesMustNotUseForbiddenVersions`)
+- `gitlab.ci.include.outdated` (v0: `gitlab.controls.includesMustBeUpToDate`)
+- `gitlab.ci.include.required_components` (v0: `gitlab.controls.pipelineMustIncludeComponent`)
+- `gitlab.ci.include.required_templates` (v0: `gitlab.controls.pipelineMustIncludeTemplate`)
+- `gitlab.ci.jobs.hardcoded_jobs` (v0: `gitlab.controls.pipelineMustNotIncludeHardcodedJobs`)
+- `gitlab.ci.jobs.weakened_security_jobs` (v0: `gitlab.controls.securityJobsMustNotBeWeakened`)
+- `gitlab.ci.run.authorized_functions` (v0: `gitlab.controls.functionMustComeFromAuthorizedSources`)
+- `gitlab.ci.script.unsafe_variable_expansion` (v0: `gitlab.controls.pipelineMustNotUseUnsafeVariableExpansion`)
+- `gitlab.ci.script.unverified_scripts` (v0: `gitlab.controls.pipelineMustNotExecuteUnverifiedScripts`)
+- `gitlab.ci.services.docker_in_docker` (v0: `gitlab.controls.pipelineMustNotUseDockerInDocker`)
+- `gitlab.ci.variables.debug_trace` (v0: `gitlab.controls.pipelineMustNotEnableDebugTrace`)
+- `gitlab.ci.variables.overridden_variables` (v0: `gitlab.controls.pipelineMustNotOverrideJobVariables`)
+- `gitlab.project.members.quota` (v0: `gitlab.controls.numberOfProjectMembersMustRespectQuota`)
+- `gitlab.project.merge_request.approval_coverage` (v0: `gitlab.controls.mergeRequestApprovalRulesMustCoverAllProtectedBranches`)
+- `gitlab.project.merge_request.approval_settings` (v0: `gitlab.controls.mergeRequestApprovalSettingsMustBeCompliant`)
+- `gitlab.project.merge_request.merge_settings` (v0: `gitlab.controls.mergeRequestSettingsMustBeCompliant`)
+- `gitlab.project.merge_request.minimum_approvals` (v0: `gitlab.controls.mergeRequestApprovalRulesMustRequireMinimumApprovals`)
+- `gitlab.project.protection.branches` (v0: `gitlab.controls.branchMustBeProtected`)
+- `gitlab.project.protection.tags` (v0: `gitlab.controls.tagMustBeProtected`)
+- `gitlab.project.security_policy.source` (v0: `gitlab.controls.projectMustHaveSecurityPolicySource`)
+- `gitlab.project.variables.masked` (v0: `gitlab.controls.cicdVariablesMustBeMasked`)
+- `gitlab.project.variables.protected` (v0: `gitlab.controls.cicdVariablesMustBeProtected`)
 
 ## Only in v0
 

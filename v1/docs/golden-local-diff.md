@@ -12,7 +12,7 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 48 | 73 | 9 | 44 |
+| 48 | 80 | 9 | 44 |
 
 ## Changed
 
@@ -117,7 +117,7 @@ stderr:
 
 `$ plumber analyze --provider github a/b --controls bogusControl` (v0: `$ plumber analyze --provider github --project a/b --controls bogusControl`), exit 2
 
-The target replaces `--project`. The error lists the v1 controls, alone or after their block (`container`, `github.container`), instead of the camelCase keys, on one error line.
+The target replaces `--project`. The error lists the v1 controls and groups by their path (`github.workflow.container`, `github.workflow`), instead of the camelCase keys, on one error line.
 
 stderr:
 
@@ -173,7 +173,7 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestAnalyze/analyze-unknown-skip-control
@@ -236,7 +236,7 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestCompletion/completion
@@ -438,8 +438,8 @@ stdout:
 - Unknown keys in your config (not in defaults):
 -   extends
 + overlay.plumber.yaml changes 2 keys from the default:
-+   github.container.enabled: true → false
-+   gitlab.container.forbidden_tags.enabled: true → false
++   github.workflow.container.enabled: true → false
++   gitlab.ci.image.forbidden_tags.enabled: true → false
 ```
 
 ### TestConfig/config-diff-no-color
@@ -578,8 +578,8 @@ stdout:
 - Unknown keys in your config (not in defaults):
 -   extends
 + overlay.plumber.yaml changes 2 keys from the default:
-+   github.container.enabled: true → false
-+   gitlab.container.forbidden_tags.enabled: true → false
++   github.workflow.container.enabled: true → false
++   gitlab.ci.image.forbidden_tags.enabled: true → false
 ```
 
 ### TestConfig/config-generate
@@ -686,24 +686,27 @@ stdout:
 ```diff
 + version: "3.0"
 + github:
-+   actions:
-+     authorized_sources:
-+       enabled: true
-+       trust_same_org_actions: false
-+       trusted_github_actions:
-+         - my-org/*
++   workflow:
++     uses:
++       authorized_sources:
++         enabled: true
++         trust_same_org_actions: false
++         trusted_github_actions:
++           - my-org/*
 + gitlab:
-+   container:
-+     forbidden_tags:
-+       enabled: true
-+       tags:
-+         - latest
-+         - dev
++   ci:
++     image:
++       forbidden_tags:
++         enabled: true
++         tags:
++           - latest
++           - dev
 + mise:
 +   enabled: false
 +   lockfile:
 +     enabled: true
-+     require_checksums: false
++     checksums:
++       enabled: false
 ```
 
 stderr:
@@ -824,14 +827,14 @@ stderr:
 -   - Unknown key "notARealOption" in control "workflowsMustDeclarePermissions" (github.controls)
 -
 - Configuration loaded from: warning.plumber.yaml
-+ The command is terminated due to an error: read warning.plumber.yaml: unknown key "github.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)
++ The command is terminated due to an error: read warning.plumber.yaml: unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)
 ```
 
 ### TestExplain/explain-code
 
 `$ plumber explain ISSUE-101`, exit 2 (v0: 0)
 
-`explain` takes a control, not an ISSUE code. `ISSUE-101` exits 2, with the control the code belongs to and the command that explains it.
+`explain` takes a control, not an issue code. `ISSUE-101` exits 2, with the new code, its control and the command that explains it.
 
 stdout:
 
@@ -855,14 +858,14 @@ stdout:
 stderr:
 
 ```diff
-+ The command is terminated due to an error: ISSUE-101 belongs to control container; run 'plumber explain container'
++ The command is terminated due to an error: ISSUE-101 is now GL-CI-IMAGE-1 (gitlab.ci.image); run 'plumber explain gitlab.ci.image'
 ```
 
 ### TestExplain/explain-list
 
 `$ plumber explain --list`, exit 0
 
-`--list` prints the controls of each analyzer with their descriptions, instead of the ISSUE codes.
+`--list` prints the controls of each analyzer with their descriptions, instead of the issue codes.
 
 stdout:
 
@@ -969,26 +972,40 @@ stdout:
 - ISSUE-904   No static analysis scanner runs in CI
 - ISSUE-905   Repository has no SECURITY.md policy file
 + github:
-+   github.actions        The third-party actions the workflows use.
-+   github.container      Where the jobs' container images come from and how they are referenced.
-+   github.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
-+   github.protection     The protection of branches and tags in the project settings.
-+   github.secrets        How the workflows handle secrets and credentials.
-+   github.workflow       The workflows' triggers, permissions and scripts, and the actions they must use.
++   github.repository.protection    The protection of branches and tags in the repository settings.
++   github.workflow.container       Where the jobs' container images come from and how they are referenced.
++   github.workflow.env             The environment variables the workflows set.
++   github.workflow.jobs            Whether the security jobs can still fail the workflow.
++   github.workflow.permissions     The permissions the workflows give their token.
++   github.workflow.run             The scripts the steps run.
++   github.workflow.runners         The runners the jobs run on.
++   github.workflow.secrets         How the workflows handle secrets and credentials.
++   github.workflow.services        The services the jobs start.
++   github.workflow.syntax          Whether GitHub can read the workflows.
++   github.workflow.triggers        What the events that start the workflows let untrusted code do.
++   github.workflow.uses            The actions and reusable workflows the workflows use: where they come from, their versions, and the ones that must be there.
 +
 + gitlab:
-+   gitlab.components     Where the CI/CD components come from.
-+   gitlab.container      Where the jobs' container images come from and how they are referenced.
-+   gitlab.functions      Where the CI/CD functions come from.
-+   gitlab.includes       The versions of the templates and components the pipeline includes.
-+   gitlab.merge_request  The approval rules and the merge request settings of the project.
-+   gitlab.pipeline       What the jobs run, where they run, how they are configured, and what the pipeline must include.
-+   gitlab.project        The members of the project and its security policy project.
-+   gitlab.protection     The protection of branches and tags in the project settings.
-+   gitlab.variables      The CI/CD variables set in the project settings.
++   gitlab.ci.image                 Where the jobs' images come from and how they are referenced.
++   gitlab.ci.include               What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.
++   gitlab.ci.jobs                  Where the jobs are defined, and whether the security jobs can still fail the pipeline.
++   gitlab.ci.run                   The CI/CD functions the jobs run.
++   gitlab.ci.runners               The runners the jobs run on.
++   gitlab.ci.script                The commands the jobs run.
++   gitlab.ci.services              The services the jobs start.
++   gitlab.ci.variables             The variables the CI configuration sets.
++   gitlab.project.members          The members of the project.
++   gitlab.project.merge_request    The approval rules and the merge request settings of the project.
++   gitlab.project.protection       The protection of branches and tags in the project settings.
++   gitlab.project.security_policy  The security policy project linked to the project.
++   gitlab.project.variables        The CI/CD variables set in the project settings.
 +
 + mise:
-+   mise.mise             The mise files of the repository: lockfiles, versions, sources and tasks.
++   mise.config                     The mise configs of the repository: having one, and committing no local config.
++   mise.lockfile                   The mise lockfiles, which pin what every tool request installs.
++   mise.sources                    Where mise downloads the tools from.
++   mise.tasks                      The tasks the mise projects declare.
++   mise.versions                   The tool versions the mise configs ask for.
 ```
 
 ### TestExplain/explain-unknown-code
@@ -1129,7 +1146,7 @@ stdout:
 + gitlab analyzers run when their files are there, and mise when the configuration
 + turns it on. It needs no token and sends no request, so imports and settings
 + aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
-+ or gitlab.ci_file names, and its include:local files, and it warns when other
++ or gitlab.ci.file names, and its include:local files, and it warns when other
 + includes aren't read. --offline takes no target, no --ref and no --provider.
 
 - Flags (auto-detected from git remote if not specified; TARGET sets them for you):
@@ -1137,9 +1154,8 @@ stdout:
 -   --github-url    GitHub Enterprise Server API host (empty = api.github.com)
 -   --project       Full path of the project (auto-detected from git remote)
 -   --provider      Force github or gitlab when the host does not tell
-+ --controls and --skip-controls take a control alone, such as container, for
-+ every analyzer that has it, or after the block of .plumber.yaml it is in, such
-+ as github.container.
++ --controls and --skip-controls take the path of a control in .plumber.yaml, such
++ as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
 
 - Optional flags:
 -   --config           Path to .plumber.yaml config file (default: .plumber.yaml)
@@ -1210,7 +1226,7 @@ stdout:
 -   plumber analyze --pbom-cyclonedx pbom.cdx --no-controls --print=false
 +   plumber analyze owner/repo --provider github
 +   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
-+   plumber analyze --skip-controls github.container
++   plumber analyze --skip-controls github.workflow.container
 +   plumber analyze --offline
 
   Usage:
@@ -1257,7 +1273,7 @@ stdout:
 +       --offline[=true|false]    Read the files of the working directory: no provider, no token, no imports or settings
 +       --ci-file file            With --offline, the GitLab CI file to read (default: .gitlab-ci.yml)
 +   -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
-+       --controls strings        Run only the listed controls (comma-separated): container, or github.container
++       --controls strings        Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci
 +       --skip-controls strings   Run every control but the listed ones (comma-separated)
 +       --min-score score         Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
 +   -o, --output string           Write the JSON report to this file instead of stdout
@@ -1609,7 +1625,7 @@ stdout:
 
 `$ plumber explain --help`, exit 0
 
-The help of `explain <control>`, with `--list` only. `--all`, `--json` and the ISSUE code argument are gone, and `-a` comes back with the outputs (step 12). The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+The help of `explain <control>`, with `--list` only. `--all`, `--json` and the issue code argument are gone, and `-a` comes back with the outputs (step 12). The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
@@ -1629,17 +1645,16 @@ stdout:
 - --project owner/repo (with --provider when two providers have it) reads that
 - project's last run instead, and --run report.json reads a report written by
 - plumber analyze --output, a CI artifact for instance.
-+ A control alone covers every analyzer that has it. After the block of
-+ .plumber.yaml it is in, such as github.container, it covers that block's
-+ analyzer only. Use --list to see all available controls, by analyzer.
++ A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
++ --list to see all available controls, by analyzer.
 
   Examples:
 -   plumber explain ISSUE-412
 -   plumber explain -a 1
 -   plumber explain -a all --project owner/repo
 -   plumber explain -a 2 --run plumber-report.json
-+   plumber explain container
-+   plumber explain gitlab.container
++   plumber explain gitlab.ci.image
++   plumber explain github.workflow.container
 +   plumber explain --list
 
   Usage:
@@ -1831,14 +1846,14 @@ stderr:
 
 ### TestAnalyze/analyze-check-as-control
 
-`$ plumber analyze --provider github a/b --controls container.forbidden_tags`, exit 2
+`$ plumber analyze --provider github a/b --controls gitlab.ci.image.forbidden_tags`, exit 2
 
-New in v1: `--controls` takes control names. `container.forbidden_tags` is a check of the control `container`, so the error lists the valid controls.
+New in v1: `--controls` takes control names. `gitlab.ci.image.forbidden_tags` is a check of the control `gitlab.ci.image`, so the error lists the valid controls.
 
 stderr:
 
 ```
-The command is terminated due to an error: unknown control names: container.forbidden_tags (valid: actions, components, container, functions, github.actions, github.container, github.pipeline, github.protection, github.secrets, github.workflow, gitlab.components, gitlab.container, gitlab.functions, gitlab.includes, gitlab.merge_request, gitlab.pipeline, gitlab.project, gitlab.protection, gitlab.variables, includes, merge_request, mise, mise.mise, pipeline, project, protection, secrets, variables, workflow)
+The command is terminated due to an error: unknown control names: gitlab.ci.image.forbidden_tags (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestAnalyze/analyze-ci-file-with-target
@@ -1867,14 +1882,14 @@ The command is terminated due to an error: read <WORK>/.plumber.yaml: this is a 
 
 ### TestAnalyze/analyze-config-off
 
-`$ plumber analyze --provider github a/b -c overlay.plumber.yaml --controls container`, exit 2
+`$ plumber analyze --provider github a/b -c overlay.plumber.yaml --controls github.workflow.container`, exit 2
 
 New row: `--controls` can't name a control that the configuration turns off.
 
 stderr:
 
 ```
-The command is terminated due to an error: controls turned off in the configuration: container
+The command is terminated due to an error: controls turned off in the configuration: github.workflow.container
 ```
 
 ### TestAnalyze/analyze-config-v0
@@ -1889,9 +1904,21 @@ stderr:
 The command is terminated due to an error: read legacy.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it
 ```
 
+### TestAnalyze/analyze-control-without-its-block
+
+`$ plumber analyze --provider github a/b --controls variables`, exit 2
+
+New row: `--controls` takes the full path of a control or of a group. `variables` alone could be two controls of GitLab, so it's an error that lists the valid names.
+
+stderr:
+
+```
+The command is terminated due to an error: unknown control names: variables (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
+```
+
 ### TestAnalyze/analyze-controls-and-skip-controls
 
-`$ plumber analyze --provider github a/b --controls container --skip-controls container`, exit 2
+`$ plumber analyze --provider github a/b --controls github.workflow.container --skip-controls github.workflow.container`, exit 2
 
 New row: `--controls` and `--skip-controls` can't be used together.
 
@@ -1975,9 +2002,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-801",
+      "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
-      "control": "workflow",
+      "control": "workflow.permissions",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 3,
@@ -1985,9 +2012,9 @@ stdout:
       "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -1997,9 +2024,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -2015,7 +2042,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
@@ -2025,9 +2052,9 @@ WRN found 3 findings
 
 ### TestAnalyze/analyze-offline-authorized-runners
 
-`$ plumber analyze --offline -c runners.plumber.yaml --controls gitlab.pipeline`, exit 1
+`$ plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-511 and ISSUE-512 on GitLab jobs.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-RUNNERS-1` and `GL-CI-RUNNERS-2` on GitLab jobs.
 
 stdout:
 
@@ -2035,9 +2062,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 2,
@@ -2045,9 +2072,9 @@ stdout:
       "message": "Job `deploy` has the capability `secrets_access` (`gitlab-secrets`) and asks for the runner label `shared-gpu`, and `shared-gpu` is a forbidden label."
     },
     {
-      "code": "ISSUE-512",
+      "code": "GL-CI-RUNNERS-2",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 8,
@@ -2055,9 +2082,9 @@ stdout:
       "message": "Job `release` has the capability `secrets_access` (`oidc`) and asks for the runner label `$POOL`, and `$POOL` could hold a forbidden label."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 14,
@@ -2065,9 +2092,9 @@ stdout:
       "message": "Job `publish` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 26,
@@ -2075,9 +2102,9 @@ stdout:
       "message": "Job `publish-if` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 29,
@@ -2085,9 +2112,9 @@ stdout:
       "message": "Job `publish-not` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 32,
@@ -2095,9 +2122,9 @@ stdout:
       "message": "Job `publish-output` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 35,
@@ -2105,9 +2132,9 @@ stdout:
       "message": "Job `publish-heredoc` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 42,
@@ -2115,9 +2142,9 @@ stdout:
       "message": "Job `notes` has the capability `secrets_access` (`vault`) and asks for the runner label `shared`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
-      "control": "pipeline",
+      "control": "ci.runners",
       "severity": "high",
       "file": "runners/ci.yml",
       "line": 49,
@@ -2131,15 +2158,14 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
 WRN found 9 findings
 ```
 
 ### TestAnalyze/analyze-offline-block-control
 
-`$ plumber analyze --offline --controls gitlab.container`, exit 1
+`$ plumber analyze --offline --controls gitlab.ci.image`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.container` names a control after its block.
+New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.ci.image` takes the full path of a control.
 
 stdout:
 
@@ -2147,9 +2173,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -2159,9 +2185,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -2184,7 +2210,7 @@ WRN found 2 findings
 
 `$ plumber analyze --offline -c ci-file.plumber.yaml`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. Same as `analyze-offline-include-local`, with the CI file named by `gitlab.ci_file` in the configuration.
+New in v1: `--offline` reads the files of the working directory and sends no request. Same as `analyze-offline-include-local`, with the CI file named by `gitlab.ci.file` in the configuration.
 
 stdout:
 
@@ -2192,9 +2218,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2204,9 +2230,9 @@ stdout:
       "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2222,15 +2248,15 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
-WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
 ```
 
 ### TestAnalyze/analyze-offline-degraded
 
-`$ plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.pipeline`, exit 3
+`$ plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.ci.runners`, exit 3
 
 New in v1: `--offline` reads the files of the working directory and sends no request. A script that can't be read is listed, and the run exits 3: its findings aren't complete.
 
@@ -2245,7 +2271,6 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
 WRN gitlab: the script degraded/deploy.sh isn't read, so what it runs isn't checked: read <WORK>/degraded/deploy.sh: is a directory
 WRN degraded: 1 read failed
   the script degraded/deploy.sh  is a directory
@@ -2253,9 +2278,9 @@ WRN degraded: 1 read failed
 
 ### TestAnalyze/analyze-offline-forbidden-versions
 
-`$ plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.includes`, exit 1
+`$ plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.ci.include`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-404, which needs only the text of the includes.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-INCLUDE-3`, which needs only the text of the includes.
 
 stdout:
 
@@ -2263,9 +2288,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-404",
+      "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
-      "control": "includes",
+      "control": "ci.include",
       "severity": "medium",
       "file": "versions/ci.yml",
       "line": 3,
@@ -2273,9 +2298,9 @@ stdout:
       "message": "The include `/build.yml` uses the forbidden version `main`."
     },
     {
-      "code": "ISSUE-404",
+      "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
-      "control": "includes",
+      "control": "ci.include",
       "severity": "medium",
       "file": "versions/ci.yml",
       "line": 6,
@@ -2283,14 +2308,34 @@ stdout:
       "message": "The include `/test.yml` uses the forbidden version `develop`."
     },
     {
-      "code": "ISSUE-404",
+      "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
-      "control": "includes",
+      "control": "ci.include",
       "severity": "medium",
       "file": "versions/ci.yml",
       "line": 11,
       "job": "",
       "message": "The include `gitlab.com/c/ci/scan` uses the forbidden version `~latest`."
+    },
+    {
+      "code": "GL-CI-INCLUDE-8",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "high",
+      "file": "versions/ci.yml",
+      "line": 11,
+      "job": "",
+      "message": "The component `gitlab.com/c/ci/scan` comes from an untrusted source."
+    },
+    {
+      "code": "GL-CI-INCLUDE-8",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "high",
+      "file": "versions/ci.yml",
+      "line": 12,
+      "job": "",
+      "message": "The component `gitlab.com/c/ci/deploy` comes from an untrusted source."
     }
   ]
 }
@@ -2299,16 +2344,17 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN gitlab: offline, 5 includes of versions/ci.yml aren't in the repository and aren't read
-WRN found 3 findings
+WRN found 5 findings
 ```
 
 ### TestAnalyze/analyze-offline-github-authorized-runners
 
-`$ plumber analyze --offline -c runners.plumber.yaml --controls github.pipeline`, exit 1
+`$ plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-511 and ISSUE-512 on GitHub jobs, the combinations of a matrix included.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-RUNNERS-1` and `GH-WORKFLOW-RUNNERS-2` on GitHub jobs, the combinations of a matrix included.
 
 stdout:
 
@@ -2316,9 +2362,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-511",
+      "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
-      "control": "pipeline",
+      "control": "workflow.runners",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 8,
@@ -2326,9 +2372,9 @@ stdout:
       "message": "Job `hosted` has the capability `secrets_access` (`github-secrets`) and asks for the runner label `ubuntu-latest`, which a GitHub-hosted runner can pick up."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
-      "control": "pipeline",
+      "control": "workflow.runners",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 19,
@@ -2336,9 +2382,9 @@ stdout:
       "message": "Job `gpu` has the capability `secrets_access` (`vault`) and asks for the runner labels `self-hosted`, `corp`, `big-GPU`, and `big-GPU` is a forbidden label."
     },
     {
-      "code": "ISSUE-511",
+      "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
-      "control": "pipeline",
+      "control": "workflow.runners",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 35,
@@ -2346,9 +2392,9 @@ stdout:
       "message": "Job `matrix` has the capability `secrets_access` (`vault`) and in the matrix combination `pool=shared` asks for the runner group `shared-runners`, which satisfies no authorized runner."
     },
     {
-      "code": "ISSUE-512",
+      "code": "GH-WORKFLOW-RUNNERS-2",
       "analyzer": "github",
-      "control": "pipeline",
+      "control": "workflow.runners",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 39,
@@ -2362,16 +2408,15 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs
 WRN github: offline, 1 import from another repository isn't read
 WRN found 4 findings
 ```
 
 ### TestAnalyze/analyze-offline-github-lockfile
 
-`$ plumber analyze --offline --controls github.actions,github.pipeline`, exit 1
+`$ plumber analyze --offline --controls github.workflow.uses`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-718: the workflow uses actions that its entry in `actions.lock` doesn't list.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-USES-11`: the workflow uses actions that its entry in `actions.lock` doesn't list.
 
 stdout:
 
@@ -2379,9 +2424,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/locked.yml",
       "line": 6,
@@ -2389,9 +2434,9 @@ stdout:
       "message": "Job `listed` uses the action `acme/setup@v1`, whose source isn't authorized."
     },
     {
-      "code": "ISSUE-718",
+      "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "medium",
       "file": ".github/workflows/locked.yml",
       "line": 7,
@@ -2399,19 +2444,9 @@ stdout:
       "message": "Job `listed` uses the action `actions/checkout@v6`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
-      "control": "actions",
-      "severity": "high",
-      "file": ".github/workflows/locked.yml",
-      "line": 8,
-      "job": "listed",
-      "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, whose source isn't authorized."
-    },
-    {
-      "code": "ISSUE-718",
-      "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "medium",
       "file": ".github/workflows/locked.yml",
       "line": 8,
@@ -2419,9 +2454,19 @@ stdout:
       "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
     },
     {
-      "code": "ISSUE-718",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 8,
+      "job": "listed",
+      "message": "Job `listed` uses the action `acme/build@2222222222222222222222222222222222222222`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-11",
+      "analyzer": "github",
+      "control": "workflow.uses",
       "severity": "medium",
       "file": ".github/workflows/locked.yml",
       "line": 9,
@@ -2429,29 +2474,9 @@ stdout:
       "message": "Job `listed` uses the action `b/r/tools@v1`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
-      "control": "actions",
-      "severity": "high",
-      "file": ".github/workflows/locked.yml",
-      "line": 13,
-      "job": "missing",
-      "message": "Job `missing` uses the action `Acme/Build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
-    },
-    {
-      "code": "ISSUE-713",
-      "analyzer": "github",
-      "control": "actions",
-      "severity": "high",
-      "file": ".github/workflows/locked.yml",
-      "line": 13,
-      "job": "missing",
-      "message": "Job `missing` uses the action `Acme/Build@v2`, whose source isn't authorized."
-    },
-    {
-      "code": "ISSUE-718",
-      "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "medium",
       "file": ".github/workflows/locked.yml",
       "line": 13,
@@ -2459,9 +2484,29 @@ stdout:
       "message": "Job `missing` uses the action `Acme/Build@v2`, which the lockfile entry of `.github/workflows/locked.yml` doesn't list: the run doesn't start. Run `gh actions-lock`."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 13,
+      "job": "missing",
+      "message": "Job `missing` uses the action `Acme/Build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-7",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "high",
+      "file": ".github/workflows/locked.yml",
+      "line": 13,
+      "job": "missing",
+      "message": "Job `missing` uses the action `Acme/Build@v2`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/locked.yml",
       "line": 15,
@@ -2469,9 +2514,9 @@ stdout:
       "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref, which workflow lockfiles don't cover. Pin it to a commit SHA."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/locked.yml",
       "line": 15,
@@ -2479,9 +2524,9 @@ stdout:
       "message": "Job `call` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/unlocked.yml",
       "line": 6,
@@ -2489,9 +2534,9 @@ stdout:
       "message": "Job `build` uses the action `acme/setup@v1` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/unlocked.yml",
       "line": 6,
@@ -2499,9 +2544,9 @@ stdout:
       "message": "Job `build` uses the action `acme/setup@v1`, whose source isn't authorized."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/unlocked.yml",
       "line": 7,
@@ -2509,9 +2554,9 @@ stdout:
       "message": "Job `build` uses the action `acme/build` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/unlocked.yml",
       "line": 7,
@@ -2519,9 +2564,9 @@ stdout:
       "message": "Job `build` uses the action `acme/build`, whose source isn't authorized."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": "tools/action.yml",
       "line": 5,
@@ -2529,9 +2574,19 @@ stdout:
       "message": "The action uses the action `acme/setup@v1`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
+      "severity": "medium",
+      "file": "tools/action.yml",
+      "line": 6,
+      "job": "",
+      "message": "The action uses the action `acme/build@v2`, which the lockfile entry of `.github/workflows/own.yml` doesn't list: the step fails. Run `gh actions-lock --migrate-local-actions`. Imported through `.github/workflows/own.yml` > `./tools`."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
       "severity": "high",
       "file": "tools/action.yml",
       "line": 6,
@@ -2539,24 +2594,14 @@ stdout:
       "message": "The action uses the action `acme/build@v2` with a mutable ref, which the workflow lockfile doesn't list. Pin it to a commit SHA. Imported through `.github/workflows/own.yml` > `./tools`."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": "tools/action.yml",
       "line": 6,
       "job": "",
       "message": "The action uses the action `acme/build@v2`, whose source isn't authorized. Imported through `.github/workflows/own.yml` > `./tools`."
-    },
-    {
-      "code": "ISSUE-718",
-      "analyzer": "github",
-      "control": "actions",
-      "severity": "medium",
-      "file": "tools/action.yml",
-      "line": 6,
-      "job": "",
-      "message": "The action uses the action `acme/build@v2`, which the lockfile entry of `.github/workflows/own.yml` doesn't list: the step fails. Run `gh actions-lock --migrate-local-actions`. Imported through `.github/workflows/own.yml` > `./tools`."
     }
   ]
 }
@@ -2565,7 +2610,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
@@ -2575,9 +2620,9 @@ WRN found 18 findings
 
 ### TestAnalyze/analyze-offline-github-own-action
 
-`$ plumber analyze --offline --controls github.actions`, exit 1
+`$ plumber analyze --offline --controls github.workflow.uses`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-714 in the action that the repository itself publishes.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-USES-8` in the action that the repository itself publishes.
 
 stdout:
 
@@ -2585,9 +2630,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-714",
+      "code": "GH-WORKFLOW-USES-8",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": "lib/main.js",
       "line": 3,
@@ -2601,7 +2646,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
@@ -2621,9 +2666,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -2633,9 +2678,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -2651,9 +2696,57 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
-WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+WRN found 2 findings
+```
+
+### TestAnalyze/analyze-offline-group
+
+`$ plumber analyze --offline --controls gitlab.ci`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.ci` runs every control of the group.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "GL-CI-IMAGE-2",
+      "analyzer": "gitlab",
+      "control": "ci.image",
+      "severity": "medium",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
+    },
+    {
+      "code": "GL-CI-IMAGE-3",
+      "analyzer": "gitlab",
+      "control": "ci.image",
+      "severity": "high",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "build",
+      "image": "alpine:latest",
+      "tag": "latest",
+      "message": "Job `build` uses image `alpine:latest` without a digest."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
 ```
 
@@ -2669,9 +2762,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-307",
+      "code": "GH-WORKFLOW-SECRETS-2",
       "analyzer": "github",
-      "control": "secrets",
+      "control": "workflow.secrets",
       "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 7,
@@ -2679,9 +2772,9 @@ stdout:
       "message": "`actions/checkout@v6` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
     },
     {
-      "code": "ISSUE-701",
+      "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 14,
@@ -2689,9 +2782,9 @@ stdout:
       "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1` with a mutable ref. Pin it to a commit SHA."
     },
     {
-      "code": "ISSUE-713",
+      "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
-      "control": "actions",
+      "control": "workflow.uses",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 14,
@@ -2699,9 +2792,9 @@ stdout:
       "message": "Job `shared` calls the reusable workflow `acme/ci/.github/workflows/shared.yml@v1`, whose source isn't authorized."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": "ci/inner/action.yaml",
       "line": 5,
@@ -2711,9 +2804,9 @@ stdout:
       "message": "The action uses the forbidden tag `latest` of image `alpine:latest`. Imported through `.github/workflows/ci.yml` > `./ci/outer` > `./ci/inner`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": "ci/inner/action.yaml",
       "line": 5,
@@ -2729,7 +2822,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
@@ -2750,9 +2843,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2762,9 +2855,9 @@ stdout:
       "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2780,9 +2873,9 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
-WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
 ```
 
@@ -2798,9 +2891,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2810,9 +2903,9 @@ stdout:
       "message": "Job `lint` uses the forbidden tag `latest` of image `golangci/golangci-lint:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "gitlab/jobs.yml",
       "line": 2,
@@ -2828,16 +2921,16 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
-WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN gitlab: offline, 4 includes of gitlab/remote.yml aren't in the repository and aren't read
 WRN found 2 findings
 ```
 
 ### TestAnalyze/analyze-offline-include-wildcard
 
-`$ plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.container`, exit 1
+`$ plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.ci.image`, exit 1
 
 New in v1: `--offline` reads the files of the working directory and sends no request. An `include:local` with a wildcard reads every file it matches.
 
@@ -2847,9 +2940,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "wildcard/jobs/build.yml",
       "line": 2,
@@ -2859,9 +2952,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "wildcard/jobs/build.yml",
       "line": 2,
@@ -2871,9 +2964,9 @@ stdout:
       "message": "Job `build` uses image `node:latest` without a digest."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "wildcard/jobs/deploy/eu/prod.yml",
       "line": 2,
@@ -2883,9 +2976,9 @@ stdout:
       "message": "Job `prod-eu` uses the forbidden tag `latest` of image `debian:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "wildcard/jobs/deploy/eu/prod.yml",
       "line": 2,
@@ -2895,9 +2988,9 @@ stdout:
       "message": "Job `prod-eu` uses image `debian:latest` without a digest."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": "wildcard/jobs/deploy/prod.yml",
       "line": 2,
@@ -2907,9 +3000,9 @@ stdout:
       "message": "Job `prod` uses the forbidden tag `latest` of image `alpine:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": "wildcard/jobs/deploy/prod.yml",
       "line": 2,
@@ -2940,9 +3033,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-801",
+      "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
-      "control": "workflow",
+      "control": "workflow.permissions",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 3,
@@ -2950,9 +3043,9 @@ stdout:
       "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -2962,9 +3055,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -2974,9 +3067,9 @@ stdout:
       "message": "Job `build` uses image `node:latest` without a digest."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "medium",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -2986,9 +3079,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `alpine:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
-      "control": "container",
+      "control": "ci.image",
       "severity": "high",
       "file": ".gitlab-ci.yml",
       "line": 2,
@@ -3004,14 +3097,14 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
-INF gitlab: offline, the provider isn't read, so these checks don't run: includes.outdated, pipeline.colliding_refs, protection.branches, protection.tags
-WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 5 findings
 ```
 
@@ -3019,7 +3112,7 @@ WRN found 5 findings
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1001.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-1`.
 
 stdout:
 
@@ -3027,9 +3120,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1001",
+      "code": "MISE-LOCKFILE-1",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "high",
       "file": "mise-lockfile/issue-1001/mise.toml",
       "line": 2,
@@ -3050,7 +3143,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1002.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-2`.
 
 stdout:
 
@@ -3058,9 +3151,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1002",
+      "code": "MISE-LOCKFILE-2",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "high",
       "file": "mise-lockfile/issue-1002/mise.toml",
       "line": 2,
@@ -3081,7 +3174,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1003.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-3`.
 
 stdout:
 
@@ -3089,9 +3182,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1003",
+      "code": "MISE-LOCKFILE-3",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "high",
       "file": "mise-lockfile/issue-1003/mise.toml",
       "line": 3,
@@ -3112,7 +3205,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1004.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-5`.
 
 stdout:
 
@@ -3120,9 +3213,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1004",
+      "code": "MISE-LOCKFILE-5",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "high",
       "file": "mise-lockfile/issue-1004/mise.lock",
       "line": 13,
@@ -3143,7 +3236,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1005.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-7`.
 
 stdout:
 
@@ -3151,9 +3244,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1005",
+      "code": "MISE-LOCKFILE-7",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "medium",
       "file": "mise-lockfile/issue-1005/mise.lock",
       "line": 13,
@@ -3174,7 +3267,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1006.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-8`.
 
 stdout:
 
@@ -3182,9 +3275,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1006",
+      "code": "MISE-LOCKFILE-8",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "medium",
       "file": "mise-lockfile/issue-1006/mise.lock",
       "line": 13,
@@ -3205,7 +3298,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1007. One finding names every platform the tool isn't locked for.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-9`. One finding names every platform the tool isn't locked for.
 
 stdout:
 
@@ -3213,9 +3306,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1007",
+      "code": "MISE-LOCKFILE-9",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "low",
       "file": "mise-lockfile/issue-1007/mise.lock",
       "line": 3,
@@ -3236,7 +3329,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1008.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-10`.
 
 stdout:
 
@@ -3244,9 +3337,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1008",
+      "code": "MISE-LOCKFILE-10",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "low",
       "file": "mise-lockfile/issue-1008/mise.lock",
       "line": 1,
@@ -3267,7 +3360,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1009.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-4`.
 
 stdout:
 
@@ -3275,9 +3368,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1009",
+      "code": "MISE-LOCKFILE-4",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "medium",
       "file": "mise-lockfile/issue-1009/.tool-versions",
       "line": 2,
@@ -3298,7 +3391,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1011.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-VERSIONS-1`.
 
 stdout:
 
@@ -3306,9 +3399,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1011",
+      "code": "MISE-VERSIONS-1",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "versions",
       "severity": "high",
       "file": "mise-sources/issue-1011/mise.toml",
       "line": 2,
@@ -3329,7 +3422,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1012.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-VERSIONS-2`.
 
 stdout:
 
@@ -3337,9 +3430,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1012",
+      "code": "MISE-VERSIONS-2",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "versions",
       "severity": "high",
       "file": "mise-sources/issue-1012/mise.toml",
       "line": 2,
@@ -3360,7 +3453,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1013.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-1`.
 
 stdout:
 
@@ -3368,9 +3461,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1013",
+      "code": "MISE-SOURCES-1",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "sources",
       "severity": "high",
       "file": "mise-sources/issue-1013/mise.toml",
       "line": 2,
@@ -3391,7 +3484,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1014.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-2`.
 
 stdout:
 
@@ -3399,9 +3492,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1014",
+      "code": "MISE-SOURCES-2",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "sources",
       "severity": "high",
       "file": "mise-sources/issue-1014/mise.lock",
       "line": 8,
@@ -3422,7 +3515,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1015.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-3`.
 
 stdout:
 
@@ -3430,9 +3523,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1015",
+      "code": "MISE-SOURCES-3",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "sources",
       "severity": "high",
       "file": "mise-sources/issue-1015/mise.toml",
       "line": 3,
@@ -3453,7 +3546,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1016.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-4`.
 
 stdout:
 
@@ -3461,9 +3554,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1016",
+      "code": "MISE-SOURCES-4",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "sources",
       "severity": "medium",
       "file": "mise-sources/issue-1016/mise.toml",
       "line": 3,
@@ -3484,7 +3577,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1017. The finding also names the include that can't be read, a git repository.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-TASKS-1`. The finding also names the include that can't be read, a git repository.
 
 stdout:
 
@@ -3492,9 +3585,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1017",
+      "code": "MISE-TASKS-1",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "tasks",
       "severity": "medium",
       "file": "api/mise.toml",
       "line": 0,
@@ -3515,7 +3608,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1018.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-6`.
 
 stdout:
 
@@ -3523,9 +3616,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1018",
+      "code": "MISE-LOCKFILE-6",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "lockfile",
       "severity": "high",
       "file": "mise-lockfile/issue-1018/mise.lock",
       "line": 3,
@@ -3546,7 +3639,7 @@ WRN found 1 finding
 
 `$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1019.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-CONFIG-2`.
 
 stdout:
 
@@ -3554,9 +3647,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1019",
+      "code": "MISE-CONFIG-2",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "config",
       "severity": "high",
       "file": "mise-lockfile/issue-1019/mise.local.toml",
       "line": 0,
@@ -3612,7 +3705,7 @@ WRN degraded: 1 read failed
 
 `$ plumber analyze --offline`, exit 0
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `mise.required` is satisfied by a mise config in a subfolder, so there is no finding.
+New in v1: `--offline` reads the files of the working directory and sends no request. `mise.config.required` is satisfied by a mise config in a subfolder, so there is no finding.
 
 stdout:
 
@@ -3626,7 +3719,7 @@ stdout:
 
 `$ plumber analyze --offline`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-1010: the repository has no mise config.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-CONFIG-1`: the repository has no mise config.
 
 stdout:
 
@@ -3634,14 +3727,45 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-1010",
+      "code": "MISE-CONFIG-1",
       "analyzer": "mise",
-      "control": "mise",
+      "control": "config",
       "severity": "medium",
       "file": "",
       "line": 0,
       "job": "",
       "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
+### TestAnalyze/analyze-offline-mise-sources-alone
+
+`$ plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. `mise.lockfile` isn't in the run, so `mise.sources` reports the tool that no lockfile traces to a backend.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "MISE-SOURCES-1",
+      "analyzer": "mise",
+      "control": "sources",
+      "severity": "high",
+      "file": "mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "Tool `node` can't be traced to a backend: no entry in `mise.lock` records it."
     }
   ]
 }
@@ -3667,9 +3791,40 @@ stdout:
 }
 ```
 
+### TestAnalyze/analyze-offline-mise-tools-off
+
+`$ plumber analyze --offline -c mise-tools-off.plumber.yaml --controls mise.sources`, exit 1
+
+New in v1: `--offline` reads the files of the working directory and sends no request. `mise.sources.tools` is off, so the registries of every tool are checked.
+
+stdout:
+
+```
+{
+  "findings": [
+    {
+      "code": "MISE-SOURCES-2",
+      "analyzer": "mise",
+      "control": "sources",
+      "severity": "high",
+      "file": "mise.lock",
+      "line": 8,
+      "job": "",
+      "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age.tar.gz`, which isn't a trusted registry."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+```
+
 ### TestAnalyze/analyze-offline-mise-unread
 
-`$ plumber analyze --offline --controls container,mise`, exit 3
+`$ plumber analyze --offline --controls github.workflow.container,mise`, exit 3
 
 New in v1: `--offline` reads the files of the working directory and sends no request. A `mise.toml` that isn't valid TOML is listed, and the run exits 3. The findings of the other analyzers stay. The old CLI stopped.
 
@@ -3679,9 +3834,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 5,
@@ -3691,9 +3846,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 5,
@@ -3726,9 +3881,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-801",
+      "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
-      "control": "workflow",
+      "control": "workflow.permissions",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 3,
@@ -3736,9 +3891,9 @@ stdout:
       "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -3748,9 +3903,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -3766,7 +3921,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
@@ -3786,9 +3941,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-801",
+      "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
-      "control": "workflow",
+      "control": "workflow.permissions",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 3,
@@ -3796,9 +3951,9 @@ stdout:
       "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions."
     },
     {
-      "code": "ISSUE-102",
+      "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "medium",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -3808,9 +3963,9 @@ stdout:
       "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`."
     },
     {
-      "code": "ISSUE-103",
+      "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
-      "control": "container",
+      "control": "workflow.container",
       "severity": "high",
       "file": ".github/workflows/ci.yml",
       "line": 6,
@@ -3826,7 +3981,7 @@ stdout:
 stderr:
 
 ```
-INF github: offline, the provider isn't read, so these checks don't run: protection.branches, protection.tags, pipeline.colliding_refs, actions.archived, actions.missing_refs, actions.known_cves
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
 WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
@@ -3848,9 +4003,9 @@ The command is terminated due to an error: nothing to analyze in <WORK>: no file
 
 ### TestAnalyze/analyze-offline-untrusted-components
 
-`$ plumber analyze --offline --ci-file components/ci.yml --controls gitlab.components`, exit 1
+`$ plumber analyze --offline --ci-file components/ci.yml --controls gitlab.ci.include`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers ISSUE-414, which needs only the text of the includes.
+New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-INCLUDE-8`, which needs only the text of the includes.
 
 stdout:
 
@@ -3858,9 +4013,9 @@ stdout:
 {
   "findings": [
     {
-      "code": "ISSUE-414",
+      "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
-      "control": "components",
+      "control": "ci.include",
       "severity": "high",
       "file": "components/ci.yml",
       "line": 6,
@@ -3868,9 +4023,9 @@ stdout:
       "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
     },
     {
-      "code": "ISSUE-414",
+      "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
-      "control": "components",
+      "control": "ci.include",
       "severity": "high",
       "file": "components/ci.yml",
       "line": 7,
@@ -3884,6 +4039,8 @@ stdout:
 stderr:
 
 ```
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
 WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
 WRN found 2 findings
 ```
@@ -3914,14 +4071,14 @@ The command is terminated due to an error: --offline reads the files of the work
 
 ### TestAnalyze/analyze-other-provider-control
 
-`$ plumber analyze --provider github a/b --controls gitlab.container`, exit 2
+`$ plumber analyze --provider github a/b --controls gitlab.ci.image`, exit 2
 
-New in v1: a control can carry its block. `gitlab.container` can't run on a GitHub repository, so it's an error.
+New in v1: a control is named by its full path. `gitlab.ci.image` can't run on a GitHub repository, so it's an error.
 
 stderr:
 
 ```
-The command is terminated due to an error: controls that no analyzer of this run has: gitlab.container
+The command is terminated due to an error: controls that no analyzer of this run has: gitlab.ci.image
 ```
 
 ### TestAnalyze/analyze-path-without-provider
@@ -4032,11 +4189,12 @@ stdout:
 ```
 version: "3.0"
 gitlab:
-  container:
-    forbidden_tags:
-      enabled: true
-      tags:
-        - latest
+  ci:
+    image:
+      forbidden_tags:
+        enabled: true
+        tags:
+          - latest
 ```
 
 stderr:
@@ -4057,31 +4215,42 @@ stderr:
 The command is terminated due to an error: migrate legacy.plumber.yaml: these keys have no v1 name: github.controls.releaseWorkflowsMustNotRestoreUntrustedCache: delete them, then run "plumber config migrate" again
 ```
 
+### TestExplain/explain-code-of-two-controls
+
+`$ plumber explain ISSUE-102`, exit 2
+
+New row: `ISSUE-102` was one code for both providers. The error names the new code of each, with its control.
+
+stderr:
+
+```
+The command is terminated due to an error: ISSUE-102 is now GH-WORKFLOW-CONTAINER-1 (github.workflow.container) and GL-CI-IMAGE-2 (gitlab.ci.image); run 'plumber explain github.workflow.container'
+```
+
 ### TestExplain/explain-control
 
-`$ plumber explain container`, exit 0
+`$ plumber explain gitlab.ci.image`, exit 0
 
-New in v1: `explain <control>` prints the control's description and analyzers, then every ISSUE code it can raise, with its severity, setting, description, remediation and docs link.
+New in v1: `explain <control>` prints the control's description and analyzers, then every issue code it can raise, with its severity, setting, description, remediation and docs link.
 
 stdout:
 
 ```
-container: Where the jobs' container images come from and how they are referenced.
-Analyzers: github, gitlab
+gitlab.ci.image: Where the jobs' images come from and how they are referenced.
 
-ISSUE-101  high  Untrusted image source
-  Setting:      authorized_sources (gitlab)
+GL-CI-IMAGE-1  high  Untrusted image source
+  Setting:      gitlab.ci.image.authorized_sources
   Description:  A container image is pulled from a registry that is not
                 listed in the authorized sources. Using untrusted
                 registries increases supply chain attack risk.
   Remediation:  Use images from an authorized registry configured in
                 .plumber.yaml under
-                gitlab.container.authorized_sources.trusted_urls, or add
+                gitlab.ci.image.authorized_sources.trusted_urls, or add
                 the registry to the authorized list.
-  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-101
+  Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-1
 ────────────────────────────────────────────────────────────
-ISSUE-102  medium  Forbidden container image tag
-  Setting:      forbidden_tags (github, gitlab)
+GL-CI-IMAGE-2  medium  Forbidden container image tag
+  Setting:      gitlab.ci.image.forbidden_tags
   Description:  A container image in the pipeline uses a tag that is
                 forbidden by the configuration (e.g., 'latest', 'dev').
                 Mutable tags make builds non-reproducible because the
@@ -4089,12 +4258,12 @@ ISSUE-102  medium  Forbidden container image tag
   Remediation:  Pin the image to a specific immutable version tag (e.g.,
                 'python:3.12.1' instead of 'python:latest'). Configure
                 forbidden tags in .plumber.yaml under
-                github.container.forbidden_tags.tags or
-                gitlab.container.forbidden_tags.tags.
-  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-102
+                github.workflow.container.forbidden_tags.tags or
+                gitlab.ci.image.forbidden_tags.tags.
+  Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-2
 ────────────────────────────────────────────────────────────
-ISSUE-103  high  Container image is not pinned by digest
-  Setting:      forbidden_tags (github, gitlab)
+GL-CI-IMAGE-3  high  Container image is not pinned by digest
+  Setting:      gitlab.ci.image.forbidden_tags
   Description:  A container image in the pipeline is not pinned by its
                 SHA256 digest. Without digest pinning, a tag can be
                 reassigned to a different image, introducing supply chain
@@ -4103,7 +4272,93 @@ ISSUE-103  high  Container image is not pinned by digest
                 registry.example.com/myimage@sha256:abc123...'. You can
                 find the digest with 'docker inspect
                 --format={{.RepoDigests}} <image>'.
-  Docs:         https://getplumber.io/docs/cli/issues/ISSUE-103
+  Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-3
+```
+
+### TestExplain/explain-mise
+
+`$ plumber explain mise.sources`, exit 0
+
+New row: the page of a mise control, `mise.sources`.
+
+stdout:
+
+```
+mise.sources: Where mise downloads the tools from.
+
+MISE-SOURCES-1  high  mise: a tool is not trusted
+  Setting:      mise.sources.tools
+  Description:  A tool in a mise config matches no pattern of
+                `mise.sources.tools.trusted`. The pattern is matched
+                against the tool's full mise name: its key when it names a
+                backend (`aqua:jqlang/jq`, `github:org/repo`), and the
+                backend its `mise.lock` entry records, which is the only
+                one a shorthand (`terraform`) has. The backend decides
+                where mise downloads the tool from and how it verifies it.
+                A shorthand with no lock entry can't be traced to a
+                backend, so it is reported too.
+  Remediation:  Install the tool from a trusted backend (for example
+                `aqua:` or a core tool), add it to
+                `mise.sources.tools.trusted` once you have reviewed it, or
+                list it in `mise.exempt_packages`.
+  Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-1
+────────────────────────────────────────────────────────────
+MISE-SOURCES-2  high  mise: a locked download URL is not a trusted registry
+  Setting:      mise.sources.registries
+  Description:  A platform entry of `mise.lock` records a download URL
+                (`url`, `url_api`, or the `url` of an additional artifact
+                or a conda package) that matches no pattern of
+                `mise.sources.registries.trusted`. That is what `mise
+                install --locked` downloads, so a change to `mise.lock`
+                alone can point a trusted tool at any host. A tool that
+                `mise.sources.tools` reports is left out.
+  Remediation:  Run `mise lock` from a trusted source so the lockfile
+                records its URL, or add the registry to
+                `mise.sources.registries.trusted` once you operate or
+                trust it.
+  Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-2
+────────────────────────────────────────────────────────────
+MISE-SOURCES-3  high  mise: a URL replacement is not trusted
+  Setting:      mise.sources.replacements
+  Description:  A mise config sets `[settings] url_replacements`, and a
+                replacement URL matches no pattern of
+                `mise.sources.replacements.trusted`. mise sends the
+                download to the replacement first, while `mise.lock` keeps
+                the original URL, so the lockfile alone does not show
+                where tools come from.
+  Remediation:  Remove the replacement, or add its URL to
+                `mise.sources.replacements.trusted` once you operate or
+                trust the host.
+  Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-3
+────────────────────────────────────────────────────────────
+MISE-SOURCES-4  medium  mise: a tool option sets an untrusted URL
+  Setting:      mise.sources.options
+  Description:  A tool that `mise.sources.tools` does not report sets an
+                option that changes where it is downloaded from, to a URL
+                that matches no pattern of `mise.sources.options.trusted`:
+                `api_url` or `endpoint` (the server), `url` or
+                `platforms.<platform>.url` (the asset itself), or a
+                package index (`registry_url`, `source`, `indexes`,
+                `install_env`, or the arguments of pipx, uv, npm, pnpm,
+                bun and aube).
+  Remediation:  Remove the option so the backend fetches from its own
+                source, add the URL to `mise.sources.options.trusted` if
+                you operate it (a GitHub Enterprise server, an internal
+                mirror), or list the tool in `mise.exempt_packages` once
+                reviewed.
+  Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-4
+```
+
+### TestExplain/explain-new-code
+
+`$ plumber explain GL-CI-IMAGE-1`, exit 2
+
+New row: an issue code of v1 is an error too, and it names the control that raises it.
+
+stderr:
+
+```
+The command is terminated due to an error: GL-CI-IMAGE-1 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'
 ```
 
 ### TestExplain/explain-no-argument
