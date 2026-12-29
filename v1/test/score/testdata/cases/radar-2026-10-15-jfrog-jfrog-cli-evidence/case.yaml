@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and e2e-tests.yml runs its code in a job that holds EVIDENCE_PROJECT_KEY, EVIDENCE_PROJECT_TOKEN
-  and EVIDENCE_USER_TOKEN. It only runs after a maintainer adds a label.
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; it runs code
+  of its own organization from a branch or a tag. actions/checkout refuses the code of a fork here, so nobody gets
+  in that way.
 source: https://github.com/jfrog/jfrog-cli-evidence
 commit: 79b735ec565e64eb234f2251767bc5fcc890ced9
 captured: '2026-10-15'

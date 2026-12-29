@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and e2e-plugin-tests.yml runs its code in a job that holds ADO_E2E_EXTENSION_ID,
   ADO_E2E_MARKETPLACE_PAT and ADO_E2E_ORG. It only runs after a maintainer adds a label.
+path: untrusted_code
 source: https://github.com/jfrog/jfrog-azure-devops-extension
 commit: 397603c668cb0f2dc02cd40e98a924b3c9d36554
 captured: '2026-10-15'

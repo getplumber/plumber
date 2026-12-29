@@ -283,6 +283,10 @@ run" line, and its exit code doesn't change. Once `plumber doctor` exists, the l
 
 It exits 0 when all is ok, 2 when `analyze` would fail, and 3 when only some checks couldn't run.
 
+The environments and the state of the workflows are read only when a stranger can start a workflow of the repository.
+Only the attack paths use them, so a failed read stops no check: the run warns, and an environment counts as one that
+may ask for an approval.
+
 ## Evaluation, score, outputs and exit code
 
 The `--controls` and `--skip-controls` flags filter the list of controls, and one evaluation runs them all

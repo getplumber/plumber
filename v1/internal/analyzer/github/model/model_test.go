@@ -290,6 +290,7 @@ func TestWorkflowJob(t *testing.T) {
 		{name: "no container, no step", yaml: "test:\n  runs-on: ubuntu-latest\n", want: want{job: Job{
 			ID: "test", Plumber: JobFacts{Line: 1}, RunsOn: &RunsOn{Labels: []Scalar{{Value: "ubuntu-latest", Line: 2}}, Plumber: RunsOnFacts{OneText: true}},
 		}}},
+		{name: "the jobs it needs", yaml: "b:\n  needs: [a, c]\n", want: want{job: Job{ID: "b", Plumber: JobFacts{Line: 1}, Needs: []string{"a", "c"}}}},
 		{
 			name: "container and steps",
 			yaml: "build:\n  container:\n    image: node:22\n  steps:\n    - run: echo\n    - uses: docker://alpine:3\n",

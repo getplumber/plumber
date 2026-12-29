@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and Frogbot scans its code in a job that holds FROGBOT_ACCESS_TOKEN. The environment
   build-gate makes a reviewer approve the run first.
+path: untrusted_code
 source: https://github.com/jfrog/jfrog-cli-core
 commit: b47892ded3a09d8b64543387e880ddb71d323c59
 captured: '2026-10-15'

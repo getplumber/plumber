@@ -21,7 +21,7 @@ type upstreamTrigger struct {
 func DangerousTriggers(cfg configworkflow.DangerousTriggers) check.Check {
 	return check.New("dangerous_triggers", "github.workflow.triggers.dangerous_triggers", cfg, func(doc *document.Document) (any, error) {
 		return dangerousTriggersInput{Checkouts: checkoutsOf(doc), Workflows: upstreams(doc)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
 }
 
 func upstreams(doc *document.Document) []upstreamTrigger {

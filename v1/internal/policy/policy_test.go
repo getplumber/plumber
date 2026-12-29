@@ -109,7 +109,7 @@ func TestPaths(t *testing.T) {
 	t.Parallel()
 	job := map[string]any{
 		"link": map[string]any{"code": "GH-WORKFLOW-RUN-1", "file": "ci.yml", "line": 7, "refs": []string{"github.event.issue.title"}},
-		"file": "ci.yml", "line": 4, "conditions": []any{}, "environment": map[string]any{"value": ""}, "permissions": []any{},
+		"file": "ci.yml", "line": 4, "conditions": []any{}, "state": "", "environments": []any{}, "permissions": []any{},
 		"events":  []any{map[string]any{"name": "issues", "file": "ci.yml", "line": 1, "types": []any{}, "upstream": []any{}}},
 		"secrets": []any{map[string]any{"name": "KEY", "file": "ci.yml", "line": 9}},
 	}

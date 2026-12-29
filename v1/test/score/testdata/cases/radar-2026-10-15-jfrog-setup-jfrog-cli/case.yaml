@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and auto-build-publish.yml runs its code in a job that holds RTLIC. It only
-  runs after a maintainer adds a label.
+letter: C
+why: If jsdaniell/create-json@v1.2.3 is compromised, it runs in a job that holds RTLIC. 2 other dependencies can
+  do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/setup-jfrog-cli
 commit: 1e584506871998c267b7c100c02628a5b9c81db6
 captured: '2026-10-15'

@@ -10,7 +10,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/trace"
-	"github.com/getplumber/plumber/v1/internal/check"
 	configworkflow "github.com/getplumber/plumber/v1/pkg/config/github/workflow"
 )
 
@@ -19,7 +18,7 @@ func TestScriptInjection(t *testing.T) {
 	ck := ScriptInjection(configworkflow.ScriptInjection{})
 	assert.Equal(t, "script_injection", ck.Name)
 	assert.Equal(t, "github.workflow.run.script_injection", ck.Policy)
-	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
+	assert.Equal(t, need.WithPaths(need.Workflows, need.Imports), ck.Needs)
 	got, err := ck.Input(&document.Document{})
 	require.NoError(t, err)
 	assert.Equal(t, scriptInjectionInput{Lines: []scriptLine{}, Events: map[string][]string{}}, got)

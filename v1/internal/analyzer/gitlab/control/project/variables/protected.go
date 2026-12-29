@@ -10,5 +10,5 @@ import (
 func Protected(cfg configproject.ProtectedVariables) check.Check {
 	return check.New("protected", "gitlab.project.variables.protected", cfg, func(doc *document.Document) (any, error) {
 		return variablesOf(doc), nil
-	}).Reads(need.SettingsVariables)
+	}).Reads(need.SettingsVariables, check.Optional(need.Pipeline))
 }

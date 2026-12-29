@@ -88,8 +88,12 @@ func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
 
 func (c *Client) String() string { return c.host + "/" + c.owner + "/" + c.repo }
 
-func (c *Client) repoPath() string {
-	return fmt.Sprintf("repos/%s/%s", url.PathEscape(c.owner), url.PathEscape(c.repo))
+func (c *Client) repoPath() string { return pathOf(c.owner, c.repo) }
+
+func (s *Session) RepoPath() string { return pathOf(s.Owner, s.Repo) }
+
+func pathOf(owner, repo string) string {
+	return fmt.Sprintf("repos/%s/%s", url.PathEscape(owner), url.PathEscape(repo))
 }
 
 func (c *Client) noCommit() error {

@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and frogbot-scan-pull-request.yml runs its code in a job that holds FROGBOT_ACCESS_TOKEN
   and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+path: untrusted_code
 source: https://github.com/jfrog/agent-belt
 commit: 90bd105b172adc41394f458e33b653dda2b199b0
 captured: '2026-10-15'

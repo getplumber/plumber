@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and test-v2.yml runs its code in a job that holds CORALOGIX_OTEL_API_KEY, FROGBOT_V2_TESTS_AZURE_TOKEN
   and PLATFORM_ADMIN_TOKEN. It only runs after a maintainer adds a label.
+path: untrusted_code
 source: https://github.com/jfrog/frogbot
 commit: cbaeef9bb60fd74b9cb3410992a290a47acfe14a
 captured: '2026-10-15'

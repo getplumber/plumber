@@ -60,12 +60,15 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
 - `group` is `incident` for a public attack or a real repository whose paths a person judged, `clean` for one with little
   to report, `own` for Plumber's repositories and examples, and `written` for a case made for this suite.
 - `path` names the kind of attack path that gives the letter, once v1 can find it. `injected_text` is a stranger's
-  text that runs in a script.
+  text that runs in a script, and `untrusted_code` a stranger's code that a job downloads and runs.
 - A fact that `case.yaml` leaves out is unknown.
 - Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
   group on GitLab. Anything else is a third party, a website of the same company included.
 - Captured files stay as they were, comments included. The two files in `imports/` are short rewrites of the lines that
   the attack used.
+- `testdata/checkout.yaml` says which versions of `actions/checkout` refuse a fork's code, as their `action.yml` said on
+  2026-12-29. A case that uses another version needs its line there.
+- The GitLab paths need `gitlab.project.variables.protected`, which is off by default, so `TestPaths` turns it on.
 - The case names and captured files of v0's corpus (`control/testdata/corpus`) are unchanged. Its notes explain each
   verdict in more detail, with the tiers of the old score.
 

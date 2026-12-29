@@ -29,6 +29,7 @@ type Job struct {
 	If              string            `json:"if,omitempty"`
 	Uses            string            `json:"uses,omitempty"`
 	Permissions     *Permissions      `json:"permissions,omitempty"`
+	Needs           []string          `json:"needs,omitempty"`
 	Environment     Scalar            `json:"environment,omitzero"`
 	Env             map[string]Scalar `json:"env,omitempty"`
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
@@ -112,6 +113,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 		return j
 	}
 	j.If = scalar(yamldoc.Value(node, "if"))
+	j.Needs = sequence(yamldoc.Value(node, "needs"))
 	j.Permissions = permissions(node)
 	j.Environment = environment(yamldoc.Value(node, "environment"))
 	j.Env = scalars(yamldoc.Value(node, "env"))

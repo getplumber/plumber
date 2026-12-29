@@ -15,7 +15,7 @@ func TestInjectedText(t *testing.T) {
 	t.Parallel()
 	const file = model.WorkflowsDir + "/ci.yml"
 	found := func(line int, job string, refs ...string) finding.Finding {
-		return finding.Finding{Code: "GH-WORKFLOW-RUN-1", File: file, Line: line, Job: job, Refs: refs}
+		return finding.Finding{Code: "GH-WORKFLOW-RUN-1", Control: runControl, File: file, Line: line, Job: job, Refs: refs}
 	}
 	type want struct {
 		grades []string
@@ -48,6 +48,11 @@ func TestInjectedText(t *testing.T) {
 			findings: []finding.Finding{found(9, "a", "github.event.workflow_run.head_branch")},
 			want:     want{grades: []string{"D"}},
 		},
+		{
+			name:     "a finding of another control",
+			yaml:     "on: issues\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{{Control: triggersControl, File: file, Line: 6, Job: "a", Refs: []string{"github.event.issue.title"}}},
+		},
 		{name: "a finding about something else", yaml: "on: issues\n", findings: []finding.Finding{found(1, "a")}},
 	}
 	for _, tt := range tests {
@@ -55,7 +60,7 @@ func TestInjectedText(t *testing.T) {
 			t.Parallel()
 			w, err := model.Parse(file, []byte(tt.yaml))
 			require.NoError(t, err)
-			paths, err := InjectedText(t.Context(), &document.Document{Workflows: []*model.Workflow{w}}, tt.findings)
+			paths, err := injectedText(t.Context(), &document.Document{Workflows: []*model.Workflow{w}}, tt.findings)
 			require.NoError(t, err)
 			var grades []string
 			for _, p := range paths {

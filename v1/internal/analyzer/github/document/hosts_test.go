@@ -39,12 +39,12 @@ jobs:
       - uses: acme/a@v1
         with: {b: "${{ secrets.B }}"}
 `},
-			want: want{hosts: []string{"ci.yml/build if=[] secrets=[A:2 B:10 C:5 D:6] permissions=[] places=[ci.yml build []]"}},
+			want: want{hosts: []string{"ci.yml/build if=[] environments=[] secrets=[A:2 B:10 C:5 D:6] permissions=[] places=[ci.yml build []]"}},
 		},
 		{
 			name:  "every secret",
 			files: map[string]string{"ci.yml": "on: issues\njobs:\n  build:\n    env: {ALL: \"${{ toJSON(secrets) }}\"}\n"},
-			want:  want{hosts: []string{"ci.yml/build if=[] secrets=[*:4] permissions=[] places=[ci.yml build []]"}},
+			want:  want{hosts: []string{"ci.yml/build if=[] environments=[] secrets=[*:4] permissions=[] places=[ci.yml build []]"}},
 		},
 		{
 			name: "the actions a job runs, one inside the other, with their conditions",
@@ -52,7 +52,7 @@ jobs:
 				"ci.yml": "on: issues\npermissions: write-all\njobs:\n  build:\n    if: job\n    steps:\n      - uses: ./a\n        if: step\n",
 			},
 			actions: map[string]string{"a": "runs:\n  using: composite\n  steps:\n    - uses: ./b\n      if: inner\n", "b": "runs:\n  using: composite\n  steps:\n    - uses: ./a\n"},
-			want:    want{hosts: []string{"ci.yml/build if=[job] secrets=[] permissions=[*:write:2] places=[ci.yml build [] a/action.yml  [step] b/action.yml  [step inner]]"}},
+			want:    want{hosts: []string{"ci.yml/build if=[job] environments=[] secrets=[] permissions=[*:write:2] places=[ci.yml build [] a/action.yml  [step] b/action.yml  [step inner]]"}},
 		},
 		{
 			name: "a called workflow, with the secrets it gets and no more permissions than its caller",
@@ -75,9 +75,9 @@ jobs:
 				"called.yml": "on: workflow_call\njobs:\n  run:\n    if: b\n    permissions: {contents: write, packages: write}\n    env: {K: \"${{ secrets.KEY }}\"}\n",
 			},
 			want: want{hosts: []string{
-				"called.yml/run if=[a b] secrets=[REAL:6] permissions=[contents:write:5] places=[called.yml run []]",
-				"called.yml/run if=[b] secrets=[KEY:6] permissions=[contents:write:5] places=[called.yml run []]",
-				"called.yml/run if=[b] secrets=[] permissions=[contents:write:5] places=[called.yml run []]",
+				"called.yml/run if=[a b] environments=[] secrets=[REAL:6] permissions=[contents:write:5] places=[called.yml run []]",
+				"called.yml/run if=[b] environments=[] secrets=[KEY:6] permissions=[contents:write:5] places=[called.yml run []]",
+				"called.yml/run if=[b] environments=[] secrets=[] permissions=[contents:write:5] places=[called.yml run []]",
 			}},
 		},
 		{
@@ -86,7 +86,89 @@ jobs:
 				"ci.yml":     "on: issues\njobs:\n  call:\n    permissions: {packages: write}\n    uses: ./.github/workflows/called.yml\n    secrets: {KEY: \"${{ secrets.REAL }}\"}\n",
 				"called.yml": "on: workflow_call\njobs:\n  run:\n    env: {K: \"${{ toJSON(secrets) }}\"}\n",
 			},
-			want: want{hosts: []string{"called.yml/run if=[] secrets=[REAL:4] permissions=[packages:write:4] places=[called.yml run []]"}},
+			want: want{hosts: []string{"called.yml/run if=[] environments=[] secrets=[REAL:4] permissions=[packages:write:4] places=[called.yml run []]"}},
+		},
+		{
+			name: "the conditions and the environments of the jobs it waits for, in the calling workflow too",
+			files: map[string]string{
+				"ci.yml": `on: issues
+jobs:
+  gate: {if: g, environment: {name: approve}}
+  build: {needs: gate, if: b}
+  report: {needs: [gate, build], if: always()}
+  call: {needs: [gate], uses: ./.github/workflows/called.yml}
+`,
+				"called.yml": "on: workflow_call\njobs:\n  run: {environment: dev}\n",
+			},
+			want: want{hosts: []string{
+				"ci.yml/gate if=[g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml gate []]",
+				"ci.yml/build if=[b g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml build []]",
+				"ci.yml/report if=[always()] environments=[] secrets=[] permissions=[] places=[ci.yml report []]",
+				"called.yml/run if=[g] environments=[approve:3 dev:3] secrets=[] permissions=[] places=[called.yml run []]",
+			}},
+		},
+		{
+			name: "the gates of a job that runs anyway",
+			files: map[string]string{
+				"ci.yml": `on: issues
+jobs:
+  gate: {if: g, environment: {name: approve}}
+  any: {needs: gate, if: always()}
+  success: {needs: gate, if: always() && needs.gate.result == 'success'}
+  either: {needs: gate, if: always() || needs.gate.result == 'success'}
+  noerror: {needs: gate, if: "!failure()"}
+  after: {needs: any}
+  skipped: {needs: gate, if: always() && (needs.gate.result == 'success' || needs.gate.result == 'skipped')}
+  grouped: {needs: gate, if: "!(failure() || cancelled())"}
+  nofailure: {needs: gate, if: "always() && !contains(needs.*.result, 'failure')"}
+  both: {needs: gate, if: "!failure() && needs.gate.result == 'success'"}
+  one: {needs: gate, if: "always() && contains(needs.*.result, 'success')"}
+  oneof: {needs: [gate, free], if: "always() && contains(needs.*.result, 'success')"}
+  onfailure: {needs: [gate, free], if: failure()}
+  free: {}
+  joined: {needs: [noerror, success], if: always() && needs.noerror.result == 'success' && needs.success.result == 'success'}
+`,
+			},
+			want: want{hosts: []string{
+				"ci.yml/gate if=[g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml gate []]",
+				"ci.yml/any if=[always()] environments=[] secrets=[] permissions=[] places=[ci.yml any []]",
+				"ci.yml/success if=[always() && needs.gate.result == 'success' g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml success []]",
+				"ci.yml/either if=[always() || needs.gate.result == 'success'] environments=[] secrets=[] permissions=[] places=[ci.yml either []]",
+				"ci.yml/noerror if=[!failure()] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml noerror []]",
+				"ci.yml/after if=[always() g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml after []]",
+				"ci.yml/skipped if=[always() && (needs.gate.result == 'success' || needs.gate.result == 'skipped')] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml skipped []]",
+				"ci.yml/grouped if=[!(failure() || cancelled())] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml grouped []]",
+				"ci.yml/nofailure if=[always() && !contains(needs.*.result, 'failure')] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml nofailure []]",
+				"ci.yml/both if=[!failure() && needs.gate.result == 'success' g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml both []]",
+				"ci.yml/one if=[always() && contains(needs.*.result, 'success') g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml one []]",
+				"ci.yml/oneof if=[always() && contains(needs.*.result, 'success')] environments=[] secrets=[] permissions=[] places=[ci.yml oneof []]",
+				"ci.yml/onfailure if=[failure()] environments=[] secrets=[] permissions=[] places=[ci.yml onfailure []]",
+				"ci.yml/free if=[] environments=[] secrets=[] permissions=[] places=[ci.yml free []]",
+				"ci.yml/joined if=[always() && needs.noerror.result == 'success' && needs.success.result == 'success' always() && needs.gate.result == 'success' g !failure()] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml joined []]",
+			}},
+		},
+		{
+			name: "the gates of a workflow that a needed job calls",
+			files: map[string]string{
+				"ci.yml": `on: issues
+jobs:
+  approve: {uses: ./.github/workflows/approve.yml}
+  build: {needs: approve}
+  success: {needs: approve, if: always() && needs.approve.result == 'success'}
+  unread: {uses: acme/ci/.github/workflows/x.yml@v1}
+  last: {needs: unread}
+`,
+				"approve.yml": `on: workflow_call
+jobs:
+  ask: {if: a, environment: external}
+`,
+			},
+			want: want{hosts: []string{
+				"approve.yml/ask if=[a] environments=[external:3] secrets=[] permissions=[] places=[approve.yml ask []]",
+				"ci.yml/build if=[a] environments=[external:3] secrets=[] permissions=[] places=[ci.yml build []]",
+				"ci.yml/success if=[always() && needs.approve.result == 'success' a] environments=[external:3] secrets=[] permissions=[] places=[ci.yml success []]",
+				"ci.yml/last if=[] environments=[acme/ci/.github/workflows/x.yml@v1 unread:6] secrets=[] permissions=[] places=[ci.yml last []]",
+			}},
 		},
 		{
 			name:    "too many actions",
@@ -155,7 +237,15 @@ func describe(h Host) string {
 		}
 		places = append(places, fmt.Sprintf("%s %s %v", file, p.Job, p.Conditions))
 	}
-	return fmt.Sprintf("%s/%s if=%v secrets=%v permissions=%v places=%v", short(h.Workflow.Plumber.Path), h.Job.ID, h.Conditions, secrets, permissions, places)
+	environments := []string{}
+	for _, e := range h.Environments {
+		name := e.Name
+		if e.Unread != "" {
+			name = e.Unread + " unread"
+		}
+		environments = append(environments, fmt.Sprintf("%s:%d", name, e.Line))
+	}
+	return fmt.Sprintf("%s/%s if=%v environments=%v secrets=%v permissions=%v places=%v", short(h.Workflow.Plumber.Path), h.Job.ID, h.Conditions, environments, secrets, permissions, places)
 }
 
 func TestPlaceConditionsAt(t *testing.T) {
@@ -179,6 +269,41 @@ func TestPlaceConditionsAt(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.conditions, place.ConditionsAt(tt.line))
+		})
+	}
+}
+
+func TestPlaceStepAt(t *testing.T) {
+	t.Parallel()
+	place := Place{
+		File:   "a/action.yml",
+		Steps:  []model.Step{{ID: "first", Plumber: model.StepFacts{Line: 3}}, {ID: "second", Plumber: model.StepFacts{Line: 7}}, {ID: "checkout", Plumber: model.StepFacts{Line: 9}}, {ID: "first", Plumber: model.StepFacts{Line: 3}}},
+		caller: &Place{File: "ci.yml", Steps: []model.Step{{ID: "before"}, {ID: "action"}, {ID: "outer"}}}, step: 1,
+	}
+	type want struct {
+		step  string
+		next  []string
+		found bool
+	}
+	tests := []struct {
+		name string
+		line int
+		want want
+	}{
+		{name: "the first", line: 4, want: want{step: "first", next: []string{"a/action.yml second", "a/action.yml checkout", "a/action.yml first", "ci.yml outer"}, found: true}},
+		{name: "the last", line: 7, want: want{step: "second", next: []string{"a/action.yml checkout", "a/action.yml first", "ci.yml outer"}, found: true}},
+		{name: "a step written higher in the file, used again", line: 9, want: want{step: "checkout", next: []string{"a/action.yml first", "ci.yml outer"}, found: true}},
+		{name: "before the steps", line: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			step, next, found := place.StepAt(tt.line)
+			var names []string
+			for _, s := range next {
+				names = append(names, s.File+" "+s.ID)
+			}
+			assert.Equal(t, tt.want, want{step: step.ID, next: names, found: found})
 		})
 	}
 }

@@ -21,6 +21,7 @@ deny contains {
 	"line": checkout.line,
 	"job": checkout.job,
 	"ref": ref,
+	"refs": refs,
 	"message": concat("", [
 		$"`actions/checkout` fetches `{ref}` in a run that `pull_request_target` starts, ",
 		"so code from a fork runs with the repository's secrets.",
@@ -29,5 +30,6 @@ deny contains {
 	some checkout in input.checkouts
 	some run in checkout.runs
 	"pull_request_target" in run.events
-	ref := min({source.ref | some source in checkout.refs; regex.match(_untrusted, source.ref)})
+	refs := {source.ref | some source in checkout.refs; regex.match(_untrusted, source.ref)}
+	ref := min(refs)
 }

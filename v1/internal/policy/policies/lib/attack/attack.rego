@@ -17,3 +17,11 @@ listed(names) := names[0] if {
 } else := $"{concat(", ", array.slice(names, 0, count(names) - 1))} and {names[count(names) - 1]}" if {
 	count(names) < 5
 } else := $"{concat(", ", array.slice(names, 0, 3))} and {count(names) - 3} other secrets"
+
+# METADATA
+# description: The step of a path that a finding gives.
+link(from, text) := {"kind": "link", "code": from.code, "file": from.file, "line": from.line, "text": text}
+
+# METADATA
+# description: The step of a path that runs the code.
+runs(at) := {"kind": "link", "file": at.file, "line": at.line, "text": "their code runs"}

@@ -26,7 +26,7 @@ type envWrite struct {
 func EnvInjection(cfg configworkflow.EnvInjection) check.Check {
 	return check.New("env_injection", "github.workflow.run.env_injection", cfg, func(doc *document.Document) (any, error) {
 		return envInjectionInput{Writes: envWrites(doc), Events: fileEvents(doc)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
 }
 
 func envWrites(doc *document.Document) []envWrite {

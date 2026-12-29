@@ -52,6 +52,10 @@ func ReplaceAll(text string, replace func(expression string) string) string {
 	return inText.ReplaceAllStringFunc(text, replace)
 }
 
+func AsVariable(script string) string {
+	return ReplaceAll(script, func(string) string { return "$EXPRESSION" })
+}
+
 func All(text string) []string {
 	return inText.FindAllString(text, -1)
 }

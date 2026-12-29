@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and test.yml runs its code in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
-  It only runs after a maintainer adds a label.
+letter: C
+why: If codecov/codecov-action@v3 is compromised, it runs in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
+  2 other dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that
+  way.
 source: https://github.com/jfrog/jfrog-client-js
 commit: 4052caabdf45c10807f535e51b517d28881bc7c1
 captured: '2026-10-15'

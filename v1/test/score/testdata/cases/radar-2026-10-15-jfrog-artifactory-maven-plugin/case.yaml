@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and frogbot.yml runs its code in a job that holds ARTIFACTORY_ACCESS_TOKEN
-  and JF_URL. The environment frogbot makes a reviewer approve the run first.
+letter: C
+why: If actions-ecosystem/action-regex-match@v2 is compromised, it runs in a job that holds CLA_SIGN_TOKEN. One
+  other dependency can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/artifactory-maven-plugin
 commit: b0bfec76fbb81acf3947b4b11f624e15c0cf8c4b
 captured: '2026-10-15'

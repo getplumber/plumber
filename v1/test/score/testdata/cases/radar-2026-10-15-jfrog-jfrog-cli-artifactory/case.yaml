@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and cli-integration-tests.yml runs its code in a job that holds CONTAINER_REGISTRY,
-  EPLUS_ADMIN_TOKEN and EPLUS_PLATFORM_URL. It only runs after a maintainer adds a label.
+letter: C
+why: If dtolnay/rust-toolchain@stable is compromised, it runs in a job that holds RTLIC. 9 other dependencies can
+  do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/jfrog-cli-artifactory
 commit: 4a0f3827cfa0a92d7c74c315335b3c8800044b25
 captured: '2026-10-15'

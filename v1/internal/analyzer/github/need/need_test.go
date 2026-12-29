@@ -17,3 +17,21 @@ func TestNeeds(t *testing.T) {
 	assert.Equal(t, check.Need{Name: "revisions"}, Revisions)
 	assert.Equal(t, check.Need{Name: "advisories"}, Advisories)
 }
+
+func TestWithPaths(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		needs []check.Need
+		want  []check.Need
+	}{
+		{name: "alone", want: []check.Need{{Name: "environments", Optional: true}, {Name: "workflow states", Optional: true}}},
+		{name: "after others", needs: []check.Need{Imports}, want: []check.Need{Imports, {Name: "environments", Optional: true}, {Name: "workflow states", Optional: true}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, WithPaths(tt.needs...))
+		})
+	}
+}

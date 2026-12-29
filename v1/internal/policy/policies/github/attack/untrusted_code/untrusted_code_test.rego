@@ -1,0 +1,194 @@
+package github.attack.untrusted_code_test
+
+import data.github.attack.untrusted_code as policy
+
+head := "github.event.pull_request.head.sha"
+
+head_repository := "${{ github.event.pull_request.head.repo.full_name }}"
+
+started(name) := {"name": name, "file": "ci.yml", "line": 2, "types": [], "upstream": []}
+
+step(facts) := object.union(
+	{"uses": "", "inputs": {}, "commands": [], "parsed": true, "file": "ci.yml", "line": 12, "conditions": []},
+	facts,
+)
+
+when(text) := object.union(build, {"conditions": [{"text": text, "excludes": []}]})
+
+using(uses, inputs) := {"next": [step({"uses": uses, "inputs": inputs})]}
+
+build := step({"commands": ["npm ci"]})
+
+job := {
+	"link": {"code": "GH-WORKFLOW-TRIGGERS-3", "file": "ci.yml", "line": 8, "refs": [head]},
+	"file": "ci.yml",
+	"line": 4,
+	"state": "",
+	"events": [started("pull_request_target")],
+	"conditions": [],
+	"environments": [],
+	"secrets": [{"name": "KEY", "file": "ci.yml", "line": 14}],
+	"permissions": [],
+	"checkout": {"repository": "", "path": "", "allows": "", "read": true, "refuses": false},
+	"next": [build],
+}
+
+fetching(ref, repository) := {"link": {"refs": [ref]}, "checkout": {"repository": repository}}
+
+following(upstream, ref) := {
+	"link": {"refs": [ref]},
+	"events": [object.union(started("workflow_run"), {"upstream": upstream})],
+}
+
+cases := {
+	"the head of a pull request": {"job": {}, "want": {"E"}},
+	"nothing to reach": {"job": {"secrets": []}, "want": set()},
+	"another event": {"job": {"events": [started("push")]}, "want": set()},
+	"a condition false for a stranger": {
+		"job": {"conditions": [{"text": "x", "excludes": ["pull_request_target"]}]},
+		"want": set(),
+	},
+	"the branch of a fork, in its repository": {"job": fetching("github.head_ref", head_repository), "want": {"E"}},
+	"the branch of a fork, in this repository": {"job": fetching("github.head_ref", ""), "want": set()},
+	"the commit, in this repository by name": {"job": fetching(head, "${{ github.repository }}"), "want": {"E"}},
+	"the commit, in the fork": {"job": fetching(head, head_repository), "want": {"E"}},
+	"a commit of another repository": {"job": fetching(head, "acme/tools"), "want": set()},
+	"the pull request of a comment": {
+		"job": {"link": {"refs": ["github.event.issue.number"]}, "events": [started("issue_comment")]},
+		"want": {"E"},
+	},
+	"after a pull_request": {
+		"job": following(["pull_request"], "github.event.workflow_run.head_sha"),
+		"want": {"D"},
+	},
+	"after a pull_request_target, its commit is the base": {
+		"job": following(["pull_request_target"], "github.event.workflow_run.head_sha"),
+		"want": set(),
+	},
+	"a checkout that refuses": {"job": {"checkout": {"refuses": true}}, "want": set()},
+	"a checkout told not to allow": {"job": {"checkout": {"refuses": true, "allows": "False"}}, "want": set()},
+	"a checkout told to allow": {"job": {"checkout": {"refuses": true, "allows": "true"}}, "want": {"E"}},
+	"a checkout that refuses, for a comment": {
+		"job": {
+			"link": {"refs": ["github.event.issue.number"]},
+			"events": [started("issue_comment")],
+			"checkout": {"refuses": true},
+		},
+		"want": {"E"},
+	},
+	"a checkout nobody read": {"job": {"checkout": {"read": false}}, "want": {"D"}},
+	"a checkout nobody read, told to allow": {
+		"job": {"checkout": {"read": false, "allows": "true"}},
+		"want": {"E"},
+	},
+	"no step after": {"job": {"next": []}, "want": set()},
+	"a step for another event": {
+		"job": {"next": [step({"commands": ["make"], "conditions": [{"text": "x", "excludes": ["pull_request_target"]}]})]},
+		"want": set(),
+	},
+	"an action of the repository": {"job": {"next": [step({"uses": "./build"})]}, "want": {"E"}},
+	"an action that builds": {"job": using("Gradle/gradle-build-action@v3", {}), "want": {"E"}},
+	"an image of their folder": {"job": using("docker/build-push-action@v6", {"context": "."}), "want": {"E"}},
+	"an image of the event": {"job": using("docker/build-push-action@v6", {}), "want": {"D"}},
+	"a script that loads their file": {
+		"job": using("actions/github-script@v7", {"script": "const f = require('./scripts/report.js')"}),
+		"want": {"E"},
+	},
+	"a script that starts a program": {
+		"job": using("actions/github-script@v7", {"script": "await exec.exec('gtg')"}),
+		"want": {"D"},
+	},
+	"a script that runs nothing of theirs": {
+		"job": using("actions/github-script@v7", {"script": "const fs = require('fs')"}),
+		"want": set(),
+	},
+	"a build behind a label": {
+		"job": {"next": [when("contains(github.event.pull_request.labels.*.name, 'safe')")]},
+		"want": {"D"},
+	},
+	"a build behind a label, then one without": {
+		"job": {"next": [when("contains(github.event.pull_request.labels.*.name, 'safe')"), build]},
+		"want": {"E"},
+	},
+	"a script nobody can read": {"job": {"next": [step({"parsed": false})]}, "want": {"D"}},
+	"a commit of this repository, by its base": {
+		"job": fetching(head, "${{ github.event.pull_request.base.repo.full_name }}"),
+		"want": {"E"},
+	},
+	"a commit of this repository, by its name": {"job": fetching(head, "Acme/app"), "want": {"E"}},
+	"an action nobody knows": {"job": {"next": [step({"uses": "acme/scan@v1"})]}, "want": {"D"}},
+	"an unknown action, then a build": {
+		"job": {"next": [step({"uses": "acme/scan@v1"}), build]},
+		"want": {"E"},
+	},
+	"a program nobody knows": {"job": {"next": [step({"commands": ["gtg 12"]})]}, "want": {"D"}},
+	"steps that run nothing of theirs": {
+		"job": {"next": [step({"uses": "actions/setup-node@v4"}), step({"commands": ["git log"]})]},
+		"want": set(),
+	},
+	"code put in the workspace by name": {"job": {"checkout": {"path": "./"}}, "want": {"E"}},
+	"their code replaced before the build": {
+		"job": {"next": [step({"uses": "actions/checkout@v4"}), build]},
+		"want": set(),
+	},
+	"their code kept, another folder is filled": {
+		"job": {"next": [step({"uses": "actions/checkout@v4", "inputs": {"path": "tools"}}), build]},
+		"want": {"E"},
+	},
+	"their code fetched again": {
+		"job": {"next": [step({"uses": "actions/checkout@v4", "inputs": {"ref": "${{ github.head_ref }}"}}), build]},
+		"want": {"E"},
+	},
+	"a commit of a repository nobody knows": {"job": fetching(head, "${{ steps.pr.outputs.repo }}"), "want": {"D"}},
+	"after both pull request events, the commit of the fork": {
+		"job": following(["pull_request", "pull_request_target"], "github.event.workflow_run.head_sha"),
+		"want": {"D"},
+	},
+	"after a pull_request_target, the branch of the fork": {
+		"job": object.union(
+			following(["pull_request", "pull_request_target"], "github.event.workflow_run.head_branch"),
+			{"checkout": {"repository": "${{ github.event.workflow_run.head_repository.full_name }}"}},
+		),
+		"want": {"E"},
+	},
+	"code put in a folder": {"job": {"checkout": {"path": "pr"}}, "want": {"D"}},
+}
+
+test_grade[name] if {
+	some name, tc in cases
+	found := policy.paths with input as {"repository": "acme/app", "jobs": [object.union(job, tc.job)]}
+	{p.grade | some p in found} == tc.want
+}
+
+test_path if {
+	unknown := {"checkout": {"read": false}, "next": [step({"uses": "acme/scan@v1"})]}
+	found := policy.paths with input as {"repository": "acme/app", "jobs": [object.union(job, unknown)]}
+	found == {{
+		"grade": "D",
+		"title": "Anyone who opens a pull request can use KEY",
+		"steps": [
+			{"kind": "entry", "file": "ci.yml", "line": 2, "text": "anyone can open a pull request"},
+			{
+				"kind": "link",
+				"code": "GH-WORKFLOW-TRIGGERS-3",
+				"file": "ci.yml",
+				"line": 8,
+				"text": "the job downloads their code",
+			},
+			{"kind": "link", "file": "ci.yml", "line": 12, "text": "their code runs"},
+			{
+				"kind": "barrier",
+				"file": "ci.yml",
+				"line": 8,
+				"text": "this version of the checkout may refuse a fork's code",
+			},
+			{
+				"kind": "barrier",
+				"file": "ci.yml",
+				"line": 12,
+				"text": "nothing proves that this step runs their code",
+			},
+			{"kind": "target", "file": "ci.yml", "line": 14, "text": "the job holds `KEY`"},
+		],
+	}}
+}

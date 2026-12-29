@@ -16,29 +16,12 @@ type injectedTextInput struct {
 }
 
 type injectedJob struct {
-	Link  link     `json:"link"`
-	Name  string   `json:"name"`
-	File  string   `json:"file"`
-	Line  int      `json:"line"`
-	Rules []rule   `json:"rules"`
-	Only  []string `json:"only"`
+	job
+
+	Link link `json:"link"`
 }
 
-type link struct {
-	Code string   `json:"code"`
-	File string   `json:"file"`
-	Line int      `json:"line"`
-	Refs []string `json:"refs"`
-}
-
-type rule struct {
-	model.Rule
-
-	File string `json:"file"`
-	Line int    `json:"line"`
-}
-
-func InjectedText(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
+func injectedText(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
 	in := injectedTextInput{Jobs: injectedJobs(doc, findings), Variables: doc.Variables}
 	if len(in.Jobs) == 0 || len(in.Variables) == 0 {
 		return nil, nil
@@ -54,23 +37,10 @@ func injectedJobs(doc *document.Document, findings []finding.Finding) []injected
 	}
 	var out []injectedJob
 	for _, f := range findings {
-		if len(f.Refs) == 0 {
+		if f.Control != scriptControl || len(f.Refs) == 0 {
 			continue
 		}
-		job := jobs[f.Job]
-		out = append(out, injectedJob{
-			Link: link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs},
-			Name: job.Name, File: job.Plumber.File, Line: job.Plumber.Line,
-			Rules: rules(job.Rules), Only: append([]string{}, job.Only...),
-		})
-	}
-	return out
-}
-
-func rules(from []model.Rule) []rule {
-	out := []rule{}
-	for _, r := range from {
-		out = append(out, rule{Rule: r, File: r.Plumber.File, Line: r.Plumber.Line})
+		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}})
 	}
 	return out
 }
