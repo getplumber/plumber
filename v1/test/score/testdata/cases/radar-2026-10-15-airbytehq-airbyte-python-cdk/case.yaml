@@ -1,6 +1,7 @@
 letter: D
 why: pypa/gh-action-pypi-publish@v1.12.4 has a known vulnerability, GHSA-vxmw-7h4f-hqxh, and it runs in the job
   that publishes the package.
+path: vulnerable_dependency
 source: https://github.com/airbytehq/airbyte-python-cdk
 commit: 73ccaa90aec2beddcf632f51701471430d59dfba
 captured: '2026-10-15'

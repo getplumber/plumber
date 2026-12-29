@@ -24,13 +24,14 @@ deny contains {
 	"job": write.job,
 	"ref": found.ref,
 	"refs": {f.ref | some f in written},
+	"conditions": free_text.shared_conditions(written),
 	"message": concat("", [
 		$"The script writes {free_text.described(found)} to `${write.target}`, ",
 		$"so whoever writes its text can change the {_changes[write.target]} of the next steps.",
 	]),
 } if {
 	some write in input.writes
-	written := {{"text": value.text, "ref": source.ref} |
+	written := {{"text": value.text, "ref": source.ref, "when": source.conditions} |
 		some value in write.values
 		some source in value.sources
 		_reaches(write.target, value.inlined, source)

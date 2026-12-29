@@ -59,6 +59,7 @@ func (c *Config) Expand(cicd map[string]Variable) {
 		if j.Image != nil && strings.Contains(j.Image.Name, "$") {
 			j.Image.Name = expand(j.Image.Name, lookup, 0)
 		}
+		j.Environment = expand(j.Environment, lookup, 0)
 		for k := range j.Services {
 			if s := &j.Services[k]; strings.Contains(s.Name, "$") {
 				s.Name = expand(s.Name, lookup, 0)

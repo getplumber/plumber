@@ -16,7 +16,7 @@ func TestInjectedText(t *testing.T) {
 	const file = ".gitlab-ci.yml"
 	const yaml = "test:\n  rules:\n    - if: $CI_PIPELINE_SOURCE == \"merge_request_event\"\n  script:\n    - eval \"$CI_COMMIT_MESSAGE\"\n"
 	token := []model.SettingsVariable{{Name: "TOKEN", Environment: "*"}}
-	found := []finding.Finding{{Code: "GL-CI-SCRIPT-1", Control: scriptControl, File: file, Line: 5, Job: "test", Refs: []string{"CI_COMMIT_MESSAGE"}}}
+	found := []finding.Finding{{Code: "GL-CI-SCRIPT-1", Control: "ci.script", Check: "unsafe_variable_expansion", File: file, Line: 5, Job: "test", Refs: []string{"CI_COMMIT_MESSAGE"}}}
 	type want struct {
 		grades []string
 	}
@@ -28,7 +28,7 @@ func TestInjectedText(t *testing.T) {
 	}{
 		{name: "a merge request next to a token", findings: found, variables: token, want: want{grades: []string{"D"}}},
 		{name: "the variables aren't known", findings: found},
-		{name: "a finding about something else", findings: []finding.Finding{{Control: scriptControl, Job: "test"}}, variables: token},
+		{name: "a finding about something else", findings: []finding.Finding{{Control: "ci.script", Check: "unsafe_variable_expansion", Job: "test"}}, variables: token},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

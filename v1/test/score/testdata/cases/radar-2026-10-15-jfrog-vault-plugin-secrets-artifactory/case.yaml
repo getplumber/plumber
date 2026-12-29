@@ -1,6 +1,6 @@
 letter: C
-why: If eLco/setup-vault@v1 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE, ARTIFACTORY_PASSWORD
-  and GPG_PASSPHRASE. 7 other dependencies can do the same.
+why: If eLco/setup-vault@v1 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE and
+  ARTIFACTORY_PASSWORD.
 source: https://github.com/jfrog/vault-plugin-secrets-artifactory
 commit: 91f06aa72d5d739fb01cfeaf6244cc738de6cbda
 captured: '2026-10-15'

@@ -95,3 +95,11 @@ func TestConfigExpand(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigExpandEnvironment(t *testing.T) {
+	t.Parallel()
+	c, err := parse([]byte("build:\n  variables: {ENV: prod}\n  environment: $ENV/$OTHER\n"))
+	require.NoError(t, err)
+	c.Expand(nil)
+	assert.Equal(t, "prod/$OTHER", c.Jobs[0].Environment)
+}

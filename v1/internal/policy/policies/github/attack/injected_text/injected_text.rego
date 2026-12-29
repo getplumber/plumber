@@ -17,29 +17,40 @@ import data.lib.attack.github
 # description: For each job, the path with the fewest barriers.
 paths contains {
 	"grade": attack.grade(barriers),
-	"title": github.title(event.name, targets),
+	"title": github.title(event, goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, "their text runs as code"),
 		barriers,
-		[target.step | some target in targets],
+		[goal.step | some goal in goals],
 	]),
 } if {
 	some job in input.jobs
-	targets := github.targets(job)
-	targets != []
+	goals := github.goals(job)
+	goals != []
 	[_, event, barriers] := min({[count(stops), started, stops] |
 		some started in job.events
 		github.starts(job, started)
-		_carries(started.name, job.link.refs)
+		_carries(started, job.link.refs)
 		stops := github.barriers(job, started)
 	})
 }
 
-_carries(name, refs) if {
+_carries(event, refs) if {
+	_whole_run(event)
 	some ref in refs
-	regex.match(_texts[name], ref)
+	regex.match(_texts[event.name], ref)
 }
+
+_carries(event, refs) if {
+	event.name == "workflow_run"
+	some ref in refs
+	regex.match(`(?i)^github\.event\.workflow_run\.display_title$`, ref)
+}
+
+_whole_run(event) if event.name != "workflow_run"
+
+_whole_run(event) if github.after_pull_request(event.upstream.event)
 
 _texts := {
 	"issues": `(?i)^github\.event\.issue\.`,

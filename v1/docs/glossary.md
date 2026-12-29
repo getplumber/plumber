@@ -40,7 +40,8 @@ _Avoid_: chain of findings
 
 **Supply chain exposure**:
 The same chain as an attack path, except that a third party, such as the owner of an unpinned action, has to be
-compromised first.
+compromised first. Once that has happened, it is an attack path: E when the version in use is known to be malicious, D
+when it has a known vulnerability.
 _Avoid_: attack path (for this meaning)
 
 **Entry**:
@@ -49,7 +50,7 @@ The step where an attack path starts: who can start it, and how, such as a stran
 **Link**:
 A step that carries the attacker further, such as the text of an issue pasted into a script.
 
-**Target**:
+**Goal**:
 What an attack path reaches, such as a secret or a release.
 
 **Barrier**:

@@ -26,14 +26,18 @@ paths contains {
 		_link(secrets),
 		gitlab.barrier,
 		doubts,
-		[gitlab.target(name) | some name in secrets],
+		[gitlab.goal(name) | some name in secrets],
 	]),
 } if {
 	gitlab.pipeline_starts(input.workflow)
-	secrets := [v.name | some v in input.variables; v.name in input.unprotected; gitlab.reachable(v)]
-	secrets != []
-	[_, _, job, starts, script, doubts] := min({[count(stops), i, found, at, line, stops] |
+	[_, _, job, starts, script, doubts, secrets] := min({[count(stops), i, found, at, line, stops, held] |
 		some i, found in input.jobs
+		held := sort({v.name |
+			some v in input.variables
+			v.name in input.unprotected
+			gitlab.reachable(v, found.environment)
+		})
+		held != []
 		at := gitlab.starts(found, input.workflow)
 		[_, _, line, stops] := min({[count(doubt), n, script, doubt] |
 			some n, script in found.scripts

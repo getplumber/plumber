@@ -10,7 +10,8 @@ means that a control turned off gives no path, so what isn't checked never chang
 looking for paths on their own, would decide the same thing twice, and could show a path with nothing to fix.
 
 The policy of a check gives the fields it found as `refs`. They stay out of the report: a path needs them to know which
-event carries the text.
+event carries the text. It also gives the conditions that the text needs to reach the script, such as those of an earlier
+step, because they protect the path too.
 
 Go gathers the facts, in `attack` beside each analyzer. On GitHub, it lists each job with the code it runs, its own
 steps, those of its actions, and the jobs of a called workflow, with the secrets and the permissions they really get. It also
@@ -18,12 +19,16 @@ says which events a condition excludes, when the condition is false for a strang
 `policies/<analyzer>/attack/`: which event a stranger can start, what counts as a barrier, what is worth reaching, and the
 letter. The letter is the same rule for every forge, in `policies/lib/attack/`.
 
+A condition is read once for each event, because its fields depend on it: `github.event.pull_request` is empty when an
+issue starts the run. A `workflow_run` is read once for each event of the workflow it follows. After a pull request, a
+stranger controls its branch and its title. After an issue, only the title.
+
 A condition that only might stop a stranger is a doubt, and a doubt gives a D: a label, the name of the author, or an
 earlier step whose name says that it checks access. A condition that says nothing about who starts the job, such as a
 word in a comment, stops nobody.
 
 A fact that isn't known adds nothing. Without `permissions:`, the token's rights depend on a setting that v1 doesn't
-read, so they aren't a target. A fork's `pull_request` run has no secret and a read-only token, so it reaches nothing.
+read, so they aren't a goal. A fork's `pull_request` run has no secret and a read-only token, so it reaches nothing.
 
 A job also waits for the jobs it needs, and for those of the workflow that calls it: their conditions and environments
 count as its own. When the job's `if` has `always()` or `failure()`, v1 evaluates it as if the needed job had failed,
@@ -44,3 +49,7 @@ the stranger's, so the steps after it are safe.
 On GitLab, a merge request pipeline always has the code of the merge request. What makes it dangerous is a secret that
 isn't protected, so the path starts from that finding. `gitlab.project.variables.protected` is on by default for that
 reason, unlike in v0. It needs the Maintainer role: with a lower one it doesn't run, and there is no path.
+
+Go evaluates each `if` of the GitLab rules as a stranger's merge request sees it: true, false, or not known. The policy
+takes the first rule that decides. A `when: never` that isn't always true, because it depends on the changed files or on
+a title, stops nobody. A variable of the settings counts when its environment scope matches the environment of the job.

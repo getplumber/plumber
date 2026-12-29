@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and deep-review.yml gives its files to an AI agent in a job that holds ANTHROPIC_API_KEY.
   Nothing proves that the agent runs the code.
+path: agent_on_their_code
 source: https://github.com/ClickHouse/ClickStack-helm-charts
 commit: e5a3ddf3ebf9a60d97d0e59f6bd01b60dcd3c77e
 captured: '2026-10-15'

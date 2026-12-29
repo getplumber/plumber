@@ -22,7 +22,7 @@ stdout: |
             "text": "their text runs as code"
           },
           {
-            "kind": "target",
+            "kind": "goal",
             "file": ".github/workflows/triage.yml",
             "line": 17,
             "text": "the job holds `DEPLOY_KEY`"

@@ -10,7 +10,15 @@ run_title := "github.event.workflow_run.display_title"
 
 secret := {"name": "KEY", "file": "ci.yml", "line": 9}
 
-started(name) := {"name": name, "file": "ci.yml", "line": 2, "types": [], "upstream": []}
+started(name) := {
+	"key": name, "name": name, "file": "ci.yml", "line": 2, "types": [],
+	"upstream": {"event": "", "state": "", "types": []},
+}
+
+after(event, facts) := object.union(started("workflow_run"), {
+	"key": $"workflow_run after {event}",
+	"upstream": object.union({"event": event, "state": "active", "types": []}, facts),
+})
 
 job := {
 	"link": {"code": "GH-WORKFLOW-RUN-1", "file": "action.yml", "line": 7, "refs": [title]},
@@ -28,10 +36,10 @@ with_refs(refs) := {"link": object.union(job.link, {"refs": refs})}
 
 upstream(events) := object.union(
 	with_refs([run_title]),
-	{"events": [object.union(started("workflow_run"), {"upstream": events})]},
+	{"events": [after(event, {}) | some event in events]},
 )
 
-condition(text) := {"conditions": [{"text": text, "excludes": []}]}
+condition(text) := {"conditions": [{"text": text, "excludes": [], "always": []}]}
 
 environment(facts) := object.union(
 	{"event": "issues", "name": "prod", "unread": "", "file": "gate.yml", "line": 6, "known": true, "rules": []},
@@ -81,7 +89,7 @@ letters := {
 		"want": {"E"},
 	},
 	"a condition false for the event": {
-		"job": {"conditions": [{"text": "x", "excludes": ["issues"]}]},
+		"job": {"conditions": [{"text": "x", "excludes": ["issues"], "always": []}]},
 		"want": set(),
 	},
 	"a condition on a label": {"job": condition("contains(github.event.issue.labels.*.name, 'ok')"), "want": {"D"}},
@@ -90,11 +98,61 @@ letters := {
 		"want": {"E"},
 	},
 	"a condition on the author": {"job": condition("github.actor == 'ann'"), "want": {"D"}},
+	"a condition always true for the event": {
+		"job": {"conditions": [{"text": "github.event.label.name == 'x'", "excludes": [], "always": ["issues"]}]},
+		"want": {"E"},
+	},
+	"a command about labels": {"job": condition("contains(github.event.comment.body, '/label')"), "want": {"E"}},
+	"a condition on a member's action": {"job": condition("github.event.action == 'labeled'"), "want": {"D"}},
+	"a condition on an action of anyone or of a member": {
+		"job": condition("github.event.action == 'opened' || github.event.action == 'transferred'"),
+		"want": {"E"},
+	},
+	"a condition on people who aren't members": {
+		"job": condition("github.event.issue.author_association != 'MEMBER'"),
+		"want": {"E"},
+	},
+	"a condition on known contributors": {
+		"job": condition("github.event.issue.author_association != 'NONE'"),
+		"want": {"D"},
+	},
+	"a pull request that isn't merged": {"job": condition("!github.event.pull_request.merged"), "want": {"E"}},
+	"a merged pull request": {"job": condition("github.event.pull_request.merged == true"), "want": {"D"}},
+	"a condition on another action": {"job": condition("github.event.action != 'labeled'"), "want": {"E"}},
+	"a condition on anyone's action": {"job": condition("github.event.action == 'opened'"), "want": {"E"}},
+	"a condition on an account number": {"job": condition("github.actor_id == '12'"), "want": {"D"}},
+	"a condition on another account number": {"job": condition("github.event.sender.id != 12"), "want": {"E"}},
+	"a deleted issue": {"job": {"events": [object.union(started("issues"), {"types": ["deleted"]})]}, "want": {"D"}},
+	"a deleted comment": {
+		"job": {"events": [object.union(started("issue_comment"), {"types": ["deleted"]})]},
+		"want": {"E"},
+	},
 	"a condition on another author": {"job": condition("github.actor != 'renovate[bot]'"), "want": {"E"}},
 	"a condition on an earlier check": {"job": condition("needs.permission.outputs.ok == 'true'"), "want": {"D"}},
 	"a condition on the text": {"job": condition("contains(github.event.issue.title, 'x')"), "want": {"E"}},
 	"after a pull_request": {"job": upstream(["pull_request"]), "want": {"D"}},
 	"after a pull_request_target": {"job": upstream(["pull_request_target"]), "want": {"E"}},
+	"after a disabled workflow": {
+		"job": object.union(upstream([]), {"events": [after("pull_request", {"state": "disabled_manually"})]}),
+		"want": set(),
+	},
+	"after an issue, its title": {"job": upstream(["issues"]), "want": {"E"}},
+	"after an issue, with an environment": {
+		"job": object.union(
+			upstream(["issues"]),
+			{"environments": [environment({"event": "workflow_run after issues", "known": false})]},
+		),
+		"want": {"D"},
+	},
+	"after an issue, a branch": {
+		"job": object.union(upstream(["issues"]), with_refs(["github.event.workflow_run.head_branch"])),
+		"want": set(),
+	},
+	"after the label of an issue": {
+		"job": object.union(upstream([]), {"events": [after("issues", {"types": ["labeled"]})]}),
+		"want": {"D"},
+	},
+	"after both kinds of pull requests": {"job": upstream(["pull_request", "pull_request_target"]), "want": {"E"}},
 	"after a push": {"job": upstream(["push"]), "want": set()},
 	"the event with the fewest barriers": {
 		"job": {"events": [
@@ -148,6 +206,11 @@ test_steps if {
 			"line": 6,
 			"text": "the environment `prod` may ask for an approval first",
 		},
-		{"kind": "target", "file": "ci.yml", "line": 9, "text": "the job holds `KEY`"},
+		{"kind": "goal", "file": "ci.yml", "line": 9, "text": "the job holds `KEY`"},
 	]}
+}
+
+test_title_after_an_issue if {
+	found := policy.paths with input as {"jobs": [object.union(job, upstream(["issues"]))]}
+	{p.title | some p in found} == {"Anyone who opens an issue can use KEY"}
 }

@@ -17,7 +17,13 @@ type Finding struct {
 	Tag      string `json:"tag,omitempty"`
 	Message  string `json:"message"`
 
-	Refs []string `json:"-"`
+	Check      string   `json:"-"`
+	Refs       []string `json:"-"`
+	Conditions []string `json:"-"`
+}
+
+func (f Finding) Links(checks []string) bool {
+	return len(f.Refs) > 0 && slices.Contains(checks, f.Control+"."+f.Check)
 }
 
 func Sort(findings []Finding) {

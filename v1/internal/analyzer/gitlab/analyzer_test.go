@@ -363,7 +363,7 @@ func TestAnalyzerRun(t *testing.T) {
 			name:     "the variables are refused: the control runs, and the image isn't expanded",
 			routes:   routes(route{status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}),
 			controls: defaults,
-			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars})},
+			want:     want{requests: slices.Concat(session, pipelineReads, []string{projectVars}), logs: "gitlab: variable list isn't read"},
 		},
 		{
 			name: "functions: the project's own group is trusted, even when lint fails, and no variables are read",

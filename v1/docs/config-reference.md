@@ -536,6 +536,9 @@ The commands the jobs run.
 
 Detects CI variables expanded in a shell re-interpretation context such as eval or sh -c, where an attacker-controlled value could execute as code.
 
+A finding here can start an attack path, which also needs the CI/CD variables of the project settings. Without the
+Maintainer role, the check runs and shows no path.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |

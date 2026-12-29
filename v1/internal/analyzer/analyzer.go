@@ -61,7 +61,7 @@ func Evaluate(ctx context.Context, in Input, doc Document, controls []check.Cont
 				return nil, fmt.Errorf("%s.%s: %w", c.Name, ck.Name, err)
 			}
 			for i := range found {
-				found[i].Control = c.Name
+				found[i].Control, found[i].Check = c.Name, ck.Name
 			}
 			out = append(out, found...)
 		}

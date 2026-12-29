@@ -23,13 +23,14 @@ deny contains {
 	"job": line.job,
 	"ref": found.ref,
 	"refs": {f.ref | some f in written},
+	"conditions": free_text.shared_conditions(written),
 	"message": concat("", [
 		$"{free_text.described(found)} is put in the script as code, ",
 		"so whoever writes its text can run commands.",
 	]),
 } if {
 	some line in input.lines
-	written := {{"text": e.text, "ref": source.ref} |
+	written := {{"text": e.text, "ref": source.ref, "when": source.conditions} |
 		some e in line.expressions
 		some source in e.sources
 		free_text.written_by_outsiders(source.ref, object.get(input.events, line.file, []))

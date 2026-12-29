@@ -5,6 +5,8 @@ import data.gitlab.attack.untrusted_code as policy
 requests := {
 	"if": "$CI_PIPELINE_SOURCE == \"merge_request_event\"",
 	"when": "",
+	"starts": "yes",
+	"partial": false,
 	"file": ".gitlab-ci.yml",
 	"line": 5,
 }
@@ -15,6 +17,8 @@ job(name, text) := {
 	"line": 3,
 	"rules": [requests],
 	"only": [],
+	"except": [],
+	"environment": "",
 	"scripts": [
 		{"commands": ["echo start"], "parsed": true, "file": ".gitlab-ci.yml", "line": 7},
 		{"commands": [text], "parsed": true, "file": ".gitlab-ci.yml", "line": 8},
@@ -71,7 +75,7 @@ test_path if {
 				"text": "every merge request pipeline gets TOKEN, which isn't protected",
 			},
 			{"kind": "barrier", "text": "a member has to start the pipeline of a fork in this project"},
-			{"kind": "target", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
 		],
 	}}
 }

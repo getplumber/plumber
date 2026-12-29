@@ -53,6 +53,13 @@ type Container struct {
 	Plumber ContainerFacts `json:"-"`
 }
 
+func (j Job) Containers() []Container {
+	if j.Container == nil {
+		return j.Services
+	}
+	return slices.Concat([]Container{*j.Container}, j.Services)
+}
+
 func (c Container) References() []string {
 	if len(c.Plumber.Resolved) > 0 {
 		return c.Plumber.Resolved

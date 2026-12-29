@@ -1,6 +1,6 @@
 letter: C
-why: If samuelmeuli/action-maven-publish@v1 is compromised, it runs in a job that holds GPG_PASSPHRASE, GPG_PRIVATE_KEY
-  and INTEGRATIONS_TEAM_TESTS_CLOUD_HOST_SMT_PROD.
+why: If samuelmeuli/action-maven-publish@v1 is compromised, it runs in a job that holds GPG_PRIVATE_KEY and
+  GPG_PASSPHRASE.
 source: https://github.com/ClickHouse/clickhouse-java
 commit: 5392b642e5ca0375a77b8cc0f15b29b97a8f772f
 captured: '2026-10-15'

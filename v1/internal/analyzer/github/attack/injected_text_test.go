@@ -15,7 +15,11 @@ func TestInjectedText(t *testing.T) {
 	t.Parallel()
 	const file = model.WorkflowsDir + "/ci.yml"
 	found := func(line int, job string, refs ...string) finding.Finding {
-		return finding.Finding{Code: "GH-WORKFLOW-RUN-1", Control: runControl, File: file, Line: line, Job: job, Refs: refs}
+		return finding.Finding{Code: "GH-WORKFLOW-RUN-1", Control: "workflow.run", Check: "script_injection", File: file, Line: line, Job: job, Refs: refs}
+	}
+	under := func(f finding.Finding, condition string) finding.Finding {
+		f.Conditions = []string{condition}
+		return f
 	}
 	type want struct {
 		grades []string
@@ -49,9 +53,34 @@ func TestInjectedText(t *testing.T) {
 			want:     want{grades: []string{"D"}},
 		},
 		{
+			name:     "a condition about forks, for an issue",
+			yaml:     "on: [issues, pull_request_target]\njobs:\n  a:\n    if: ${{ !github.event.pull_request.head.repo.fork }}\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(7, "a", "github.event.issue.title")}, want: want{grades: []string{"E"}},
+		},
+		{
+			name:     "a condition always true for an issue",
+			yaml:     "on: [issues, pull_request_target]\njobs:\n  a:\n    if: github.event_name != 'pull_request_target' || github.event.label.name == 'safe'\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(7, "a", "github.event.issue.title")}, want: want{grades: []string{"E"}},
+		},
+		{
+			name:     "after a pull_request_target only",
+			yaml:     "name: CI\non:\n  pull_request_target:\n  workflow_run: {workflows: [CI]}\njobs:\n  a:\n    if: github.event.workflow_run.event == 'pull_request_target'\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(10, "a", "github.event.workflow_run.head_branch")}, want: want{grades: []string{"E"}},
+		},
+		{
+			name:     "after an issue",
+			yaml:     "name: CI\non:\n  issues:\n  workflow_run: {workflows: [CI]}\njobs:\n  a:\n    if: github.event_name == 'workflow_run'\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(10, "a", "github.event.workflow_run.display_title")}, want: want{grades: []string{"E"}},
+		},
+		{
+			name:     "the text comes from a step for members",
+			yaml:     "on: issues\njobs:\n  a:\n    if: always()\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{under(found(7, "a", "github.event.issue.title"), "github.event.issue.author_association == 'MEMBER'")}, want: want{grades: []string{"D"}},
+		},
+		{
 			name:     "a finding of another control",
 			yaml:     "on: issues\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
-			findings: []finding.Finding{{Control: triggersControl, File: file, Line: 6, Job: "a", Refs: []string{"github.event.issue.title"}}},
+			findings: []finding.Finding{{Control: "workflow.triggers", Check: "untrusted_checkout", File: file, Line: 6, Job: "a", Refs: []string{"github.event.issue.title"}}},
 		},
 		{name: "a finding about something else", yaml: "on: issues\n", findings: []finding.Finding{found(1, "a")}},
 	}

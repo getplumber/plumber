@@ -1,10 +1,8 @@
 package attack
 
-import "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-
-const (
-	scriptControl    = "ci.script"
-	variablesControl = "project.variables"
+import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/expression"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
 type link struct {
@@ -15,28 +13,34 @@ type link struct {
 }
 
 type job struct {
-	Name  string   `json:"name"`
-	File  string   `json:"file"`
-	Line  int      `json:"line"`
-	Rules []rule   `json:"rules"`
-	Only  []string `json:"only"`
+	Name        string   `json:"name"`
+	File        string   `json:"file"`
+	Line        int      `json:"line"`
+	Rules       []rule   `json:"rules"`
+	Only        []string `json:"only"`
+	Except      []string `json:"except"`
+	Environment string   `json:"environment"`
 }
 
 type rule struct {
 	model.Rule
 
-	File string `json:"file"`
-	Line int    `json:"line"`
+	File    string `json:"file"`
+	Line    int    `json:"line"`
+	Starts  string `json:"starts"`
+	Partial bool   `json:"partial"`
 }
 
+var starts = map[expression.Truth]string{expression.True: "yes", expression.Unknown: "maybe", expression.False: "no"}
+
 func jobOf(j model.Job) job {
-	return job{Name: j.Name, File: j.Plumber.File, Line: j.Plumber.Line, Rules: rules(j.Rules), Only: append([]string{}, j.Only...)}
+	return job{Name: j.Name, File: j.Plumber.File, Line: j.Plumber.Line, Rules: rules(j.Rules), Only: append([]string{}, j.Only...), Except: append([]string{}, j.Except...), Environment: j.Environment}
 }
 
 func rules(from []model.Rule) []rule {
 	out := []rule{}
 	for _, r := range from {
-		out = append(out, rule{Rule: r, File: r.Plumber.File, Line: r.Plumber.Line})
+		out = append(out, rule{Rule: r, File: r.Plumber.File, Line: r.Plumber.Line, Starts: starts[expression.InMergeRequest(r.If)], Partial: r.Plumber.Partial})
 	}
 	return out
 }

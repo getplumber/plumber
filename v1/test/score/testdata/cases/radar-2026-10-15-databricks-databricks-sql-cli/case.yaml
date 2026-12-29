@@ -1,6 +1,5 @@
 letter: C
-why: If snok/install-poetry@v1 is compromised, it runs in a job that holds PROD_PYPI_TOKEN and TEST_PYPI_TOKEN.
-  2 other dependencies can do the same.
+why: If snok/install-poetry@v1 is compromised, it runs in a job that holds PROD_PYPI_TOKEN.
 source: https://github.com/databricks/databricks-sql-cli
 commit: d538d243bb6285ffe4d3eb9b420a9e54bbce868e
 captured: '2026-10-15'

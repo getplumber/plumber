@@ -1,7 +1,6 @@
 letter: C
-why: If gradle/actions/setup-gradle@v4 is compromised, it runs in a job that holds INTEGRATIONS_TEAM_TESTS_CLOUD_HOST_SMT,
-  INTEGRATIONS_TEAM_TESTS_CLOUD_PASSWORD_SMT and NMCP_PASSWORD. One other dependency can do the same. actions/checkout
-  refuses the code of a fork here, so nobody gets in that way.
+why: If gradle/actions/setup-gradle@v4 is compromised, it runs in a job that holds NMCP_PASSWORD and SIGNING_KEY.
+  actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/ClickHouse/flink-connector-clickhouse
 commit: b291b77c49aa13595ff5d008d3e9a994e938ce84
 captured: '2026-10-15'

@@ -53,3 +53,13 @@ several_lines(ref) if regex.match(`(?i)^github\.event\..+\.(body|message)\b`, re
 described(value) := $"`{value.text}`" if {
 	contains(value.text, value.ref)
 } else := $"`{value.text}`, which can hold the text of `{value.ref}`,"
+
+# METADATA
+# description: The conditions that every one of these texts needs to reach the script.
+shared_conditions(texts) := {condition |
+	some text in texts
+	some condition in text.when
+	every other in texts {
+		condition in other.when
+	}
+}

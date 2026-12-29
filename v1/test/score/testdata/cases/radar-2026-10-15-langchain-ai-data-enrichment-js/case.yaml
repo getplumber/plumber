@@ -1,6 +1,6 @@
-letter: C
-why: If codespell-project/actions-codespell@v2 is compromised, it runs in a job that holds ANTHROPIC_API_KEY and
-  TAVILY_API_KEY.
+letter: B
+why: The only third-party action, codespell-project/actions-codespell@v2, runs in a job that holds no secret and can
+  only read. The jobs with the real keys use GitHub's own actions, by tag.
 source: https://github.com/langchain-ai/data-enrichment-js
 commit: 20bb183ff29bdb254cc066ab90bfe23d2a082059
 captured: '2026-10-15'

@@ -252,6 +252,7 @@ func TestPlaceConditionsAt(t *testing.T) {
 	t.Parallel()
 	place := Place{Conditions: []string{"action"}, Steps: []model.Step{
 		{Plumber: model.StepFacts{Line: 3}, If: "first"}, {Plumber: model.StepFacts{Line: 7}},
+		{Plumber: model.StepFacts{Line: 9}, If: "one"}, {Plumber: model.StepFacts{Line: 9}, If: "two"},
 	}}
 	type want struct {
 		conditions []string
@@ -263,6 +264,7 @@ func TestPlaceConditionsAt(t *testing.T) {
 	}{
 		{name: "in the first step", line: 5, want: want{conditions: []string{"action", "first"}}},
 		{name: "in a step without a condition", line: 8, want: want{conditions: []string{"action"}}},
+		{name: "two steps on the line", line: 9, want: want{conditions: []string{"action"}}},
 		{name: "before the steps", line: 1, want: want{conditions: []string{"action"}}},
 	}
 	for _, tt := range tests {

@@ -70,3 +70,23 @@ func TestSort(t *testing.T) {
 		})
 	}
 }
+
+func TestFindingLinks(t *testing.T) {
+	t.Parallel()
+	checks := []string{"workflow.run.script_injection"}
+	tests := []struct {
+		name    string
+		finding Finding
+		want    bool
+	}{
+		{name: "of the check", finding: Finding{Control: "workflow.run", Check: "script_injection", Refs: []string{"a"}}, want: true},
+		{name: "without refs", finding: Finding{Control: "workflow.run", Check: "script_injection"}},
+		{name: "of another check", finding: Finding{Control: "workflow.run", Check: "unverified_scripts", Refs: []string{"a"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.finding.Links(checks))
+		})
+	}
+}

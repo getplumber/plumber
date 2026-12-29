@@ -1,6 +1,7 @@
 letter: D
 why: SonarSource/sonarqube-scan-action@v5 has a known vulnerability, GHSA-5xq9-5g24-4g6f, and it runs in a job that
   leads to a published package.
+path: vulnerable_dependency
 source: https://github.com/jfrog/evidence-integration
 commit: 8b03af28fe1b6159c67d59002b2e371a7cdc152e
 captured: '2026-10-15'

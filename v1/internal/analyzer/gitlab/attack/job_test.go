@@ -20,8 +20,8 @@ func TestJobOf(t *testing.T) {
 		yaml string
 		want want
 	}{
-		{name: "rules", yaml: "a:\n  rules:\n    - if: $X\n  script: [x]\n", want: want{job: job{Name: "a", File: "ci.yml", Line: 1, Only: []string{}}, rules: []string{"$X ci.yml"}}},
-		{name: "only", yaml: "a:\n  only: [merge_requests]\n  script: [x]\n", want: want{job: job{Name: "a", File: "ci.yml", Line: 1, Only: []string{"merge_requests"}}}},
+		{name: "rules", yaml: "a:\n  rules:\n    - if: $X\n  script: [x]\n", want: want{job: job{Name: "a", File: "ci.yml", Line: 1, Only: []string{}, Except: []string{}}, rules: []string{"$X ci.yml"}}},
+		{name: "only", yaml: "a:\n  only: [merge_requests]\n  script: [x]\n", want: want{job: job{Name: "a", File: "ci.yml", Line: 1, Only: []string{"merge_requests"}, Except: []string{}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

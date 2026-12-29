@@ -1,7 +1,6 @@
 letter: C
-why: If golangci/golangci-lint-action@v9 is compromised, it runs in a job that holds INTEGRATIONS_TEAM_TESTS_CLOUD_HOST_SMT_PROD,
-  INTEGRATIONS_TEAM_TESTS_CLOUD_JWT_DESERT_VM_43_PROD and INTEGRATIONS_TEAM_TESTS_CLOUD_PASSWORD_SMT_PROD. One other
-  dependency can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
+why: If anthropics/claude-code-action@v1 is compromised, it runs in a job that holds ANTHROPIC_API_KEY and can
+  write to the repository. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/ClickHouse/clickhouse-go
 commit: c5dd9ce2d46fdea42cbffcf2d270406e89e6c503
 captured: '2026-10-15'
