@@ -160,6 +160,7 @@ func TestFactsAdd(t *testing.T) {
 	none := document.Facts{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
 		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{}, Sources: map[string]*document.Source{},
+		Categories: map[string][]string{},
 	}
 	type want struct {
 		facts    document.Facts
@@ -183,6 +184,7 @@ func TestFactsAdd(t *testing.T) {
 				Vulnerabilities: map[string][]model.SecurityVulnerability{"acme/a": {vulnerable("acme/a", "GHSA-1")}},
 				Tags:            map[string]string{},
 				Sources:         map[string]*document.Source{},
+				Categories:      map[string][]string{},
 			}},
 		},
 		{

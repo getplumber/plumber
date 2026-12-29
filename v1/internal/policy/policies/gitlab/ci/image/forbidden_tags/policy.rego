@@ -21,6 +21,7 @@ deny contains {
 	"line": image.line,
 	"job": image.job,
 	"image": image.ref,
+	"refs": [image.ref],
 	"tag": tag,
 	"message": sprintf("Job `%s` uses the forbidden tag `%s` of image `%s`.", [image.job, tag, image.ref]),
 } if {
@@ -39,6 +40,7 @@ deny contains {
 	"line": image.line,
 	"job": image.job,
 	"image": image.ref,
+	"refs": [image.ref],
 	"tag": tag,
 	"message": sprintf("Job `%s` uses image `%s` without a digest.", [image.job, image.ref]),
 } if {

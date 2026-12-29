@@ -22,16 +22,19 @@ deny contains {
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,
+	"refs": [ref.uses],
+	"advisories": ids,
 	"message": $"{references.subject(ref)}, which has published security advisories: {concat(", ", links)}.",
 } if {
 	some ref in input.references
 	versions := input.versions[ref.revision]
-	links := sort({$"{advisory.id} (https://github.com/advisories/{advisory.id})" |
+	ids := sort({advisory.id |
 		some advisory in input.advisories[ref.repository]
 		not advisory.withdrawn
 		_affects(advisory, versions)
 	})
-	links != []
+	ids != []
+	links := [$"{id} (https://github.com/advisories/{id})" | some id in ids]
 }
 
 _affects(advisory, _) if not advisory.readable

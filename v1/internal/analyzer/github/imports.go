@@ -90,6 +90,7 @@ func (i *importer) run(ctx context.Context) error {
 		i.next = nil
 		i.level(ctx, s, level)
 	}
+	i.facts.categories(ctx, s)
 	i.facts.versions(ctx, s)
 	i.facts.readSources(ctx, s)
 	if capped := i.nested - maxNested; capped > 0 {

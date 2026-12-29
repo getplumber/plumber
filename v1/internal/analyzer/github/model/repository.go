@@ -38,6 +38,22 @@ type Revision struct {
 	Release *Release   `json:"release"`
 }
 
+type Categories struct {
+	CWEs struct {
+		Nodes []struct {
+			CWEID string `json:"cweId"`
+		} `json:"nodes"`
+	} `json:"cwes"`
+}
+
+func (c Categories) IDs() []string {
+	out := []string{}
+	for _, node := range c.CWEs.Nodes {
+		out = append(out, node.CWEID)
+	}
+	return out
+}
+
 type SecurityVulnerability struct {
 	Advisory struct {
 		GhsaID      string `json:"ghsaId"`

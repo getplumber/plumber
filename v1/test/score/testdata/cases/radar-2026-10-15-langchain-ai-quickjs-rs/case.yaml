@@ -1,6 +1,6 @@
-letter: B
-why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
-  keeps its token on disk; actions come from owners outside the trusted list.
+letter: C
+why: dtolnay/rust-toolchain is pinned to a commit, but it downloads rustup when the runner doesn't have it, and nothing here
+  says that codspeed-macro does. If that download is compromised, it runs in a job that can get the cloud access of the repository.
 source: https://github.com/langchain-ai/quickjs-rs
 commit: 278cf32d17b07a9ba2951ebc826256eef703182d
 captured: '2026-10-15'

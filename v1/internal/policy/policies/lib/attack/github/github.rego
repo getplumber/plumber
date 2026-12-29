@@ -20,7 +20,7 @@ opens := {
 # METADATA
 # description: A stranger can start the job with this event, and no condition is false for them.
 starts(job, event) if {
-	not _disabled(job.state)
+	not disabled(job.state)
 	opens[event.name]
 	_from_outside(event)
 	passes(event.key, job.conditions)
@@ -36,7 +36,7 @@ _from_outside(event) if event.name != "workflow_run"
 
 _from_outside(event) if {
 	event.upstream.event in _before
-	not _disabled(event.upstream.state)
+	not disabled(event.upstream.state)
 }
 
 _before := {"pull_request"} | (object.keys(opens) - {"workflow_run"})
@@ -44,8 +44,6 @@ _before := {"pull_request"} | (object.keys(opens) - {"workflow_run"})
 # METADATA
 # description: The run comes after the run of a pull request.
 after_pull_request(name) if name in {"pull_request", "pull_request_target"}
-
-_disabled(state) if startswith(state, "disabled")
 
 _opening(event) := opens[event.name] if {
 	event.name != "workflow_run"
@@ -171,7 +169,15 @@ _allows := {
 
 # METADATA
 # description: The title of a path, from what a stranger does to what they reach.
-title(event, reached) := $"Anyone who {_opening(event).does} can use {data.lib.attack.listed(names)}" if {
-	names := sort({goal.name | some goal in reached})
+title(event, reached) := $"Anyone who {_opening(event).does} can {reach(reached)}"
+
+# METADATA
+# description: What somebody can do once they reach these goals.
+reach(goals) := $"use {data.lib.attack.listed(names)}" if {
+	names := sort({goal.name | some goal in goals})
 	names != []
-} else := $"Anyone who {_opening(event).does} can {reached[0].does}"
+} else := goals[0].does
+
+# METADATA
+# description: The workflow is turned off, so it never runs.
+disabled(state) if startswith(state, "disabled")

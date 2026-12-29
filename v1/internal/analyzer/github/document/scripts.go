@@ -1,6 +1,9 @@
 package document
 
-import "github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
+)
 
 type Script struct {
 	File    string `json:"file"`
@@ -8,6 +11,7 @@ type Script struct {
 	Job     string `json:"job"`
 	Text    string `json:"text"`
 	Literal bool   `json:"literal"`
+	Missing string `json:"missing"`
 }
 
 func (d *Document) Scripts() []Script {
@@ -19,7 +23,7 @@ func (d *Document) Scripts() []Script {
 		}
 		out = append(out, Script{
 			File: step.Workflow.Plumber.Path, Line: step.Run.Line, Job: step.Job.ID,
-			Text: step.Run.Value, Literal: step.Run.Literal,
+			Text: step.Run.Value, Literal: step.Run.Literal, Missing: source.MissingTool(step.Run.Value),
 		})
 	}
 	text.Report(d, "the scripts")

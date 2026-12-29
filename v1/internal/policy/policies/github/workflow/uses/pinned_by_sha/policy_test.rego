@@ -84,6 +84,7 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",
+		"refs": ["acme/a@v1"],
 		"message": "Job `build` uses the action `acme/a@v1` with a mutable ref. Pin it to a commit SHA.",
 	}}
 }

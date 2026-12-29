@@ -29,24 +29,3 @@ func TestPinnedBySHA(t *testing.T) {
 		Config: pinnedSettings{TrustedOwners: []string{"actions", "acme/ci/Sub"}},
 	}, got)
 }
-
-func TestRepository(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		repository string
-	}
-	tests := []struct {
-		name  string
-		given string
-		want  want
-	}{
-		{name: "without its host, in lower case", given: "github.com/O/R", want: want{repository: "o/r"}},
-		{name: "a clone with no origin"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want.repository, repository(&document.Document{Repository: tt.given}))
-		})
-	}
-}

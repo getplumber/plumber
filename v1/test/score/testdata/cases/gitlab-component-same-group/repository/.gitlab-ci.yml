@@ -1,0 +1,2 @@
+include:
+  - component: $CI_SERVER_FQDN/$CI_PROJECT_ROOT_NAMESPACE/release-tools/publish@~latest

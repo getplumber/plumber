@@ -132,3 +132,54 @@ func TestCommandsScript(t *testing.T) {
 		})
 	}
 }
+
+func TestCommandsMissing(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		missing string
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "always run", text: "curl x | sh"},
+		{name: "only without a tool", text: "if ! command -v rustup &>/dev/null; then\n  curl x | sh\nfi", want: want{missing: "rustup"}},
+		{name: "only without a tool, on one line", text: "which gh > /dev/null || curl x | sh", want: want{missing: "gh"}},
+		{name: "or for another reason", text: "if ! command -v rustup || [ $FORCE ]; then\n  curl x | sh\nfi"},
+		{name: "in a group of commands", text: "command -v rustup || { curl x | sh; }", want: want{missing: "rustup"}},
+		{name: "after the test", text: "if ! command -v rustup; then echo no; fi\ncurl x | sh"},
+		{name: "with the tool", text: "if command -v rustup; then\n  curl x | sh\nfi"},
+		{name: "in the else", text: "if ! command -v rustup; then echo no; else\n  curl x | sh\nfi"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, _ := Commands(tt.text)
+			assert.Equal(t, tt.want.missing, got[0].Missing)
+		})
+	}
+}
+
+func TestMissingTool(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		tool string
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "no download", text: "make"},
+		{name: "one download", text: "if ! command -v rustup; then\n  curl x | sh\nfi", want: want{tool: "rustup"}},
+		{name: "another one, always run", text: "if ! command -v rustup; then\n  curl x | sh\nfi\ncurl y | sh"},
+		{name: "two tools", text: "which gh || curl x | sh\nwhich jq || curl y | sh"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.tool, MissingTool(tt.text))
+		})
+	}
+}

@@ -34,7 +34,7 @@ func AuthorizedSources(cfg configworkflow.AuthorizedSources) check.Check {
 	}
 	ck := check.New("authorized_sources", "github.workflow.uses.authorized_sources", cfg, func(doc *document.Document) (any, error) {
 		return sourcesInput{
-			References: doc.References(), Repositories: doc.Facts.Repositories, Repository: repository(doc), Config: settings,
+			References: doc.References(), Repositories: doc.Facts.Repositories, Repository: doc.RepositoryPath(), Config: settings,
 		}, nil
 	}).Reads(need.Workflows, need.Imports, check.Optional(need.Repositories)).WarnsOffline(unknownRepository, document.RepositoryVariable)
 	if cfg.MinimumStars > 0 {

@@ -22,6 +22,8 @@ deny contains {
 	"file": script.file,
 	"line": steps.line(script, scripts.fetch_offset(text)),
 	"job": script.job,
+	"refs": scripts.sources(text, input.config.trusted_urls),
+	"missing": script.missing,
 	"message": $"{steps.subject(script)} runs a script fetched from the network: `{scripts.quoted(script.text)}`.",
 } if {
 	some script in input.scripts

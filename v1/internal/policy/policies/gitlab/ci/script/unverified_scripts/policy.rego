@@ -19,6 +19,7 @@ deny contains {
 	"file": script.file,
 	"line": script.line + scripts.fetch_offset(script.text),
 	"job": script.job,
+	"refs": scripts.sources(script.text, input.config.trusted_urls),
 	"message": $"Job `{script.job}` runs a script fetched from the network: `{scripts.quoted(script.text)}`.",
 } if {
 	some script in input.scripts

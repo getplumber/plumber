@@ -27,6 +27,7 @@ type Command struct {
 	Command string   `json:"command"`
 	Script  string   `json:"script"`
 	Around  string   `json:"around"`
+	Missing string   `json:"missing"`
 	Refs    []string `json:"refs"`
 	File    string   `json:"file"`
 	Line    int      `json:"line"`
@@ -39,6 +40,7 @@ const (
 	interpreter = `(?:(?:ba|z|da)?sh|python[0-9.]*|ruby|perl|pwsh|node)`
 	fetch       = `(?:curl|wget)[ \t"'$]`
 	sudo        = `(?:sudo\s+(?:-\S+\s+)*)?`
+	looksFor    = `(?:command\s+-v|which|type|hash)\s+(?:-\S+\s+)*([\w.-]+)`
 	intoRunner  = `\|\s*` + sudo + `(?:/\S*/)?` + interpreter + `\b`
 )
 
@@ -60,6 +62,12 @@ var (
 	decodedEval = regexp.MustCompile(`(?:eval|new\s+Function|child_process[^\n]{0,40}exec)\s*\(?[^)\n]{0,40}` +
 		`(?:atob\s*\(|Buffer\.from\s*\([^)]*['"]base64|base64\s+(?:-d|--decode))` +
 		`|\beval\b[^\n]{0,20}\$\([^\n]*(?:base64\s+(?:-d|--decode)|xxd\s+-r)`)
+
+	onlyWithout = regexp.MustCompile(`(?s)^.*\bif\s+!\s+` + looksFor + `(.*)$`)
+	orElse      = regexp.MustCompile(looksFor + `[^\n;|]*\|\|\s*[{(]?\s*` + sudo + `$`)
+	guard       = regexp.MustCompile(`(?s)^.*?\bthen\b`)
+	anyFetch    = regexp.MustCompile(`\b` + fetch)
+	closed      = regexp.MustCompile(`\b(?:fi|else|elif)\b`)
 )
 
 type scan struct {
@@ -135,6 +143,7 @@ func (s *scan) add(how string, start, end int, refs []string) {
 	s.found = append(s.found, Command{
 		How: how, Text: short(s.text[start:end]), Refs: refs, Line: strings.Count(s.original[:start], "\n") + 1,
 		Command: cut(command, 0, len(command)), Script: s.script(start, end, to), Around: cut(s.text, from, to),
+		Missing: missing(s.text[from:start]),
 	})
 }
 
@@ -148,6 +157,28 @@ func (s *scan) script(start, end, to int) string {
 		return ""
 	}
 	return strings.Clone(m[2])
+}
+
+func MissingTool(text string) string {
+	tool := ""
+	for i, at := range anyFetch.FindAllStringIndex(text, -1) {
+		found := missing(text[max(0, at[0]-maxAround):at[0]])
+		if found == "" || i > 0 && found != tool {
+			return ""
+		}
+		tool = found
+	}
+	return tool
+}
+
+func missing(before string) string {
+	if m := onlyWithout.FindStringSubmatch(before); len(m) > 0 && !closed.MatchString(m[2]) && !strings.Contains(guard.FindString(m[2]), "||") {
+		return strings.Clone(m[1])
+	}
+	if m := orElse.FindStringSubmatch(before); len(m) > 0 {
+		return strings.Clone(m[1])
+	}
+	return ""
 }
 
 func contains(text string, words ...string) bool {

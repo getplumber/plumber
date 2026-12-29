@@ -1,0 +1,16 @@
+letter: B
+why: The component comes from the group of the project, so nobody outside can change it. Still, its version can change.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true

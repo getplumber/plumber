@@ -40,7 +40,7 @@ _victim(restorer) := {
 	"doubts": doubts,
 	"steps": array.concat([restoring], [goal.step | some goal in found]),
 } if {
-	not _disabled(restorer.state)
+	not disabled(restorer.state)
 	not restorer.cache_mode in {"none", "write-only"}
 	found := goals(restorer)
 	found != []

@@ -1,8 +1,10 @@
 package attack
 
 import (
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 type link struct {
@@ -33,6 +35,18 @@ type rule struct {
 }
 
 var starts = map[expression.Truth]string{expression.True: "yes", expression.Unknown: "maybe", expression.False: "no"}
+
+func linkOf(f finding.Finding) link {
+	return link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}
+}
+
+func jobsByName(doc *document.Document) map[string]model.Job {
+	jobs := map[string]model.Job{}
+	for _, job := range doc.CI.Jobs {
+		jobs[job.Name] = job
+	}
+	return jobs
+}
 
 func jobOf(j model.Job) job {
 	return job{Name: j.Name, File: j.Plumber.File, Line: j.Plumber.Line, Rules: rules(j.Rules), Only: append([]string{}, j.Only...), Except: append([]string{}, j.Except...), Environment: j.Environment}

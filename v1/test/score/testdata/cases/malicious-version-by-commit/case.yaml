@@ -1,0 +1,19 @@
+letter: D
+why: tj-actions/changed-files is known to be malicious up to v45.0.7, and it runs in a job that holds NPM_TOKEN. The attack
+  moved the tags, and this job pins a commit, which may be older.
+path: malicious_dependency
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+advisories:
+  - action: tj-actions/changed-files@48d8f15b2aaa3d255ca5af3eba4870f807ce6b3c
+    version: v42
+    id: GHSA-mrrh-fwg8-r2c3
+    severity: high
+    cwes:
+      - CWE-506

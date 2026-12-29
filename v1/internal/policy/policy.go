@@ -108,6 +108,8 @@ type denied struct {
 
 	Refs       []string `json:"refs"`
 	Conditions []string `json:"conditions"`
+	Advisories []string `json:"advisories"`
+	Missing    string   `json:"missing"`
 }
 
 func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
@@ -123,6 +125,7 @@ func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 		}
 		out[i] = f.Finding
 		out[i].Refs, out[i].Conditions, out[i].Severity = f.Refs, f.Conditions, cmp.Or(f.Severity, issue.Severity)
+		out[i].Advisories, out[i].Missing = f.Advisories, f.Missing
 	}
 	return out, nil
 }

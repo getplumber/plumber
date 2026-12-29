@@ -11,6 +11,14 @@ grade(barriers) := "E" if {
 } else := "D"
 
 # METADATA
+# description: The letter of a path that needs a flaw to be used in a dependency.
+vulnerable := "D"
+
+# METADATA
+# description: The letter of a path that needs a third party to be compromised first.
+exposure := "C"
+
+# METADATA
 # description: The names as a list that a person reads, with the first three only when there are more than four.
 listed(names) := names[0] if {
 	count(names) == 1
@@ -25,3 +33,13 @@ link(from, text) := {"kind": "link", "code": from.code, "file": from.file, "line
 # METADATA
 # description: The step of a path that runs the code.
 runs(at) := {"kind": "link", "file": at.file, "line": at.line, "text": "their code runs"}
+
+# METADATA
+# description: The address names a commit, on a host where a commit can't change.
+pinned_url(address) if regex.match(
+	concat("", [
+		`(?i)^(?:https?://)?(?:raw\.githubusercontent\.com/[^/]+/[^/]+|gist\.githubusercontent\.com/[^/]+/[^/]+/raw|`,
+		`github\.com/[^/]+/[^/]+/(?:raw|blob|archive)|[^/]+/.+/-/(?:raw|archive))/[0-9a-f]{40}(?:[/.]|$)`,
+	]),
+	address,
+)

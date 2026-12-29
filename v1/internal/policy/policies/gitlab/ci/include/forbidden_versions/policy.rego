@@ -18,6 +18,7 @@ deny contains {
 	"code": "GL-CI-INCLUDE-3",
 	"file": inc.file,
 	"line": inc.line,
+	"refs": [inc.project],
 	"message": $"The include `{inc.source}` uses the forbidden version `{inc.version}`.",
 } if {
 	some inc in input.includes

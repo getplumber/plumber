@@ -67,7 +67,7 @@ func newFacts(in analyzer.Input, doc *document.Document, controls []check.Contro
 	doc.Facts = document.Facts{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
 		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{},
-		Sources: map[string]*document.Source{},
+		Sources: map[string]*document.Source{}, Categories: map[string][]string{},
 	}
 	return &facts{
 		in: in, doc: doc, asked: map[string]bool{},

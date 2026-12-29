@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMatrixVariable(t *testing.T) {
@@ -76,6 +77,33 @@ func TestLabelListsOf(t *testing.T) {
 			first := lists.of(n)
 			assert.Equal(t, tt.want.labels, first)
 			assert.Equal(t, tt.want, want{labels: lists.of(n), lists: len(lists)})
+		})
+	}
+}
+
+func TestRunsOnRunners(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		runners []string
+	}
+	tests := []struct {
+		name string
+		job  string
+		want want
+	}{
+		{name: "none", job: "{}", want: want{runners: []string{}}},
+		{name: "labels", job: "{runs-on: [self-hosted, linux]}", want: want{runners: []string{"self-hosted", "linux"}}},
+		{name: "a group, which can hold any runner", job: "{runs-on: {group: big, labels: ubuntu-latest}}", want: want{runners: []string{}}},
+		{name: "a value of the matrix", job: "{runs-on: \"${{ matrix.os }}\", strategy: {matrix: {os: [ubuntu-latest, macos-latest]}}}", want: want{runners: []string{"macos-latest", "ubuntu-latest"}}},
+		{name: "a value inside a value", job: "{runs-on: \"${{ matrix.on.OS }}\", strategy: {matrix: {on: [{os: ubuntu-latest, x: {}}]}}}", want: want{runners: []string{"ubuntu-latest"}}},
+		{name: "an expression", job: "{runs-on: \"${{ inputs.os }}\"}", want: want{runners: []string{"${{ inputs.os }}"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, err := Parse("ci.yml", []byte("on: push\njobs:\n  a: "+tt.job+"\n"))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, want{runners: w.Jobs[0].RunsOn.Runners()})
 		})
 	}
 }
