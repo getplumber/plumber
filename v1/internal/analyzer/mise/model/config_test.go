@@ -50,6 +50,21 @@ last.version = "1"
 		},
 		{name: "a byte order mark", data: "\ufeff[tools]\n", want: want{config: &Config{Plumber: ConfigFacts{Path: "mise.toml"}}}},
 		{name: "not TOML", data: "[tools]\nnode = \n", want: want{error: "line 2: toml: "}},
+		{
+			name: "the locked mode without checksums",
+			data: "[settings]\nlocked = true\nlocked_require_checksum = false\n",
+			want: want{config: &Config{Plumber: ConfigFacts{Path: "mise.toml"}, Settings: Settings{Locked: new(false)}}},
+		},
+		{
+			name: "the locked mode with the merge mode",
+			data: "[settings]\nlocked = true\nlockfile_mode = \"merge\"\n",
+			want: want{config: &Config{Plumber: ConfigFacts{Path: "mise.toml"}, Settings: Settings{Locked: new(false)}}},
+		},
+		{
+			name: "the locked mode",
+			data: "[settings]\nlocked = false\n[tool_config]\nlocked = true\n",
+			want: want{config: &Config{Plumber: ConfigFacts{Path: "mise.toml"}, Settings: Settings{Locked: new(false)}, ToolConfig: ToolConfig{Locked: true}}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

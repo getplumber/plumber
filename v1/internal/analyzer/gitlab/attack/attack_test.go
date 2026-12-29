@@ -30,3 +30,10 @@ func TestPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestFinder(t *testing.T) {
+	t.Parallel()
+	got, err := Finder(&document.Document{CI: &model.Config{}})(t.Context(), []finding.Finding{{Code: "X", Control: "x"}})
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}

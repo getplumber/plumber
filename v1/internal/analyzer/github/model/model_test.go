@@ -232,6 +232,29 @@ jobs:
 	}
 }
 
+func TestDefaults(t *testing.T) {
+	t.Parallel()
+	const jobs = "jobs:\n  a:\n    steps: [{run: ls}]\n"
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "nothing said", yaml: jobs},
+		{name: "defaults without a value", yaml: "defaults:\n" + jobs},
+		{name: "for the workflow", yaml: "defaults: {run: {working-directory: web}}\n" + jobs, want: "web"},
+		{name: "for the job", yaml: "defaults: {run: {working-directory: web}}\n" + jobs + "    defaults: {run: {working-directory: app}}\n", want: "app"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, err := Parse("ci.yml", []byte(tt.yaml))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, w.Jobs[0].Steps[0].Plumber.DefaultFolder)
+		})
+	}
+}
+
 func TestEnvironment(t *testing.T) {
 	t.Parallel()
 	type want struct {

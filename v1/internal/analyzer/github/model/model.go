@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -19,6 +20,7 @@ type Workflow struct {
 	Permissions *Permissions      `json:"permissions,omitempty"`
 	Env         map[string]Scalar `json:"env,omitempty"`
 	CacheMode   *CacheMode        `json:"cache-mode,omitempty"`
+	Defaults    Defaults          `json:"defaults,omitzero"`
 	Jobs        []Job             `json:"jobs"`
 
 	Plumber File `json:"-"`
@@ -34,6 +36,7 @@ type Job struct {
 	Env             map[string]Scalar `json:"env,omitempty"`
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
 	CacheMode       *CacheMode        `json:"cache-mode,omitempty"`
+	Defaults        Defaults          `json:"defaults,omitzero"`
 	ContinueOnError Scalar            `json:"continue-on-error,omitzero"`
 	RunsOn          *RunsOn           `json:"runs-on,omitempty"`
 	Container       *Container        `json:"container,omitempty"`
@@ -43,6 +46,14 @@ type Job struct {
 	Secrets         *Secrets          `json:"secrets,omitempty"`
 
 	Plumber JobFacts `json:"-"`
+}
+
+type Defaults struct {
+	Run RunDefaults `json:"run,omitzero"`
+}
+
+type RunDefaults struct {
+	WorkingDirectory string `json:"working-directory,omitempty"`
 }
 
 type Container struct {
@@ -104,6 +115,7 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	w.Permissions = permissions(root)
 	w.Env = scalars(yamldoc.Value(root, "env"))
 	w.CacheMode = cacheMode(root)
+	w.Defaults = defaults(root)
 	jobs := yamldoc.Value(root, "jobs")
 	if jobs == nil {
 		return w, nil
@@ -113,6 +125,16 @@ func Parse(path string, data []byte) (*Workflow, error) {
 		w.Jobs = append(w.Jobs, w.job(key, node, labels))
 	})
 	return w, nil
+}
+
+func defaults(node *yaml.Node) (d Defaults) {
+	for _, key := range []string{"defaults", "run"} {
+		if node = yamldoc.Value(node, key); node == nil || node.Kind != yaml.MappingNode {
+			return d
+		}
+	}
+	d.Run.WorkingDirectory = scalar(yamldoc.Value(node, "working-directory"))
+	return d
 }
 
 func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
@@ -126,6 +148,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	j.Permissions = permissions(node)
 	j.Environment = environment(yamldoc.Value(node, "environment"))
 	j.Env = scalars(yamldoc.Value(node, "env"))
+	j.Defaults = defaults(node)
 	j.Outputs = scalars(yamldoc.Value(node, "outputs"))
 	j.With = scalars(yamldoc.Value(node, "with"))
 	j.Secrets = secrets(yamldoc.Value(node, "secrets"))
@@ -141,6 +164,9 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 		j.Uses, j.Plumber.UsesLine = uses.Value, uses.Line
 	}
 	j.Steps = w.Plumber.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
+	for i := range j.Steps {
+		j.Steps[i].Plumber.DefaultFolder = cmp.Or(j.Defaults.Run.WorkingDirectory, w.Defaults.Run.WorkingDirectory)
+	}
 	return j
 }
 

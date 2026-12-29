@@ -1,0 +1,183 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `node` is compromised, it can use NPM_TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": "mise.lock",
+            "line": 8,
+            "text": "someone takes over `node`"
+          },
+          {
+            "kind": "link",
+            "code": "MISE-LOCKFILE-5",
+            "file": "mise.lock",
+            "line": 8,
+            "text": "the lockfile has no checksum for it, so mise can't verify the download"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/release.yml",
+            "line": 15,
+            "text": "the job `publish` installs it with mise"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 17,
+            "text": "the job holds `NPM_TOKEN`"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `npm:prettier` is compromised, it can use NPM_TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": "mise.toml",
+            "line": 4,
+            "text": "someone takes over `npm:prettier`"
+          },
+          {
+            "kind": "link",
+            "code": "MISE-LOCKFILE-3",
+            "file": "mise.toml",
+            "line": 4,
+            "text": "no lockfile entry says what to expect, so mise can't verify the download"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/release.yml",
+            "line": 15,
+            "text": "the job `publish` installs it with mise"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 17,
+            "text": "the job holds `NPM_TOKEN`"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `bun` is compromised, it can use DEPLOY_KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": "web/mise.toml",
+            "line": 2,
+            "text": "someone takes over `bun`"
+          },
+          {
+            "kind": "link",
+            "code": "MISE-LOCKFILE-2",
+            "file": "web/mise.toml",
+            "line": 2,
+            "text": "no lockfile entry says what to expect, so mise can't verify the download"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/release.yml",
+            "line": 23,
+            "text": "the job `deploy` installs it with mise"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 27,
+            "text": "the job holds `DEPLOY_KEY`"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-SECRETS-2",
+        "analyzer": "github",
+        "control": "workflow.secrets",
+        "severity": "low",
+        "file": ".github/workflows/release.yml",
+        "line": 8,
+        "job": "test",
+        "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+      },
+      {
+        "code": "GH-WORKFLOW-SECRETS-2",
+        "analyzer": "github",
+        "control": "workflow.secrets",
+        "severity": "low",
+        "file": ".github/workflows/release.yml",
+        "line": 14,
+        "job": "publish",
+        "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+      },
+      {
+        "code": "GH-WORKFLOW-SECRETS-2",
+        "analyzer": "github",
+        "control": "workflow.secrets",
+        "severity": "low",
+        "file": ".github/workflows/release.yml",
+        "line": 22,
+        "job": "deploy",
+        "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+      },
+      {
+        "code": "MISE-LOCKFILE-5",
+        "analyzer": "mise",
+        "control": "lockfile",
+        "severity": "high",
+        "file": "mise.lock",
+        "line": 8,
+        "job": "",
+        "message": "`node` 24.1.0 is locked for `linux-x64` without a checksum."
+      },
+      {
+        "code": "MISE-LOCKFILE-5",
+        "analyzer": "mise",
+        "control": "lockfile",
+        "severity": "high",
+        "file": "mise.lock",
+        "line": 11,
+        "job": "",
+        "message": "`node` 24.1.0 is locked for `macos-arm64` without a checksum."
+      },
+      {
+        "code": "MISE-LOCKFILE-3",
+        "analyzer": "mise",
+        "control": "lockfile",
+        "severity": "high",
+        "file": "mise.toml",
+        "line": 4,
+        "job": "",
+        "message": "Tool `npm:prettier` = `3.8.0` has no entry in `mise.lock`."
+      },
+      {
+        "code": "MISE-LOCKFILE-2",
+        "analyzer": "mise",
+        "control": "lockfile",
+        "severity": "high",
+        "file": "web/mise.toml",
+        "line": 2,
+        "job": "",
+        "message": "`web/mise.toml` turns mise lockfiles off with `lockfile = false`."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN github: offline, 1 import from another repository isn't read
+  WRN found 7 findings

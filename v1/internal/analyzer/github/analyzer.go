@@ -58,14 +58,13 @@ func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, contr
 	if err != nil {
 		return analyzer.Result{}, err
 	}
-	paths, err := attack.Paths(ctx, doc, findings)
 	chains := doc.Chains()
 	for i, f := range findings {
 		if chain, ok := chains[f.File]; ok {
 			findings[i].Message += " Imported through `" + strings.Join(chain, "` > `") + "`."
 		}
 	}
-	return analyzer.Result{Findings: findings, Paths: paths}, err
+	return analyzer.Result{Findings: findings, Paths: attack.Finder(doc)}, nil
 }
 
 func repository(in analyzer.Input) string {

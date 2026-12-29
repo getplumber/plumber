@@ -1,0 +1,6 @@
+[settings]
+lockfile = false
+
+[tools]
+bun = "1.3.0"
+deno = "2.6.0"

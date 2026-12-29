@@ -1,0 +1,11 @@
+letter: C
+why: The mise action installs node with no lockfile to compare. If nodejs.org is compromised, that node runs in a job that
+  publishes with NPM_TOKEN.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

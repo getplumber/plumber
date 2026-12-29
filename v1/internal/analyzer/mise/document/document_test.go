@@ -99,6 +99,33 @@ func TestDocumentPairLockfiles(t *testing.T) {
 	}
 }
 
+func TestDocumentLockedMode(t *testing.T) {
+	t.Parallel()
+	config := func(project, environment string, locked *bool, root bool) *Config {
+		return &Config{Config: &model.Config{Settings: model.Settings{Locked: locked}, ToolConfig: model.ToolConfig{Locked: root}}, Location: model.Location{Project: project, Environment: environment}}
+	}
+	tests := []struct {
+		name    string
+		configs []*Config
+		want    bool
+	}{
+		{name: "nothing said", configs: []*Config{config("app", "", nil, false)}},
+		{name: "in the config", configs: []*Config{config("app", "", new(true), false)}, want: true},
+		{name: "in a folder above", configs: []*Config{config("", "", new(true), false)}, want: true},
+		{name: "turned off below", configs: []*Config{config("", "", new(true), false), config("app", "", new(false), false)}},
+		{name: "in another folder", configs: []*Config{config("web", "", new(true), false)}},
+		{name: "in a config for MISE_ENV", configs: []*Config{config("app", "ci", new(true), false)}},
+		{name: "for the tools of the folder", configs: []*Config{config("app", "", nil, true)}, want: true},
+		{name: "for the tools of a folder above", configs: []*Config{config("", "", nil, true)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, (&Document{Configs: tt.configs}).LockedMode("app"))
+		})
+	}
+}
+
 func TestDocumentReadConfigs(t *testing.T) {
 	t.Parallel()
 	a, b, c := &Config{}, &Config{Unread: true}, &Config{}

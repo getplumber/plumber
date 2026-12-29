@@ -108,3 +108,15 @@ on a runner that GitHub hosts, the tool is there, so there is no path.
 On GitLab, v1 reads no advisory, so it finds exposures only. An include is one when `gitlab.ci.include.pinned` or
 `forbidden_versions` finds it. A remote file with `integrity` isn't, because the pipeline fails when the file changes. A tag
 is, even when the other project protects it: v1 can't read that setting, and the owner of the project can remove it.
+
+A tool that mise installs is a dependency too, but its finding and its job come from two analyzers. So the paths are looked
+for once every analyzer has run, with all the findings. The finding of the lockfile gives each tool with the folder and the
+platforms it is for, and the forge gives the jobs that install it. `mise install`, `mise run` and `mise exec` install the
+missing tools of their folder and of the folders above, or only the tools that the command names. The locked mode installs
+nothing that the lockfile can't verify, so it gives no path: `--locked`, `MISE_LOCKED`, or the `locked` setting of the
+config, unless the same file accepts entries without a checksum. A recent `jdx/mise-action` adds it when there is a lockfile,
+but v1 can't tell from its version, so the path stays. A runner that v1 doesn't know counts as Linux. A config that needs
+`MISE_ENV` gives no path, because nothing says that a job sets it.
+
+mise is off by default, and a control that is off gives no path. So these exposures only count once `mise.enabled` is set. The
+code of a stranger that `mise run` or `mise install` runs doesn't depend on it: that path starts from a finding of the forge.

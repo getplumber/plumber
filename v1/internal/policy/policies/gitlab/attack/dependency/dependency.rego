@@ -34,7 +34,7 @@ _users[[job.link.file, job.link.line, source]] contains {
 	"link": job.link, "runs": _runs(job, source),
 } if {
 	some job in input.jobs
-	secrets := sort({v.name | some v in _gets(job)})
+	secrets := sort({v.name | some v in gitlab.gets(job, input.workflow, input.variables)})
 	secrets != []
 	some source in _third_parties(job.link.refs)
 }
@@ -46,24 +46,6 @@ _users[[link.file, link.line, source]] contains {
 	_every_secret != []
 	some link in input.includes
 	some source in _third_parties(link.refs)
-}
-
-_gets(job) := {v | some v in input.variables; gitlab.held(v, job.environment)} if {
-	gitlab.pipeline_outside(input.workflow)
-	gitlab.outside(job)
-} else := {v | some v in input.variables; gitlab.reachable(v, job.environment)} if {
-	_unprotected(job)
-}
-
-_unprotected(job) if {
-	gitlab.pipeline_outside(input.workflow)
-	job.rules == []
-	gitlab.unprotected_outside(job)
-}
-
-_unprotected(job) if {
-	gitlab.pipeline_starts(input.workflow)
-	gitlab.starts(job, input.workflow)
 }
 
 default _every_secret := []

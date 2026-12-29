@@ -22,6 +22,19 @@ cases := {
 	"a local config": {"config": {"local": true}, "installed": set(), "locked": set()},
 }
 
+folders := {
+	"a config": {"environment": "", "want": {"app"}},
+	"a config for MISE_ENV": {"environment": "ci", "want": set()},
+	"a config in locked mode": {"environment": "", "locked_mode": true, "want": set()},
+}
+
+test_projects[name] if {
+	some name, tc in folders
+	place := {"project": "app", "environment": tc.environment, "locked_mode": object.get(tc, "locked_mode", false)}
+	found := entries.projects("mise.lock", locked) with input as given(place)
+	found == tc.want
+}
+
 given(changes) := {
 	"configs": [object.union(config, changes)],
 	"lockfiles": {"mise.lock": {"age 1": locked}},

@@ -5,6 +5,7 @@
 #   were locked.
 package mise.lockfile.checksums
 
+import data.mise.installs
 import data.mise.lockfile.entries
 
 # METADATA
@@ -16,6 +17,7 @@ deny contains {
 	"file": path,
 	"line": platform.line,
 	"message": $"{entries.named(entry)} is locked for `{platform.name}` without a checksum.",
+	"installs": installs.locked(entry, entries.projects(path, entry), [platform.name]),
 } if {
 	some [path, entry] in entries.locked
 	some platform in entry.platforms
@@ -36,6 +38,7 @@ deny contains {
 		$"{entries.named(entry)} is locked from `{entry.backend}` ",
 		"with no platform, so no download URL or checksum.",
 	]),
+	"installs": installs.locked(entry, entries.projects(path, entry), []),
 } if {
 	some [path, entry] in entries.locked
 	entry.platforms == []
@@ -47,6 +50,7 @@ deny contains {
 	"file": path,
 	"line": platform.line,
 	"message": $"{entries.named(entry)} is locked for `{platform.name}` with no download URL or checksum.",
+	"installs": installs.locked(entry, entries.projects(path, entry), [platform.name]),
 } if {
 	some [path, entry] in entries.locked
 	some platform in entry.platforms

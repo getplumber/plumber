@@ -1,0 +1,21 @@
+lockfile_version = 5
+
+[[tools.node]]
+version = "24.1.0"
+backend = "core:node"
+specifiers = ["24.1.0"]
+
+[tools.node."platforms.linux-x64"]
+url = "https://nodejs.org/dist/v24.1.0/node-v24.1.0-linux-x64.tar.gz"
+
+[tools.node."platforms.macos-arm64"]
+url = "https://nodejs.org/dist/v24.1.0/node-v24.1.0-darwin-arm64.tar.gz"
+
+[[tools.jq]]
+version = "1.8.1"
+backend = "aqua:jqlang/jq"
+specifiers = ["1.8.1"]
+
+[tools.jq."platforms.linux-x64"]
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
+checksum = "sha256:020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d"

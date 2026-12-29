@@ -24,8 +24,9 @@ type committedConfig struct {
 }
 
 type declaredTool struct {
-	Name string `json:"name"`
-	Line int    `json:"line"`
+	shape.Request
+
+	Platforms []string `json:"platforms"`
 }
 
 func Committed(cfg control.Toggle, exempt shape.Exemptions) check.Check {
@@ -34,7 +35,7 @@ func Committed(cfg control.Toggle, exempt shape.Exemptions) check.Check {
 		for c := range doc.ReadConfigs() {
 			out := committedConfig{Pairing: shape.Pair(c), Tools: []declaredTool{}}
 			for _, t := range c.Tools {
-				out.Tools = append(out.Tools, declaredTool{Name: t.Name, Line: t.Plumber.Line})
+				out.Tools = append(out.Tools, declaredTool{Request: shape.RequestOf(t), Platforms: platforms(t.OS)})
 			}
 			input.Configs = append(input.Configs, out)
 		}

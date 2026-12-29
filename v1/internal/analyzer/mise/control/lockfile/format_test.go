@@ -26,7 +26,7 @@ func TestFormat(t *testing.T) {
 		{
 			name: "the format of each lockfile",
 			doc:  document.Document{Configs: []*document.Config{misetest.Unread("a/mise.toml"), misetest.Config("mise.toml", node, model.Tool{Name: "jq", Version: "1", Plumber: model.ToolFacts{Unquoted: true, Line: 3}})}, Lockfiles: map[string]*model.Lockfile{"mise.lock": lock}},
-			want: `{"configs": [{"path": "mise.toml", "local": false, "settings": [], "lockfile": {"path": "mise.lock", "known": true}}], "lockfiles": {"mise.lock": {"version": 5, "line": 1}}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"], "minimum_version": 5}}`,
+			want: `{"configs": [{"path": "mise.toml", "local": false, "settings": [], "project": "", "environment": "", "locked_mode": false, "lockfile": {"path": "mise.lock", "known": true}}], "lockfiles": {"mise.lock": {"version": 5, "line": 1}}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"], "minimum_version": 5}}`,
 		},
 	}
 	for _, tt := range tests {

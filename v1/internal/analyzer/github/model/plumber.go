@@ -19,7 +19,8 @@ type EventFacts struct {
 }
 
 type StepFacts struct {
-	Line int
+	Line          int
+	DefaultFolder string
 }
 
 type ContainerFacts struct {

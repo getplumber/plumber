@@ -22,6 +22,15 @@ type Finding struct {
 	Conditions []string `json:"-"`
 	Advisories []string `json:"-"`
 	Missing    string   `json:"-"`
+
+	Installs []Install `json:"-"`
+}
+
+type Install struct {
+	Tool      string   `json:"tool"`
+	Source    string   `json:"source"`
+	Project   string   `json:"project"`
+	Platforms []string `json:"platforms"`
 }
 
 func (f Finding) Links(checks []string) bool {

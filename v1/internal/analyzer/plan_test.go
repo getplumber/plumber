@@ -340,6 +340,42 @@ func TestPlanRunFails(t *testing.T) {
 	require.EqualError(t, err, "github: boom")
 }
 
+func TestPlanRunPaths(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		judged int
+		paths  []finding.Path
+		error  string
+	}
+	tests := []struct {
+		name string
+		err  error
+		want want
+	}{
+		{name: "after the findings of every analyzer", want: want{judged: 2, paths: []finding.Path{{Analyzer: "github", Grade: "C"}}}},
+		{name: "a path fails", err: errors.New("boom"), want: want{judged: 2, error: "github: boom"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got want
+			first := fake{
+				name: "github", controls: []check.Control{ctl("workflow.container")}, findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1"}},
+				paths: []finding.Path{{Grade: "C"}}, pathsErr: tt.err, judged: &got.judged,
+			}
+			last := fake{name: "mise", controls: []check.Control{ctl("mise")}, findings: []finding.Finding{{Code: "MISE-LOCKFILE-1"}}}
+			p, err := NewPlan(t.Context(), Options{Analyzers: []Analyzer{first, last}, Workspace: files{}, Provider: forge("github")})
+			require.NoError(t, err)
+			r, err := p.Run(t.Context())
+			if err != nil {
+				got.error = err.Error()
+			}
+			got.paths = r.Paths
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestEmptyPlan(t *testing.T) {
 	t.Parallel()
 	p, err := NewPlan(t.Context(), Options{

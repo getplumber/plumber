@@ -86,6 +86,14 @@ func selectors(entries []string) []osSelector {
 	return out
 }
 
+func platforms(entries []string) []string {
+	out := []string{}
+	for _, s := range selectors(entries) {
+		out = append(out, strings.TrimSuffix(s.Name+"-"+s.Arch, "-"))
+	}
+	return out
+}
+
 var (
 	osNames   = map[string]string{"darwin": "macos", "win": "windows"}
 	archNames = map[string]string{"x86_64": "x64", "amd64": "x64", "aarch64": "arm64"}

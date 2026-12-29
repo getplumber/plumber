@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
@@ -57,9 +56,7 @@ func dependentJobs(doc *document.Document, findings []finding.Finding) []depende
 		out = append(out, dependentJob{
 			Link: linkOf(at.finding), Check: at.finding.Check, Advisories: append([]string{}, at.finding.Advisories...), Missing: at.finding.Missing,
 			Name: host.Job.ID, State: stranger.StateOf(doc, host.Started),
-			Never: slices.ContainsFunc(conditions, func(text string) bool {
-				return expression.Excludes(text, nil)
-			}),
+			Never:   never(conditions),
 			Runners: host.Job.RunsOn.Runners(), Container: host.Job.Container != nil,
 			Secrets:     append([]document.Secret{}, host.Secrets...),
 			Permissions: append([]document.Permission{}, host.Permissions...),

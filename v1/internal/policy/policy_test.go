@@ -207,8 +207,8 @@ func TestFindings(t *testing.T) {
 	}{
 		{
 			name: "severity of the code",
-			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}, "advisories": []any{"GHSA-1"}, "missing": "rustup"}}),
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}, Advisories: []string{"GHSA-1"}, Missing: "rustup"}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}, "advisories": []any{"GHSA-1"}, "missing": "rustup", "installs": []any{map[string]any{"tool": "node", "platforms": []any{"linux"}}}}}),
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}, Advisories: []string{"GHSA-1"}, Missing: "rustup", Installs: []finding.Install{{Tool: "node", Platforms: []string{"linux"}}}}}, error: assert.NoError},
 		},
 		{
 			name: "severity set by the policy",

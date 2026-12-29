@@ -74,19 +74,15 @@ _running := [object.union(job, {"goals": goals, "source": _named(job.check, ref)
 	goals != []
 ]
 
-_advised[[job.link.file, job.link.line, job.source]] contains [_rank(job.goals), i] if {
+_advised[[job.link.file, job.link.line, job.source]] contains [github.rank(job.goals), i] if {
 	some i, job in _running
 	job.check == "known_cves"
 }
 
-_exposed[[job.link.file, job.link.line, job.source]] contains [_rank(job.goals), i] if {
+_exposed[[job.link.file, job.link.line, job.source]] contains [github.rank(job.goals), i] if {
 	some i, job in _running
 	job.check != "known_cves"
 	not _installed(job)
-}
-
-_rank(goals) := [0 - count(every_secret), 0 - count(goals)] if {
-	every_secret := [goal | some goal in goals; goal.name == "every secret of the repository"]
 }
 
 _links(ranked, name) := sort({step |

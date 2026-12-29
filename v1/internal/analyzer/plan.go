@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -219,6 +220,7 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		return report.Report{}, err
 	}
 	in.Files = files
+	finders := map[string]PathFinder{}
 	for _, s := range p.steps {
 		found, err := s.analyzer.Run(ctx, in, s.controls)
 		if err != nil {
@@ -227,10 +229,21 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		for i := range found.Findings {
 			found.Findings[i].Analyzer = s.analyzer.Name()
 		}
-		for i := range found.Paths {
-			found.Paths[i].Analyzer = s.analyzer.Name()
+		r.Findings = append(r.Findings, found.Findings...)
+		finders[s.analyzer.Name()] = found.Paths
+	}
+	for _, name := range slices.Sorted(maps.Keys(finders)) {
+		if finders[name] == nil {
+			continue
 		}
-		r.Findings, r.Paths = append(r.Findings, found.Findings...), append(r.Paths, found.Paths...)
+		paths, err := finders[name](ctx, r.Findings)
+		if err != nil {
+			return report.Report{}, fmt.Errorf("%s: %w", name, err)
+		}
+		for i := range paths {
+			paths[i].Analyzer = name
+		}
+		r.Paths = append(r.Paths, paths...)
 	}
 	finding.Sort(r.Findings)
 	finding.SortPaths(r.Paths)

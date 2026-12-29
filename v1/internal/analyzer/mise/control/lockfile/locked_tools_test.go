@@ -28,8 +28,8 @@ func TestLockedTools(t *testing.T) {
 		{
 			name: "whether each tool is locked",
 			doc:  document.Document{Configs: []*document.Config{misetest.Unread("a/mise.toml"), misetest.Config("mise.toml", node, model.Tool{Name: "jq", Version: "1", Plumber: model.ToolFacts{Unquoted: true, Line: 3}})}, Lockfiles: map[string]*model.Lockfile{"mise.lock": lock}},
-			want: `{"configs": [{"path": "mise.toml", "local": false, "settings": [], "lockfile": {"path": "mise.lock", "known": true}, "tools": [
-				{"name": "node", "request": "24", "unquoted": false, "line": 2, "locked": true}, {"name": "jq", "request": "1", "unquoted": true, "line": 3, "locked": false}
+			want: `{"configs": [{"path": "mise.toml", "local": false, "settings": [], "project": "", "environment": "", "locked_mode": false, "lockfile": {"path": "mise.lock", "known": true}, "tools": [
+				{"name": "node", "request": "24", "unquoted": false, "line": 2, "platforms": [], "locked": true}, {"name": "jq", "request": "1", "unquoted": true, "line": 3, "platforms": [], "locked": false}
 			]}], "lockfiles": {"mise.lock": 5}, "tool_versions": [], "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`,
 		},
 	}
@@ -56,9 +56,9 @@ func TestAsdfFiles(t *testing.T) {
 	})
 	none := map[string]any{}
 	assert.Equal(t, []toolVersions{
-		{Path: ".tool-versions", Known: true, Tools: []asdfTool{{Name: "nodejs", MiseName: "node", Line: 1}}, Declared: map[string]any{"node": struct{}{}}},
-		{Path: "a/.tool-versions", Tools: []asdfTool{{Name: "jq", MiseName: "jq", Line: 1}}, Declared: none},
-		{Path: "b/.tool-versions", Tools: []asdfTool{}, Declared: none},
-		{Path: "c/.tool-versions", Known: true, Tools: []asdfTool{}, Declared: none},
+		{Path: ".tool-versions", Known: true, Tools: []asdfTool{{Name: "nodejs", Line: 1, Platforms: []string{}, MiseName: "node"}}, Declared: map[string]any{"node": struct{}{}}},
+		{Path: "a/.tool-versions", Project: "a", Tools: []asdfTool{{Name: "jq", Line: 1, Platforms: []string{}, MiseName: "jq"}}, Declared: none},
+		{Path: "b/.tool-versions", Project: "b", Tools: []asdfTool{}, Declared: none},
+		{Path: "c/.tool-versions", Project: "c", Known: true, Tools: []asdfTool{}, Declared: none},
 	}, got)
 }

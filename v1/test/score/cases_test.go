@@ -2,6 +2,7 @@ package score
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab"
 	gitlabmodel "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
@@ -63,7 +65,6 @@ var (
 	}
 	laterPaths     = []string{"agent_on_their_code"}
 	laterExposures = map[string]string{
-		"mise-github-tool-no-checksum":                    "the paths don't read mise yet",
 		"radar-2026-10-15-clickhouse-clickhouse-analyzer": "v1 doesn't read what the token can do by default",
 		"radar-2026-10-15-clickhouse-clickhouse-cs":       "no check finds a download that PowerShell runs",
 	}
@@ -184,7 +185,23 @@ func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	got, err := github.Judge(t.Context(), in, doc, github.New(cfg.Github, cfg.Capabilities).Controls())
 	require.NoError(t, err)
 	assert.Empty(t, in.Degraded.List())
-	return got.Paths
+	paths, err := got.Paths(t.Context(), slices.Concat(got.Findings, miseFindings(t, repository)))
+	require.NoError(t, err)
+	return paths
+}
+
+func miseFindings(t *testing.T, repository string) []finding.Finding {
+	t.Helper()
+	a := mise.New(loadConfig(t, repository).Mise)
+	in := analyzer.Input{
+		Log: zerolog.Nop(), Files: os.DirFS(repository), Degraded: &analyzer.Degraded{},
+		Fetch:   func(context.Context, []string) ([]string, error) { return nil, nil },
+		Tracked: func(_ context.Context, paths []string) []string { return paths },
+	}
+	got, err := a.Run(t.Context(), in, a.Controls())
+	require.NoError(t, err)
+	assert.Empty(t, in.Degraded.List())
+	return got.Findings
 }
 
 func facts(c scoreCase) githubdocument.Facts {
@@ -245,7 +262,9 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	cfg := loadConfig(t, repository)
 	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, gitlab.New(cfg.Gitlab, cfg.Capabilities).Controls())
 	require.NoError(t, err)
-	return got.Paths
+	paths, err := got.Paths(t.Context(), slices.Concat(got.Findings, miseFindings(t, repository)))
+	require.NoError(t, err)
+	return paths
 }
 
 func checkouts(t *testing.T) []*githubmodel.Action {

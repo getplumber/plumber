@@ -1,6 +1,7 @@
 package capability
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -8,7 +9,7 @@ import (
 )
 
 func Calls(text string) (calls []string, parsed bool) {
-	commands, parsed := Commands(text, "")
+	commands, _, parsed := Commands(text, Shell{})
 	for _, c := range commands {
 		calls = append(calls, c.Text)
 	}
@@ -16,9 +17,10 @@ func Calls(text string) (calls []string, parsed bool) {
 }
 
 type caller struct {
+	Shell
+
 	parser   *syntax.Parser
 	depth    int
-	folder   string
 	commands []Command
 }
 
@@ -27,20 +29,23 @@ func (c *caller) read(src string) bool {
 	if err != nil {
 		return false
 	}
-	var folders []string
+	var shells []*Shell
 	syntax.Walk(f, func(n syntax.Node) bool {
 		if n == nil {
-			if last := folders[len(folders)-1]; last != "" {
-				c.folder = last
+			if outer := shells[len(shells)-1]; outer != nil {
+				c.Shell = *outer
 			}
-			folders = folders[:len(folders)-1]
+			shells = shells[:len(shells)-1]
 			return true
 		}
-		before := ""
+		var outer *Shell
 		if childShell(n) {
-			before = c.folder
+			outer = &Shell{Folder: c.Folder, Env: c.Env}
 		}
-		folders = append(folders, before)
+		shells = append(shells, outer)
+		if d, ok := n.(*syntax.DeclClause); ok && d.Variant.Value == "export" {
+			c.Env = c.with(src, d.Args)
+		}
 		stmt, ok := n.(*syntax.Stmt)
 		if !ok {
 			return true
@@ -50,15 +55,20 @@ func (c *caller) read(src string) bool {
 			return true
 		}
 		words := values(src, call.Args)
-		c.commands = append(c.commands, c.command(src, call.Args, strings.Join(words, " ")))
+		if words[0] == "unset" {
+			c.Env = maps.Clone(c.Env)
+			maps.DeleteFunc(c.Env, func(name, _ string) bool { return slices.Contains(words, name) })
+		}
+		command := c.command(src, call.Args, strings.Join(words, " "), c.with(src, call.Assigns))
+		c.commands = append(c.commands, command)
 		if script, ok := inlineScript(src, call.Args, words); ok {
-			c.nested(script)
+			c.nested(script, command.Env)
 		}
 		if readsScript(words) {
 			for _, r := range stmt.Redirs {
 				if r.Hdoc != nil {
 					end, _ := literal(r.Word)
-					c.nested(strings.TrimSuffix(source(src, r.Hdoc), end))
+					c.nested(strings.TrimSuffix(source(src, r.Hdoc), end), command.Env)
 				}
 			}
 		}
@@ -67,13 +77,34 @@ func (c *caller) read(src string) bool {
 	return true
 }
 
-func (c *caller) nested(src string) {
+func (c *caller) with(src string, assigns []*syntax.Assign) map[string]string {
+	env := c.Env
+	for _, a := range assigns {
+		if a.Name != nil && a.Value != nil {
+			env = set(env, a.Name.Value, plain(src, a.Value))
+		}
+	}
+	return env
+}
+
+func set(env map[string]string, name, value string) map[string]string {
+	out := map[string]string{name: value}
+	for other, v := range env {
+		if other != name {
+			out[other] = v
+		}
+	}
+	return out
+}
+
+func (c *caller) nested(src string, env map[string]string) {
 	if c.depth < maxNesting {
-		folder := c.folder
+		outer := c.Shell
+		c.Env = env
 		c.depth++
 		c.read(src)
 		c.depth--
-		c.folder = folder
+		c.Shell = outer
 	}
 }
 

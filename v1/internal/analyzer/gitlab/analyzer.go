@@ -78,11 +78,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 
 func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, controls []check.Control) (analyzer.Result, error) {
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
-	if err != nil {
-		return analyzer.Result{}, err
-	}
-	paths, err := attack.Paths(ctx, doc, findings)
-	return analyzer.Result{Findings: findings, Paths: paths}, err
+	return analyzer.Result{Findings: findings, Paths: attack.Finder(doc)}, err
 }
 
 func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*document.Document, []check.Control, error) {
