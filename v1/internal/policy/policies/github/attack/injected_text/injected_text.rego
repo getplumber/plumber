@@ -14,26 +14,28 @@ import data.lib.attack.github
 # METADATA
 # title: Paths of a stranger's text
 # entrypoint: true
-# description: For each job, the path with the fewest barriers.
+# description: For each job and what it leads to, the path with the fewest barriers.
 paths contains {
-	"grade": attack.grade(barriers),
-	"title": github.title(event, goals),
+	"grade": attack.grade(stops),
+	"title": github.title(event, ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, "their text runs as code"),
-		barriers,
-		[goal.step | some goal in goals],
+		stops,
+		ending.steps,
 	]),
 } if {
 	some job in input.jobs
-	goals := github.goals(job)
-	goals != []
-	[_, event, barriers] := min({[count(stops), started, stops] |
+	endings := github.endings(job, input.restorers)
+	endings != set()
+	[_, event, barriers] := min({[count(found), started, found] |
 		some started in job.events
 		github.starts(job, started)
 		_carries(started, job.link.refs)
-		stops := github.barriers(job, started)
+		found := github.barriers(job, started)
 	})
+	some ending in endings
+	stops := array.concat(barriers, ending.barriers)
 }
 
 _carries(event, refs) if {

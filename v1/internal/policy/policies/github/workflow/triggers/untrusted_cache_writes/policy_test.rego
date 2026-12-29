@@ -38,6 +38,7 @@ test_message[name] if {
 		"line": 5,
 		"job": "label",
 		"triggers": {"issue_comment"},
+		"refs": {"issue_comment"},
 		"message": concat("", [
 			$"Job `label` runs on `issue_comment` with {tc.want} ",
 			"it can write caches that the runs of the default branch restore.",

@@ -19,6 +19,7 @@ var checkoutChecks = []string{"workflow.triggers.dangerous_triggers", "workflow.
 type untrustedCodeInput struct {
 	Repository string        `json:"repository"`
 	Jobs       []checkoutJob `json:"jobs"`
+	Restorers  []restorer    `json:"restorers"`
 }
 
 type checkoutJob struct {
@@ -47,16 +48,18 @@ type step struct {
 }
 
 func untrustedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
-	in := untrustedCodeInput{Repository: doc.Repository, Jobs: checkoutJobs(doc, findings)}
+	in := untrustedCodeInput{Repository: doc.Repository}
+	jobs := jobsWith(doc, findings, checkoutChecks)
+	in.Jobs, in.Restorers = checkoutJobs(doc, jobs), restorers(doc, jobs)
 	if len(in.Jobs) == 0 {
 		return nil, nil
 	}
 	return policy.Paths(ctx, "github.attack.untrusted_code", in)
 }
 
-func checkoutJobs(doc *document.Document, findings []finding.Finding) []checkoutJob {
+func checkoutJobs(doc *document.Document, jobs []job) []checkoutJob {
 	out := []checkoutJob{}
-	for _, j := range jobsWith(doc, findings, checkoutChecks) {
+	for _, j := range jobs {
 		at, next, ok := j.place.StepAt(j.Link.Line)
 		if !ok {
 			continue
@@ -85,14 +88,18 @@ func steps(next []document.PlacedStep, events []event) []step {
 	out := []step{}
 	for _, s := range next {
 		commands, parsed := capability.Calls(expression.AsVariable(s.Run.Value))
-		inputs := map[string]string{}
-		for name, value := range s.With {
-			inputs[strings.ToLower(name)] = value.Value
-		}
 		out = append(out, step{
-			Uses: s.Uses, Inputs: inputs, Commands: append([]string{}, commands...), Parsed: parsed,
+			Uses: s.Uses, Inputs: inputsOf(s.Step), Commands: append([]string{}, commands...), Parsed: parsed,
 			File: s.File, Line: s.Plumber.Line, Conditions: conditions(model.Conditions(s.If), events),
 		})
+	}
+	return out
+}
+
+func inputsOf(s model.Step) map[string]string {
+	out := map[string]string{}
+	for name, value := range s.With {
+		out[strings.ToLower(name)] = value.Value
 	}
 	return out
 }

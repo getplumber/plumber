@@ -30,6 +30,7 @@ job := {
 	"environments": [],
 	"secrets": [secret],
 	"permissions": [],
+	"started": "ci.yml",
 }
 
 with_refs(refs) := {"link": object.union(job.link, {"refs": refs})}
@@ -165,7 +166,7 @@ letters := {
 
 test_grade[name] if {
 	some name, tc in letters
-	found := policy.paths with input as {"jobs": [object.union(job, tc.job)]}
+	found := policy.paths with input as {"restorers": [], "jobs": [object.union(job, tc.job)]}
 	{p.grade | some p in found} == tc.want
 }
 
@@ -185,12 +186,13 @@ titles := {
 
 test_title[name] if {
 	some name, tc in titles
-	found := policy.paths with input as {"jobs": [object.union(job, tc.job)]}
+	found := policy.paths with input as {"restorers": [], "jobs": [object.union(job, tc.job)]}
 	{p.title | some p in found} == tc.want
 }
 
 test_steps if {
-	found := policy.paths with input as {"jobs": [object.union(job, {"environments": [environment({"known": false})]})]}
+	asked := object.union(job, {"environments": [environment({"known": false})]})
+	found := policy.paths with input as {"restorers": [], "jobs": [asked]}
 	{p.steps | some p in found} == {[
 		{"kind": "entry", "file": "ci.yml", "line": 2, "text": "anyone can open an issue"},
 		{
@@ -211,6 +213,6 @@ test_steps if {
 }
 
 test_title_after_an_issue if {
-	found := policy.paths with input as {"jobs": [object.union(job, upstream(["issues"]))]}
+	found := policy.paths with input as {"restorers": [], "jobs": [object.union(job, upstream(["issues"]))]}
 	{p.title | some p in found} == {"Anyone who opens an issue can use KEY"}
 }

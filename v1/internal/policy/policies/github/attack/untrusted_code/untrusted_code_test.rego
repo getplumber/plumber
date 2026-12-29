@@ -39,6 +39,7 @@ job := {
 	"environments": [],
 	"secrets": [{"name": "KEY", "file": "ci.yml", "line": 14}],
 	"permissions": [],
+	"started": "ci.yml",
 	"checkout": {"repository": "", "path": "", "allows": "", "read": true, "refuses": false},
 	"next": [build],
 }
@@ -174,13 +175,13 @@ cases := {
 
 test_grade[name] if {
 	some name, tc in cases
-	found := policy.paths with input as {"repository": "acme/app", "jobs": [object.union(job, tc.job)]}
+	found := policy.paths with input as {"restorers": [], "repository": "acme/app", "jobs": [object.union(job, tc.job)]}
 	{p.grade | some p in found} == tc.want
 }
 
 test_path if {
 	unknown := {"checkout": {"read": false}, "next": [step({"uses": "acme/scan@v1"})]}
-	found := policy.paths with input as {"repository": "acme/app", "jobs": [object.union(job, unknown)]}
+	found := policy.paths with input as {"restorers": [], "repository": "acme/app", "jobs": [object.union(job, unknown)]}
 	found == {{
 		"grade": "D",
 		"title": "Anyone who opens a pull request can use KEY",

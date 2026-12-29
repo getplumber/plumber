@@ -51,9 +51,10 @@ type scoreCase struct {
 var (
 	pathCodes = map[string][]string{
 		"injected_text":  {"GH-WORKFLOW-RUN-1", "GH-WORKFLOW-RUN-2", "GL-CI-SCRIPT-1"},
-		"untrusted_code": {"GH-WORKFLOW-TRIGGERS-1", "GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GL-PROJECT-VARIABLES-1"},
+		"untrusted_code": {"GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GL-PROJECT-VARIABLES-1"},
+		"poisoned_cache": {"GH-WORKFLOW-TRIGGERS-1"},
 	}
-	laterPaths = []string{"poisoned_cache", "malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
+	laterPaths = []string{"poisoned_gitlab_cache", "malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
 )
 
 type branch struct {

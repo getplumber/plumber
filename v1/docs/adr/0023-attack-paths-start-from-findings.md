@@ -46,6 +46,13 @@ for one that runs the repository's files, such as a build, a test or a local act
 and so is a script that the parser can't read. A later checkout of the repository's own code in the same folder replaces
 the stranger's, so the steps after it are safe.
 
+A cache leads from one job to another. On GitHub, a run that a stranger starts can only read the caches of the default
+branch, unless the job sets `cache-mode: write`, which `untrusted_cache_writes` finds. When their code runs in such a
+job, the path goes on to the jobs that restore a cache and hold something. A restored cache can replace any file of the
+runner, so v1 doesn't look at its key or its folders. It reads the `action.yml` of the setup actions to know whether they
+restore a cache by default. The mode and the conditions of the job that calls a workflow count too. A reviewer of the
+release isn't a barrier here: what they approve shows no change.
+
 On GitLab, a merge request pipeline always has the code of the merge request. What makes it dangerous is a secret that
 isn't protected, so the path starts from that finding. `gitlab.project.variables.protected` is on by default for that
 reason, unlike in v0. It needs the Maintainer role: with a lower one it doesn't run, and there is no path.

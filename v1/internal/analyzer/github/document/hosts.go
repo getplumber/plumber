@@ -35,6 +35,13 @@ type Host struct {
 	Secrets      []Secret
 	Permissions  []Permission
 	Places       []Place
+	CacheMode    CacheMode
+}
+
+type CacheMode struct {
+	Value string
+	File  string
+	Job   string
 }
 
 type Environment struct {
@@ -106,6 +113,17 @@ func (p Place) index(line int) int {
 	return found
 }
 
+func (p Place) Call() (step model.Step, called bool) {
+	if p.caller == nil {
+		return model.Step{}, false
+	}
+	return p.caller.Steps[p.step], true
+}
+
+func (p Place) Followed(i int) bool {
+	return i+1 < len(p.Steps) || p.caller != nil && p.caller.Followed(p.step)
+}
+
 func (p Place) after(i int) []PlacedStep {
 	var out []PlacedStep
 	for _, s := range p.Steps[i+1:] {
@@ -149,6 +167,7 @@ type caller struct {
 	passes       func(name string) []string
 	permissions  []Permission
 	limited      bool
+	cacheMode    CacheMode
 	depth        int
 }
 
@@ -159,13 +178,17 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 			return
 		}
 		permissions, limited := granted(w, job, from)
+		cache := from.cacheMode
+		if mode := cmp.Or(job.CacheMode, w.CacheMode); mode != nil {
+			cache = CacheMode{Value: mode.Value, File: w.Plumber.Path, Job: job.ID}
+		}
 		conditions, environments := h.waits(w, job)
 		conditions, environments = slices.Concat(from.conditions, conditions), slices.Concat(from.environments, environments)
 		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
 			if called := h.workflows[ref.Key()]; called != nil && from.depth < maxHostDepth {
 				h.workflow(called, caller{
 					started: from.started, conditions: conditions, environments: environments, passes: passedSecrets(job.Secrets, from.passes),
-					permissions: permissions, limited: limited, depth: from.depth + 1,
+					permissions: permissions, limited: limited, cacheMode: cache, depth: from.depth + 1,
 				})
 			}
 			continue
@@ -173,7 +196,8 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 		host := Host{
 			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
 			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
-			Places: []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
+			CacheMode: cache,
+			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
 		}
 		h.places(&host, host.Places[0], w.Plumber.Reference, nil)
 		h.found = append(h.found, host)
