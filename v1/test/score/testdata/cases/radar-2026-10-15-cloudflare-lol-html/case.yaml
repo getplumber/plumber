@@ -1,0 +1,18 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
+  keeps its token on disk.
+source: https://github.com/cloudflare/lol-html
+commit: 608cc4a66b7ab4fcbe1bbdeb25df8f265572b11c
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/semgrep.yml: active

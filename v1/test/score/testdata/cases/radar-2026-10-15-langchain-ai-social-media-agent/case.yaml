@@ -1,0 +1,21 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
+  keeps its token on disk.
+source: https://github.com/langchain-ai/social-media-agent
+commit: a2d2229f92fc2653285d29a27bb7ff75a9caf07b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/integration-tests.yml: active
+  .github/workflows/unit-tests.yml: active

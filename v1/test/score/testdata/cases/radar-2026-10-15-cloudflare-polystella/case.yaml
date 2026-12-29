@@ -1,0 +1,25 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected.
+source: https://github.com/cloudflare/polystella
+commit: 2f7a63c0630814dfbb0566988b08ddfa69a35590
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/docs.yml: active
+  .github/workflows/pr-compliance.yml: active
+  .github/workflows/pr-triage.yml: active
+  .github/workflows/preview-releases.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/review-state.yml: active
+  .github/workflows/review.yml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/zizmor.yml: active

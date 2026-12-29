@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected.
+source: https://github.com/CopilotKit/experimental-agui-middleware-placeholder
+commit: 72de53ef889859148e1f85a8e44e0a4f690cbb5e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: disabled_inactivity

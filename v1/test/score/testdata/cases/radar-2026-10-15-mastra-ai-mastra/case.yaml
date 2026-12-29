@@ -1,0 +1,151 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; actions come from owners outside the trusted
+  list; a workflow runs after another one.
+source: https://github.com/mastra-ai/mastra
+commit: 6bfa29c6b77645fb680bde7db1c7323529dedd7d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: experiment-worker-e2e-gated
+    known: true
+  - name: next – mastra-docs
+    known: true
+  - name: Preview
+    known: true
+  - name: Preview – agent-chatbot
+    known: true
+  - name: Preview – arkwright-admin
+    known: true
+  - name: Preview – assistant-ui
+    known: true
+  - name: Preview – bird-checker
+    known: true
+  - name: Preview – crypto-chatbot
+    known: true
+  - name: Preview – mastra
+    known: true
+  - name: Preview – mastra-1741209732137-5THg
+    known: true
+  - name: Preview – mastra-chatbot-admin
+    known: true
+  - name: Preview – mastra-docs
+    known: true
+  - name: Preview – mastra-docs-1.x
+    known: true
+  - name: Preview – mastra-docs-1727958321845-OQSy
+    known: true
+  - name: Preview – mastra-docusaurus
+    known: true
+  - name: Preview – mastra-example-chatbot
+    known: true
+  - name: Preview – mastra-playground-ui
+    known: true
+  - name: Preview – mastra-studio-preview
+    known: true
+  - name: Preview – openapi-spec-writer
+    known: true
+  - name: Preview – travel-ai
+    known: true
+  - name: Preview – travel-ai-1747663930742-zFQ9
+    known: true
+  - name: Production
+    known: true
+  - name: Production – agent-chatbot
+    known: true
+  - name: Production – arkwright-admin
+    known: true
+  - name: Production – assistant-ui
+    known: true
+  - name: Production – bird-checker
+    known: true
+  - name: Production – crypto-chatbot
+    known: true
+  - name: Production – crypto-chatbot-new
+    known: true
+  - name: Production – mastra
+    known: true
+  - name: Production – mastra-1738844079900-1eWf
+    known: true
+  - name: Production – mastra-chatbot-admin
+    known: true
+  - name: Production – mastra-docs
+    known: true
+  - name: Production – mastra-docs-1.x
+    known: true
+  - name: Production – mastra-docusaurus
+    known: true
+  - name: Production – mastra-example-chatbot
+    known: true
+  - name: Production – mastra-playground-ui
+    known: true
+  - name: Production – mastra-studio-preview
+    known: true
+  - name: Production – openapi-spec-writer
+    known: true
+  - name: Production – openapi-spec-writer-new
+    known: true
+  - name: Production – travel-ai
+    known: true
+  - name: Production – travel-ai-1747663930742-zFQ9
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/spec-writer.yaml: active
+  .github/workflows/version-packages.yml: active
+  .github/workflows/link-checker.yml: active
+  .github/workflows/test-combined-stores.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/sync-templates.yml: active
+  .github/workflows/sync_renovate-changesets.yml: active
+  .github/workflows/renovate.yml: active
+  .github/workflows/regenerate-provider-registry.yml: active
+  .github/workflows/backport-auto.yml: active
+  .github/workflows/check-redirects.yml: active
+  .github/workflows/npm-publish.yml: active
+  .github/workflows/validate-drizzle-schemas.yml: active
+  .github/workflows/test-bun.yml: active
+  .github/workflows/major-version-check.yml: active
+  .github/workflows/trigger-cloud-tests.yml: active
+  .github/workflows/prebuild.yml: active
+  .github/workflows/test-workspaces.yml: active
+  .github/workflows/labeler.yml: active
+  .github/workflows/secrets.test-workspaces.yml: active
+  .github/workflows/vitest-all.yml: active
+  .github/workflows/lint-docs.yml: active
+  .github/workflows/e2e-docs.yml: active
+  .github/workflows/cron-alpha-publish.yml: active
+  .github/workflows/upload-studio-r2.yml: active
+  .github/workflows/test-suite.yml: active
+  .github/workflows/e2e-tests.yml: active
+  .github/workflows/changed-test-gate.yml: active
+  .github/workflows/changed-test-gate-labeler.yml: active
+  .github/workflows/flag-spam-comments.yml: active
+  .github/workflows/issue-pending-release.yml: active
+  .github/workflows/mastracode-e2e.yml: active
+  .github/workflows/mastracode-apps.yml: active
+  .github/workflows/discord-release.yml: active
+  .github/workflows/validate-softwarefactory-template.yml: active
+  .github/workflows/sync-softwarefactory-template.yml: active
+  .github/workflows/e2e-experiment-worker.yml: active
+  .github/workflows/2027dev-evals.yml: active
+  .github/workflows/api-reference.yml: active
+  .github/workflows/knowledge-adapter-proof.yml: active
+  .github/workflows/knowledge-w2-triggers-preview.yml: active
+  .github/workflows/knowledge-segment-audit.yml: active
+  .github/workflows/knowledge-e2e-split.yml: active
+  .github/workflows/knowledge-w2-boundary.yml: active
+  .github/workflows/knowledge-generated-files.yml: active
+  .github/workflows/knowledge-w1-dump.yml: active
+  .github/workflows/knowledge-w1-snapshots.yml: active
+  .github/workflows/knowledge-w1-seed.yml: active
+  .github/workflows/release.yaml: disabled_manually
+  .github/workflows/examples-validator.yml: disabled_manually
+  .github/workflows/issue-triage.yml: disabled_manually

@@ -1,0 +1,24 @@
+letter: D
+why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds JF_ACCESS_TOKEN and
+  JF_URL. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/sample-soleng-python-project
+commit: 2aaea00eda6437574abb2aaf9ce6e8a8a3cf346a
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/frogbot-scan-repo.yml: disabled_inactivity
+  .github/workflows/main.yml: active
+  .github/workflows/scan-pull-request.yml: active

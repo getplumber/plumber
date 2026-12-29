@@ -1,0 +1,33 @@
+letter: C
+why: If rust-lang/crates-io-auth-action@v1 is compromised, it runs in a job that leads to a published package.
+source: https://github.com/workos/workos-rust
+commit: 1b23e53150045b163a1da0a76815ed52ed6c2d2b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+    branch_policy: true
+  - name: release
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/block-generated-edits.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/lint-pr-title.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/release-please.yml: active
+actions:
+  actions-rust-lang/setup-rust-toolchain@2b1f5e9b395427c92ee4e3331786ca3c37afe2d7:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

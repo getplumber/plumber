@@ -1,0 +1,61 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; actions come from owners outside the trusted
+  list; an action downloads code without checking it.
+source: https://github.com/langchain-ai/langsmith-sdk
+commit: 9966fd69a631369398d7598d8d725868f9c74339
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: Main
+    known: true
+  - name: Preview
+    known: true
+  - name: Production
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/release.yml: active
+  .github/workflows/release_js.yml: active
+  .github/workflows/link-check.yml: active
+  .github/workflows/py-baseline.yml: active
+  .github/workflows/py-bench.yml: active
+  .github/workflows/test_langsmith_nodejs.yml: active
+  .github/workflows/auto-label-issues.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/dependabot.yml: active
+  .github/workflows/js-perf.yml: active
+  .github/workflows/protect-openapi-client.yml: active
+  .github/workflows/py-bench-datadog.yml: active
+  .github/workflows/codspeed.yml: active
+  .github/workflows/py-bench-codspeed.yml: active
+  .github/workflows/codspeed-probe-memory.yml: active
+  .github/workflows/codspeed-probe-paths.yml: active
+  .github/workflows/codspeed-probe-defaults.yml: active
+  .github/workflows/codspeed-probe-push.yml: active
+  .github/workflows/codspeed-probe-exact.yml: active
+  .github/workflows/openwiki-update.yml: active
+  .github/workflows/slack-test.yml: active
+  .github/workflows/freeze-guard.yml: active
+actions:
+  CodSpeedHQ/action@373d6868929f444bc08d901fd0eb0ad52a8875ea:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://github.com/CodSpeedHQ/runner/releases
+      file: action.yml
+      download_verified: true
+  CodSpeedHQ/action@dfaf2584d705312e4ab4e23a4dd3e2f56b71ef3b:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://github.com/CodSpeedHQ/runner/releases
+      file: action.yml
+      download_verified: true

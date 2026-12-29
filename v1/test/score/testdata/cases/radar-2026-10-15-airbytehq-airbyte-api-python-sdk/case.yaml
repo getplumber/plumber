@@ -1,0 +1,25 @@
+letter: C
+why: If astral-sh/setup-uv@v7 is compromised, it runs in a job that holds OCTAVIA_BOT_APP_ID, OCTAVIA_BOT_PRIVATE_KEY
+  and PYPI_TOKEN. 4 other dependencies can do the same.
+source: https://github.com/airbytehq/airbyte-api-python-sdk
+commit: 9d97170e6b623f7e405563fb5ffe0612ec14fc99
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/generate-command.yml: active
+  .github/workflows/pre-release-command.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/release-drafter.yml: active
+  .github/workflows/semantic-pr-title.yml: active
+  .github/workflows/slash-command-dispatch.yml: active
+  .github/workflows/test-full.yml: active

@@ -1,0 +1,17 @@
+letter: B
+why: No way in from outside. Still, an image uses a tag that can change; an image is not pinned; the checkout keeps
+  its token on disk.
+source: https://github.com/cloudflare/ai-utils
+commit: 2ac3312bef885976b7bae32da761a58eeb896735
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/semgrep.yml: disabled_inactivity

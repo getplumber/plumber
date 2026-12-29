@@ -1,0 +1,11 @@
+letter: A
+why: The workflow only runs for Dependabot, and it doesn't run the code of the pull request.
+source: https://github.com/autoreject/autoreject
+commit: 570a6e5c81849149004ade9b3eec074c8fd117b7
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

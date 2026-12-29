@@ -1,0 +1,28 @@
+letter: D
+why: Anyone can open a pull request, and auto-build-publish.yml runs its code in a job that holds RTLIC. It only
+  runs after a maintainer adds a label.
+source: https://github.com/jfrog/setup-jfrog-cli
+commit: 1e584506871998c267b7c100c02628a5b9c81db6
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 3
+workflow_states_known: true
+workflow_states:
+  .github/workflows/test.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/frogbot-scan-repository.yml: active
+  .github/workflows/remove-label.yml: active
+  .github/workflows/oidc-integration-test.yml: active
+  .github/workflows/auto-build-publish.yml: active

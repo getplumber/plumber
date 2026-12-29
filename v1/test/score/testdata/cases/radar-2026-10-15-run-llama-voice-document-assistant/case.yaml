@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the default
+  branch is not protected.
+source: https://github.com/run-llama/voice-document-assistant
+commit: 48a365a6690068f9e1e329a793b6089f874cd021
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states: {}

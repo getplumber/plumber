@@ -1,0 +1,20 @@
+letter: C
+why: If docker/build-push-action@v5 is compromised, it runs in a job that holds DOCKERHUB_TOKEN. 4 other dependencies
+  can do the same.
+source: https://github.com/appwrite/docker-browser
+commit: cb8eab29d41f346ca34c624889306b1cb61e1552
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/check.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/test.yml: active

@@ -1,0 +1,23 @@
+name: Ultralytics Actions
+
+inputs:
+  token:
+    required: true
+  openai_api_key:
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      if: github.event.action != 'closed'
+      with:
+        repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        token: ${{ inputs.token }}
+        ref: ${{ github.head_ref || github.ref }}
+        fetch-depth: 2
+    - if: (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') && github.event.action != 'closed'
+      run: |
+        git pull origin ${{ github.head_ref || github.ref }}
+        git push
+      shell: bash

@@ -1,0 +1,11 @@
+letter: E
+why: Anyone can write a comment, and its text runs as code in triage.yml. The job can write the cache that release.yml
+  restores before it publishes with NPM_TOKEN.
+source: 'reconstruction of the cache-mode bypass GitHub documents for low-trust triggers (issue #533)'
+captured: '2026-10-16'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

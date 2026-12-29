@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal.
+source: reconstruction of a GitLab project testing on node:latest with a pinned release
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: npm
+    protected: true
+    masked: true

@@ -1,0 +1,26 @@
+letter: D
+why: Anyone can open a pull request, and e2e-tests.yml runs its code in a job that holds JFROG_APPTRUST_CLI_TESTS_JFROG_ACCESS_TOKEN
+  and JFROG_APPTRUST_CLI_TESTS_JFROG_URL. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/jfrog-cli-application
+commit: d7783acedd8cce43217b66a8ab8e5282afbaafe4
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 3
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/e2e-tests.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/frogbot-scan-repository.yml: active
+  .github/workflows/tests.yml: active

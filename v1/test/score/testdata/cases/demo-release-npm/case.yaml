@@ -1,0 +1,10 @@
+letter: C
+why: If some/action@v1 is compromised, it runs in a job that holds NPM_TOKEN.
+source: spec worked example (section 2, a release workflow)
+captured: '2026-10-02'
+group: own
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

@@ -1,0 +1,21 @@
+letter: B
+why: main isn't protected, so anyone with write access can deploy to production. Nobody else can.
+source: reconstruction of a GitLab project deploying from an unprotected default branch
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+variables:
+  - name: KUBE_CONFIG
+    type: file
+    environment: '*'
+    protected: false
+    masked: false
+  - name: REGISTRY_PASSWORD
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true

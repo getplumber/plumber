@@ -1,0 +1,17 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the default
+  branch is not protected.
+source: https://github.com/cloud-custodian/infrastructure
+commit: 4a46f2bad5e7bdddb68b15555e5e9dcdf09d6a6c
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yaml: active

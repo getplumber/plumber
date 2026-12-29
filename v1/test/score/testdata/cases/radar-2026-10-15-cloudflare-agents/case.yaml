@@ -1,0 +1,32 @@
+letter: C
+why: If changesets/action@v1.7.0 is compromised, it runs in a job that leads to a published package. One other dependency
+  can do the same.
+source: https://github.com/cloudflare/agents
+commit: f56cd20dd58dc88f4b76a601bcd94b9eabcd6661
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/pullrequest.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/bonk.yml: active
+  .github/workflows/nightly.yml: active
+  .github/workflows/playground-e2e.yml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/conformance.yml: active
+  .github/workflows/ai-sdk-compat.yml: active
+  .github/workflows/import-sizes.yml: active
+  .github/workflows/gardener-sync.yml: active
+actions:
+  ask-bonk/ask-bonk/github@main:
+    ref_kind: branch
+    redirected_owner: Cloudflare-Studio

@@ -1,0 +1,25 @@
+letter: C
+why: If docker/setup-buildx-action@v4 is compromised, it runs in a job that holds SENTRY_DSN_DASHBOARD. 8 other
+  dependencies can do the same.
+source: https://github.com/appwrite/claudear
+commit: 46b55cfc65c33abb9082cf630857829144351b98
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/e2e.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/website.yml: active

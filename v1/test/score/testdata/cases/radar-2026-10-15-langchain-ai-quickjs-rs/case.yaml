@@ -1,0 +1,30 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
+  keeps its token on disk; actions come from owners outside the trusted list.
+source: https://github.com/langchain-ai/quickjs-rs
+commit: 278cf32d17b07a9ba2951ebc826256eef703182d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: pypi
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/benchmarks.yml: active
+  .github/workflows/dependency-security.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/test.yml: active
+actions:
+  dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

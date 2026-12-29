@@ -1,0 +1,23 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
+  keeps its token on disk.
+source: https://github.com/cloudflare/pingora
+commit: 4487f7b2ab50f159e4a2cf4f6a6b813f61bb6e19
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/audit.yml: active
+  .github/workflows/build.yml: active
+  .github/workflows/docs.yml: active
+  .github/workflows/mark-stale.yaml: active
+  .github/workflows/semgrep.yml: active

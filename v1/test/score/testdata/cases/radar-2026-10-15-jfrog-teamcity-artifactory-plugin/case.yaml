@@ -1,0 +1,26 @@
+letter: C
+why: If actions-ecosystem/action-regex-match@v2 is compromised, it runs in a job that holds CLA_SIGN_TOKEN. One
+  other dependency can do the same.
+source: https://github.com/jfrog/teamcity-artifactory-plugin
+commit: 78df3b3a851a5e8377902653ace5491c9c0ec04a
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot.yml: disabled_inactivity
+  .github/workflows/monitorIssues.yml: disabled_inactivity
+  .github/workflows/removeLabel.yml: active
+  .github/workflows/security-audit.yml: disabled_inactivity
+  .github/workflows/tests.yml: active

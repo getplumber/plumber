@@ -1,0 +1,21 @@
+letter: C
+why: If docker/github-builder/.github/workflows/build.yml@v1 is compromised, it runs in a job that leads to a published
+  package.
+source: https://github.com/ClickHouse/walshadow
+commit: 350622e8cf9d7ac222e4c553d442f5208be0ae74
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/docker.yml: active
+  .github/workflows/release.yml: active
+default_token_write: 'false'
+default_token_source: log

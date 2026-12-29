@@ -1,0 +1,11 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal.
+source: https://github.com/amorey/starlette-wtf
+commit: 4c4e8bc1bf910a06075163065fcea8091643cc6b
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

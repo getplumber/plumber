@@ -1,0 +1,23 @@
+letter: C
+why: If changesets/action@v1.7.0 is compromised, it runs in a job that holds NPM_TOKEN. 2 other dependencies can
+  do the same.
+source: https://github.com/cloudflare/telescope
+commit: 91b2487459a3fac0ce2b624c7deec2a0b8e6843b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/deploy-waterfall-site.yml: active
+  .github/workflows/deploy.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/test.yml: active

@@ -1,0 +1,30 @@
+letter: C
+why: If astral-sh/setup-uv@v7 is compromised, it runs in a job that holds PGHOST and PGPASSWORD. 3 other dependencies
+  can do the same.
+source: https://github.com/langchain-ai/langchain-azure
+commit: 7dc739416dce5de16c205b238831044ab5648180
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: cicd-integration-azureai
+    known: true
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/_azure_cosmosdb_ci.yml: active
+  .github/workflows/_codespell.yml: active
+  .github/workflows/_compile_integration_test.yml: active
+  .github/workflows/_lint.yml: active
+  .github/workflows/_release.yml: active
+  .github/workflows/_release_backup.yml: active
+  .github/workflows/_test.yml: active
+  .github/workflows/_test_release.yml: active
+  .github/workflows/check_diffs.yml: active
+  .github/workflows/issue-triage.yml: active

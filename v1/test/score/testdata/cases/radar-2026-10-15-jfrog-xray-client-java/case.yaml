@@ -1,0 +1,23 @@
+letter: D
+why: Anyone can open a pull request, and test.yml runs its code in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
+  It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/xray-client-java
+commit: 65d667db53d817bf6de1744a3cd92cd8d3d7894b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pr-gradle.yml: active
+  .github/workflows/test.yml: active

@@ -1,0 +1,12 @@
+letter: C
+why: If pypa/gh-action-pypi-publish@release/v1 is compromised, it runs in a job that holds PYPI_API_TOKEN. 2 other
+  dependencies can do the same.
+source: https://github.com/vtraag/leidenalg
+commit: d7cbb3ee6f29d1214b96c0f4dd120c609c6cca65
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

@@ -1,0 +1,18 @@
+letter: E
+why: tj-actions/eslint-changed-files runs reviewdog/action-setup@v1, which is known to be malicious, in a job that
+  holds PAT_TOKEN. This is the attack of March 2025.
+source: https://github.com/tj-actions/changed-files
+commit: 3b3041225bddb25fd9637f44aa4e9a5178c6792e
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+advisories:
+  - action: reviewdog/action-setup@v1
+    id: GHSA-qmg3-hpqr-gqvc
+    severity: high
+    cwes:
+      - CWE-506

@@ -1,0 +1,23 @@
+letter: D
+why: Anyone can open a pull request, and test.yml runs its code in a job that holds JFROG_CLI_TEST_ACCESS_TOKEN,
+  JFROG_CLI_TEST_PASSWORD and JFROG_CLI_TEST_URL. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/ide-plugins-common
+commit: 9c7522dea804bd81f9204b52aa103151979314e2
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 2
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/test.yml: active

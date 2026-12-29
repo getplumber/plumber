@@ -1,0 +1,17 @@
+letter: B
+why: The name of a branch runs as code, but a pull request from a fork gets a read-only token and no secret. Only
+  someone with write access reaches more.
+source: https://github.com/ClickHouse/clickhouse-mixin
+commit: 46e0587a3565acb9186e2ca31870aa4488a783f0
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/convert-dashboard.yml: active

@@ -1,0 +1,25 @@
+letter: C
+why: If securego/gosec@master is compromised, it runs in a job that holds AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+  and CODECOV_TOKEN. 6 other dependencies can do the same.
+source: https://github.com/ClickHouse/ClickBOM
+commit: 7e75e2741462b11b6f6e632b738fab3634fe1f92
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/docker-security.yml: active
+  .github/workflows/tests.yml: active
+default_token_write: 'false'
+default_token_source: log

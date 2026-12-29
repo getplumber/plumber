@@ -1,0 +1,25 @@
+letter: D
+why: Anyone can open a pull request, and pr-privileged.yml runs its code with CLOUDFLARE_API_TOKEN. The policy job
+  lets a fork in only after a maintainer adds the label ok-to-test.
+source: https://github.com/cloudflare/sandbox-sdk
+commit: a080a659c5007b7e99cee6a4195ea164cfdc96e7
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/pullrequest.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/pkg-pr-new.yml: active
+  .github/workflows/opencode-review.yml: active
+  .github/workflows/opencode.yml: active
+  .github/workflows/pr.yml: active
+  .github/workflows/pr-privileged.yml: active
+  .github/workflows/release-checks-probe.yml: active
+  .github/workflows/templates.yml: active

@@ -1,0 +1,21 @@
+letter: C
+why: If pgxn/release-action@v0 is compromised, it runs in a job that holds PGXN_PASSWORD and PGXN_USERNAME. 4 other
+  dependencies can do the same.
+source: https://github.com/ClickHouse/pg_chdb
+commit: 6c7695dd7a6c0448d352e18bc5d41852c81c55e5
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/release.yml: active
+default_token_write: 'false'
+default_token_source: log

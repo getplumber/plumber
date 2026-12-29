@@ -1,0 +1,24 @@
+letter: E
+why: Anyone can open a pull request, and acceptance-tests.yml runs its code with every secret of the repository.
+  The environment build-gate doesn't exist and development has no rule, so nobody approves the run.
+source: https://github.com/jfrog/terraform-provider-runtime
+commit: a37711a02cc01bf36ea95b7e3ad7659ae4430c2b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: development
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/acceptance-tests.yml: active
+  .github/workflows/build-gate.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/slack-notify-issues.yml: active
+  .github/workflows/slack-notify-pr.yml: active

@@ -1,0 +1,45 @@
+letter: C
+why: If https://clickhouse.com/ is compromised, it runs in a job that holds CLICKHOUSE_CLOUD_HOST, CLICKHOUSE_CLOUD_PASSWORD
+  and CLICKHOUSE_CLOUD_USER.
+source: https://github.com/ClickHouse/clickhouse-cs
+commit: 860fe1a2ecb482c93e7723d03f563446d6f04b30
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: claude-triage
+    known: true
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/benchmark-compare.yml: active
+  .github/workflows/benchmark.yml: active
+  .github/workflows/changelog.yml: active
+  .github/workflows/claude-pr-triage.yml: active
+  .github/workflows/codeql.yml: active
+  .github/workflows/codex-review.yml: active
+  .github/workflows/cross-repo-bug-relay.yml: active
+  .github/workflows/docs_drift_check.yml: active
+  .github/workflows/docs_sync.yml: active
+  .github/workflows/docs_verify.yml: active
+  .github/workflows/examples.yml: active
+  .github/workflows/nightly.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/reusable-tcp.yml: active
+  .github/workflows/reusable.yml: active
+  .github/workflows/stresshouse-benchmark-compare.yml: active
+  .github/workflows/tests-cloud-tcp-label.yml: active
+  .github/workflows/tests-cloud-tcp.yml: active
+  .github/workflows/tests-cloud.yml: active
+  .github/workflows/tests-integration.yml: active
+  .github/workflows/tests-macos.yml: active
+  .github/workflows/tests-tcp.yml: active
+  .github/workflows/tests-windows.yml: active
+  .github/workflows/tests.yml: active
+  .github/workflows/zizmor.yml: active

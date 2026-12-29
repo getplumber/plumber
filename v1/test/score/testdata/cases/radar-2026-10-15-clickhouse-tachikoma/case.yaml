@@ -1,0 +1,18 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; actions come from owners outside the trusted
+  list.
+source: https://github.com/ClickHouse/tachikoma
+commit: b52ee0fc44757d2a57088a2bc0e9f0029c684bbb
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active

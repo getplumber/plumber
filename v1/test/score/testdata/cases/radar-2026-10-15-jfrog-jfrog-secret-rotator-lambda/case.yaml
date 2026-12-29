@@ -1,0 +1,20 @@
+letter: E
+why: Anyone can open a pull request, and Frogbot scans its code in a job that holds FROGBOT_ACCESS_TOKEN. The environment
+  frogbot doesn't exist, so nobody approves the run.
+source: https://github.com/jfrog/jfrog-secret-rotator-lambda
+commit: af437818c5198255e2b022c4bae72e0c18151201
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/removeLabel.yml: active
+  .github/workflows/test.yml: active

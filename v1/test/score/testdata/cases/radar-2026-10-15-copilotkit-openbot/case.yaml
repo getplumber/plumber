@@ -1,0 +1,37 @@
+letter: B
+why: dtolnay/rust-toolchain is pinned to a commit, and its download only runs when rustup is missing, which isn't
+  the case on GitHub's runners.
+source: https://github.com/CopilotKit/OpenBot
+commit: 8c9ad4c841e794294ce2b2f2a8700909d1bfdeb2
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: windows-signing
+    known: true
+    required_reviewers: true
+    reviewers: 5
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/desktop-signing.yml: active
+  .github/workflows/desktop.yml: active
+  .github/workflows/publish-release.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/security_zizmor.yml: active
+  .github/workflows/subscription-gateway.yml: active
+actions:
+  dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

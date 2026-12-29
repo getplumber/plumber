@@ -1,0 +1,17 @@
+letter: B
+why: The name of a branch runs as code, but a pull request from a fork gets a read-only token and no secret.
+source: https://github.com/bitrise-io/BackyardBirds
+commit: 6c6c2e1d48cd8837dd30e7c5ce87144eda4cd7a1
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/mq.yml: active
+  .github/workflows/pr.yml: active

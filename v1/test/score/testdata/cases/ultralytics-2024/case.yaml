@@ -1,0 +1,12 @@
+letter: E
+why: Anyone can open a pull request, and the name of its branch runs as code inside ultralytics/actions, in a job
+  that holds OPENAI_API_KEY and _GITHUB_TOKEN. This is the attack of December 2024.
+source: https://github.com/ultralytics/ultralytics
+commit: 21162bd870444550286983a601afbfb142f4c198
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

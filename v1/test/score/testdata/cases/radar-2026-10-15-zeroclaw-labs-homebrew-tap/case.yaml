@@ -1,0 +1,18 @@
+letter: C
+why: If Homebrew/actions/setup-homebrew@main is compromised, it runs in a job that can write to the repository.
+  2 other dependencies can do the same.
+source: https://github.com/zeroclaw-labs/homebrew-tap
+commit: 7f8cbea3db1d6e45942d5cdcc492dc584b8c68e2
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/publish.yml: active
+  .github/workflows/tests.yml: active

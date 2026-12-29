@@ -1,0 +1,38 @@
+letter: C
+why: If aaronsteers/semantic-pr-release-drafter@v2.3.4 is compromised, it runs in a job that leads to a published
+  package. 6 other dependencies can do the same.
+source: https://github.com/airbytehq/terraform-provider-airbyte
+commit: a928be030dc2f9a1d0972b71c70979321a685cb1
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: Terraform Registry
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/label-community-prs.yml: active
+  .github/workflows/codeql.yml: active
+  .github/workflows/release-drafter.yml: active
+  .github/workflows/terraform-examples.yml: active
+  .github/workflows/tf-examples-command.yml: active
+  .github/workflows/pr-welcome.yml: active
+  .github/workflows/slash-command-dispatch.yml: active
+  .github/workflows/generate-command.yml: active
+  .github/workflows/speakeasy_validate-split-steps-experiment.yml: active
+  .github/workflows/clean-pr-branch.yml: active
+  .github/workflows/semantic-pr-title.yml: active
+  .github/workflows/speakeasy-validate-restored.yml: active
+  .github/workflows/test-no-generate.yml: active
+  .github/workflows/test-full.yml: active
+  .github/workflows/tk-todo-check.yml: active
+  .github/workflows/python-docstring-format-check.yml: active
+  .github/workflows/e2e-smoke-test.yml: active
+  .github/workflows/pre-release-command.yml: active

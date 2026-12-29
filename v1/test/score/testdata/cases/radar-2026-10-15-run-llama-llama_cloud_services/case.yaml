@@ -1,0 +1,28 @@
+letter: C
+why: If pnpm/action-setup@v4 is compromised, it runs in a job that holds LLAMA_PARSE_PYPI_TOKEN, NPM_TOKEN and PYPI_TOKEN.
+  4 other dependencies can do the same.
+source: https://github.com/run-llama/llama_cloud_services
+commit: f385e96ab82ddb88330277c34394546398c8bed0
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/codeql.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/build_package_py.yml: active
+  .github/workflows/test_py.yml: active
+  .github/workflows/build_package_ts.yml: active
+  .github/workflows/test_ts.yml: active
+  .github/workflows/test_e2e_py.yml: active
+  .github/workflows/claude-code.yml: active
+  .github/workflows/version_bump_and_release.yml: active
+  .github/workflows/hourly_extract_e2e.yml: active
+default_token_write: 'true'
+default_token_source: effect

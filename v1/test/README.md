@@ -1,6 +1,6 @@
-# The black-box suites
+# The test suites
 
-The suites build `plumber`, run it as a user would and compare the result with a golden file. Rules 5 to 7 of
+The black-box suites build `plumber`, run it as a user would and compare the result with a golden file. Rules 5 to 7 of
 [AGENTS.md](../AGENTS.md) say what they are for, and
 [ADR 0012](../docs/adr/0012-golden-suites-run-the-binary.md) why they work the way they do.
 
@@ -9,6 +9,8 @@ The suites build `plumber`, run it as a user would and compare the result with a
 | `v0/local`, `v1/local` | Inputs that make no backend request: help, usage errors, `config`, `explain`, … | nothing |
 | `v0/e2e`, `v1/e2e` | One test per issue code, against the provider's fixture repository. The mise codes share one | a token |
 | `corpus` | Ten real projects, each analyzed with the old CLI and v1, whose findings are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
+
+`score` is different: it holds the [score cases](#the-score-cases) and runs with the unit tests, offline.
 
 ## Adding a local row
 
@@ -43,6 +45,33 @@ row, `analyze-offline-mise-*`. The two example rows are pinned to a commit: afte
 move the commit in the test and read the diff of the golden.
 
 Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v1/e2e`.
+
+## The score cases
+
+Each folder of `score/testdata/cases/` is a repository and the letter its Plumber Score must have. A person decides the
+letter from the meaning of each [grade](../docs/glossary.md), never from what the CLI prints.
+
+| Path | Holds |
+|---|---|
+| `case.yaml` | The expected `letter`, `why` in one or two sentences, where the files come from, and what the provider would answer: branches, variables, environments, workflow states, advisories |
+| `repository/` | The CI files, where the repository has them, and its `.plumber.yaml` if it has one |
+| `imports/<owner>/<repository>@<ref>/` | The code of an imported action, when the letter depends on it |
+
+- `group` is `incident` for a public attack or a real repository whose paths a person judged, `clean` for one with little
+  to report, `own` for Plumber's repositories and examples, and `written` for a case made for this suite.
+- A fact that `case.yaml` leaves out is unknown.
+- Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
+  group on GitLab. Anything else is a third party, a website of the same company included.
+- Captured files stay as they were, comments included. The two files in `imports/` are short rewrites of the lines that
+  the attack used.
+- The case names and captured files of v0's corpus (`control/testdata/corpus`) are unchanged. Its notes explain each
+  verdict in more detail, with the tiers of the old score.
+
+For now, `TestCases` checks that each case is complete and that v1 reads its files without a problem. It compares the
+letter once v1 computes one.
+
+To add a case, create its folder and write the letter and the reason before you run the CLI on it. Each new public attack
+on a CI becomes a case.
 
 ## Running the e2e suites
 

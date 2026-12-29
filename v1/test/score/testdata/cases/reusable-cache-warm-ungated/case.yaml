@@ -1,0 +1,11 @@
+letter: B
+why: The title of a pull request runs as code, but the job has a read-only token and no secret, and it can't write
+  the cache that the release restores.
+source: reconstruction of a reusable cache-warming workflow called on every event
+captured: '2026-10-16'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

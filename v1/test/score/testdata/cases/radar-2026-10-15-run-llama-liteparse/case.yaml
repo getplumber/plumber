@@ -1,0 +1,35 @@
+letter: C
+why: If softprops/action-gh-release@v2 is compromised, it runs in a job that holds PYPI_TOKEN. 5 other dependencies
+  can do the same.
+source: https://github.com/run-llama/liteparse
+commit: 9f17a9d979a82eaeae5ab9e8f23fb160ed5d1b8e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci-node.yml: active
+  .github/workflows/ci-python.yml: active
+  .github/workflows/ci-wasm.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/e2e-output.yml: active
+  .github/workflows/node-bindings.yml: active
+  .github/workflows/ocr_servers.yml: active
+  .github/workflows/pages.yml: active
+  .github/workflows/python-bindings.yml: active
+  .github/workflows/release-crates.yml: active
+  .github/workflows/release-docker.yml: active
+  .github/workflows/release-node.yml: active
+  .github/workflows/release-python.yml: active
+  .github/workflows/release-wasm.yml: active
+  .github/workflows/rust-ci.yml: active
+  .github/workflows/sync-docs.yml: active

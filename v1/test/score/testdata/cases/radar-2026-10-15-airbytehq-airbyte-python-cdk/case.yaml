@@ -1,0 +1,60 @@
+letter: D
+why: pypa/gh-action-pypi-publish@v1.12.4 has a known vulnerability, GHSA-vxmw-7h4f-hqxh, and it runs in the job
+  that publishes the package.
+source: https://github.com/airbytehq/airbyte-python-cdk
+commit: 73ccaa90aec2beddcf632f51701471430d59dfba
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: Connector Builder
+    known: true
+  - name: copilot
+    known: true
+  - name: DockerHub
+    known: true
+  - name: github-pages
+    known: true
+    branch_policy: true
+  - name: PyPi
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/actionlint.yml: active
+  .github/workflows/auto_merge_notification.yml: active
+  .github/workflows/autofix-command.yml: active
+  .github/workflows/codeql-vulnerability-checks.yml: active
+  .github/workflows/codeql.yml: active
+  .github/workflows/connector-tests.yml: active
+  .github/workflows/docker-build-check.yml: active
+  .github/workflows/label-community-issues.yml: active
+  .github/workflows/label-community-prs.yml: active
+  .github/workflows/oss-issue-triage.yml: disabled_manually
+  .github/workflows/pdoc_preview.yml: active
+  .github/workflows/pdoc_publish.yml: active
+  .github/workflows/poe-command.yml: active
+  .github/workflows/poetry-lock-command.yml: active
+  .github/workflows/prerelease-command.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/pytest_fast.yml: active
+  .github/workflows/pytest_matrix.yml: active
+  .github/workflows/python_dependency_analysis.yml: active
+  .github/workflows/python_lint.yml: active
+  .github/workflows/release_drafter.yml: active
+  .github/workflows/semantic_pr_check.yml: active
+  .github/workflows/slack-pr-notification.yml: active
+  .github/workflows/slash_command_dispatch.yml: active
+  .github/workflows/test-command.yml: active
+  .github/workflows/welcome-message.yml: active
+actions:
+  pypa/gh-action-pypi-publish@v1.12.4:
+    ref_kind: tag
+advisories:
+  - action: pypa/gh-action-pypi-publish@v1.12.4
+    id: GHSA-vxmw-7h4f-hqxh
+    severity: low

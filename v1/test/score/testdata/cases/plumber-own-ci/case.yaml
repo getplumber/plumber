@@ -1,0 +1,11 @@
+letter: A
+why: Every action is pinned, every job declares its permissions, and main is protected.
+source: https://github.com/getplumber/plumber
+commit: fb943e4efba61cf7b0a0c56f6648710a7453519b
+captured: '2026-10-03'
+group: own
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

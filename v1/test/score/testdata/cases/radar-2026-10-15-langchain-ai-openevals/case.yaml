@@ -1,0 +1,22 @@
+letter: C
+why: If pypa/gh-action-pypi-publish@release/v1 is compromised, it runs in a job that leads to a published package.
+  2 other dependencies can do the same.
+source: https://github.com/langchain-ai/openevals
+commit: 8ade27b9fae6bc6cdea5fb76a29b6ed000300a1e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: Scheduled testing
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build.yml: active
+  .github/workflows/integration_tests.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/release_js.yml: active

@@ -1,0 +1,18 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal.
+source: https://github.com/ClickHouse/clickhouse-c-rs
+commit: a58af7e9afb1f4c5122b5aa260c4dc6a77f9e982
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+default_token_write: 'false'
+default_token_source: log

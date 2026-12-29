@@ -1,0 +1,18 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected; the checkout keeps its token on disk; actions
+  come from owners outside the trusted list.
+source: https://github.com/appwrite/autogravity
+commit: fd063cdf1bd77d62a5b33f116198388b5d642eda
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active

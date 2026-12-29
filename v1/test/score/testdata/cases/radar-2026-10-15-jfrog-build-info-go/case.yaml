@@ -1,0 +1,30 @@
+letter: D
+why: Anyone can open a pull request, and cli-integration-tests.yml runs its code in a job that holds CONTAINER_REGISTRY,
+  EPLUS_ADMIN_TOKEN and EPLUS_PLATFORM_URL. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/build-info-go
+commit: f9d40441f2628e32d7dd78c9226673e71904ba0e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+  - name: github-pages
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/cli-integration-tests.yml: active
+  .github/workflows/frogbot-scan-and-fix.yml: active
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/monitorIssues.yml: active
+  .github/workflows/pr-labels.yml: active
+  .github/workflows/test.yml: active

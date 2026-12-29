@@ -1,0 +1,20 @@
+letter: C
+why: If docker/build-push-action@v6 is compromised, it runs in a job that holds DOCKERHUB_TOKEN. 4 other dependencies
+  can do the same.
+source: https://github.com/run-llama/stainless-api-typescript
+commit: f376717582db924699ab47310c3ef1e764a275f4
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/docker-mcp.yml: active
+  .github/workflows/publish-npm.yml: active
+  .github/workflows/release-doctor.yml: active

@@ -1,0 +1,24 @@
+letter: C
+why: If changesets/action@v1 is compromised, it runs in a job that leads to a published package.
+source: https://github.com/cloudflare/chanfana
+commit: de30d3e6927ba99dd8062b9e1b90bd55d73e2cea
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/changeset-check.yml: active
+  .github/workflows/create-pullrequest-prerelease.yml: active
+  .github/workflows/publish-next.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/test.yml: active

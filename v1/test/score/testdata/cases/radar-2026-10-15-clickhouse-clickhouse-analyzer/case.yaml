@@ -1,0 +1,19 @@
+letter: C
+why: If dtolnay/rust-toolchain@stable is compromised, it runs in a job that can write to the repository. 3 other
+  dependencies can do the same.
+source: https://github.com/ClickHouse/clickhouse-analyzer
+commit: b800708d0d0c0c4c30f89fbbde6f19a22e69d450
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/codegen-update.yml: active
+  .github/workflows/corpus-coverage.yml: active

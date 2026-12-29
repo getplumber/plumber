@@ -1,0 +1,10 @@
+letter: A
+why: The actions are pinned, the lockfile has a checksum for the tool, and only a tag starts the release.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

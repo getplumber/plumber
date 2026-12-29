@@ -1,0 +1,19 @@
+letter: B
+why: No way in from outside. Still, an image uses a tag that can change; an image is not pinned; the checkout keeps
+  its token on disk.
+source: https://github.com/cloudflare/gokey
+commit: a5b5ea4b9bf968c7c5ece859287a31bdd1063a8d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/semgrep.yml: active

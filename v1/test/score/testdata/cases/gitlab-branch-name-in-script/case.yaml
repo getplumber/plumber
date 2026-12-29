@@ -1,0 +1,17 @@
+letter: D
+why: Anyone can open a merge request, and the name of its branch runs as code in a job that holds DEPLOY_TOKEN.
+  A member has to start the pipeline of a fork in this project.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: DEPLOY_TOKEN
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true

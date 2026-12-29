@@ -1,0 +1,18 @@
+letter: C
+why: If https://astral.sh/uv/install.sh is compromised, it runs in a job that holds ANTHROPIC_API_KEY, LANGSMITH_API_KEY
+  and TAVILY_API_KEY.
+source: https://github.com/langchain-ai/data-enrichment
+commit: 5ddc778ebaf298a517b4c948bc29261dc15e7b73
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/integration-tests.yml: active
+  .github/workflows/unit-tests.yml: active

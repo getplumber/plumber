@@ -1,0 +1,10 @@
+lockfile_version = 5
+
+[[tools.node]]
+version = "24.1.0"
+backend = "core:node"
+specifiers = ["24.1.0"]
+
+[tools.node."platforms.linux-x64"]
+url = "https://nodejs.org/dist/v24.1.0/node-v24.1.0-linux-x64.tar.gz"
+checksum = "sha256:0c3f4e1b7a2d5968c1f0e3b4a5d6978812c4e6f80a1b3d5c7e9f02143658a7b9"

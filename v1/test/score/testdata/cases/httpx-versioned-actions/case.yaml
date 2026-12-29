@@ -1,0 +1,11 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; workflows declare no permissions.
+source: https://github.com/encode/httpx
+commit: b5addb64f0161ff6bfe94c124ef76f6a1fba5254
+captured: '2026-10-03'
+group: own
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true

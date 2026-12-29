@@ -1,0 +1,16 @@
+letter: C
+why: If the project acme/release-tools is compromised, its component runs in the pipeline that publishes with NPM_TOKEN.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true

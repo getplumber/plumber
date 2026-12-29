@@ -1,0 +1,25 @@
+letter: D
+why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds FASTCI_TOKEN, FROGBOT_ACCESS_TOKEN
+  and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/maven-dep-tree
+commit: 539c33d50841a44fa03e25764867cfc3db1f307c
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 2
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-and-fix.yml: disabled_inactivity
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/test.yml: active

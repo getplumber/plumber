@@ -1,0 +1,29 @@
+letter: C
+why: If eLco/setup-vault@v1 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE, ARTIFACTORY_PASSWORD
+  and GPG_PASSPHRASE. 7 other dependencies can do the same.
+source: https://github.com/jfrog/vault-plugin-secrets-artifactory
+commit: 91f06aa72d5d739fb01cfeaf6244cc738de6cbda
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true
+environments_known: true
+environments:
+  - name: development
+    known: true
+    required_reviewers: true
+    reviewers: 5
+    prevent_self_review: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/acceptance-tests.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/codeql-analysis.yml: active
+  .github/workflows/codeql.yml: active
+  .github/workflows/greet.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/slack-notify-issues.yml: active
+  .github/workflows/slack-notify-pr.yml: active

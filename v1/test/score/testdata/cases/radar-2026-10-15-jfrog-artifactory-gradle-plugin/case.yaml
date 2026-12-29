@@ -1,0 +1,28 @@
+letter: D
+why: Anyone can open a pull request, and frogbot-scan-pull-request.yml runs its code in a job that holds FROGBOT_ACCESS_TOKEN
+  and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/artifactory-gradle-plugin
+commit: 7a8a74acdd10e69a6e0e1055cea9f72e6ae50398
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: disabled_manually
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-and-fix.yml: disabled_inactivity
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/gradle.yml: disabled_inactivity
+  .github/workflows/monitorIssues.yml: disabled_inactivity
+  .github/workflows/removeLabel.yml: active
+  .github/workflows/test.yml: active

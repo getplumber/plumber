@@ -1,0 +1,22 @@
+letter: E
+why: Anyone can open a pull request, and Frogbot scans its code in a job that holds JF_ACCESS_TOKEN. The environment
+  frogbot has no rule, so nobody approves the run.
+source: https://github.com/jfrog/GitHubUniverse24
+commit: c35e31574f058495e79b34e116d543fb8e239662
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/frogbot-scan-and-fix.yml: active
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/jfrog-sast.yml: disabled_inactivity
+  .github/workflows/main.yml: active

@@ -1,0 +1,22 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected; the checkout keeps its token on disk; workflows
+  declare no permissions.
+source: https://github.com/run-llama/llama-parse-cli
+commit: 14576d0bc9bd8a52377d72333248ff52ecf992b9
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/publish-release.yml: active
+  .github/workflows/release-doctor.yml: active
+  .github/workflows/release-please.yml: active
+  .github/workflows/stlc-promote.yml: active
+  .github/workflows/stlc-sync-from-production.yml: active

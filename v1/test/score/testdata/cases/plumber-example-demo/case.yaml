@@ -1,0 +1,12 @@
+letter: B
+why: The title of a pull request runs as code and node:latest isn't pinned, but that job has a read-only token and
+  no secret. main isn't protected.
+source: https://github.com/getplumber-examples/plumber-example-demo
+commit: 9f539175551bc1fa2c830ded9fef19d270388bcf
+captured: '2026-10-03'
+group: own
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false

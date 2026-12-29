@@ -1,0 +1,7 @@
+name: ESLint Changed Files
+
+runs:
+  using: composite
+  steps:
+    - uses: reviewdog/action-setup@v1
+    - uses: tj-actions/changed-files@v45

@@ -1,0 +1,21 @@
+letter: C
+why: If magefile/mage-action@v3 is compromised, it runs in a job that can write to the repository. 4 other dependencies
+  can do the same.
+source: https://github.com/databricks/databricks-grafana-datasource
+commit: 02b26b7a2b9529c78d9d4907224e10013f57be34
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/bundle-stats.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/cp-update.yml: active
+  .github/workflows/is-compatible.yml: active
+  .github/workflows/release.yml: active

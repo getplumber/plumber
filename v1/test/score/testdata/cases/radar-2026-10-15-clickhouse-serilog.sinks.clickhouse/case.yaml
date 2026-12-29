@@ -1,0 +1,21 @@
+letter: C
+why: If codecov/codecov-action@v7 is compromised, it runs in a job that holds CODECOV_TOKEN. One other dependency
+  can do the same.
+source: https://github.com/ClickHouse/Serilog.Sinks.ClickHouse
+commit: 2269f09814a20fee80f0a55945fb8e0920d63d90
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/coverage.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/tests.yml: active
+default_token_write: 'false'
+default_token_source: log

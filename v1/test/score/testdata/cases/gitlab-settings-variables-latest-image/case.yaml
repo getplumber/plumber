@@ -1,0 +1,53 @@
+letter: C
+why: If docker.io/alpine:latest is compromised, it runs in a job that holds API_KEY, CONFIG_FILE and DEPLOY_TOKEN.
+source: reconstruction of a private GitLab project
+captured: '2026-10-03'
+group: own
+visibility: private
+default_branch: main
+branches:
+  - name: main
+    protected: true
+  - name: feature/preview
+    protected: false
+variables:
+  - name: DEPLOY_TOKEN
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true
+  - name: API_KEY
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true
+  - name: REGISTRY_TOKEN
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true
+  - name: SSH_DEPLOY_KEY
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: false
+  - name: APP_ENV
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: false
+  - name: APP_ENV
+    type: env_var
+    environment: main
+    protected: true
+    masked: false
+  - name: LOG_LEVEL
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: false
+  - name: CONFIG_FILE
+    type: file
+    environment: '*'
+    protected: true
+    masked: false
