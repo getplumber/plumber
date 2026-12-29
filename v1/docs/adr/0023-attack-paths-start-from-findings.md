@@ -105,5 +105,6 @@ called file. An included GitLab file can add a job to any environment, so it rea
 action pinned to a commit can still download code that isn't. Some only do it when a tool is missing, such as `rustup`:
 on a runner that GitHub hosts, the tool is there, so there is no path.
 
-On GitLab, v1 reads no advisory, so it finds exposures only. No check finds a remote include that can change, or a
-component pinned to a version instead of a commit, so these give no path yet.
+On GitLab, v1 reads no advisory, so it finds exposures only. An include is one when `gitlab.ci.include.pinned` or
+`forbidden_versions` finds it. A remote file with `integrity` isn't, because the pipeline fails when the file changes. A tag
+is, even when the other project protects it: v1 can't read that setting, and the owner of the project can remove it.

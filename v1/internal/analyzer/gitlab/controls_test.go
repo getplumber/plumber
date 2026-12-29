@@ -52,6 +52,7 @@ func TestControls(t *testing.T) {
 				"ci.include.colliding_refs: gitlab.ci.include.colliding_refs, reads pipeline, refs",
 				"ci.include.outdated: gitlab.ci.include.outdated, reads pipeline, versions",
 				"ci.include.forbidden_versions: gitlab.ci.include.forbidden_versions, reads pipeline, project, variable list",
+				"ci.include.pinned: gitlab.ci.include.pinned, reads pipeline, project, variable list",
 				"ci.include.authorized_components: gitlab.ci.include.authorized_components, reads pipeline, project",
 				"ci.run.authorized_functions: gitlab.ci.run.authorized_functions, reads pipeline, project",
 				"project.protection.branches: gitlab.project.protection.branches, reads branches, protected branches, project",

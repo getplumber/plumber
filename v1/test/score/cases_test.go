@@ -63,7 +63,6 @@ var (
 	}
 	laterPaths     = []string{"agent_on_their_code"}
 	laterExposures = map[string]string{
-		"gitlab-remote-include-release":                   "no check finds a remote include that can change",
 		"mise-github-tool-no-checksum":                    "the paths don't read mise yet",
 		"radar-2026-10-15-clickhouse-clickhouse-analyzer": "v1 doesn't read what the token can do by default",
 		"radar-2026-10-15-clickhouse-clickhouse-cs":       "no check finds a download that PowerShell runs",

@@ -1,0 +1,51 @@
+command: plumber analyze --offline --controls gitlab.ci.include
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "GL-CI-INCLUDE-9",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 2,
+        "job": "",
+        "message": "The remote include `https://ci.example.com/release.yml` has no `integrity`, so whoever controls it can change it."
+      },
+      {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 5,
+        "job": "",
+        "message": "The include `gitlab.com/getplumber/plumber/plumber` uses `v0.1.30`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 9,
+        "job": "",
+        "message": "The include `/build.yml` of `gitlab.com/acme/ci` names no version, so it follows the default branch. Pin it to a full commit SHA."
+      },
+      {
+        "code": "GL-CI-INCLUDE-3",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "medium",
+        "file": ".gitlab-ci.yml",
+        "line": 11,
+        "job": "",
+        "message": "The include `/test.yml` uses the forbidden version `main`."
+      }
+    ]
+  }
+stderr: |
+  INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+  WRN gitlab: offline, 8 includes of .gitlab-ci.yml aren't in the repository and aren't read
+  WRN found 4 findings

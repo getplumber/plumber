@@ -34,6 +34,7 @@ func TestDependency(t *testing.T) {
 		{name: "an image", finding: image, project: project("me/app"), variables: token, want: want{[]string{"C If `registry.gitlab.com/acme/x:1` is compromised, it can use TOKEN"}}},
 		{name: "an image of the same group", finding: image, project: project("Acme/team/app"), variables: token},
 		{name: "an include", finding: include, project: project("me/app"), variables: token, want: want{[]string{"C If `gitlab.com/acme/ci` is compromised, it can use TOKEN"}}},
+		{name: "an include that isn't pinned", finding: finding.Finding{Control: "ci.include", Check: "pinned", Refs: []string{"https://ci.example.com/a.yml"}}, project: project("me/app"), variables: token, want: want{[]string{"C If `https://ci.example.com/a.yml` is compromised, it can use TOKEN"}}},
 		{name: "an include, without the project", finding: include, variables: token, want: want{[]string{"C If `gitlab.com/acme/ci` is compromised, it can use TOKEN"}}},
 		{name: "variables that aren't known", finding: include, project: project("me/app")},
 		{name: "a finding of another check", finding: finding.Finding{Control: "ci.image", Check: "authorized_sources", Job: "build", Refs: []string{"x"}}, variables: token},

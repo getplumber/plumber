@@ -43,6 +43,7 @@ func ciControls(s configci.CI, capabilities []config.Capability) []check.Control
 			include.CollidingRefs(inc.CollidingRefs),
 			include.Outdated(inc.Outdated, inc.ForbiddenVersions),
 			include.ForbiddenVersions(inc.ForbiddenVersions),
+			include.Pinned(inc.Pinned, inc.ForbiddenVersions),
 			include.RequiredTemplates(inc.RequiredTemplates),
 			include.RequiredComponents(inc.RequiredComponents),
 			include.AuthorizedComponents(inc.AuthorizedComponents),

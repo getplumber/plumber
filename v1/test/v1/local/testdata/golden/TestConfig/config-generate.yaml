@@ -513,6 +513,12 @@ files:
               - master
               - HEAD
             default_branch_is_forbidden_version: true
+          pinned:
+            enabled: true
+            trusted_sources:
+              - gitlab.com/components/*
+              - gitlab.com/gitlab-org/*
+            trust_same_group: true
           required_templates:
             enabled: false
             required: ""

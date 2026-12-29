@@ -136,6 +136,7 @@ func TestAnalyzerDocument(t *testing.T) {
 					"GL-CI-IMAGE-2 lint ci/a.yml:4 l:latest",
 					"GL-CI-IMAGE-3 lint ci/a.yml:4 l:latest",
 					"GL-CI-IMAGE-3 gone .gitlab-ci.yml:0 g:1",
+					"GL-CI-INCLUDE-9  .gitlab-ci.yml:0 ",
 				},
 				logs:     []string{"gitlab: the remote include https://x/g.yml isn't read, so its jobs point at .gitlab-ci.yml: read https://x/g.yml: 404 Not Found"},
 				degraded: []report.Degradation{{Subject: "the remote include https://x/g.yml", Reason: "read https://x/g.yml: 404 Not Found"}},
@@ -236,8 +237,11 @@ func TestAnalyzerDocument(t *testing.T) {
 				"  - remote: https://x/r.yml\n  - component: gitlab.com/c/x@1\n  - local: gone.yml\n  - local: $DIR/x.yml\n" +
 				"  - https://x/s.yml\n  - local: none/*.yml\nbuild:\n  image: b@sha256:0\n")}},
 			want: want{
-				findings: []string{"GL-CI-INCLUDE-8  ci/main.yml:5 "},
-				logs:     []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"},
+				findings: []string{
+					"GL-CI-INCLUDE-8  ci/main.yml:5 ", "GL-CI-INCLUDE-9  ci/main.yml:4 ", "GL-CI-INCLUDE-9  ci/main.yml:8 ",
+					"GL-CI-INCLUDE-10  ci/main.yml:3 ", "GL-CI-INCLUDE-10  ci/main.yml:3 ", "GL-CI-INCLUDE-10  ci/main.yml:5 ",
+				},
+				logs: []string{"gitlab: offline, 8 includes of ci/main.yml aren't in the repository and aren't read"},
 			},
 		},
 		{

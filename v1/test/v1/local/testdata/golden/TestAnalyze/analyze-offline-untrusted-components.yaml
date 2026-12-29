@@ -4,6 +4,36 @@ stdout: |
   {
     "findings": [
       {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 3,
+        "job": "",
+        "message": "The include `git.acme.io/platform/ci/deploy` uses `2.0.0`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 5,
+        "job": "",
+        "message": "The include `gitlab.com/getplumber/ci/lint` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 6,
+        "job": "",
+        "message": "The include `gitlab.com/someone/ci/scan` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
         "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
@@ -12,6 +42,16 @@ stdout: |
         "line": 6,
         "job": "",
         "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
+      },
+      {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "components/ci.yml",
+        "line": 7,
+        "job": "",
+        "message": "The include `git.acme.io/acme/../evil/run` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
       },
       {
         "code": "GL-CI-INCLUDE-8",
@@ -29,4 +69,4 @@ stderr: |
   INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
   WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
   WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
-  WRN found 2 findings
+  WRN found 6 findings

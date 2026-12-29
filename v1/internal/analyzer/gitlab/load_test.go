@@ -126,6 +126,24 @@ func TestResolve(t *testing.T) {
 			}}, includes: []model.Included{entry(fromProject("g/p", "/t.yml", "v1"), "ci.yml", 3)}},
 		},
 		{
+			name: "a remote file with its hash",
+			pipeline: &model.Pipeline{
+				ConfigPath: "ci.yml",
+				Files:      fstest.MapFS{"ci.yml": {Data: []byte("include:\n  remote: https://x/a.yml\n  integrity: sha256-a\n")}},
+				Merged:     []byte("{}\n"),
+				Includes: []model.Include{{
+					Type: "remote", Location: "https://x/a.yml", Plumber: model.IncludeFacts{ReportedFile: "https://x/a.yml", Origin: model.Origin{Kind: "remote", Location: "https://x/a.yml"}, Data: []byte("{}\n")},
+				}},
+			},
+			want: want{jobs: []model.Job{}, includes: []model.Included{
+				func() model.Included {
+					inc := entry(model.NewIncluded("remote", "https://x/a.yml", ""), "ci.yml", 2)
+					inc.Integrity = "sha256-a"
+					return inc
+				}(),
+			}},
+		},
+		{
 			name: "an include pinned in a project file, with its entry and its collision",
 			pipeline: &model.Pipeline{
 				ConfigPath: "ci.yml",

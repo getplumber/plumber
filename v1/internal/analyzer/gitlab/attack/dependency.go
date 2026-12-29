@@ -12,7 +12,7 @@ import (
 
 var (
 	jobDependencyChecks = []string{"ci.image.forbidden_tags", "ci.script.unverified_scripts"}
-	includeChecks       = []string{"ci.include.forbidden_versions"}
+	includeChecks       = []string{"ci.include.forbidden_versions", "ci.include.pinned"}
 )
 
 type dependencyInput struct {

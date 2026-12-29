@@ -210,6 +210,8 @@ func TestCodesAreFrozen(t *testing.T) {
 		"GL-CI-INCLUDE-6":              {old: "ISSUE-408", severity: "high"},
 		"GL-CI-INCLUDE-7":              {old: "ISSUE-409", severity: "medium"},
 		"GL-CI-INCLUDE-8":              {old: "ISSUE-414", severity: "high"},
+		"GL-CI-INCLUDE-9":              {severity: "high"},
+		"GL-CI-INCLUDE-10":             {severity: "high"},
 		"GL-CI-JOBS-1":                 {old: "ISSUE-401", severity: "medium"},
 		"GL-CI-JOBS-2":                 {old: "ISSUE-410", severity: "critical"},
 		"GL-CI-RUN-1":                  {old: "ISSUE-415", severity: "high"},
