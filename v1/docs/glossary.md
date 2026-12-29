@@ -9,23 +9,63 @@ The health of a repository's CI/CD, from 0 to 100 points, and its grade.
 _Avoid_: score points, rating
 
 **Grade**:
-The letter of a Plumber Score: A from 90, B from 71, C from 51, D from 31, E below.
+The letter of a Plumber Score, which says who can attack the pipeline. The worst attack path or supply chain exposure
+sets it, and the points stay inside its range:
+
+- E, 0 to 30: anyone can reach secrets or releases today.
+- D, 31 to 50: a path exists, but it needs something more, or something may block it.
+- C, 51 to 70: one compromised third party is enough.
+- B, 71 to 89: no way in from outside, but protections are missing.
+- A, 90 to 100: nothing significant.
+
 _Avoid_: level
 
-**Stage score**:
-A Plumber Score counted on the findings of one stage only: Static, Depth or Settings.
-
 **Gate**:
-The lowest Plumber Score, in points, that a run accepts, set by `min_score`. A run below it fails.
+The lowest Plumber Score that a run accepts, as a grade or in points, set by `min_score`. A run below it fails.
 _Avoid_: threshold
 
 **Finding**:
 One problem a check found, with its issue code, file and line.
 _Avoid_: violation, result, alert
 
+**Fact**:
+Something true of the pipeline, with its file and line or the setting it comes from, such as what triggers a job or
+which secrets it holds. A fact can be normal. A finding is a problem.
+_Avoid_: finding (for this meaning)
+
 **Attack path**:
-A chain of findings an attacker can follow, with its own severity, scored as a whole. A finding on no attack path
-counts as an individual finding.
+A chain of facts from an entry an attacker can use to what they reach. A finding is on it when fixing the finding
+breaks or weakens one of its steps.
+_Avoid_: chain of findings
+
+**Supply chain exposure**:
+The same chain as an attack path, except that a third party, such as the owner of an unpinned action, has to be
+compromised first.
+_Avoid_: attack path (for this meaning)
+
+**Entry**:
+The step where an attack path starts: who can start it, and how, such as a stranger who opens an issue.
+
+**Link**:
+A step that carries the attacker further, such as the text of an issue pasted into a script.
+
+**Target**:
+What an attack path reaches, such as a secret or a release.
+
+**Barrier**:
+What stops an attack path or makes it harder, such as a member who must approve the run.
+
+**Severity**:
+How serious a finding is in this repository, from what it makes possible: critical on an E path, high on a D path,
+medium on a supply chain exposure, low for a weakness, info for a convention.
+_Avoid_: criticality, priority
+
+**Weakness**:
+A finding on no path and no exposure, where a protection is missing. The grade is B at best.
+
+**Convention**:
+A finding about a rule the team chose, such as a required mise task, that gives an attacker nothing. It costs a few
+points and never changes the grade.
 
 ## What is checked
 
@@ -151,8 +191,7 @@ _Avoid_: local run
 The `origin` remote of the clone a run starts in. It names the repository when there is no target.
 
 **Stage**:
-One of the three parts of a run that get their own score: Static (the repository's own files), Depth (imports)
-and Settings.
+One of the three parts of a run: Static (the repository's own files), Depth (imports) and Settings.
 _Avoid_: level, sanity
 
 **Phase**:
