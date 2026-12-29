@@ -27,6 +27,7 @@ type fetched struct {
 	approvalRules    []model.ApprovalRule
 	approvalSettings *model.ApprovalSettings
 	mergeSettings    *model.MergeSettings
+	cacheSettings    *model.CacheSettings
 	members          model.MemberCounts
 	policyProject    model.PolicyProject
 }
@@ -101,6 +102,10 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.R
 			f.mergeSettings, err = r.mergeSettings()
 			return err
 		},
+		need.CacheSettings.Name: func(context.Context) (err error) {
+			f.cacheSettings, err = r.cacheSettings()
+			return err
+		},
 		need.Members.Name: func(ctx context.Context) (err error) {
 			f.members, err = r.members(ctx)
 			return err
@@ -131,6 +136,6 @@ func (f *fetched) settle(doc *document.Document) *document.Document {
 	doc.Project, doc.Variables = f.project, f.settings
 	doc.BranchRules, doc.Branches, doc.TagRules, doc.Tags = f.rules, f.branches, f.tagRules, f.tags
 	doc.ApprovalRules, doc.ApprovalSettings, doc.MergeSettings = f.approvalRules, f.approvalSettings, f.mergeSettings
-	doc.Members, doc.PolicyProject = f.members, f.policyProject
+	doc.CacheSettings, doc.Members, doc.PolicyProject = f.cacheSettings, f.members, f.policyProject
 	return doc
 }

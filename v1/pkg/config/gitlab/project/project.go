@@ -8,6 +8,7 @@ type Project struct {
 	Members        Members        `json:"members"`
 	SecurityPolicy SecurityPolicy `json:"security_policy"`
 	Variables      Variables      `json:"variables"`
+	Cache          Cache          `json:"cache"`
 }
 
 func Default() Project {
@@ -17,9 +18,10 @@ func Default() Project {
 		Members:        defaultMembers(),
 		SecurityPolicy: defaultSecurityPolicy(),
 		Variables:      defaultVariables(),
+		Cache:          defaultCache(),
 	}
 }
 
 func Controls() []control.Control {
-	return []control.Control{protection(), mergeRequest(), members(), securityPolicy(), variables()}
+	return []control.Control{protection(), mergeRequest(), members(), securityPolicy(), variables(), cache()}
 }

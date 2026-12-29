@@ -33,6 +33,13 @@ type ImageFacts struct {
 	Line int
 }
 
+type CacheFacts struct {
+	File   string
+	Line   int
+	Name   string
+	Stored bool
+}
+
 type VariableFacts struct {
 	File      string
 	Line      int

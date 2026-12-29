@@ -309,6 +309,7 @@ func TestAnalyzerRun(t *testing.T) {
 	noSettings := configgitlab.Default()
 	noSettings.Project.Protection.Enabled = false
 	noSettings.Project.Variables.Enabled = false
+	noSettings.Project.Cache.Enabled = false
 	defaults := controls(noSettings, nil)
 	functions := slices.IndexFunc(defaults, func(c check.Control) bool { return c.Name == "ci.run" })
 	pipelineOnly := []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].Reads(need.Pipeline)}}}

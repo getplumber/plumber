@@ -424,6 +424,10 @@ files:
           docker_in_docker:
             enabled: true
             detect_insecure_daemon: true
+        cache:
+          enabled: true
+          unprotected_caches:
+            enabled: true
         script:
           enabled: true
           unsafe_variable_expansion:
@@ -600,6 +604,10 @@ files:
             enabled: true
           masked:
             enabled: false
+        cache:
+          enabled: true
+          separate_caches:
+            enabled: true
     mise:
       enabled: false
       config:

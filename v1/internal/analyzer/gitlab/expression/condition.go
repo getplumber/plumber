@@ -10,6 +10,9 @@ const (
 	maxLen   = 2000
 	maxDepth = 50
 	own      = "\x00"
+
+	mergeRequest = "merge_request_event"
+	otherSource  = own + "source"
 )
 
 type Truth int8
@@ -23,6 +26,11 @@ const (
 var token = regexp.MustCompile(`\$\{?\w+\}?|"[^"]*"|'[^']*'|/(?:\\.|[^/\\])+/[a-z]*|\w+|==|!=|=~|!~|&&|\|\||\S`)
 
 var alwaysSet = []string{"CI_DEFAULT_BRANCH", "CI_COMMIT_REF_NAME", "CI_COMMIT_REF_SLUG", "CI_COMMIT_SHA", "CI_PROJECT_NAME", "CI_PROJECT_NAMESPACE"}
+
+var otherSources = []string{
+	"api", "chat", "external", "external_pull_request_event", "ondemand_dast_scan", "ondemand_dast_validation", "parent_pipeline", "pipeline",
+	"push", "schedule", "security_orchestration_policy", "trigger", "web", "webide",
+}
 
 type kind int8
 
@@ -39,13 +47,21 @@ type value struct {
 }
 
 func InMergeRequest(condition string) Truth {
+	return evaluate(condition, inside)
+}
+
+func OutsideMergeRequest(condition string) Truth {
+	return evaluate(condition, outside)
+}
+
+func evaluate(condition string, variable func(name string) value) Truth {
 	if strings.TrimSpace(condition) == "" {
 		return True
 	}
 	if len(condition) > maxLen {
 		return Unknown
 	}
-	c := parser{tokens: token.FindAllString(condition, -1)}
+	c := parser{tokens: token.FindAllString(condition, -1), variable: variable}
 	result := c.either()
 	if c.failed || c.peek() != "" {
 		return Unknown
@@ -57,6 +73,8 @@ type parser struct {
 	tokens []string
 	depth  int
 	failed bool
+
+	variable func(name string) value
 }
 
 func (c *parser) peek() string {
@@ -136,16 +154,28 @@ func (c *parser) value() value {
 	case len(t) > 1 && (t[0] == '"' || t[0] == '\''):
 		return value{kind: known, text: t[1 : len(t)-1]}
 	case strings.HasPrefix(t, "$") && len(t) > 1:
-		return variable(strings.Trim(t, "${}"))
+		return c.variable(strings.Trim(t, "${}"))
 	}
 	c.failed = true
 	return value{}
 }
 
-func variable(name string) value {
+func outside(name string) value {
+	switch {
+	case name == "CI_PIPELINE_SOURCE":
+		return value{kind: known, text: otherSource}
+	case strings.HasPrefix(name, "CI_MERGE_REQUEST_"):
+		return value{kind: null}
+	case slices.Contains(alwaysSet, name):
+		return value{kind: present}
+	}
+	return value{}
+}
+
+func inside(name string) value {
 	switch name {
 	case "CI_PIPELINE_SOURCE":
-		return value{kind: known, text: "merge_request_event"}
+		return value{kind: known, text: mergeRequest}
 	case "CI_COMMIT_BRANCH", "CI_COMMIT_TAG":
 		return value{kind: null}
 	case "CI_MERGE_REQUEST_LABELS", "CI_MERGE_REQUEST_MILESTONE", "CI_MERGE_REQUEST_ASSIGNEES", "CI_MERGE_REQUEST_DESCRIPTION",
@@ -189,6 +219,8 @@ func equal(left, right value) Truth {
 		return Unknown
 	case slices.Contains(kinds, null):
 		return truthOf(left.kind == right.kind)
+	case slices.Contains([]string{left.text + right.text, right.text + left.text}, otherSource+mergeRequest):
+		return False
 	case slices.Contains(kinds, present), strings.HasPrefix(left.text, own) != strings.HasPrefix(right.text, own):
 		return Unknown
 	}
@@ -200,7 +232,7 @@ func matches(left value, pattern string) Truth {
 	switch {
 	case left.kind == null:
 		return False
-	case left.kind != known || strings.HasPrefix(left.text, own) || end < 1:
+	case left.kind != known || strings.HasPrefix(left.text, own) && left.text != otherSource || end < 1:
 		return Unknown
 	}
 	flags := strings.Trim(pattern[end+1:], "u")
@@ -211,7 +243,22 @@ func matches(left value, pattern string) Truth {
 	if err != nil {
 		return Unknown
 	}
-	return truthOf(re.MatchString(left.text))
+	if left.text != otherSource {
+		return truthOf(re.MatchString(left.text))
+	}
+	matching := 0
+	for _, source := range otherSources {
+		if re.MatchString(source) {
+			matching++
+		}
+	}
+	switch matching {
+	case 0:
+		return False
+	case len(otherSources):
+		return True
+	}
+	return Unknown
 }
 
 func truthOf(b bool) Truth {

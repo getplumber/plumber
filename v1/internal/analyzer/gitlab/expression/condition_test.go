@@ -61,3 +61,30 @@ func TestInMergeRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestOutsideMergeRequest(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		condition string
+		want      Truth
+	}{
+		{condition: "", want: True},
+		{condition: `$CI_PIPELINE_SOURCE == "merge_request_event"`, want: False},
+		{condition: `"merge_request_event" != $CI_PIPELINE_SOURCE`, want: True},
+		{condition: `$CI_PIPELINE_SOURCE == "push"`},
+		{condition: `$CI_MERGE_REQUEST_IID`, want: False},
+		{condition: `$CI_COMMIT_TAG`},
+		{condition: `$CI_DEFAULT_BRANCH`, want: True},
+		{condition: `$CI_PIPELINE_SOURCE =~ /^merge_request_event$/`, want: False},
+		{condition: `$CI_PIPELINE_SOURCE !~ /^merge_request/`, want: True},
+		{condition: `$CI_PIPELINE_SOURCE =~ /./`, want: True},
+		{condition: `$CI_PIPELINE_SOURCE =~ /push|web/`},
+		{condition: `$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "main"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.condition, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, OutsideMergeRequest(tt.condition))
+		})
+	}
+}

@@ -11,3 +11,7 @@ type PolicyProject struct {
 	ID   int64  `json:"id"`
 	Path string `json:"path"`
 }
+
+type CacheSettings struct {
+	SeparatedCaches bool `json:"ci_separated_caches"`
+}

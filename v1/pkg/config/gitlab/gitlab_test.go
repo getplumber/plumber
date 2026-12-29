@@ -18,8 +18,8 @@ func TestGitlab(t *testing.T) {
 	var got map[string]map[string]control.Toggle
 	require.NoError(t, json.Unmarshal(data, &got))
 	assert.Equal(t, map[string]map[string]control.Toggle{
-		"ci":      {"image": {}, "services": {}, "script": {}, "variables": {}, "jobs": {}, "runners": {}, "include": {}, "run": {}},
-		"project": {"protection": {}, "merge_request": {}, "members": {}, "security_policy": {}, "variables": {}},
+		"ci":      {"image": {}, "services": {}, "cache": {}, "script": {}, "variables": {}, "jobs": {}, "runners": {}, "include": {}, "run": {}},
+		"project": {"protection": {}, "merge_request": {}, "members": {}, "security_policy": {}, "variables": {}, "cache": {}},
 	}, got, "the zero section lists every control, turned off")
 }
 
@@ -66,7 +66,7 @@ func TestControls(t *testing.T) {
 		got = append(got, c.Name)
 	}
 	assert.Equal(t, []string{
-		"ci.image", "ci.services", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run",
-		"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables",
+		"ci.image", "ci.services", "ci.cache", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run",
+		"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables", "project.cache",
 	}, got)
 }

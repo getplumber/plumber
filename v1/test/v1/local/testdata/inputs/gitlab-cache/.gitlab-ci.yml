@@ -1,0 +1,19 @@
+default:
+  image: node:24.11.1@sha256:aa648b387728c25f81ff811799bbf8de39df66d7e2d9b3ab55cc6300cb9175d9
+  cache:
+    key: npm
+    paths: [.npm/]
+
+lint:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script: npm ci
+
+publish:
+  rules:
+    - if: $CI_COMMIT_TAG
+  cache:
+    key: npm
+    paths: [.npm/]
+    unprotect: true
+  script: npm publish

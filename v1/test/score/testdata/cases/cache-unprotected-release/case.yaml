@@ -1,0 +1,19 @@
+letter: D
+why: The cache of the publish job has the unprotect option, so the job restores the cache that the merge requests write, next to
+  NPM_TOKEN. A member has to start the pipeline of a fork in this project.
+path: poisoned_gitlab_cache
+source: written for this suite, after the documentation of cache:unprotect
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true
+separated_caches: true

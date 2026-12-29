@@ -39,27 +39,8 @@ paths contains {
 		})
 		held != []
 		at := gitlab.starts(found, input.workflow)
-		[_, _, line, stops] := min({[count(doubt), n, script, doubt] |
-			some n, script in found.scripts
-			doubt := _doubts(script)
-		})
+		[line, stops] := gitlab.running(found.scripts)
 	})
-}
-
-_doubts(script) := [] if {
-	attack.runs_code(script.commands)
-} else := [{
-	"kind": "barrier",
-	"file": script.file,
-	"line": script.line,
-	"text": "nothing proves that this line runs their code",
-}] if {
-	not _harmless(script)
-}
-
-_harmless(script) if {
-	script.parsed
-	attack.harmless(script.commands)
 }
 
 _link(names) := {

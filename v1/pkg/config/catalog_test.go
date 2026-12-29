@@ -62,9 +62,9 @@ func TestNewCatalog(t *testing.T) {
 		"github.workflow.container", "github.workflow.services", "github.workflow.env", "github.workflow.run", "github.workflow.jobs",
 		"github.workflow.runners", "github.workflow.uses", "github.workflow.secrets", "github.workflow.triggers",
 		"github.workflow.permissions", "github.workflow.syntax", "github.repository.protection",
-		"gitlab.ci.image", "gitlab.ci.services", "gitlab.ci.script", "gitlab.ci.variables", "gitlab.ci.jobs", "gitlab.ci.runners",
+		"gitlab.ci.image", "gitlab.ci.services", "gitlab.ci.cache", "gitlab.ci.script", "gitlab.ci.variables", "gitlab.ci.jobs", "gitlab.ci.runners",
 		"gitlab.ci.include", "gitlab.ci.run", "gitlab.project.protection", "gitlab.project.merge_request",
-		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables",
+		"gitlab.project.members", "gitlab.project.security_policy", "gitlab.project.variables", "gitlab.project.cache",
 		"mise.config", "mise.lockfile", "mise.versions", "mise.sources", "mise.tasks",
 	}, names, "a control is identified by its path")
 	issue := got.Controls[0].Issues[0]
@@ -198,6 +198,7 @@ func TestCodesAreFrozen(t *testing.T) {
 		"GH-WORKFLOW-USES-9":           {old: "ISSUE-715", severity: "critical"},
 		"GH-WORKFLOW-USES-10":          {old: "ISSUE-716", severity: "low"},
 		"GH-WORKFLOW-USES-11":          {old: "ISSUE-718", severity: "medium"},
+		"GL-CI-CACHE-1":                {severity: "high"},
 		"GL-CI-IMAGE-1":                {old: "ISSUE-101", severity: "high"},
 		"GL-CI-IMAGE-2":                {old: "ISSUE-102", severity: "medium"},
 		"GL-CI-IMAGE-3":                {old: "ISSUE-103", severity: "high"},
@@ -220,6 +221,7 @@ func TestCodesAreFrozen(t *testing.T) {
 		"GL-CI-SERVICES-2":             {old: "ISSUE-413", severity: "high"},
 		"GL-CI-VARIABLES-1":            {old: "ISSUE-203", severity: "critical"},
 		"GL-CI-VARIABLES-2":            {old: "ISSUE-205", severity: "high"},
+		"GL-PROJECT-CACHE-1":           {severity: "high"},
 		"GL-PROJECT-MEMBERS-1":         {old: "ISSUE-507", severity: "medium"},
 		"GL-PROJECT-MERGE-REQUEST-1":   {old: "ISSUE-502", severity: "high"},
 		"GL-PROJECT-MERGE-REQUEST-2":   {old: "ISSUE-503", severity: "high"},

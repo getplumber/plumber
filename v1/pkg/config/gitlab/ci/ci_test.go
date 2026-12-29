@@ -13,7 +13,7 @@ import (
 
 func TestCI(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"image", "services", "script", "variables", "jobs", "runners", "include", "run"}, jsonKeys(t, CI{}))
+	assert.ElementsMatch(t, []string{"image", "services", "cache", "script", "variables", "jobs", "runners", "include", "run"}, jsonKeys(t, CI{}))
 }
 
 func jsonKeys(t *testing.T, v any) []string {
@@ -43,5 +43,5 @@ func TestControls(t *testing.T) {
 	for _, c := range Controls() {
 		got = append(got, c.Name)
 	}
-	assert.Equal(t, []string{"ci.image", "ci.services", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run"}, got)
+	assert.Equal(t, []string{"ci.image", "ci.services", "ci.cache", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run"}, got)
 }

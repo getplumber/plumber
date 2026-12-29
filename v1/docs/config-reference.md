@@ -532,6 +532,23 @@ Flags CI/CD jobs that use a Docker-in-Docker service, or that configure it with 
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `detect_insecure_daemon` | bool | When true, also flags insecure daemon configuration in jobs that use a Docker-in-Docker service. |
 
+### `gitlab.ci.cache`
+
+The caches the jobs restore.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.ci.cache.unprotected_caches`
+
+Flags the jobs that restore a cache with `unprotect: true`. GitLab then gives the job the cache of the unprotected
+branches, which a merge request can write. A job that only saves its cache (`policy: push`) isn't flagged.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
 ### `gitlab.ci.script`
 
 The commands the jobs run.
@@ -910,6 +927,23 @@ out.
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
+
+### `gitlab.project.cache`
+
+The cache settings of the project, read with the Maintainer role. With a lower role, or offline, its check doesn't run.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the control on or off. On by default. |
+
+#### `gitlab.project.cache.separate_caches`
+
+Verifies that "Use separate caches for protected branches" is on in Settings > CI/CD > General pipelines. When the token
+can't read the setting, the check is "not run" and the run exits with 3.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
 
 ## `mise`
 
