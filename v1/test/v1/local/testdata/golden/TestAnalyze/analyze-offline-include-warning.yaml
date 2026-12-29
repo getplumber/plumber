@@ -1,4 +1,4 @@
-command: plumber analyze --offline --ci-file gitlab/remote.yml
+command: plumber analyze --offline --ci-file gitlab/remote.yml -o -
 exit: 1
 stdout: |
   {

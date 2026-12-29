@@ -2,16 +2,16 @@ command: plumber version --help
 exit: 0
 stdout: |
   Display the plumber version
-
+  
   Usage:
     plumber version [flags]
-
+  
   Flags:
         --json[=true|false]    Display as JSON
         --short[=true|false]   Display only the version number
     -h, --help[=true|false]    help for version
-
+  
   Global Flags:
         --log-level string        Log level: debug, info, warn or error (default "info")
-        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+        --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 stderr: ""

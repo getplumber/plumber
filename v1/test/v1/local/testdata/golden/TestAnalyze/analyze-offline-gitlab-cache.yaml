@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls gitlab.ci.cache
+command: plumber analyze --offline --controls gitlab.ci.cache -o -
 exit: 1
 stdout: |
   {

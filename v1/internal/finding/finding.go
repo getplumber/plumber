@@ -26,6 +26,13 @@ type Finding struct {
 	Installs []Install `json:"-"`
 
 	Convention bool `json:"-"`
+
+	Path *Path `json:"-"`
+}
+
+type Place struct {
+	File string
+	Line int
 }
 
 type Install struct {

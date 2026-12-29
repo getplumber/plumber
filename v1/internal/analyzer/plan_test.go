@@ -323,7 +323,7 @@ func TestPlanRun(t *testing.T) {
 			}
 			require.NoError(t, err)
 			attacks := []finding.Path{{Analyzer: "github", Grade: "E"}, {Analyzer: "github", Grade: "D"}}
-			assert.Equal(t, report.Report{Findings: tt.want.findings, Paths: attacks, Score: &report.Score{Grade: "E", Points: tt.want.score}}, got)
+			assert.Equal(t, report.Report{Findings: tt.want.findings, Paths: attacks, Score: &report.Score{Grade: "E", Points: tt.want.score}, Lines: map[finding.Place]string{}}, got)
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
 			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))

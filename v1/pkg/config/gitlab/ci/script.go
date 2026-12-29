@@ -59,6 +59,7 @@ func script() control.Control {
 			Setting:     "unsafe_variable_expansion",
 			Severity:    control.SeverityMedium,
 			Title:       "Unsafe variable expansion",
+			Fix:         "don't give the variable to a command that reads it as code",
 			Description: "A dangerous CI variable is expanded in a shell re-interpretation context (eval, sh -c, bash -c, source, etc.). The expanded value is executed as code, enabling command injection if the variable is user-controlled.",
 			Remediation: "Avoid passing variables to commands that re-interpret input as shell code. Use the variable in a safe context (e.g. echo, env) or sanitize/allowlist values. Configure dangerous_variables and allowed_patterns in .plumber.yaml under gitlab.ci.script.unsafe_variable_expansion.",
 			Role:        control.RoleEntry,

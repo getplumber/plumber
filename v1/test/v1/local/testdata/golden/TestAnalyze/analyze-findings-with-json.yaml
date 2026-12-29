@@ -1,0 +1,5 @@
+command: plumber analyze --offline --findings -o -
+exit: 2
+stdout: ""
+stderr: |
+  The command is terminated due to an error: --findings changes the text report, which -o - replaces: drop one of them

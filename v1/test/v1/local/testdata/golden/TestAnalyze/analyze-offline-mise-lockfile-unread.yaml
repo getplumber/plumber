@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
+command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -
 exit: 3
 stdout: |
   {

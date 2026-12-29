@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise
+command: plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise -o -
 exit: 0
 stdout: |
   {

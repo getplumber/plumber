@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/muesli/termenv"
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -24,7 +25,7 @@ func AddConfig(fs *pflag.FlagSet, path *string) {
 }
 
 func AddNoColor(fs *pflag.FlagSet) {
-	fs.Bool(noColorName, false, "Print without colors (default: colors only on a terminal)")
+	fs.Bool(noColorName, false, "Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)")
 }
 
 func AddLogLevel(fs *pflag.FlagSet) {
@@ -44,9 +45,39 @@ func LogLevel(cmd *cobra.Command) (zerolog.Level, error) {
 }
 
 func UseColor(cmd *cobra.Command, w io.Writer) bool {
-	if noColor, err := cmd.Flags().GetBool(noColorName); err == nil && noColor {
-		return false
+	return ColorProfile(cmd, w, os.Getenv) != termenv.Ascii
+}
+
+func ColorProfile(cmd *cobra.Command, w io.Writer, getenv func(string) string) termenv.Profile {
+	if noColor, err := cmd.Flags().GetBool(noColorName); err == nil && noColor || getenv("NO_COLOR") != "" {
+		return termenv.Ascii
 	}
 	f, ok := w.(*os.File)
-	return ok && term.IsTerminal(int(f.Fd()))
+	if !ok {
+		return termenv.Ascii
+	}
+	if term.IsTerminal(int(f.Fd())) {
+		return terminalProfile(getenv)
+	}
+	if info, err := f.Stat(); err != nil || info.Mode().IsRegular() {
+		return termenv.Ascii
+	}
+	return ciProfile(getenv)
+}
+
+type environment func(string) string
+
+func (environment) Environ() []string { return nil }
+
+func (e environment) Getenv(name string) string { return e(name) }
+
+func terminalProfile(getenv func(string) string) termenv.Profile {
+	return termenv.NewOutput(io.Discard, termenv.WithTTY(true), termenv.WithEnvironment(environment(getenv))).ColorProfile()
+}
+
+func ciProfile(getenv func(string) string) termenv.Profile {
+	if getenv("GITHUB_ACTIONS") == "true" || getenv("GITLAB_CI") == "true" {
+		return termenv.ANSI256
+	}
+	return termenv.Ascii
 }

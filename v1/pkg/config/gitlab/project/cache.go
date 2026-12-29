@@ -26,6 +26,7 @@ func cache() control.Control {
 				Setting:     "separate_caches",
 				Severity:    control.SeverityHigh,
 				Title:       "Protected branches share their caches",
+				Fix:         "turn on separate caches for protected branches in Settings > CI/CD > General pipelines",
 				Description: "The project does not keep separate caches for protected branches. Anyone who can run a pipeline on an unprotected branch or a merge request can change the files that a protected branch restores, such as in a release job, and run code next to its secrets.",
 				Remediation: "Turn on \"Use separate caches for protected branches\" in Settings > CI/CD > General pipelines.",
 				Role:        control.RoleEntry,

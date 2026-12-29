@@ -99,45 +99,52 @@ type place struct {
 }
 
 func SetSeverities(findings []finding.Finding, paths []finding.Path) {
-	grades := gradesOf(paths)
+	worst := worstPaths(paths)
 	for i := range findings {
 		f := &findings[i]
-		grade := grades[place{code: f.Code, file: f.File, line: f.Line}]
+		f.Path = worst[place{code: f.Code, file: f.File, line: f.Line}]
 		for _, ref := range f.Refs {
-			grade = max(grade, grades[place{code: f.Code, file: f.File, line: f.Line, ref: ref}])
+			f.Path = worseOf(f.Path, worst[place{code: f.Code, file: f.File, line: f.Line, ref: ref}])
 		}
-		f.Severity = severity(grade, f.Convention)
+		f.Severity = severity(f.Path, f.Convention)
 	}
 }
 
-func gradesOf(paths []finding.Path) map[place]config.Grade {
-	grades := map[place]config.Grade{}
-	add := func(at place, grade config.Grade) { grades[at] = max(grades[at], grade) }
+func worseOf(a, b *finding.Path) *finding.Path {
+	if a == nil || b != nil && b.Grade > a.Grade {
+		return b
+	}
+	return a
+}
+
+func worstPaths(paths []finding.Path) map[place]*finding.Path {
+	worst := map[place]*finding.Path{}
 	for _, p := range paths {
+		add := func(at place) { worst[at] = worseOf(worst[at], &p) }
 		for _, s := range p.Steps {
 			if s.Code != "" && s.File != "" {
-				add(place{code: s.Code, file: s.File, line: s.Line}, p.Grade)
+				add(place{code: s.Code, file: s.File, line: s.Line})
 			}
 		}
 		for _, s := range p.Also {
 			if len(s.Refs) == 0 {
-				add(place{code: s.Code, file: s.File, line: s.Line}, p.Grade)
+				add(place{code: s.Code, file: s.File, line: s.Line})
 			}
 			for _, ref := range s.Refs {
-				add(place{code: s.Code, file: s.File, line: s.Line, ref: ref}, p.Grade)
+				add(place{code: s.Code, file: s.File, line: s.Line, ref: ref})
 			}
 		}
 	}
-	return grades
+	return worst
 }
 
-func severity(grade config.Grade, convention bool) string {
+func severity(path *finding.Path, convention bool) string {
 	switch {
-	case grade == config.GradeE:
+	case path != nil && path.Grade == config.GradeE:
 		return control.SeverityCritical
-	case grade == config.GradeD:
+	case path != nil && path.Grade == config.GradeD:
 		return control.SeverityHigh
-	case grade == config.GradeC:
+	case path != nil && path.Grade == config.GradeC:
 		return control.SeverityMedium
 	case convention:
 		return control.SeverityInfo

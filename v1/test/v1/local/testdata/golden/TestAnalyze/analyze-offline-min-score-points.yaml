@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls gitlab.ci.cache --min-score 80
+command: plumber analyze --offline --controls gitlab.ci.cache --min-score 80 -o -
 exit: 0
 stdout: |
   {

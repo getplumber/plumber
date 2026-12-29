@@ -1,10 +1,14 @@
 command: plumber analyze --help
 exit: 0
 stdout: |
-  Analyze runs the analyzers that apply to a repository and writes their
-  findings as one JSON report. There is one analyzer per block of the
-  configuration: github (the workflows), gitlab (.gitlab-ci.yml) and mise (its
-  config files).
+  Analyze runs the analyzers that apply to a repository and prints one report.
+  There is one analyzer per block of the configuration: github (the workflows),
+  gitlab (.gitlab-ci.yml) and mise (its config files).
+  
+  The report shows the attack paths first, with the line to fix, then the other
+  findings and the Plumber Score. --findings prints every finding with its fix
+  instead, grouped by file. -o report.json also writes the report as JSON, and
+  -o - prints the JSON alone.
   
   A remote run reads a GitHub repository or a GitLab project at a ref, through
   the provider's API and a partial clone of the files the analyzers read. The
@@ -57,6 +61,8 @@ stdout: |
     plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
     plumber analyze --skip-controls github.workflow.container
     plumber analyze --min-score B
+    plumber analyze --findings
+    plumber analyze -o report.json
     plumber analyze --offline
   
   Usage:
@@ -71,10 +77,11 @@ stdout: |
         --controls strings        Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci
         --skip-controls strings   Run every control but the listed ones (comma-separated)
         --min-score score         Lowest score that passes: points from 0 to 100, or a letter from A to E (default: 100, any finding fails)
-    -o, --output string           Write the JSON report to this file instead of stdout
+    -o, --output string           Write the JSON report to this file, or to stdout with -, which replaces the text report
+        --findings[=true|false]   Print every finding with its fix, grouped by file, instead of the attack paths
     -h, --help[=true|false]       help for analyze
   
   Global Flags:
         --log-level string        Log level: debug, info, warn or error (default "info")
-        --no-color[=true|false]   Print without colors (default: colors only on a terminal)
+        --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 stderr: ""

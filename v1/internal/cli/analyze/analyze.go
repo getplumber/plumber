@@ -3,11 +3,8 @@ package analyze
 import (
 	"errors"
 	"fmt"
-	"io"
-	"strconv"
+	"os"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
@@ -19,9 +16,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
+	textreport "github.com/getplumber/plumber/v1/internal/output/text"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/internal/score"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type analyzeOptions struct {
@@ -32,6 +29,7 @@ type analyzeOptions struct {
 	Controls     []string
 	SkipControls []string
 	Output       string
+	Findings     bool
 }
 
 type analyzeCommand struct {
@@ -43,23 +41,27 @@ type analyzeCommand struct {
 	plan *analyzer.Plan
 
 	minScore int
+	version  string
+	target   string
 
 	exitCode int
 }
 
-const defaultMinScore = 100
-
-const acceptScore = `
-  to accept this score, run with --min-score %s%s, or set it in .plumber.yaml:
-    analyze:
-      min_score: %s`
+const (
+	defaultMinScore = 100
+	stdout          = "-"
+)
 
 const (
 	short = "Analyze the CI/CD configuration of a repository"
-	long  = `Analyze runs the analyzers that apply to a repository and writes their
-findings as one JSON report. There is one analyzer per block of the
-configuration: github (the workflows), gitlab (.gitlab-ci.yml) and mise (its
-config files).
+	long  = `Analyze runs the analyzers that apply to a repository and prints one report.
+There is one analyzer per block of the configuration: github (the workflows),
+gitlab (.gitlab-ci.yml) and mise (its config files).
+
+The report shows the attack paths first, with the line to fix, then the other
+findings and the Plumber Score. --findings prints every finding with its fix
+instead, grouped by file. -o report.json also writes the report as JSON, and
+-o - prints the JSON alone.
 
 A remote run reads a GitHub repository or a GitLab project at a ref, through
 the provider's API and a partial clone of the files the analyzers read. The
@@ -112,15 +114,17 @@ Examples:
   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
   plumber analyze --skip-controls github.workflow.container
   plumber analyze --min-score B
+  plumber analyze --findings
+  plumber analyze -o report.json
   plumber analyze --offline`
 )
 
-func NewCmd(log *zerolog.Logger) *cobra.Command {
-	return newAnalyzeCommand(log).cmd
+func NewCmd(log *zerolog.Logger, version string) *cobra.Command {
+	return newAnalyzeCommand(log, version).cmd
 }
 
-func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
-	c := &analyzeCommand{log: log, env: env.New()}
+func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
+	c := &analyzeCommand{log: log, env: env.New(), version: version}
 
 	analyzeCmd := &cobra.Command{
 		Use:                "analyze [target]",
@@ -147,7 +151,8 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
 	fs.String("min-score", "", "Lowest `score` that passes: points from 0 to 100, or a letter from A to E (default: 100, any finding fails)")
 	c.env.BindFlag("analyze.min_score", fs.Lookup("min-score"))
-	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
+	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file, or to stdout with -, which replaces the text report")
+	fs.BoolVar(&c.opts.Findings, "findings", false, "Print every finding with its fix, grouped by file, instead of the attack paths")
 
 	c.cmd = analyzeCmd
 
@@ -165,6 +170,9 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	}
 	if len(c.opts.Controls) > 0 && len(c.opts.SkipControls) > 0 {
 		return errors.New("--controls and --skip-controls can't be used together")
+	}
+	if c.opts.Findings && c.opts.Output == stdout {
+		return errors.New("--findings changes the text report, which -o - replaces: drop one of them")
 	}
 	c.plan, err = c.newPlan(cmd, args, registry.Build(cfg))
 	if err != nil {
@@ -203,21 +211,36 @@ func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
-	if err := c.print(cmd.OutOrStdout(), r); err != nil {
+	if err := c.print(cmd, r); err != nil {
 		return err
 	}
-	c.printStats(r.Findings)
-	c.printScore(r)
-	c.printDegraded(r.Degraded)
 	c.exitCode = exitCode(r, c.minScore)
 	return nil
 }
 
-func (c *analyzeCommand) print(w io.Writer, r report.Report) error {
-	if c.opts.Output != "" {
-		return jsonreport.WriteFile(c.opts.Output, r)
+func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
+	out := cmd.OutOrStdout()
+	if c.opts.Output == stdout {
+		if err := jsonreport.Write(out, r); err != nil {
+			return err
+		}
+		c.printStats(r.Findings)
+		c.printScore(r)
+		c.printDegraded(r.Degraded)
+		return nil
 	}
-	return jsonreport.Write(w, r)
+	if c.opts.Output != "" {
+		if err := jsonreport.WriteFile(c.opts.Output, r); err != nil {
+			return err
+		}
+	}
+	return textreport.Write(out, r, textreport.Options{
+		Profile:  flag.ColorProfile(cmd, out, os.Getenv),
+		Findings: c.opts.Findings,
+		Target:   c.target,
+		Version:  c.version,
+		MinScore: c.minScore,
+	})
 }
 
 func (c *analyzeCommand) printStats(findings []finding.Finding) {
@@ -241,11 +264,7 @@ func (c *analyzeCommand) printScore(r report.Report) {
 		c.log.Warn().Msg(text)
 		return
 	}
-	note := fmt.Sprintf(" (or --min-score %d)", s.Points)
-	if s.Grade == config.GradeE {
-		note = " (which accepts any score)"
-	}
-	c.log.Warn().Msgf("%s"+acceptScore, text, s.Grade, note, s.Grade)
+	c.log.Warn().Msgf("%s\n  %s", text, textreport.AcceptScore(*s))
 }
 
 func exitCode(r report.Report, minScore int) int {
@@ -260,53 +279,10 @@ func exitCode(r report.Report, minScore int) int {
 
 func (c *analyzeCommand) printDegraded(degraded []report.Degradation) {
 	if len(degraded) > 0 {
-		c.log.Warn().Msg(degradedMessage(degraded))
+		c.log.Warn().Msg(textreport.Degraded(degraded))
 	}
-}
-
-func degradedMessage(degraded []report.Degradation) string {
-	notRun := 0
-	width := 0
-	for _, d := range degraded {
-		if d.NotRun {
-			notRun++
-		}
-		width = max(width, utf8.RuneCountInString(printable(d.Subject)))
-	}
-	var parts []string
-	if notRun > 0 {
-		parts = append(parts, plural(notRun, "check", "checks")+" not run")
-	}
-	if failed := len(degraded) - notRun; failed > 0 {
-		parts = append(parts, plural(failed, "read", "reads")+" failed")
-	}
-	var b strings.Builder
-	b.WriteString("degraded: " + strings.Join(parts, ", "))
-	for _, d := range degraded {
-		fmt.Fprintf(&b, "\n  %-*s  %s", width, printable(d.Subject), printable(d.Reason))
-	}
-	return b.String()
-}
-
-func printable(s string) string {
-	var b strings.Builder
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			b.WriteString(strings.Trim(strconv.QuoteRune(r), "'"))
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
-func plural(n int, one, many string) string {
-	if n == 1 {
-		return "1 " + one
-	}
-	return fmt.Sprintf("%d %s", n, many)
 }
 
 func findingsMessage(n int) string {
-	return "found " + plural(n, "finding", "findings")
+	return "found " + textreport.Plural(n, "finding", "findings")
 }

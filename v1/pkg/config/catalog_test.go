@@ -350,6 +350,16 @@ func TestEveryTextIsSet(t *testing.T) {
 	}
 }
 
+func TestFixIsOneShortLine(t *testing.T) {
+	t.Parallel()
+	for _, issue := range catalogIssues() {
+		assert.NotEmpty(t, issue.Fix, issue.Code)
+		assert.LessOrEqual(t, len(issue.Fix), 90, issue.Code)
+		assert.NotContains(t, issue.Fix, "\n", issue.Code)
+		assert.False(t, strings.HasSuffix(issue.Fix, "."), issue.Code)
+	}
+}
+
 func TestNestedRemediation(t *testing.T) {
 	t.Parallel()
 	var got []string

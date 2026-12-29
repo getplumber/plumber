@@ -7,6 +7,11 @@ import (
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
+const (
+	KindBarrier = "barrier"
+	KindGoal    = "goal"
+)
+
 type Path struct {
 	Analyzer string       `json:"analyzer"`
 	Grade    config.Grade `json:"grade"`
@@ -27,7 +32,7 @@ type Source struct {
 func (p Path) Goals() int {
 	texts := map[string]bool{}
 	for _, s := range p.Steps {
-		if s.Kind == "goal" {
+		if s.Kind == KindGoal {
 			texts[s.Text] = true
 		}
 	}

@@ -19,7 +19,7 @@ func (c *analyzeCommand) newPlan(cmd *cobra.Command, args []string, analyzers []
 		if err != nil {
 			return nil, err
 		}
-		o.Workspace = ws
+		o.Workspace, c.target = ws, "local files"
 		return analyzer.NewPlan(cmd.Context(), o)
 	}
 	p, err := c.remoteProvider(cmd, args, analyzers)
@@ -63,5 +63,6 @@ func (c *analyzeCommand) remoteProvider(cmd *cobra.Command, args []string, analy
 	if err != nil {
 		return nil, err
 	}
+	c.target = r.String()
 	return r.open(*c.log)
 }

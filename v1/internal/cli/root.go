@@ -58,7 +58,7 @@ includes, and the repository settings. It reports the findings and a score.`,
 	_ = rootCmd.RegisterFlagCompletionFunc("log-level", cobra.FixedCompletions([]string{"debug", "info", "warn", "error"}, cobra.ShellCompDirectiveNoFileComp)) //nolint:errcheck // it fails only when the flag is missing or already has a completion
 
 	rootCmd.AddCommand(
-		analyze.NewCmd(&c.log),
+		analyze.NewCmd(&c.log, info.Version),
 		clicfg.NewCmd(),
 		explain.NewCmd(),
 		version.NewCmd(info),

@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c ci-file.plumber.yaml
+command: plumber analyze --offline -c ci-file.plumber.yaml -o -
 exit: 1
 stdout: |
   {
