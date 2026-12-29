@@ -4,15 +4,11 @@ import data.github.workflow.triggers.dangerous_triggers as policy
 
 base := {
 	"ref": "github.event.workflow_run.head_sha",
-	"source": [],
-	"checkout": [],
-	"run": [],
+	"excludes": [],
 	"events": ["issue_comment"],
 	"upstreams": [],
 	"want": {"issue_comment"},
 }
-
-push_only := "github.event.workflow_run.event == 'push'"
 
 cases := {
 	"an outsider's event": {},
@@ -28,24 +24,17 @@ cases := {
 		"want": {"fork", "gollum"},
 	},
 	"a safe event": {"events": ["push", "pull_request"], "want": set()},
-	"a condition on the checkout": {"checkout": [push_only], "want": set()},
-	"a condition on what sets the ref": {"source": ["always()", push_only], "want": set()},
-	"a condition on the job that calls": {"run": [push_only], "want": set()},
-	"a condition that lets outsiders in": {"checkout": ["github.event.comment.author_association != 'OWNER'"]},
-	"a workflow_run that names no workflow": {"events": ["workflow_run"], "want": {"workflow_run"}},
-	"after a push": {"events": ["workflow_run"], "upstreams": ["Release"], "want": set()},
-	"after a pull request": {"events": ["workflow_run"], "upstreams": ["Release", "CI"], "want": {"workflow_run"}},
-	"after a workflow named by its path": {
-		"events": ["workflow_run"],
-		"upstreams": [".github/workflows/nightly.yml", "nightly.yml"],
-		"want": set(),
+	"no event": {"events": [], "want": set()},
+	"a value that no stranger can set": {"excludes": ["issue_comment"], "want": set()},
+	"a value that some strangers can set": {
+		"events": ["fork", "issue_comment"],
+		"excludes": ["issue_comment"],
+		"want": {"fork"},
 	},
-	"after a workflow named by the end of its file": {
-		"events": ["workflow_run"],
-		"upstreams": ["ly.yml"],
-		"want": {"workflow_run"},
-	},
-	"after a workflow that isn't there": {"events": ["workflow_run"], "upstreams": ["Gone"], "want": {"workflow_run"}},
+	"after a push": {"events": [], "upstreams": ["push"], "want": set()},
+	"after a pull request": {"events": [], "upstreams": ["push", "pull_request"], "want": {"workflow_run"}},
+	"after a review": {"events": [], "upstreams": ["pull_request_review"], "want": {"workflow_run"}},
+	"after another workflow_run": {"events": [], "upstreams": ["workflow_run"], "want": {"workflow_run"}},
 }
 
 test_deny[name] if {
@@ -53,22 +42,6 @@ test_deny[name] if {
 	found := policy.deny with input as document(object.union(base, tc))
 	{event | some f in found; some event in f.triggers} == object.union(base, tc).want
 	count(found) <= 1
-}
-
-guard_cases := {
-	"github.event.pull_request.head.repo.full_name == github.repository",
-	"github.repository == github.event.pull_request.head.repo.full_name",
-	"github.event.pull_request.head.repo.fork == false",
-	"github.event.pull_request.head.repo.fork != true",
-	"!github.event.pull_request.head.repo.fork",
-	"github.event.comment.author_association == 'MEMBER'",
-	`contains(fromJSON('["OWNER"]'), github.event.comment.author_association)`,
-}
-
-test_guard[condition] if {
-	some condition in guard_cases
-	found := policy.deny with input as document(object.union(base, {"checkout": [condition]}))
-	found == set()
 }
 
 test_finding if {
@@ -88,18 +61,15 @@ test_finding if {
 	}}
 }
 
-document(tc) := {
-	"checkouts": [{
-		"file": "ci.yml",
-		"line": 7,
-		"job": "build",
-		"refs": [{"ref": "env.REF", "conditions": []}, {"ref": tc.ref, "conditions": tc.source}],
-		"conditions": tc.checkout,
-		"runs": [{"events": tc.events, "workflows": tc.upstreams, "conditions": tc.run}],
-	}],
-	"workflows": [
-		{"name": "CI", "path": ".github/workflows/ci.yml", "events": ["pull_request", "push"]},
-		{"name": "Release", "path": ".github/workflows/release.yml", "events": ["push"]},
-		{"name": "", "path": ".github/workflows/nightly.yml", "events": ["schedule"]},
-	],
-}
+document(tc) := {"checkouts": [{
+	"file": "ci.yml",
+	"line": 7,
+	"job": "build",
+	"refs": [{"ref": "env.REF", "excludes": []}, {"ref": tc.ref, "excludes": tc.excludes}],
+	"events": array.concat(
+		[{"key": name, "name": name, "upstream": {"event": ""}} | some name in tc.events],
+		[{"key": $"workflow_run after {name}", "name": "workflow_run", "upstream": {"event": name}} |
+			some name in tc.upstreams
+		],
+	),
+}]}

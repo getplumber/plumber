@@ -8,26 +8,11 @@ import (
 )
 
 type dangerousTriggersInput struct {
-	Checkouts []checkout        `json:"checkouts"`
-	Workflows []upstreamTrigger `json:"workflows"`
-}
-
-type upstreamTrigger struct {
-	Name   string   `json:"name"`
-	Path   string   `json:"path"`
-	Events []string `json:"events"`
+	Checkouts []checkout `json:"checkouts"`
 }
 
 func DangerousTriggers(cfg configworkflow.DangerousTriggers) check.Check {
 	return check.New("dangerous_triggers", "github.workflow.triggers.dangerous_triggers", cfg, func(doc *document.Document) (any, error) {
-		return dangerousTriggersInput{Checkouts: checkoutsOf(doc), Workflows: upstreams(doc)}, nil
+		return dangerousTriggersInput{Checkouts: checkoutsOf(doc)}, nil
 	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
-}
-
-func upstreams(doc *document.Document) []upstreamTrigger {
-	out := []upstreamTrigger{}
-	for _, w := range doc.Workflows {
-		out = append(out, upstreamTrigger{Name: w.Name, Path: w.Plumber.Path, Events: w.On.Events()})
-	}
-	return out
 }

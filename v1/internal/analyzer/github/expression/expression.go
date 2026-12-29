@@ -17,7 +17,7 @@ var (
 
 var (
 	comparisons = []string{"==", "!=", "<", ">", "<=", ">="}
-	literals    = []string{"true", "false", "null", "NaN", "Infinity"}
+	literals    = []string{"true", falseText, "null", "NaN", "Infinity"}
 	contexts    = []string{"github", "env", "vars", "job", "jobs", "steps", "runner", "secrets", "strategy", "matrix", "needs", "inputs"}
 	predicates  = []string{"contains", "startswith", "endswith", "success", "failure", "cancelled", "always"}
 )

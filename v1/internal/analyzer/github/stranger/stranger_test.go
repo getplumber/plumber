@@ -74,3 +74,70 @@ func TestConditionsOf(t *testing.T) {
 		})
 	}
 }
+
+func TestExcluded(t *testing.T) {
+	t.Parallel()
+	const members = `contains(fromJSON('["OWNER","MEMBER"]'), github.event.comment.author_association)`
+	tests := []struct {
+		name string
+		ifs  []string
+		want []string
+	}{
+		{name: "none", want: []string{}},
+		{name: "a role", ifs: []string{"github.event.comment.author_association == 'MEMBER'"}, want: []string{"comment", "review"}},
+		{name: "a list of roles", ifs: []string{members}, want: []string{"comment", "review"}},
+		{name: "a role for one event only", ifs: []string{"github.event_name == 'pull_request_review' || " + members}, want: []string{"comment"}},
+		{name: "a role that a stranger can have", ifs: []string{"github.event.comment.author_association != 'NONE'"}, want: []string{}},
+		{name: "a fork, in a review", ifs: []string{"github.event.pull_request.head.repo.fork"}, want: []string{"comment"}},
+		{name: "a role that this event doesn't have", ifs: []string{"contains('OWNER MEMBER', github.event.review.author_association)"}, want: []string{"review"}},
+		{name: "two strangers", ifs: []string{"github.event.comment.author_association != 'NONE' && github.event.issue.author_association == 'NONE'"}, want: []string{"review"}},
+		{name: "one of two conditions", ifs: []string{"vars.X", "github.event_name == 'push'"}, want: []string{"comment", "review"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Excluded(tt.ifs, []Event{{Key: "comment", Name: "issue_comment"}, {Key: "review", Name: "pull_request_review"}}))
+		})
+	}
+}
+
+func TestKnown(t *testing.T) {
+	t.Parallel()
+	doc := &document.Document{Workflows: []*model.Workflow{{Name: "CI", Plumber: model.File{Path: "x/ci.yml"}}, {Plumber: model.File{Path: "x/nightly.yml"}}}}
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{name: "CI", want: true},
+		{name: "ci.yml"},
+		{name: "x/nightly.yml", want: true},
+		{name: "nightly.yml", want: true},
+		{name: "ly.yml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Known(doc, tt.name))
+		})
+	}
+}
+
+func TestExcludedDeletedFork(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		types []string
+		text  string
+		want  []string
+	}{
+		{name: "the fork is still there", types: []string{"opened"}, text: "github.event.pull_request.head.repo.fork == false", want: []string{"target"}},
+		{name: "the fork may be deleted", types: []string{"opened", "edited"}, text: "github.event.pull_request.head.repo.fork == false", want: []string{}},
+		{name: "a deleted fork isn't the repository", types: []string{"edited"}, text: "github.event.pull_request.head.repo.full_name == github.repository", want: []string{"target"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Excluded([]string{tt.text}, []Event{{Key: "target", Name: "pull_request_target", Types: tt.types}}))
+		})
+	}
+}

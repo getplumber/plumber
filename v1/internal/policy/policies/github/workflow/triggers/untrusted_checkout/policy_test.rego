@@ -20,6 +20,11 @@ cases := {
 	},
 	"another case": {"refs": ["GitHub.Head_Ref"], "want": {"GitHub.Head_Ref"}},
 	"the base": {"refs": ["github.sha"], "want": set()},
+	"a value that no stranger can set": {
+		"refs": ["github.head_ref"],
+		"excludes": ["pull_request_target"],
+		"want": set(),
+	},
 	"another event": {"refs": ["github.head_ref"], "events": ["pull_request"], "want": set()},
 }
 
@@ -49,7 +54,8 @@ checkout(tc) := {
 	"file": "ci.yml",
 	"line": 7,
 	"job": "build",
-	"refs": [{"ref": ref, "conditions": []} | some ref in tc.refs],
-	"conditions": ["github.event.pull_request.head.repo.fork == false"],
-	"runs": [{"events": object.get(tc, "events", ["pull_request_target", "push"]), "workflows": [], "conditions": []}],
+	"refs": [{"ref": ref, "excludes": object.get(tc, "excludes", [])} | some ref in tc.refs],
+	"events": [{"key": name, "name": name, "upstream": {"event": ""}} |
+		some name in object.get(tc, "events", ["pull_request_target", "push"])
+	],
 }

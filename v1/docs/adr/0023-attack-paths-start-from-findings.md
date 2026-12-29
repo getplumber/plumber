@@ -46,6 +46,11 @@ for one that runs the repository's files, such as a build, a test or a local act
 and so is a script that the parser can't read. A later checkout of the repository's own code in the same folder replaces
 the stranger's, so the steps after it are safe.
 
+The checks that start these paths read the same facts. `dangerous_triggers` and `untrusted_checkout` have no finding when
+the conditions keep every stranger out, and v0 reported some of these. A condition that v1 can't evaluate, such as a
+label, keeps the finding. A test on the author's role counts as keeping strangers out, as in v0, unless it also lets
+contributors in.
+
 Files can bring their code too. A `workflow_run` job that downloads the files of a pull request's run gets what the
 fork put in them, and `untrusted_artifacts` reports it when a later step surely runs them. Go gives each command with
 the folder it runs in, the script it starts and where it extracts files, and the policy compares these with the folder
