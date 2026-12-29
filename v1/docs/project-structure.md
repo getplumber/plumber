@@ -63,7 +63,7 @@ v1/
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
     report/                  what a run returns: its findings and attack paths, then its score
-    score/                   the score and its gates (8)
+    score/                   the letter, the points and the severities
     output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (12)
     publish/                 score push, platform push, MR comment, badge
   test/                      the black-box suite
@@ -112,7 +112,7 @@ Rules for the code:
 |---|---|---|
 | `configuration` | `ControlsConfig`, `LoadPlumberConfigFromBytes`, `ValidControlNames`, `ExtendsPlumberDefault`, `ConfigSchemaFor`, `SchemaField`, `ParseRequiredExpression`, `Configuration`, `NewDefaultConfiguration` | `pkg/config`; its Go types replace `ConfigSchemaFor` |
 | `defaultConfig` | `Get` | `pkg/config` |
-| `control` | `Catalog`, `CatalogDocument`, `CatalogControl`, `CatalogIssueType`, `GitLabControls`, `ScoreLetterFromPoints` | `pkg/config`; the step that writes the score decides where the score letter goes |
+| `control` | `Catalog`, `CatalogDocument`, `CatalogControl`, `CatalogIssueType`, `GitLabControls`, `ScoreLetterFromPoints` | `pkg/config`; `GradeOf` replaces `ScoreLetterFromPoints` |
 | `capability` | `BuiltinYAML` | `pkg/config` |
 | `finding/identity` | `Fields`, `FromMap`, `Of`, `RecipeVersion` | `pkg/identity` |
 | `gitlab` | about 25 functions and types: project details, CI configuration, variables, protections, approvals, security policies, includes and components | `pkg/gitlab` |
@@ -159,7 +159,8 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
   decides every finding. Go only changes the data: picking nodes, resolving variables, parsing references, folding
   names. Each check is one evaluation of `data.<package>.deny`, and Go adds the control's name to the
   findings ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
-- A policy returns the code, file, line and message of a finding. Go adds the severity and sorts.
+- A policy returns the code, file, line and message of a finding. Go sorts, and gives each finding its
+  severity once the paths are known ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)).
 - Every rule that raises a finding has a title, a description and `entrypoint: true` as metadata.
 - There is no input schema: it would be one more copy of the model to keep in sync.
 
@@ -255,10 +256,10 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
 
     Then the `mise` analyzer (monorepo#1054): the checks of the old CLI, offline and on both providers.
 12. The Plumber Score and its attack paths (monorepo#1094): the [score cases](../test/README.md#the-score-cases), each kind of path
-    on both providers ([ADR 0023](adr/0023-attack-paths-start-from-findings.md)), then the number, the gate and the text report.
+    on both providers ([ADR 0023](adr/0023-attack-paths-start-from-findings.md)), then the number, the gate ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)) and the text report.
 
     Then the outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
-    report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
+    report gets a schema version, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
     - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and

@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "`${{ toJson(secrets) }}` puts every secret that the job can read in one text, so a single log or action can leak them all. Pass the ones it needs by name.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

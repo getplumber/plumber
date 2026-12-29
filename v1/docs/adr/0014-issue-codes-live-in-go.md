@@ -2,15 +2,15 @@
 
 `pkg/config` describes every control and its issue codes: severity, title, description, remediation and
 the role the score gives them. A policy returns the code and the facts of a finding, and
-`internal/policy` adds the severity of that code.
+`internal/policy` checks that the catalog has it.
 
 `explain` and the score read the codes without running a policy, so Go has to have them. A
 copy in the Rego, as metadata or in each finding, would drift from it. The old CLI has both.
 
 A policy still writes the code it raises. `TestPolicyCodesMatchCatalog` compares the codes written in
 each policy, and in the functions it calls, with those of its setting, and fails when one side has a code the
-other doesn't. A policy may set a severity itself when a finding differs from its code's default. A code the
-catalog doesn't know stops the run, because the finding would have no severity.
+other doesn't. A code the catalog doesn't know stops the run, because nothing would say if the finding is a weakness or
+a convention ([ADR 0024](0024-the-score-comes-from-the-attack-paths.md)).
 
 A control holds its issues directly. A level for the checks in between would need titles and descriptions that
 repeat those of the issues. The `setting` of an issue names the check of `.plumber.yaml` that raises it

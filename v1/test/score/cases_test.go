@@ -27,6 +27,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/score"
 	"github.com/getplumber/plumber/v1/internal/workspace"
 	"github.com/getplumber/plumber/v1/pkg/config"
 )
@@ -140,18 +141,18 @@ func TestPaths(t *testing.T) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 			c := readCase(t, dir)
-			grades, ofKind := []string{"A"}, []string{"A"}
-			for _, p := range slices.Concat(githubPaths(t, dir, c), gitlabPaths(t, dir, c)) {
+			grades, ofKind := []config.Grade{"A"}, []config.Grade{"A"}
+			for _, p := range slices.Concat(onGitHub(t, dir, c).Paths, onGitLab(t, dir, c).Paths) {
 				grades = append(grades, p.Grade)
 				if slices.ContainsFunc(p.Steps, func(s finding.Step) bool { return slices.Contains(pathCodes[c.Path], s.Code) }) {
 					ofKind = append(ofKind, p.Grade)
 				}
 			}
-			worst := slices.Max(grades)
+			worst := string(slices.Max(grades))
 			switch {
 			case pathCodes[c.Path] != nil:
 				assert.Equal(t, c.Letter, worst)
-				assert.Equal(t, c.Letter, slices.Max(ofKind))
+				assert.Equal(t, c.Letter, string(slices.Max(ofKind)))
 			case c.Path != "":
 				assert.Contains(t, laterPaths, c.Path)
 				assert.Less(t, worst, c.Letter, "v1 finds this path now: move its kind to pathCodes")
@@ -168,7 +169,41 @@ func TestPaths(t *testing.T) {
 	}
 }
 
-func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
+func TestLetters(t *testing.T) {
+	t.Parallel()
+	dirs, err := filepath.Glob("testdata/cases/*")
+	require.NoError(t, err)
+	for _, dir := range dirs {
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			t.Parallel()
+			c := readCase(t, dir)
+			letter := string(max(onGitHub(t, dir, c).Score.Grade, onGitLab(t, dir, c).Score.Grade))
+			if slices.Contains(laterPaths, c.Path) || laterExposures[filepath.Base(dir)] != "" {
+				assert.Less(t, letter, c.Letter)
+				return
+			}
+			assert.Equal(t, c.Letter, letter)
+		})
+	}
+}
+
+func reportOf(t *testing.T, got analyzer.Result, others []finding.Finding) report.Report {
+	t.Helper()
+	found := slices.DeleteFunc(slices.Concat(got.Findings, others), aboutUnknown)
+	paths, err := got.Paths(t.Context(), found)
+	require.NoError(t, err)
+	return report.Report{Findings: found, Paths: paths, Score: new(score.Of(found, paths))}
+}
+
+func aboutUnknown(f finding.Finding) bool {
+	return f.Check == "tags" || slices.Contains([]string{"project.merge_request", "project.members", "project.security_policy"}, f.Control)
+}
+
+func unprotected(c scoreCase) bool {
+	return slices.ContainsFunc(c.Branches, func(b branch) bool { return b.Name == c.DefaultBranch && !b.Protected })
+}
+
+func onGitHub(t *testing.T, dir string, c scoreCase) report.Report {
 	t.Helper()
 	repository := filepath.Join(dir, "repository")
 	doc, err := github.Load(os.DirFS(repository))
@@ -179,15 +214,17 @@ func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 		doc.Repository = name
 	}
 	doc.Facts = facts(c)
+	doc.DefaultBranch = c.DefaultBranch
+	if unprotected(c) {
+		doc.Branches = []githubmodel.Branch{{Name: c.DefaultBranch, Rules: []githubmodel.RepositoryRule{}}}
+	}
 	in := analyzer.Input{Log: zerolog.Nop(), Degraded: &analyzer.Degraded{}}
 	doc.Degraded = in.Degraded
 	cfg := loadConfig(t, repository)
 	got, err := github.Judge(t.Context(), in, doc, github.New(cfg.Github, cfg.Capabilities).Controls())
 	require.NoError(t, err)
 	assert.Empty(t, in.Degraded.List())
-	paths, err := got.Paths(t.Context(), slices.Concat(got.Findings, miseFindings(t, repository)))
-	require.NoError(t, err)
-	return paths
+	return reportOf(t, got, miseFindings(t, repository))
 }
 
 func miseFindings(t *testing.T, repository string) []finding.Finding {
@@ -247,7 +284,7 @@ func importedActions(t *testing.T, dir string) []*githubmodel.Action {
 	return out
 }
 
-func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
+func onGitLab(t *testing.T, dir string, c scoreCase) report.Report {
 	t.Helper()
 	repository := filepath.Join(dir, "repository")
 	doc, _, err := gitlab.Load(os.DirFS(repository), gitlab.ConfigPath)
@@ -259,12 +296,13 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 		doc.CacheSettings = &gitlabmodel.CacheSettings{SeparatedCaches: *c.SeparatedCaches}
 	}
 	doc.Project = &gitlabmodel.Project{Path: "own-group/project", Host: "gitlab.com", RegistryHost: "registry.gitlab.com", DefaultBranch: c.DefaultBranch}
+	if unprotected(c) {
+		doc.Branches = []string{c.DefaultBranch}
+	}
 	cfg := loadConfig(t, repository)
 	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, gitlab.New(cfg.Gitlab, cfg.Capabilities).Controls())
 	require.NoError(t, err)
-	paths, err := got.Paths(t.Context(), slices.Concat(got.Findings, miseFindings(t, repository)))
-	require.NoError(t, err)
-	return paths
+	return reportOf(t, got, miseFindings(t, repository))
 }
 
 func checkouts(t *testing.T) []*githubmodel.Action {

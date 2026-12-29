@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 11,
         "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

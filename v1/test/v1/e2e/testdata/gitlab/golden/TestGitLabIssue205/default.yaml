@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 3,
         "message": "The root `variables:` keyword of the CI configuration overrides the controlled variable `SAST_DISABLED` with \"true\".",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

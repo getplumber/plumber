@@ -2,6 +2,10 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "E",
+      "points": 30
+    },
     "paths": [
       {
         "analyzer": "github",
@@ -50,3 +54,7 @@ stderr: |
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN found 1 finding
+  WRN Plumber Score 30 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
+    to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+      analyze:
+        min_score: E

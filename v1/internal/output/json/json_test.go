@@ -23,6 +23,7 @@ func TestWrite(t *testing.T) {
 		name     string
 		findings []finding.Finding
 		paths    []finding.Path
+		score    *report.Score
 		want     want
 	}{
 		{
@@ -48,6 +49,11 @@ func TestWrite(t *testing.T) {
 			name:     "no finding is an empty list, not null",
 			findings: nil,
 			want:     want{error: assert.NoError, output: "{\n  \"findings\": []\n}\n"},
+		},
+		{
+			name:  "a score",
+			score: &report.Score{Grade: "B", Points: 80},
+			want:  want{error: assert.NoError, output: "{\n  \"plumberScore\": {\n    \"grade\": \"B\",\n    \"points\": 80\n  },\n  \"findings\": []\n}\n"},
 		},
 		{
 			name:  "a path, without the file of a setting",
@@ -82,7 +88,7 @@ func TestWrite(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var b bytes.Buffer
-			tt.want.error(t, Write(&b, report.Report{Findings: tt.findings, Paths: tt.paths}))
+			tt.want.error(t, Write(&b, report.Report{Findings: tt.findings, Paths: tt.paths, Score: tt.score}))
 			assert.Equal(t, tt.want.output, b.String())
 		})
 	}

@@ -66,7 +66,7 @@ jobs:
 			require.NoError(t, err)
 			var got []string
 			for _, p := range paths {
-				got = append(got, fmt.Sprintf("%s %d %s", p.Grade, p.Steps[2].Line, p.Title))
+				got = append(got, fmt.Sprintf("%s %d %s", string(p.Grade), p.Steps[2].Line, p.Title))
 			}
 			assert.Equal(t, tt.want, want{paths: got})
 		})

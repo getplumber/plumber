@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 9,
         "message": "Job `build` asks for the runner label `ubuntu-latest`, which satisfies no authorized runner.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

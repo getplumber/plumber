@@ -12,7 +12,11 @@ report: |
         "job": "build",
         "line": 3,
         "message": "Job `build` uses image `registry.example.com/team/tool:1.0` from an unauthorized source.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

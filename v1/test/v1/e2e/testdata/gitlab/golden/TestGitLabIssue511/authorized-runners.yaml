@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 3,
         "message": "Job `build` asks for no runner tag, which a GitLab.com hosted runner can pick up.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

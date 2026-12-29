@@ -2,6 +2,10 @@ command: plumber analyze --offline --controls github.workflow.triggers
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "D",
+      "points": 50
+    },
     "paths": [
       {
         "analyzer": "github",
@@ -47,7 +51,7 @@ stdout: |
         "code": "GH-WORKFLOW-TRIGGERS-4",
         "analyzer": "github",
         "control": "workflow.triggers",
-        "severity": "critical",
+        "severity": "high",
         "file": ".github/workflows/preview.yml",
         "line": 13,
         "job": "preview",
@@ -58,3 +62,7 @@ stdout: |
 stderr: |
   WRN github: offline, 3 imports from other repositories aren't read
   WRN found 1 finding
+  WRN Plumber Score 50 / 100 (D), below the minimum of 100: a path to your secrets or releases exists, but something may block it
+    to accept this score, run with --min-score D (or --min-score 50), or set it in .plumber.yaml:
+      analyze:
+        min_score: D

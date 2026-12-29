@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
-        "severity": "medium"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

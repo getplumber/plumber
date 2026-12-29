@@ -2,6 +2,10 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "B",
+      "points": 85
+    },
     "findings": [
       {
         "code": "GH-WORKFLOW-SECRETS-2",
@@ -17,7 +21,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-3",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 14,
         "job": "shared",
@@ -27,7 +31,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-7",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/ci.yml",
         "line": 14,
         "job": "shared",
@@ -37,7 +41,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-1",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "medium",
+        "severity": "low",
         "file": "ci/inner/action.yaml",
         "line": 5,
         "job": "",
@@ -49,7 +53,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "high",
+        "severity": "low",
         "file": "ci/inner/action.yaml",
         "line": 5,
         "job": "",
@@ -67,3 +71,7 @@ stderr: |
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN github: offline, 2 imports from other repositories aren't read
   WRN found 5 findings
+  WRN Plumber Score 85 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 85), or set it in .plumber.yaml:
+      analyze:
+        min_score: B

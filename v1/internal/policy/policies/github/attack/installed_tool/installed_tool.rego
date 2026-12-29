@@ -20,6 +20,8 @@ import data.lib.attack.mise
 paths contains {
 	"grade": attack.exposure,
 	"title": $"If {tools} is compromised, it can {github.reach(found.goals)}",
+	"also": {other.link | some [_, other] in ranked},
+	"whole": github.whole(found.goals),
 	"steps": array.flatten([
 		{"kind": "entry", "file": file, "line": found.link.line, "text": $"someone takes over {tools}"},
 		attack.link(found.link, mise.unverified(found.link.code)),

@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 7,
         "message": "Job `build` redefines `script` of the required template `templates/build`.",
-        "severity": "medium"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

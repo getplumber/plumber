@@ -46,7 +46,7 @@ func TestDependency(t *testing.T) {
 			require.NoError(t, err)
 			var got []string
 			for _, p := range paths {
-				got = append(got, p.Grade+" "+p.Title)
+				got = append(got, string(p.Grade)+" "+p.Title)
 			}
 			assert.Equal(t, tt.want, want{paths: got})
 		})

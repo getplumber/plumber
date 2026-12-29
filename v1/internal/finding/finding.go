@@ -24,6 +24,8 @@ type Finding struct {
 	Missing    string   `json:"-"`
 
 	Installs []Install `json:"-"`
+
+	Convention bool `json:"-"`
 }
 
 type Install struct {

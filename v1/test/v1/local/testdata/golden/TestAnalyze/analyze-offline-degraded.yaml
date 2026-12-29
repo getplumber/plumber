@@ -2,9 +2,14 @@ command: plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.ci
 exit: 3
 stdout: |
   {
+    "plumberScore": {
+      "grade": "A",
+      "points": 100
+    },
     "findings": []
   }
 stderr: |
   WRN gitlab: the script degraded/deploy.sh isn't read, so what it runs isn't checked: read <WORK>/degraded/deploy.sh: is a directory
+  INF Plumber Score 100 / 100 (A): nothing significant
   WRN degraded: 1 read failed
     the script degraded/deploy.sh  is a directory

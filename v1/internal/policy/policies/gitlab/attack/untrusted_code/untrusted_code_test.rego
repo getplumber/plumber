@@ -56,11 +56,31 @@ test_count[name] if {
 	count(found) == tc.want
 }
 
+test_also_the_variables_of_every_job if {
+	jobs := [job("a", "make"), object.union(job("b", "make"), {"environment": "production"})]
+	other := object.union(variable, {"name": "DEPLOY_KEY", "environment": "production"})
+	names := ["TOKEN", "DEPLOY_KEY"]
+	variables := [object.union(variable, {"environment": ""}), other]
+	given := object.union(pipeline(jobs, names), {"variables": variables})
+	found := policy.paths with input as given
+	{link.refs[0] | some path in found; some link in path.also} == {"TOKEN", "DEPLOY_KEY"}
+}
+
+test_the_job_that_holds_the_most if {
+	jobs := [job("a", "make"), object.union(job("b", "make"), {"environment": "production"})]
+	other := object.union(variable, {"name": "DEPLOY_KEY", "environment": "production"})
+	names := ["TOKEN", "DEPLOY_KEY"]
+	given := object.union(pipeline(jobs, names), {"variables": [variable, other]})
+	titles := {path.title | some path in policy.paths with input as given}
+	titles == {"Anyone who opens a merge request can use DEPLOY_KEY and TOKEN"}
+}
+
 test_path if {
 	found := policy.paths with input as pipeline([job("lint", "echo"), job("test", "make")], ["TOKEN"])
 	found == {{
 		"grade": "D",
 		"title": "Anyone who opens a merge request can use TOKEN",
+		"also": {{"code": "GL-PROJECT-VARIABLES-1", "file": "", "line": 0, "refs": ["TOKEN"]}},
 		"steps": [
 			{
 				"kind": "entry",

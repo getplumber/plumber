@@ -2,6 +2,11 @@ command: plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise
 exit: 0
 stdout: |
   {
+    "plumberScore": {
+      "grade": "A",
+      "points": 100
+    },
     "findings": []
   }
-stderr: ""
+stderr: |
+  INF Plumber Score 100 / 100 (A): nothing significant

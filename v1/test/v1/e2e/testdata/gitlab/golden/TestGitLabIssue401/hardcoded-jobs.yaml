@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 3,
         "message": "Job `build` is defined in the project CI configuration, not in an included template or component.",
-        "severity": "medium"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

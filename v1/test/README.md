@@ -79,8 +79,9 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
 
 `TestCases` checks that each case is complete and that v1 reads its files without a problem. `TestPaths` looks for the
 attack paths: the worst one must have the letter and the kind of the case. A case without a `path` must have an exposure
-when its letter is C, and nothing at all when it is an A or a B. A case whose kind v1 doesn't find yet fails once v1 finds a path with its letter. v1 doesn't compute a
-letter for the whole repository yet.
+when its letter is C, and nothing at all when it is an A or a B. A case whose kind v1 doesn't find yet fails once v1 finds a path with its letter. `TestLetters` computes the
+score of the whole repository and compares its letter. It leaves out the findings about settings that no case describes, such as
+tag protection.
 
 To add a case, create its folder and write the letter and the reason before you run the CLI on it. Each new public attack
 on a CI becomes a case.

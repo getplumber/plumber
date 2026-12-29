@@ -1,5 +1,5 @@
-letter: B
-why: The pipeline fails when the remote file changes, so whoever controls ci.example.com reaches nothing.
+letter: A
+why: The pipeline fails when the remote file changes, so whoever controls ci.example.com reaches nothing. Nothing else is wrong.
 source: written for this suite
 captured: '2026-12-29'
 group: written

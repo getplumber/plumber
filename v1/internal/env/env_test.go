@@ -143,8 +143,8 @@ func TestLoad(t *testing.T) {
 			args: []string{"--min-score", "90"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(90)) }},
 		},
-		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
-		{name: "grade flag", args: []string{"--min-score", "B"}, want: want{error: `--min-score: "B" is a grade: give points, B starts at 71`}},
+		{name: "bad flag", args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "grade flag", args: []string{"--min-score", "B"}, want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(71)) }}},
 		{name: "bad file value", file: badScore, want: want{error: `read bad.yaml: decode the configuration: `}},
 		{
 			name: "flag over a bad file value",
@@ -152,7 +152,7 @@ func TestLoad(t *testing.T) {
 			args: []string{"--min-score", "80"},
 			want: want{change: func(c *config.Config) { c.Analyze.MinScore = new(config.MinScore(80)) }, file: badScore},
 		},
-		{name: "bad flag and bad file value", file: badScore, args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100`}},
+		{name: "bad flag and bad file value", file: badScore, args: []string{"--min-score", "Z"}, want: want{error: `--min-score: "Z" is not a number from 0 to 100, or a letter from A to E`}},
 		{name: "flag and a bad file key", file: wrongType, args: []string{"--min-score", "80"}, want: want{error: "read type.yaml: decode the configuration: "}},
 		{
 			name: "unlisted variable",

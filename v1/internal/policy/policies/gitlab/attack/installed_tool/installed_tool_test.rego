@@ -50,6 +50,7 @@ test_the_path if {
 	found == {{
 		"grade": "C",
 		"title": "If `node` is compromised, it can use TOKEN",
+		"also": {{"code": "MISE-LOCKFILE-5", "file": "mise.lock", "line": 8, "refs": []}},
 		"steps": [
 			{"kind": "entry", "file": "mise.lock", "line": 8, "text": "someone takes over `node`"},
 			{"kind": "link", "code": "MISE-LOCKFILE-5", "file": "mise.lock", "line": 8, "text": text},

@@ -11,7 +11,11 @@ report: |
         "job": "trivy-scan",
         "line": 9,
         "message": "Security job `trivy-scan` is weakened by `continue-on-error: true`, which hides a failed scan.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

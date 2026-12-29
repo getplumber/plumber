@@ -1,5 +1,5 @@
-letter: B
-why: No way in from outside. Still, actions come from owners outside the trusted list.
+letter: A
+why: No way in from outside, and every action is pinned to a commit. Some owners aren't in the trusted list, which is a convention.
 source: https://github.com/ClickHouse/clickhousectl
 commit: 6749a97c9d8a5926e6c27852d951c2dba5418f80
 captured: '2026-10-15'

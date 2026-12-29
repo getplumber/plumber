@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@issue-402-ref`, whose ref is both a tag and a branch of its repository.",
-        "severity": "medium"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

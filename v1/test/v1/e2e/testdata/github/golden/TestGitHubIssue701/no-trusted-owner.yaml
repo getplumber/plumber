@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 11,
         "message": "Job `build` uses the action `actions/checkout@v4.2.2` with a mutable ref. Pin it to a commit SHA.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

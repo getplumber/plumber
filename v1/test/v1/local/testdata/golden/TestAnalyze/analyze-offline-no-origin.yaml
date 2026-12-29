@@ -2,12 +2,16 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "B",
+      "points": 87
+    },
     "findings": [
       {
         "code": "GH-WORKFLOW-PERMISSIONS-1",
         "analyzer": "github",
         "control": "workflow.permissions",
-        "severity": "medium",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 3,
         "job": "build",
@@ -17,7 +21,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-1",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "medium",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 6,
         "job": "build",
@@ -29,7 +33,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "high",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 6,
         "job": "build",
@@ -46,3 +50,7 @@ stderr: |
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN found 3 findings
+  WRN Plumber Score 87 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 87), or set it in .plumber.yaml:
+      analyze:
+        min_score: B

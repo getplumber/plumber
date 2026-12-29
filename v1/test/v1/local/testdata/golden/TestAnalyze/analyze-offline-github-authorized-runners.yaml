@@ -2,12 +2,16 @@ command: plumber analyze --offline -c runners.plumber.yaml --controls github.wor
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "A",
+      "points": 96
+    },
     "findings": [
       {
         "code": "GH-WORKFLOW-RUNNERS-1",
         "analyzer": "github",
         "control": "workflow.runners",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/ci.yml",
         "line": 8,
         "job": "hosted",
@@ -17,7 +21,7 @@ stdout: |
         "code": "GH-WORKFLOW-RUNNERS-1",
         "analyzer": "github",
         "control": "workflow.runners",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/ci.yml",
         "line": 19,
         "job": "gpu",
@@ -27,7 +31,7 @@ stdout: |
         "code": "GH-WORKFLOW-RUNNERS-1",
         "analyzer": "github",
         "control": "workflow.runners",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/ci.yml",
         "line": 35,
         "job": "matrix",
@@ -37,7 +41,7 @@ stdout: |
         "code": "GH-WORKFLOW-RUNNERS-2",
         "analyzer": "github",
         "control": "workflow.runners",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/ci.yml",
         "line": 39,
         "job": "chosen",
@@ -48,3 +52,7 @@ stdout: |
 stderr: |
   WRN github: offline, 1 import from another repository isn't read
   WRN found 4 findings
+  WRN Plumber Score 96 / 100 (A), below the minimum of 100: nothing significant
+    to accept this score, run with --min-score A (or --min-score 96), or set it in .plumber.yaml:
+      analyze:
+        min_score: A

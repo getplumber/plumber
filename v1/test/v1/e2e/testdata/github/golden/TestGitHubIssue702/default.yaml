@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses the action `actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e`, whose repository is archived: it gets no more security fixes.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

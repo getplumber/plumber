@@ -39,7 +39,7 @@ The analyze option that has a key: how strict the score gate is. A flag wins ove
 
 | Key | Type | Description |
 |---|---|---|
-| `min_score` | integer | The lowest Plumber Score that passes, a whole number from 0 to 100. A grade such as `B` is an error that gives its points. The flag is --min-score. With none, a run needs 100 points. |
+| `min_score` | integer or letter | The lowest Plumber Score that passes: a whole number from 0 to 100, or a letter from A to E, which is the lowest number of its [range](understand-the-score.md). The flag is --min-score. With none, a run needs 100 points, so any finding fails. |
 
 ## Capability
 

@@ -11,7 +11,7 @@ report: |
         "job": "",
         "line": 0,
         "message": "Branch `issue-501` is not protected.",
-        "severity": "critical"
+        "severity": "low"
       },
       {
         "analyzer": "gitlab",
@@ -21,7 +21,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "Tags are not protected by a rule on all tags (`*`).",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    }
   }

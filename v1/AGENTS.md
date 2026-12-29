@@ -12,6 +12,7 @@ Read what the task needs:
 | [feature-inventory.md](docs/feature-inventory.md) | What v1 changes, adds and removes, and the v0 to v1 names |
 | [analyze-flow.md](docs/analyze-flow.md) | `analyze`: target, ref, hosts, repository access, stages, score, exit |
 | [config-reference.md](docs/config-reference.md) | How `.plumber.yaml` is found and loaded, and every key |
+| [understand-the-score.md](docs/understand-the-score.md) | For users: what the score, the paths and the severities of a run mean |
 | [docs/adr/](docs/adr/) | Why the code is the way it is. Read an ADR only when you change its area |
 | [test/README.md](test/README.md) | How to add a row, e2e fixtures, codes not tested, known quirks |
 

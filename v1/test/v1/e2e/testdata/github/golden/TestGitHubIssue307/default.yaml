@@ -13,5 +13,9 @@ report: |
         "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`.",
         "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

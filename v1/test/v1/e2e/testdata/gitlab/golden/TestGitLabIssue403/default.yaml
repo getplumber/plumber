@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 4,
         "message": "The include `templates/build.yml` uses version `1.0.0` while the latest is `1.1.0`.",
-        "severity": "low"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

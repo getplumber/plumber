@@ -2,12 +2,16 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    },
     "findings": [
       {
         "code": "MISE-CONFIG-1",
         "analyzer": "mise",
         "control": "config",
-        "severity": "medium",
+        "severity": "info",
         "file": "",
         "line": 0,
         "job": "",
@@ -17,3 +21,7 @@ stdout: |
   }
 stderr: |
   WRN found 1 finding
+  WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+    to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+      analyze:
+        min_score: A

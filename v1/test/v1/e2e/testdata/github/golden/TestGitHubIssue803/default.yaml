@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 4,
         "message": "Job `build` runs with `permissions: write-all`, so its token can write to everything.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

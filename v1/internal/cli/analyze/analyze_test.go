@@ -141,7 +141,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "bad --min-score names the flag",
 			args: []string{"o/r", "--min-score", "Z"},
-			want: want{error: equalError(`--min-score: "Z" is not a number from 0 to 100`)},
+			want: want{error: equalError(`--min-score: "Z" is not a number from 0 to 100, or a letter from A to E`)},
 		},
 		{
 			name: "bad min_score in the file names the file",
@@ -298,7 +298,11 @@ func (f *fakeWorkspace) Close() error { return f.closeErr }
 
 func (*fakeWorkspace) String() string { return "workspace" }
 
-const emptyReport = "{\n  \"findings\": []\n}\n"
+const (
+	cleanReport = "{\n  \"plumberScore\": {\n    \"grade\": \"A\",\n    \"points\": 100\n  },\n  \"findings\": []\n}\n"
+	cleanLog    = `{"level":"info","message":"Plumber Score 100 / 100 (A): nothing significant"}` + "\n"
+	emptyReport = "{\n  \"findings\": []\n}\n"
+)
 
 var twoFindings = []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-2", Line: 3}, {Code: "GH-WORKFLOW-CONTAINER-2", Line: 7}}
 
@@ -306,7 +310,7 @@ func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyze
 	t.Helper()
 	stdout, logs = &bytes.Buffer{}, &bytes.Buffer{}
 	logger := zerolog.New(logs).Level(zerolog.InfoLevel)
-	c = &analyzeCommand{log: &logger, opts: analyzeOptions{Output: outFile}}
+	c = &analyzeCommand{log: &logger, minScore: defaultMinScore, opts: analyzeOptions{Output: outFile}}
 	if ws == nil {
 		ws = &fakeWorkspace{}
 	}
@@ -361,7 +365,7 @@ func TestAnalyzeCommandExecute(t *testing.T) {
 		workspace *fakeWorkspace
 		want      want
 	}{
-		{name: "the analysis works", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success}},
+		{name: "the analysis works", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success, logs: cleanLog}},
 		{
 			name:      "an error is logged and exits 2",
 			workspace: &fakeWorkspace{err: errors.New("failed")},
@@ -376,7 +380,7 @@ func TestAnalyzeCommandExecute(t *testing.T) {
 		{
 			name:      "the workspace can't be closed",
 			workspace: &fakeWorkspace{files: workflows("jobs: {}\n"), closeErr: errors.New("busy")},
-			want:      want{exitCode: output.Failure, logs: `{"level":"error","message":"busy"}` + "\n"},
+			want:      want{exitCode: output.Failure, logs: cleanLog + `{"level":"error","message":"busy"}` + "\n"},
 		},
 	}
 	for _, tt := range tests {
@@ -416,7 +420,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 				exitCode: output.IssuesFound,
 			},
 		},
-		{name: "no finding", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{emptyReport}}},
+		{name: "no finding", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{cleanReport}, logs: "Plumber Score 100 / 100 (A)"}},
 		{name: "the files can't be read", workspace: &fakeWorkspace{err: errors.New("failed")}, want: want{error: equalError("failed")}},
 		{
 			name:      "the analysis fails",
@@ -502,6 +506,40 @@ func TestAnalyzeCommandPrintStats(t *testing.T) {
 	}
 }
 
+func TestAnalyzeCommandPrintScore(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		score    *report.Score
+		degraded []report.Degradation
+		want     string
+	}{
+		{name: "no score, no log"},
+		{name: "high enough", score: &report.Score{Grade: "B", Points: 80}, want: `{"level":"info","message":"Plumber Score 80 / 100 (B): no way in from outside, but protections are missing"}` + "\n"},
+		{
+			name: "too low, in a run that can't pass", score: &report.Score{Grade: "B", Points: 70}, degraded: []report.Degradation{{Subject: "a"}},
+			want: `{"level":"warn","message":"Plumber Score 70 / 100 (B), below the minimum of 71: no way in from outside, but protections are missing"}` + "\n",
+		},
+		{
+			name: "an E", score: &report.Score{Grade: "E", Points: 12},
+			want: `{"level":"warn","message":"Plumber Score 12 / 100 (E), below the minimum of 71: anyone can reach your secrets or releases today\n  to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:\n    analyze:\n      min_score: E"}` + "\n",
+		},
+		{
+			name: "too low", score: &report.Score{Grade: "C", Points: 62},
+			want: `{"level":"warn","message":"Plumber Score 62 / 100 (C), below the minimum of 71: one compromised third party is enough to reach your secrets or releases\n  to accept this score, run with --min-score C (or --min-score 62), or set it in .plumber.yaml:\n    analyze:\n      min_score: C"}` + "\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _, _, logs := newTestCommand(t, nil, "")
+			c.minScore = 71
+			c.printScore(report.Report{Score: tt.score, Degraded: tt.degraded})
+			assert.Equal(t, tt.want, logs.String())
+		})
+	}
+}
+
 func TestExitCode(t *testing.T) {
 	t.Parallel()
 	degraded := []report.Degradation{{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true}}
@@ -514,13 +552,15 @@ func TestExitCode(t *testing.T) {
 		want   want
 	}{
 		{name: "no finding", want: want{code: output.Success}},
-		{name: "findings", report: report.Report{Findings: twoFindings}, want: want{code: output.IssuesFound}},
-		{name: "degraded outranks findings", report: report.Report{Findings: twoFindings, Degraded: degraded}, want: want{code: output.Degraded}},
+		{name: "a score too low", report: report.Report{Score: &report.Score{Points: 70}}, want: want{code: output.IssuesFound}},
+		{name: "a score high enough", report: report.Report{Score: &report.Score{Points: 71}}, want: want{code: output.Success}},
+		{name: "no score", report: report.Report{Findings: twoFindings}, want: want{code: output.Success}},
+		{name: "degraded outranks the score", report: report.Report{Score: &report.Score{Points: 70}, Degraded: degraded}, want: want{code: output.Degraded}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{code: exitCode(tt.report)})
+			assert.Equal(t, tt.want, want{code: exitCode(tt.report, 71)})
 		})
 	}
 }

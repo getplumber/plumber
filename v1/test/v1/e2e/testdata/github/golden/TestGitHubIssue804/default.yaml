@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so code from a fork runs with the repository's secrets.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

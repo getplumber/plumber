@@ -11,7 +11,11 @@ report: |
         "job": "semgrep-sast",
         "line": 5,
         "message": "Security job `semgrep-sast` is weakened by `when: manual`, which stops the scan from running automatically.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

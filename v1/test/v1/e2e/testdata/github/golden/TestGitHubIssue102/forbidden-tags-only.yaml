@@ -12,7 +12,7 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
-        "severity": "medium",
+        "severity": "low",
         "tag": "latest"
       },
       {
@@ -24,8 +24,12 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses image `node:latest` without a digest.",
-        "severity": "high",
+        "severity": "low",
         "tag": "latest"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    }
   }

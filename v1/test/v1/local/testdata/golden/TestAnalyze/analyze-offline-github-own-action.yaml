@@ -2,12 +2,16 @@ command: plumber analyze --offline --controls github.workflow.uses
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    },
     "findings": [
       {
         "code": "GH-WORKFLOW-USES-8",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "low",
         "file": "lib/main.js",
         "line": 3,
         "job": "",
@@ -22,3 +26,7 @@ stderr: |
   WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN found 1 finding
+  WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+      analyze:
+        min_score: B
