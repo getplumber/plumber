@@ -595,7 +595,7 @@ files:
         variables:
           enabled: true
           protected:
-            enabled: false
+            enabled: true
           masked:
             enabled: false
     mise:

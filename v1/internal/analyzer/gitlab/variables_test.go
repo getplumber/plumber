@@ -38,9 +38,17 @@ func TestReaderVariables(t *testing.T) {
 		want   want
 	}{
 		{
-			name:   "no membership: nothing read",
-			routes: map[string]route{projectPath: projectWith(`null`)},
-			want:   want{variables: map[string]model.Variable{}, reason: "missing right"},
+			name:   "no membership: GitLab refuses",
+			routes: map[string]route{projectPath: projectWith(`null`), projectVars: forbidden},
+			want:   want{variables: map[string]model.Variable{}, requests: []string{projectVars}, reason: "missing right"},
+		},
+		{
+			name: "an administrator without a membership: GitLab answers",
+			routes: map[string]route{
+				projectPath: projectWith(`{"project_access": null, "group_access": null}`),
+				projectVars: {body: `[{"key": "A", "value": "1", "variable_type": "env_var", "environment_scope": "*"}]`},
+			},
+			want: want{variables: map[string]model.Variable{"A": {Value: "1"}}, requests: []string{projectVars}},
 		},
 		{
 			name:   "developer: nothing read",

@@ -55,6 +55,7 @@ func TestControls(t *testing.T) {
 				"ci.run.authorized_functions: gitlab.ci.run.authorized_functions, reads pipeline, project",
 				"project.protection.branches: gitlab.project.protection.branches, reads branches, protected branches, project",
 				"project.protection.tags: gitlab.project.protection.tags, reads protected tags, tag list, pipeline",
+				"project.variables.protected: gitlab.project.variables.protected, reads variable list, pipeline",
 			},
 		},
 		{name: "every control left out", section: &configgitlab.Gitlab{}},

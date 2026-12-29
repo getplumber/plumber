@@ -883,11 +883,13 @@ checks don't run. The checks judge the project's own variables, not those of its
 
 #### `gitlab.project.variables.protected`
 
-Verifies that CI/CD settings variables are marked protected so they are not exposed to pipelines running on unprotected branches.
+Verifies that CI/CD settings variables are marked protected so they are not exposed to pipelines running on unprotected
+branches. The GitLab attack paths need this check. When the token can't list the variables, the check is "not run" and
+the run exits with 3.
 
 | Key | Type | Description |
 |---|---|---|
-| `enabled` | bool | Turns the check on or off. Off by default. |
+| `enabled` | bool | Turns the check on or off. On by default. |
 
 #### `gitlab.project.variables.masked`
 

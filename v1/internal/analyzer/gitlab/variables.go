@@ -62,7 +62,7 @@ func (r *reader) notRead(owner string, err error) {
 }
 
 func (r *reader) projectVariables(ctx context.Context) ([]*gitlab.ProjectVariable, error) {
-	if r.access() < gitlab.MaintainerPermissions {
+	if level := r.access(); level != gitlab.NoPermissions && level < gitlab.MaintainerPermissions {
 		return nil, errMissingRight
 	}
 	list, err := collect(func(p gitlab.PaginationOptionFunc) ([]*gitlab.ProjectVariable, *gitlab.Response, error) {

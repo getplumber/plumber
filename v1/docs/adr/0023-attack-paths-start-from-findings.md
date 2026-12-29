@@ -42,5 +42,5 @@ and so is a script that the parser can't read. A later checkout of the repositor
 the stranger's, so the steps after it are safe.
 
 On GitLab, a merge request pipeline always has the code of the merge request. What makes it dangerous is a secret that
-isn't protected, so the path starts from that finding. `gitlab.project.variables.protected` is off by default, and then
-there is no path.
+isn't protected, so the path starts from that finding. `gitlab.project.variables.protected` is on by default for that
+reason, unlike in v0. It needs the Maintainer role: with a lower one it doesn't run, and there is no path.

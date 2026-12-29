@@ -68,7 +68,6 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
   the attack used.
 - `testdata/checkout.yaml` says which versions of `actions/checkout` refuse a fork's code, as their `action.yml` said on
   2026-12-29. A case that uses another version needs its line there.
-- The GitLab paths need `gitlab.project.variables.protected`, which is off by default, so `TestPaths` turns it on.
 - The case names and captured files of v0's corpus (`control/testdata/corpus`) are unchanged. Its notes explain each
   verdict in more detail, with the tiers of the old score.
 

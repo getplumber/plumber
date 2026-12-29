@@ -94,7 +94,7 @@ var tokens = map[string]*providerToken{
 		name:    "GitLab",
 		read:    sync.OnceValue(func() string { return os.Getenv("GITLAB_TOKEN") }),
 		export:  "GITLAB_TOKEN",
-		access:  "the read_api scope and the Developer role on getplumber/examples/corpus",
+		access:  "the read_api scope and the Maintainer role on getplumber/examples/corpus",
 		plumber: "GITLAB_TOKEN",
 	},
 }
