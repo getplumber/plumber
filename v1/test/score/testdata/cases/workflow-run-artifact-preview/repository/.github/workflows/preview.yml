@@ -1,0 +1,21 @@
+name: preview
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+permissions:
+  actions: read
+jobs:
+  preview:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: site
+          path: site
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - run: curl --fail --user "$DEPLOY_KEY" --upload-file site/index.html https://preview.example.com/
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

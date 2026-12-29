@@ -52,11 +52,12 @@ func (f *File) steps(node *yaml.Node, owner string) []Step {
 			continue
 		}
 		step := Step{
-			ID:      scalar(yamldoc.Value(s, "id")),
-			If:      scalar(yamldoc.Value(s, "if")),
-			With:    scalars(yamldoc.Value(s, "with")),
-			Env:     scalars(yamldoc.Value(s, "env")),
-			Plumber: StepFacts{Line: s.Line},
+			ID:               scalar(yamldoc.Value(s, "id")),
+			If:               scalar(yamldoc.Value(s, "if")),
+			With:             scalars(yamldoc.Value(s, "with")),
+			Env:              scalars(yamldoc.Value(s, "env")),
+			WorkingDirectory: scalar(yamldoc.Value(s, "working-directory")),
+			Plumber:          StepFacts{Line: s.Line},
 		}
 		if run := yamldoc.Value(s, "run"); run != nil {
 			step.Run = located(run)

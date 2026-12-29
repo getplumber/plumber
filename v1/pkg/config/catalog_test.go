@@ -186,6 +186,7 @@ func TestCodesAreFrozen(t *testing.T) {
 		"GH-WORKFLOW-TRIGGERS-1":       {old: "ISSUE-705", severity: "high"},
 		"GH-WORKFLOW-TRIGGERS-2":       {old: "ISSUE-802", severity: "critical"},
 		"GH-WORKFLOW-TRIGGERS-3":       {old: "ISSUE-804", severity: "critical"},
+		"GH-WORKFLOW-TRIGGERS-4":       {severity: "critical"},
 		"GH-WORKFLOW-USES-1":           {old: "ISSUE-402", severity: "medium"},
 		"GH-WORKFLOW-USES-2":           {old: "ISSUE-417", severity: "high"},
 		"GH-WORKFLOW-USES-3":           {old: "ISSUE-701", severity: "high"},

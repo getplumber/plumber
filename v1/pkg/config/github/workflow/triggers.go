@@ -8,6 +8,7 @@ type Triggers struct {
 	UntrustedCacheWrites UntrustedCacheWrites `json:"untrusted_cache_writes"`
 	DangerousTriggers    DangerousTriggers    `json:"dangerous_triggers"`
 	UntrustedCheckout    UntrustedCheckout    `json:"untrusted_checkout"`
+	UntrustedArtifacts   UntrustedArtifacts   `json:"untrusted_artifacts"`
 }
 
 type UntrustedCacheWrites struct {
@@ -26,6 +27,10 @@ type UntrustedCheckout struct {
 	control.Toggle
 }
 
+type UntrustedArtifacts struct {
+	control.Toggle
+}
+
 func defaultTriggers() Triggers {
 	return Triggers{
 		Enabled: true,
@@ -38,6 +43,9 @@ func defaultTriggers() Triggers {
 			Enabled: true,
 		},
 		UntrustedCheckout: UntrustedCheckout{
+			Enabled: true,
+		},
+		UntrustedArtifacts: UntrustedArtifacts{
 			Enabled: true,
 		},
 	}
@@ -78,6 +86,16 @@ func triggers() control.Control {
 				Title:       "pull_request_target workflow explicitly checks out the PR head",
 				Description: "A workflow triggered by `pull_request_target` calls `actions/checkout` with an explicit `ref:` pointing at the pull request's head (e.g. `github.event.pull_request.head.sha`, `github.head_ref`). This is the exact pattern behind the March 2025 tj-actions/changed-files compromise (CVE-2025-30066): the workflow has access to the base repository's secrets AND it executes code controlled by the PR author. Any shell step that runs after the checkout is a direct path to secret exfiltration. Unlike the broader dangerous-triggers check (GH-WORKFLOW-TRIGGERS-2) which flags the trigger itself, this rule flags the actual exploitable combination.",
 				Remediation: "Either switch to the standard `pull_request` event (runs in the fork's context, no base-repo secrets), or remove the explicit `ref:` input so `actions/checkout` falls back to the base repository's SHA. If cross-context code must be examined, split the job: a small pull_request_target job gathers metadata, then hands off to a separate pull_request workflow that executes the fork code.",
+				Role:        control.RoleEntry,
+				EntryKind:   control.EntryPRTarget,
+			},
+			{
+				Code:        "GH-WORKFLOW-TRIGGERS-4",
+				Setting:     "untrusted_artifacts",
+				Severity:    control.SeverityCritical,
+				Title:       "Files of a fork's run executed with the repository's rights",
+				Description: "A job started by `workflow_run` downloads files that a pull request's run uploaded, and a later step runs them. A pull request from a fork can change the workflow that uploads these files, so its author chooses what is in them. The job that downloads them runs on the default branch, with the secrets and the token of the repository. Files extracted at the root of the workspace can also replace the repository's own scripts and `package.json`.",
+				Remediation: "Treat the downloaded files as data: extract them in a folder of their own, such as `path: ${{ runner.temp }}/artifact`, check what you read from them, and never run them. Run the pull request's code in the `pull_request` workflow, which has no secrets. If the job is only for the repository's own branches, add `if: github.event.workflow_run.head_repository.full_name == github.repository` to it.",
 				Role:        control.RoleEntry,
 				EntryKind:   control.EntryPRTarget,
 			},

@@ -1,0 +1,11 @@
+letter: A
+why: The files come from a pull request's run, but the job only copies them to the preview server and never runs them.
+  Nothing else is wrong.
+source: 'reconstruction of the workflow_run example in the GitHub Security Lab article on pwn requests'
+captured: '2026-12-29'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

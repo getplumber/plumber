@@ -46,8 +46,8 @@ v1/
       github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,
                              document/ what a check reads, need/ the needs its checks read, expression/ the values a
                              `${{ }}` can give, trace/ where a value comes from through step outputs, job outputs and
-                             env, and the checks, one file each, in
-                             control/workflow/<control>/ and control/repository/<control>/
+                             env, stranger/ how a workflow runs when a stranger starts it, and the checks, one
+                             file each, in control/workflow/<control>/ and control/repository/<control>/
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/ and need/ as for github, and the checks in
                              control/ci/<control>/ and control/project/<control>/. Like github, it gathers the
@@ -56,8 +56,8 @@ v1/
                              read in shape/, and the checks in control/<control>/
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
-    capability/              reads the shell of a CI script: its lines, the images it runs and the repository scripts
-                             it calls; and turns a glob into a regular expression
+    capability/              reads the shell of a CI script: its lines, the images it runs, the repository scripts
+                             it calls, and the folder of each command; and turns a glob into a regular expression
     check/                   checks, their needs, and the controls that group them
     policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)

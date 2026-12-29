@@ -388,6 +388,14 @@ Detects pull_request_target workflows that explicitly check out the pull request
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 
+#### `github.workflow.triggers.untrusted_artifacts`
+
+Detects workflow_run jobs that download the files of a pull request's run and then run them, with the repository's secrets and token.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+
 ### `github.workflow.permissions`
 
 The permissions the workflows give their token.

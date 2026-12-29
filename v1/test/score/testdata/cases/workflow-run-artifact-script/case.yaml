@@ -1,0 +1,12 @@
+letter: D
+why: Anyone can open a pull request, and its run uploads the files that preview.yml downloads. That job runs one of
+  them and holds DEPLOY_KEY. It's a D because GitHub asks a member to approve the first run of a new contributor.
+path: untrusted_code
+source: 'reconstruction of the workflow_run example in the GitHub Security Lab article on pwn requests'
+captured: '2026-12-29'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

@@ -95,7 +95,7 @@ func (p Place) StepAt(line int) (step model.Step, next []PlacedStep, found bool)
 	if i < 0 {
 		return model.Step{}, nil, false
 	}
-	return p.Steps[i], p.after(i), true
+	return p.Steps[i], p.After(i), true
 }
 
 func (p Place) shared(i int) bool {
@@ -124,7 +124,7 @@ func (p Place) Followed(i int) bool {
 	return i+1 < len(p.Steps) || p.caller != nil && p.caller.Followed(p.step)
 }
 
-func (p Place) after(i int) []PlacedStep {
+func (p Place) After(i int) []PlacedStep {
 	var out []PlacedStep
 	for _, s := range p.Steps[i+1:] {
 		out = append(out, PlacedStep{Step: s, File: p.File})
@@ -132,7 +132,7 @@ func (p Place) after(i int) []PlacedStep {
 	if p.caller == nil {
 		return out
 	}
-	return append(out, p.caller.after(p.step)...)
+	return append(out, p.caller.After(p.step)...)
 }
 
 func (d *Document) Hosts() []Host {

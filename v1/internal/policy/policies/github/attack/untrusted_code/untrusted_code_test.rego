@@ -16,10 +16,17 @@ after(event, facts) := object.union(started("workflow_run"), {
 	"upstream": object.union({"event": event, "state": "active", "types": []}, facts),
 })
 
-step(facts) := object.union(
-	{"uses": "", "inputs": {}, "commands": [], "parsed": true, "file": "ci.yml", "line": 12, "conditions": []},
+step(facts) := object.union_n([
+	{
+		"uses": "", "inputs": {}, "env": {}, "folder": ".", "parsed": true,
+		"file": "ci.yml", "line": 12, "conditions": [],
+	},
 	facts,
-)
+	{"commands": [
+	{"text": text, "folder": ".", "script": "", "into": ".", "paths": []} |
+		some text in object.get(facts, "commands", [])
+	]},
+])
 
 when(text) := object.union(build, {"conditions": [{"text": text, "excludes": [], "always": []}]})
 
@@ -40,7 +47,8 @@ job := {
 	"secrets": [{"name": "KEY", "file": "ci.yml", "line": 14}],
 	"permissions": [],
 	"started": "ci.yml",
-	"checkout": {"repository": "", "path": "", "allows": "", "read": true, "refuses": false},
+	"checkout": {"repository": "", "allows": "", "read": true, "refuses": false},
+	"step": step({"uses": "actions/checkout@v4"}),
 	"next": [build],
 }
 
@@ -51,7 +59,18 @@ following(upstream, ref) := {
 	"events": [after(event, {}) | some event in upstream],
 }
 
+downloading(event, inputs) := {
+	"link": {"refs": null},
+	"events": [after(event, {})],
+	"step": step({"uses": "actions/download-artifact@v8", "inputs": inputs}),
+}
+
+their_run := {"run-id": "${{ github.event.workflow_run.id }}", "github-token": "x"}
+
 cases := {
+	"the files of a pull request's run": {"job": downloading("pull_request", their_run), "want": {"D"}},
+	"the files of another run": {"job": downloading("issues", their_run), "want": set()},
+	"the files of this run": {"job": downloading("pull_request", {}), "want": set()},
 	"the head of a pull request": {"job": {}, "want": {"E"}},
 	"nothing to reach": {"job": {"secrets": []}, "want": set()},
 	"another event": {"job": {"events": [started("push")]}, "want": set()},
@@ -145,13 +164,13 @@ cases := {
 		"job": {"next": [step({"uses": "actions/setup-node@v4"}), step({"commands": ["git log"]})]},
 		"want": set(),
 	},
-	"code put in the workspace by name": {"job": {"checkout": {"path": "./"}}, "want": {"E"}},
+	"code put in the workspace by name": {"job": {"step": {"folder": "."}}, "want": {"E"}},
 	"their code replaced before the build": {
 		"job": {"next": [step({"uses": "actions/checkout@v4"}), build]},
 		"want": set(),
 	},
 	"their code kept, another folder is filled": {
-		"job": {"next": [step({"uses": "actions/checkout@v4", "inputs": {"path": "tools"}}), build]},
+		"job": {"next": [step({"uses": "actions/checkout@v4", "folder": "tools"}), build]},
 		"want": {"E"},
 	},
 	"their code fetched again": {
@@ -170,7 +189,7 @@ cases := {
 		),
 		"want": {"E"},
 	},
-	"code put in a folder": {"job": {"checkout": {"path": "pr"}}, "want": {"D"}},
+	"code put in a folder": {"job": {"step": {"folder": "pr"}}, "want": {"D"}},
 }
 
 test_grade[name] if {

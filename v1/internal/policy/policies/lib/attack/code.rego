@@ -4,11 +4,13 @@ package lib.attack
 # description: One of the commands runs what is in the repository's files, such as a build or its tests.
 runs_code(commands) if {
 	some command in commands
-	not _safe(command)
+	not safe(command)
 	regex.match(_runs, command)
 }
 
-_safe(command) if {
+# METADATA
+# description: The command only looks like it runs the files of the repository.
+safe(command) if {
 	some pattern in _safe_options
 	regex.match(pattern, command)
 }
@@ -18,6 +20,7 @@ _safe_options := {
 	`\s(ci|i|install|add)\s+(.*\s)?--ignore-scripts(\s|$)`,
 	`yarn\s+(-.*\s)?--ignore-scripts(\s|$)`,
 	`/activate(\s|$)`,
+	`\b(node|perl|ruby)\s+(-\S+\s+)*-[a-z]*e(\s|$)`,
 }
 
 _wrappers := `(?:(?:sudo|env|exec|nohup|time|xvfb-run|timeout\s+\S+|-\S+|\w+=\S*)\s+)*`

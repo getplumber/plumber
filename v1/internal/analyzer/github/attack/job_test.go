@@ -7,6 +7,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
 )
 
 func TestEnvironments(t *testing.T) {
@@ -33,7 +34,7 @@ func TestEnvironments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			tt.asked.File, tt.asked.Line = "ci.yml", 3
-			assert.Equal(t, tt.want, environments(&document.Document{Environments: tt.set}, []document.Environment{tt.asked}, []event{{Key: "issues", Name: "issues"}}))
+			assert.Equal(t, tt.want, environments(&document.Document{Environments: tt.set}, []document.Environment{tt.asked}, []stranger.Event{{Key: "issues", Name: "issues"}}))
 		})
 	}
 }

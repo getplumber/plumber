@@ -8,15 +8,18 @@ import (
 )
 
 func Calls(text string) (calls []string, parsed bool) {
-	c := caller{parser: syntax.NewParser()}
-	parsed = c.read(strings.ReplaceAll(text, "\r\n", "\n"))
-	return c.calls, parsed
+	commands, parsed := Commands(text, "")
+	for _, c := range commands {
+		calls = append(calls, c.Text)
+	}
+	return calls, parsed
 }
 
 type caller struct {
-	parser *syntax.Parser
-	depth  int
-	calls  []string
+	parser   *syntax.Parser
+	depth    int
+	folder   string
+	commands []Command
 }
 
 func (c *caller) read(src string) bool {
@@ -24,7 +27,20 @@ func (c *caller) read(src string) bool {
 	if err != nil {
 		return false
 	}
+	var folders []string
 	syntax.Walk(f, func(n syntax.Node) bool {
+		if n == nil {
+			if last := folders[len(folders)-1]; last != "" {
+				c.folder = last
+			}
+			folders = folders[:len(folders)-1]
+			return true
+		}
+		before := ""
+		if childShell(n) {
+			before = c.folder
+		}
+		folders = append(folders, before)
 		stmt, ok := n.(*syntax.Stmt)
 		if !ok {
 			return true
@@ -34,7 +50,7 @@ func (c *caller) read(src string) bool {
 			return true
 		}
 		words := values(src, call.Args)
-		c.calls = append(c.calls, strings.Join(words, " "))
+		c.commands = append(c.commands, c.command(src, call.Args, strings.Join(words, " ")))
 		if script, ok := inlineScript(src, call.Args, words); ok {
 			c.nested(script)
 		}
@@ -53,9 +69,11 @@ func (c *caller) read(src string) bool {
 
 func (c *caller) nested(src string) {
 	if c.depth < maxNesting {
+		folder := c.folder
 		c.depth++
 		c.read(src)
 		c.depth--
+		c.folder = folder
 	}
 }
 
