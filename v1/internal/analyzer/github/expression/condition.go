@@ -1,6 +1,8 @@
 package expression
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -109,4 +111,106 @@ func (c *evaluator) side() (value string, known bool) {
 	}
 	value, known = c.inputs[input]
 	return value, known
+}
+
+var number = regexp.MustCompile(`^\d`)
+
+const own = "\x00"
+
+func Own(name string) string {
+	return own + name
+}
+
+func Excludes(condition string, facts map[string]string) bool {
+	condition = strings.TrimSpace(condition)
+	if inner := Unwrap(condition); inner != condition {
+		condition = inner
+	} else if strings.Contains(condition, "${{") {
+		return false
+	}
+	if len(condition) > maxConditionLen {
+		return false
+	}
+	c := facter{tokens: token.FindAllString(condition, -1), facts: facts}
+	return c.or() == isFalse && !c.tooDeep && c.peek() == ""
+}
+
+type facter struct {
+	parser
+
+	facts map[string]string
+}
+
+func (c *facter) or() truth {
+	result := c.and()
+	for c.accept("||") {
+		result = max(result, c.and())
+	}
+	return result
+}
+
+func (c *facter) and() truth {
+	result := c.not()
+	for c.accept("&&") {
+		result = min(result, c.not())
+	}
+	return result
+}
+
+func (c *facter) not() truth {
+	c.depth++
+	defer func() { c.depth-- }()
+	if c.depth > MaxDepth {
+		c.tooDeep = true
+		return unknown
+	}
+	if c.accept("!") {
+		return -c.not()
+	}
+	left, known, result := c.side()
+	operator := c.peek()
+	if !slices.Contains(comparisons, operator) {
+		if known {
+			return truthOf(left != "" && !strings.EqualFold(left, "false") && left != "0" && left != "null")
+		}
+		return result
+	}
+	c.next()
+	right, knownRight, _ := c.side()
+	decided := known && knownRight && strings.HasPrefix(left, own) == strings.HasPrefix(right, own)
+	switch {
+	case decided && operator == "==":
+		return truthOf(strings.EqualFold(left, right))
+	case decided && operator == "!=":
+		return truthOf(!strings.EqualFold(left, right))
+	}
+	return unknown
+}
+
+func truthOf(b bool) truth {
+	if b {
+		return isTrue
+	}
+	return isFalse
+}
+
+func (c *facter) side() (value string, known bool, group truth) {
+	t := c.next()
+	switch {
+	case t == "(":
+		group = c.or()
+		c.accept(")")
+		return "", false, group
+	case strings.HasPrefix(t, "'"):
+		return strings.ReplaceAll(strings.TrimSuffix(t[1:], "'"), "''", "'"), true, unknown
+	case !name.MatchString(t):
+		return t, number.MatchString(t), unknown
+	case c.accept("("):
+		c.arguments()
+		return "", false, unknown
+	case containsFold(literals, t):
+		return t, true, unknown
+	}
+	value, known = c.facts[strings.ToLower(c.reference(t))]
+	return value, known, unknown
 }

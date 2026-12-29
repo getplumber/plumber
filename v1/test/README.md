@@ -59,6 +59,8 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
 
 - `group` is `incident` for a public attack or a real repository whose paths a person judged, `clean` for one with little
   to report, `own` for Plumber's repositories and examples, and `written` for a case made for this suite.
+- `path` names the kind of attack path that gives the letter, once v1 can find it. `injected_text` is a stranger's
+  text that runs in a script.
 - A fact that `case.yaml` leaves out is unknown.
 - Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
   group on GitLab. Anything else is a third party, a website of the same company included.
@@ -67,8 +69,9 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
 - The case names and captured files of v0's corpus (`control/testdata/corpus`) are unchanged. Its notes explain each
   verdict in more detail, with the tiers of the old score.
 
-For now, `TestCases` checks that each case is complete and that v1 reads its files without a problem. It compares the
-letter once v1 computes one.
+`TestCases` checks that each case is complete and that v1 reads its files without a problem. `TestPaths` looks for the
+attack paths: the worst one must have the letter of a case with a `path`, and no path can be worse than the letter of the
+others. v1 doesn't compute a letter for the whole repository yet.
 
 To add a case, create its folder and write the letter and the reason before you run the CLI on it. Each new public attack
 on a CI becomes a case.

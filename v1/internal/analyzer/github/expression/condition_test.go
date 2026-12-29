@@ -75,3 +75,52 @@ func TestInputName(t *testing.T) {
 		})
 	}
 }
+
+func TestExcludes(t *testing.T) {
+	t.Parallel()
+	facts := map[string]string{
+		"github.event_name": "issues", "github.repository": Own("repository"), "fork.name": Own("fork"), "fork.is": "true", "off": "false",
+	}
+	type want struct {
+		excluded bool
+	}
+	tests := []struct {
+		condition string
+		want      want
+	}{
+		{condition: "github.event_name == 'push'", want: want{excluded: true}},
+		{condition: "${{ github.event_name != 'issues' }}", want: want{excluded: true}},
+		{condition: "github.event_name == 'Issues'"},
+		{condition: "github.event_name == 'push' && contains(a.b, 'x')", want: want{excluded: true}},
+		{condition: "github.event_name == 'push' || contains(a.b, 'x')"},
+		{condition: "contains(a.b, 'x')"},
+		{condition: "!contains(a.b, 'x')"},
+		{condition: "fork.name == github.repository", want: want{excluded: true}},
+		{condition: "fork.name != github.repository"},
+		{condition: "github.repository == 'acme/app'"},
+		{condition: "github.repository != 'acme/app'"},
+		{condition: "!fork.is", want: want{excluded: true}},
+		{condition: "fork.is == false", want: want{excluded: true}},
+		{condition: "off", want: want{excluded: true}},
+		{condition: "false", want: want{excluded: true}},
+		{condition: "0", want: want{excluded: true}},
+		{condition: "!(github.event_name == 'issues')", want: want{excluded: true}},
+		{condition: "(github.event_name == 'push') == true"},
+		{condition: "a.b == 'x'"},
+		{condition: "github.event_name > 'a'"},
+		{condition: "${{ off }} && true"},
+		{condition: "off )"},
+		{condition: "off && '" + strings.Repeat("x", maxConditionLen) + "'"},
+		{condition: strings.Repeat("(", MaxDepth+1) + "off" + strings.Repeat(")", MaxDepth+1)},
+		{condition: strings.Repeat("!", MaxDepth+1) + "off"},
+		{condition: ""},
+		{condition: ")"},
+		{condition: "&& off"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.condition, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.excluded, Excludes(tt.condition, facts))
+		})
+	}
+}

@@ -210,7 +210,7 @@ jobs:
       - run: echo
 `,
 			want: want{workflow: &Workflow{
-				Plumber: File{Path: "ci.yml"}, Name: "CI", On: On{"push": {}}, Env: map[string]Scalar{"A": {Value: "a", Line: 3}}, CacheMode: &CacheMode{Value: "read", Line: 4},
+				Plumber: File{Path: "ci.yml"}, Name: "CI", On: On{"push": {Plumber: EventFacts{Line: 2}}}, Env: map[string]Scalar{"A": {Value: "a", Line: 3}}, CacheMode: &CacheMode{Value: "read", Line: 4},
 				Jobs: []Job{{
 					ID: "build", Plumber: JobFacts{Line: 6}, If: "true", Env: map[string]Scalar{"B": {Value: "b", Line: 8}}, Outputs: map[string]Scalar{"c": {Value: "d", Line: 9}},
 					CacheMode: &CacheMode{Value: "write", Line: 10},
@@ -228,6 +228,29 @@ jobs:
 			got, err := Parse("ci.yml", []byte(tt.yaml))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want.workflow, got)
+		})
+	}
+}
+
+func TestEnvironment(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		environment Scalar
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none"},
+		{name: "a name", yaml: "prod\n", want: want{environment: Scalar{Value: "prod", Line: 1}}},
+		{name: "a mapping", yaml: "url: https://example.com\nname: prod\n", want: want{environment: Scalar{Value: "prod", Line: 2}}},
+		{name: "a mapping without a name", yaml: "url: https://example.com\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.environment, environment(node(t, tt.yaml)))
 		})
 	}
 }

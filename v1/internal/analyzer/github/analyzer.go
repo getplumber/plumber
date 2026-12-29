@@ -5,10 +5,10 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/attack"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
@@ -43,21 +43,29 @@ func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings, a.capabilities)
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	doc, err := Load(in.Files)
 	if err != nil {
-		return nil, err
+		return analyzer.Result{}, err
 	}
 	controls = analyzer.Fetch(ctx, in, a.Name(), controls, needs(in, doc, controls, a.settings), reason)
 	doc.Environment, doc.Degraded, doc.Repository = in.Environment, in.Degraded, repository(in)
+	return Judge(ctx, in, doc, controls)
+}
+
+func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, controls []check.Control) (analyzer.Result, error) {
 	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
+	if err != nil {
+		return analyzer.Result{}, err
+	}
+	paths, err := attack.InjectedText(ctx, doc, findings)
 	chains := doc.Chains()
 	for i, f := range findings {
 		if chain, ok := chains[f.File]; ok {
 			findings[i].Message += " Imported through `" + strings.Join(chain, "` > `") + "`."
 		}
 	}
-	return findings, err
+	return analyzer.Result{Findings: findings, Paths: paths}, err
 }
 
 func repository(in analyzer.Input) string {

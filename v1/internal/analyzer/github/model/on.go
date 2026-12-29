@@ -12,9 +12,12 @@ import (
 type On map[string]Event
 
 type Event struct {
+	Types      []string `json:"types,omitempty"`
 	Workflows  []string `json:"workflows,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	TagsIgnore []string `json:"tags-ignore,omitempty"`
+
+	Plumber EventFacts `json:"-"`
 }
 
 func (o On) Events() []string {
@@ -29,14 +32,15 @@ func on(node *yaml.Node) On {
 	if node.Kind == yaml.MappingNode {
 		yamldoc.Pairs(node, func(key, value *yaml.Node) {
 			out[key.Value] = Event{
-				Workflows: sequence(yamldoc.Value(value, "workflows")),
-				Tags:      sequence(yamldoc.Value(value, "tags")), TagsIgnore: sequence(yamldoc.Value(value, "tags-ignore")),
+				Types: sequence(yamldoc.Value(value, "types")), Workflows: sequence(yamldoc.Value(value, "workflows")),
+				Tags: sequence(yamldoc.Value(value, "tags")), TagsIgnore: sequence(yamldoc.Value(value, "tags-ignore")),
+				Plumber: EventFacts{Line: key.Line},
 			}
 		})
 		return out
 	}
-	for _, event := range sequence(node) {
-		out[event] = Event{}
+	for _, event := range locatedSequence(node) {
+		out[event.Value] = Event{Plumber: EventFacts{Line: event.Line}}
 	}
 	return out
 }

@@ -30,15 +30,20 @@ func (r Run) under(condition string) Run {
 	return r
 }
 
-func (d *Document) Runs() map[string][]Run {
-	s := starter{runs: map[string][]Run{}, workflows: map[string]*model.Workflow{}, actions: d.actionsByKey()}
+func (d *Document) workflowsByKey() map[string]*model.Workflow {
+	out := map[string]*model.Workflow{}
 	for _, w := range d.Workflows {
-		s.workflows[model.Reference{Path: w.Plumber.Path}.Key()] = w
+		out[model.Reference{Path: w.Plumber.Path}.Key()] = w
 	}
-	maps.Copy(s.workflows, d.Imports.Own)
+	maps.Copy(out, d.Imports.Own)
 	for _, w := range d.Imports.Workflows {
-		s.workflows[w.Plumber.Reference.Key()] = w
+		out[w.Plumber.Reference.Key()] = w
 	}
+	return out
+}
+
+func (d *Document) Runs() map[string][]Run {
+	s := starter{runs: map[string][]Run{}, workflows: d.workflowsByKey(), actions: d.actionsByKey()}
 	for _, w := range d.Workflows {
 		run := Run{Workflow: w, Conditions: []string{}}
 		if len(run.Events()) == 0 {

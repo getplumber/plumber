@@ -17,6 +17,7 @@ import (
 type Config struct {
 	Variables map[string]Variable `json:"variables,omitempty"`
 	Includes  []Included          `json:"includes"`
+	Workflow  Workflow            `json:"workflow,omitzero"`
 	Jobs      []Job               `json:"jobs"`
 
 	Plumber ConfigFacts `json:"-"`
@@ -29,6 +30,10 @@ type Config struct {
 
 	left    int
 	reached []string
+}
+
+type Workflow struct {
+	Rules []Rule `json:"rules,omitempty"`
 }
 
 type Job struct {
@@ -104,6 +109,7 @@ func Build(main Source, includes []Source) (*Config, error) {
 func (c *Config) globals() {
 	c.Plumber.DefaultImage = c.defaultImage()
 	c.Variables = c.variables(c.top("variables"))
+	c.Workflow = Workflow{Rules: c.rules(c.value(c.top("workflow"), "rules"))}
 }
 
 func merge(main Source, includes []Source) (*Config, error) {

@@ -1,0 +1,67 @@
+package attack
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
+)
+
+func TestInjectedText(t *testing.T) {
+	t.Parallel()
+	const file = model.WorkflowsDir + "/ci.yml"
+	found := func(line int, job string, refs ...string) finding.Finding {
+		return finding.Finding{Code: "GH-WORKFLOW-RUN-1", File: file, Line: line, Job: job, Refs: refs}
+	}
+	type want struct {
+		grades []string
+	}
+	tests := []struct {
+		name     string
+		yaml     string
+		findings []finding.Finding
+		want     want
+	}{
+		{
+			name:     "an issue",
+			yaml:     "on: issues\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(6, "a", "github.event.issue.title")},
+			want:     want{grades: []string{"E"}},
+		},
+		{
+			name:     "another job",
+			yaml:     "on: issues\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(6, "b", "github.event.issue.title")},
+		},
+		{
+			name:     "a step for another event",
+			yaml:     "on: [issues, push]\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n        if: github.event_name == 'push'\n",
+			findings: []finding.Finding{found(6, "a", "github.event.issue.title")},
+		},
+		{
+			name:     "a run that follows a pull request",
+			yaml:     "name: CI\non:\n  pull_request:\n  workflow_run: {workflows: [CI]}\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - run: x\n",
+			findings: []finding.Finding{found(9, "a", "github.event.workflow_run.head_branch")},
+			want:     want{grades: []string{"D"}},
+		},
+		{name: "a finding about something else", yaml: "on: issues\n", findings: []finding.Finding{found(1, "a")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, err := model.Parse(file, []byte(tt.yaml))
+			require.NoError(t, err)
+			paths, err := InjectedText(t.Context(), &document.Document{Workflows: []*model.Workflow{w}}, tt.findings)
+			require.NoError(t, err)
+			var grades []string
+			for _, p := range paths {
+				grades = append(grades, p.Grade)
+			}
+			assert.Equal(t, tt.want.grades, grades)
+		})
+	}
+}

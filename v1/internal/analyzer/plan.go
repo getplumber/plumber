@@ -224,12 +224,16 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		if err != nil {
 			return report.Report{}, fmt.Errorf("%s: %w", s.analyzer.Name(), err)
 		}
-		for i := range found {
-			found[i].Analyzer = s.analyzer.Name()
+		for i := range found.Findings {
+			found.Findings[i].Analyzer = s.analyzer.Name()
 		}
-		r.Findings = append(r.Findings, found...)
+		for i := range found.Paths {
+			found.Paths[i].Analyzer = s.analyzer.Name()
+		}
+		r.Findings, r.Paths = append(r.Findings, found.Findings...), append(r.Paths, found.Paths...)
 	}
 	finding.Sort(r.Findings)
+	finding.SortPaths(r.Paths)
 	r.Degraded = in.Degraded.List()
 	return r, nil
 }

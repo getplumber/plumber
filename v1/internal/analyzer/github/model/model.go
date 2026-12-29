@@ -29,6 +29,7 @@ type Job struct {
 	If              string            `json:"if,omitempty"`
 	Uses            string            `json:"uses,omitempty"`
 	Permissions     *Permissions      `json:"permissions,omitempty"`
+	Environment     Scalar            `json:"environment,omitzero"`
 	Env             map[string]Scalar `json:"env,omitempty"`
 	Outputs         map[string]Scalar `json:"outputs,omitempty"`
 	CacheMode       *CacheMode        `json:"cache-mode,omitempty"`
@@ -112,6 +113,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	}
 	j.If = scalar(yamldoc.Value(node, "if"))
 	j.Permissions = permissions(node)
+	j.Environment = environment(yamldoc.Value(node, "environment"))
 	j.Env = scalars(yamldoc.Value(node, "env"))
 	j.Outputs = scalars(yamldoc.Value(node, "outputs"))
 	j.With = scalars(yamldoc.Value(node, "with"))
@@ -129,6 +131,16 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	}
 	j.Steps = w.Plumber.steps(yamldoc.Value(node, "steps"), "job "+j.ID)
 	return j
+}
+
+func environment(node *yaml.Node) Scalar {
+	if node != nil && node.Kind == yaml.MappingNode {
+		node = yamldoc.Value(node, "name")
+	}
+	if node == nil {
+		return Scalar{}
+	}
+	return located(node)
 }
 
 func (w *Workflow) container(node *yaml.Node, combinations func() []map[string]string) *Container {

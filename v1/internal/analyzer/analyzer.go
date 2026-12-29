@@ -33,7 +33,12 @@ type Analyzer interface {
 	Markers() []string
 	Flags() []Flag
 	Controls() []check.Control
-	Run(ctx context.Context, in Input, controls []check.Control) ([]finding.Finding, error)
+	Run(ctx context.Context, in Input, controls []check.Control) (Result, error)
+}
+
+type Result struct {
+	Findings []finding.Finding
+	Paths    []finding.Path
 }
 
 type Document interface {

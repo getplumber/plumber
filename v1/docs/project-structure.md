@@ -52,7 +52,8 @@ v1/
                              files offline; model/, document/ and need/ as for github, and the checks in
                              control/ci/<control>/ and control/project/<control>/
       mise/                  the mise analyzer: model/, document/ and need/ as for github, the data several checks
-                             read in shape/, and the checks in control/<control>/
+                             read in shape/, and the checks in control/<control>/; github and
+                             gitlab gather the facts of the attack paths in attack/
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
     capability/              reads the shell of a CI script: its lines, the images it runs and the repository scripts
@@ -61,7 +62,7 @@ v1/
     policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)
     finding/                 findings and attack paths
-    report/                  what a run returns: its findings, then its score
+    report/                  what a run returns: its findings and attack paths, then its score
     score/                   the score and its gates (8)
     output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (12)
     publish/                 score push, platform push, MR comment, badge
@@ -253,7 +254,10 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
     environments, workflow states and default token permissions in settings controls of the `github` analyzer.
 
     Then the `mise` analyzer (monorepo#1054): the checks of the old CLI, offline and on both providers.
-12. Outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
+12. The Plumber Score and its attack paths (monorepo#1094): the [score cases](../test/README.md#the-score-cases), each kind of path
+    on both providers ([ADR 0023](adr/0023-attack-paths-start-from-findings.md)), then the number, the gate and the text report.
+
+    Then the outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version and the three scores, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
