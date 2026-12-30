@@ -11,7 +11,7 @@ The layout takes from well-known Go CLIs:
 - a thin `main` and an options struct per command, with the work outside the command package (helm)
 - one package per command group (kubectl)
 - command wiring, logging and exit codes (golangci-lint)
-- a small public `pkg/` for one consumer, the platform, and `internal/` for the rest
+- everything in `internal/`, so that the code can change freely
 
 ## Target layout
 
@@ -20,44 +20,37 @@ Packages marked with a step number don't exist yet.
 ```
 v1/
   cmd/plumber/main.go        build info, run the root command, exit code
-  pkg/                       the API the platform imports (see Public API)
+  internal/
+    cli/                     the root command, and one package per command group
     config/                  the .plumber.yaml types, their defaults and the catalog of issue codes
       control/               what both providers share: the enabled toggle, the catalog's types, common issues
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place controls, on both providers, one file per control
-    identity/                finding identity (10)
-    gitlab/                  fetch and parse a GitLab project, as the platform's snapshot worker does (16)
-  internal/
-    cli/                     the root command, and one package per command group
-    log/                     the zerolog logger
-    preflight/               checks the token and rights the chosen options need (8)
-    env/                     finds and loads .plumber.yaml with Viper, and binds flags
-    git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
-    jsonkey/                 JSON key names of the Go types
-    tomldoc/                 decodes TOML with the line of every key
-    yamldoc/                 decodes YAML with the line of every node
-    provider/                the contract of a forge, and the counter of its API requests
-      github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs
-    workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
-      pathglob/              matches repository paths with globs, the same way for the clone and the analyzers
-      symlink/               finds where a repository path leads once its links are followed
-    analyzer/                the analyzers' contract, the plan that picks them, runs them and merges their findings, and
-                             the reads that fill the needs of their checks
-      github/                the github analyzer: loads the workflows and what they import; model/ holds the parsed files,
-                             document/ what a check reads, need/ the needs its checks read, expression/ the values a
-                             `${{ }}` can give, trace/ where a value comes from through step outputs, job outputs and
-                             env, stranger/ how a workflow runs when a stranger starts it, and the checks, one
-                             file each, in control/workflow/<control>/ and control/repository/<control>/
+      loader/                finds and loads .plumber.yaml with Viper, and binds flags
+    analyzer/                the analyzers' contract, and the reads that fill the needs of their checks
+      github/                the github analyzer: loads the workflows and what they import. The checks are in
+                             workflow/<control>/ and repository/<control>/, one file each
+        model/               the parsed files
+        document/            what a check reads
+        need/                the needs its checks read
+        expression/          the values a `${{ }}` can give
+        dataflow/            where a value comes from, through step outputs, job outputs and env
+        remotecode/          the commands of a script that download code and run it
+        stranger/            how a workflow runs when a stranger starts it
+        attack/              the facts of the attack paths, one file per kind of path
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
-                             files offline; model/, document/ and need/ as for github, and the checks in
-                             control/ci/<control>/ and control/project/<control>/. Like github, it gathers the
-                             facts of the attack paths in attack/, one file per kind of path
-      mise/                  the mise analyzer: model/, document/ and need/ as for github, the data several checks
-                             read in shape/, and the checks in control/<control>/
-      control/<control>/     the data work of a control both providers have
+                             files offline. The checks are in ci/<control>/ and project/<control>/, and model/,
+                             document/, need/, expression/ and attack/ are as for github
+      mise/                  the mise analyzer: the checks are in <control>/, and model/, document/ and need/ are
+                             as for github
+        policyinput/         the data that several policies read
+        misetest/            what the tests of its checks share
+      shared/                what the controls of both providers share
+        image/               image references
+        refpattern/          branch and tag patterns
+        runner/              the labels of runners, and what a job needs one for
       registry/              builds every analyzer from the configuration, and lists their flags
-    capability/              reads the shell of a CI script: its lines, the images it runs, the repository scripts
-                             it calls, and the folder of each command; and turns a glob into a regular expression
+    plan/                    picks the analyzers and controls of a run, runs them and merges their findings
     check/                   checks, their needs, and the controls that group them
     policy/                  compiles the embedded Rego and evaluates one check's policy
       policies/              embedded Rego (see Policies)
@@ -65,7 +58,20 @@ v1/
     report/                  what a run returns: its findings and attack paths, then its score
     score/                   the letter, the points and the severities
     output/                  exit codes, and one package per format: text and json, then csv, sarif, ocsf, junit, glsast, pbom (12)
-    publish/                 score push, platform push, MR comment, badge
+    provider/                the contract of a forge, and the counter of its API requests
+      github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs
+    git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
+    workspace/               the files of a run: the working directory, or a sparse clone at the resolved commit
+    shell/                   reads the shell of a CI script: its lines, the images it runs, the repository scripts it
+                             calls, and the folder of each command
+    glob/                    turns a glob into a regular expression
+    pathglob/                matches repository paths with globs, the same way for the clone and the analyzers
+    symlink/                 finds where a repository path leads once its links are followed
+    log/                     the zerolog logger
+    jsonkey/                 JSON key names of the Go types
+    tomldoc/                 decodes TOML with the line of every key
+    yamldoc/                 decodes YAML with the line of every node
+    publish/                 score push, platform push, MR comment, badge (not written yet)
   test/                      the black-box suite
 ```
 
@@ -77,9 +83,9 @@ Rules for the code:
 - Nothing under `v1/` imports the old packages. `depguard` fails the lint when it does.
 - Only `internal/cli` imports cobra and binds flags. Other packages take their inputs as arguments and write to
   an `io.Writer`, so a unit test calls them directly. Nothing uses viper's global: each command that reads the
-  configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
+  configuration builds a `loader.Loader` with `loader.New()`, which holds its own instance. Only `internal/config/loader` imports
   viper.
-- Only `internal/env` reads `.plumber.yaml`, and `pkg/config` touches no file
+- Only `internal/config/loader` reads `.plumber.yaml`, and `internal/config` touches no file
   ([ADR 0016](decisions/0016-viper-loads-the-configuration.md)). Only `internal/git` runs the `git` binary
   ([ADR 0018](decisions/0018-read-a-remote-repository-through-a-sparse-clone.md)).
 - Every command and flag has a description, and a test fails when one hasn't.
@@ -88,9 +94,9 @@ Rules for the code:
   its own errors. Only `main` exits ([ADR 0002](decisions/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
   every node, and each check builds its policy's input from it in Go, in a package per control under its analyzer,
-  such as `internal/analyzer/gitlab/control/ci/jobs`. The document lives in the analyzer's `document` and the
+  such as `internal/analyzer/gitlab/ci/jobs`. The document lives in the analyzer's `document` and the
   needs in its `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
-  `internal/analyzer/control/<control>`, such as the image references of `container`
+  `internal/analyzer/shared`, such as the image references of `image`
   ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A model keeps the names and nesting of what it reads: the official GitHub, GitLab or mise schema for a file, and the
   API's own names for an answer, such as the includes of GitLab's lint API. It holds only what the checks read.
@@ -104,31 +110,24 @@ Rules for the code:
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](decisions/0005-leave-out-what-the-model-cannot-read.md)).
 
-## Public API
+## No public API
 
-`platform/backend` in [getplumber/monorepo](https://github.com/getplumber/monorepo) imports the old packages:
+v1 has no public Go package until after `v1.0.0` ([ADR 0026](decisions/0026-no-public-go-package-before-v1-ships.md)).
+`platform/backend` in [getplumber/monorepo](https://github.com/getplumber/monorepo) stays on the old packages until
+step 16, which chooses what becomes public. It imports:
 
-| Today | What it uses | New home |
-|---|---|---|
-| `configuration` | `ControlsConfig`, `LoadPlumberConfigFromBytes`, `ValidControlNames`, `ExtendsPlumberDefault`, `ConfigSchemaFor`, `SchemaField`, `ParseRequiredExpression`, `Configuration`, `NewDefaultConfiguration` | `pkg/config`; its Go types replace `ConfigSchemaFor` |
-| `defaultConfig` | `Get` | `pkg/config` |
-| `control` | `Catalog`, `CatalogDocument`, `CatalogControl`, `CatalogIssueType`, `GitLabControls`, `ScoreLetterFromPoints` | `pkg/config`; `GradeOf` replaces `ScoreLetterFromPoints` |
-| `capability` | `BuiltinYAML` | `pkg/config` |
-| `finding/identity` | `Fields`, `FromMap`, `Of`, `RecipeVersion` | `pkg/identity` |
-| `gitlab` | about 25 functions and types: project details, CI configuration, variables, protections, approvals, security policies, includes and components | `pkg/gitlab` |
-
-- A package or an exported name of `pkg/` exists because the platform or the new CLI needs it. Its name
-  explains itself, since the code has no comments, and no cobra or viper type appears in a signature.
-- The platform moves once, at step 16. It stores policies under the v0 names, which the released CLI reads, so
-  an earlier move would have to translate them back.
-- Until the switch, `release/v1` has no release. The platform then pins a pre-release tag, `v1.0.0-alpha.N`,
-  never a pseudo-version. The workflow that pushes these tags comes with the move.
-- Import paths keep their `v1/` directory after the switch: `github.com/getplumber/plumber/v1/pkg/config` names
-  a directory, not a major version.
+| Package | What it uses |
+|---|---|
+| `configuration` | `ControlsConfig`, `LoadPlumberConfigFromBytes`, `ValidControlNames`, `ExtendsPlumberDefault`, `ConfigSchemaFor`, `SchemaField`, `ParseRequiredExpression`, `Configuration`, `NewDefaultConfiguration` |
+| `defaultConfig` | `Get` |
+| `control` | `Catalog`, `CatalogDocument`, `CatalogControl`, `CatalogIssueType`, `GitLabControls`, `ScoreLetterFromPoints` |
+| `capability` | `BuiltinYAML` |
+| `finding/identity` | `Fields`, `FromMap`, `Of`, `RecipeVersion` |
+| `gitlab` | about 25 functions and types: project details, CI configuration, variables, protections, approvals, security policies, includes and components |
 
 ## Configuration
 
-The Go types of `pkg/config` are the only model of `.plumber.yaml`. There is no JSON Schema, so editors get none,
+The Go types of `internal/config` are the only model of `.plumber.yaml`. There is no JSON Schema, so editors get none,
 and Go checks the allowed values. [config-reference.md](config-reference.md) says how the file is found and read,
 and describes every key.
 
@@ -244,12 +243,12 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
     - the resolved pipeline: the lint API at the analyzed commit, the file of each job, CI/CD variables, offline
       `include:local` and `--ci-file` ([ADR 0019](decisions/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
       separate static and resolve step. The connection stays in `internal/provider/gitlab`, the reads are needs of the
-      `gitlab` analyzer ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)), and `pkg/gitlab` waits for the
-      platform move at step 16.
+      `gitlab` analyzer ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)), and the platform keeps its
+      own until step 16.
     - the policies, one control per PR.
     - settings: the controls of the `gitlab` analyzer that read the settings, and their policies.
 
-    Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. `pkg/identity` comes with the first
+    Each PR adds the `TestGitLabIssue*` rows of its checks to `test/v1/e2e`. Finding identity comes with the first
     findings the platform reads.
 11. GitHub: the same stages, with actions and reusable workflows in resolve, and protections, rulesets,
     environments, workflow states and default token permissions in settings controls of the `github` analyzer.
@@ -274,8 +273,8 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
     [poutine](https://github.com/boostsecurityio/poutine): first an inventory in `v1/docs/` that maps each of their
     rules to an existing check, a new one, or the reason to leave it out. Then the missing checks, one family per
     PR, with Plumber's own issue codes.
-16. Platform: `platform/backend` moves to the `pkg/` packages, and its stored policies to the v1 names
-    ([monorepo#939](https://github.com/getplumber/monorepo/issues/939)).
+16. Platform, after `v1.0.0`: choose the public packages, move `platform/backend` to them, and its stored policies
+    to the v1 names ([monorepo#939](https://github.com/getplumber/monorepo/issues/939)).
 17. `config init` (monorepo#972): its questions on the v1 controls and checks, and its answers written on top of
     `config.Default()`. The switch deletes the old `cmd/init.go` and its `test/v0` rows, so this step reads them
     from the last commit before the switch, and released binaries have no `config init` between the two.

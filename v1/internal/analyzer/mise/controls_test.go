@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
+	configmise "github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
 func TestControls(t *testing.T) {

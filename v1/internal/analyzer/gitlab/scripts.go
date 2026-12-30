@@ -11,8 +11,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
-	"github.com/getplumber/plumber/v1/internal/capability"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
 const maxScriptBytes = 256 << 10
@@ -47,7 +47,7 @@ func readScripts(in analyzer.Input, files fs.FS, ci *model.Config) map[string][]
 		case len(data[i]) > maxScriptBytes:
 			in.Log.Warn().Msgf("gitlab: the script %s is over %d KiB, so what it runs isn't checked", path, maxScriptBytes>>10)
 		default:
-			out[path] = capability.Read(string(data[i])).Commands
+			out[path] = shell.Read(string(data[i])).Commands
 		}
 	}
 	return out
@@ -60,7 +60,7 @@ func scriptPaths(ci *model.Config) []string {
 			continue
 		}
 		for _, s := range job.Plumber.Scripts {
-			out = append(out, capability.Read(s.Text).Paths...)
+			out = append(out, shell.Read(s.Text).Paths...)
 		}
 	}
 	slices.Sort(out)

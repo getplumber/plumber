@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/env"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 func TestNewCmd(t *testing.T) {
@@ -72,7 +72,7 @@ func TestLoad(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, path, err := load(env.New(), tt.file)
+			cfg, path, err := load(loader.New(), tt.file)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -83,7 +83,7 @@ func TestLoad(t *testing.T) {
 		})
 	}
 	require.NoError(t, os.WriteFile(filepath.Join(dir, plumberconfig.DefaultFile), []byte("version: \"3.0\"\n"), 0o600))
-	_, path, err := load(env.New(), "")
+	_, path, err := load(loader.New(), "")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(dir, plumberconfig.DefaultFile), path)
 }

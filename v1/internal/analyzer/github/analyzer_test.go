@@ -13,15 +13,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/control"
+	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
-	"github.com/getplumber/plumber/v1/pkg/config"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
-	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
 )
 
 type forge string
@@ -154,7 +154,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			var got map[string]string
 			read := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
-				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
+				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs: {}\n")}}, Environment: tt.environment}
 			_, err := New(config.Default().Github, nil).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})

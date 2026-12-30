@@ -12,9 +12,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/config"
+	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 	"github.com/getplumber/plumber/v1/internal/provider"
-	"github.com/getplumber/plumber/v1/pkg/config"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
 )
 
 type Analyzer struct {

@@ -10,9 +10,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
-	"github.com/getplumber/plumber/v1/internal/capability"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
 const miseLocked = "MISE_LOCKED"
@@ -95,7 +95,7 @@ func installingSteps(host document.Host) []installingStep {
 				Step:   stranger.StepOf(s, place.File, nil),
 				Locked: cmp.Or(s.Env[miseLocked].Value, host.Job.Env[miseLocked].Value, host.Workflow.Env[miseLocked].Value),
 			}
-			step.WorkingDirectory = capability.Folder(step.Inputs["working_directory"])
+			step.WorkingDirectory = shell.Folder(step.Inputs["working_directory"])
 			out = append(out, step)
 		}
 	}

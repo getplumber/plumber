@@ -17,22 +17,22 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/members"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/mergerequest"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/protection"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/securitypolicy"
-	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/members"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/mergerequest"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/protection"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/securitypolicy"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/variables"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/config/control"
+	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
+	configproject "github.com/getplumber/plumber/v1/internal/config/gitlab/project"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
-	configproject "github.com/getplumber/plumber/v1/pkg/config/gitlab/project"
 )
 
 type forge string
@@ -745,7 +745,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			var got map[string]string
 			read := check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
-				return container.ForbiddenTagsInput(nil, container.ForbiddenTagsSettings{}), nil
+				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: x\n")}}, Environment: tt.environment}
 			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "ci.image", Checks: []check.Check{read}}})

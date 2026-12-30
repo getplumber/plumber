@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/control"
 )
 
 var errWrite = errors.New("write failed")

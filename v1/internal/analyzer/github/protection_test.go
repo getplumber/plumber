@@ -11,7 +11,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	configrepository "github.com/getplumber/plumber/v1/pkg/config/github/repository"
+	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
 )
 
 type settingsRepository struct {

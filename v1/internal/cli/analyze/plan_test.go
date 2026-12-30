@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 //nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
@@ -40,7 +40,7 @@ func TestAnalyzeCommandNewPlan(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logger := zerolog.Nop()
-			c := &analyzeCommand{log: &logger, opts: tt.opts, env: newAnalyzeCommand(&logger, "1.0.0").env}
+			c := &analyzeCommand{log: &logger, opts: tt.opts, loader: newAnalyzeCommand(&logger, "1.0.0").loader}
 			cmd := &cobra.Command{}
 			cmd.SetContext(t.Context())
 			plan, err := c.newPlan(cmd, tt.args, registry.Build(config.Default()))

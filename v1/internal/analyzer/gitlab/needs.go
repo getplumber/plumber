@@ -7,11 +7,11 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
+	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
 
 type fetched struct {
@@ -87,7 +87,7 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.R
 			return err
 		},
 		need.Tags.Name: func(ctx context.Context) (err error) {
-			f.tags, err = r.tags(ctx, protection.TagPatterns(s.Project.Protection.Tags.NamePatterns))
+			f.tags, err = r.tags(ctx, refpattern.TagPatterns(s.Project.Protection.Tags.NamePatterns))
 			return err
 		},
 		need.ApprovalRules.Name: func(ctx context.Context) (err error) {

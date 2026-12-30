@@ -13,8 +13,8 @@ import (
 	"github.com/open-policy-agent/opa/v1/ast"
 	"github.com/open-policy-agent/opa/v1/rego"
 
+	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 //go:embed policies

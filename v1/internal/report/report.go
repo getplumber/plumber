@@ -1,8 +1,8 @@
 package report
 
 import (
+	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Report struct {

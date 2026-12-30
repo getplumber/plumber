@@ -9,8 +9,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 const fullPaths = 5

@@ -17,10 +17,10 @@ import (
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/container"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/remotecode"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
 )
 
@@ -42,7 +42,7 @@ type fetch struct {
 }
 
 type fetched struct {
-	commands []source.Command
+	commands []remotecode.Command
 	complete bool
 	err      error
 }
@@ -55,7 +55,7 @@ func (f *facts) source(imp imported, host string, d definition) {
 	if !imp.asks.sources || errors.Is(d.err, fs.ErrNotExist) {
 		return
 	}
-	src := &document.Source{Commands: []source.Command{}, Unread: []string{}}
+	src := &document.Source{Commands: []remotecode.Command{}, Unread: []string{}}
 	f.doc.Facts.Sources[imp.ref.Key()] = src
 	if d.err != nil {
 		src.Unread = append(src.Unread, model.ActionFiles[0])
@@ -87,8 +87,8 @@ func scanDefinition(src *document.Source, dir, address, text string) (declared s
 		}
 		return inRepository(dir, a.Runs.Main), guessed
 	}
-	if image, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
-		parsed := container.ParseReference(image)
+	if name, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
+		parsed := image.ParseReference(name)
 		src.Image = &document.SourceImage{Uses: a.Runs.Image, Tag: parsed.Tag, Digest: parsed.Digest, File: address, Line: a.Runs.Plumber.ImageLine}
 		return "", nil
 	}
@@ -106,7 +106,7 @@ func inRepository(dir, file string) string {
 }
 
 func scan(text string) fetched {
-	commands, complete := source.Commands(text)
+	commands, complete := remotecode.Commands(text)
 	return fetched{commands: commands, complete: complete}
 }
 
@@ -128,7 +128,7 @@ func (f *facts) ownSource() {
 	if name == "" {
 		return
 	}
-	src := &document.Source{Commands: []source.Command{}, Unread: []string{}}
+	src := &document.Source{Commands: []remotecode.Command{}, Unread: []string{}}
 	f.doc.Facts.OwnSource = src
 	if err != nil {
 		f.unread(src, name, err)

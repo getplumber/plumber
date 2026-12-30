@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 func TestBuild(t *testing.T) {

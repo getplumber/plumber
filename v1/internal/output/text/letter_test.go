@@ -6,7 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 func TestLetterOf(t *testing.T) {

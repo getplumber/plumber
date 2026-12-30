@@ -20,7 +20,7 @@ sequenceDiagram
     actor U as User or CI
     participant M as main
     participant A as cli/analyze
-    participant C as pkg/config
+    participant C as internal/config
     participant PF as preflight
     participant W as workspace
     participant P as provider/github or gitlab

@@ -17,7 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/control"
 )
 
 func fetchNothing(context.Context, []string) ([]string, error) { return nil, nil }

@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
+	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/output"
+	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 func errorContains(s string) assert.ErrorAssertionFunc {
@@ -316,7 +316,7 @@ func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyze
 	if ws == nil {
 		ws = &fakeWorkspace{}
 	}
-	plan, err := analyzer.NewPlan(t.Context(), analyzer.Options{
+	built, err := plan.New(t.Context(), plan.Options{
 		Log:       logger,
 		Analyzers: registry.Build(config.Default()),
 		Workspace: ws,
@@ -324,7 +324,7 @@ func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyze
 		Only:      []string{"github.workflow.container"},
 	})
 	require.NoError(t, err)
-	c.plan = plan
+	c.plan = built
 	cmd = &cobra.Command{}
 	cmd.SetContext(t.Context())
 	cmd.SetOut(stdout)

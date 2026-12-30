@@ -8,7 +8,7 @@ Read what the task needs:
 | Document | What it says |
 |---|---|
 | [glossary.md](docs/glossary.md) | The words of the domain, one meaning each |
-| [project-structure.md](docs/project-structure.md) | Layout, code rules, public API, policies, rewrite order |
+| [project-structure.md](docs/project-structure.md) | Layout, code rules, policies, rewrite order |
 | [feature-inventory.md](docs/feature-inventory.md) | What v1 changes, adds and removes, and the v0 to v1 names |
 | [analyze-flow.md](docs/analyze-flow.md) | `analyze`: target, ref, hosts, repository access, stages, score, exit |
 | [config-reference.md](docs/config-reference.md) | How `.plumber.yaml` is found and loaded, and every key |
@@ -31,7 +31,6 @@ Read what the task needs:
 ## Rules
 
 1. Everything for the refactoring goes in `v1/`, and imports nothing from the packages at the repository root.
-   `v1/pkg/` is the API the platform backend imports.
 2. Don't change anything outside `v1/`, except:
    - new files in `.agents/`, `.claude/` and `.github/`, and `skills-lock.json`. Leave the files from `main` as they
      are, apart from the `branches: [main]` filter on the `pull_request` trigger of their workflows, which keeps them
@@ -47,7 +46,7 @@ Read what the task needs:
    `git switch -c sync/main-into-release-v1 origin/release/v1 && git merge origin/main`.
    - A red suite means that a command, flag, output or control changed on `main`: add or refresh its rows.
    - No test covers `defaultConfig/.plumber.yaml`. Read its diff, and copy a change into the Go default of
-     `pkg/config`.
+     `internal/config`.
    - On a conflict in a workflow's `pull_request` trigger, keep `branches: [main]`.
    - CI doesn't run `test/v0/e2e`: run its target locally when the sync can affect a provider.
 

@@ -11,8 +11,8 @@ import (
 
 	"github.com/gobwas/glob"
 
-	"github.com/getplumber/plumber/v1/internal/workspace/pathglob"
-	"github.com/getplumber/plumber/v1/internal/workspace/symlink"
+	"github.com/getplumber/plumber/v1/internal/pathglob"
+	"github.com/getplumber/plumber/v1/internal/symlink"
 )
 
 const (

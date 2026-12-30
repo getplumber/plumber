@@ -21,7 +21,6 @@ covered.
 
 ## Consequences
 
-- pkg.go.dev and editors show no text for the exported names of `pkg/`, which the platform
-  imports. Its maintainers read the signatures, the tests and these documents.
+- Editors show no text for exported names. A reader has the signatures, the tests and these documents.
 - This departs from the Google Go Style Guide, which asks for a doc comment on every exported
   name. The linters that require one are off in `.golangci.yml`.

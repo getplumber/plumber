@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 const (

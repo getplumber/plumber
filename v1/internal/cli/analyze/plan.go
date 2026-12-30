@@ -8,26 +8,27 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/workspace"
 )
 
-func (c *analyzeCommand) newPlan(cmd *cobra.Command, args []string, analyzers []analyzer.Analyzer) (*analyzer.Plan, error) {
-	o := analyzer.Options{Log: *c.log, Analyzers: analyzers, Environment: environment(os.Environ()), Only: c.opts.Controls, Skip: c.opts.SkipControls}
+func (c *analyzeCommand) newPlan(cmd *cobra.Command, args []string, analyzers []analyzer.Analyzer) (*plan.Plan, error) {
+	o := plan.Options{Log: *c.log, Analyzers: analyzers, Environment: environment(os.Environ()), Only: c.opts.Controls, Skip: c.opts.SkipControls}
 	if c.opts.Offline {
 		ws, err := c.offlineWorkspace(cmd, args)
 		if err != nil {
 			return nil, err
 		}
 		o.Workspace, c.target = ws, "local files"
-		return analyzer.NewPlan(cmd.Context(), o)
+		return plan.New(cmd.Context(), o)
 	}
 	p, err := c.remoteProvider(cmd, args, analyzers)
 	if err != nil {
 		return nil, err
 	}
 	o.Provider, o.Workspace = p, workspace.NewClone(*c.log, p)
-	return analyzer.NewPlan(cmd.Context(), o)
+	return plan.New(cmd.Context(), o)
 }
 
 func environment(pairs []string) map[string]string {
@@ -59,7 +60,7 @@ func (c *analyzeCommand) remoteProvider(cmd *cobra.Command, args []string, analy
 	if err := analyzer.CheckRemoteFlags(analyzers, cmd.Flags().Changed); err != nil {
 		return nil, err
 	}
-	r, err := lookup(cmd.Context(), args, c.opts.Ref, c.opts.Provider, c.env.InFile)
+	r, err := lookup(cmd.Context(), args, c.opts.Ref, c.opts.Provider, c.loader.InFile)
 	if err != nil {
 		return nil, err
 	}

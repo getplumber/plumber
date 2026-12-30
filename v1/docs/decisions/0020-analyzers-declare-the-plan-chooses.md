@@ -15,7 +15,7 @@ An analyzer doesn't decide whether it runs. Its name is its block, and it declar
   `gitlab`. A flag that works offline only says why, and a remote run that sets it is a usage error;
 - `Controls()`: its controls, each check with the needs it reads ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
 
-`analyzer.NewPlan` picks the analyzers of a run in one place, from these declarations and the run's input, and then
+`plan.New` picks the analyzers of a run in one place, from these declarations and the run's input, and then
 the controls. Offline, it leaves out the controls with a required need that only the provider gives, and logs them,
 and the run's exit code doesn't change. The plan clones the paths of the needs of its controls, so a run whose
 controls need no file of the repository clones nothing.

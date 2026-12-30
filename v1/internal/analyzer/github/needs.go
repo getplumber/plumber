@@ -8,7 +8,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
 )
 
 func needs(in analyzer.Input, doc *document.Document, controls []check.Control, s *configgithub.Github) map[string]analyzer.Read {

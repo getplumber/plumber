@@ -7,20 +7,20 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
-	"github.com/getplumber/plumber/v1/internal/env"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 type migrateCommand struct {
 	cmd    *cobra.Command
 	config string
-	env    *env.Env
+	loader *loader.Loader
 	output string
 	force  bool
 }
 
 func newMigrateCmd() *cobra.Command {
-	c := &migrateCommand{env: env.New()}
+	c := &migrateCommand{loader: loader.New()}
 
 	migrateCmd := &cobra.Command{
 		Use:   "migrate",
@@ -47,7 +47,7 @@ Examples:
 }
 
 func (c *migrateCommand) run(cmd *cobra.Command, _ []string) error {
-	path, err := c.env.Find(c.config)
+	path, err := c.loader.Find(c.config)
 	if err != nil {
 		return err
 	}

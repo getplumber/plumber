@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
-	"github.com/getplumber/plumber/v1/internal/workspace/pathglob"
+	"github.com/getplumber/plumber/v1/internal/pathglob"
 )
 
 type Project struct {

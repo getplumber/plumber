@@ -45,7 +45,7 @@ func Fetch(ctx context.Context, in Input, name string, controls []check.Control,
 				return false
 			}
 			skipped[ck.Needs[i].Name] = append(skipped[ck.Needs[i].Name], c.Name+"."+ck.Name)
-			in.Degraded.NotRun(qualified(name, c.Name+"."+ck.Name), reason(failed[ck.Needs[i].Name]))
+			in.Degraded.NotRun(name+"."+c.Name+"."+ck.Name, reason(failed[ck.Needs[i].Name]))
 			return true
 		})
 		if len(c.Checks) > 0 {

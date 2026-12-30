@@ -14,10 +14,10 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
+	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
-	configrepository "github.com/getplumber/plumber/v1/pkg/config/github/repository"
 )
 
 const (
@@ -91,7 +91,7 @@ type settings struct {
 func newSettings(in analyzer.Input, cfg configrepository.Protection) *settings {
 	r := &settings{in: in, tagLimit: maxRefs}
 	r.branchNames, r.branchSearches = split(cfg.Branches.NamePatterns)
-	patterns := protection.TagPatterns(cfg.Tags.NamePatterns)
+	patterns := refpattern.TagPatterns(cfg.Tags.NamePatterns)
 	r.tagNames, r.tagSearches = split(patterns)
 	if len(patterns) == 0 {
 		r.tagSearches, r.tagLimit = []string{""}, 1
@@ -102,13 +102,13 @@ func newSettings(in analyzer.Input, cfg configrepository.Protection) *settings {
 func split(patterns []string) (names, searches []string) {
 	var wildcards []string
 	for _, p := range patterns {
-		if protection.Wildcard(p) {
+		if refpattern.Wildcard(p) {
 			wildcards = append(wildcards, p)
 		} else if p != "" {
 			names = append(names, p)
 		}
 	}
-	return names, protection.Searches(wildcards)
+	return names, refpattern.Searches(wildcards)
 }
 
 func (r *settings) read(ctx context.Context) error {

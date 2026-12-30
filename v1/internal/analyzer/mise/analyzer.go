@@ -10,8 +10,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/pkg/config"
-	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
+	"github.com/getplumber/plumber/v1/internal/config"
+	configmise "github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
 type Analyzer struct {

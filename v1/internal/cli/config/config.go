@@ -5,8 +5,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/internal/env"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 func NewCmd() *cobra.Command {
@@ -26,8 +26,8 @@ on top of the built-in default: a key it leaves out keeps its default value.`,
 
 var errNoConfig = errors.New("no " + plumberconfig.DefaultFile + " in the working directory or its parents: name a file with -c")
 
-func load(e *env.Env, file string) (*plumberconfig.Config, string, error) {
-	cfg, path, err := e.Load(file)
+func load(l *loader.Loader, file string) (*plumberconfig.Config, string, error) {
+	cfg, path, err := l.Load(file)
 	if err != nil {
 		return nil, "", err
 	}

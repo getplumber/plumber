@@ -12,8 +12,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
-	"github.com/getplumber/plumber/v1/internal/workspace/pathglob"
-	"github.com/getplumber/plumber/v1/internal/workspace/symlink"
+	"github.com/getplumber/plumber/v1/internal/pathglob"
+	"github.com/getplumber/plumber/v1/internal/symlink"
 )
 
 const maxTaskFiles = 20_000

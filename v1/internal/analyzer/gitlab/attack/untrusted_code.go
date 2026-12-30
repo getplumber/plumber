@@ -5,9 +5,9 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/capability"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
 var variableChecks = []string{"project.variables.protected"}
@@ -52,7 +52,7 @@ func scriptJobs(jobs []model.Job) []scriptJob {
 	for _, j := range jobs {
 		scripts := []script{}
 		for _, s := range j.Plumber.Scripts {
-			commands, parsed := capability.Calls(s.Text)
+			commands, parsed := shell.Calls(s.Text)
 			scripts = append(scripts, script{Commands: append([]string{}, commands...), Parsed: parsed, File: s.File, Line: s.Line})
 		}
 		out = append(out, scriptJob{job: jobOf(j), Scripts: scripts})

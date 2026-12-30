@@ -12,9 +12,9 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
-	"github.com/getplumber/plumber/v1/internal/env"
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 	"github.com/getplumber/plumber/v1/internal/jsonkey"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
 const (
@@ -28,7 +28,7 @@ var marshalerType = reflect.TypeFor[json.Marshaler]()
 type diffCommand struct {
 	cmd    *cobra.Command
 	config string
-	env    *env.Env
+	loader *loader.Loader
 }
 
 type change struct {
@@ -38,7 +38,7 @@ type change struct {
 }
 
 func newDiffCmd() *cobra.Command {
-	c := &diffCommand{env: env.New()}
+	c := &diffCommand{loader: loader.New()}
 
 	diffCmd := &cobra.Command{
 		Use:   "diff",
@@ -65,7 +65,7 @@ Examples:
 }
 
 func (c *diffCommand) run(cmd *cobra.Command, _ []string) error {
-	cfg, path, err := load(c.env, c.config)
+	cfg, path, err := load(c.loader, c.config)
 	if err != nil {
 		return err
 	}
