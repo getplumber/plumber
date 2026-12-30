@@ -7,49 +7,79 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/trace"
 )
 
 type checkout struct {
-	File       string         `json:"file"`
-	Line       int            `json:"line"`
-	Job        string         `json:"job"`
-	Refs       []trace.Source `json:"refs"`
-	Conditions []string       `json:"conditions"`
-	Runs       []run          `json:"runs"`
+	File   string           `json:"file"`
+	Line   int              `json:"line"`
+	Job    string           `json:"job"`
+	Refs   []checkoutRef    `json:"refs"`
+	Events []stranger.Event `json:"events"`
 }
 
-type run struct {
-	Events     []string `json:"events"`
-	Workflows  []string `json:"workflows"`
-	Conditions []string `json:"conditions"`
+type checkoutRef struct {
+	Ref      string   `json:"ref"`
+	Excludes []string `json:"excludes"`
 }
 
 func checkoutsOf(doc *document.Document) []checkout {
 	out := []checkout{}
-	started := map[string][]run{}
-	for file, runs := range doc.Runs() {
-		started[file] = runsOf(runs)
-	}
+	runs := doc.Runs()
 	for tracer, step := range trace.Steps(doc) {
-		ref := checkoutRef(step.Step, step.Workflow.Plumber.Reference)
+		ref := refOf(step.Step, step.Workflow.Plumber.Reference)
 		if ref == "" {
 			continue
 		}
 		file := step.Workflow.Plumber.Path
 		sources, limit := tracer.Sources(ref, step.Job, step.Step)
 		trace.NotFollowed(doc, fmt.Sprintf("the ref of the checkout at %s:%d", file, step.Plumber.Line), limit)
+		events := open(doc, runs[file], model.Conditions(step.Job.If, step.If))
 		out = append(out, checkout{
 			File: file, Line: step.Plumber.Line, Job: step.Job.ID,
-			Refs:       refs(ref, sources),
-			Conditions: model.Conditions(step.Job.If, step.If),
-			Runs:       append([]run{}, started[file]...),
+			Refs: refs(ref, sources, events), Events: events,
 		})
 	}
 	return out
 }
 
-func checkoutRef(step model.Step, from model.Reference) string {
+func open(doc *document.Document, runs []document.Run, ifs []string) []stranger.Event {
+	out := []stranger.Event{}
+	for _, r := range runs {
+		events := started(doc, r.Workflow)
+		excluded := stranger.Excluded(slices.Concat(r.Conditions, ifs), events)
+		for _, e := range events {
+			if slices.Contains(excluded, e.Key) {
+				continue
+			}
+			if i := slices.IndexFunc(out, func(o stranger.Event) bool { return o.Key == e.Key }); i >= 0 {
+				out[i].Types = slices.Concat(out[i].Types, e.Types)
+				continue
+			}
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func started(doc *document.Document, w *model.Workflow) []stranger.Event {
+	const follows = "workflow_run"
+	events := stranger.EventsOf(doc, w)
+	on, ok := w.On[follows]
+	unknown := len(on.Workflows) == 0 || slices.ContainsFunc(on.Workflows, func(name string) bool { return !stranger.Known(doc, name) })
+	if ok && unknown {
+		for _, upstream := range []string{"pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment"} {
+			events = append(events, stranger.Event{
+				Key: follows + " after an unknown workflow on " + upstream, Name: follows, File: w.Plumber.Path, Line: on.Plumber.Line,
+				Types: []string{}, Upstream: stranger.Upstream{Event: upstream, Types: []string{}},
+			})
+		}
+	}
+	return events
+}
+
+func refOf(step model.Step, from model.Reference) string {
 	ref, ok := model.ActionReference(step.Uses, from)
 	if !ok || model.FoldName(ref.Name()) != model.CheckoutAction {
 		return ""
@@ -58,22 +88,14 @@ func checkoutRef(step model.Step, from model.Reference) string {
 	return value.Value
 }
 
-func refs(written string, sources []trace.Source) []trace.Source {
+func refs(written string, sources []trace.Source, events []stranger.Event) []checkoutRef {
 	text := expression.Unwrap(written)
-	if slices.ContainsFunc(sources, func(s trace.Source) bool { return s.Ref == text }) {
-		return sources
+	out := []checkoutRef{}
+	if !slices.ContainsFunc(sources, func(s trace.Source) bool { return s.Ref == text }) {
+		out = append(out, checkoutRef{Ref: text, Excludes: []string{}})
 	}
-	return append([]trace.Source{{Ref: text, Conditions: []string{}}}, sources...)
-}
-
-func runsOf(runs []document.Run) []run {
-	out := []run{}
-	for _, r := range runs {
-		out = append(out, run{
-			Events:     r.Events(),
-			Workflows:  append([]string{}, r.Workflow.On["workflow_run"].Workflows...),
-			Conditions: r.Conditions,
-		})
+	for _, s := range sources {
+		out = append(out, checkoutRef{Ref: s.Ref, Excludes: stranger.Excluded(s.Conditions, events)})
 	}
 	return out
 }

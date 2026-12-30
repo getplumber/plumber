@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const maxConditionLen = 1000
+const maxConditionLen = 21_000
 
 type truth int8
 
@@ -69,6 +69,9 @@ func (c *evaluator) not() truth {
 	case c.failed || c.depth > MaxDepth:
 		return c.fail()
 	case c.accept("!"):
+		if c.peek() != "(" {
+			return c.fail()
+		}
 		return -c.not()
 	case c.accept("("):
 		result := c.decide(c.not)
@@ -120,8 +123,9 @@ func (c *evaluator) side() (value string, known bool) {
 var number = regexp.MustCompile(`^\d`)
 
 const (
-	Null = "null"
-	own  = "\x00"
+	Null      = "null"
+	falseText = "false"
+	own       = "\x00"
 )
 
 func Own(name string) string {
@@ -129,11 +133,12 @@ func Own(name string) string {
 }
 
 func Excludes(condition string, facts map[string]string) bool {
-	condition = strings.TrimSpace(condition)
-	if inner := Unwrap(condition); inner != condition {
+	if strings.Contains(condition, "${{") {
+		inner := Unwrap(condition)
+		if strings.TrimSpace(condition) != condition || inner == condition {
+			return false
+		}
 		condition = inner
-	} else if strings.Contains(condition, "${{") {
-		return false
 	}
 	if len(condition) > maxConditionLen {
 		return false
@@ -177,25 +182,13 @@ type facter struct {
 }
 
 func (c *facter) not() truth {
-	c.depth++
-	defer func() { c.depth-- }()
-	if c.depth > MaxDepth {
-		c.tooDeep = true
-		return unknown
-	}
-	if c.accept("!") {
-		return -c.not()
-	}
-	left, known, result := c.side()
+	left, known := c.operand()
 	operator := c.peek()
 	if !slices.Contains(comparisons, operator) {
-		if known {
-			return truthOf(left != "" && !strings.EqualFold(left, "false") && left != "0" && left != Null)
-		}
-		return result
+		return truthy(left, known)
 	}
 	c.next()
-	right, knownRight, _ := c.side()
+	right, knownRight := c.operand()
 	switch {
 	case !known || !knownRight:
 		return unknown
@@ -207,17 +200,62 @@ func (c *facter) not() truth {
 	return unknown
 }
 
+func (c *facter) operand() (value string, known bool) {
+	c.depth++
+	defer func() { c.depth-- }()
+	if c.depth > MaxDepth {
+		c.tooDeep = true
+		return "", false
+	}
+	if c.accept("!") {
+		return textOf(-truthy(c.operand()))
+	}
+	value, known, group := c.side()
+	if known {
+		return value, true
+	}
+	return textOf(group)
+}
+
+func textOf(t truth) (value string, known bool) {
+	switch t {
+	case isTrue:
+		return "true", true
+	case isFalse:
+		return falseText, true
+	default:
+		return "", false
+	}
+}
+
+func truthy(value string, known bool) truth {
+	if !known {
+		return unknown
+	}
+	return truthOf(value != "" && !strings.EqualFold(value, falseText) && value != "0" && value != Null)
+}
+
 func equal(left, right string) truth {
 	if right == Null {
 		left, right = right, left
 	}
 	switch {
-	case left == Null && slices.Contains([]string{"", "false", "0"}, right):
+	case left == Null && slices.Contains([]string{"", falseText, "0"}, right):
+		return unknown
+	case boolean(left) && numeric(right), boolean(right) && numeric(left):
 		return unknown
 	case left != Null && strings.HasPrefix(left, own) != strings.HasPrefix(right, own):
 		return unknown
 	}
 	return truthOf(strings.EqualFold(left, right))
+}
+
+func boolean(text string) bool {
+	return strings.EqualFold(text, "true") || strings.EqualFold(text, falseText)
+}
+
+func numeric(text string) bool {
+	return text == "" || number.MatchString(text)
 }
 
 func truthOf(b bool) truth {
@@ -234,6 +272,8 @@ func (c *facter) side() (value string, known bool, group truth) {
 		group = c.decide(c.not)
 		c.accept(")")
 		return "", false, group
+	case containsFold([]string{"'true'", "'false'"}, t):
+		return t, true, unknown
 	case strings.HasPrefix(t, "'"):
 		return unquote(t), true, unknown
 	case !name.MatchString(t):
@@ -283,6 +323,7 @@ func (c *facter) pair() (text []string, search string, ok bool) {
 	}
 	search, ok = c.text(c.next())
 	if strings.EqualFold(first, "fromJSON") {
+		ok = ok || search == Null
 		search = own + search + own
 	}
 	return text, search, ok && c.accept(")")

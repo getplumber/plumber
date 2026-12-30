@@ -1,7 +1,7 @@
 package stranger
 
 import (
-	"cmp"
+	"maps"
 	"slices"
 	"strings"
 
@@ -62,7 +62,7 @@ func EventsOf(doc *document.Document, w *model.Workflow) []Event {
 func upstreams(doc *document.Document, names []string) []Upstream {
 	var out []Upstream
 	for _, w := range doc.Workflows {
-		if !slices.Contains(names, cmp.Or(w.Name, w.Plumber.Path)) {
+		if !slices.ContainsFunc(names, func(name string) bool { return matches(w, name) }) {
 			continue
 		}
 		for _, name := range w.On.Events() {
@@ -70,6 +70,32 @@ func upstreams(doc *document.Document, names []string) []Upstream {
 		}
 	}
 	return out
+}
+
+func Known(doc *document.Document, name string) bool {
+	return slices.ContainsFunc(doc.Workflows, func(w *model.Workflow) bool { return matches(w, name) })
+}
+
+func matches(w *model.Workflow, name string) bool {
+	return w.Name == name || w.Name == "" && strings.HasSuffix("/"+w.Plumber.Path, "/"+name)
+}
+
+func Excluded(ifs []string, events []Event) []string {
+	out := []string{}
+	for _, e := range events {
+		facts := factsOf(e)
+		for _, object := range authored[e.Name] {
+			facts = withRoles(facts, object)
+		}
+		if slices.ContainsFunc(ifs, func(text string) bool { return excludes(text, facts) }) {
+			out = append(out, e.Key)
+		}
+	}
+	return out
+}
+
+func excludes(text string, all []map[string]string) bool {
+	return !slices.ContainsFunc(all, func(facts map[string]string) bool { return !expression.Excludes(text, facts) })
 }
 
 func ConditionsOf(ifs []string, events []Event) []Condition {
@@ -81,17 +107,77 @@ func ConditionsOf(ifs []string, events []Event) []Condition {
 		inner := expression.Unwrap(text)
 		c := Condition{Text: expression.OneLine(inner), Excludes: []string{}, Always: []string{}}
 		for _, e := range events {
-			facts := Facts(e)
+			facts := factsOf(e)
 			switch {
-			case expression.Excludes(text, facts):
+			case excludes(text, facts):
 				c.Excludes = append(c.Excludes, e.Key)
-			case expression.Excludes("!("+inner+")", facts):
+			case excludes("!("+inner+")", facts):
 				c.Always = append(c.Always, e.Key)
 			}
 		}
 		out = append(out, c)
 	}
 	return out
+}
+
+const (
+	pullRequest       = "pull_request"
+	pullRequestTarget = "pull_request_target"
+	comment           = "comment"
+	discussion        = "discussion"
+	issue             = "issue"
+	review            = "review"
+)
+
+var (
+	authored = map[string][]string{
+		"discussion_comment":          {comment, discussion},
+		"issue_comment":               {comment, issue},
+		"issues":                      {issue},
+		"pull_request_review":         {pullRequest, review},
+		"pull_request_review_comment": {comment, pullRequest},
+		discussion:                    {discussion},
+		pullRequestTarget:             {pullRequest},
+	}
+	withFork = []string{"opened", "reopened", "synchronize"}
+)
+
+func factsOf(e Event) []map[string]string {
+	facts := Facts(e)
+	for _, object := range []string{comment, discussion, issue, pullRequest, review} {
+		if !slices.Contains(authored[e.Name], object) {
+			facts[roleOf(object)] = expression.Null
+		}
+	}
+	out := []map[string]string{facts}
+	if mayLoseFork(e) {
+		deleted := maps.Clone(facts)
+		for _, field := range []string{"fork", "full_name", "owner.login"} {
+			deleted["github.event.pull_request.head.repo."+field] = expression.Null
+		}
+		out = append(out, deleted)
+	}
+	return out
+}
+
+func mayLoseFork(e Event) bool {
+	return e.Name == pullRequestTarget && slices.ContainsFunc(e.Types, func(t string) bool { return !slices.Contains(withFork, t) })
+}
+
+func withRoles(all []map[string]string, object string) []map[string]string {
+	var out []map[string]string
+	for _, facts := range all {
+		for _, role := range []string{"NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER"} {
+			known := maps.Clone(facts)
+			known[roleOf(object)] = role
+			out = append(out, known)
+		}
+	}
+	return out
+}
+
+func roleOf(object string) string {
+	return "github.event." + object + ".author_association"
 }
 
 func Facts(e Event) map[string]string {
@@ -113,7 +199,7 @@ func Facts(e Event) map[string]string {
 		"github.event.workflow_run.head_repository.full_name":   expression.Null,
 	}
 	switch e.Name {
-	case "pull_request_target":
+	case pullRequestTarget, "pull_request_review", "pull_request_review_comment":
 		facts["github.event.pull_request.base.repo.full_name"] = repository
 		facts["github.event.pull_request.head.repo.full_name"] = fork
 		facts["github.event.pull_request.head.repo.fork"] = "true"
@@ -123,7 +209,7 @@ func Facts(e Event) map[string]string {
 		facts["github.event.workflow_run.head_repository.fork"] = "false"
 		facts["github.event.workflow_run.head_repository.full_name"] = repository
 		facts["github.event.workflow_run.head_repository.owner.login"] = owner
-		if strings.HasPrefix(e.Upstream.Event, "pull_request") {
+		if strings.HasPrefix(e.Upstream.Event, pullRequest) {
 			facts["github.event.workflow_run.head_repository.fork"] = "true"
 			facts["github.event.workflow_run.head_repository.full_name"] = fork
 			facts["github.event.workflow_run.head_repository.owner.login"] = stranger
