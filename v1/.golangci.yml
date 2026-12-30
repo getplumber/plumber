@@ -95,7 +95,7 @@ linters:
     # Hygiene.
     - forbidigo
     - nolintlint
-    # Layout rule of docs/project-structure.md: nothing in v1/ imports the old packages.
+    # Rule of docs/architecture.md: nothing in v1/ imports the old packages.
     - depguard
   # Off on purpose:
   #   lll                 gofmt sets no line length, and neither do we.

@@ -1,12 +1,12 @@
 # The policy engine has its own model
 
-The engine runs a list of `check.Control`, a name and the checks to run, each with a name and a config
-([ADR 0013](0013-one-control-per-topic.md)). Each provider's `controls.go` maps its section of
-`.plumber.yaml` to that list, so the file can change without reaching the Rego. The engine
-imports `internal/catalog/builtin` only to look up an issue code
-([ADR 0014](0014-issue-codes-live-in-go.md)), never the settings. A check gets its line
-there when its policy is written, and a test checks that the two match: a check left out would never
-run, and one without a policy would find nothing.
+`analyzer.Evaluate` runs a list of `check.Control`, a name and the checks to run
+([ADR 0013](0013-one-control-per-topic.md)). A check has a name, a policy, its needs and a function that builds its
+input. `internal/policy`, the engine, evaluates one policy on one input. Each analyzer's `controls.go` maps its section
+of `.plumber.yaml` to that list, so the file can change without reaching the Rego. The engine imports
+`internal/catalog/builtin` only to look up an issue code ([ADR 0014](0014-issue-codes-live-in-go.md)), never the
+settings. A check gets its line in `controls.go` when its policy is written, and `TestBuildMatchesPolicies` checks that
+the two match: a check left out would never run, and one without a policy would find nothing.
 
 `check.NewControl` leaves out the checks that are off. It asks each config, through the
 `check.Config` interface that `setting.Toggle` implements, so a line of `controls.go` can't pair a

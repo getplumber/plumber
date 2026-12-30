@@ -1,9 +1,9 @@
 # No comments in code
 
 Go and Rego files under `v1/` have no comments, doc comments included, with one exception: each Go package has a
-one-line comment that says what it is for. Most of the ones we had
-repeated the name below them, some had gone stale, and a few excused a shortcut that nobody then
-fixed. What a comment used to carry now has a place where it gets reviewed and kept up to date:
+one-line comment that says what it is for. `main`, `lint` and the packages that hold only tests don't need one. Most
+comments repeat the name below them, some go stale, and a few excuse a shortcut that nobody then fixes. What a comment
+would carry has a place where it gets reviewed and kept up to date:
 
 | What you want to say | Where it goes |
 |---|---|
@@ -20,9 +20,9 @@ The comment of a package starts with `// Package <name>` and sits above the pack
 package or else in its first one. A new contributor looks for the right package before anything else, `go doc` and editors
 show this line, and it rarely goes stale, because it says what the package is for and not how it works.
 
-`make -C v1 lint` enforces this, and fails on a package without its comment (staticcheck's `ST1000`). The Go rule is `lint/comments.go`, run by gocritic's ruleguard, and
-the Rego rule is `lint/regal/no_comments.rego`, run by Regal. YAML files and the Makefile are not
-covered.
+`make -C v1 lint` enforces this, and fails on any other package without its comment (staticcheck's `ST1000`). The Go
+rule is `lint/comments.go`, run by gocritic's ruleguard, and the Rego rule is `lint/regal/no_comments.rego`, run by
+Regal. YAML files and the Makefile are not covered.
 
 ## Consequences
 

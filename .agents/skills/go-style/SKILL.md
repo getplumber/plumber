@@ -5,6 +5,8 @@ description: Use before writing, changing or reviewing Go in v1/, code or tests.
 
 # Go style for v1
 
+For people and agents.
+
 Write Go as the reference CLIs do: helm wires commands, kubectl lays out packages, golangci-lint runs `analyze`. Copy
 their shape before inventing one.
 
@@ -14,7 +16,7 @@ their shape before inventing one.
    `sh .agents/skills/use-modern-go/scripts/run-tool.sh list --file-path <file.go>` from the repository root.
 2. Write the code under the rules below.
 3. Write or update its `_test.go` next to it, under the test rules below.
-4. From `v1/`, run `go test -cover ./...` and `make -C v1 lint`. Done when every package you touched is at 80% or
+4. From `v1/`, run `go test -cover ./...` and `make lint`. Done when every package you touched is at 80% or
    more and lint says `0 issues.`
 
 ## Precedence
@@ -43,8 +45,15 @@ When two sources disagree, the first wins:
   - Builder: a request that merges what several checks read, such as a GraphQL query.
 - An interface lives with the package that consumes it, and holds only the methods that package calls.
 - A struct field is the test seam, never a package variable. No package-level state, no `init`.
-- Only `internal/cli` imports cobra; only `internal/config/loader` imports viper; only `internal/git` runs `git`.
-- Data work goes in Go, beside the check that needs it, and every decision in its policy (see the add-check skill).
+- Which package may import what, and what goes in Go or in a policy, is in
+  [architecture.md](../../../v1/docs/architecture.md#rules-for-the-code).
+
+## Names
+
+- A reader understands a call without opening the function. `New`, `String`, `Run` and `Close` are clear enough.
+- The wider the scope of a name, the more it says: `i` in a loop of three lines, `maxNestedImports` in a package.
+- A name doesn't repeat its package, its receiver or its parameters: `score.Of(findings)`, not `score.ScoreOfFindings`.
+- No `Get` prefix. A function that sends a request says so with a verb, such as `fetch` or `read`.
 
 ## Tests
 

@@ -13,11 +13,14 @@ The policy of a check gives the fields it found as `refs`. They stay out of the 
 event carries the text. It also gives the conditions that the text needs to reach the script, such as those of an earlier
 step, because they protect the path too.
 
-Go gathers the facts, in `attack` beside each analyzer. On GitHub, it lists each job with the code it runs, its own
-steps, those of its actions, and the jobs of a called workflow, with the secrets and the permissions they really get. It also
+Go gathers the facts, in the `attack` package of the `github` and `gitlab` analyzers. On GitHub, `document` gives the
+runs of each job, and `stranger` says what a stranger can start. Go lists each job with the code it runs, its own steps,
+those of its actions, and the jobs of a called workflow, with the secrets and the permissions they really get. It also
 says which events a condition excludes, when the condition is false for a stranger. The policy decides, in
-`policies/<analyzer>/attack/`: which event a stranger can start, what counts as a barrier, what is worth reaching, and the
-letter. The letter is the same rule for every forge, in `policies/lib/attack/`.
+`policies/<analyzer>/attack/`: which event a stranger can start, what counts as a barrier, what is worth reaching, and
+the letter. The letter is the same rule for every forge, in `policies/lib/attack/`. What the paths share with the
+checks, such as which command runs the repository's files, is in `policies/lib/commands/`, `lib/urls/`, `lib/github/`
+and `lib/gitlab/`. A check never reads `lib/attack/`.
 
 A condition is read once for each event, because its fields depend on it: `github.event.pull_request` is empty when an
 issue starts the run. A `workflow_run` is read once for each event of the workflow it follows. After a pull request, a
@@ -33,8 +36,9 @@ read, so they aren't a goal. A fork's `pull_request` run has no secret and a rea
 A job also waits for the jobs it needs, and for those of the workflow that calls it: their conditions and environments
 count as its own. When the job's `if` has `always()` or `failure()`, v1 evaluates it as if the needed job had failed,
 then as if it had been skipped: a gate counts when the job wouldn't run. The rules of the environments and the state of
-the workflows come from the provider. They are optional needs of the checks that start a path. An environment that isn't
-read is a doubt, one without a reviewer stops nobody, and a disabled workflow starts nothing.
+the workflows come from the provider. They are optional needs of the checks that find a stranger's text or code. The
+checks of dependencies don't ask for them, so a run with only these doesn't know that a workflow is disabled. An
+environment that isn't read is a doubt, one without a reviewer stops nobody, and a disabled workflow starts nothing.
 
 Since June 2026, `actions/checkout` refuses a fork's code in a `pull_request_target` or `workflow_run` run, unless the
 step sets `allow-unsafe-pr-checkout`. GitHub moved the tags `v2` to `v7` to versions that refuse. The `action.yml` of
@@ -88,10 +92,11 @@ change is an exposure, so a C. On a job with nothing to reach, none of them is a
 A job that pins a commit of a malicious version is a D. The attack on tj-actions moved the tags, and a commit from before
 it is safe, but the advisory only gives versions: v1 can't tell which one this is.
 
-The repository's own organization isn't a third party: the same owner on GitHub, `ghcr.io` and `raw.githubusercontent.com`,
-or the same top-level group on GitLab. An account with the same name on Docker Hub is one, because nothing proves that it
-is the same organization. GitHub's own actions aren't third parties, nor are GitLab's own components and images. This only
-applies to the C: a known flaw counts whoever wrote the code.
+The repository's own organization isn't a third party: the same owner on GitHub's own hosts, such as `ghcr.io`,
+`raw.githubusercontent.com` and `<owner>.github.io`, or the same top-level group on GitLab. An account with the same
+name on Docker Hub is one, because nothing proves that it is the same organization. GitHub's own actions aren't third
+parties, nor are GitLab's own components and images. This only applies to the C: a known flaw counts whoever wrote the
+code.
 
 When a variable names the host or the owner of a script, v1 doesn't know who controls it, so there is no path. When several
 downloads share a line, only the ones that run count. Some scripts download on one line and run the file on another: v1

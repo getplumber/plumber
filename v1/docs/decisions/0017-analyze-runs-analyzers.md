@@ -14,16 +14,15 @@ subcommand, and its findings a second report. With analyzers, a new forge or too
 
 The second version named an analyzer after a provider and a kind of file: `github-actions`, `gitlab-ci`, and later
 `gitlab-settings` and `github-settings`. Readers had one more word to learn between the block and the control, and
-`actions` was both an analyzer and a control of the `github` block. The only thing that set the settings apart was
-that they read the API alone, and that is now said by each control: it reads the repository's files or its settings.
-Offline, a control that needs what only the provider gives doesn't run, and the plan logs which ones
-([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
+`actions` was both an analyzer and a control of the `github` block. The only thing that set the settings apart was that
+they read the API alone, and each check says that through its needs. Offline, a check that needs what only the provider
+gives doesn't run, and the plan logs which ones ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
 
 The names follow from this:
 
-- Packages and policies are grouped by analyzer, then by control: `internal/analyzer/github` and
-  `internal/policy/policies/github/<control>/`. A check both providers have has a policy in each
-  ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
+- Packages and policies are grouped by analyzer, group, then control: `internal/analyzer/github/workflow/container` and
+  `internal/policy/policies/github/workflow/container/<check>/`. mise has no group. A check both providers have has a
+  policy in each ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)).
 - `--controls github.workflow.container` names a control by its path, which starts with its analyzer
   ([ADR 0013](0013-one-control-per-topic.md)).
 - Each finding carries its analyzer in the report.
@@ -31,5 +30,6 @@ The names follow from this:
 
 The provider comes from the host, then `--provider`, then the configuration file, as
 [analyze-flow.md](../analyze-flow.md#inputs-configuration-and-preflight) says. `--offline` has no provider: each
-analyzer whose files are in the working directory runs, and `mise` when one of its checks is on, so it works whatever the provider. The cost is that
-`analyze owner/repo` alone can't tell GitHub from GitLab, and asks for `--provider`.
+analyzer whose files are in the working directory runs, and `mise` when one of its checks is on, so it works whatever
+the provider. The cost is that `analyze owner/repo` can't tell GitHub from GitLab, and asks for `--provider` unless the
+configuration file has only a `github` or only a `gitlab` block.

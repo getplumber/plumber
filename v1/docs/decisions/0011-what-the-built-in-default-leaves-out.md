@@ -1,7 +1,8 @@
 # What the built-in default leaves out
 
-The built-in configuration has the values of the old CLI's `defaultConfig/.plumber.yaml`, with
-two deliberate gaps.
+The built-in configuration has the values of the old CLI's `defaultConfig/.plumber.yaml` for the checks that the old CLI
+has, with three deliberate differences. `gitlab.project.variables.protected` is on, because the attack paths need it
+([ADR 0023](0023-attack-paths-start-from-findings.md)). The two others are gaps.
 
 It sets no score gate. A run with no gate needs 100 points, but `analyze` applies that. A `min_score`
 in the default would be a gate that nobody wrote.
