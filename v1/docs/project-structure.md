@@ -22,11 +22,16 @@ v1/
   cmd/plumber/main.go        build info, run the root command, exit code
   internal/
     cli/                     the root command, and one package per command group
-    config/                  the .plumber.yaml types, their defaults and the catalog of issue codes
-      control/               what both providers share: the enabled toggle, the catalog's types, common issues
+    config/                  the .plumber.yaml types and their defaults, and the checks of a file
+      setting/               the types several settings share, such as the enabled toggle
       github/ gitlab/        each provider's controls, one file per control
       mise/                  the mise-en-place controls, on both providers, one file per control
       loader/                finds and loads .plumber.yaml with Viper, and binds flags
+      migrate/               rewrites a v0 file as a v1 file
+    catalog/                 the issue codes: their severity, texts and labels, and the issues both providers share
+      github/ gitlab/ mise/  the issues of each control, at the same path as its settings in config/
+      builtin/               every control in one list, and the lookup of an issue by its code
+    grade/                   the letters from A to E and their points
     analyzer/                the analyzers' contract, and the reads that fill the needs of their checks
       github/                the github analyzer: loads the workflows and what they import. The checks are in
                              workflow/<control>/ and repository/<control>/, one file each
@@ -137,8 +142,8 @@ and describes every key.
   ([ADR 0013](decisions/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
   ([ADR 0011](decisions/0011-what-the-built-in-default-leaves-out.md)).
-- Each check has its settings, default and issue codes, with their texts, in one file
-  ([ADR 0014](decisions/0014-issue-codes-live-in-go.md)).
+- A control has its settings and default in `internal/config`, and its issue codes with their texts at the same path
+  in `internal/catalog` ([ADR 0014](decisions/0014-issue-codes-live-in-go.md)).
 - Checks that span several values, such as the syntax of a `required` expression, come with the code that needs
   them.
 - An option that describes one run has no key: the target, ref, controls, outputs, `--print`, publishing and tokens.

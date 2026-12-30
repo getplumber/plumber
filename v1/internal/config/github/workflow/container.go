@@ -1,15 +1,15 @@
 package workflow
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
+import "github.com/getplumber/plumber/v1/internal/config/setting"
 
 type Container struct {
-	control.Toggle
+	setting.Toggle
 
 	ForbiddenTags ForbiddenTags `json:"forbidden_tags"`
 }
 
 type ForbiddenTags struct {
-	control.Toggle
+	setting.Toggle
 
 	Tags []string `json:"tags,omitzero"`
 
@@ -33,13 +33,5 @@ func defaultContainer() Container {
 			},
 			MustBePinnedByDigest: true,
 		},
-	}
-}
-
-func container() control.Control {
-	return control.Control{
-		Name:        "workflow.container",
-		Description: "Where the jobs' container images come from and how they are referenced.",
-		Issues:      control.ForbiddenTagsIssues("GH-WORKFLOW-CONTAINER-1", "GH-WORKFLOW-CONTAINER-2"),
 	}
 }

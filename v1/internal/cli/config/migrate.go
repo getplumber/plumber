@@ -7,8 +7,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
-	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/config/loader"
+	"github.com/getplumber/plumber/v1/internal/config/migrate"
 )
 
 type migrateCommand struct {
@@ -58,7 +58,7 @@ func (c *migrateCommand) run(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	m, err := plumberconfig.Migrate(data)
+	m, err := migrate.ToV1(data)
 	if err != nil {
 		return fmt.Errorf("migrate %s: %w", path, err)
 	}

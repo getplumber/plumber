@@ -7,14 +7,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/grade"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
-func path(grade config.Grade, goals int) finding.Path {
-	p := finding.Path{Grade: grade}
+func path(g grade.Grade, goals int) finding.Path {
+	p := finding.Path{Grade: g}
 	for i := range goals {
 		p.Steps = append(p.Steps, finding.Step{Kind: "goal", Text: strconv.Itoa(i)})
 	}
@@ -50,7 +50,7 @@ func TestOf(t *testing.T) {
 			t.Parallel()
 			got := Of(tt.findings, tt.paths)
 			assert.Equal(t, tt.want, got)
-			assert.Equal(t, got.Grade, config.GradeOf(got.Points))
+			assert.Equal(t, got.Grade, grade.Of(got.Points))
 		})
 	}
 }
@@ -60,7 +60,7 @@ func TestSetSeverities(t *testing.T) {
 	link := func(line int) []finding.Step {
 		return []finding.Step{{Kind: "entry", File: "a.yml", Line: 9}, {Kind: "link", Code: "X-1", File: "a.yml", Line: line}, {Kind: "link", Code: "X-3"}}
 	}
-	at := func(grade config.Grade, line int) finding.Path { return finding.Path{Grade: grade, Steps: link(line)} }
+	at := func(g grade.Grade, line int) finding.Path { return finding.Path{Grade: g, Steps: link(line)} }
 	also := func(s finding.Source) []finding.Path { return []finding.Path{{Grade: "D", Also: []finding.Source{s}}} }
 	found := finding.Finding{Code: "X-1", File: "a.yml", Line: 1}
 	setting := finding.Finding{Code: "X-3", Refs: []string{"TOKEN"}}
@@ -70,18 +70,18 @@ func TestSetSeverities(t *testing.T) {
 		paths   []finding.Path
 		want    string
 	}{
-		{name: "on an E path", finding: found, paths: []finding.Path{at("E", 1)}, want: control.SeverityCritical},
-		{name: "on a D path", finding: found, paths: []finding.Path{at("D", 1)}, want: control.SeverityHigh},
-		{name: "on an exposure", finding: found, paths: []finding.Path{at("C", 1)}, want: control.SeverityMedium},
-		{name: "on several paths", finding: found, paths: []finding.Path{at("C", 1), at("E", 1), at("D", 1)}, want: control.SeverityCritical},
-		{name: "on another line", finding: found, paths: []finding.Path{at("E", 2)}, want: control.SeverityLow},
-		{name: "another code on the line", finding: finding.Finding{Code: "X-2", File: "a.yml", Line: 1}, paths: []finding.Path{at("E", 1)}, want: control.SeverityLow},
-		{name: "a convention", finding: finding.Finding{Code: "X-1", Convention: true}, want: control.SeverityInfo},
-		{name: "a convention on a path", finding: finding.Finding{Code: "X-1", File: "a.yml", Line: 1, Convention: true}, paths: []finding.Path{at("C", 1)}, want: control.SeverityMedium},
-		{name: "another line that starts the path", finding: found, paths: also(finding.Source{Code: "X-1", File: "a.yml", Line: 1}), want: control.SeverityHigh},
-		{name: "a setting", finding: setting, paths: also(finding.Source{Code: "X-3", Refs: []string{"KEY", "TOKEN"}}), want: control.SeverityHigh},
-		{name: "another setting", finding: setting, paths: also(finding.Source{Code: "X-3", Refs: []string{"KEY"}}), want: control.SeverityLow},
-		{name: "a step that names no file", finding: setting, paths: []finding.Path{at("E", 1)}, want: control.SeverityLow},
+		{name: "on an E path", finding: found, paths: []finding.Path{at("E", 1)}, want: catalog.SeverityCritical},
+		{name: "on a D path", finding: found, paths: []finding.Path{at("D", 1)}, want: catalog.SeverityHigh},
+		{name: "on an exposure", finding: found, paths: []finding.Path{at("C", 1)}, want: catalog.SeverityMedium},
+		{name: "on several paths", finding: found, paths: []finding.Path{at("C", 1), at("E", 1), at("D", 1)}, want: catalog.SeverityCritical},
+		{name: "on another line", finding: found, paths: []finding.Path{at("E", 2)}, want: catalog.SeverityLow},
+		{name: "another code on the line", finding: finding.Finding{Code: "X-2", File: "a.yml", Line: 1}, paths: []finding.Path{at("E", 1)}, want: catalog.SeverityLow},
+		{name: "a convention", finding: finding.Finding{Code: "X-1", Convention: true}, want: catalog.SeverityInfo},
+		{name: "a convention on a path", finding: finding.Finding{Code: "X-1", File: "a.yml", Line: 1, Convention: true}, paths: []finding.Path{at("C", 1)}, want: catalog.SeverityMedium},
+		{name: "another line that starts the path", finding: found, paths: also(finding.Source{Code: "X-1", File: "a.yml", Line: 1}), want: catalog.SeverityHigh},
+		{name: "a setting", finding: setting, paths: also(finding.Source{Code: "X-3", Refs: []string{"KEY", "TOKEN"}}), want: catalog.SeverityHigh},
+		{name: "another setting", finding: setting, paths: also(finding.Source{Code: "X-3", Refs: []string{"KEY"}}), want: catalog.SeverityLow},
+		{name: "a step that names no file", finding: setting, paths: []finding.Path{at("E", 1)}, want: catalog.SeverityLow},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,10 +96,10 @@ func TestSetSeverities(t *testing.T) {
 func TestMeaning(t *testing.T) {
 	t.Parallel()
 	seen := map[string]bool{}
-	for _, grade := range []config.Grade{config.GradeA, config.GradeB, config.GradeC, config.GradeD, config.GradeE} {
-		text := Meaning(grade)
+	for _, g := range []grade.Grade{grade.A, grade.B, grade.C, grade.D, grade.E} {
+		text := Meaning(g)
 		assert.NotEmpty(t, text)
-		assert.False(t, seen[text], grade)
+		assert.False(t, seen[text], g)
 		seen[text] = true
 	}
 }

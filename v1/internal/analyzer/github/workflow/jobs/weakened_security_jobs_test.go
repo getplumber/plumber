@@ -10,14 +10,14 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestWeakenedSecurityJobs(t *testing.T) {
 	t.Parallel()
 	ck := WeakenedSecurityJobs(configworkflow.WeakenedSecurityJobs{
-		SecurityJobPatterns: []string{"*scan*"}, AllowFailureMustBeFalse: control.Toggle{Enabled: true},
+		SecurityJobPatterns: []string{"*scan*"}, AllowFailureMustBeFalse: setting.Toggle{Enabled: true},
 	})
 	assert.Equal(t, "weakened_security_jobs", ck.Name)
 	assert.Equal(t, "github.workflow.jobs.weakened_security_jobs", ck.Policy)

@@ -1,15 +1,15 @@
 package workflow
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
+import "github.com/getplumber/plumber/v1/internal/config/setting"
 
 type Env struct {
-	control.Toggle
+	setting.Toggle
 
 	DebugTrace DebugTrace `json:"debug_trace"`
 }
 
 type DebugTrace struct {
-	control.Toggle
+	setting.Toggle
 
 	ForbiddenVariables []string `json:"forbidden_variables,omitzero"`
 }
@@ -21,13 +21,5 @@ func defaultEnv() Env {
 			Enabled:            true,
 			ForbiddenVariables: []string{"ACTIONS_STEP_DEBUG", "ACTIONS_RUNNER_DEBUG"},
 		},
-	}
-}
-
-func env() control.Control {
-	return control.Control{
-		Name:        "workflow.env",
-		Description: "The environment variables the workflows set.",
-		Issues:      control.DebugTraceIssues("GH-WORKFLOW-ENV-1"),
 	}
 }

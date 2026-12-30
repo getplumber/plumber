@@ -10,6 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/config/github"
 	"github.com/getplumber/plumber/v1/internal/config/gitlab"
 	"github.com/getplumber/plumber/v1/internal/config/mise"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 type Config struct {
@@ -32,10 +33,10 @@ const wantedScore = "a number from 0 to 100, or a letter from A to E"
 func parseMinScore(s string) (MinScore, error) {
 	s = strings.TrimSpace(s)
 	points, err := strconv.Atoi(s)
-	if err == nil && points >= 0 && points <= maxPoints {
+	if err == nil && points >= 0 && points <= grade.MaxPoints {
 		return MinScore(points), nil
 	}
-	if lowest, _, ok := Grade(s).Range(); ok {
+	if lowest, _, ok := grade.Grade(s).Range(); ok {
 		return MinScore(lowest), nil
 	}
 	return 0, fmt.Errorf("%q is not %s", s, wantedScore)

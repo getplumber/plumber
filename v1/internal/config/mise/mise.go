@@ -1,9 +1,9 @@
 package mise
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
+import "github.com/getplumber/plumber/v1/internal/config/setting"
 
 type Mise struct {
-	control.Toggle
+	setting.Toggle
 
 	Config Config `json:"config"`
 
@@ -30,8 +30,4 @@ func Default() *Mise {
 		ExemptPackages: []string{},
 		ExemptPaths:    []string{},
 	}
-}
-
-func Controls() []control.Control {
-	return []control.Control{config(), lockfile(), versions(), sources(), tasks()}
 }

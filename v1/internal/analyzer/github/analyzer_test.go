@@ -17,8 +17,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
@@ -152,7 +152,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+			read := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", setting.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
 			})

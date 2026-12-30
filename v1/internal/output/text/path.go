@@ -9,7 +9,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
@@ -105,7 +105,7 @@ func techniquesOf(path finding.Path) []string {
 }
 
 func (p *printer) labels(code string, techniques ...string) {
-	issue, _ := config.LookupIssue(code)
+	issue, _ := builtin.LookupIssue(code)
 	if all := slices.Concat(issue.Labels(), techniques); len(all) > 0 {
 		p.label("Labels", p.paint(gray, strings.Join(all, " · ")))
 	}
@@ -151,7 +151,7 @@ func (p *printer) fix(code, file string) {
 		p.label("Fix", p.paint(green, elsewhere))
 		return
 	}
-	if issue, ok := config.LookupIssue(code); ok {
+	if issue, ok := builtin.LookupIssue(code); ok {
 		p.label("Fix", p.paint(green, issue.Fix))
 	}
 }

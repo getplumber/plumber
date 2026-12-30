@@ -36,12 +36,3 @@ func TestDefault(t *testing.T) {
 	got.Image.ForbiddenTags.Tags[0] = "changed"
 	assert.Equal(t, "latest", Default().Image.ForbiddenTags.Tags[0], "each call returns new lists")
 }
-
-func TestControls(t *testing.T) {
-	t.Parallel()
-	var got []string
-	for _, c := range Controls() {
-		got = append(got, c.Name)
-	}
-	assert.Equal(t, []string{"ci.image", "ci.services", "ci.cache", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run"}, got)
-}

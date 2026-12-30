@@ -7,13 +7,13 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/grade"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func AcceptScore(s report.Score) string {
 	note := fmt.Sprintf("(or --min-score %d)", s.Points)
-	if s.Grade == config.GradeE {
+	if s.Grade == grade.E {
 		note = "(which accepts any score)"
 	}
 	return fmt.Sprintf(`to accept this score, run with --min-score %s %s, or set it in .plumber.yaml:

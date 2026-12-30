@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/runner"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
@@ -44,7 +44,7 @@ type runnerJob struct {
 	Scripts    []string               `json:"scripts"`
 }
 
-func AuthorizedRunners(cfg control.AuthorizedRunners, declared []config.Capability) check.Check {
+func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	if !cfg.AppliesTo.AllJobs {
 		needs = append(needs, check.Optional(need.Variables), need.Scripts)
@@ -58,7 +58,7 @@ func AuthorizedRunners(cfg control.AuthorizedRunners, declared []config.Capabili
 	return ck
 }
 
-func authorizedRunnersOf(doc *document.Document, cfg control.AuthorizedRunners, declared []config.Capability) authorizedRunnersInput {
+func authorizedRunnersOf(doc *document.Document, cfg setting.AuthorizedRunners, declared []config.Capability) authorizedRunnersInput {
 	in := authorizedRunnersInput{
 		Jobs:    []runnerJob{},
 		Scripts: doc.Scripts,

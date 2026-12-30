@@ -12,37 +12,41 @@ import (
 	"github.com/getplumber/plumber/v1/internal/jsonkey"
 )
 
-type schema struct {
-	keys  map[string]*schema
-	order []string
+type Schema struct {
+	Keys  map[string]*Schema
+	Order []string
 }
 
-var configSchema = sync.OnceValue(func() *schema {
+var fileSchema = sync.OnceValue(func() *Schema {
 	return schemaOf(reflect.TypeFor[Config]())
 })
 
 var unmarshalerType = reflect.TypeFor[json.Unmarshaler]()
 
-func schemaOf(t reflect.Type) *schema {
+func schemaOf(t reflect.Type) *Schema {
 	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
 		t = t.Elem()
 	}
 	if t.Kind() != reflect.Struct || reflect.PointerTo(t).Implements(unmarshalerType) {
 		return nil
 	}
-	s := &schema{keys: map[string]*schema{}}
+	s := &Schema{Keys: map[string]*Schema{}}
 	for key, f := range jsonkey.Fields(t) {
-		s.keys[key] = schemaOf(f.Type)
-		s.order = append(s.order, key)
+		s.Keys[key] = schemaOf(f.Type)
+		s.Order = append(s.Order, key)
 	}
 	return s
 }
 
-func checkKeys(settings map[string]any) error {
-	return configSchema().check(settings, "")
+func FileSchema() *Schema {
+	return fileSchema()
 }
 
-func (s *schema) check(value any, path string) error {
+func checkKeys(settings map[string]any) error {
+	return FileSchema().check(settings, "")
+}
+
+func (s *Schema) check(value any, path string) error {
 	if s == nil {
 		return nil
 	}
@@ -50,7 +54,7 @@ func (s *schema) check(value any, path string) error {
 	case map[string]any:
 		for _, key := range slices.Sorted(maps.Keys(v)) {
 			name := jsonkey.Join(path, key)
-			child, ok := s.keys[key]
+			child, ok := s.Keys[key]
 			if !ok {
 				return s.unknown(key, name)
 			}
@@ -68,8 +72,8 @@ func (s *schema) check(value any, path string) error {
 	return nil
 }
 
-func (s *schema) unknown(key, name string) error {
-	valid := slices.Sorted(maps.Keys(s.keys))
+func (s *Schema) unknown(key, name string) error {
+	valid := slices.Sorted(maps.Keys(s.Keys))
 	for _, k := range valid {
 		if foldKey(k) == foldKey(key) {
 			return fmt.Errorf("key %q must be snake_case: write %q", name, k)

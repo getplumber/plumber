@@ -10,7 +10,7 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 )
 
 const catalogQuery = `query($fullPath: ID!) {
@@ -47,7 +47,7 @@ func (r *reader) latestVersions(ctx context.Context, includes []model.Include) {
 	found := readEach(includes, lookupOf, func(l lookup) []release {
 		releases, err := r.releases(ctx, l)
 		if err != nil {
-			r.log.Warn().Msgf("%s: the versions of %s aren't read, so its includes aren't checked for a newer one: %v", config.AnalyzerGitLab, l.project, err)
+			r.log.Warn().Msgf("%s: the versions of %s aren't read, so its includes aren't checked for a newer one: %v", catalog.AnalyzerGitLab, l.project, err)
 			r.degraded.NotRead("the versions of "+l.project, reason(err))
 		}
 		return releases

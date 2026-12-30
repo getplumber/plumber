@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
@@ -287,7 +287,7 @@ func TestPolicyCodesMatchCatalog(t *testing.T) {
 
 func catalogCodes(control, check string) []string {
 	var codes []string
-	for _, c := range config.NewCatalog("").Controls {
+	for _, c := range builtin.New("").Controls {
 		if c.Path() != control {
 			continue
 		}

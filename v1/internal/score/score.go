@@ -4,9 +4,9 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/grade"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
@@ -41,9 +41,9 @@ func Of(findings []finding.Finding, paths []finding.Path) report.Score {
 
 func withoutPath(findings []finding.Finding, weight int) report.Score {
 	if !slices.ContainsFunc(findings, isWeakness) {
-		return report.Score{Grade: config.GradeA, Points: highest(config.GradeA) - min(len(findings), maxConventions)}
+		return report.Score{Grade: grade.A, Points: highest(grade.A) - min(len(findings), maxConventions)}
 	}
-	return pointsAfterLoss(config.GradeB, lossFromFindings(fullLoss, weight-weaknessWeight))
+	return pointsAfterLoss(grade.B, lossFromFindings(fullLoss, weight-weaknessWeight))
 }
 
 func isWeakness(f finding.Finding) bool { return !f.Convention }
@@ -74,18 +74,18 @@ func reachOf(p finding.Path) int {
 	return min(p.Goals(), fullReach)
 }
 
-func pointsAfterLoss(grade config.Grade, lost int) report.Score {
-	lowest, top, _ := grade.Range()
-	return report.Score{Grade: grade, Points: top - lost*(top-lowest)/fullLoss}
+func pointsAfterLoss(g grade.Grade, lost int) report.Score {
+	lowest, top, _ := g.Range()
+	return report.Score{Grade: g, Points: top - lost*(top-lowest)/fullLoss}
 }
 
-func highest(grade config.Grade) int {
-	_, top, _ := grade.Range()
+func highest(g grade.Grade) int {
+	_, top, _ := g.Range()
 	return top
 }
 
-func worstGrade(paths []finding.Path) config.Grade {
-	var worst config.Grade
+func worstGrade(paths []finding.Path) grade.Grade {
+	var worst grade.Grade
 	for _, p := range paths {
 		worst = max(worst, p.Grade)
 	}
@@ -140,23 +140,23 @@ func worstPaths(paths []finding.Path) map[place]*finding.Path {
 
 func severity(path *finding.Path, convention bool) string {
 	switch {
-	case path != nil && path.Grade == config.GradeE:
-		return control.SeverityCritical
-	case path != nil && path.Grade == config.GradeD:
-		return control.SeverityHigh
-	case path != nil && path.Grade == config.GradeC:
-		return control.SeverityMedium
+	case path != nil && path.Grade == grade.E:
+		return catalog.SeverityCritical
+	case path != nil && path.Grade == grade.D:
+		return catalog.SeverityHigh
+	case path != nil && path.Grade == grade.C:
+		return catalog.SeverityMedium
 	case convention:
-		return control.SeverityInfo
+		return catalog.SeverityInfo
 	}
-	return control.SeverityLow
+	return catalog.SeverityLow
 }
 
-func Meaning(grade config.Grade) string {
-	return cmp.Or(map[config.Grade]string{
-		config.GradeE: "anyone can reach your secrets or releases today",
-		config.GradeD: "a path to your secrets or releases exists, but something may block it",
-		config.GradeC: "one compromised third party is enough to reach your secrets or releases",
-		config.GradeB: "no way in from outside, but protections are missing",
-	}[grade], "nothing significant")
+func Meaning(g grade.Grade) string {
+	return cmp.Or(map[grade.Grade]string{
+		grade.E: "anyone can reach your secrets or releases today",
+		grade.D: "a path to your secrets or releases exists, but something may block it",
+		grade.C: "one compromised third party is enough to reach your secrets or releases",
+		grade.B: "no way in from outside, but protections are missing",
+	}[g], "nothing significant")
 }

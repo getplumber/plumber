@@ -5,7 +5,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/policyinput"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type checksumsInput struct {
@@ -14,7 +14,7 @@ type checksumsInput struct {
 	Config    policyinput.Exemptions      `json:"config"`
 }
 
-func Checksums(cfg control.Toggle, exempt policyinput.Exemptions) check.Check {
+func Checksums(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("checksums", "mise.lockfile.checksums", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := lockedEntries(doc)
 		return checksumsInput{Configs: configs, Lockfiles: lockfiles, Config: exempt}, nil

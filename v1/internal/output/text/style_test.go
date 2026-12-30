@@ -7,7 +7,7 @@ import (
 	"github.com/muesli/termenv"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 func TestPalette(t *testing.T) {
@@ -31,8 +31,8 @@ func TestPalette(t *testing.T) {
 
 func TestGradeColor(t *testing.T) {
 	t.Parallel()
-	for grade, want := range map[config.Grade]lipgloss.Color{"A": green, "B": green, "C": yellow, "D": orange, "E": red} {
-		assert.Equal(t, want, gradeColor(grade), grade)
+	for g, want := range map[grade.Grade]lipgloss.Color{"A": green, "B": green, "C": yellow, "D": orange, "E": red} {
+		assert.Equal(t, want, gradeColor(g), g)
 	}
 }
 

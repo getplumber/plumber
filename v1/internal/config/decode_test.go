@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func parseYAML(t *testing.T, src string) map[string]any {
@@ -76,7 +76,7 @@ func TestDecoderConfig(t *testing.T) {
 			name: "list of objects replaced",
 			yaml: "github:\n  workflow:\n    runners:\n      authorized_runners: {authorized_runners: [{group: g}]}\n",
 			want: want{change: func(c *Config) {
-				c.Github.Workflow.Runners.AuthorizedRunners.AuthorizedRunners = []control.AuthorizedRunner{{Group: "g"}}
+				c.Github.Workflow.Runners.AuthorizedRunners.AuthorizedRunners = []setting.AuthorizedRunner{{Group: "g"}}
 			}},
 		},
 		{

@@ -11,7 +11,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 )
 
 const componentType = "component"
@@ -39,7 +39,7 @@ func (r *reader) collisions(ctx context.Context, includes []model.Include) {
 	found := readEach(includes, pinOf, func(p pin) refKinds {
 		kinds, err := r.refKinds(ctx, p)
 		if err != nil {
-			r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", config.AnalyzerGitLab, p.ref, p.project, err)
+			r.log.Warn().Msgf("%s: the ref %s of %s isn't checked for a tag and a branch of the same name: %v", catalog.AnalyzerGitLab, p.ref, p.project, err)
 			r.degraded.NotRead(fmt.Sprintf("the ref %s of %s", p.ref, p.project), reason(err))
 		}
 		return kinds

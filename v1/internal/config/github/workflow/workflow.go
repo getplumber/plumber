@@ -1,7 +1,5 @@
 package workflow
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
-
 type Workflow struct {
 	Container   Container   `json:"container"`
 	Services    Services    `json:"services"`
@@ -30,8 +28,4 @@ func Default() Workflow {
 		Permissions: defaultPermissions(),
 		Syntax:      defaultSyntax(),
 	}
-}
-
-func Controls() []control.Control {
-	return []control.Control{container(), services(), env(), run(), jobs(), runners(), uses(), secrets(), triggers(), permissions(), syntax()}
 }

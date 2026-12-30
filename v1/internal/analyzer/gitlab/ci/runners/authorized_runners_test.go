@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 const ciPath = ".gitlab-ci.yml"
@@ -38,18 +38,18 @@ func TestAuthorizedRunners(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		cfg  control.AuthorizedRunners
+		cfg  setting.AuthorizedRunners
 		want want
 	}{
 		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Variables), need.Scripts}}},
 		{
 			name: "every job in scope: no script to read",
-			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}},
+			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}},
 			want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project)}},
 		},
 		{
 			name: "hosted runners forbidden: the host isn't known offline",
-			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
+			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				needs:   []check.Need{need.Pipeline, check.Optional(need.Project)},
 				notices: []check.OfflineNotice{{Text: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", Unless: []string{"CI_SERVER_FQDN"}}},
@@ -110,7 +110,7 @@ func TestAuthorizedRunnersOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}}
+			cfg := setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}}
 			data, err := json.Marshal(authorizedRunnersOf(tt.doc, cfg, nil))
 			require.NoError(t, err)
 			var got map[string]any

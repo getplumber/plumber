@@ -10,13 +10,13 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestRequiredActions(t *testing.T) {
 	t.Parallel()
-	ck := RequiredActions(configworkflow.RequiredActions{Required: control.Required{Required: "Acme/CI AND acme/lint@v1"}})
+	ck := RequiredActions(configworkflow.RequiredActions{Required: setting.Required{Required: "Acme/CI AND acme/lint@v1"}})
 	assert.Equal(t, "required_actions", ck.Name)
 	assert.Equal(t, "github.workflow.uses.required_actions", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)

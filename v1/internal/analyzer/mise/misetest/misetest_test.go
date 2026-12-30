@@ -8,7 +8,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestConfig(t *testing.T) {
@@ -28,7 +28,7 @@ func TestUnread(t *testing.T) {
 
 func TestInput(t *testing.T) {
 	t.Parallel()
-	ck := check.New("x", "", control.Toggle{}, func(doc *document.Document) (any, error) {
+	ck := check.New("x", "", setting.Toggle{}, func(doc *document.Document) (any, error) {
 		return map[string]int{"configs": len(doc.Configs)}, nil
 	})
 	Input(t, ck, &document.Document{Configs: []*document.Config{Config("mise.toml")}}, `{"configs": 1}`)

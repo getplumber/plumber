@@ -3,46 +3,46 @@ package text
 import (
 	"strings"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
-func letterOf(grade config.Grade) []string {
-	letter := map[config.Grade]string{
-		config.GradeA: `
+func letterOf(g grade.Grade) []string {
+	letter := map[grade.Grade]string{
+		grade.A: `
  █████╗ 
 ██╔══██╗
 ███████║
 ██╔══██║
 ██║  ██║
 ╚═╝  ╚═╝`,
-		config.GradeB: `
+		grade.B: `
 ██████╗ 
 ██╔══██╗
 ██████╔╝
 ██╔══██╗
 ██████╔╝
 ╚═════╝ `,
-		config.GradeC: `
+		grade.C: `
  ██████╗
 ██╔════╝
 ██║     
 ██║     
 ╚██████╗
  ╚═════╝`,
-		config.GradeD: `
+		grade.D: `
 ██████╗ 
 ██╔══██╗
 ██║  ██║
 ██║  ██║
 ██████╔╝
 ╚═════╝ `,
-		config.GradeE: `
+		grade.E: `
 ███████╗
 ██╔════╝
 █████╗  
 ██╔══╝  
 ███████╗
 ╚══════╝`,
-	}[grade]
+	}[g]
 	return strings.Split(strings.TrimPrefix(letter, "\n"), "\n")
 }

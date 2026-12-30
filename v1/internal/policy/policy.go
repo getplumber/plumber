@@ -13,7 +13,7 @@ import (
 	"github.com/open-policy-agent/opa/v1/ast"
 	"github.com/open-policy-agent/opa/v1/rego"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
@@ -136,7 +136,7 @@ func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 	}
 	out := make([]finding.Finding, len(all))
 	for i, f := range all {
-		issue, ok := config.LookupIssue(f.Code)
+		issue, ok := builtin.LookupIssue(f.Code)
 		if !ok {
 			return nil, fmt.Errorf("the catalog has no %s", f.Code)
 		}

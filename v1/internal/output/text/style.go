@@ -6,8 +6,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
-	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 const (
@@ -42,15 +42,15 @@ func (p palette) bold(text string) string {
 	return p.renderer.NewStyle().Bold(true).Render(text)
 }
 
-func gradeColor(grade config.Grade) lipgloss.Color {
-	switch grade {
-	case config.GradeA, config.GradeB:
+func gradeColor(g grade.Grade) lipgloss.Color {
+	switch g {
+	case grade.A, grade.B:
 		return green
-	case config.GradeC:
+	case grade.C:
 		return yellow
-	case config.GradeD:
+	case grade.D:
 		return orange
-	case config.GradeE:
+	case grade.E:
 		return red
 	}
 	return red
@@ -58,13 +58,13 @@ func gradeColor(grade config.Grade) lipgloss.Color {
 
 func severityColor(severity string) lipgloss.Color {
 	switch severity {
-	case control.SeverityCritical:
+	case catalog.SeverityCritical:
 		return red
-	case control.SeverityHigh:
+	case catalog.SeverityHigh:
 		return orange
-	case control.SeverityMedium:
+	case catalog.SeverityMedium:
 		return yellow
-	case control.SeverityLow:
+	case catalog.SeverityLow:
 		return blue
 	}
 	return gray
