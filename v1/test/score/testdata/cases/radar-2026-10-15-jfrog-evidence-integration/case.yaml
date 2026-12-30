@@ -1,0 +1,33 @@
+letter: D
+why: SonarSource/sonarqube-scan-action@v5 has a known vulnerability, GHSA-5xq9-5g24-4g6f, and it runs in a job that
+  leads to a published package.
+source: https://github.com/jfrog/evidence-integration
+commit: 8b03af28fe1b6159c67d59002b2e371a7cdc152e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/quoteofday-ci.yml: active
+  .github/workflows/ai-translate-ci.yml: active
+  .github/workflows/create-application-version.yml: active
+  .github/workflows/promote-application-version.yml: active
+  .github/workflows/develocity-scan.yml: active
+  .github/workflows/quotopia-ui-ci.yml: active
+  .github/workflows/create-jira-evidence.yml: active
+  .github/workflows/end2end-tests.yml: active
+  .github/workflows/release-application-version.yml: active
+  .github/workflows/test-evd.yml: active
+actions:
+  SonarSource/sonarqube-scan-action@v5:
+    ref_kind: tag
+advisories:
+  - action: SonarSource/sonarqube-scan-action@v5
+    id: GHSA-5xq9-5g24-4g6f
+    severity: high

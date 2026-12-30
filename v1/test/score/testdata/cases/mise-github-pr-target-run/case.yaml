@@ -1,0 +1,10 @@
+letter: E
+why: Anyone can open a pull request, and mise runs the build task of its mise.toml in a job that holds NPM_TOKEN.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

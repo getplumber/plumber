@@ -1,0 +1,19 @@
+letter: C
+why: If golangci/golangci-lint-action@v9 is compromised, it runs in a job that leads to a published package. One
+  other dependency can do the same.
+source: https://github.com/pinterest/thriftcheck
+commit: a209be3d589dbd84bb2225ef64169caccda6b0c5
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/codeql.yml: disabled_inactivity
+  .github/workflows/release.yml: active

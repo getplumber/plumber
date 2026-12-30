@@ -1,0 +1,21 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected; the checkout keeps its token on disk; actions
+  come from owners outside the trusted list.
+source: https://github.com/workos/skills
+commit: f1095c8dab9ca509e660275de177001c85cb3a66
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: npm
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/lint-pr-title.yml: active
+  .github/workflows/release-please.yml: active
+  .github/workflows/release.yml: active

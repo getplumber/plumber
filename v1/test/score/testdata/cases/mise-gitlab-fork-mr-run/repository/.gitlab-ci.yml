@@ -1,0 +1,6 @@
+build:
+  image: jdxcode/mise:2026.12.20@sha256:3b7c8f2e1d0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d9a1b6ed2bd0d7a3e5c3d8c
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - mise run build

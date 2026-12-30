@@ -1,0 +1,330 @@
+version: "3.0"
+github:
+  workflow:
+    container:
+      forbidden_tags:
+        enabled: true
+        tags:
+          - latest
+          - dev
+          - development
+          - staging
+          - main
+          - master
+        must_be_pinned_by_digest: true
+    services:
+      docker_in_docker:
+        enabled: true
+        detect_insecure_daemon: true
+    env:
+      debug_trace:
+        enabled: true
+        forbidden_variables:
+          - ACTIONS_STEP_DEBUG
+          - ACTIONS_RUNNER_DEBUG
+    run:
+      script_injection:
+        enabled: true
+      env_injection:
+        enabled: true
+      unverified_scripts:
+        enabled: true
+        trusted_urls: []
+    jobs:
+      weakened_security_jobs:
+        enabled: true
+        security_job_patterns:
+          - '*codeql*'
+          - '*dependency-review*'
+          - '*trufflehog*'
+          - '*gitleaks*'
+          - '*osv-scanner*'
+          - '*-sast'
+          - '*-sast-*'
+          - '*-scan'
+          - '*scan*'
+          - '*-security'
+          - '*-security-*'
+          - '*-audit'
+          - '*-audit-*'
+        allow_failure_must_be_false:
+          enabled: true
+    uses:
+      colliding_refs:
+        enabled: true
+      required_actions:
+        enabled: false
+        required_groups: []
+      pinned_by_sha:
+        enabled: true
+        trusted_owners:
+          - actions
+          - github
+      archived:
+        enabled: true
+      known_cves:
+        enabled: true
+      missing_refs:
+        enabled: true
+      authorized_sources:
+        enabled: true
+        trust_github_official_actions: true
+        trust_same_org_actions: true
+        minimum_stars: 0
+        trusted_github_actions:
+          - getplumber/plumber
+          - anthropics/claude-code-action
+          - docker/setup-qemu-action
+          - docker/setup-buildx-action
+          - docker/login-action
+          - docker/metadata-action
+          - docker/build-push-action
+          - ossf/scorecard-action
+          - anchore/scan-action
+      mutable_remote_code:
+        enabled: true
+    secrets:
+      inherited_secrets:
+        enabled: true
+      persisted_credentials:
+        enabled: true
+      exported_context:
+        enabled: true
+    triggers:
+      untrusted_cache_writes:
+        enabled: true
+        exempt_workflows: []
+        exempt_jobs: []
+      dangerous_triggers:
+        enabled: true
+      untrusted_checkout:
+        enabled: true
+    permissions:
+      missing_permissions:
+        enabled: true
+      write_all_permissions:
+        enabled: true
+  repository:
+    protection:
+      branches:
+        enabled: true
+        name_patterns:
+          - main
+          - master
+          - release/*
+          - production
+          - dev
+        default_must_be_protected: true
+        allow_force_push: false
+        code_owner_approval_required: false
+      tags:
+        enabled: true
+        name_patterns: []
+        require_creation_restricted: true
+gitlab:
+  ci:
+    image:
+      forbidden_tags:
+        enabled: true
+        tags:
+          - latest
+          - dev
+          - development
+          - staging
+          - main
+          - master
+        must_be_pinned_by_digest: true
+      authorized_sources:
+        enabled: true
+        trusted_urls:
+          - docker.io/docker:*
+          - docker.io/getplumber/plumber:*
+          - getplumber/plumber:*
+          - docker.io/getplumber/plumber@sha256:*
+          - $CI_REGISTRY_IMAGE:*
+          - $CI_REGISTRY_IMAGE/*
+          - $CI_REGISTRY/*
+          - ${CI_REGISTRY}/*
+          - ${CI_REGISTRY_IMAGE}:*
+          - ${CI_REGISTRY_IMAGE}/*
+          - ${CI_DEPENDENCY_PROXY_DIRECT_GROUP_IMAGE_PREFIX}/*
+          - registry.gitlab.com/security-products/*
+          - registry.gitlab.com/gitlab-org/*
+          - registry.gitlab.com/pipeline-components/*
+          - docker.io/curlimages/*
+          - docker.io/alpine/*
+          - docker.io/golangci/*
+          - docker.io/koalaman/*
+          - docker.io/hadolint/*
+          - docker.io/semgrep/*
+          - docker.io/sonarsource/*
+          - docker.io/cypress/*
+          - docker.io/gittools/*
+          - docker.io/renovate/*
+          - docker.io/gitlab/*
+          - docker.io/lycheeverse/*
+          - docker.io/hugomods/*
+          - docker.io/fsfe/*
+          - docker.io/hashicorp/*
+          - docker.io/cimg/*
+          - docker.io/circleci/*
+          - docker.io/amazon/*
+          - docker.io/google/*
+          - docker.io/nvidia/*
+          - docker.io/bitnami/*
+          - docker.io/redhat/*
+          - docker.io/opensuse/*
+          - docker.io/gentoo/*
+          - docker.io/nixos/*
+          - docker.io/rustlang/*
+          - mcr.microsoft.com/dotnet/*
+          - mcr.microsoft.com/playwright/*
+          - mcr.microsoft.com/playwright
+          - quay.io/buildah/*
+          - quay.io/podman/*
+          - quay.io/containers/*
+          - quay.io/centos/*
+          - quay.io/pypa/*
+          - quay.io/gnome_infrastructure/*
+          - ghcr.io/astral-sh/*
+          - ghcr.io/renovatebot/*
+          - ghcr.io/containerbase/*
+          - ghcr.io/canonical/*
+          - ghcr.io/graalvm/*
+          - ghcr.io/terraform-linters/*
+          - ghcr.io/prefix-dev/*
+          - gcr.io/kaniko-project/*
+          - gcr.io/go-containerregistry/*
+          - gcr.io/google.com/cloudsdktool/*
+        trust_docker_hub_official_images: true
+    services:
+      docker_in_docker:
+        enabled: true
+        detect_insecure_daemon: true
+    script:
+      unsafe_variable_expansion:
+        enabled: true
+        dangerous_variables:
+          - CI_MERGE_REQUEST_TITLE
+          - CI_MERGE_REQUEST_DESCRIPTION
+          - CI_COMMIT_MESSAGE
+          - CI_COMMIT_TITLE
+          - CI_COMMIT_TAG_MESSAGE
+          - CI_COMMIT_REF_NAME
+          - CI_COMMIT_REF_SLUG
+          - CI_COMMIT_BRANCH
+          - CI_MERGE_REQUEST_SOURCE_BRANCH_NAME
+          - CI_EXTERNAL_PULL_REQUEST_SOURCE_BRANCH_NAME
+        allowed_patterns: []
+      unverified_scripts:
+        enabled: true
+        trusted_urls: []
+    variables:
+      debug_trace:
+        enabled: true
+        forbidden_variables:
+          - CI_DEBUG_TRACE
+          - CI_DEBUG_SERVICES
+      overridden_variables:
+        enabled: true
+        variables:
+          - SECURE_ANALYZERS_PREFIX
+          - SAST_DISABLED
+          - SAST_EXCLUDED_PATHS
+          - SAST_EXCLUDED_ANALYZERS
+          - SECRET_DETECTION_DISABLED
+          - SECRET_DETECTION_EXCLUDED_PATHS
+          - CONTAINER_SCANNING_DISABLED
+          - DAST_DISABLED
+          - DEPENDENCY_SCANNING_DISABLED
+          - LICENSE_SCANNING_DISABLED
+    jobs:
+      hardcoded_jobs:
+        enabled: true
+      weakened_security_jobs:
+        enabled: true
+        security_job_patterns:
+          - '*-sast'
+          - secret_detection
+          - container_scanning
+          - '*_dependency_scanning'
+          - gemnasium-*
+          - dast
+          - dast_*
+          - license_scanning
+        allow_failure_must_be_false:
+          enabled: false
+        rules_must_not_be_redefined:
+          enabled: false
+        when_must_not_be_manual:
+          enabled: false
+    include:
+      colliding_refs:
+        enabled: true
+      outdated:
+        enabled: true
+      forbidden_versions:
+        enabled: true
+        forbidden_versions:
+          - latest
+          - ~latest
+          - main
+          - master
+          - HEAD
+        default_branch_is_forbidden_version: true
+      required_templates:
+        enabled: false
+        required_groups: []
+      required_components:
+        enabled: false
+        required_groups: []
+  project:
+    protection:
+      branches:
+        enabled: true
+        name_patterns:
+          - main
+          - master
+          - release/*
+          - production
+          - dev
+        default_must_be_protected: true
+        allow_force_push: false
+        code_owner_approval_required: false
+        min_merge_access_level: 30
+        min_push_access_level: 40
+      tags:
+        enabled: true
+        name_patterns: []
+        require_creation_restricted: true
+    merge_request:
+      minimum_approvals:
+        enabled: true
+        minimum_required_approvals: 1
+      approval_coverage:
+        enabled: true
+      approval_settings:
+        enabled: true
+        prevent_approval_by_author: true
+        prevent_approvals_by_committers: true
+        prevent_editing_approval_rules_in_mr: true
+        require_re_auth_to_approve: false
+        behavior_when_commit_is_added: remove_all_approvals
+      merge_settings:
+        enabled: false
+        merge_method: ff
+        squash_option: default_on
+        merge_pipelines_enabled: true
+        merge_trains_enabled: false
+        allow_merge_on_skipped_pipeline: false
+        resolve_outdated_diff_discussions: true
+        printing_merge_request_link_enabled: true
+        remove_source_branch_after_merge: true
+    security_policy:
+      source:
+        enabled: false
+    variables:
+      protected:
+        enabled: true
+      masked:
+        enabled: true

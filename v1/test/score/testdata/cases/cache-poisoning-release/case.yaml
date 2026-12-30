@@ -1,0 +1,17 @@
+letter: D
+why: Anyone can open a merge request, and the lint job runs its code and saves the cache that the publish job restores
+  with NPM_TOKEN. A member has to start the pipeline of a fork in this project.
+source: reconstruction of the release cache poisoning write-ups (2024), on GitLab
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true

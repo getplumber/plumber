@@ -1,0 +1,17 @@
+letter: C
+why: If dorny/test-reporter@v2 is compromised, it runs in a job that holds SMOKE_OPENAI_API_KEY and SMOKE_SLACK_BOT_TOKEN.
+  One other dependency can do the same.
+source: https://github.com/mastra-ai/mastra-smoke
+commit: 26ed16476d5b85e2cbd9ec6da233a29f9da2391e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/smoke.yml: active

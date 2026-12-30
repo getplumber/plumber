@@ -1,0 +1,18 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected; the checkout keeps its token on disk.
+source: https://github.com/cloudflare/web-bot-auth
+commit: 2e52f5d421de49e539f4664619b896cea2e59e36
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/publish-npm.yml: active
+  .github/workflows/pullrequest.yml: active
+  .github/workflows/semgrep.yml: active

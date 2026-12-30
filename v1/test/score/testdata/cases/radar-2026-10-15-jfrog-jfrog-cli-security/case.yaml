@@ -1,0 +1,34 @@
+letter: D
+why: Anyone can open a pull request, and test.yml runs its code in a job that holds CONTAINER_REGISTRY, PLATFORM_ADMIN_TOKEN
+  and PLATFORM_URL. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/jfrog-cli-security
+commit: 7e3bcbb65f47d3a77cbd931d3c9c82725eddfe66
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: build-gate
+    known: true
+    branch_policy: true
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 3
+  - name: security-shiftleft
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/embedded-jar-test.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/frogbot-scan-repository.yml: active
+  .github/workflows/frogbot-scan.yml: active
+  .github/workflows/test.yml: active

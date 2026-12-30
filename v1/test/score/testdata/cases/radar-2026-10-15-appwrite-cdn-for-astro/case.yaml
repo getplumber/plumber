@@ -1,0 +1,20 @@
+letter: C
+why: If changesets/action@v1 is compromised, it runs in a job that holds NPM_TOKEN.
+source: https://github.com/appwrite/cdn-for-astro
+commit: 792f0d3d7134d945b46aa7ed8dc52f84c668a3c7
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: npm
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/version.yml: active

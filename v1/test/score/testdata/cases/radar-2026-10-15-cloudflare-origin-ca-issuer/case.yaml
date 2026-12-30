@@ -1,0 +1,23 @@
+letter: C
+why: If docker/setup-buildx-action@v4 is compromised, it runs in a job that holds DOCKER_HUB_TOKEN and DOCKER_HUB_USERNAME.
+  7 other dependencies can do the same.
+source: https://github.com/cloudflare/origin-ca-issuer
+commit: 40ff6b2b6395c626609a8c1efde025a94668e0e5
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: trunk
+branches:
+  - name: trunk
+    protected: false
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/chart-publish.yaml: active
+  .github/workflows/charts.yaml: active
+  .github/workflows/docker.yaml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/tests.yaml: active

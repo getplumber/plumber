@@ -1,0 +1,21 @@
+letter: C
+why: If returntocorp/semgrep:latest is compromised, it runs in a job that holds SEMGREP_APP_TOKEN.
+source: https://github.com/cloudflare/cloudflare-python
+commit: 6992be906720834c83357ba99f4704c9f0ad7bd1
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+  .github/workflows/detect-breaking-changes.yml: active
+  .github/workflows/publish-pypi.yml: active
+  .github/workflows/release-doctor.yml: active
+  .github/workflows/semgrep.yml: active
+  .github/workflows/sync-labels.yml: active

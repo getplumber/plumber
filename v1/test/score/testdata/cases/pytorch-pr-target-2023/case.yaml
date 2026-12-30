@@ -1,0 +1,12 @@
+letter: B
+why: No captured workflow runs a stranger's code. The attack of 2023 went through self-hosted runners and workflows
+  that this case doesn't have. check-labels.yml declares no permissions.
+source: https://github.com/pytorch/pytorch
+commit: f0f0f709046123340f28c5d3c7f661b53bd88276
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

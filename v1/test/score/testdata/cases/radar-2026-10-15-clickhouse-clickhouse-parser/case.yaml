@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; the default branch is not protected.
+source: https://github.com/ClickHouse/clickhouse-parser
+commit: c6bd76a3426b77dd4edfa218e077a348c5e60bf0
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/test.yml: active

@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, it runs code of its own organization from a branch or a tag.
+source: https://github.com/bitrise-io/bitrise-PUBLIC-monorepo
+commit: 17dde31ed6627b0a76dffd8312fe31385044fa0b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ios-swiftui-analyze.yml: active

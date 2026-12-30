@@ -1,0 +1,17 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; the default branch is not protected; workflows
+  declare no permissions.
+source: https://github.com/workos/ueberauth_workos_authkit
+commit: 76016296ad924febfd44f3d1268b708f6912b946
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/main.yml: active

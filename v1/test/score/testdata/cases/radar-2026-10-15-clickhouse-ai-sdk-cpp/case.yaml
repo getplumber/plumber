@@ -1,0 +1,19 @@
+letter: C
+why: If lukka/get-cmake@latest is compromised, it runs in a job that holds ANTHROPIC_API_KEY and OPENAI_API_KEY.
+  One other dependency can do the same.
+source: https://github.com/ClickHouse/ai-sdk-cpp
+commit: 9d8cd18200a33b64460c9101ed0dd6d4988bea61
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active
+default_token_write: 'false'
+default_token_source: log

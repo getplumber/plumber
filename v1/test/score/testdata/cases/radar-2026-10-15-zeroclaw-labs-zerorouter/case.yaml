@@ -1,0 +1,51 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; actions come from owners outside the trusted
+  list; an action downloads code without checking it.
+source: https://github.com/zeroclaw-labs/zerorouter
+commit: 922b1fe623151e33608b4889f8cd97f112e6024a
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/catalog-drift.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/deploy.yml: active
+  .github/workflows/model-currency.yml: active
+  .github/workflows/retention-drift.yml: active
+  .github/workflows/security.yml: active
+actions:
+  dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@67ef31d5b988238dd797d409d6f9574278e20537:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

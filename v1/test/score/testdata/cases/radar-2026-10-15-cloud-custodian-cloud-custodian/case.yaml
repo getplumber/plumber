@@ -1,0 +1,21 @@
+letter: C
+why: If ravsamhq/notify-slack-action@v2 is compromised, it runs in a job that holds AWS_FTEST_ROLE and SLACK_CI_HOOK.
+  2 other dependencies can do the same.
+source: https://github.com/cloud-custodian/cloud-custodian
+commit: 8bf784b5debc7aeb590b23899a70ce2c7418f1b6
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/docker.yml: active
+  .github/workflows/functional.yaml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/plumber.yml: active

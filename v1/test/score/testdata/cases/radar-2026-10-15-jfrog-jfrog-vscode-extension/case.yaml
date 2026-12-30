@@ -1,0 +1,28 @@
+letter: D
+why: Anyone can open a pull request, and test.yml runs its code in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
+  It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/jfrog-vscode-extension
+commit: 696f270960977c12f891b03d5c4194c9bbe035fb
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 2
+  - name: github-pages
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-and-fix.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/removeLabel.yml: active
+  .github/workflows/test.yml: active

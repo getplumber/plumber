@@ -1,0 +1,26 @@
+letter: C
+why: If pietrobolcato/install-azure-cli-action@main is compromised, it runs in a job that holds ARTIFACTORY_TOKEN,
+  AZURE_APP_CLIENT_ID and AZURE_APP_SUBSCRIPTION_ID. 5 other dependencies can do the same.
+source: https://github.com/jfrog/jfrog-credentials-provider
+commit: 3737dc32a26b9e0094ff193ff5cbd8c8b5a5ce10
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: production
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/go.yml: active
+  .github/workflows/helm.test.yml: active
+  .github/workflows/poc-unit-tests.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/test.yml: active

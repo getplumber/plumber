@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; the default branch is not protected.
+source: https://github.com/zeroclaw-labs/zeroclaw-docs-translations
+commit: d1315132b68ceca3eda3a475009565f0be0a2898
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/validate-po.yml: active

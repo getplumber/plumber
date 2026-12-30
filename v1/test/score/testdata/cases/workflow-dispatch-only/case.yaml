@@ -1,0 +1,11 @@
+letter: B
+why: peter-evans/create-pull-request isn't pinned, but the job has a read-only token and no secret.
+source: https://github.com/terser/html-minifier-terser
+commit: 289fcec2fc9ee53fe8da89366ed8e14b28289640
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true

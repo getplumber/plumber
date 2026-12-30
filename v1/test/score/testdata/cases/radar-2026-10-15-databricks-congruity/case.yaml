@@ -1,0 +1,20 @@
+letter: C
+why: If abatilo/actions-poetry@v2 is compromised, it runs in a job that leads to a published package. One other
+  dependency can do the same.
+source: https://github.com/databricks/congruity
+commit: 11703c31efc499bb2df2cb71f73b3744be9e9a41
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/main.yml: active
+  .github/workflows/pr.yaml: active
+  .github/workflows/release.yaml: active
+  .github/workflows/worker.yaml: active

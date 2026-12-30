@@ -1,0 +1,19 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; workflows declare no permissions.
+source: https://github.com/databricks/setup-cli
+commit: 2bf4520fd10723ed5a22eca62a8c8a63714a7ba9
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/conftest.yml: active
+  .github/workflows/release-pr.yml: active
+  .github/workflows/tag.yml: active
+  .github/workflows/test.yml: active

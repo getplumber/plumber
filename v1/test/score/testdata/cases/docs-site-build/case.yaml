@@ -1,0 +1,11 @@
+letter: B
+why: Nothing from outside enters the workflow. The checkout keeps its token on disk, which is a weakness.
+source: https://github.com/joypad-ai/joypad-os
+commit: 5c4b8e553715455f43bdd0400b7d11eadece2de9
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

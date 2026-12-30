@@ -1,0 +1,33 @@
+letter: C
+why: If softprops/action-gh-release@v2 is compromised, it runs in a job that holds CI_BOT_APP_ID and CI_BOT_PRIVATE_KEY.
+  5 other dependencies can do the same.
+source: https://github.com/run-llama/llama-agents
+commit: 5c55ee37f424123fcdc1807a935f92a982d632e9
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: release
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/bump_llama_index_core.yml: active
+  .github/workflows/chart-validate.yaml: active
+  .github/workflows/go-ci.yml: active
+  .github/workflows/lint.yml: active
+  .github/workflows/lockfile.yml: active
+  .github/workflows/pr-labeler.yml: active
+  .github/workflows/publish_changesets.yml: active
+  .github/workflows/publish_openapi.yml: active
+  .github/workflows/sdk-ci.yml: active
+  .github/workflows/sync-docs.yml: active
+  .github/workflows/test.yml: active
+  .github/workflows/update_debugger_assets.yml: active

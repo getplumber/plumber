@@ -1,0 +1,27 @@
+letter: D
+why: Anyone can open a pull request, and e2e-tests.yml runs its code in a job that holds EVIDENCE_PROJECT_KEY, EVIDENCE_PROJECT_TOKEN
+  and EVIDENCE_USER_TOKEN. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/jfrog-cli-evidence
+commit: 79b735ec565e64eb234f2251767bc5fcc890ced9
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/analysis.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/e2e-tests.yml: active
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/monitorIssues.yml: active
+  .github/workflows/pr-labels.yml: active
+  .github/workflows/test.yml: active

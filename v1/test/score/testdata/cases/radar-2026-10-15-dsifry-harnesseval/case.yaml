@@ -1,0 +1,19 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected.
+source: https://github.com/dsifry/harnesseval
+commit: 8f634b68664751527a9ad0123d1a082dd70a0931
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/pages.yml: active

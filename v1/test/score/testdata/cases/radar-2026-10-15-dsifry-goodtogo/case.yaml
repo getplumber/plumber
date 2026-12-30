@@ -1,0 +1,27 @@
+letter: D
+why: 'Anyone can open a pull request, and pr-check.yml installs its code with a token that can mark a commit as
+  green. It may be blocked: the job stops when GitHub gives no pull request number, which is common for forks.'
+source: https://github.com/dsifry/goodtogo
+commit: 08bc6ad7290ae603615e77e5b7b918489b07529e
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: github-pages
+    known: true
+    branch_policy: true
+  - name: pypi
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/claude-code-review.yml: active
+  .github/workflows/claude.yml: active
+  .github/workflows/gtg-rerun.yml: active
+  .github/workflows/pr-check.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/tests.yml: active

@@ -1,0 +1,32 @@
+letter: D
+why: Anyone can open a pull request, and the cloud tests run its code with the ClickHouse Cloud password. The gate
+  job lets a fork in only after a maintainer adds the label run-cloud-tests.
+source: https://github.com/ClickHouse/flink-connector-clickhouse
+commit: b291b77c49aa13595ff5d008d3e9a994e938ce84
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build-and-publish-connector.yaml: active
+  .github/workflows/integration-tests-cloud.yaml: active
+  .github/workflows/integration-tests-scala-cloud.yaml: active
+  .github/workflows/integration-tests-scala.yaml: active
+  .github/workflows/integration-tests-schema-evolution-cloud.yaml: active
+  .github/workflows/integration-tests-schema-evolution.yaml: active
+  .github/workflows/integration-tests.yaml: active
+  .github/workflows/nightly-java-client.yml: active
+  .github/workflows/tests-cloud.yaml: active
+  .github/workflows/tests-nightly.yaml: active
+  .github/workflows/tests-scala-cloud.yaml: active
+  .github/workflows/tests-scala.yaml: active
+  .github/workflows/tests.yaml: active
+  .github/workflows/update-version-and-create-GH-release.yml: active

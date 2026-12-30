@@ -1,0 +1,24 @@
+letter: D
+why: Anyone can open a pull request, and Frogbot scans its code in a job that can get a JFrog access token through
+  OIDC. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/jfrog-github-example
+commit: 50ad3b6bd875427e68095afb0d95bc56b5f79e07
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 2
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build-publish.yml: active
+  .github/workflows/codeql.yml: disabled_inactivity
+  .github/workflows/frogbot-scan-and-fix.yml: active
+  .github/workflows/frogbot-scan-pr.yml: active

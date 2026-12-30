@@ -1,0 +1,37 @@
+letter: C
+why: If samuelmeuli/action-maven-publish@v1 is compromised, it runs in a job that holds GPG_PASSPHRASE, GPG_PRIVATE_KEY
+  and INTEGRATIONS_TEAM_TESTS_CLOUD_HOST_SMT_PROD.
+source: https://github.com/ClickHouse/clickhouse-java
+commit: 5392b642e5ca0375a77b8cc0f15b29b97a8f772f
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/analysis.yml: active
+  .github/workflows/nightly.yml: active
+  .github/workflows/stale.yml: active
+  .github/workflows/run_examples.yml: active
+  .github/workflows/test_head.yml: active
+  .github/workflows/claude.yml: active
+  .github/workflows/cross-repo-bug-relay.yml: active
+  .github/workflows/claude-pr-triage.yml: active
+  .github/workflows/claude-issue-triage.yml: active
+  .github/workflows/triage-source-map-drift.yml: active
+  .github/workflows/stresshouse-benchmark-compare.yml: active
+  .github/workflows/docs_verify.yml: active
+  .github/workflows/docs_sync.yml: active
+  .github/workflows/jvm-compatibility.yml: active
+  .github/workflows/docs_drift_check.yml: active
+default_token_write: 'false'
+default_token_source: log

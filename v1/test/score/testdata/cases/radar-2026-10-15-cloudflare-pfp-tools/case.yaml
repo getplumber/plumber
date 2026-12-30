@@ -1,0 +1,21 @@
+letter: C
+why: If rust-lang/crates-io-auth-action@v1 is compromised, it runs in a job that leads to a published package. One
+  other dependency can do the same.
+source: https://github.com/cloudflare/pfp-tools
+commit: 9299ddec69806435a12875f5e90810a0c30c0886
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/audit.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/mark-stale.yaml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/semgrep.yml: active

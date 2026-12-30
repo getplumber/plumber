@@ -1,0 +1,17 @@
+letter: B
+why: No way in from outside. Still, an image uses a tag that can change; an image is not pinned; the checkout keeps
+  its token on disk.
+source: https://github.com/cloudflare/ahocorasick
+commit: 054963ec939627782012c7c34eefd2942488d4e1
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/semgrep.yml: active

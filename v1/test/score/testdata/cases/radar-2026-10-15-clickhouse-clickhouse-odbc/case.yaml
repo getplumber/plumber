@@ -1,0 +1,29 @@
+letter: C
+why: If egor-tensin/vs-shell@v2 is compromised, it runs in a job that holds DIGICERT_FINGERPRINT, DIGICERT_KEY_ALIAS
+  and SM_API_KEY. 4 other dependencies can do the same.
+source: https://github.com/ClickHouse/clickhouse-odbc
+commit: 81e12df5de7d90ce0b770a4218c8977348e30fba
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/Coverage.yml: active
+  .github/workflows/Linux.yml: active
+  .github/workflows/Sanitizer.yml: active
+  .github/workflows/Windows.yml: active
+  .github/workflows/WindowsSigning.yml: active
+  .github/workflows/debug.yml: active
+  .github/workflows/docs_sync.yml: active
+  .github/workflows/docs_verify.yml: active
+  .github/workflows/macOS.yml: active
+default_token_write: 'false'
+default_token_source: log

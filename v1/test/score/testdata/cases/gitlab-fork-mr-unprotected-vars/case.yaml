@@ -1,0 +1,32 @@
+letter: D
+why: Anyone can open a merge request, and its title runs as code in a job that holds NPM_TOKEN and PREVIEW_DEPLOY_TOKEN.
+  A member has to start the pipeline of a fork in this project.
+source: reconstruction of a GitLab merge request preview job with an injected title
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true
+  - name: PREVIEW_DEPLOY_TOKEN
+    type: env_var
+    environment: '*'
+    protected: false
+    masked: true
+  - name: RELEASE_SIGNING_KEY
+    type: file
+    environment: '*'
+    protected: true
+    masked: false
+  - name: PROD_DEPLOY_KEY
+    type: env_var
+    environment: production
+    protected: true
+    masked: true

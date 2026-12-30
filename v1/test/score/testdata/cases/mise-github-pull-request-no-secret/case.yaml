@@ -1,0 +1,11 @@
+letter: A
+why: Anyone can open a pull request and mise runs its tasks, but the job has a read-only token and no secret. This
+  is a normal CI.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

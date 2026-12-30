@@ -1,0 +1,25 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected; the checkout keeps its token on disk.
+source: https://github.com/langchain-ai/langsmith-plugin-binary
+commit: dc9c4cc06138fb85ff5b3bf9d3a1e98957d74f9d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: macos-signing
+    known: true
+    required_reviewers: true
+    reviewers: 1
+    branch_policy: true
+  - name: npm
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build-binary.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/release.yml: active

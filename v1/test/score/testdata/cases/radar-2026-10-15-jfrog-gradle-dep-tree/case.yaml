@@ -1,0 +1,23 @@
+letter: D
+why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds FROGBOT_ACCESS_TOKEN
+  and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/gradle-dep-tree
+commit: 9b2e86f724bf65f2eb8e414b8339ed454e576388
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pr.yml: active
+  .github/workflows/test.yml: active

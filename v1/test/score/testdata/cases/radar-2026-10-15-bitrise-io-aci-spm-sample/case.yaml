@@ -1,0 +1,19 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; the checkout
+  keeps its token on disk; the default branch is not protected.
+source: https://github.com/bitrise-io/aci-spm-sample
+commit: 9c3af8046b29dc6ccf3667e7b2d09330c12da4a1
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/BuildAndTest.yml: active
+  .github/workflows/BuildDocumentation.yml: active
+  .github/workflows/SwiftLint.yml: active

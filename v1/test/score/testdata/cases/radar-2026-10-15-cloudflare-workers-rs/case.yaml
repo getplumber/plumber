@@ -1,0 +1,21 @@
+letter: C
+why: If obi1kenobi/cargo-semver-checks-action@v2 is compromised, it runs in a job that can write to the repository.
+  3 other dependencies can do the same.
+source: https://github.com/cloudflare/workers-rs
+commit: b171cb4bdd6fa943bb81f429df0a6b0df37e14b3
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/codspeed.yml: active
+  .github/workflows/create-release-pr.yml: active
+  .github/workflows/create-release.yml: active
+  .github/workflows/pullrequest.yml: active
+  .github/workflows/semgrep.yml: active

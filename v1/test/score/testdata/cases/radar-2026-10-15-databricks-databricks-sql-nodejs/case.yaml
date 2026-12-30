@@ -1,0 +1,46 @@
+letter: C
+why: actions-rust-lang/setup-rust-toolchain is pinned to a commit, but it downloads rustup when the runner doesn't
+  have it, and nothing here says that it does. If that download is compromised, it runs in a job that holds DATABRICKS_TOKEN.
+source: https://github.com/databricks/databricks-sql-nodejs
+commit: 3076abcf9c9e6b5ac62e0012595f9667892c42aa
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: azure-prod
+    known: true
+  - name: copilot
+    known: true
+  - name: npm-publish
+    known: true
+    branch_policy: true
+    required_reviewers: true
+    reviewers: 5
+    prevent_self_review: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/dco-check.yml: active
+  .github/workflows/engineer-bot-followup.yml: active
+  .github/workflows/engineer-bot-learning.yml: active
+  .github/workflows/engineer-bot.yml: active
+  .github/workflows/kernel-e2e.yml: active
+  .github/workflows/kernel-rc-cross-os.yml: active
+  .github/workflows/main.yml: active
+  .github/workflows/reviewer-bot-followup.yml: active
+  .github/workflows/reviewer-bot.yml: active
+  .github/workflows/securityScan.yml: active
+  .github/workflows/skip-checks-reporter.yml: active
+  .github/workflows/trigger-integration-tests.yml: active
+actions:
+  actions-rust-lang/setup-rust-toolchain@1780873c7b576612439a134613cc4cc74ce5538c:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

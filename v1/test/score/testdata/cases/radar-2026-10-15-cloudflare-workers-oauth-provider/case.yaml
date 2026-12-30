@@ -1,0 +1,25 @@
+letter: C
+why: If changesets/action@v1 is compromised, it runs in a job that leads to a published package. One other dependency
+  can do the same.
+source: https://github.com/cloudflare/workers-oauth-provider
+commit: 602610ce1c11fdb412388713f66a4ca2a45c110d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/release.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/pkg-pr-new.yml: active
+  .github/workflows/bonk.yml: active
+  .github/workflows/semgrep.yml: active
+actions:
+  ask-bonk/ask-bonk/github@main:
+    ref_kind: branch
+    redirected_owner: Cloudflare-Studio

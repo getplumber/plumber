@@ -1,0 +1,19 @@
+letter: C
+why: If aaronsteers/semantic-pr-release-drafter@v2.4.4 is compromised, it runs in a job that can write to the repository.
+source: https://github.com/airbytehq/devin-reminders-action
+commit: 1a4397f1e54400dfaa088a5f5988ee7248619ef4
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/release-drafter.yml: active
+  .github/workflows/test-action.yml: active

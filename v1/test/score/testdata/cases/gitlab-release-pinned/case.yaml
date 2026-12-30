@@ -1,0 +1,16 @@
+letter: A
+why: The image is pinned, the variable is protected and masked, main is protected, and merge requests run no job.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true

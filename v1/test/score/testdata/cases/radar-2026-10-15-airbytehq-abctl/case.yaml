@@ -1,0 +1,20 @@
+letter: C
+why: If softprops/action-gh-release@v1 is compromised, it runs in a job that holds ABCTL_HOMEBREW_KEY and PRODENG_BOT_EMAIL.
+  One other dependency can do the same.
+source: https://github.com/airbytehq/abctl
+commit: b446bffd0a3c0e284dbab1b3810afc012feb877c
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/airbox-release.yml: active
+  .github/workflows/go.yml: active
+  .github/workflows/pr.yml: active
+  .github/workflows/release.yml: active

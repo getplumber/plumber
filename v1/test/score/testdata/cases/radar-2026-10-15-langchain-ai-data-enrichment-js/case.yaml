@@ -1,0 +1,18 @@
+letter: C
+why: If codespell-project/actions-codespell@v2 is compromised, it runs in a job that holds ANTHROPIC_API_KEY and
+  TAVILY_API_KEY.
+source: https://github.com/langchain-ai/data-enrichment-js
+commit: 20bb183ff29bdb254cc066ab90bfe23d2a082059
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/integration-tests.yml: active
+  .github/workflows/unit-tests.yml: active

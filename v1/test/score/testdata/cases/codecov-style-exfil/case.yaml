@@ -1,0 +1,11 @@
+letter: C
+why: If https://codecov.io/bash is compromised, it runs in a job that holds AKS_KUBECONFIG, CODECOV_TOKEN and DOCKER_PASSWORD.
+source: https://github.com/metrue/fx
+commit: 525e19b4acf6dd14fd8c37ca1cf2978b85d90696
+captured: '2026-10-03'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true

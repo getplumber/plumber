@@ -1,0 +1,26 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected.
+source: https://github.com/CopilotKit/OpenGenerativeUI
+commit: 8391a94c1c3939c679e40ddd7bfc08a9ef690e70
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: 'feat/deploy-langsmith-cloud - open-generative-ui-app PR #80'
+    known: true
+  - name: 'jerel/cranky-kalam-f06e99 - open-generative-ui-app PR #85'
+    known: true
+  - name: 'jerel/sad-johnson - open-generative-ui-app PR #81'
+    known: true
+  - name: main - open-generative-ui-agent
+    known: true
+  - name: main - open-generative-ui-app
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active

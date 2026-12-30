@@ -1,0 +1,23 @@
+letter: C
+why: If Mercymeilya/last-workflow-status@v0.3 is compromised, it runs in a job that holds PLATFORM_BUILD_CACHE_ACCESS_KEY_ID,
+  PLATFORM_BUILD_CACHE_SECRET_KEY and SLACK_BOT_TOKEN_AIRBYTE_TEAM. 9 other dependencies can do the same.
+source: https://github.com/airbytehq/airbyte-platform
+commit: 2043cf7640446e97eb70f1b28627274168d9504b
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/gradle.yml: active
+  .github/workflows/label-prs-by-context.yml: active
+  .github/workflows/create-oss-pr-snapshot-in-cloud.yml: active
+  .github/workflows/create-cloud-pr-command.yml: active
+  .github/workflows/label-pr-by-filepath.yml: active
+  .github/workflows/auto-close-prs.yml: active
+  .github/workflows/terminate-zombie-build-instances.yml: disabled_manually

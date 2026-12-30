@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; the default branch is not protected.
+source: https://github.com/cloudflare/svg-hush
+commit: fba34edcbb9c58d855628a67032b43aed5f2b5bd
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/semgrep.yml: active

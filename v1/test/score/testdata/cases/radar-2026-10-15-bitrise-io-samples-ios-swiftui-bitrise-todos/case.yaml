@@ -1,0 +1,17 @@
+letter: B
+why: No way in from outside. Still, it runs code of its own organization from a branch or a tag; the default branch
+  is not protected.
+source: https://github.com/bitrise-io/samples-ios-swiftui-bitrise-todos
+commit: 15ed0584461c61d2cacbd8373c38c7bf561c1ede
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ios.yml: active

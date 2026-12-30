@@ -1,0 +1,23 @@
+letter: D
+why: Anyone can open a pull request, and Frogbot scans its code in a job that can get a JFrog access token through
+  OIDC. The environment frogbot makes a reviewer approve the run first.
+source: https://github.com/jfrog/security-docker-example
+commit: 20b5c0d98526e7c110c69e78449c2e87e4892db7
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/docker-image-example-workflow.yml: active
+  .github/workflows/frogbot-scan-and-fix.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active

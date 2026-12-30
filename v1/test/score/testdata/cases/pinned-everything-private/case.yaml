@@ -1,0 +1,11 @@
+letter: B
+why: The title of a pull request is pasted into a script, but the job has a read-only token and no secret, and the
+  repository is private.
+source: reconstruction of a private repository with every action pinned
+captured: '2026-10-03'
+group: clean
+visibility: private
+default_branch: main
+branches:
+  - name: main
+    protected: true

@@ -1,0 +1,7 @@
+version: "3.0"
+mise:
+  enabled: true
+  tasks:
+    required_tasks:
+      enabled: true
+      required: [build, lint]

@@ -1,0 +1,29 @@
+letter: D
+why: Anyone can open a pull request, and acceptance-tests.yml runs its code with every secret of the repository.
+  The environment build-gate makes a reviewer approve the run first.
+source: https://github.com/jfrog/terraform-provider-myjfrog
+commit: a9b5865742121b24f8b8a4fb304c51fb7fb3b533
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: build-gate
+    known: true
+  - name: development
+    known: true
+    required_reviewers: true
+    reviewers: 2
+workflow_states_known: true
+workflow_states:
+  .github/workflows/acceptance-tests.yml: active
+  .github/workflows/build-gate.yml: active
+  .github/workflows/changelog.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/slack-notify-issues.yml: active
+  .github/workflows/slack-notify-pr.yml: active

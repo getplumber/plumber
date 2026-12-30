@@ -1,0 +1,26 @@
+letter: C
+why: If hashicorp/setup-terraform@v3 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE, ARTIFACTORY_PASSWORD
+  and GPG_PASSPHRASE. 8 other dependencies can do the same.
+source: https://github.com/jfrog/terraform-provider-mission-control
+commit: 59e77f8eb4a3051f45135cf14a17be8168a1d555
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: development
+    known: true
+    required_reviewers: true
+    reviewers: 1
+workflow_states_known: true
+workflow_states:
+  .github/workflows/acceptance-tests.yml: active
+  .github/workflows/changelog.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/slack-notify-issues.yml: active
+  .github/workflows/slack-notify-pr.yml: active

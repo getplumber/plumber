@@ -1,0 +1,35 @@
+letter: D
+why: Anyone can open a pull request, and run-tests-cloud.yml runs its code in a job that holds INTEGRATIONS_TEAM_TESTS_CLOUD_HOST_SMT_PROD,
+  INTEGRATIONS_TEAM_TESTS_CLOUD_JWT_DESERT_VM_43_PROD and INTEGRATIONS_TEAM_TESTS_CLOUD_PASSWORD_SMT_PROD. It only
+  runs after a maintainer adds a label.
+source: https://github.com/ClickHouse/clickhouse-go
+commit: c5dd9ce2d46fdea42cbffcf2d270406e89e6c503
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/check-maintainer-edit.yml: active
+  .github/workflows/check-pr-links.yml: active
+  .github/workflows/claude-code-review.yml: active
+  .github/workflows/codeql-analysis.yml: active
+  .github/workflows/cross-repo-bug-relay.yml: active
+  .github/workflows/docs_drift_check.yml: active
+  .github/workflows/docs_sync.yml: active
+  .github/workflows/docs_verify.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/run-lint.yml: active
+  .github/workflows/run-tests-cloud.yml: active
+  .github/workflows/run-tests-head.yml: active
+  .github/workflows/run-tests.yml: active
+  .github/workflows/stresshouse-benchmark-compare.yml: active
+default_token_write: 'false'
+default_token_source: log

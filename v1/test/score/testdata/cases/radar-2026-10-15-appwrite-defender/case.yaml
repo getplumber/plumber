@@ -1,0 +1,48 @@
+letter: B
+why: No way in from outside. Still, the checkout keeps its token on disk; the default branch is not protected; actions
+  come from owners outside the trusted list.
+source: https://github.com/appwrite/defender
+commit: e059226afbc3e369490d09a34cfe0d24d6e79527
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/build.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/tests.yml: active
+actions:
+  dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup
+  dtolnay/rust-toolchain@bd41891a8e7f4b8649f6d684415e1a6155fe4e22:
+    ref_kind: commit
+    mutable_remote_exec:
+      tier: exec
+      url: https://sh.rustup.rs
+      file: action.yml
+      download_guard: rustup

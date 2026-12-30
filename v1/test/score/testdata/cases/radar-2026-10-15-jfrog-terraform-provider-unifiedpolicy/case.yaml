@@ -1,0 +1,21 @@
+letter: C
+why: If crazy-max/ghaction-import-gpg@v5.0.0 is compromised, it runs in a job that holds GPG_PRIVATE_KEY and PASSPHRASE.
+  4 other dependencies can do the same.
+source: https://github.com/jfrog/terraform-provider-unifiedpolicy
+commit: ca2d4409dbe96ece812fd3c12c8c6c3efa16f98d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/changelog.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/slack-notify-issues.yml: active
+  .github/workflows/slack-notify-pr.yml: active

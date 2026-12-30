@@ -1,0 +1,11 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal.
+source: https://github.com/tock/tock
+commit: ff8a680c146c1ad3a25b995219c07eacb5aa5c47
+captured: '2026-10-03'
+group: own
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: true

@@ -1,0 +1,42 @@
+letter: C
+why: If docker/setup-buildx-action@v3 is compromised, it runs in a job that holds ARTIFACTORY_ACCESS_TOKEN, JF_USER
+  and JIRA_API_TOKEN. 17 other dependencies can do the same.
+source: https://github.com/jfrog/Evidence-Examples
+commit: f61d951e78475f7f2021e1c56cded1e720b5e90d
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/anchore-sbom-evidence-example.yml: active
+  .github/workflows/anchore-scan-evidence-example.yml: active
+  .github/workflows/blazemeter-evidence-example.yml: active
+  .github/workflows/build-and-deploy.yml: active
+  .github/workflows/build.yml: active
+  .github/workflows/cla.yml: active
+  .github/workflows/codeql-evidence-example.yml: active
+  .github/workflows/cypress-evidence-example.yml: active
+  .github/workflows/dependabot-evidence-example.yml: active
+  .github/workflows/dive-evidence-example.yml: active
+  .github/workflows/jira-evidence-example.yml: active
+  .github/workflows/junit-evidence-example.yml: active
+  .github/workflows/katalon-evidence-example.yml: active
+  .github/workflows/owasp-depcheck-evidence-example.yml: active
+  .github/workflows/prepare_api_example.yml: active
+  .github/workflows/promote-to-prod.yml: active
+  .github/workflows/scorecard-evidence-example.yml: active
+  .github/workflows/semgrep-evidence-example.yml: active
+  .github/workflows/simple-evidence.yml: active
+  .github/workflows/simple-flow.yml: active
+  .github/workflows/test-evd.yml: active
+  .github/workflows/testRail-evidence-example.yml: active
+  .github/workflows/tfsec-evidence-example.yml: active
+  .github/workflows/trivy-evidence-example.yml: active
+  .github/workflows/trufflehog-evidence-example.yml: active
+  .github/workflows/zap-evidence-example.yml: active

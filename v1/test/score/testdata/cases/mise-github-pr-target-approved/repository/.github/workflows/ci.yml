@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: preview
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7
+        with:
+          install: false
+      - run: mise run build
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

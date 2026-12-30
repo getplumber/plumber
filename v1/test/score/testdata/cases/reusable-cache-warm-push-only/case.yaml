@@ -1,0 +1,11 @@
+letter: B
+why: The title of a pull request is pasted into a script, but only a push starts that job. The checkouts keep their
+  token on disk, which is a weakness.
+source: reconstruction of a reusable cache-warming workflow called on push only
+captured: '2026-10-16'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

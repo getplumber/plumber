@@ -1,0 +1,21 @@
+letter: C
+why: If dtolnay/rust-toolchain@stable is compromised, it runs in a job that holds CRATES_TOKEN. 2 other dependencies
+  can do the same.
+source: https://github.com/run-llama/semtools
+commit: fe7f6d260fdc0128768fcfea0e8d624d6f304739
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/lint.yml: active
+  .github/workflows/release.yml: active
+  .github/workflows/test.yml: active
+default_token_write: 'true'
+default_token_source: effect

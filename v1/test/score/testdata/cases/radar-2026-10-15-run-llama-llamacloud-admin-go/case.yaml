@@ -1,0 +1,16 @@
+letter: B
+why: No way in from outside. Still, the default branch is not protected.
+source: https://github.com/run-llama/llamacloud-admin-go
+commit: 0b9e90df10f522a8f50663adf0689f65fc146512
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: false
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/ci.yml: active

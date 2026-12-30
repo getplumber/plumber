@@ -1,0 +1,27 @@
+letter: D
+why: Anyone can open a pull request, and integration-tests.yml runs its code in a job that holds FASTCI_TOKEN, PLATFORM_ADMIN_TOKEN
+  and PLATFORM_URL. It only runs after a maintainer adds a label.
+source: https://github.com/jfrog/jfrog-idea-plugin
+commit: 3370eb06f9238d0374848f1dac0fcb6a95ff5889
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: master
+branches:
+  - name: master
+    protected: false
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 2
+  - name: github-pages
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/frogbot-scan-pull-request.yml: active
+  .github/workflows/integration-tests.yml: active
+  .github/workflows/test.yml: active
+  .github/workflows/verification.yml: active

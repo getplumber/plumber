@@ -1,0 +1,24 @@
+letter: C
+why: If rust-lang/crates-io-auth-action@v1 is compromised, it runs in a job that leads to a published package. 2
+  other dependencies can do the same.
+source: https://github.com/cloudflare/foundations
+commit: b02b422971e8a5d0a7a863b04e9cab280f3b1d79
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments: []
+workflow_states_known: true
+workflow_states:
+  .github/workflows/bonk.yml: active
+  .github/workflows/ci.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/semgrep.yml: active
+actions:
+  ask-bonk/ask-bonk/github@main:
+    ref_kind: branch
+    redirected_owner: Cloudflare-Studio

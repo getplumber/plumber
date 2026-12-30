@@ -1,0 +1,21 @@
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal.
+source: reconstruction of a GitLab project accepting fork merge requests with every variable protected
+captured: '2026-10-03'
+group: clean
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: PYPI_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true
+  - name: CODECOV_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true

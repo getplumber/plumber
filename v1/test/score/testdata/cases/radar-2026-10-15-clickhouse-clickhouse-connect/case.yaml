@@ -1,0 +1,35 @@
+letter: C
+why: If pypa/gh-action-pypi-publish@release/v1 is compromised, it runs in a job that leads to a published package.
+  One other dependency can do the same.
+source: https://github.com/ClickHouse/clickhouse-connect
+commit: 39f9a6592de8b1528bb04ad5700ec7706ebdfde9
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: copilot
+    known: true
+  - name: pypi
+    known: true
+  - name: testpypi
+    known: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/binding_ci.yml: active
+  .github/workflows/clickhouse-versions.yml: active
+  .github/workflows/clickhouse_ci.yml: active
+  .github/workflows/cross-repo-bug-relay.yml: active
+  .github/workflows/docs_drift_check.yml: active
+  .github/workflows/docs_sync.yml: active
+  .github/workflows/docs_verify.yml: active
+  .github/workflows/on_push.yml: active
+  .github/workflows/publish.yml: active
+  .github/workflows/publish_core.yml: active
+  .github/workflows/stresshouse-benchmark-compare.yml: active
+default_token_write: 'false'
+default_token_source: log

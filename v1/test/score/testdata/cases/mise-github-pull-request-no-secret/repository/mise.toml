@@ -1,0 +1,8 @@
+[tools]
+node = "24.1.0"
+
+[tasks.build]
+run = "npm run build"
+
+[tasks.release]
+run = "npm publish"

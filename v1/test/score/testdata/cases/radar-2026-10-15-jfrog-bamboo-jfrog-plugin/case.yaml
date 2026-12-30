@@ -1,0 +1,29 @@
+letter: C
+why: If actions-ecosystem/action-regex-match@v2 is compromised, it runs in a job that holds CLA_SIGN_TOKEN. One
+  other dependency can do the same.
+source: https://github.com/jfrog/bamboo-jfrog-plugin
+commit: df652f8865e808856753e112268c9f93a7ba5468
+captured: '2026-10-15'
+group: incident
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+environments_known: true
+environments:
+  - name: frogbot
+    known: true
+    required_reviewers: true
+    reviewers: 1
+  - name: github-pages
+    known: true
+    branch_policy: true
+workflow_states_known: true
+workflow_states:
+  .github/workflows/cla.yml: active
+  .github/workflows/credential-validation.yml: active
+  .github/workflows/frogbot.yml: disabled_inactivity
+  .github/workflows/monitorIssues.yml: disabled_inactivity
+  .github/workflows/security-scan.yml: disabled_inactivity
+  .github/workflows/test.yml: active
