@@ -16,6 +16,7 @@ package github.attack.dependency
 import data.github.workflow.uses.references
 import data.lib.attack
 import data.lib.attack.github
+import data.lib.urls
 
 # METADATA
 # title: Paths of a dependency
@@ -126,7 +127,7 @@ _downloads[[job.name, job.source]] contains i if {
 }
 
 _source(uses) := $"/{owner}/{name}/blob/{lower(split(uses, "@")[1])}/" if {
-	[owner, name] := array.slice(split(github.action(uses), "/"), 0, 2)
+	[owner, name] := array.slice(split(data.lib.github.action(uses), "/"), 0, 2)
 }
 
 _links(ranked, name) := sort({step |
@@ -162,7 +163,7 @@ _dependencies(job) := [ref | some ref in job.link.refs; not _own_name(ref)] if j
 _dependencies(job) := [ref |
 	some ref in job.link.refs
 	not _own_address(ref)
-	not attack.pinned_url(ref)
+	not urls.names_a_commit(ref)
 ] if {
 	job.check in {"forbidden_tags", "unverified_scripts"}
 }

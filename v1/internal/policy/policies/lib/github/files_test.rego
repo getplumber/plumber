@@ -1,6 +1,6 @@
-package lib.attack.github_test
+package lib.github_test
 
-import data.lib.attack.github
+import data.lib.github
 
 files_step(facts) := object.union(
 	{

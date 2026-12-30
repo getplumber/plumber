@@ -45,9 +45,7 @@ deny contains {
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,
-	"ref": ref,
 	"refs": refs,
-	"triggers": events,
 	"message": concat("", [
 		$"`actions/checkout` fetches `{ref}` in a run that {listed} starts, ",
 		"so code from a fork runs with the repository's secrets.",

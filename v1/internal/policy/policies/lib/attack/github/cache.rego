@@ -1,5 +1,7 @@
 package lib.attack.github
 
+import data.lib.github
+
 # METADATA
 # description: |
 #   Where a path can go once a stranger's code runs in the job: to what the
@@ -60,7 +62,7 @@ _victim(restorer) := {
 
 _code_after(step) if step.followed
 
-_code_after(step) if action(step.uses) in _run_tools
+_code_after(step) if github.action(step.uses) in _run_tools
 
 _restore_doubts(step) := [] if {
 	_restores(step)
@@ -69,25 +71,25 @@ _restore_doubts(step) := [] if {
 }
 
 _restores(step) if {
-	cache := _caches[action(step.uses)]
+	cache := _caches[github.action(step.uses)]
 	not _off(step.inputs, cache.off)
 	not _depends(step.inputs, object.keys(cache.off))
 	_on(step.inputs, cache.on)
 }
 
 _restores(step) if {
-	startswith(action(step.uses), "docker/b")
+	startswith(github.action(step.uses), "docker/b")
 	contains(object.get(step.inputs, "cache-from", ""), "type=gha")
 }
 
 _may_restore(step) if {
-	cache := _caches[action(step.uses)]
+	cache := _caches[github.action(step.uses)]
 	not _off(step.inputs, cache.off)
 	_depends(step.inputs, cache.on | object.keys(cache.off))
 }
 
 _may_restore(step) if {
-	cache := _caches[action(step.uses)]
+	cache := _caches[github.action(step.uses)]
 	not _off(step.inputs, cache.off)
 	cache["default"]
 	every name in cache.on {
@@ -129,7 +131,7 @@ _by_itself(step) if {
 
 _by_itself(step) if not _value(step.inputs, "package-manager-cache") in {"", "false"}
 
-_automatic(step) if action(step.uses) != "astral-sh/setup-uv"
+_automatic(step) if github.action(step.uses) != "astral-sh/setup-uv"
 
 _automatic(step) if {
 	some event in step.events
@@ -137,10 +139,6 @@ _automatic(step) if {
 }
 
 _value(inputs, name) := lower(object.get(inputs, name, ""))
-
-# METADATA
-# description: The action that a step uses, without its version.
-action(uses) := lower(split(uses, "@")[0])
 
 _run_tools := {
 	"docker/bake-action",

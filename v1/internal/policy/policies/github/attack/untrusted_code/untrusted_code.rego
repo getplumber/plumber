@@ -99,16 +99,16 @@ _branches := {
 	"workflow_run": `(?i)github\.event\.workflow_run\.head_branch`,
 }
 
-_artifact(uses) if github.action(uses) != "actions/checkout"
+_artifact(uses) if data.lib.github.action(uses) != "actions/checkout"
 
 _running(job, key) := {found |
 	some [place, steps] in _places(job)
 	found := github.running_step(steps, place, key)
 }
 
-_places(job) := github.artifact_places(job.step, job.next) if {
+_places(job) := data.lib.github.artifact_places(job.step, job.next) if {
 	_artifact(job.step.uses)
-} else := {github.checkout_place(job.step.folder, job.next)}
+} else := {data.lib.github.checkout_place(job.step.folder, job.next)}
 
 _brings(uses) := "the job downloads files of their run" if {
 	_artifact(uses)

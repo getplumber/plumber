@@ -49,7 +49,7 @@ _authorized contains c.canonical if {
 _authorized contains c.canonical if {
 	input.config.trust_gitlab_official_components
 	some c in _candidates
-	some prefix in data.lib.attack.gitlab.official
+	some prefix in data.lib.gitlab.official_components
 	startswith(c.canonical, prefix)
 }
 

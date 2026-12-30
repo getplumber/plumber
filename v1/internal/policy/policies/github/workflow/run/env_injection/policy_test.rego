@@ -52,7 +52,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as {"writes": [write(tc)], "events": {"ci.yml": object.get(tc, "events", ["issues"])}}
-	{f.ref | some f in found} == {tc.ref | tc.found}
+	{ref | some f in found; some ref in f.refs} == {tc.ref | tc.found}
 }
 
 test_finding if {

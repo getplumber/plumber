@@ -21,7 +21,6 @@ deny contains {
 	"file": line.file,
 	"line": line.line,
 	"job": line.job,
-	"ref": found.ref,
 	"refs": {f.ref | some f in written},
 	"conditions": free_text.shared_conditions(written),
 	"message": concat("", [

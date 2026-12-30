@@ -165,6 +165,8 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
   `gitlab/ci/image/forbidden_tags/`. A check both providers have has a policy in each, with its own `deny` rules,
   codes and messages. The decisions both copies share go in `lib/<control>/`, such as `lib.container.forbidden`;
   a library function only compares, and never parses or folds data.
+- A control never reads `lib/attack/`. What it shares with an attack path is in `lib/commands/`, `lib/urls/`,
+  `lib/github/` or `lib/gitlab/`, so a change to a path can't change its findings.
 - The policy is the source of truth: it reads the data its Go side shapes and the settings under `input.config`, and
   decides every finding. Go only changes the data: picking nodes, resolving variables, parsing references, folding
   names. Each check is one evaluation of `data.<package>.deny`, and Go adds the control's name to the

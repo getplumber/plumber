@@ -11,6 +11,7 @@ package gitlab.attack.dependency
 
 import data.lib.attack
 import data.lib.attack.gitlab
+import data.lib.urls
 
 # METADATA
 # title: Paths of a dependency
@@ -64,7 +65,7 @@ _third_parties(refs) := [ref |
 	some ref in refs
 	place := regex.replace(lower(ref), `^(?:https?://)?([^/:]+)(?::(?:80|443))?/`, "$1/")
 	not _own(place)
-	not attack.pinned_url(ref)
+	not urls.names_a_commit(ref)
 ]
 
 _own(ref) if {
@@ -91,4 +92,4 @@ _not_third_parties := ({$"{host}/{path}" |
 	some host in {input.host, input.registry}
 	host != ""
 	some path in {$"{input.group}/", $"api/v4/projects/{input.group}%2f"}
-} | gitlab.official) | {"registry.gitlab.com/gitlab-org/", "registry.gitlab.com/security-products/"}
+} | data.lib.gitlab.official_components) | {"registry.gitlab.com/gitlab-org/", "registry.gitlab.com/security-products/"}

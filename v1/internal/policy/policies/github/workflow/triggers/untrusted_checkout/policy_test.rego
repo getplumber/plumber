@@ -31,7 +31,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as {"checkouts": [checkout(tc)]}
-	{f.ref | some f in found} == tc.want
+	{ref | some f in found; some ref in f.refs; contains(f.message, $"`{ref}`")} == tc.want
 }
 
 test_finding if {
@@ -41,7 +41,6 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",
-		"ref": "github.head_ref",
 		"refs": {"github.head_ref"},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.head_ref` in a run that `pull_request_target` starts, ",

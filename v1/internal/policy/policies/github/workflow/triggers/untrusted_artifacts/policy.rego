@@ -8,7 +8,7 @@
 #   reported: a job that reads or publishes them is fine.
 package github.workflow.triggers.untrusted_artifacts
 
-import data.lib.attack.github
+import data.lib.github
 
 # METADATA
 # title: Files of a fork's run executed
