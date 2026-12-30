@@ -8,12 +8,12 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
-var on = control.Toggle{Enabled: true}
+var on = setting.Toggle{Enabled: true}
 
 func TestInputOffline(t *testing.T) {
 	t.Parallel()

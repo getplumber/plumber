@@ -9,13 +9,13 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 func severities() []string {
-	return []string{control.SeverityCritical, control.SeverityHigh, control.SeverityMedium, control.SeverityLow, control.SeverityInfo}
+	return []string{catalog.SeverityCritical, catalog.SeverityHigh, catalog.SeverityMedium, catalog.SeverityLow, catalog.SeverityInfo}
 }
 
 func (p *printer) otherFindings() {
@@ -97,7 +97,7 @@ func (p *printer) severity(f finding.Finding) string {
 }
 
 func titleOf(f finding.Finding) string {
-	issue, ok := config.LookupIssue(f.Code)
+	issue, ok := builtin.LookupIssue(f.Code)
 	if !ok {
 		return plain(f.Message)
 	}

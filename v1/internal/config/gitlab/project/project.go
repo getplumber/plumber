@@ -1,7 +1,5 @@
 package project
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
-
 type Project struct {
 	Protection     Protection     `json:"protection"`
 	MergeRequest   MergeRequest   `json:"merge_request"`
@@ -20,8 +18,4 @@ func Default() Project {
 		Variables:      defaultVariables(),
 		Cache:          defaultCache(),
 	}
-}
-
-func Controls() []control.Control {
-	return []control.Control{protection(), mergeRequest(), members(), securityPolicy(), variables(), cache()}
 }

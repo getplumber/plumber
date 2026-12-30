@@ -205,3 +205,36 @@ func TestCheckMemberQuota(t *testing.T) {
 		})
 	}
 }
+
+func TestIsCurrentVersion(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		current bool
+		errText string
+	}
+	tests := []struct {
+		name    string
+		version any
+		want    want
+	}{
+		{name: "missing", version: nil},
+		{name: "v0 string", version: "2.0"},
+		{name: "v0 int", version: 1},
+		{name: "empty", version: ""},
+		{name: "v1", version: "3.0", want: want{current: true}},
+		{name: "unsupported", version: "4.0", want: want{errText: `unsupported version "4.0" (want "3.0")`}},
+		{name: "float", version: 3.0, want: want{errText: `version must be a string: write version: "3.0", in quotes`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			current, err := IsCurrentVersion(tt.version)
+			if tt.want.errText != "" {
+				require.EqualError(t, err, tt.want.errText)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, want{current: current})
+		})
+	}
+}

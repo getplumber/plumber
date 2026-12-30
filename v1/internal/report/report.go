@@ -1,8 +1,8 @@
 package report
 
 import (
-	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 type Report struct {
@@ -15,8 +15,8 @@ type Report struct {
 }
 
 type Score struct {
-	Grade  config.Grade `json:"grade"`
-	Points int          `json:"points"`
+	Grade  grade.Grade `json:"grade"`
+	Points int         `json:"points"`
 }
 
 type Degradation struct {

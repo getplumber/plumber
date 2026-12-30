@@ -10,13 +10,13 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestRequiredComponents(t *testing.T) {
 	t.Parallel()
-	cfg := configci.RequiredComponents{Required: control.Required{Required: "a"}}
+	cfg := configci.RequiredComponents{Required: setting.Required{Required: "a"}}
 	ck := RequiredComponents(cfg)
 	assert.Equal(t, "required_components", ck.Name)
 	assert.Equal(t, "gitlab.ci.include.required_components", ck.Policy)

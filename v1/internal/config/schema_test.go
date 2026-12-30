@@ -26,9 +26,9 @@ func TestSchemaOf(t *testing.T) {
 		hidden  string
 	}
 	_ = root{}.hidden
-	leafSection := &schema{keys: map[string]*schema{"enabled": nil}, order: []string{"enabled"}}
+	leafSection := &Schema{Keys: map[string]*Schema{"enabled": nil}, Order: []string{"enabled"}}
 	type want struct {
-		schema *schema
+		schema *Schema
 	}
 	tests := []struct {
 		name string
@@ -40,13 +40,13 @@ func TestSchemaOf(t *testing.T) {
 		{
 			name: "struct",
 			typ:  reflect.TypeFor[root](),
-			want: want{schema: &schema{keys: map[string]*schema{
+			want: want{schema: &Schema{Keys: map[string]*Schema{
 				"enabled": nil,
 				"score":   nil,
-				"items":   {keys: map[string]*schema{"name": nil}, order: []string{"name"}},
+				"items":   {Keys: map[string]*Schema{"name": nil}, Order: []string{"name"}},
 				"section": leafSection,
 				"Plain":   nil,
-			}, order: []string{"enabled", "score", "items", "section", "Plain"}}},
+			}, Order: []string{"enabled", "score", "items", "section", "Plain"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -57,7 +57,7 @@ func TestSchemaOf(t *testing.T) {
 	}
 }
 
-func TestConfigSchemaOrder(t *testing.T) {
+func TestFileSchemaOrder(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		prefix []string
@@ -71,7 +71,7 @@ func TestConfigSchemaOrder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.prefix, configSchema().order[:len(tt.want.prefix)])
+			assert.Equal(t, tt.want.prefix, FileSchema().Order[:len(tt.want.prefix)])
 		})
 	}
 }

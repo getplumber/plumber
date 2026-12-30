@@ -13,10 +13,3 @@ func TestDefaultConfig(t *testing.T) {
 	assert.False(t, got.Required.Enabled)
 	assert.True(t, got.LocalFiles.Enabled)
 }
-
-func TestConfig(t *testing.T) {
-	t.Parallel()
-	got := config()
-	assert.Equal(t, "config", got.Name)
-	assert.Equal(t, []string{"required", "local_files"}, settingsOf(got))
-}

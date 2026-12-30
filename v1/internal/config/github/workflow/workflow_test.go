@@ -34,12 +34,3 @@ func TestDefault(t *testing.T) {
 	got.Container.ForbiddenTags.Tags[0] = "changed"
 	assert.Equal(t, "latest", Default().Container.ForbiddenTags.Tags[0], "each call returns new lists")
 }
-
-func TestControls(t *testing.T) {
-	t.Parallel()
-	var got []string
-	for _, c := range Controls() {
-		got = append(got, c.Name)
-	}
-	assert.Equal(t, []string{"workflow.container", "workflow.services", "workflow.env", "workflow.run", "workflow.jobs", "workflow.runners", "workflow.uses", "workflow.secrets", "workflow.triggers", "workflow.permissions", "workflow.syntax"}, got)
-}

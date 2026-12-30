@@ -17,10 +17,3 @@ func TestDefaultLockfile(t *testing.T) {
 	assert.Equal(t, Platforms{Enabled: true, Required: []string{}}, got.Platforms)
 	assert.Equal(t, Format{Enabled: true}, got.Format)
 }
-
-func TestLockfile(t *testing.T) {
-	t.Parallel()
-	got := lockfile()
-	assert.Equal(t, "lockfile", got.Name)
-	assert.Equal(t, []string{"committed", "locked_tools", "checksums", "provenance", "platforms", "format"}, settingsOf(got))
-}

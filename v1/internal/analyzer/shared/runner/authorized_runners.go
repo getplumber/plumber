@@ -2,7 +2,7 @@ package runner
 
 import (
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 const defaultCapability = "secrets_access"
@@ -25,7 +25,7 @@ type AuthorizedRunner struct {
 	Group  *LabelPattern  `json:"group,omitempty"`
 }
 
-func (s LabelSyntax) Settings(cfg control.AuthorizedRunners, declared []config.Capability) RunnerSettings {
+func (s LabelSyntax) Settings(cfg setting.AuthorizedRunners, declared []config.Capability) RunnerSettings {
 	out := RunnerSettings{
 		AppliesTo:         RunnerScope{Capabilities: append([]string{}, cfg.AppliesTo.Capabilities...), AllJobs: cfg.AppliesTo.AllJobs},
 		AuthorizedRunners: []AuthorizedRunner{},

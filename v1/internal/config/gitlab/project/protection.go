@@ -1,20 +1,18 @@
 package project
 
 import (
-	"slices"
-
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type Protection struct {
-	control.Toggle
+	setting.Toggle
 
 	Branches ProtectedBranches `json:"branches"`
 	Tags     ProtectedTags     `json:"tags"`
 }
 
 type ProtectedBranches struct {
-	control.Toggle
+	setting.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
 
@@ -30,7 +28,7 @@ type ProtectedBranches struct {
 }
 
 type ProtectedTags struct {
-	control.Toggle
+	setting.Toggle
 
 	NamePatterns []string `json:"name_patterns,omitzero"`
 
@@ -58,13 +56,5 @@ func defaultProtection() Protection {
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,
 		},
-	}
-}
-
-func protection() control.Control {
-	return control.Control{
-		Name:        "project.protection",
-		Description: "The protection of branches and tags in the project settings.",
-		Issues:      slices.Concat(control.BranchesIssues("GL-PROJECT-PROTECTION-1", "GL-PROJECT-PROTECTION-2"), control.TagsIssues("GL-PROJECT-PROTECTION-3")),
 	}
 }

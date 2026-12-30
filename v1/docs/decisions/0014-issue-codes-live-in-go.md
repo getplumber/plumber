@@ -1,6 +1,6 @@
 # Issue codes live in Go
 
-`internal/config` describes every control and its issue codes: severity, title, description, remediation and
+`internal/catalog` describes every control and its issue codes: severity, title, description, remediation and
 the role the score gives them. A policy returns the code and the facts of a finding, and
 `internal/policy` checks that the catalog has it.
 
@@ -17,9 +17,14 @@ repeat those of the issues. The `setting` of an issue names the check of `.plumb
 ([ADR 0013](0013-one-control-per-topic.md)): `GL-CI-IMAGE-2` has `forbidden_tags`, in `gitlab.ci.image`.
 `docs/config-reference.md` describes the checks.
 
-An issue is in the file of its settings and default, so adding one means editing one file. The issues that GitHub
-and GitLab share are described once, in `internal/config/control`, and each provider's control lists them
-with its own codes. The texts aren't part of the `Config` type, so a file can't set them and `config view` doesn't print them.
+The issues of a control and its settings are in two packages with the same path: `internal/catalog/gitlab/ci/image.go`
+and `internal/config/gitlab/ci/image.go`. They were in one file at first, so `policy`, `score` and the reports imported
+the configuration to read a title. Adding an issue to a new check now means editing two files, and
+`TestIssuesMatchSettings` fails when only one side has the check.
+
+The issues that GitHub and GitLab share are described once, in `internal/catalog`, and each provider's control lists them
+with its own codes. `internal/catalog/builtin` puts the controls of every provider in one list and finds an issue by its
+code. It is a package of its own because the providers' packages import `internal/catalog` for its types.
 
 A control is identified by its path in `.plumber.yaml`, such as `gitlab.ci.image`. The old CLI also gives each control a `CTRL-` id. v1 has
 none: a number says neither what a control does nor which provider it belongs to.
@@ -34,4 +39,4 @@ to link the two: policies, findings and messages use the new one, and `explain I
 the old CLI doesn't have gets no old code.
 
 A code never changes or gets another meaning, and a check that moves to another control keeps its code.
-`internal/config/catalog_test.go` holds the whole list.
+`internal/catalog/builtin/builtin_test.go` holds the whole list.

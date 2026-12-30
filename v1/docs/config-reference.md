@@ -179,7 +179,7 @@ Detects security jobs with `continue-on-error: true`, which hides a failed scan.
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
-| `allow_failure_must_be_false` | control.Toggle | When enabled, reports the matched security jobs that have `continue-on-error: true`. |
+| `allow_failure_must_be_false` | block with `enabled` | When enabled, reports the matched security jobs that have `continue-on-error: true`. |
 
 ### `github.workflow.runners`
 
@@ -635,9 +635,9 @@ Detects security jobs weakened by allow_failure, a rules override, or when: manu
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `security_job_patterns` | list of strings | List of job name patterns considered security jobs; supports wildcards. |
-| `allow_failure_must_be_false` | control.Toggle | Toggle requiring allow_failure to be false on matched security jobs. |
-| `rules_must_not_be_redefined` | control.Toggle | Toggle requiring rules to not be redefined on matched security jobs. |
-| `when_must_not_be_manual` | control.Toggle | Toggle requiring when to not be set to manual on matched security jobs. |
+| `allow_failure_must_be_false` | block with `enabled` | Toggle requiring allow_failure to be false on matched security jobs. |
+| `rules_must_not_be_redefined` | block with `enabled` | Toggle requiring rules to not be redefined on matched security jobs. |
+| `when_must_not_be_manual` | block with `enabled` | Toggle requiring when to not be set to manual on matched security jobs. |
 
 ### `gitlab.ci.runners`
 

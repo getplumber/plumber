@@ -1,7 +1,5 @@
 package ci
 
-import "github.com/getplumber/plumber/v1/internal/config/control"
-
 type CI struct {
 	File      string    `json:"file,omitempty"`
 	Image     Image     `json:"image"`
@@ -27,8 +25,4 @@ func Default() CI {
 		Include:   defaultInclude(),
 		Run:       defaultRun(),
 	}
-}
-
-func Controls() []control.Control {
-	return []control.Control{image(), services(), cache(), script(), variables(), jobs(), runners(), include(), run()}
 }

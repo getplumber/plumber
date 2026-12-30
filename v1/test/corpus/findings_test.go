@@ -13,7 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 )
 
 type finding struct {
@@ -65,7 +65,7 @@ func readOldFindings(tt corpusCase, data []byte, codes map[string]string, place 
 
 func newCodes(provider string) map[string]string {
 	codes := map[string]string{}
-	for _, c := range config.NewCatalog("").Controls {
+	for _, c := range builtin.New("").Controls {
 		if c.Analyzer != provider {
 			continue
 		}

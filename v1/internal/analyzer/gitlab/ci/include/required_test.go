@@ -9,7 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestRequiredOf(t *testing.T) {
@@ -29,12 +29,12 @@ func TestRequiredOf(t *testing.T) {
 	tests := []struct {
 		name       string
 		components bool
-		req        control.Required
+		req        setting.Required
 		want       string
 	}{
 		{
 			name: "the templates and project files, with every name they answer to",
-			req:  control.Required{RequiredGroups: [][]string{{"templates/go/go"}}},
+			req:  setting.Required{RequiredGroups: [][]string{{"templates/go/go"}}},
 			want: `{
 				"file": ".gitlab-ci.yml",
 				"includes": [
@@ -48,7 +48,7 @@ func TestRequiredOf(t *testing.T) {
 		{
 			name:       "the components, with the groups of an expression",
 			components: true,
-			req:        control.Required{Required: "c/sast/sast AND c/go/go"},
+			req:        setting.Required{Required: "c/sast/sast AND c/go/go"},
 			want: `{
 				"file": ".gitlab-ci.yml",
 				"includes": [{"location": "gitlab.com/c/sast/sast@1", "names": ["c/sast/sast", "gitlab.com/c/sast/sast@1"]}],

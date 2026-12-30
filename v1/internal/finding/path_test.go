@@ -6,13 +6,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 func TestSortPaths(t *testing.T) {
 	t.Parallel()
-	at := func(grade config.Grade, file string, line int) Path {
-		return Path{Grade: grade, Steps: []Step{{Kind: "entry", File: file, Line: line}}}
+	at := func(g grade.Grade, file string, line int) Path {
+		return Path{Grade: g, Steps: []Step{{Kind: "entry", File: file, Line: line}}}
 	}
 	type want struct {
 		paths []Path

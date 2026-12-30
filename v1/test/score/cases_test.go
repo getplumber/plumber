@@ -27,6 +27,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/config/loader"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/grade"
 	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/internal/score"
@@ -142,7 +143,7 @@ func TestPaths(t *testing.T) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 			c := readCase(t, dir)
-			grades, ofKind := []config.Grade{"A"}, []config.Grade{"A"}
+			grades, ofKind := []grade.Grade{"A"}, []grade.Grade{"A"}
 			for _, p := range slices.Concat(onGitHub(t, dir, c).Paths, onGitLab(t, dir, c).Paths) {
 				grades = append(grades, p.Grade)
 				if slices.ContainsFunc(p.Steps, func(s finding.Step) bool { return slices.Contains(pathCodes[c.Path], s.Code) }) {

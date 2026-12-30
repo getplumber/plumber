@@ -8,16 +8,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestGitlab(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(Gitlab{})
 	require.NoError(t, err)
-	var got map[string]map[string]control.Toggle
+	var got map[string]map[string]setting.Toggle
 	require.NoError(t, json.Unmarshal(data, &got))
-	assert.Equal(t, map[string]map[string]control.Toggle{
+	assert.Equal(t, map[string]map[string]setting.Toggle{
 		"ci":      {"image": {}, "services": {}, "cache": {}, "script": {}, "variables": {}, "jobs": {}, "runners": {}, "include": {}, "run": {}},
 		"project": {"protection": {}, "merge_request": {}, "members": {}, "security_policy": {}, "variables": {}, "cache": {}},
 	}, got, "the zero section lists every control, turned off")
@@ -57,16 +57,4 @@ func TestDefault(t *testing.T) {
 	assert.ElementsMatch(t, off, gotOff, "checks off by default")
 	got.CI.Image.ForbiddenTags.Tags[0] = "changed"
 	assert.Equal(t, "latest", Default().CI.Image.ForbiddenTags.Tags[0])
-}
-
-func TestControls(t *testing.T) {
-	t.Parallel()
-	var got []string
-	for _, c := range Controls() {
-		got = append(got, c.Name)
-	}
-	assert.Equal(t, []string{
-		"ci.image", "ci.services", "ci.cache", "ci.script", "ci.variables", "ci.jobs", "ci.runners", "ci.include", "ci.run",
-		"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables", "project.cache",
-	}, got)
 }

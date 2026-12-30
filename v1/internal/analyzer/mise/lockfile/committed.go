@@ -8,7 +8,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/policyinput"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type committedInput struct {
@@ -29,7 +29,7 @@ type declaredTool struct {
 	Platforms []string `json:"platforms"`
 }
 
-func Committed(cfg control.Toggle, exempt policyinput.Exemptions) check.Check {
+func Committed(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("committed", "mise.lockfile.committed", cfg, func(doc *document.Document) (any, error) {
 		input := committedInput{Configs: []committedConfig{}, Lockfiles: slices.AppendSeq([]string{}, maps.Keys(doc.Lockfiles)), Config: exempt}
 		for c := range doc.ReadConfigs() {

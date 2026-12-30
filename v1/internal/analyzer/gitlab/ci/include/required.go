@@ -2,7 +2,7 @@ package include
 
 import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type requiredInput struct {
@@ -21,7 +21,7 @@ type requiredSettings struct {
 	RequiredGroups [][]string `json:"required_groups"`
 }
 
-func requiredOf(doc *document.Document, components bool, req control.Required) requiredInput {
+func requiredOf(doc *document.Document, components bool, req setting.Required) requiredInput {
 	in := requiredInput{
 		File:     doc.CI.Plumber.Path,
 		Includes: []requiredInclude{},

@@ -4,7 +4,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/grade"
 )
 
 const (
@@ -13,10 +13,10 @@ const (
 )
 
 type Path struct {
-	Analyzer string       `json:"analyzer"`
-	Grade    config.Grade `json:"grade"`
-	Title    string       `json:"title"`
-	Steps    []Step       `json:"steps"`
+	Analyzer string      `json:"analyzer"`
+	Grade    grade.Grade `json:"grade"`
+	Title    string      `json:"title"`
+	Steps    []Step      `json:"steps"`
 
 	Also  []Source `json:"-"`
 	Whole bool     `json:"-"`

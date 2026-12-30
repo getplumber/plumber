@@ -9,8 +9,8 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config"
 	configmise "github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
@@ -23,7 +23,7 @@ func New(settings *configmise.Mise) Analyzer {
 }
 
 func (Analyzer) Name() string {
-	return config.AnalyzerMise
+	return catalog.AnalyzerMise
 }
 
 func (Analyzer) Provider() string {

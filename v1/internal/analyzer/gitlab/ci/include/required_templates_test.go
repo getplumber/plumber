@@ -10,13 +10,13 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestRequiredTemplates(t *testing.T) {
 	t.Parallel()
-	cfg := configci.RequiredTemplates{Required: control.Required{Required: "a"}}
+	cfg := configci.RequiredTemplates{Required: setting.Required{Required: "a"}}
 	ck := RequiredTemplates(cfg)
 	assert.Equal(t, "required_templates", ck.Name)
 	assert.Equal(t, "gitlab.ci.include.required_templates", ck.Policy)

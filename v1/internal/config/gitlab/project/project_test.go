@@ -36,12 +36,3 @@ func TestDefault(t *testing.T) {
 	got.Protection.Branches.NamePatterns[0] = "changed"
 	assert.Equal(t, "main", Default().Protection.Branches.NamePatterns[0], "each call returns new lists")
 }
-
-func TestControls(t *testing.T) {
-	t.Parallel()
-	var got []string
-	for _, c := range Controls() {
-		got = append(got, c.Name)
-	}
-	assert.Equal(t, []string{"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables", "project.cache"}, got)
-}

@@ -8,13 +8,15 @@ import (
 
 	"github.com/gobwas/glob"
 
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	"github.com/getplumber/plumber/v1/internal/config/gitlab/project"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 const (
 	Version     = "3.0"
 	DefaultFile = ".plumber.yaml"
+
+	versionKey = "version"
 )
 
 var errV0 = errors.New(`this is a v0 configuration: run "plumber config migrate" to rewrite it`)
@@ -22,7 +24,7 @@ var errV0 = errors.New(`this is a v0 configuration: run "plumber config migrate"
 var v0Keys = []string{"controls", "engine", "github.controls", "gitlab.controls"}
 
 func Check(settings map[string]any, inFile func(key string) bool) error {
-	if isV0Version(settings[versionKey]) || slices.ContainsFunc(v0Keys, inFile) {
+	if isV0Version(settings[versionKey]) || HasV0Keys(inFile) {
 		return errV0
 	}
 	if err := checkKeys(settings); err != nil {
@@ -49,6 +51,10 @@ func Check(settings map[string]any, inFile func(key string) bool) error {
 	return checkCapabilities(settings)
 }
 
+func HasV0Keys(has func(key string) bool) bool {
+	return slices.ContainsFunc(v0Keys, has)
+}
+
 func isV0Version(value any) bool {
 	switch v := value.(type) {
 	case string:
@@ -59,6 +65,14 @@ func isV0Version(value any) bool {
 		return v == 1 || v == 2
 	}
 	return false
+}
+
+func IsCurrentVersion(version any) (bool, error) {
+	if version == nil || isV0Version(version) {
+		return false, nil
+	}
+	err := versionError(version)
+	return err == nil, err
 }
 
 func checkVersion(settings map[string]any) error {
@@ -145,7 +159,7 @@ func checkRequired(settings map[string]any) error {
 		if list, ok := check["required_groups"].([]any); ok {
 			groups = make([][]string, len(list))
 		}
-		if _, err := control.RequiredGroups(required, groups); err != nil {
+		if _, err := setting.RequiredGroups(required, groups); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 	}

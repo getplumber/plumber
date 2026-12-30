@@ -8,6 +8,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/attack"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
 	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
@@ -24,7 +25,7 @@ func New(settings *configgithub.Github, capabilities []config.Capability) Analyz
 }
 
 func (Analyzer) Name() string {
-	return config.AnalyzerGitHub
+	return catalog.AnalyzerGitHub
 }
 
 func (Analyzer) Provider() string {

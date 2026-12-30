@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/runner"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 var labelSyntax = runner.LabelSyntax{
@@ -38,7 +38,7 @@ type runnerJob struct {
 	Requests []runner.RunnerRequest `json:"requests"`
 }
 
-func AuthorizedRunners(cfg control.AuthorizedRunners, declared []config.Capability) check.Check {
+func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
 	return check.New("authorized_runners", "github.workflow.runners.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersInput{Jobs: runnerJobs(doc, cfg.AppliesTo.AllJobs), Config: labelSyntax.Settings(cfg, declared)}, nil
 	}).Reads(need.Workflows, need.Imports)

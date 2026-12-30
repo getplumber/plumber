@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestLabelSyntaxSettings(t *testing.T) {
@@ -22,7 +22,7 @@ func TestLabelSyntaxSettings(t *testing.T) {
 	deploy := config.Capability{Name: "deploy", Recognizers: []config.Recognizer{{Tool: "helm", Commands: []string{"helm *"}}}}
 	tests := []struct {
 		name     string
-		cfg      control.AuthorizedRunners
+		cfg      setting.AuthorizedRunners
 		declared []config.Capability
 		want     want
 	}{
@@ -32,14 +32,14 @@ func TestLabelSyntaxSettings(t *testing.T) {
 		},
 		{
 			name: "every job: no capability to look for",
-			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}},
+			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}},
 			want: want{scope: RunnerScope{Capabilities: []string{}, AllJobs: true}},
 		},
 		{
 			name: "every setting, a declared capability first",
-			cfg: control.AuthorizedRunners{
-				AppliesTo: control.RunnerScope{Capabilities: []string{"deploy"}}, ForbiddenLabels: []string{"*-gpu"}, ForbidGithubOrGitlabHostedRunners: true,
-				AuthorizedRunners: []control.AuthorizedRunner{{Labels: []string{"corp", "linux"}}, {Group: "mac-*"}},
+			cfg: setting.AuthorizedRunners{
+				AppliesTo: setting.RunnerScope{Capabilities: []string{"deploy"}}, ForbiddenLabels: []string{"*-gpu"}, ForbidGithubOrGitlabHostedRunners: true,
+				AuthorizedRunners: []setting.AuthorizedRunner{{Labels: []string{"corp", "linux"}}, {Group: "mac-*"}},
 			},
 			declared: []config.Capability{deploy},
 			want: want{

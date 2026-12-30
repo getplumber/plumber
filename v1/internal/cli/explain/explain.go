@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 )
 
 const (
@@ -98,22 +98,22 @@ func (c *explainCommand) completeControl(_ *cobra.Command, args []string, _ stri
 	return controlNames(allControls()), cobra.ShellCompDirectiveNoFileComp
 }
 
-func allControls() []control.Control {
-	controls := config.NewCatalog("").Controls
-	slices.SortFunc(controls, func(a, b control.Control) int { return cmp.Compare(a.Path(), b.Path()) })
+func allControls() []catalog.Control {
+	controls := builtin.New("").Controls
+	slices.SortFunc(controls, func(a, b catalog.Control) int { return cmp.Compare(a.Path(), b.Path()) })
 	return controls
 }
 
-func lookup(controls []control.Control, name string) (control.Control, bool) {
+func lookup(controls []catalog.Control, name string) (catalog.Control, bool) {
 	name = strings.ToLower(strings.TrimSpace(name))
-	i := slices.IndexFunc(controls, func(c control.Control) bool { return c.Path() == name })
+	i := slices.IndexFunc(controls, func(c catalog.Control) bool { return c.Path() == name })
 	if i < 0 {
-		return control.Control{}, false
+		return catalog.Control{}, false
 	}
 	return controls[i], true
 }
 
-func lookupError(controls []control.Control, arg string) error {
+func lookupError(controls []catalog.Control, arg string) error {
 	code := strings.ToUpper(strings.TrimSpace(arg))
 	old := oldPrefix + strings.TrimPrefix(code, oldPrefix)
 	var codes []string
@@ -135,7 +135,7 @@ func lookupError(controls []control.Control, arg string) error {
 	return fmt.Errorf("unknown control %s; %s", arg, listHint)
 }
 
-func controlNames(controls []control.Control) []string {
+func controlNames(controls []catalog.Control) []string {
 	names := make([]string, 0, len(controls))
 	for _, c := range controls {
 		names = append(names, c.Path())
@@ -143,7 +143,7 @@ func controlNames(controls []control.Control) []string {
 	return names
 }
 
-func writeList(w io.Writer, controls []control.Control) error {
+func writeList(w io.Writer, controls []catalog.Control) error {
 	width := 0
 	for _, c := range controls {
 		width = max(width, len(c.Path()))
@@ -164,7 +164,7 @@ func writeList(w io.Writer, controls []control.Control) error {
 	return err
 }
 
-func writeControl(w io.Writer, c control.Control) error {
+func writeControl(w io.Writer, c catalog.Control) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %s\n\n", c.Path(), c.Description)
 	for i, issue := range c.Issues {
@@ -181,7 +181,7 @@ func writeControl(w io.Writer, c control.Control) error {
 			if i > 0 {
 				name = ""
 			}
-			label, _ := control.LookupLabel(id)
+			label, _ := catalog.LookupLabel(id)
 			fmt.Fprintf(&b, "  %-12s  %s %s\n%16s%s\n", name, id, label.Name, "", label.URL)
 		}
 	}

@@ -15,14 +15,14 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
-var on = control.Toggle{Enabled: true}
+var on = setting.Toggle{Enabled: true}
 
 var (
 	workflows   = check.Need{Name: "workflows", Paths: []string{"/w/*"}, Offline: true}

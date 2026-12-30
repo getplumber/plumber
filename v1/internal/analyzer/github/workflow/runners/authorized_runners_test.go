@@ -15,7 +15,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/runner"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
@@ -39,7 +39,7 @@ func TestAuthorizedRunners(t *testing.T) {
 	declared := []config.Capability{{Name: "deploy"}}
 	tests := []struct {
 		name string
-		cfg  control.AuthorizedRunners
+		cfg  setting.AuthorizedRunners
 		want want
 	}{
 		{
@@ -51,7 +51,7 @@ func TestAuthorizedRunners(t *testing.T) {
 		},
 		{
 			name: "every job: what it can do isn't read",
-			cfg:  control.AuthorizedRunners{AppliesTo: control.RunnerScope{AllJobs: true}},
+			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}},
 			want: want{check: "authorized_runners github.workflow.runners.authorized_runners", needs: []check.Need{need.Workflows, need.Imports}},
 		},
 	}
@@ -139,7 +139,7 @@ func TestLabelSyntaxSettings(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			settings := labelSyntax.Settings(control.AuthorizedRunners{ForbiddenLabels: []string{tt.pattern}}, nil)
+			settings := labelSyntax.Settings(setting.AuthorizedRunners{ForbiddenLabels: []string{tt.pattern}}, nil)
 			requests, ok := labelSyntax.Requests(runner.RunnerAsk{Labels: []string{tt.label}}, nil, func(...string) bool { return true })
 			require.True(t, ok)
 			assert.Equal(t, tt.want, want{matches: regexp.MustCompile(settings.ForbiddenLabels[0].Regex).MatchString(requests[0].Labels[0].Match)})

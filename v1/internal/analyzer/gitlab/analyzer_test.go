@@ -27,9 +27,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 	configproject "github.com/getplumber/plumber/v1/internal/config/gitlab/project"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
@@ -609,7 +609,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		deployRaw:   {body: script},
 	}
 	files := fstest.MapFS{".gitlab-ci.yml": {Data: []byte(ci)}, "ci/deploy.sh": {Data: []byte(script)}}
-	corp := []control.AuthorizedRunner{{Labels: []string{"corp"}}}
+	corp := []setting.AuthorizedRunner{{Labels: []string{"corp"}}}
 	type want struct {
 		findings []string
 		requests []string
@@ -629,12 +629,12 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		routes   map[string]route
 		files    fs.FS
 		env      map[string]string
-		settings control.AuthorizedRunners
+		settings setting.AuthorizedRunners
 		want     want
 	}{
 		{
 			name:     "a remote run knows the host and reads each script through the API",
-			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: setting.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				findings: []string{hosted},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars, deployRaw, goneRaw},
@@ -644,26 +644,26 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		{
 			name:     "an offline run reads the scripts from the workspace",
 			files:    files,
-			settings: control.AuthorizedRunners{AuthorizedRunners: corp},
+			settings: setting.AuthorizedRunners{AuthorizedRunners: corp},
 			want:     want{findings: []string{none}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run doesn't know the host",
 			files:    files,
-			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: setting.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want:     want{logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "an offline run in GitLab CI knows the host",
 			files:    files,
 			env:      map[string]string{"CI_SERVER_FQDN": "gitlab.com"},
-			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
+			settings: setting.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want:     want{findings: []string{hosted}, logs: []string{"debug: gitlab: the script ci/gone.sh isn't read: open ci/gone.sh: file does not exist"}},
 		},
 		{
 			name:     "a CI/CD variable names the image that gives the capability",
 			routes:   scanned,
-			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{Capabilities: []string{"secret_detection"}}},
+			settings: setting.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: setting.RunnerScope{Capabilities: []string{"secret_detection"}}},
 			want: want{
 				findings: []string{"GL-CI-RUNNERS-1 scan Job `scan` has the capability `secret_detection` (`gitleaks`) and asks for no runner tag, which satisfies no authorized runner."},
 				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars},
@@ -672,7 +672,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		{
 			name:     "offline, tags the run can't read leave the job out",
 			files:    fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: [{project: g/lib, file: a.yml}]\nbase:\n  extends: .included\nlocal:\n  extends: .included\n  tags: [mine]\nref:\n  tags: !reference [.included, tags]\nnone:\n  script: x\n")}},
-			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
+			settings: setting.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: setting.RunnerScope{AllJobs: true}},
 			want: want{findings: []string{
 				"GL-CI-RUNNERS-1 local Job `local` asks for the runner label `mine`, which satisfies no authorized runner.",
 				"GL-CI-RUNNERS-1 none Job `none` asks for no runner tag, which satisfies no authorized runner.",
@@ -680,7 +680,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 		},
 		{
 			name:     "every job in scope: no script is read",
-			settings: control.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: control.RunnerScope{AllJobs: true}},
+			settings: setting.AuthorizedRunners{AuthorizedRunners: corp, AppliesTo: setting.RunnerScope{AllJobs: true}},
 			want: want{
 				findings: []string{
 					"GL-CI-RUNNERS-1 build Job `build` asks for no runner tag, which satisfies no authorized runner.",
@@ -743,7 +743,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got map[string]string
-			read := check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", control.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
+			read := check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", setting.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
 				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
 			})

@@ -11,6 +11,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/attack"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
@@ -27,7 +28,7 @@ func New(settings *configgitlab.Gitlab, capabilities []config.Capability) Analyz
 }
 
 func (Analyzer) Name() string {
-	return config.AnalyzerGitLab
+	return catalog.AnalyzerGitLab
 }
 
 func (Analyzer) Provider() string {

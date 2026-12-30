@@ -6,7 +6,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/policyinput"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type lockedToolsInput struct {
@@ -43,7 +43,7 @@ type asdfTool struct {
 	MiseName string `json:"mise_name"`
 }
 
-func LockedTools(cfg control.Toggle, exempt policyinput.Exemptions) check.Check {
+func LockedTools(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("locked_tools", "mise.lockfile.locked_tools", cfg, func(doc *document.Document) (any, error) {
 		input := lockedToolsInput{Configs: []requestingConfig{}, Lockfiles: map[string]int64{}, ToolVersions: asdfFiles(doc), Config: exempt}
 		matchers := map[string]*policyinput.Matcher[struct{}]{}

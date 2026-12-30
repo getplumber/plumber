@@ -256,12 +256,12 @@ linters:
       # The built-in defaults are data: forbidden tags, versions and branch
       # patterns that happen to share values such as main. A constant would tie
       # unrelated lists together.
-      - path: internal/config/(github|gitlab|mise)/
+      - path: internal/(config|catalog)/(github|gitlab|mise)/
         linters:
           - goconst
       # The v0 to v1 table of config migrate is data too: its rows copy the
       # table of docs/feature-inventory.md, control names repeated.
-      - path: internal/config/migrate_controls\.go
+      - path: internal/config/migrate/controls\.go
         linters:
           - goconst
 

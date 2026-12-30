@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/config/control"
+	"github.com/getplumber/plumber/v1/internal/catalog"
 )
 
 var errWrite = errors.New("write failed")
@@ -23,12 +23,12 @@ func (failingWriter) Write([]byte) (int, error) {
 	return 0, errWrite
 }
 
-func testControl() control.Control {
-	return control.Control{
+func testControl() catalog.Control {
+	return catalog.Control{
 		Name:        "a",
 		Analyzer:    "gitlab",
 		Description: "control a",
-		Issues: []control.Issue{
+		Issues: []catalog.Issue{
 			{
 				Code: "GL-A-1", OldCode: "ISSUE-1", Setting: "s1", Severity: "high", Title: "one",
 				Description: "d1", Remediation: "r1", DocURL: "u1",
@@ -41,8 +41,8 @@ func testControl() control.Control {
 	}
 }
 
-func testControls() []control.Control {
-	return []control.Control{testControl(), {Name: "b", Analyzer: "mise", Description: "control b"}}
+func testControls() []catalog.Control {
+	return []catalog.Control{testControl(), {Name: "b", Analyzer: "mise", Description: "control b"}}
 }
 
 func execute(t *testing.T, args ...string) (string, error) {
@@ -178,7 +178,7 @@ func TestAllControls(t *testing.T) {
 	t.Parallel()
 	controls := allControls()
 	require.NotEmpty(t, controls)
-	assert.True(t, slices.IsSortedFunc(controls, func(a, b control.Control) int { return strings.Compare(a.Path(), b.Path()) }))
+	assert.True(t, slices.IsSortedFunc(controls, func(a, b catalog.Control) int { return strings.Compare(a.Path(), b.Path()) }))
 	for _, c := range controls {
 		assert.NotEmpty(t, c.Issues, c.Name)
 	}
@@ -227,8 +227,8 @@ func TestLookup(t *testing.T) {
 
 func TestLookupError(t *testing.T) {
 	t.Parallel()
-	controls := append(testControls(), control.Control{
-		Name: "c", Analyzer: "github", Issues: []control.Issue{{Code: "GH-C-1", OldCode: "ISSUE-2"}, {Code: "GH-C-2"}},
+	controls := append(testControls(), catalog.Control{
+		Name: "c", Analyzer: "github", Issues: []catalog.Issue{{Code: "GH-C-1", OldCode: "ISSUE-2"}, {Code: "GH-C-2"}},
 	})
 	const unknown = "; run 'plumber explain --list' to see the controls"
 	tests := []struct {
@@ -258,7 +258,7 @@ func TestControlNames(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
-		controls []control.Control
+		controls []catalog.Control
 		want     []string
 	}{
 		{name: "two controls", controls: testControls(), want: []string{"gitlab.a", "mise.b"}},
@@ -296,7 +296,7 @@ GL-A-2  two
 	}
 	tests := []struct {
 		name    string
-		control control.Control
+		control catalog.Control
 		failing bool
 		want    want
 	}{
@@ -325,7 +325,7 @@ GL-A-2  two
 
 func TestWriteList(t *testing.T) {
 	t.Parallel()
-	controls := []control.Control{
+	controls := []catalog.Control{
 		{Name: "a", Analyzer: "gitlab", Description: "control a"},
 		{Name: "bcd", Analyzer: "gitlab", Description: "control bcd"},
 		{Name: "a", Analyzer: "mise", Description: "control a"},
@@ -336,7 +336,7 @@ func TestWriteList(t *testing.T) {
 	}
 	tests := []struct {
 		name     string
-		controls []control.Control
+		controls []catalog.Control
 		failing  bool
 		want     want
 	}{
