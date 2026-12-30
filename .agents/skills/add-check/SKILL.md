@@ -13,23 +13,23 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 ## Steps
 
-1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group:
-   `mise/lockfile.go`), or `pkg/config/control/` when both providers have the check: its settings, its default and its
-   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `OWASP` and `CWE` are its labels: every code that isn't a convention has an `OWASP` one, `CWE` stays empty when none fits, and a new id gets its official name in `pkg/config/control/label.go` ([ADR 0025](../../../v1/docs/decisions/0025-labels-name-a-problem-they-dont-rank-it.md)). `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/decisions/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
-   its control, such as `GL-CI-IMAGE-4`, and no `OldCode`. It goes in the frozen list of `pkg/config/catalog_test.go`;
+1. **Configuration.** In `internal/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group:
+   `mise/lockfile.go`), or `internal/config/control/` when both providers have the check: its settings, its default and its
+   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `OWASP` and `CWE` are its labels: every code that isn't a convention has an `OWASP` one, `CWE` stays empty when none fits, and a new id gets its official name in `internal/config/control/label.go` ([ADR 0025](../../../v1/docs/decisions/0025-labels-name-a-problem-they-dont-rank-it.md)). `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/decisions/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
+   its control, such as `GL-CI-IMAGE-4`, and no `OldCode`. It goes in the frozen list of `internal/config/catalog_test.go`;
    an existing one never changes ([ADR 0014](../../../v1/docs/decisions/0014-issue-codes-live-in-go.md)). Add its keys to
    `docs/config-reference.md`.
 2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `scripts`, `workflows`…). Mark one
    `check.Optional` when the check copes without it. A new need is declared in the analyzer's `need` package, and its read goes in the analyzer's `needs.go`, with the field of `document.Document` it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.
 3. **Input.** In the analyzer's package for the control, one file per check, such as
-   `internal/analyzer/gitlab/control/ci/image/forbidden_tags.go`, write an exported constructor:
+   `internal/analyzer/gitlab/ci/image/forbidden_tags.go`, write an exported constructor:
    `check.New(name, policyPackage, cfg, func(doc *document.Document) (any, error) {…}).Reads(need.X…)`. The func does every piece of
    data work: picking nodes, resolving variables, parsing references, folding names, applying defaults. It never reads a
    setting to decide: it passes the settings under `config`, folded into the same form as the data when needed (the
    patterns of `exempt_images`). A glob the policy can't give to `glob.match` as the old CLI reads it goes with its
-   regular expression, as in `gitlab/control/ci/runners/authorized_runners.go`. Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
+   regular expression, as in `gitlab/ci/runners/authorized_runners.go`. Data it can't resolve stays in, flagged (`resolved: false`), for the policy to decide. The input is a typed struct or map
    with non-nil slices, each item carrying the file and line a finding reports. Data work both providers need goes
-   in `internal/analyzer/control/<control>/`, such as `container.ForbiddenTagsInput`.
+   in `internal/analyzer/shared/`, such as `image.ForbiddenTagsInput`.
 4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`, such as
    `image.ForbiddenTags(c.ForbiddenTags)`. When the check starts an attack path, it's also in the `Checks` of the analyzer's
    `attack` package, or in `PathChecks` for mise.

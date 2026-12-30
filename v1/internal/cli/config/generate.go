@@ -14,8 +14,8 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/jsonkey"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type generateCommand struct {

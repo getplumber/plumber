@@ -6,17 +6,17 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
-	"github.com/getplumber/plumber/v1/internal/env"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 type validateCommand struct {
 	cmd    *cobra.Command
 	config string
-	env    *env.Env
+	loader *loader.Loader
 }
 
 func newValidateCmd() *cobra.Command {
-	c := &validateCommand{env: env.New()}
+	c := &validateCommand{loader: loader.New()}
 
 	validateCmd := &cobra.Command{
 		Use:   "validate",
@@ -40,7 +40,7 @@ Examples:
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {
-	_, path, err := load(c.env, c.config)
+	_, path, err := load(c.loader, c.config)
 	if err != nil {
 		return err
 	}

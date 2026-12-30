@@ -8,9 +8,9 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/capability"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
+	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
 const miseLocked = "MISE_LOCKED"
@@ -38,7 +38,7 @@ type installingJob struct {
 }
 
 type lineCommand struct {
-	capability.Command
+	shell.Command
 
 	File string `json:"file"`
 	Line int    `json:"line"`
@@ -84,13 +84,13 @@ func installingJobs(ci *model.Config) []installingJob {
 
 func lineCommands(scripts []model.Script) []lineCommand {
 	out := []lineCommand{}
-	var shell capability.Shell
+	var sh shell.Shell
 	for _, s := range scripts {
 		if s.NewShell {
-			shell = capability.Shell{}
+			sh = shell.Shell{}
 		}
-		var commands []capability.Command
-		commands, shell, _ = capability.Commands(s.Text, shell)
+		var commands []shell.Command
+		commands, sh, _ = shell.Commands(s.Text, sh)
 		for _, c := range commands {
 			out = append(out, lineCommand{Command: c, File: s.File, Line: s.Line})
 		}

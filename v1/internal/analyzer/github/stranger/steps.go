@@ -8,27 +8,27 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	"github.com/getplumber/plumber/v1/internal/capability"
+	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
 type Step struct {
-	Uses       string               `json:"uses"`
-	Inputs     map[string]string    `json:"inputs"`
-	Env        map[string]string    `json:"env"`
-	Folder     string               `json:"folder"`
-	Commands   []capability.Command `json:"commands"`
-	Parsed     bool                 `json:"parsed"`
-	File       string               `json:"file"`
-	Line       int                  `json:"line"`
-	Conditions []Condition          `json:"conditions"`
+	Uses       string            `json:"uses"`
+	Inputs     map[string]string `json:"inputs"`
+	Env        map[string]string `json:"env"`
+	Folder     string            `json:"folder"`
+	Commands   []shell.Command   `json:"commands"`
+	Parsed     bool              `json:"parsed"`
+	File       string            `json:"file"`
+	Line       int               `json:"line"`
+	Conditions []Condition       `json:"conditions"`
 }
 
 func StepOf(s model.Step, file string, events []Event) Step {
 	inputs := Inputs(s)
-	commands, _, parsed := capability.Commands(named(s.Run.Value), capability.Shell{Folder: named(cmp.Or(s.WorkingDirectory, s.Plumber.DefaultFolder))})
+	commands, _, parsed := shell.Commands(named(s.Run.Value), shell.Shell{Folder: named(cmp.Or(s.WorkingDirectory, s.Plumber.DefaultFolder))})
 	return Step{
-		Uses: s.Uses, Inputs: inputs, Env: values(s.Env), Folder: capability.Folder(named(inputs["path"])),
-		Commands: append([]capability.Command{}, commands...), Parsed: parsed, File: file, Line: s.Plumber.Line,
+		Uses: s.Uses, Inputs: inputs, Env: values(s.Env), Folder: shell.Folder(named(inputs["path"])),
+		Commands: append([]shell.Command{}, commands...), Parsed: parsed, File: file, Line: s.Plumber.Line,
 		Conditions: ConditionsOf(model.Conditions(s.If), events),
 	}
 }

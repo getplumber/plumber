@@ -2,7 +2,7 @@ package document
 
 import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/remotecode"
 )
 
 type Script struct {
@@ -23,7 +23,7 @@ func (d *Document) Scripts() []Script {
 		}
 		out = append(out, Script{
 			File: step.Workflow.Plumber.Path, Line: step.Run.Line, Job: step.Job.ID,
-			Text: step.Run.Value, Literal: step.Run.Literal, Missing: source.MissingTool(step.Run.Value),
+			Text: step.Run.Value, Literal: step.Run.Literal, Missing: remotecode.MissingTool(step.Run.Value),
 		})
 	}
 	text.Report(d, "the scripts")

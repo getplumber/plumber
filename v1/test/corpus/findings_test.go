@@ -13,7 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 type finding struct {

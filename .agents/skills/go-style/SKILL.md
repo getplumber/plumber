@@ -42,7 +42,7 @@ When two sources disagree, the first wins:
   - Builder: a request that merges what several checks read, such as a GraphQL query.
 - An interface lives with the package that consumes it, and holds only the methods that package calls.
 - A struct field is the test seam, never a package variable. No package-level state, no `init`.
-- Only `internal/cli` imports cobra; only `internal/env` imports viper; only `internal/git` runs `git`.
+- Only `internal/cli` imports cobra; only `internal/config/loader` imports viper; only `internal/git` runs `git`.
 - Data work goes in Go, beside the check that needs it, and every decision in its policy (see the add-check skill).
 
 ## Tests

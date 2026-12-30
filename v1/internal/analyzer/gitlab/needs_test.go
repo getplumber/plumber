@@ -14,7 +14,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
 
 func TestFetchedDocument(t *testing.T) {

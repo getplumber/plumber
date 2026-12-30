@@ -1,18 +1,18 @@
 # Viper loads the configuration
 
 The commands that read `.plumber.yaml`, `analyze` and `config validate`, load it the way golangci-lint loads
-`.golangci.yml`. Each command builds an `env.Env` with `env.New()`. `Env.Load` finds the file. One Viper instance
-reads it alone, so that `config.Check` names an unknown key of the file and never a flag. The instance of `Env` reads
+`.golangci.yml`. Each command builds a `loader.Loader` with `loader.New()`. `Loader.Load` finds the file. One Viper instance
+reads it alone, so that `config.Check` names an unknown key of the file and never a flag. The instance of `Loader` reads
 it again, and `viper.Unmarshal` decodes it, with the flags bound on it, on top of `config.Default()`.
 `Load` returns the configuration and the path it read. `analyze` loads it in `PreRunE`.
 
-The Viper instance of `Env` reads no variable: it has no `AutomaticEnv` and binds none
+The Viper instance of `Loader` reads no variable: it has no `AutomaticEnv` and binds none
 ([ADR 0003](0003-tokens-come-from-the-environment.md)). With `AutomaticEnv`, `PLUMBER_VERSION`, which the GitHub
 Action sets to a release of the CLI, replaced the file's `version`, and any `PLUMBER_<KEY>` could change a setting.
-Each `Load` reads the file again, or an empty one, so a second call doesn't keep the first file. `Env.InFile` answers
+Each `Load` reads the file again, or an empty one, so a second call doesn't keep the first file. `Loader.InFile` answers
 from the file alone, without the defaults or flags.
 
-A flag wins over the file. A flag bound with `Env.BindFlag` counts only when it is set and not empty. Otherwise Viper
+A flag wins over the file. A flag bound with `Loader.BindFlag` counts only when it is set and not empty. Otherwise Viper
 would hand the default of an unset flag, `""`, to the decoder when no other source has the key. A flag replaces the
 whole key: `--min-score 60` replaces the file's `min_score`. An earlier version read the file with
 yaml.v3 and used Viper for the variables only. It needed precedence written by hand in each command and a second

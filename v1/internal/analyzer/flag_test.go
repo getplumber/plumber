@@ -7,11 +7,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type flagged struct {
+	Analyzer
+
+	flags []Flag
+}
+
+func (f flagged) Flags() []Flag { return f.flags }
+
 func TestCheckRemoteFlags(t *testing.T) {
 	t.Parallel()
 	all := []Analyzer{
-		fake{name: "a", flags: []Flag{{Name: "both"}}},
-		fake{name: "b", flags: []Flag{{Name: "local", OfflineOnly: "a remote run reads its own"}}},
+		flagged{flags: []Flag{{Name: "both"}}},
+		flagged{flags: []Flag{{Name: "local", OfflineOnly: "a remote run reads its own"}}},
 	}
 	tests := []struct {
 		name    string

@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
-	configgithub "github.com/getplumber/plumber/v1/pkg/config/github"
+	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
 )
 
 func TestNeeds(t *testing.T) {

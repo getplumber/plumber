@@ -19,17 +19,18 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github"
 	githubdocument "github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	githubmodel "github.com/getplumber/plumber/v1/internal/analyzer/github/model"
-	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/remotecode"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab"
 	gitlabmodel "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
-	"github.com/getplumber/plumber/v1/internal/env"
+	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/internal/score"
 	"github.com/getplumber/plumber/v1/internal/workspace"
-	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type scoreCase struct {
@@ -257,8 +258,8 @@ func facts(c scoreCase) githubdocument.Facts {
 			continue
 		}
 		ref, _ := githubmodel.ActionReference(uses, githubmodel.Reference{})
-		out.Sources[ref.Key()] = &githubdocument.Source{Unread: []string{}, Commands: []source.Command{{
-			How: source.Piped, Text: "curl " + download.URL + " | sh", Command: "curl " + download.URL + " | sh", File: download.File, Line: 1, Missing: download.Guard,
+		out.Sources[ref.Key()] = &githubdocument.Source{Unread: []string{}, Commands: []remotecode.Command{{
+			How: remotecode.Piped, Text: "curl " + download.URL + " | sh", Command: "curl " + download.URL + " | sh", File: download.File, Line: 1, Missing: download.Guard,
 		}}}
 	}
 	return out
@@ -356,7 +357,7 @@ func analyze(t *testing.T, dir string) report.Report {
 	t.Helper()
 	ws, err := workspace.OpenDir(dir)
 	require.NoError(t, err)
-	p, err := analyzer.NewPlan(t.Context(), analyzer.Options{
+	p, err := plan.New(t.Context(), plan.Options{
 		Log:       zerolog.Nop(),
 		Analyzers: registry.Build(loadConfig(t, dir)),
 		Workspace: ws,
@@ -374,7 +375,7 @@ func loadConfig(t *testing.T, dir string) *config.Config {
 	if _, err := os.Stat(file); os.IsNotExist(err) {
 		return config.Default()
 	}
-	cfg, _, err := env.New().Load(file)
+	cfg, _, err := loader.New().Load(file)
 	require.NoError(t, err)
 	return cfg
 }

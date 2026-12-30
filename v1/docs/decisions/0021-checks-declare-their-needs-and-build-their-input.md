@@ -13,7 +13,7 @@ Plumber runs in a pipeline. `analyze` reads it once, with the workspace, and eac
 trust is decided with that check.
 
 A check is Go code and a policy, and the policy is the source of truth. The Go side sits in the analyzer's package for
-its control, one file per check, such as `internal/analyzer/gitlab/control/ci/image/forbidden_tags.go`. It names the needs and changes the data, never deciding
+its control, one file per check, such as `internal/analyzer/gitlab/ci/image/forbidden_tags.go`. It names the needs and changes the data, never deciding
 anything: it picks the image each job runs with its file and line, resolves variables, splits each reference into
 name, tag and digest, and folds names into a canonical form, on both sides: the repository of an image and the
 patterns of `exempt_images`. An image it can't resolve stays in, marked `resolved: false`. The input holds that data,
@@ -26,7 +26,7 @@ is left out. Policies stay grouped by analyzer, then control:
 rules, codes and messages, so a reader sees all a forge raises in one file. The decisions both share, what is
 forbidden, what is exempt and the tag an image runs, are written once in `policies/lib/container/`, and what a
 group of required names misses in `policies/lib/required/`, so a fix can't reach one forge only. v0's library was hard to read because it did data work in Rego; this one only compares. Go
-shares the data work, in `internal/analyzer/control/<control>`.
+shares the data work, in `internal/analyzer/shared`.
 
 A check, its needs and the control that groups them live in `internal/check`. `internal/policy` only compiles and
 evaluates Rego: the files a run clones and whether a need works offline aren't its business. Each check is evaluated on its own input, by the package its `Policy` names,
@@ -49,7 +49,7 @@ old CLI: it takes `{a,b}` as alternatives, so `${RUNNER_TAG}` doesn't match itse
 gives what a tag or a pattern is made of, such as the fixed text around a variable, and the policy decides whether a
 tag matches, could match or doesn't. Inside `[...]`, Go first escapes the characters that the old CLI reads as
 plain and the library doesn't, such as `\` and a leading `-`, and drops a backwards range such as `z-a`, which matches
-nothing. `pkg/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
+nothing. `internal/config` refuses a pattern the library can't translate, such as a class with only backwards ranges.
 
 The forbidden versions of GitLab includes stay with `glob.match`, since the old CLI matched them with it: `{main,master}`
 there means main or master. Each kind of pattern is read the way the old CLI read it.

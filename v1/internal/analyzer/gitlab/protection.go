@@ -11,8 +11,8 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 	"golang.org/x/sync/errgroup"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer/control/protection"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
 )
 
 const maxTags = 10 * perPage
@@ -68,7 +68,7 @@ func (r *reader) branches(ctx context.Context, patterns []string) ([]string, err
 	names := map[string]bool{}
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
-	for _, prefix := range protection.Searches(append(slices.Clone(patterns), r.s.Project.DefaultBranch)) {
+	for _, prefix := range refpattern.Searches(append(slices.Clone(patterns), r.s.Project.DefaultBranch)) {
 		g.Go(func() error {
 			list, err := collect(func(p gitlab.PaginationOptionFunc) ([]*gitlab.Branch, *gitlab.Response, error) {
 				opt := &gitlab.ListBranchesOptions{Page: 1, PerPage: perPage}

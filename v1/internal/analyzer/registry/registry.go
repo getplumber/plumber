@@ -5,7 +5,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise"
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 func Build(cfg *config.Config) []analyzer.Analyzer {

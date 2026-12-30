@@ -2,76 +2,23 @@ package analyzer
 
 import (
 	"bytes"
-	"context"
-	"errors"
-	"slices"
 	"testing"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/config/control"
 	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
-type forge string
-
-func (f forge) String() string                           { return "example.com/" + string(f) }
-func (f forge) Name() string                             { return string(f) }
-func (forge) Remote(context.Context) (git.Remote, error) { return git.Remote{}, nil }
-func (forge) Close() error                               { return errors.New("forge closed") }
-
-type fake struct {
-	name, provider string
-	markers        []string
-	pathChecks     []string
-	flags          []Flag
-	controls       []check.Control
-	findings       []finding.Finding
-	paths          []finding.Path
-	err            error
-	pathsErr       error
-	judged         *int
-	ran            *[]string
-	seen           *Input
-}
-
-func (f fake) Name() string              { return f.name }
-func (f fake) Provider() string          { return f.provider }
-func (f fake) Markers() []string         { return f.markers }
-func (f fake) Flags() []Flag             { return f.flags }
-func (f fake) Controls() []check.Control { return f.controls }
-func (f fake) PathChecks(bool) []string  { return f.pathChecks }
-
-func (f fake) Run(_ context.Context, in Input, controls []check.Control) (Result, error) {
-	if f.seen != nil {
-		*f.seen = in
-	}
-	if f.ran != nil {
-		for _, c := range controls {
-			*f.ran = append(*f.ran, f.name+"."+c.Name)
-		}
-	}
-	return Result{Findings: f.findings, Paths: f.finder()}, f.err
-}
-
-func (f fake) finder() PathFinder {
-	if f.paths == nil && f.pathsErr == nil {
-		return nil
-	}
-	return func(_ context.Context, findings []finding.Finding) ([]finding.Path, error) {
-		if f.judged != nil {
-			*f.judged = len(findings)
-		}
-		return slices.Clone(f.paths), f.pathsErr
-	}
-}
+var on = control.Toggle{Enabled: true}
 
 func TestInputOffline(t *testing.T) {
 	t.Parallel()
 	assert.True(t, Input{}.Offline())
-	assert.False(t, Input{Provider: forge("github")}.Offline())
+	assert.False(t, Input{Provider: struct{ provider.Provider }{}}.Offline())
 }
 
 type problems []string
@@ -136,5 +83,3 @@ func errorContains(s string) assert.ErrorAssertionFunc {
 		return assert.ErrorContains(t, err, s, msgAndArgs...)
 	}
 }
-
-var onGitHub = Input{Provider: forge("github")}

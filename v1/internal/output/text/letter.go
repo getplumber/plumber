@@ -3,7 +3,7 @@ package text
 import (
 	"strings"
 
-	"github.com/getplumber/plumber/v1/pkg/config"
+	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 func letterOf(grade config.Grade) []string {

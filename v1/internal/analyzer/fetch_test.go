@@ -14,6 +14,10 @@ import (
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
+func ctl(name string, needs ...check.Need) check.Control {
+	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
+}
+
 func checksOf(controls []check.Control) []string {
 	var out []string
 	for _, c := range controls {
@@ -92,7 +96,7 @@ func TestFetch(t *testing.T) {
 		},
 		{
 			name:     "a need of the checks that already don't run isn't worth a line",
-			controls: []check.Control{ctl("runners", pipeline, check.Optional(variables))},
+			controls: []check.Control{ctl("runners", pipeline, check.Optional(vars))},
 			failed:   map[string]error{"pipeline": errors.New("boom"), "variables": errors.New("boom")},
 			want: want{
 				reads:  []string{"pipeline", "variables"},

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/check"
-	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
+	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
 
 func describe(all []check.Control) []string {

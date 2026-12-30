@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/pkg/config"
-	"github.com/getplumber/plumber/v1/pkg/config/control"
+	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/control"
 )
 
 const (

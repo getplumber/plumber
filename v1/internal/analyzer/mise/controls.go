@@ -1,18 +1,18 @@
 package mise
 
 import (
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/control/config"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/control/lockfile"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/control/sources"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/control/tasks"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/control/versions"
-	"github.com/getplumber/plumber/v1/internal/analyzer/mise/shape"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/config"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/lockfile"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/policyinput"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/sources"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/tasks"
+	"github.com/getplumber/plumber/v1/internal/analyzer/mise/versions"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
+	configmise "github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
 func controls(s *configmise.Mise) []check.Control {
-	exempt := shape.ExemptionsOf(s)
+	exempt := policyinput.ExemptionsOf(s)
 	all := []check.Control{
 		check.NewControl(
 			"config", s.Config,

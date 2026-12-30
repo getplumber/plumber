@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
-	"github.com/getplumber/plumber/v1/internal/env"
-	plumberconfig "github.com/getplumber/plumber/v1/pkg/config"
+	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 //nolint:paralleltest // it changes the working directory
@@ -120,7 +120,7 @@ func TestEncode(t *testing.T) {
 				keys = append(keys, pair[0].Value)
 			}
 			assert.Equal(t, tt.want, keys)
-			cfg, _, err := env.New().Load(writeFile(t, string(data)))
+			cfg, _, err := loader.New().Load(writeFile(t, string(data)))
 			require.NoError(t, err)
 			changes, err := diff(plumberconfig.Default(), cfg)
 			require.NoError(t, err)

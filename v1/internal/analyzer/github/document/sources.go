@@ -1,11 +1,11 @@
 package document
 
-import "github.com/getplumber/plumber/v1/internal/analyzer/github/source"
+import "github.com/getplumber/plumber/v1/internal/analyzer/github/remotecode"
 
 type Source struct {
-	Commands []source.Command `json:"commands"`
-	Image    *SourceImage     `json:"image,omitempty"`
-	Unread   []string         `json:"unread"`
+	Commands []remotecode.Command `json:"commands"`
+	Image    *SourceImage         `json:"image,omitempty"`
+	Unread   []string             `json:"unread"`
 }
 
 type SourceImage struct {

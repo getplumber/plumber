@@ -1,6 +1,6 @@
 # Issue codes live in Go
 
-`pkg/config` describes every control and its issue codes: severity, title, description, remediation and
+`internal/config` describes every control and its issue codes: severity, title, description, remediation and
 the role the score gives them. A policy returns the code and the facts of a finding, and
 `internal/policy` checks that the catalog has it.
 
@@ -18,7 +18,7 @@ repeat those of the issues. The `setting` of an issue names the check of `.plumb
 `docs/config-reference.md` describes the checks.
 
 An issue is in the file of its settings and default, so adding one means editing one file. The issues that GitHub
-and GitLab share are described once, in `pkg/config/control`, and each provider's control lists them
+and GitLab share are described once, in `internal/config/control`, and each provider's control lists them
 with its own codes. The texts aren't part of the `Config` type, so a file can't set them and `config view` doesn't print them.
 
 A control is identified by its path in `.plumber.yaml`, such as `gitlab.ci.image`. The old CLI also gives each control a `CTRL-` id. v1 has
@@ -34,4 +34,4 @@ to link the two: policies, findings and messages use the new one, and `explain I
 the old CLI doesn't have gets no old code.
 
 A code never changes or gets another meaning, and a check that moves to another control keeps its code.
-`pkg/config/catalog_test.go` holds the whole list.
+`internal/config/catalog_test.go` holds the whole list.

@@ -49,7 +49,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 
 | Command | Decision | Why |
 |---|---|---|
-| `capabilities`, `capabilities defaults` | remove | No command prints the built-in list. It stays in `pkg/config/capabilities.yaml`. |
+| `capabilities`, `capabilities defaults` | remove | No command prints the built-in list. It stays in `internal/config/capabilities.yaml`. |
 | `catalog` | remove | Nobody runs it: the platform imports the Go package, and the docs site keeps its own lists. `explain` and `config generate` cover what it says. |
 | `explain` | change | It takes a control, such as `explain gitlab.ci.image`, and prints what the control checks and every issue code it can raise, in full. `--list` lists the controls. An issue code gets an error that names its control, an `ISSUE-` code of the old CLI one that names its new codes, and an unknown name one that points to `--list`. `--all` and `--json` go. |
 | `config view` | remove | It prints the whole configuration, hundreds of lines for a file that changes two keys. `config diff` shows what a file changes. |

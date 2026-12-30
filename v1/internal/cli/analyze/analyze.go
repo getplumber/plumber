@@ -9,14 +9,14 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/spf13/cobra"
 
-	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
-	"github.com/getplumber/plumber/v1/internal/env"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 	textreport "github.com/getplumber/plumber/v1/internal/output/text"
+	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
 	"github.com/getplumber/plumber/v1/internal/score"
 )
@@ -36,9 +36,9 @@ type analyzeCommand struct {
 	cmd  *cobra.Command
 	opts analyzeOptions
 
-	log  *zerolog.Logger
-	env  *env.Env
-	plan *analyzer.Plan
+	log    *zerolog.Logger
+	loader *loader.Loader
+	plan   *plan.Plan
 
 	minScore int
 	version  string
@@ -124,7 +124,7 @@ func NewCmd(log *zerolog.Logger, version string) *cobra.Command {
 }
 
 func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
-	c := &analyzeCommand{log: log, env: env.New(), version: version}
+	c := &analyzeCommand{log: log, loader: loader.New(), version: version}
 
 	analyzeCmd := &cobra.Command{
 		Use:                "analyze [target]",
@@ -144,13 +144,13 @@ func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
 	fs.BoolVar(&c.opts.Offline, "offline", false, "Read the files of the working directory: no provider, no token, no imports or settings")
 	for _, f := range registry.Flags() {
 		fs.String(f.Name, "", f.Usage)
-		c.env.BindFlag(f.Key, fs.Lookup(f.Name))
+		c.loader.BindFlag(f.Key, fs.Lookup(f.Name))
 	}
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
 	fs.String("min-score", "", "Lowest `score` that passes: points from 0 to 100, or a letter from A to E (default: 100, any finding fails)")
-	c.env.BindFlag("analyze.min_score", fs.Lookup("min-score"))
+	c.loader.BindFlag("analyze.min_score", fs.Lookup("min-score"))
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file, or to stdout with -, which replaces the text report")
 	fs.BoolVar(&c.opts.Findings, "findings", false, "Print every finding with its fix, grouped by file, instead of the attack paths")
 
@@ -160,7 +160,7 @@ func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
 }
 
 func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
-	cfg, _, err := c.env.Load(c.opts.Config)
+	cfg, _, err := c.loader.Load(c.opts.Config)
 	if err != nil {
 		return err
 	}
