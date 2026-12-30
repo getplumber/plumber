@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources
+command: plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources -o -
 exit: 1
 stdout: |
   {

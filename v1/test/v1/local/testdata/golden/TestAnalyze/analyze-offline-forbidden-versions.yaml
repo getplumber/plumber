@@ -1,4 +1,4 @@
-command: plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.ci.include
+command: plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.ci.include -o -
 exit: 1
 stdout: |
   {

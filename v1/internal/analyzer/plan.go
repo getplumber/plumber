@@ -246,9 +246,10 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		}
 		r.Paths = append(r.Paths, paths...)
 	}
-	score.SetSeverities(r.Findings, r.Paths)
 	finding.Sort(r.Findings)
 	finding.SortPaths(r.Paths)
+	score.SetSeverities(r.Findings, r.Paths)
+	r.Lines = linesOf(files, r.Findings, r.Paths)
 	r.Degraded = in.Degraded.List()
 	if p.ranAny(r.Degraded) {
 		r.Score = new(score.Of(r.Findings, r.Paths))

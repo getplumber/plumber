@@ -64,7 +64,7 @@ v1/
     finding/                 findings and attack paths
     report/                  what a run returns: its findings and attack paths, then its score
     score/                   the letter, the points and the severities
-    output/                  exit codes, and one package per format: json, then csv, sarif, ocsf, junit, glsast, pbom, text (12)
+    output/                  exit codes, and one package per format: text and json, then csv, sarif, ocsf, junit, glsast, pbom (12)
     publish/                 score push, platform push, MR comment, badge
   test/                      the black-box suite
 ```

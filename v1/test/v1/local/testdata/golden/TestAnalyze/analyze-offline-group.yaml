@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls gitlab.ci
+command: plumber analyze --offline --controls gitlab.ci -o -
 exit: 1
 stdout: |
   {

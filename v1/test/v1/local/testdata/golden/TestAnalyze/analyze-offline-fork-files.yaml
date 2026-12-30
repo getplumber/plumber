@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls github.workflow.triggers
+command: plumber analyze --offline --controls github.workflow.triggers -o -
 exit: 1
 stdout: |
   {

@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners
+command: plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners -o -
 exit: 1
 stdout: |
   {

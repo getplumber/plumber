@@ -258,11 +258,11 @@ There is no `--sanity` switch. A run reads the settings that git doesn't carry w
   variables, and the security policy project.
 
 When the token lacks the right for a read, or the call fails, each check that needed it is "not run". The run goes on
-and ends with exit 3 (degraded), even when it has findings. A "not run" check doesn't change the score. At the end,
-`analyze` prints on stderr the checks that didn't run, then the reads that failed:
+and ends with exit 3 (degraded), even when it has findings. A "not run" check doesn't change the score. The report
+ends with the checks that didn't run, then the reads that failed:
 
 ```
-WRN degraded: 2 checks not run, 1 read failed
+degraded: 2 checks not run, 1 read failed
   gitlab.project.variables.masked     missing right
   gitlab.project.variables.protected  missing right
   the script ci/deploy.sh             permission denied
@@ -295,8 +295,13 @@ read them, never "passed". Links, fingerprints and dismissals are added to the f
 
 Then the attack paths give the letter of the Plumber Score, its points and the severity of each finding
 ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). A run below the minimum
-of [`min_score`](config-reference.md) exits 1 and says on stderr how to accept its score. A run where no check ran has
+of [`min_score`](config-reference.md) exits 1, and the report says how to accept its score. A run where no check ran has
 no score, and exits 0 unless it is degraded.
+
+The text report goes to stdout and holds everything about the result, so stderr only has the messages of the run. With
+`-o -`, stdout has the JSON alone, and the score and what is degraded go to stderr. The text report shows the source line
+of each step and finding, read from the files the run already has. An imported file isn't among them, so its lines are
+numbers only.
 
 ## Behaviors kept from today's CLI
 

@@ -40,6 +40,7 @@ type Issue struct {
 	Severity          string `json:"severity"`
 	Convention        bool   `json:"convention,omitempty"`
 	Title             string `json:"title"`
+	Fix               string `json:"fix"`
 	Description       string `json:"description"`
 	Remediation       string `json:"remediation"`
 	NestedRemediation string `json:"nestedRemediation,omitempty"`

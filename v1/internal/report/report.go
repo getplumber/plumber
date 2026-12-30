@@ -10,6 +10,7 @@ type Report struct {
 	Paths    []finding.Path
 	Degraded []Degradation
 	Score    *Score
+	Lines    map[finding.Place]string
 }
 
 type Score struct {

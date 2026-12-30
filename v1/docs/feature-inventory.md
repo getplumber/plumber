@@ -24,11 +24,11 @@ Built:
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
-| Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
+| Findings are in a stable order. `analyze` prints a text report that shows each attack path with the line to fix, and `--findings` prints every finding with its fix instead. `-o report.json` also writes the JSON report, and `-o -` prints it alone | A text report with tables, `--print` |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
 | `--log-level` on every command sets the log level: `debug`, `info` (default), `warn` or `error`. Another value is an error | `--verbose` |
-| Colors only on a terminal, and `--no-color` on every command turns them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
+| Colors on a terminal and in the logs of GitHub and GitLab CI. `--no-color` on every command and `NO_COLOR` turn them off, on stdout and in the log lines | Log lines always in color, `--no-color` on some `config` subcommands |
 | `.plumber.yaml` has snake_case keys and an `analyze:` section, and an unknown key is an error | Unknown keys are ignored |
 | The `mise` section must say `enabled`. Its 5 checks become 14, in 5 controls, each with its own `enabled` | A section that doesn't say is on. One check covers the whole lockfile |
 | The `mise` checks run the same way offline and on both providers. A mise file that can't be read is listed, the other findings stay, and the run exits 3 | An unreadable mise file stops the run |

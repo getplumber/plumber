@@ -1,4 +1,4 @@
-command: plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners
+command: plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners -o -
 exit: 1
 stdout: |
   {

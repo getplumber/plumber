@@ -1,4 +1,4 @@
-command: plumber analyze --offline --min-score B
+command: plumber analyze --offline --min-score B -o -
 exit: 1
 stdout: |
   {

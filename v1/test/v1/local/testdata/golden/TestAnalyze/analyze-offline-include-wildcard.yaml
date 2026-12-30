@@ -1,4 +1,4 @@
-command: plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.ci.image
+command: plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.ci.image -o -
 exit: 1
 stdout: |
   {

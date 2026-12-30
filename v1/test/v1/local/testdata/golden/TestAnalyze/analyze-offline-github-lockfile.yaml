@@ -1,4 +1,4 @@
-command: plumber analyze --offline --controls github.workflow.uses
+command: plumber analyze --offline --controls github.workflow.uses -o -
 exit: 1
 stdout: |
   {

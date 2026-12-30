@@ -40,7 +40,7 @@ func TestAnalyzeCommandNewPlan(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logger := zerolog.Nop()
-			c := &analyzeCommand{log: &logger, opts: tt.opts, env: newAnalyzeCommand(&logger).env}
+			c := &analyzeCommand{log: &logger, opts: tt.opts, env: newAnalyzeCommand(&logger, "1.0.0").env}
 			cmd := &cobra.Command{}
 			cmd.SetContext(t.Context())
 			plan, err := c.newPlan(cmd, tt.args, registry.Build(config.Default()))

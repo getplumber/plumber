@@ -2,6 +2,7 @@ package analyze
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -196,13 +197,13 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, findings of every analyzer merged",
 			cwd:  "both",
-			args: []string{"--offline"},
+			args: []string{"--offline", "-o", "-"},
 			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"analyzer": "github"`},
 		},
 		{
 			name: "offline, one analyzer",
 			cwd:  "both",
-			args: []string{"--offline", "--controls", "gitlab.ci.image"},
+			args: []string{"--offline", "--controls", "gitlab.ci.image", "-o", "-"},
 			want: want{error: assert.NoError, logs: "analyzers: gitlab", out: "\"findings\": []"},
 		},
 		{
@@ -213,13 +214,13 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, --ci-file and its include:local",
 			cwd:  "custom",
-			args: []string{"--offline", "--ci-file", "ci/main.yml"},
+			args: []string{"--offline", "--ci-file", "ci/main.yml", "-o", "-"},
 			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
 		},
 		{
 			name: "offline, gitlab.ci.file",
 			cwd:  "custom",
-			args: []string{"--offline", "-c", ciFile},
+			args: []string{"--offline", "-c", ciFile, "-o", "-"},
 			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
 		},
 		{
@@ -231,7 +232,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "offline, every control turned off in the configuration",
 			cwd:  "both",
-			args: []string{"--offline", "-c", allOff},
+			args: []string{"--offline", "-c", allOff, "-o", "-"},
 			want: want{error: assert.NoError, logs: "every control is turned off in the configuration", out: "\"findings\": []"},
 		},
 		{
@@ -240,6 +241,7 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"--offline", "--skip-controls", "github.workflow,github.repository,gitlab.ci,gitlab.project,mise"},
 			want: want{error: equalError("no control to run")},
 		},
+		{name: "--findings with the JSON on stdout", args: []string{"--offline", "--findings", "-o", "-"}, want: want{error: errorContains("--findings changes the text report")}},
 		{
 			name: "offline, a control of an analyzer with no files",
 			cwd:  "clean",
@@ -253,7 +255,7 @@ func TestNewCmd(t *testing.T) {
 			t.Chdir(filepath.Join(work, tt.cwd))
 			var out, logs bytes.Buffer
 			logger := zerolog.New(&logs)
-			cmd := NewCmd(&logger)
+			cmd := NewCmd(&logger, "1.0.0")
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
@@ -386,7 +388,7 @@ func TestAnalyzeCommandExecute(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, cmd, _, logs := newTestCommand(t, tt.workspace, "")
+			c, cmd, _, logs := newTestCommand(t, tt.workspace, stdout)
 			c.exitCode = tt.exitCode
 			c.execute(cmd, nil)
 			assert.Equal(t, tt.want.exitCode, c.exitCode)
@@ -437,7 +439,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, cmd, stdout, logs := newTestCommand(t, tt.workspace, tt.output)
+			c, cmd, stdout, logs := newTestCommand(t, tt.workspace, cmp.Or(tt.output, stdout))
 			tt.want.error(t, c.runAndPrint(cmd))
 			if len(tt.want.stdout) == 0 {
 				assert.Empty(t, stdout.String())
@@ -463,8 +465,9 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 		output string
 		want   want
 	}{
-		{name: "stdout", want: want{error: assert.NoError, stdout: emptyReport}},
-		{name: "file, nothing on stdout", output: "file", want: want{error: assert.NoError, file: emptyReport}},
+		{name: "the text report", want: want{error: assert.NoError, stdout: "No score: no check ran"}},
+		{name: "JSON on stdout", output: "-", want: want{error: assert.NoError, stdout: emptyReport}},
+		{name: "JSON in a file, and the text report", output: "file", want: want{error: assert.NoError, stdout: "No score: no check ran", file: emptyReport}},
 		{name: "unwritable file", output: "/nonexistent/dir/report.json", want: want{error: errorContains("write the report")}},
 	}
 	for _, tt := range tests {
@@ -474,9 +477,9 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 			if outFile == "file" {
 				outFile = filepath.Join(t.TempDir(), "report.json")
 			}
-			c, _, stdout, _ := newTestCommand(t, nil, outFile)
-			tt.want.error(t, c.print(stdout, report.Report{}))
-			assert.Equal(t, tt.want.stdout, stdout.String())
+			c, cmd, stdout, _ := newTestCommand(t, nil, outFile)
+			tt.want.error(t, c.print(cmd, report.Report{}))
+			assert.Contains(t, stdout.String(), tt.want.stdout)
 			if tt.output == "file" {
 				data, err := os.ReadFile(outFile)
 				require.NoError(t, err)
@@ -594,68 +597,6 @@ func TestAnalyzeCommandPrintDegraded(t *testing.T) {
 			c, _, _, logs := newTestCommand(t, nil, "")
 			c.printDegraded(tt.degraded)
 			assert.Equal(t, tt.want, want{logs: logs.String()})
-		})
-	}
-}
-
-func TestDegradedMessage(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		message string
-	}
-	tests := []struct {
-		name     string
-		degraded []report.Degradation
-		want     want
-	}{
-		{
-			name: "checks and reads, aligned",
-			degraded: []report.Degradation{
-				{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true},
-				{Subject: "gitlab.project.variables.protected", Reason: "missing right", NotRun: true},
-				{Subject: "the script b.sh", Reason: "permission denied"},
-			},
-			want: want{message: "degraded: 2 checks not run, 1 read failed\n" +
-				"  gitlab.project.variables.masked     missing right\n" +
-				"  gitlab.project.variables.protected  missing right\n" +
-				"  the script b.sh                     permission denied"},
-		},
-		{
-			name:     "a file name can't add a line or drive the terminal",
-			degraded: []report.Degradation{{Subject: "mise.x\n::error::é.toml", Reason: "bad \x1b[2J"}, {Subject: "b", Reason: "c"}},
-			want:     want{message: "degraded: 2 reads failed\n  mise.x\\n::error::é.toml  bad \\x1b[2J\n  b                        c"},
-		},
-		{
-			name:     "reads only",
-			degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "call failed (502)"}, {Subject: "the ref v1 of g/lib", Reason: "missing right"}},
-			want:     want{message: "degraded: 2 reads failed\n  the resolved pipeline  call failed (502)\n  the ref v1 of g/lib    missing right"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{message: degradedMessage(tt.degraded)})
-		})
-	}
-}
-
-func TestPlural(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		text string
-	}
-	tests := []struct {
-		name string
-		n    int
-		want want
-	}{
-		{name: "one", n: 1, want: want{text: "1 check"}},
-		{name: "many", n: 3, want: want{text: "3 checks"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{text: plural(tt.n, "check", "checks")})
 		})
 	}
 }

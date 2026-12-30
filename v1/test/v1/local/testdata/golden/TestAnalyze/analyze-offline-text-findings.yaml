@@ -1,0 +1,66 @@
+command: plumber analyze --offline --findings
+exit: 1
+stdout: |2
+   .github/workflows/release.yml
+  
+    low       GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
+        8 │   - uses: acme/test@v1
+          │           ╚════╦═════╝
+          │                ╚═ Job test uses the action acme/test@v1 with a mutable ref. Pin it to a commit SHA.
+      Fix      replace the version with its full commit SHA, and keep the version in a comment
+  
+    info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
+        8 │   - uses: acme/test@v1
+          │           ╚════╦═════╝
+          │                ╚═ Job test uses the action acme/test@v1, whose source isn't authorized.
+      Fix      use an action from an authorized source, or authorize this one
+  
+    medium    GH-WORKFLOW-CONTAINER-2  Container image is not pinned by digest
+       13 │   image: node:22
+          │          ╚══╦══╝
+          │             ╚═ Job publish uses image node:22 without a digest.
+      Fix      add the digest of the image: image@sha256:<digest>
+      Path     C  If node:22 is compromised, it can use NPM_TOKEN
+  
+    medium    GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
+       17 │   - uses: acme/publish@v1
+          │           ╚══════╦══════╝
+          │                  ╚═ Job publish uses the action acme/publish@v1 with a mutable ref. Pin it to a commit SHA.
+      Fix      replace the version with its full commit SHA, and keep the version in a comment
+      Path     C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
+  
+    info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
+       17 │   - uses: acme/publish@v1
+          │           ╚══════╦══════╝
+          │                  ╚═ Job publish uses the action acme/publish@v1, whose source isn't authorized.
+      Fix      use an action from an authorized source, or authorize this one
+  
+    medium    GH-WORKFLOW-RUN-3  Unverified script execution
+       20 │   - run: curl -fsSL https://get.example.com/install.sh | sh
+          │          ╚═══════════════════════╦════════════════════════╝
+          │                                  ╚═ Job publish runs a script fetched from the network: curl -fsSL https://get.example.com/install.sh | sh.
+      Fix      download the script to a file, check its checksum, then run it
+      Path     C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
+  
+   ────────────────────────────────────────────────────────────────
+   Plumber Score · local files · plumber dev
+  
+    ██████╗
+   ██╔════╝  56 / 100
+   ██║       ███████████████░░░░░░░░░░░░░
+   ██║       One compromised third party is enough to reach your secrets or releases
+   ╚██████╗
+    ╚═════╝  0 critical   0 high   3 medium   1 low   2 info
+  
+   Failed: the minimum is 100
+   To accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+       analyze:
+         min_score: C
+   ────────────────────────────────────────────────────────────────
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN github: offline, 2 imports from other repositories aren't read
