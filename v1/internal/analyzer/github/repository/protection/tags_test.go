@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestTags(t *testing.T) {
@@ -28,7 +28,7 @@ func TestTags(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			ck := Tags(configrepository.ProtectedTags{})
+			ck := Tags(setting.ProtectedTags{})
 			_, err := ck.Input(&document.Document{})
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, want{name: ck.Name, policy: ck.Policy, needs: ck.Needs})
@@ -38,7 +38,7 @@ func TestTags(t *testing.T) {
 
 func TestTagsOf(t *testing.T) {
 	t.Parallel()
-	cfg := configrepository.ProtectedTags{NamePatterns: []string{"refs/tags/v*"}}
+	cfg := setting.ProtectedTags{NamePatterns: []string{"refs/tags/v*"}}
 	named := model.Ruleset{Enforcement: "ACTIVE", Conditions: model.RulesetConditions{RefName: &model.NameCondition{Include: []string{"~ALL"}, Exclude: []string{"refs/tags/x"}}}}
 	type want struct {
 		input tagsInput

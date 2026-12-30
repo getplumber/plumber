@@ -31,12 +31,12 @@ func TestControlJSON(t *testing.T) {
 			control: Control{Name: "ci.image", Analyzer: "gitlab", Description: "Images.", Issues: []Issue{{
 				Code: "GL-CI-IMAGE-1", OldCode: "ISSUE-1", Setting: "tags", RequiresTier: TierPremium,
 				Severity: SeverityLow, Title: "Title", Fix: "Do it", Description: "Description", Remediation: "Fix",
-				NestedRemediation: "Nested fix", DocURL: "https://example.com", Role: RoleEntry, EntryKind: EntryPRTarget,
+				NestedRemediation: "Nested fix", DocURL: "https://example.com",
 			}}},
 			want: want{json: `{"name": "ci.image", "analyzer": "gitlab", "description": "Images.", "issues": [{
 				"code": "GL-CI-IMAGE-1", "oldCode": "ISSUE-1", "setting": "tags", "requiresTier": "premium",
 				"severity": "low", "title": "Title", "description": "Description", "remediation": "Fix",
-				"nestedRemediation": "Nested fix", "fix": "Do it", "docUrl": "https://example.com", "role": "entry", "entryKind": "pr_target"
+				"nestedRemediation": "Nested fix", "fix": "Do it", "docUrl": "https://example.com"
 			}]}`},
 		},
 		{
@@ -44,7 +44,7 @@ func TestControlJSON(t *testing.T) {
 			control: Control{Issues: []Issue{{}}},
 			want: want{json: `{"name": "", "analyzer": "", "description": "", "issues": [{
 				"code": "", "setting": "", "severity": "", "title": "", "description": "",
-				"remediation": "", "fix": "", "docUrl": "", "role": ""
+				"remediation": "", "fix": "", "docUrl": ""
 			}]}`},
 		},
 	}

@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/go-viper/mapstructure/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -20,14 +19,10 @@ func parseYAML(t *testing.T, src string) map[string]any {
 	return settings
 }
 
-func decode(t *testing.T, src string) (*Config, error) {
+func decodeYAML(t *testing.T, src string) (*Config, error) {
 	t.Helper()
 	got := Default()
-	c := &mapstructure.DecoderConfig{Result: got}
-	DecoderConfig(c)
-	dec, err := mapstructure.NewDecoder(c)
-	require.NoError(t, err)
-	return got, dec.Decode(parseYAML(t, src))
+	return got, decode(parseYAML(t, src), got)
 }
 
 func TestDecoderConfig(t *testing.T) {
@@ -102,12 +97,15 @@ func TestDecoderConfig(t *testing.T) {
 		{name: "unknown key", yaml: "github:\n  workflow:\n    container:\n      enable: false\n", want: want{error: "invalid keys: enable"}},
 		{name: "wrong type", yaml: "analyze:\n  min_score: true\n", want: want{error: "want a number from 0 to 100, or a letter from A to E"}},
 		{name: "score per stage", yaml: "analyze:\n  min_score:\n    static: 90\n", want: want{error: "want a number from 0 to 100, or a letter from A to E"}},
+		{name: "decimals for a whole number", yaml: "gitlab:\n  project:\n    members:\n      quota: {owner_max: 1.5}\n", want: want{error: "want a whole number (got 1.5)"}},
+		{name: "list for a block", yaml: "gitlab:\n  project:\n    members:\n      quota: [1]\n", want: want{error: "gitlab.project.members.quota"}},
+		{name: "string for the capabilities", yaml: "capabilities: deploy\n", want: want{error: "capabilities"}},
 		{name: "grade", yaml: "analyze:\n  min_score: B\n", want: want{change: func(c *Config) { c.Analyze.MinScore = new(MinScore(71)) }}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := decode(t, tt.yaml)
+			got, err := decodeYAML(t, tt.yaml)
 			if tt.want.error != "" {
 				assert.ErrorContains(t, err, tt.want.error)
 				return
@@ -127,6 +125,83 @@ func TestReplaceList(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"c"}, got)
 	assert.Nil(t, list)
+}
+
+func TestRejectDecimals(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		value any
+		error assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name string
+		from any
+		to   any
+		want want
+	}{
+		{name: "decimals for a whole number", from: 1.5, to: 0, want: want{error: assert.Error}},
+		{name: "a whole number written as a float", from: 2.0, to: 0, want: want{value: 2.0, error: assert.NoError}},
+		{name: "a whole number", from: 2, to: 0, want: want{value: 2, error: assert.NoError}},
+		{name: "a score has its own error", from: 80.5, to: MinScore(0), want: want{value: 80.5, error: assert.NoError}},
+		{name: "decimals for another type", from: 1.5, to: "", want: want{value: 1.5, error: assert.NoError}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := rejectDecimals(reflect.ValueOf(tt.from), reflect.ValueOf(tt.to))
+			tt.want.error(t, err)
+			assert.Equal(t, tt.want.value, got)
+		})
+	}
+}
+
+func TestIsWhole(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		whole bool
+	}
+	tests := []struct {
+		name string
+		in   float64
+		want want
+	}{
+		{name: "whole", in: -3, want: want{whole: true}},
+		{name: "decimals", in: 0.5},
+		{name: "too large to be exact", in: 1e300},
+		{name: "infinite", in: math.Inf(1)},
+		{name: "not a number", in: math.NaN()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{whole: isWhole(tt.in)})
+		})
+	}
+}
+
+func TestDecode(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		error assert.ErrorAssertionFunc
+		value []string
+	}
+	tests := []struct {
+		name  string
+		value any
+		want  want
+	}{
+		{name: "nil", want: want{error: assert.NoError}},
+		{name: "a list", value: []any{"a"}, want: want{error: assert.NoError, value: []string{"a"}}},
+		{name: "another type", value: 1, want: want{error: assert.Error}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var out []string
+			tt.want.error(t, decode(tt.value, &out))
+			assert.Equal(t, tt.want.value, out)
+		})
+	}
 }
 
 func TestUnmarshalMapstructure(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type dockerInDockerInput struct {
@@ -36,13 +36,13 @@ type dockerInDockerSettings struct {
 	DetectInsecureDaemon bool `json:"detect_insecure_daemon"`
 }
 
-func DockerInDocker(cfg configci.DockerInDocker) check.Check {
+func DockerInDocker(cfg setting.DockerInDocker) check.Check {
 	return check.New("docker_in_docker", "gitlab.ci.services.docker_in_docker", cfg, func(doc *document.Document) (any, error) {
 		return dockerInDockerOf(doc, cfg), nil
 	}).WithNeeds(need.Pipeline, check.Optional(need.VariableValues))
 }
 
-func dockerInDockerOf(doc *document.Document, cfg configci.DockerInDocker) dockerInDockerInput {
+func dockerInDockerOf(doc *document.Document, cfg setting.DockerInDocker) dockerInDockerInput {
 	in := dockerInDockerInput{
 		Jobs:   []serviceJob{},
 		Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon},

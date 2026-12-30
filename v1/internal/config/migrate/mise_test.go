@@ -5,9 +5,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
-
-	"github.com/getplumber/plumber/v1/internal/config"
 )
 
 func TestToV1Mise(t *testing.T) {
@@ -131,9 +128,7 @@ mise:
 			}
 			require.NoError(t, err)
 			assert.YAMLEq(t, tt.want.yaml, string(got.Data))
-			var settings map[string]any
-			require.NoError(t, yaml.Unmarshal(got.Data, &settings))
-			assert.NoError(t, config.Check(settings, func(string) bool { return false }), "the migrated file is valid")
+			assert.NoError(t, loadMigrated(t, got.Data), "the migrated file is valid")
 		})
 	}
 }

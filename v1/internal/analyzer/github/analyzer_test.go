@@ -154,7 +154,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			var got map[string]string
 			read := check.New("forbidden_tags", "github.workflow.container.forbidden_tags", setting.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
-				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
+				return image.ForbiddenTagsInput(nil, setting.ForbiddenTags{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte("jobs: {}\n")}}, Environment: tt.environment}
 			_, err := New(config.Default().Github, nil).Run(t.Context(), in, []check.Control{{Name: "container", Checks: []check.Check{read}}})

@@ -5,18 +5,8 @@ import "github.com/getplumber/plumber/v1/internal/config/setting"
 type Image struct {
 	setting.Toggle
 
-	ForbiddenTags     ForbiddenTags     `json:"forbidden_tags"`
-	AuthorizedSources AuthorizedSources `json:"authorized_sources"`
-}
-
-type ForbiddenTags struct {
-	setting.Toggle
-
-	Tags []string `json:"tags,omitzero"`
-
-	MustBePinnedByDigest bool `json:"must_be_pinned_by_digest"`
-
-	ExemptImages []string `json:"exempt_images,omitzero"`
+	ForbiddenTags     setting.ForbiddenTags `json:"forbidden_tags"`
+	AuthorizedSources AuthorizedSources     `json:"authorized_sources"`
 }
 
 type AuthorizedSources struct {
@@ -30,7 +20,7 @@ type AuthorizedSources struct {
 func defaultImage() Image {
 	return Image{
 		Enabled: true,
-		ForbiddenTags: ForbiddenTags{
+		ForbiddenTags: setting.ForbiddenTags{
 			Enabled: true,
 			Tags: []string{
 				"latest",

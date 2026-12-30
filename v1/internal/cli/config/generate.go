@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bytes"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -12,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 
 	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/jsonkey"
@@ -95,54 +93,42 @@ func writeConfig(path string, data []byte, force bool) error {
 }
 
 func encode(cfg *plumberconfig.Config, providers []string) ([]byte, error) {
-	node, err := yamlNode(reflect.ValueOf(cfg).Elem())
+	settings, err := settingsOf(reflect.ValueOf(cfg).Elem())
 	if err != nil {
 		return nil, fmt.Errorf("encode the configuration: %w", err)
 	}
-	var kept []*yaml.Node
-	for pair := range slices.Chunk(node.Content, 2) {
-		if key := pair[0].Value; !slices.Contains(providerKeys, key) || slices.Contains(providers, key) {
-			kept = append(kept, pair...)
+	for _, key := range providerKeys {
+		if !slices.Contains(providers, key) {
+			delete(settings, key)
 		}
 	}
-	node.Content = kept
-	var b bytes.Buffer
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err := errors.Join(enc.Encode(node), enc.Close()); err != nil {
-		return nil, fmt.Errorf("encode the configuration: %w", err)
-	}
-	return b.Bytes(), nil
+	return plumberconfig.EncodeYAML(settings)
 }
 
-func yamlNode(v reflect.Value) (*yaml.Node, error) {
-	if v.Kind() == reflect.Pointer && !v.IsNil() {
-		v = v.Elem()
-	}
-	if v.Kind() != reflect.Struct || v.Type().Implements(marshalerType) {
-		return leafNode(v)
-	}
-	node := &yaml.Node{Kind: yaml.MappingNode}
+func settingsOf(v reflect.Value) (map[string]any, error) {
+	settings := map[string]any{}
 	for name, field := range jsonkey.Fields(v.Type()) {
-		value, err := yamlNode(v.FieldByIndex(field.Index))
+		value, err := settingValue(v.FieldByIndex(field.Index))
 		if err != nil {
 			return nil, err
 		}
-		node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: name}, value)
+		settings[name] = value
 	}
-	return node, nil
+	return settings, nil
 }
 
-func leafNode(v reflect.Value) (*yaml.Node, error) {
-	data, err := json.Marshal(v.Interface(), json.Deterministic(true))
+func settingValue(v reflect.Value) (any, error) {
+	if v.Kind() == reflect.Pointer && !v.IsNil() {
+		v = v.Elem()
+	}
+	if v.Kind() == reflect.Struct && !v.Type().Implements(marshalerType) {
+		return settingsOf(v)
+	}
+	data, err := json.Marshal(v.Interface())
 	if err != nil {
 		return nil, err
 	}
 	var value any
 	err = json.Unmarshal(data, &value)
-	if err != nil {
-		return nil, err
-	}
-	var node yaml.Node
-	return &node, node.Encode(value)
+	return value, err
 }

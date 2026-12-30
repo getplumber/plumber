@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configproject "github.com/getplumber/plumber/v1/internal/config/gitlab/project"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestTags(t *testing.T) {
@@ -21,7 +21,7 @@ func TestTags(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		cfg  configproject.ProtectedTags
+		cfg  setting.ProtectedTags
 		want want
 	}{
 		{
@@ -30,12 +30,12 @@ func TestTags(t *testing.T) {
 		},
 		{
 			name: "named patterns: the tags only",
-			cfg:  configproject.ProtectedTags{NamePatterns: []string{"v*"}},
+			cfg:  setting.ProtectedTags{NamePatterns: []string{"v*"}},
 			want: want{name: "tags", policy: "gitlab.project.protection.tags", needs: []check.Need{need.ProtectedTags, need.Tags}},
 		},
 		{
 			name: "a pattern that is only the refs/tags/ prefix names no tag",
-			cfg:  configproject.ProtectedTags{NamePatterns: []string{"refs/tags/"}},
+			cfg:  setting.ProtectedTags{NamePatterns: []string{"refs/tags/"}},
 			want: want{name: "tags", policy: "gitlab.project.protection.tags", needs: []check.Need{need.ProtectedTags, need.Tags, check.Optional(need.Pipeline)}},
 		},
 	}
@@ -52,7 +52,7 @@ func TestTags(t *testing.T) {
 
 func TestTagsOf(t *testing.T) {
 	t.Parallel()
-	cfg := configproject.ProtectedTags{NamePatterns: []string{"refs/tags/v*"}, RequireCreationRestricted: true}
+	cfg := setting.ProtectedTags{NamePatterns: []string{"refs/tags/v*"}, RequireCreationRestricted: true}
 	type want struct {
 		input tagsInput
 	}

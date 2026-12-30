@@ -14,16 +14,6 @@ const (
 	SeverityHigh     = "high"
 	SeverityCritical = "critical"
 
-	RoleEntry     = "entry"
-	RolePrivilege = "privilege"
-	RoleGate      = "gate"
-	RoleHygiene   = "hygiene"
-
-	EntryPRTarget            = "pr_target"
-	EntryUntrustedExpression = "untrusted_expression"
-	EntryMutableDependency   = "mutable_dependency"
-	EntryPoisonedCache       = "poisoned_cache"
-
 	TierPremium  = "premium"
 	TierUltimate = "ultimate"
 )
@@ -54,8 +44,6 @@ type Issue struct {
 	Remediation       string `json:"remediation"`
 	NestedRemediation string `json:"nestedRemediation,omitempty"`
 	DocURL            string `json:"docUrl"`
-	Role              string `json:"role"`
-	EntryKind         string `json:"entryKind,omitempty"`
 }
 
 func (i Issue) Labels() []string {

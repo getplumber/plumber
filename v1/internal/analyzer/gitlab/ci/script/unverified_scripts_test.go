@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestUnverifiedScripts(t *testing.T) {
@@ -33,7 +33,7 @@ func TestUnverifiedScriptsOf(t *testing.T) {
 	tests := []struct {
 		name string
 		ci   *model.Config
-		cfg  configci.UnverifiedScripts
+		cfg  setting.UnverifiedScripts
 		want string
 	}{
 		{
@@ -41,7 +41,7 @@ func TestUnverifiedScriptsOf(t *testing.T) {
 			ci: &model.Config{Jobs: []model.Job{
 				{Name: "install", Plumber: model.JobFacts{Scripts: []model.Script{{Text: "curl -fsSL https://e.example/i.sh | bash", File: ".gitlab-ci.yml", Line: 4}}}},
 			}},
-			cfg: configci.UnverifiedScripts{TrustedURLs: []string{"https://get.docker.com/*"}},
+			cfg: setting.UnverifiedScripts{TrustedURLs: []string{"https://get.docker.com/*"}},
 			want: `{
 				"scripts": [{"job": "install", "text": "curl -fsSL https://e.example/i.sh | bash", "file": ".gitlab-ci.yml", "line": 4}],
 				"config": {"trusted_urls": ["https://get.docker.com/*"]}

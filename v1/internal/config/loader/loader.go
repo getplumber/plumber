@@ -61,6 +61,9 @@ func (l *Loader) Load(file string) (*config.Config, string, error) {
 		}
 		return nil, "", fmt.Errorf("read %s: decode the configuration: %w", path, err)
 	}
+	if err := cfg.Validate(); err != nil {
+		return nil, "", fmt.Errorf("read %s: %w", path, err)
+	}
 	return cfg, path, nil
 }
 
@@ -85,7 +88,7 @@ func (l *Loader) read(path string) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	if err := config.Check(file.AllSettings(), file.InConfig); err != nil {
+	if err := config.ValidateFile(file.AllSettings(), file.InConfig); err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
 	if err := l.v.ReadConfig(bytes.NewReader(data)); err != nil {

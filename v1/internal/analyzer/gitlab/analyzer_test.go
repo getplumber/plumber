@@ -440,7 +440,7 @@ func TestAnalyzerRun(t *testing.T) {
 			tagPatterns: []string{"v*"},
 			controls: []check.Control{{Name: "project.protection", Checks: []check.Check{
 				protection.Branches(configproject.ProtectedBranches{Enabled: true, NamePatterns: []string{"release/*"}, DefaultMustBeProtected: true, MinPushAccessLevel: 40}),
-				protection.Tags(configproject.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
+				protection.Tags(setting.ProtectedTags{Enabled: true, NamePatterns: []string{"v*"}, RequireCreationRestricted: true}),
 			}}},
 			want: want{
 				findings: []string{"GL-PROJECT-PROTECTION-1  :0 ", "GL-PROJECT-PROTECTION-2  :0 ", "GL-PROJECT-PROTECTION-3  :0 "},
@@ -745,7 +745,7 @@ func TestAnalyzerRunEnvironment(t *testing.T) {
 			var got map[string]string
 			read := check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", setting.Toggle{Enabled: true}, func(doc *document.Document) (any, error) {
 				got = doc.Environment
-				return image.ForbiddenTagsInput(nil, image.ForbiddenTagsSettings{}), nil
+				return image.ForbiddenTagsInput(nil, setting.ForbiddenTags{}), nil
 			})
 			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("build:\n  script: x\n")}}, Environment: tt.environment}
 			_, err := withFile("").Run(t.Context(), in, []check.Control{{Name: "ci.image", Checks: []check.Check{read}}})

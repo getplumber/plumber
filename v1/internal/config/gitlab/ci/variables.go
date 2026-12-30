@@ -5,14 +5,8 @@ import "github.com/getplumber/plumber/v1/internal/config/setting"
 type Variables struct {
 	setting.Toggle
 
-	DebugTrace          DebugTrace          `json:"debug_trace"`
+	DebugTrace          setting.DebugTrace  `json:"debug_trace"`
 	OverriddenVariables OverriddenVariables `json:"overridden_variables"`
-}
-
-type DebugTrace struct {
-	setting.Toggle
-
-	ForbiddenVariables []string `json:"forbidden_variables,omitzero"`
 }
 
 type OverriddenVariables struct {
@@ -24,7 +18,7 @@ type OverriddenVariables struct {
 func defaultVariables() Variables {
 	return Variables{
 		Enabled: true,
-		DebugTrace: DebugTrace{
+		DebugTrace: setting.DebugTrace{
 			Enabled:            true,
 			ForbiddenVariables: []string{"CI_DEBUG_TRACE", "CI_DEBUG_SERVICES"},
 		},

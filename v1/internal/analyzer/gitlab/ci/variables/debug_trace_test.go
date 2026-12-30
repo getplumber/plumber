@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestDebugTrace(t *testing.T) {
@@ -33,7 +33,7 @@ func TestDebugTraceOf(t *testing.T) {
 	tests := []struct {
 		name string
 		ci   *model.Config
-		cfg  configci.DebugTrace
+		cfg  setting.DebugTrace
 		want string
 	}{
 		{
@@ -42,7 +42,7 @@ func TestDebugTraceOf(t *testing.T) {
 				Variables: map[string]model.Variable{"CI_DEBUG_SERVICES": {Value: "true", Plumber: model.VariableFacts{File: ".gitlab-ci.yml", Line: 2}}},
 				Jobs:      []model.Job{{Name: "on", Variables: map[string]model.Variable{"ci_debug_trace": {Value: " Yes ", Plumber: model.VariableFacts{File: "ci/a.yml", Line: 7}}}}},
 			},
-			cfg: configci.DebugTrace{ForbiddenVariables: []string{"ci_debug_trace"}},
+			cfg: setting.DebugTrace{ForbiddenVariables: []string{"ci_debug_trace"}},
 			want: `{
 				"variables": [
 					{"name": "CI_DEBUG_SERVICES", "key": "CI_DEBUG_SERVICES", "value": "true", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false},

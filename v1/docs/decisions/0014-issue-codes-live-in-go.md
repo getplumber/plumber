@@ -1,7 +1,7 @@
 # Issue codes live in Go
 
-`internal/catalog` describes every control and its issue codes: severity, title, description, remediation and
-the role the score gives them. A policy returns the code and the facts of a finding, and
+`internal/catalog` describes every control and its issue codes: title, description and
+remediation, and whether it is a convention. A policy returns the code and the facts of a finding, and
 `internal/policy` checks that the catalog has it.
 
 `explain` and the score read the codes without running a policy, so Go has to have them. A

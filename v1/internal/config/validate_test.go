@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
 func inFile(settings map[string]any) func(key string) bool {
@@ -24,7 +26,7 @@ func inFile(settings map[string]any) func(key string) bool {
 	}
 }
 
-func TestCheck(t *testing.T) {
+func TestValidateFile(t *testing.T) {
 	t.Parallel()
 	const v0 = `this is a v0 configuration: run "plumber config migrate" to rewrite it`
 	tests := []struct {
@@ -55,23 +57,12 @@ func TestCheck(t *testing.T) {
 			want: `unknown key "github.workflow.container.not_a_real_option" (valid keys here: enabled, forbidden_tags)`,
 		},
 		{name: "mise without enabled", yaml: "version: \"3.0\"\nmise:\n  exempt_paths: []\n", want: "mise: enabled is missing (want true or false)"},
-		{
-			name: "required expression that isn't valid",
-			yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_templates:\n        required: a OR\n",
-			want: `gitlab.ci.include.required_templates: required "a OR": unexpected end`,
-		},
-		{
-			name: "required and required_groups",
-			yaml: "version: \"3.0\"\ngithub:\n  workflow:\n    uses:\n      required_actions:\n        required: a\n        required_groups: [[b]]\n",
-			want: "github.workflow.uses.required_actions: required and required_groups are both set: keep one",
-		},
-		{name: "required expression", yaml: "version: \"3.0\"\ngitlab:\n  ci:\n    include:\n      required_components:\n        required: a AND b\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			settings := parseYAML(t, tt.yaml)
-			err := Check(settings, inFile(settings))
+			err := ValidateFile(settings, inFile(settings))
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
@@ -81,24 +72,27 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-func TestCheckMiseGlobs(t *testing.T) {
+func TestConfigValidate(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name     string
-		key      string
-		patterns []any
-		want     string
+		name string
+		yaml string
+		want string
 	}{
-		{name: "none", key: "exempt_paths"},
-		{name: "valid", key: "exempt_paths", patterns: []any{"examples/**", "a/{b,c}/*"}},
-		{name: "invalid", key: "exempt_paths", patterns: []any{1, "examples/**", "[a"}, want: `mise.exempt_paths: pattern "[a" isn't a valid glob: `},
-		{name: "invalid package", key: "exempt_packages", patterns: []any{"[a"}, want: "mise.exempt_packages: "},
-		{name: "invalid backend", key: "required", patterns: []any{"[a"}, want: "mise.lockfile.provenance.required: "},
+		{name: "the default"},
+		{name: "an invalid mise glob", yaml: "mise: {exempt_packages: [\"[a\"]}\n", want: `mise.exempt_packages: pattern "[a" isn't a valid glob`},
+		{name: "an invalid required expression", yaml: "github: {workflow: {uses: {required_actions: {required: a OR}}}}\n", want: "github.workflow.uses.required_actions: "},
+		{name: "an unknown value", yaml: "gitlab: {project: {merge_request: {merge_settings: {merge_method: x}}}}\n", want: "gitlab.project.merge_request.merge_settings.merge_method: "},
+		{name: "a negative quota", yaml: "gitlab: {project: {members: {quota: {total_min: -1}}}}\n", want: "gitlab.project.members.quota.total_min: "},
+		{name: "an invalid capability", yaml: "capabilities: [{name: A}]\n", want: `capabilities: "A": `},
+		{name: "invalid runners", yaml: "gitlab: {ci: {runners: {authorized_runners: {enabled: true}}}}\n", want: "gitlab.ci.runners.authorized_runners: "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkMiseGlobs(map[string]any{"mise": map[string]any{tt.key: tt.patterns, "lockfile": map[string]any{"provenance": map[string]any{tt.key: tt.patterns}}}})
+			cfg, err := decodeYAML(t, tt.yaml)
+			require.NoError(t, err)
+			err = cfg.Validate()
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
@@ -108,7 +102,75 @@ func TestCheckMiseGlobs(t *testing.T) {
 	}
 }
 
-func TestCheckMiseEnabled(t *testing.T) {
+func TestValidateMiseGlobs(t *testing.T) {
+	t.Parallel()
+	bad := []string{"examples/**", "[a"}
+	tests := []struct {
+		key    string
+		change func(m *mise.Mise)
+	}{
+		{key: "mise.exempt_paths", change: func(m *mise.Mise) { m.ExemptPaths = bad }},
+		{key: "mise.exempt_packages", change: func(m *mise.Mise) { m.ExemptPackages = bad }},
+		{key: "mise.lockfile.provenance.required", change: func(m *mise.Mise) { m.Lockfile.Provenance.Required = bad }},
+		{key: "mise.versions.forbidden_versions.versions", change: func(m *mise.Mise) { m.Versions.ForbiddenVersions.Versions = bad }},
+		{key: "mise.sources.tools.trusted", change: func(m *mise.Mise) { m.Sources.Tools.Trusted = bad }},
+		{key: "mise.sources.registries.trusted", change: func(m *mise.Mise) { m.Sources.Registries.Trusted = bad }},
+		{key: "mise.sources.replacements.trusted", change: func(m *mise.Mise) { m.Sources.Replacements.Trusted = bad }},
+		{key: "mise.sources.options.trusted", change: func(m *mise.Mise) { m.Sources.Options.Trusted = bad }},
+		{key: "mise.tasks.required_tasks.required", change: func(m *mise.Mise) { m.Tasks.RequiredTasks.Required = bad }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			t.Parallel()
+			m := mise.Default()
+			require.NoError(t, validateMiseGlobs(m))
+			tt.change(m)
+			assert.ErrorContains(t, validateMiseGlobs(m), tt.key+`: pattern "[a" isn't a valid glob: `)
+		})
+	}
+}
+
+func TestConfigValidateRequired(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "nothing required"},
+		{name: "an expression", yaml: "gitlab: {ci: {include: {required_components: {required: a AND b}}}}\n"},
+		{
+			name: "an expression that isn't valid",
+			yaml: "gitlab: {ci: {include: {required_templates: {required: a OR}}}}\n",
+			want: `gitlab.ci.include.required_templates: required "a OR": unexpected end`,
+		},
+		{
+			name: "an expression that isn't valid for the components",
+			yaml: "gitlab: {ci: {include: {required_components: {required: OR}}}}\n",
+			want: `gitlab.ci.include.required_components: required "OR": unexpected "OR"`,
+		},
+		{
+			name: "required and required_groups",
+			yaml: "github: {workflow: {uses: {required_actions: {required: a, required_groups: [[b]]}}}}\n",
+			want: "github.workflow.uses.required_actions: required and required_groups are both set: keep one",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			cfg, err := decodeYAML(t, tt.yaml)
+			require.NoError(t, err)
+			err = cfg.validateRequired()
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+}
+
+func TestValidateMiseEnabled(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
@@ -122,7 +184,7 @@ func TestCheckMiseEnabled(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkMiseEnabled(tt.settings)
+			err := validateMiseEnabled(tt.settings)
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
@@ -132,7 +194,7 @@ func TestCheckMiseEnabled(t *testing.T) {
 	}
 }
 
-func TestCheckChoices(t *testing.T) {
+func TestValidateChoices(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name string
@@ -161,9 +223,9 @@ func TestCheckChoices(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			settings := parseYAML(t, tt.yaml)
-			require.NoError(t, checkKeys(settings))
-			err := checkChoices(settings)
+			cfg, err := decodeYAML(t, tt.yaml)
+			require.NoError(t, err)
+			err = validateChoices(&cfg.Gitlab.Project.MergeRequest)
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return
@@ -173,7 +235,7 @@ func TestCheckChoices(t *testing.T) {
 	}
 }
 
-func TestCheckMemberQuota(t *testing.T) {
+func TestValidateMemberQuota(t *testing.T) {
 	t.Parallel()
 	const quota = "gitlab:\n  project:\n    members:\n      quota: "
 	tests := []struct {
@@ -188,15 +250,13 @@ func TestCheckMemberQuota(t *testing.T) {
 		{name: "a negative minimum", yaml: quota + "{total_min: -1}\n", want: "gitlab.project.members.quota.total_min: must be at least 0 (got -1)"},
 		{name: "a negative maximum", yaml: quota + "{developer_max: -2}\n", want: "gitlab.project.members.quota.developer_max: must be at least 0 (got -2)"},
 		{name: "a minimum above the maximum", yaml: quota + "{maintainer_min: 5, maintainer_max: 2}\n", want: "gitlab.project.members.quota: maintainer_min (5) exceeds maintainer_max (2)"},
-		{name: "a bound that isn't a whole number", yaml: quota + "{owner_max: 1.5}\n", want: "gitlab.project.members.quota: the value has the wrong shape"},
-		{name: "not a block", yaml: quota + "[1]\n", want: "gitlab.project.members.quota: the value has the wrong shape"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			settings := parseYAML(t, tt.yaml)
-			require.NoError(t, checkKeys(settings))
-			err := checkMemberQuota(settings)
+			cfg, err := decodeYAML(t, tt.yaml)
+			require.NoError(t, err)
+			err = validateMemberQuota(&cfg.Gitlab.Project.Members.Quota)
 			if tt.want == "" {
 				assert.NoError(t, err)
 				return

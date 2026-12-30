@@ -7,8 +7,8 @@ import (
 type Protection struct {
 	setting.Toggle
 
-	Branches ProtectedBranches `json:"branches"`
-	Tags     ProtectedTags     `json:"tags"`
+	Branches ProtectedBranches     `json:"branches"`
+	Tags     setting.ProtectedTags `json:"tags"`
 }
 
 type ProtectedBranches struct {
@@ -21,14 +21,6 @@ type ProtectedBranches struct {
 	AllowForcePush bool `json:"allow_force_push"`
 
 	CodeOwnerApprovalRequired bool `json:"code_owner_approval_required"`
-}
-
-type ProtectedTags struct {
-	setting.Toggle
-
-	NamePatterns []string `json:"name_patterns,omitzero"`
-
-	RequireCreationRestricted bool `json:"require_creation_restricted"`
 }
 
 func defaultProtection() Protection {
@@ -45,7 +37,7 @@ func defaultProtection() Protection {
 			},
 			DefaultMustBeProtected: true,
 		},
-		Tags: ProtectedTags{
+		Tags: setting.ProtectedTags{
 			Enabled:                   true,
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,

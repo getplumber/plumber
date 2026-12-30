@@ -5,8 +5,8 @@ import "github.com/getplumber/plumber/v1/internal/config/setting"
 type Script struct {
 	setting.Toggle
 
-	UnsafeVariableExpansion UnsafeVariableExpansion `json:"unsafe_variable_expansion"`
-	UnverifiedScripts       UnverifiedScripts       `json:"unverified_scripts"`
+	UnsafeVariableExpansion UnsafeVariableExpansion   `json:"unsafe_variable_expansion"`
+	UnverifiedScripts       setting.UnverifiedScripts `json:"unverified_scripts"`
 }
 
 type UnsafeVariableExpansion struct {
@@ -15,12 +15,6 @@ type UnsafeVariableExpansion struct {
 	DangerousVariables []string `json:"dangerous_variables,omitzero"`
 
 	AllowedPatterns []string `json:"allowed_patterns,omitzero"`
-}
-
-type UnverifiedScripts struct {
-	setting.Toggle
-
-	TrustedURLs []string `json:"trusted_urls,omitzero"`
 }
 
 func defaultScript() Script {
@@ -42,7 +36,7 @@ func defaultScript() Script {
 			},
 			AllowedPatterns: []string{},
 		},
-		UnverifiedScripts: UnverifiedScripts{
+		UnverifiedScripts: setting.UnverifiedScripts{
 			Enabled:     true,
 			TrustedURLs: []string{},
 		},

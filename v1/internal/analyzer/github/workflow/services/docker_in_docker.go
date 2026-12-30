@@ -7,7 +7,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type dockerInDockerInput struct {
@@ -16,21 +16,21 @@ type dockerInDockerInput struct {
 }
 
 type serviceJob struct {
-	Name       string    `json:"name"`
-	File       string    `json:"file"`
-	Services   []service `json:"services"`
-	DockerHost []setting `json:"docker_host"`
+	Name       string            `json:"name"`
+	File       string            `json:"file"`
+	Services   []service         `json:"services"`
+	DockerHost []writtenVariable `json:"docker_host"`
 }
 
 type service struct {
-	Line       int       `json:"line"`
-	Ref        string    `json:"ref"`
-	Name       string    `json:"name"`
-	Tag        string    `json:"tag"`
-	TLSCertDir []setting `json:"tls_certdir"`
+	Line       int               `json:"line"`
+	Ref        string            `json:"ref"`
+	Name       string            `json:"name"`
+	Tag        string            `json:"tag"`
+	TLSCertDir []writtenVariable `json:"tls_certdir"`
 }
 
-type setting struct {
+type writtenVariable struct {
 	Line  int    `json:"line"`
 	Value string `json:"value"`
 }
@@ -39,7 +39,7 @@ type dockerInDockerSettings struct {
 	DetectInsecureDaemon bool `json:"detect_insecure_daemon"`
 }
 
-func DockerInDocker(cfg configworkflow.DockerInDocker) check.Check {
+func DockerInDocker(cfg setting.DockerInDocker) check.Check {
 	return check.New("docker_in_docker", "github.workflow.services.docker_in_docker", cfg, func(doc *document.Document) (any, error) {
 		return dockerInDockerInput{Jobs: serviceJobs(doc), Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon}}, nil
 	}).WithNeeds(need.Workflows, need.Imports)
@@ -76,11 +76,11 @@ func services(job model.Job, file string, text document.Budget) []service {
 	return out
 }
 
-func settings(name, file string, text document.Budget, envs ...map[string]model.Scalar) []setting {
-	out := []setting{}
+func settings(name, file string, text document.Budget, envs ...map[string]model.Scalar) []writtenVariable {
+	out := []writtenVariable{}
 	for _, env := range envs {
 		if v, ok := env[name]; ok && text.Spend(file, v.Value) {
-			out = append(out, setting{Line: v.Line, Value: v.Value})
+			out = append(out, writtenVariable{Line: v.Line, Value: v.Value})
 		}
 	}
 	return out

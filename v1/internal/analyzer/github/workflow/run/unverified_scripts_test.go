@@ -9,12 +9,12 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestUnverifiedScripts(t *testing.T) {
 	t.Parallel()
-	ck := UnverifiedScripts(configworkflow.UnverifiedScripts{TrustedURLs: []string{"a"}})
+	ck := UnverifiedScripts(setting.UnverifiedScripts{TrustedURLs: []string{"a"}})
 	assert.Equal(t, "unverified_scripts", ck.Name)
 	assert.Equal(t, "github.workflow.run.unverified_scripts", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
