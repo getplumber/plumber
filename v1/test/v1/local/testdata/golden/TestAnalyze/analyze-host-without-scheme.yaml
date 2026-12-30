@@ -1,4 +1,5 @@
 command: plumber analyze --provider github github.com/a/b
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: a target names its host with a URL: write \"https://github.com/a/b\"\n"
+stderr: |
+  The command is terminated due to an error: a target names its host with a URL: write "https://github.com/a/b"

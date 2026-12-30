@@ -1,4 +1,5 @@
 command: plumber bogus
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: unknown command \"bogus\" for \"plumber\"\n"
+stderr: |
+  The command is terminated due to an error: unknown command "bogus" for "plumber"

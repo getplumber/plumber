@@ -4,14 +4,18 @@ package local
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
 )
+
+var update = flag.Bool("update", false, "write the golden file of each row instead of comparing it")
 
 type golden struct {
 	Command string            `yaml:"command"`
@@ -44,6 +48,46 @@ func readGolden(path string) (*golden, error) {
 		}
 	}
 	return &g, nil
+}
+
+func (g *golden) encode() ([]byte, error) {
+	out := struct {
+		Command string                `yaml:"command"`
+		Exit    int                   `yaml:"exit"`
+		Stdout  *yaml.Node            `yaml:"stdout"`
+		Stderr  *yaml.Node            `yaml:"stderr"`
+		Files   map[string]*yaml.Node `yaml:"files,omitempty"`
+	}{g.Command, g.Exit, textNode(g.Stdout), textNode(g.Stderr), map[string]*yaml.Node{}}
+	for p, text := range g.Files {
+		out.Files[p] = textNode(text)
+	}
+	var b bytes.Buffer
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	if err := enc.Encode(out); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), enc.Close()
+}
+
+func textNode(text string) *yaml.Node {
+	var n yaml.Node
+	n.SetString(text)
+	if strings.HasPrefix(text, "\n") {
+		n.Style = yaml.DoubleQuotedStyle
+	}
+	return &n
+}
+
+func (g *golden) write(path string) error {
+	data, err := g.encode()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0o644)
 }
 
 func (g *golden) cmp(got *golden) string {

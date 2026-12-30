@@ -1,4 +1,5 @@
 command: plumber analyze a/b
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: a/b names no host: give --provider github or --provider gitlab\n"
+stderr: |
+  The command is terminated due to an error: a/b names no host: give --provider github or --provider gitlab

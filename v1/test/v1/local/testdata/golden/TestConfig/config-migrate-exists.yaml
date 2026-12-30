@@ -1,4 +1,5 @@
 command: plumber config migrate -c v0.plumber.yaml -o migrated.yaml
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: migrated.yaml already exists: use --force to overwrite it\n"
+stderr: |
+  The command is terminated due to an error: migrated.yaml already exists: use --force to overwrite it

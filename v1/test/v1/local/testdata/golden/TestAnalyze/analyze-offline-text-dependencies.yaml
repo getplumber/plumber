@@ -2,7 +2,7 @@ command: plumber analyze --offline
 exit: 1
 stdout: |2
    C  If node:22 is compromised, it can use NPM_TOKEN
-  
+
       .github/workflows/release.yml
       ╔═  13 │   image: node:22
       ║      │          ╚══╦══╝
@@ -11,12 +11,12 @@ stdout: |2
       ║      │   the job can write to the repository
       ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
              │   the job holds NPM_TOKEN
-  
+
       Fix      add the digest of the image: image@sha256:<digest>
       Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
-  
+
    C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
-  
+
       .github/workflows/release.yml
       ╔═  17 │   - uses: acme/publish@v1
       ║      │           ╚══════╦══════╝
@@ -25,12 +25,12 @@ stdout: |2
       ║      │   the job can write to the repository
       ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
              │   the job holds NPM_TOKEN
-  
+
       Fix      replace the version with its full commit SHA, and keep the version in a comment
       Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
-  
+
    C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
-  
+
       .github/workflows/release.yml
       ╔═  20 │   - run: curl -fsSL https://get.example.com/install.sh | sh
       ║      │          ╚═══════════════════════╦════════════════════════╝
@@ -39,26 +39,26 @@ stdout: |2
       ║      │   the job can write to the repository
       ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
              │   the job holds NPM_TOKEN
-  
+
       Fix      download the script to a file, check its checksum, then run it
       Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
-  
+
    3 other findings (--findings shows how to fix them)
-  
+
       low       GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA  .github/workflows/release.yml:8
       info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source                  .github/workflows/release.yml:8
       info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source                  .github/workflows/release.yml:17
-  
+
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev
-  
+
     ██████╗
    ██╔════╝  56 / 100
    ██║       ███████████████░░░░░░░░░░░░░
    ██║       One compromised third party is enough to reach your secrets or releases
    ╚██████╗
     ╚═════╝  0 critical   0 high   3 medium   1 low   2 info
-  
+
    Failed: the minimum is 100
    To accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
        analyze:

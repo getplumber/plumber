@@ -2,19 +2,19 @@ command: plumber analyze --offline --controls gitlab.ci.cache --min-score B
 exit: 0
 stdout: |2
    1 finding (--findings shows how to fix it)
-  
+
       low       GL-CI-CACHE-1  Job restores an unprotected cache  .gitlab-ci.yml:18
-  
+
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev
-  
+
    ██████╗
    ██╔══██╗  89 / 100
    ██████╔╝  ████████████████████████░░░░
    ██╔══██╗  No way in from outside, but protections are missing
    ██████╔╝
    ╚═════╝   0 critical   0 high   0 medium   1 low   0 info
-  
+
    Passed: the minimum is 71
    ────────────────────────────────────────────────────────────────
 stderr: ""

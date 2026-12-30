@@ -2,21 +2,21 @@ command: plumber analyze --offline --findings
 exit: 1
 stdout: |2
    .github/workflows/release.yml
-  
+
     low       GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
         8 │   - uses: acme/test@v1
           │           ╚════╦═════╝
           │                ╚═ Job test uses the action acme/test@v1 with a mutable ref. Pin it to a commit SHA.
       Fix      replace the version with its full commit SHA, and keep the version in a comment
       Labels   CICD-SEC-3 · CWE-494
-  
+
     info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
         8 │   - uses: acme/test@v1
           │           ╚════╦═════╝
           │                ╚═ Job test uses the action acme/test@v1, whose source isn't authorized.
       Fix      use an action from an authorized source, or authorize this one
       Labels   CICD-SEC-3 · CWE-829
-  
+
     medium    GH-WORKFLOW-CONTAINER-2  Container image is not pinned by digest
        13 │   image: node:22
           │          ╚══╦══╝
@@ -24,7 +24,7 @@ stdout: |2
       Fix      add the digest of the image: image@sha256:<digest>
       Labels   CICD-SEC-3 · CWE-494
       Path     C  If node:22 is compromised, it can use NPM_TOKEN
-  
+
     medium    GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
        17 │   - uses: acme/publish@v1
           │           ╚══════╦══════╝
@@ -32,14 +32,14 @@ stdout: |2
       Fix      replace the version with its full commit SHA, and keep the version in a comment
       Labels   CICD-SEC-3 · CWE-494
       Path     C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
-  
+
     info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
        17 │   - uses: acme/publish@v1
           │           ╚══════╦══════╝
           │                  ╚═ Job publish uses the action acme/publish@v1, whose source isn't authorized.
       Fix      use an action from an authorized source, or authorize this one
       Labels   CICD-SEC-3 · CWE-829
-  
+
     medium    GH-WORKFLOW-RUN-3  Unverified script execution
        20 │   - run: curl -fsSL https://get.example.com/install.sh | sh
           │          ╚═══════════════════════╦════════════════════════╝
@@ -47,17 +47,17 @@ stdout: |2
       Fix      download the script to a file, check its checksum, then run it
       Labels   CICD-SEC-3 · CWE-494
       Path     C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
-  
+
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev
-  
+
     ██████╗
    ██╔════╝  56 / 100
    ██║       ███████████████░░░░░░░░░░░░░
    ██║       One compromised third party is enough to reach your secrets or releases
    ╚██████╗
     ╚═════╝  0 critical   0 high   3 medium   1 low   2 info
-  
+
    Failed: the minimum is 100
    To accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
        analyze:

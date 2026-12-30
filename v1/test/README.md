@@ -17,7 +17,7 @@ The black-box suites build `plumber`, run it as a user would and compare the res
 - Add it to the table of the command's file, such as `config_test.go`, and put its input files in `testdata/inputs/`. A
   row that names a folder of it in `dir` runs in a copy of that folder. A new command group gets its own file, and a
   new command a `--help` row in `help_test.go`.
-- Write its golden, `testdata/golden/<Test>/<row>.yaml`.
+- Write its golden, `testdata/golden/<Test>/<row>.yaml`. In v1, `-update` does it (below).
 - A command rewritten in v1 keeps the file, test, row and golden names it has in `v0/local`, so that
   `diff -r test/v0/local test/v1/local` shows what the rewrite changes. `v0` keeps its rows until the switch.
 - When you remove a row, delete its golden: nothing else reports it.
@@ -33,7 +33,7 @@ its own `action` branch, or an `actions/*` one at a fixed version.
    no copy of the fixtures.
 2. Add `TestGitHubIssue<number>` or `TestGitLabIssue<number>`, with one row per configuration: `default` with no
    config, the others named after their file in `testdata/<provider>/inputs/`.
-3. Write the golden from a run you have read. It has the command, the exit code and the normalized JSON report.
+3. Write the golden from a run you have read. In v1, `-update` does it (below). It has the command, the exit code and the normalized JSON report.
 
 On v1, `--controls` runs every check of the control that is on, so a fixture that breaks two of them shows both. A row
 only passes the flags the rewrite has so far. With no `.plumber.yaml` in the sandbox, it runs the built-in default.
@@ -45,6 +45,18 @@ row, `analyze-offline-mise-*`. The two example rows are pinned to a commit: afte
 move the commit in the test and read the diff of the golden.
 
 Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v1/e2e`.
+
+## Refreshing the goldens of v1
+
+With `-update`, a v1 row writes its golden instead of comparing it:
+
+```sh
+go test -tags cli ./test/v1/local -run TestRoot -update
+go test -tags cli,e2e ./test/v1/e2e -run TestGitHubIssue102 -update
+```
+
+The flag accepts whatever the CLI printed, bugs included, so read the diff before you commit it. `TestGoldenEncode` fails
+on a golden written by hand in another YAML style. The v0 suites don't have the flag, because they go away at the switch.
 
 ## The score cases
 

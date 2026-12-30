@@ -9,4 +9,5 @@ stdout: |
           enabled: true
           tags:
             - latest
-stderr: "Migrated v0-top.plumber.yaml to stdout.\n"
+stderr: |
+  Migrated v0-top.plumber.yaml to stdout.

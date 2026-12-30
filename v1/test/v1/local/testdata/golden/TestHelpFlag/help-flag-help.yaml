@@ -3,13 +3,13 @@ exit: 0
 stdout: |
   Help provides help for any command in the application.
   Simply type plumber help [path to command] for full details.
-  
+
   Usage:
     plumber help [command] [flags]
-  
+
   Flags:
     -h, --help[=true|false]   help for help
-  
+
   Global Flags:
         --log-level string        Log level: debug, info, warn or error (default "info")
         --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)

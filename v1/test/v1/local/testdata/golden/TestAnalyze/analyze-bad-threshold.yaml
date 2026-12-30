@@ -1,4 +1,5 @@
 command: plumber analyze --provider github a/b --threshold 150
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: unknown flag: --threshold\n"
+stderr: |
+  The command is terminated due to an error: unknown flag: --threshold

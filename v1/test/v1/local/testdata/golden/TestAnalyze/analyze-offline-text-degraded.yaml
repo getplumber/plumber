@@ -2,22 +2,22 @@ command: plumber analyze --offline --controls github.workflow.container,mise
 exit: 3
 stdout: |2
    2 findings (--findings shows how to fix them)
-  
+
       low       GH-WORKFLOW-CONTAINER-1  Forbidden container image tag            .github/workflows/ci.yml:5
       low       GH-WORKFLOW-CONTAINER-2  Container image is not pinned by digest  .github/workflows/ci.yml:5
-  
+
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev
-  
+
    ██████╗
    ██╔══██╗  88 / 100
    ██████╔╝  ████████████████████████░░░░
    ██╔══██╗  No way in from outside, but protections are missing
    ██████╔╝
    ╚═════╝   0 critical   0 high   0 medium   2 low   0 info
-  
+
    Failed: the minimum is 100
-  
+
    ⚠ degraded: 1 read failed
      mise.toml  line 1: toml: expected ']' to close table name
      what wasn't checked doesn't change the score, but the run exits 3
