@@ -44,7 +44,8 @@ one needs a repository with no mise config, so its row uses `main` of the usual 
 row, `analyze-offline-mise-*`. The two example rows are pinned to a commit: after a change in an example repository,
 move the commit in the test and read the diff of the golden.
 
-Run one test from `v1/` with `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v1/e2e`.
+Run one test from `v1/` with `go test -tags cli,e2e -count=1 -run TestGitHubIssue102 ./test/v1/e2e`. Without `-count=1`,
+Go can show the cached result of the CLI from before your change.
 
 ## Refreshing the goldens of v1
 
