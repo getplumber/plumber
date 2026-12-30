@@ -1,10 +1,12 @@
 package finding
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSort(t *testing.T) {
@@ -89,4 +91,11 @@ func TestFindingLinks(t *testing.T) {
 			assert.Equal(t, tt.want, tt.finding.Links(checks))
 		})
 	}
+}
+
+func TestAnyTool(t *testing.T) {
+	t.Parallel()
+	encoded, err := json.Marshal(AnyTool())
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"tool": "*", "source": "", "project": "", "platforms": []}`, string(encoded))
 }

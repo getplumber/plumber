@@ -61,6 +61,7 @@ A finding is one problem, in one place:
         │          ╚══╦══╝
         │             ╚═ Job publish uses image node:22 without a digest.
     Fix      add the digest of the image: image@sha256:<digest>
+    Labels   CICD-SEC-3 · CWE-494
     Path     C  If node:22 is compromised, it can use NPM_TOKEN
 ```
 
@@ -71,6 +72,7 @@ A finding is one problem, in one place:
 | `13` | The line of your file. A setting of the repository has no line, and is under `settings` |
 | The underlined text | The part of the line that is wrong |
 | `Fix` | What to change |
+| `Labels` | The public names of this problem. See [Labels](#labels-the-public-names-of-a-problem) |
 | `Path` | The worst attack path this finding is on. Without this line, it is on no path |
 
 The code tells you where the problem is. `GH-WORKFLOW-CONTAINER-2` is the second problem of the control
@@ -109,6 +111,7 @@ A path is one way to reach your secrets or releases, step by step:
            │   the job holds DEPLOY_KEY
 
     Fix      pass the text through an environment variable (env:), and quote it in the script
+    Labels   CICD-SEC-4 · CWE-78 · T1677 · T1552
 ```
 
 The attacker writes a command in the title of an issue. The workflow pastes the title into a script, so the command runs
@@ -124,6 +127,7 @@ Follow the pipe from top to bottom:
 | `╚▶ 17` | What the attacker reaches. A path can reach several things |
 | `Barrier` | What may stop them, when there is something |
 | `Fix` | What to change |
+| `Labels` | The public names of the problem and of the attack. See [Labels](#labels-the-public-names-of-a-problem) |
 | `Note` | Other paths have the same result, so this fix isn't enough alone |
 
 ### Where a path starts
@@ -258,6 +262,32 @@ couldn't know. Alone, they never take you below an A. On an attack path, they co
 
 Every other finding that is on no path is a missing protection.
 
+## Labels: the public names of a problem
+
+Labels link a result to lists that security teams already know. They never change the score.
+
+| Label | List | What it names |
+|---|---|---|
+| `CICD-SEC-4` | [OWASP Top 10 CI/CD Security Risks](https://owasp.org/www-project-top-10-ci-cd-security-risks/) | The kind of risk |
+| `CWE-78` | [CWE](https://cwe.mitre.org/) | The weakness in your file or settings |
+| `T1677` | [MITRE ATT&CK](https://attack.mitre.org/) | What the attacker does. Only attack paths have it |
+
+`plumber explain` gives the name and the link of each OWASP and CWE label. These are the ATT&CK labels:
+
+| Label | Official name | The attacker |
+|---|---|---|
+| [`T1677`](https://attack.mitre.org/techniques/T1677/) | Poisoned Pipeline Execution | runs their own code or text in your pipeline |
+| [`T1195.001`](https://attack.mitre.org/techniques/T1195/001/) | Compromise Software Dependencies and Development Tools | takes over something your pipeline depends on |
+| [`T1552`](https://attack.mitre.org/techniques/T1552/) | Unsecured Credentials | steals a secret |
+| [`T1528`](https://attack.mitre.org/techniques/T1528/) | Steal Application Access Token | steals the token that gives access to your cloud |
+| [`T1195.002`](https://attack.mitre.org/techniques/T1195/002/) | Compromise Software Supply Chain | changes your repository or your packages, and so reaches your users |
+
+Some findings have no label, because no name in these lists fits them.
+
+The names of ATT&CK and CWE are © 2026 The MITRE Corporation. This work is reproduced and distributed with the
+permission of The MITRE Corporation, under the [ATT&CK](https://attack.mitre.org/resources/legal-and-branding/terms-of-use/)
+and [CWE](https://cwe.mitre.org/about/termsofuse.html) terms of use.
+
 ## Why did my run fail?
 
 | Exit code | Meaning | What to do |
@@ -284,7 +314,12 @@ A letter is the lowest number of its range, so `B` is the same as 71.
 
 - A check that didn't run takes no points, so the score of a run that exits 3 can be too high.
 - With `--offline`, Plumber reads only your files. The settings of the repository and most imports aren't checked.
-- A control that you turned off or left out with `--controls` isn't counted.
+- A check that is off finds nothing. When it could start an attack path, the report ends with a warning that names what to
+  turn on in `.plumber.yaml`. When a whole group is off, the warning names the group. The warning says "may": Plumber
+  doesn't know what the check would find.
+- The checks of mise are off by default. The warning names `mise` when a job installs tools with mise and holds something
+  to steal or change. Plumber doesn't read the mise files then, so it can't tell whether a tool is a risk.
+- A control that you left out with `--controls` or `--skip-controls` isn't counted, and gives no warning.
 - When no check ran, there is no score.
 
 ## In the JSON report
@@ -296,4 +331,4 @@ A letter is the lowest number of its range, so `B` is the same as 71.
 | `paths` | Every attack path, with its letter, its title and its steps |
 
 Each step of a path has a `kind`: `entry` is where the attacker starts, `link` lets them go further, `barrier` may stop
-them, and `goal` is what they reach. A `link` with a `code` is a finding to fix.
+them, and `goal` is what they reach. A `link` with a `code` is a finding to fix. A `technique` is an ATT&CK label.

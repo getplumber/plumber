@@ -92,6 +92,13 @@ cases := {
 		"input": given({"runners": ["acme"], "container": true}, [{"platforms": ["linux-x64"]}]),
 		"want": exposed,
 	},
+	"any tool, when the command names one": {
+		"input": object.union(
+			given({}, [{"tool": "*"}]),
+			{"jobs": [object.union(job, {"steps": [checkout, at(9, "mise install jq", ".")]})]},
+		),
+		"want": {"If `*` is compromised, it can use TOKEN"},
+	},
 	"several tools": {
 		"input": given({}, [{}, {"tool": "jq"}]),
 		"want": {"If one of the 2 mise tools of `mise.toml` is compromised, it can use TOKEN"},
@@ -132,9 +139,15 @@ test_steps if {
 	found := policy.paths with input as given({}, [{}])
 	text := "no lockfile entry says what to expect, so mise can't verify the download"
 	[[path.grade, path.steps] | some path in found] == [["C", [
-		{"kind": "entry", "file": "mise.toml", "line": 2, "text": "someone takes over `node`"},
+		{
+			"kind": "entry", "file": "mise.toml", "line": 2, "text": "someone takes over `node`",
+			"technique": "T1195.001",
+		},
 		{"kind": "link", "code": "MISE-LOCKFILE-3", "file": "mise.toml", "line": 2, "text": text},
 		{"kind": "link", "file": "ci.yml", "line": 9, "text": "the job `build` installs it with mise"},
-		{"kind": "goal", "file": "ci.yml", "line": 20, "text": "the job holds `TOKEN`"},
+		{
+			"kind": "goal", "file": "ci.yml", "line": 20, "text": "the job holds `TOKEN`",
+			"technique": "T1552",
+		},
 	]]]
 }

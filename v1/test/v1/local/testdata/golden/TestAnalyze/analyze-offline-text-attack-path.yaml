@@ -13,6 +13,7 @@ stdout: |2
              │   the job holds DEPLOY_KEY
   
       Fix      pass the text through an environment variable (env:), and quote it in the script
+      Labels   CICD-SEC-4 · CWE-78 · T1677 · T1552
   
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev

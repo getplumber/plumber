@@ -52,10 +52,16 @@ test_the_path if {
 		"title": "If `node` is compromised, it can use TOKEN",
 		"also": {{"code": "MISE-LOCKFILE-5", "file": "mise.lock", "line": 8, "refs": []}},
 		"steps": [
-			{"kind": "entry", "file": "mise.lock", "line": 8, "text": "someone takes over `node`"},
+			{
+				"kind": "entry", "file": "mise.lock", "line": 8, "text": "someone takes over `node`",
+				"technique": "T1195.001",
+			},
 			{"kind": "link", "code": "MISE-LOCKFILE-5", "file": "mise.lock", "line": 8, "text": text},
 			{"kind": "link", "file": ".gitlab-ci.yml", "line": 4, "text": "the job `build` installs it with mise"},
-			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{
+				"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

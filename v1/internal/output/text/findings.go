@@ -138,6 +138,7 @@ func (p *printer) finding(f finding.Finding) {
 		p.line(head, plain(f.Message))
 	}
 	p.fix(f.Code, f.File)
+	p.labels(f.Code)
 	if f.Path != nil {
 		p.label("Path", p.title(*f.Path))
 	}

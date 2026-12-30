@@ -16,7 +16,8 @@ stdout: |
             "kind": "entry",
             "file": ".github/workflows/release.yml",
             "line": 13,
-            "text": "someone takes over `node:22`"
+            "text": "someone takes over `node:22`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -29,13 +30,15 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 19,
-            "text": "the job holds `NPM_TOKEN`"
+            "text": "the job holds `NPM_TOKEN`",
+            "technique": "T1552"
           },
           {
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 14,
-            "text": "the job can write to the repository"
+            "text": "the job can write to the repository",
+            "technique": "T1195.002"
           }
         ]
       },
@@ -48,7 +51,8 @@ stdout: |
             "kind": "entry",
             "file": ".github/workflows/release.yml",
             "line": 17,
-            "text": "someone takes over `acme/publish@v1`"
+            "text": "someone takes over `acme/publish@v1`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -61,13 +65,15 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 19,
-            "text": "the job holds `NPM_TOKEN`"
+            "text": "the job holds `NPM_TOKEN`",
+            "technique": "T1552"
           },
           {
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 14,
-            "text": "the job can write to the repository"
+            "text": "the job can write to the repository",
+            "technique": "T1195.002"
           }
         ]
       },
@@ -80,7 +86,8 @@ stdout: |
             "kind": "entry",
             "file": ".github/workflows/release.yml",
             "line": 20,
-            "text": "someone takes over `https://get.example.com/install.sh`"
+            "text": "someone takes over `https://get.example.com/install.sh`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -93,13 +100,15 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 19,
-            "text": "the job holds `NPM_TOKEN`"
+            "text": "the job holds `NPM_TOKEN`",
+            "technique": "T1552"
           },
           {
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 14,
-            "text": "the job can write to the repository"
+            "text": "the job can write to the repository",
+            "technique": "T1195.002"
           }
         ]
       }

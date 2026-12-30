@@ -215,4 +215,5 @@ barrier := {
 goal(name) := {
 	"kind": "goal",
 	"text": $"the job holds `{name}`, set in the CI/CD settings",
+	"technique": data.lib.attack.techniques.steal_secret,
 }

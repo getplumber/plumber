@@ -45,6 +45,8 @@ type Step struct {
 	File string `json:"file,omitempty"`
 	Line int    `json:"line,omitempty"`
 	Text string `json:"text"`
+
+	Technique string `json:"technique,omitempty"`
 }
 
 func SortPaths(paths []Path) {

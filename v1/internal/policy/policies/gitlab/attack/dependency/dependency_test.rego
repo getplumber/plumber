@@ -148,12 +148,16 @@ test_steps if {
 			{
 				"kind": "entry", "file": ".gitlab-ci.yml", "line": 3,
 				"text": "someone takes over `https://get.example.com/i.sh`",
+				"technique": "T1195.001",
 			},
 			{
 				"kind": "link", "code": "GL-CI-IMAGE-3", "file": ".gitlab-ci.yml", "line": 3,
 				"text": "the job `build` runs what it downloads, without checking it",
 			},
-			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{
+				"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

@@ -23,11 +23,12 @@ func TestPrinterScore(t *testing.T) {
 
 `
 	tests := []struct {
-		name     string
-		score    *report.Score
-		degraded []report.Degradation
-		minScore int
-		want     string
+		name      string
+		score     *report.Score
+		degraded  []report.Degradation
+		minScore  int
+		unchecked []string
+		want      string
 	}{
 		{name: "high enough", score: &report.Score{Grade: "B", Points: 80}, minScore: 71, want: heading + letterB + " Passed: the minimum is 71\n" + rule},
 		{
@@ -47,12 +48,22 @@ func TestPrinterScore(t *testing.T) {
    what wasn't checked doesn't change the score, but the run exits 3
 ` + rule,
 		},
+		{
+			name: "checks that are off", score: &report.Score{Grade: "B", Points: 80}, minScore: 71, unchecked: []string{"github.workflow.run.script_injection", "mise"},
+			want: heading + letterB + ` Passed: the minimum is 71
+
+ ⚠ an attack path may be missing, because these checks are off in .plumber.yaml:
+   github.workflow.run.script_injection
+   mise
+   set ` + "`enabled: true`" + ` under each name to turn it on
+` + rule,
+		},
 		{name: "no score", want: heading + " No score: no check ran\n" + rule},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p := newPrinter(report.Report{Score: tt.score, Degraded: tt.degraded, Findings: []finding.Finding{{Severity: "low"}, {Severity: "info"}, {Severity: "low"}}})
+			p := newPrinter(report.Report{Score: tt.score, Degraded: tt.degraded, Unchecked: tt.unchecked, Findings: []finding.Finding{{Severity: "low"}, {Severity: "info"}, {Severity: "low"}}})
 			p.opts.MinScore = tt.minScore
 			p.score()
 			assert.Equal(t, tt.want, p.out.String())

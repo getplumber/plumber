@@ -40,7 +40,7 @@ func controls(s *configmise.Mise) []check.Control {
 	}
 	if !s.Enabled {
 		for i := range all {
-			all[i].Checks = nil
+			all[i] = all[i].OffWithAnalyzer()
 		}
 	}
 	return all

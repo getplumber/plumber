@@ -74,6 +74,7 @@ func TestPrinterFindingsByFile(t *testing.T) {
         │               ╚══╦═══╝
         │                  ╚═ ${{ x }} runs as code.
     Fix      pass the text through an environment variable (env:), and quote it in the script
+    Labels   CICD-SEC-4 · CWE-78
     Path     E  Anyone can use KEY
 
  settings
@@ -81,6 +82,7 @@ func TestPrinterFindingsByFile(t *testing.T) {
   low       GH-REPOSITORY-PROTECTION-1  Branch protection missing
         │   main isn't protected.
     Fix      protect the branch in the settings of the repository
+    Labels   CICD-SEC-1 · CWE-732
 
 `, p.out.String())
 }

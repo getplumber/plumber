@@ -409,3 +409,23 @@ func TestLookupIssue(t *testing.T) {
 		})
 	}
 }
+
+func TestLabels(t *testing.T) {
+	t.Parallel()
+	steps, err := os.ReadFile("../../internal/policy/policies/lib/attack/attack.rego")
+	require.NoError(t, err)
+	page, err := os.ReadFile("../../docs/understand-the-score.md")
+	require.NoError(t, err)
+	techniques := regexp.MustCompile(`"(T\d{4}[.\d]*)"`).FindAllStringSubmatch(string(steps), -1)
+	assert.Len(t, techniques, 5)
+	for _, technique := range techniques {
+		assert.Contains(t, string(page), "| [`"+technique[1]+"`]", "a technique that users can look up")
+	}
+	for _, issue := range catalogIssues() {
+		assert.True(t, issue.Convention || issue.OWASP != "", "%s needs an OWASP label", issue.Code)
+		for _, id := range issue.Labels() {
+			_, ok := control.LookupLabel(id)
+			assert.True(t, ok, "%s has the unknown label %s", issue.Code, id)
+		}
+	}
+}

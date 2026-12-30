@@ -30,6 +30,10 @@ func (p *printer) score() {
 		p.line(" ", p.strong(yellow, "⚠ "), indented(Degraded(p.report.Degraded)))
 		p.line("   what wasn't checked doesn't change the score, but the run exits 3")
 	}
+	if len(p.report.Unchecked) > 0 {
+		p.line()
+		p.line(" ", p.strong(yellow, "⚠ "), indented(Unchecked(p.report.Unchecked)))
+	}
 	p.line(rule)
 }
 

@@ -41,6 +41,7 @@ func TestInstalledTool(t *testing.T) {
 		{name: "after_script starts at the root", ci: "build:\n  script: [cd app]\n  after_script:\n    - mise install\n", installs: tool("node", "app"), variables: token},
 		{name: "a folder of after_script", ci: "build:\n  after_script:\n    - cd app\n    - mise install\n  script: [cd web]\n", installs: tool("node", "app"), variables: token, want: exposed},
 		{name: "outside of the repository", ci: "build:\n  script: [cd /tmp, mise install]\n", installs: tool("node", ""), variables: token},
+		{name: "any tool, when the command names one", ci: "build:\n  script:\n    - cd app\n    - mise install node\n", installs: tool("*", ""), variables: token, want: want{[]string{"C 4 If `*` is compromised, it can use TOKEN"}}},
 		{name: "a job without mise", ci: "build:\n  script: [make]\n", installs: tool("node", ""), variables: token},
 		{name: "a tool of the same group", ci: task, installs: tool("gitlab:me/x", ""), variables: token},
 		{name: "variables that aren't known", ci: task, installs: tool("node", "")},

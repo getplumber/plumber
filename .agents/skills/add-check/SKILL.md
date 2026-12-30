@@ -15,7 +15,7 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group:
    `mise/lockfile.go`), or `pkg/config/control/` when both providers have the check: its settings, its default and its
-   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/adr/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
+   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `OWASP` and `CWE` are its labels: every code that isn't a convention has an `OWASP` one, `CWE` stays empty when none fits, and a new id gets its official name in `pkg/config/control/label.go` ([ADR 0025](../../../v1/docs/adr/0025-labels-name-a-problem-they-dont-rank-it.md)). `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/adr/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
    its control, such as `GL-CI-IMAGE-4`, and no `OldCode`. It goes in the frozen list of `pkg/config/catalog_test.go`;
    an existing one never changes ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to
    `docs/config-reference.md`.
@@ -31,7 +31,8 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    with non-nil slices, each item carrying the file and line a finding reports. Data work both providers need goes
    in `internal/analyzer/control/<control>/`, such as `container.ForbiddenTagsInput`.
 4. **Wire it.** Add the check to its `check.NewControl` line in the analyzer's `controls.go`, such as
-   `image.ForbiddenTags(c.ForbiddenTags)`.
+   `image.ForbiddenTags(c.ForbiddenTags)`. When the check starts an attack path, it's also in the `Checks` of the analyzer's
+   `attack` package, or in `PathChecks` for mise.
 5. **Policy.** `internal/policy/policies/<block>/<group>/<control>/<check>/policy.rego`, package named after the path. A check
    both providers have gets a policy in each, with its own `deny` rules; the decisions both share go once in
    `policies/lib/<control>/`, as functions that only compare. Decisions that several policies of one control share go

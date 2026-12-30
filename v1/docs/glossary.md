@@ -73,6 +73,11 @@ A finding on no path and no exposure, where a protection is missing. The grade i
 A finding about a rule the team chose, such as a required mise task, that gives an attacker nothing. It costs a few
 points and never changes the grade.
 
+**Label**:
+The id of a problem or an attack in a public list: OWASP CI/CD Top 10 and CWE for a finding, MITRE ATT&CK for a step of
+an attack path. It never changes the score.
+_Avoid_: tag, category
+
 ## What is checked
 
 **Control**:

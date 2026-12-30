@@ -8,7 +8,9 @@
 #   attacker who can use it. One that can change needs its owner to be
 #   compromised first. Code of the repository's own organization isn't a
 #   third party, and GitHub's own isn't either. Nor is an owner that a
-#   variable names, since nobody knows who it is.
+#   variable names, since nobody knows who it is. When a finding names an
+#   action that downloads code, and another one the download in its source,
+#   they make one path, whose first link is the line that uses the action.
 package github.attack.dependency
 
 import data.github.workflow.uses.references
@@ -26,7 +28,7 @@ paths contains {
 	"title": $"{found.source} is known to be malicious and can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"an attacker changed {found.source}: {concat(", ", malicious)}"),
+		attack.take_over(found.link, $"an attacker changed {found.source}: {concat(", ", malicious)}"),
 		attack.link(found.link, $"the job `{found.name}` runs it"),
 		doubts,
 		_ends(found.goals),
@@ -44,7 +46,12 @@ paths contains {
 	"title": $"{found.source} has a known vulnerability and can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"anyone can read how to attack {found.source}: {concat(", ", found.advisories)}"),
+		{
+			"kind": "entry",
+			"file": found.link.file,
+			"line": found.link.line,
+			"text": $"anyone can read how to attack {found.source}: {concat(", ", found.advisories)}",
+		},
 		attack.link(found.link, $"the job `{found.name}` runs it"),
 		_ends(found.goals),
 	]),
@@ -56,17 +63,25 @@ paths contains {
 
 paths contains {
 	"grade": attack.exposure,
-	"title": $"If {found.source} is compromised, it can {github.reach(found.goals)}",
+	"title": $"If {source} is compromised, it can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"someone takes over {found.source}"),
+		attack.take_over(found.link, $"someone takes over {source}"),
 		_links(ranked, found.name),
+		_links(inside, found.name),
 		_ends(found.goals),
 	]),
 } if {
 	some ranked in _exposed
 	found := _best(ranked)
+	inside := {[rank, i] | some [rank, by] in ranked; _running[by].name == found.name; some i in _inside[by]}
+	source := _downloaded(inside, found)
 }
+
+_downloaded(inside, found) := $"`{found.link.refs[1]}`" if {
+	count(found.link.refs) == 2
+	inside != set()
+} else := found.source
 
 _running := [object.union(job, {"goals": goals, "source": _named(job.check, ref)}) |
 	some job in input.jobs
@@ -86,6 +101,32 @@ _exposed[[job.link.file, job.link.line, job.source]] contains [github.rank(job.g
 	some i, job in _running
 	job.check != "known_cves"
 	not _installed(job)
+	not i in _merged
+}
+
+_merged contains i if {
+	some downloads in _inside
+	some i in downloads
+}
+
+_inside[by] contains i if {
+	some by, action in _running
+	action.check == "mutable_remote_code"
+	not _installed(action)
+	some address in array.slice(action.link.refs, 1, count(action.link.refs))
+	some i in _downloads[[action.name, $"`{address}`"]]
+	_running[i].goals == action.goals
+	_running[i].missing in {"", action.missing}
+	contains(lower(_running[i].link.file), _source(action.link.refs[0]))
+}
+
+_downloads[[job.name, job.source]] contains i if {
+	some i, job in _running
+	job.check == "unverified_scripts"
+}
+
+_source(uses) := $"/{owner}/{name}/blob/{lower(split(uses, "@")[1])}/" if {
+	[owner, name] := array.slice(split(github.action(uses), "/"), 0, 2)
 }
 
 _links(ranked, name) := sort({step |
@@ -100,8 +141,6 @@ _named("mutable_remote_code", ref) := $"what `{ref}` downloads"
 _named(check, ref) := $"`{ref}`" if check != "mutable_remote_code"
 
 _best(ranked) := _running[min(ranked)[1]]
-
-_entry(at, text) := {"kind": "entry", "file": at.file, "line": at.line, "text": text}
 
 _ends(goals) := [goal.step | some goal in goals]
 

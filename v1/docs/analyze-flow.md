@@ -303,6 +303,12 @@ The text report goes to stdout and holds everything about the result, so stderr 
 of each step and finding, read from the files the run already has. An imported file isn't among them, so its lines are
 numbers only.
 
+Each analyzer lists the checks that start its paths, and the report warns when one of them is off
+([what users read](understand-the-score.md#what-the-score-doesnt-know)). For mise, the run asks the path policies whether
+a tool named `*`, which stands for any tool, would give a path. An offline run doesn't name a check that needs the
+provider, nor any GitLab check, since a GitLab path needs the CI/CD variables of the settings. The warning changes
+neither the score nor the exit code.
+
 ## Behaviors kept from today's CLI
 
 Each analyze step checks these against the old code:

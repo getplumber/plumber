@@ -1,0 +1,6 @@
+version: "3.0"
+github:
+  workflow:
+    run:
+      script_injection:
+        enabled: false

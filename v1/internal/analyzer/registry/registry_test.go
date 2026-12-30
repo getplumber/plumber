@@ -114,3 +114,44 @@ func TestBuildMatchesPolicies(t *testing.T) {
 	require.NotEmpty(t, policies)
 	assert.ElementsMatch(t, policies, slices.Collect(maps.Keys(used)), "each check has a policy, and each policy a check")
 }
+
+func TestPathChecks(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.Mise.Enabled = true
+	for _, a := range Build(cfg) {
+		t.Run(a.Name(), func(t *testing.T) {
+			t.Parallel()
+			var on []string
+			for _, c := range a.Controls() {
+				for _, k := range c.Checks {
+					on = append(on, c.Name+"."+k.Name)
+				}
+			}
+			assert.NotEmpty(t, a.PathChecks(false))
+			assert.Subset(t, on, a.PathChecks(false), "a check that starts a path exists and is on by default")
+		})
+	}
+}
+
+func TestPathChecksOfMise(t *testing.T) {
+	t.Parallel()
+	cfg := config.Default()
+	cfg.Mise.Enabled = true
+	for _, a := range Build(cfg) {
+		if a.Name() != "mise" {
+			continue
+		}
+		var installs []string
+		for _, c := range a.Controls() {
+			for _, k := range c.Checks {
+				text, err := os.ReadFile("../../policy/policies/" + strings.ReplaceAll(k.Policy, ".", "/") + "/policy.rego")
+				require.NoError(t, err)
+				if strings.Contains(string(text), `"installs"`) {
+					installs = append(installs, c.Name+"."+k.Name)
+				}
+			}
+		}
+		assert.ElementsMatch(t, installs, a.PathChecks(false))
+	}
+}

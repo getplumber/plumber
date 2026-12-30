@@ -67,3 +67,8 @@ func printable(s string) string {
 func plain(s string) string {
 	return printable(strings.ReplaceAll(s, "`", ""))
 }
+
+func Unchecked(names []string) string {
+	return "an attack path may be missing, because these checks are off in .plumber.yaml:\n  " +
+		strings.Join(names, "\n  ") + "\n  set `enabled: true` under each name to turn it on"
+}

@@ -13,6 +13,7 @@ stdout: |2
              │   the job holds NPM_TOKEN
   
       Fix      add the digest of the image: image@sha256:<digest>
+      Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
   
    C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
   
@@ -26,6 +27,7 @@ stdout: |2
              │   the job holds NPM_TOKEN
   
       Fix      replace the version with its full commit SHA, and keep the version in a comment
+      Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
   
    C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
   
@@ -39,6 +41,7 @@ stdout: |2
              │   the job holds NPM_TOKEN
   
       Fix      download the script to a file, check its checksum, then run it
+      Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
   
    3 other findings (--findings shows how to fix them)
   
