@@ -2,9 +2,9 @@ package workspace
 
 import (
 	"context"
+	"embed"
 	"fmt"
 	"io/fs"
-	"testing/fstest"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -41,7 +41,7 @@ func (c *Clone) Files(ctx context.Context, paths []string) (fs.FS, error) {
 	}
 	c.log.Info().Msgf("analyzing %s at commit %.8s", c.source, remote.Commit)
 	if len(paths) == 0 {
-		return fstest.MapFS{}, nil
+		return embed.FS{}, nil
 	}
 	start := time.Now()
 	c.clone, err = git.SparseClone(ctx, remote, paths)

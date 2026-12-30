@@ -31,7 +31,7 @@ type scriptExpression struct {
 func ScriptInjection(cfg configworkflow.ScriptInjection) check.Check {
 	return check.New("script_injection", "github.workflow.run.script_injection", cfg, func(doc *document.Document) (any, error) {
 		return scriptInjectionInput{Lines: scriptLines(doc), Events: fileEvents(doc)}, nil
-	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
+	}).WithNeeds(need.WithPaths(need.Workflows, need.Imports)...)
 }
 
 func scriptLines(doc *document.Document) []scriptLine {

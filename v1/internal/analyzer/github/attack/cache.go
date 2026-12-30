@@ -38,7 +38,7 @@ type usedAction struct {
 
 func cacheWrite(findings []finding.Finding, host document.Host) *link {
 	for _, f := range findings {
-		if f.Links(cacheChecks) && f.File == host.CacheMode.File && f.Job == host.CacheMode.Job {
+		if f.HasRefsFrom(cacheChecks) && f.File == host.CacheMode.File && f.Job == host.CacheMode.Job {
 			out := linkOf(f)
 			return &out
 		}

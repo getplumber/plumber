@@ -18,5 +18,5 @@ type branchesInput struct {
 func Branches(cfg configrepository.ProtectedBranches) check.Check {
 	return check.New("branches", "github.repository.protection.branches", cfg, func(doc *document.Document) (any, error) {
 		return branchesInput{Branches: append([]model.Branch{}, doc.Branches...), DefaultBranch: doc.DefaultBranch, Config: cfg}, nil
-	}).Reads(need.Branches)
+	}).WithNeeds(need.Branches)
 }

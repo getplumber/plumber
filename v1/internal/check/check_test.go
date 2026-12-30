@@ -44,7 +44,7 @@ func TestNew(t *testing.T) {
 	assert.Empty(t, c.Needs)
 }
 
-func TestCheckReads(t *testing.T) {
+func TestCheckWithNeeds(t *testing.T) {
 	t.Parallel()
 	a, b := Need{Name: "a"}, Need{Name: "b", Optional: true}
 	tests := []struct {
@@ -59,7 +59,7 @@ func TestCheckReads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := New("x", "p", &tagsConfig{}, func(*document) (any, error) { return struct{}{}, nil })
-			assert.Equal(t, tt.want, c.Reads(tt.needs...).Needs)
+			assert.Equal(t, tt.want, c.WithNeeds(tt.needs...).Needs)
 			assert.Empty(t, c.Needs)
 		})
 	}

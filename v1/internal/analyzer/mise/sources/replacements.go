@@ -41,5 +41,5 @@ func Replacements(cfg configmise.Trust, exempt policyinput.Exemptions) check.Che
 			input.Configs = append(input.Configs, out)
 		}
 		return input, nil
-	}).Reads(need.Configs)
+	}).WithNeeds(need.Configs)
 }

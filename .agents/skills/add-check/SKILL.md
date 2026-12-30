@@ -24,7 +24,7 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
    `check.Optional` when the check copes without it. A new need is declared in the analyzer's `need` package, and its read goes in the analyzer's `needs.go`, with the field of `document.Document` it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.
 3. **Input.** In the analyzer's package for the control, one file per check, such as
    `internal/analyzer/gitlab/ci/image/forbidden_tags.go`, write an exported constructor:
-   `check.New(name, policyPackage, cfg, func(doc *document.Document) (any, error) {…}).Reads(need.X…)`. The func does every piece of
+   `check.New(name, policyPackage, cfg, func(doc *document.Document) (any, error) {…}).WithNeeds(need.X…)`. The func does every piece of
    data work: picking nodes, resolving variables, parsing references, folding names, applying defaults. It never reads a
    setting to decide: it passes the settings under `config`, folded into the same form as the data when needed (the
    patterns of `exempt_images`). A glob the policy can't give to `glob.match` as the old CLI reads it goes with its

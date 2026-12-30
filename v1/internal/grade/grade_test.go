@@ -6,30 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestOf(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name   string
-		points int
-		want   Grade
-	}{
-		{name: "all the points", points: 100, want: A},
-		{name: "the lowest A", points: 90, want: A},
-		{name: "the highest B", points: 89, want: B},
-		{name: "the lowest C", points: 51, want: C},
-		{name: "the highest D", points: 50, want: D},
-		{name: "the highest E", points: 30, want: E},
-		{name: "no point", points: 0, want: E},
-		{name: "below zero", points: -1, want: E},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, Of(tt.points))
-		})
-	}
-}
-
 func TestGradeRange(t *testing.T) {
 	t.Parallel()
 	type want struct {
@@ -51,5 +27,16 @@ func TestGradeRange(t *testing.T) {
 			lowest, highest, ok := tt.grade.Range()
 			assert.Equal(t, tt.want, want{lowest: lowest, highest: highest, ok: ok})
 		})
+	}
+}
+
+func TestGradeMeaning(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	for _, g := range []Grade{A, B, C, D, E} {
+		text := g.Meaning()
+		assert.NotEmpty(t, text)
+		assert.False(t, seen[text], g)
+		seen[text] = true
 	}
 }

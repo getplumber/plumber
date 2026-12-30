@@ -20,5 +20,5 @@ func CollidingRefs(cfg configworkflow.CollidingRefs) check.Check {
 		return collidingRefsInput{
 			References: doc.References(), Revisions: doc.Facts.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
 		}, nil
-	}).Reads(need.Workflows, need.Imports, need.Revisions, check.Optional(need.Lockfile))
+	}).WithNeeds(need.Workflows, need.Imports, need.Revisions, check.Optional(need.Lockfile))
 }

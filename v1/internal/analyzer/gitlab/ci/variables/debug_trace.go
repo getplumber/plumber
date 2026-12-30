@@ -22,7 +22,7 @@ type debugTraceSettings struct {
 func DebugTrace(cfg configci.DebugTrace) check.Check {
 	return check.New("debug_trace", "gitlab.ci.variables.debug_trace", cfg, func(doc *document.Document) (any, error) {
 		return debugTraceOf(doc, cfg), nil
-	}).Reads(need.Pipeline)
+	}).WithNeeds(need.Pipeline)
 }
 
 func debugTraceOf(doc *document.Document, cfg configci.DebugTrace) debugTraceInput {

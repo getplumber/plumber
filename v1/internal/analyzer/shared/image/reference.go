@@ -1,3 +1,4 @@
+// Package image reads image references and builds the input of the forbidden tag checks of both providers.
 package image
 
 import (
@@ -64,7 +65,7 @@ func canonicalRepository(name string) string {
 	return registry + "/" + rest
 }
 
-func imageSource(ref string) (source string, isOfficial bool) {
+func SourceOf(ref string) (source string, isOfficial bool) {
 	registry, rest := splitRegistry(ref)
 	return registry + "/" + rest, official(registry, rest)
 }

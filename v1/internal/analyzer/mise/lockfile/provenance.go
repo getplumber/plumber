@@ -25,5 +25,5 @@ func Provenance(cfg configmise.Provenance, exempt policyinput.Exemptions) check.
 	return check.New("provenance", "mise.lockfile.provenance", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := lockedEntries(doc)
 		return provenanceInput{Configs: configs, Lockfiles: lockfiles, Config: provenanceSettings{Exemptions: exempt, Required: policyinput.List(cfg.Required), Trusted: policyinput.List(cfg.Trusted)}}, nil
-	}).Reads(need.Configs, need.Lockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles)
 }

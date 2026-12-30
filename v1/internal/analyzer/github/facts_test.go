@@ -18,7 +18,7 @@ import (
 )
 
 func reading(needs ...check.Need) []check.Control {
-	return []check.Control{{Name: "actions", Checks: []check.Check{check.Check{Name: "one"}.Reads(needs...)}}}
+	return []check.Control{{Name: "actions", Checks: []check.Check{check.Check{Name: "one"}.WithNeeds(needs...)}}}
 }
 
 func vulnerable(name, id string) model.SecurityVulnerability {

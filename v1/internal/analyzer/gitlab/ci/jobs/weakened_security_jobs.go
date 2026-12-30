@@ -32,7 +32,7 @@ type weakenedJobsSettings struct {
 func WeakenedSecurityJobs(cfg configci.WeakenedSecurityJobs) check.Check {
 	return check.New("weakened_security_jobs", "gitlab.ci.jobs.weakened_security_jobs", cfg, func(doc *document.Document) (any, error) {
 		return weakenedJobsOf(doc, cfg), nil
-	}).Reads(need.Pipeline)
+	}).WithNeeds(need.Pipeline)
 }
 
 func weakenedJobsOf(doc *document.Document, cfg configci.WeakenedSecurityJobs) weakenedJobsInput {

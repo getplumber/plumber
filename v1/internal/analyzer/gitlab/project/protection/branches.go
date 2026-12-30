@@ -19,7 +19,7 @@ type branchesInput struct {
 func Branches(cfg configproject.ProtectedBranches) check.Check {
 	return check.New("branches", "gitlab.project.protection.branches", cfg, func(doc *document.Document) (any, error) {
 		return branchesOf(doc, cfg), nil
-	}).Reads(need.Branches, need.ProtectedBranches, need.Project)
+	}).WithNeeds(need.Branches, need.ProtectedBranches, need.Project)
 }
 
 func branchesOf(doc *document.Document, cfg configproject.ProtectedBranches) branchesInput {

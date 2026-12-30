@@ -50,7 +50,10 @@ func TestOf(t *testing.T) {
 			t.Parallel()
 			got := Of(tt.findings, tt.paths)
 			assert.Equal(t, tt.want, got)
-			assert.Equal(t, got.Grade, grade.Of(got.Points))
+			lowest, highest, ok := got.Grade.Range()
+			assert.True(t, ok)
+			assert.GreaterOrEqual(t, got.Points, lowest)
+			assert.LessOrEqual(t, got.Points, highest)
 		})
 	}
 }
@@ -90,16 +93,5 @@ func TestSetSeverities(t *testing.T) {
 			SetSeverities(got, tt.paths)
 			assert.Equal(t, tt.want, got[0].Severity)
 		})
-	}
-}
-
-func TestMeaning(t *testing.T) {
-	t.Parallel()
-	seen := map[string]bool{}
-	for _, g := range []grade.Grade{grade.A, grade.B, grade.C, grade.D, grade.E} {
-		text := Meaning(g)
-		assert.NotEmpty(t, text)
-		assert.False(t, seen[text], g)
-		seen[text] = true
 	}
 }

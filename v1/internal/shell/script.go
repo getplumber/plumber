@@ -133,7 +133,7 @@ func wrapperPath(fields []string) (string, bool) {
 		return "", false
 	}
 	candidate := fields[0]
-	if shell(candidate) || candidate == "source" || candidate == "." {
+	if isShell(candidate) || candidate == "source" || candidate == "." {
 		operand, inline, ok := shellArgs(fields[1:])
 		if !ok || inline {
 			return "", false
@@ -149,7 +149,7 @@ func wrapperPath(fields []string) (string, bool) {
 	return strings.TrimPrefix(candidate, "./"), true
 }
 
-func shell(word string) bool {
+func isShell(word string) bool {
 	switch path.Base(word) {
 	case "sh", "bash":
 		return true

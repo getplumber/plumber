@@ -15,5 +15,5 @@ type missingRefsInput struct {
 func MissingRefs(cfg configworkflow.MissingRefs) check.Check {
 	return check.New("missing_refs", "github.workflow.uses.missing_refs", cfg, func(doc *document.Document) (any, error) {
 		return missingRefsInput{References: doc.References(), Revisions: doc.Facts.Revisions}, nil
-	}).Reads(need.Workflows, need.Imports, need.Revisions)
+	}).WithNeeds(need.Workflows, need.Imports, need.Revisions)
 }

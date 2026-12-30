@@ -17,5 +17,5 @@ func ForbiddenTags(cfg configworkflow.ForbiddenTags) check.Check {
 	}
 	return check.New("forbidden_tags", "github.workflow.container.forbidden_tags", cfg, func(doc *document.Document) (any, error) {
 		return sharedimage.ForbiddenTagsInput(images(doc), settings), nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }

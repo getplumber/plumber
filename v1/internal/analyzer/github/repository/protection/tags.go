@@ -31,7 +31,7 @@ type tagRuleset struct {
 func Tags(cfg configrepository.ProtectedTags) check.Check {
 	return check.New("tags", "github.repository.protection.tags", cfg, func(doc *document.Document) (any, error) {
 		return tagsOf(doc, cfg), nil
-	}).Reads(need.Workflows, need.Rulesets, need.Tags)
+	}).WithNeeds(need.Workflows, need.Rulesets, need.Tags)
 }
 
 func tagsOf(doc *document.Document, cfg configrepository.ProtectedTags) tagsInput {

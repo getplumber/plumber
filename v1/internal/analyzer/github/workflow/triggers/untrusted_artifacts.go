@@ -27,7 +27,7 @@ type download struct {
 func UntrustedArtifacts(cfg configworkflow.UntrustedArtifacts) check.Check {
 	return check.New("untrusted_artifacts", "github.workflow.triggers.untrusted_artifacts", cfg, func(doc *document.Document) (any, error) {
 		return untrustedArtifactsInput{Downloads: downloads(doc)}, nil
-	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
+	}).WithNeeds(need.WithPaths(need.Workflows, need.Imports)...)
 }
 
 func downloads(doc *document.Document) []download {

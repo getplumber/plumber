@@ -316,7 +316,7 @@ func TestAnalyzerRun(t *testing.T) {
 	noSettings.Project.Cache.Enabled = false
 	defaults := controls(noSettings, nil)
 	functions := slices.IndexFunc(defaults, func(c check.Control) bool { return c.Name == "ci.run" })
-	pipelineOnly := []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].Reads(need.Pipeline)}}}
+	pipelineOnly := []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].WithNeeds(need.Pipeline)}}}
 	type want struct {
 		error    string
 		degraded []report.Degradation

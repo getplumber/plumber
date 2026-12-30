@@ -19,7 +19,7 @@ type overriddenVariablesSetting struct {
 func OverriddenVariables(cfg configci.OverriddenVariables) check.Check {
 	return check.New("overridden_variables", "gitlab.ci.variables.overridden_variables", cfg, func(doc *document.Document) (any, error) {
 		return overriddenVariablesOf(doc, cfg), nil
-	}).Reads(need.Pipeline)
+	}).WithNeeds(need.Pipeline)
 }
 
 func overriddenVariablesOf(doc *document.Document, cfg configci.OverriddenVariables) overriddenVariablesInput {

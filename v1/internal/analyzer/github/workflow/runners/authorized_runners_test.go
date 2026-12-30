@@ -77,32 +77,32 @@ func TestLabelSyntax(t *testing.T) {
 	t.Parallel()
 	matrix := []map[string]string{{"os": "Corp"}}
 	type want struct {
-		label runner.RunnerLabel
+		label runner.Label
 	}
 	tests := []struct {
 		name string
 		text string
 		want want
 	}{
-		{name: "a case that doesn't count", text: "Ubuntu-Latest", want: want{runner.RunnerLabel{Text: "Ubuntu-Latest", Match: "ubuntu-latest", Prefix: "ubuntu-latest", Suffix: "ubuntu-latest"}}},
-		{name: "the matrix, in any case", text: "${{ matrix.OS }}", want: want{runner.RunnerLabel{Text: "Corp", Match: "corp", Prefix: "corp", Suffix: "corp"}}},
+		{name: "a case that doesn't count", text: "Ubuntu-Latest", want: want{runner.Label{Text: "Ubuntu-Latest", Match: "ubuntu-latest", Prefix: "ubuntu-latest", Suffix: "ubuntu-latest"}}},
+		{name: "the matrix, in any case", text: "${{ matrix.OS }}", want: want{runner.Label{Text: "Corp", Match: "corp", Prefix: "corp", Suffix: "corp"}}},
 		{
 			name: "an expression over two lines", text: "a-${{inputs.a ||\n  inputs.B}}-c",
-			want: want{runner.RunnerLabel{
+			want: want{runner.Label{
 				Text: "a-${{ inputs.a || inputs.B }}-c", Match: "a-${{ inputs.a || inputs.b }}-c", Variable: true,
 				Values: []string{"a--c", "a-\x00\x00-c"}, Prefix: "a-", Suffix: "-c",
 			}},
 		},
 		{
 			name: "an expression with braces in a string", text: "${{ fromJSON('{\"a\":{\"l\":\"gpu\"}}')[inputs.os].l }}",
-			want: want{runner.RunnerLabel{
+			want: want{runner.Label{
 				Text: "${{ fromJSON('{\"a\":{\"l\":\"gpu\"}}')[inputs.os].l }}", Match: "${{ fromjson('{\"a\":{\"l\":\"gpu\"}}')[inputs.os].l }}",
 				Variable: true, Values: []string{"", "\x00\x00"},
 			}},
 		},
 		{
 			name: "a run counter", text: "runs-on=${{github.run_id}}",
-			want: want{runner.RunnerLabel{
+			want: want{runner.Label{
 				Text: "runs-on=${{ github.run_id }}", Match: "runs-on=${{ github.run_id }}", Variable: true,
 				Values: []string{"runs-on=", "runs-on=\x00\x00"}, Prefix: "runs-on=", Digits: "(?s)^runs-on=[0-9]+$",
 			}},
@@ -111,7 +111,7 @@ func TestLabelSyntax(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := labelSyntax.Requests(runner.RunnerAsk{Labels: []string{tt.text}}, matrix, func(...string) bool { return true })
+			got, ok := labelSyntax.Requests(runner.Selector{Labels: []string{tt.text}}, matrix, func(...string) bool { return true })
 			require.True(t, ok)
 			require.Len(t, got, 1)
 			require.Len(t, got[0].Labels, 1)
@@ -140,7 +140,7 @@ func TestLabelSyntaxSettings(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			settings := labelSyntax.Settings(setting.AuthorizedRunners{ForbiddenLabels: []string{tt.pattern}}, nil)
-			requests, ok := labelSyntax.Requests(runner.RunnerAsk{Labels: []string{tt.label}}, nil, func(...string) bool { return true })
+			requests, ok := labelSyntax.Requests(runner.Selector{Labels: []string{tt.label}}, nil, func(...string) bool { return true })
 			require.True(t, ok)
 			assert.Equal(t, tt.want, want{matches: regexp.MustCompile(settings.ForbiddenLabels[0].Regex).MatchString(requests[0].Labels[0].Match)})
 		})
@@ -179,7 +179,7 @@ func TestRunnerJobs(t *testing.T) {
 		want    want
 	}{
 		{
-			name: "the jobs that ask for a runner, those of an imported workflow too", text: text,
+			name: "the jobs that selector for a runner, those of an imported workflow too", text: text,
 			want: want{jobs: []job{{name: "build", file: ciPath, line: 9, requests: 2, commands: []string{"make"}}, {name: "scan", file: imported.Plumber.Path, line: 3, requests: 1}}},
 		},
 		{
@@ -211,7 +211,7 @@ func TestRunnerJobs(t *testing.T) {
 	}
 }
 
-func TestRunnerAskOf(t *testing.T) {
+func TestRunnerSelector(t *testing.T) {
 	t.Parallel()
 	labels := func(values ...string) []model.Scalar {
 		var out []model.Scalar
@@ -221,7 +221,7 @@ func TestRunnerAskOf(t *testing.T) {
 		return out
 	}
 	type want struct {
-		ask runner.RunnerAsk
+		selector runner.Selector
 	}
 	tests := []struct {
 		name string
@@ -230,13 +230,13 @@ func TestRunnerAskOf(t *testing.T) {
 	}{
 		{name: "no runs-on"},
 		{name: "a call of a workflow", job: model.Job{Uses: "./w.yml", RunsOn: &model.RunsOn{Labels: labels("a")}}},
-		{name: "blanks", job: model.Job{RunsOn: &model.RunsOn{Labels: labels(" a ", " "), Group: model.Scalar{Value: " g "}}}, want: want{runner.RunnerAsk{Labels: []string{"a"}, Group: "g"}}},
-		{name: "one text", job: model.Job{RunsOn: &model.RunsOn{Labels: labels("a=1/b=2"), Plumber: model.RunsOnFacts{OneText: true}}}, want: want{runner.RunnerAsk{Labels: []string{"a=1/b=2"}, OneText: true}}},
+		{name: "blanks", job: model.Job{RunsOn: &model.RunsOn{Labels: labels(" a ", " "), Group: model.Scalar{Value: " g "}}}, want: want{runner.Selector{Labels: []string{"a"}, Group: "g"}}},
+		{name: "one text", job: model.Job{RunsOn: &model.RunsOn{Labels: labels("a=1/b=2"), Plumber: model.RunsOnFacts{OneText: true}}}, want: want{runner.Selector{Labels: []string{"a=1/b=2"}, OneText: true}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{ask: runnerAskOf(tt.job)})
+			assert.Equal(t, tt.want, want{selector: runnerSelector(tt.job)})
 		})
 	}
 }

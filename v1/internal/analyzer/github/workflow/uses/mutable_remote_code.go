@@ -16,6 +16,6 @@ type mutableRemoteCodeInput struct {
 func MutableRemoteCode(cfg configworkflow.MutableRemoteCode) check.Check {
 	return check.New("mutable_remote_code", "github.workflow.uses.mutable_remote_code", cfg, func(doc *document.Document) (any, error) {
 		return mutableRemoteCodeInput{References: doc.References(), Sources: doc.Facts.Sources, Own: doc.Facts.OwnSource}, nil
-	}).Reads(need.Workflows, need.Imports, need.Sources).
+	}).WithNeeds(need.Workflows, need.Imports, need.Sources).
 		WarnsOffline("the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes")
 }

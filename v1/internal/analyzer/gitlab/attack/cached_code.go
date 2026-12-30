@@ -34,7 +34,9 @@ type sharedCache struct {
 }
 
 func cachedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
-	shares := func(f finding.Finding) bool { return f.Links(projectCacheChecks) || f.Links(jobCacheChecks) }
+	shares := func(f finding.Finding) bool {
+		return f.HasRefsFrom(projectCacheChecks) || f.HasRefsFrom(jobCacheChecks)
+	}
 	if len(doc.Variables) == 0 || !slices.ContainsFunc(findings, shares) {
 		return nil, nil
 	}
@@ -52,7 +54,7 @@ func cachedCode(ctx context.Context, doc *document.Document, findings []finding.
 func sharedBy(findings []finding.Finding, job string, c document.Cache) []link {
 	out := []link{}
 	for _, f := range findings {
-		if f.Links(projectCacheChecks) || c.Unprotected && f.Links(jobCacheChecks) && f.Job == job && f.File == c.File && f.Line == c.Line {
+		if f.HasRefsFrom(projectCacheChecks) || c.Unprotected && f.HasRefsFrom(jobCacheChecks) && f.Job == job && f.File == c.File && f.Line == c.Line {
 			out = append(out, linkOf(f))
 		}
 	}

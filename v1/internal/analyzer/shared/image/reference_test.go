@@ -51,7 +51,7 @@ func TestCanonicalRepository(t *testing.T) {
 	}
 }
 
-func TestImageSource(t *testing.T) {
+func TestSourceOf(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		source   string
@@ -74,7 +74,7 @@ func TestImageSource(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source, official := imageSource(tt.ref)
+			source, official := SourceOf(tt.ref)
 			assert.Equal(t, tt.want, want{source: source, official: official})
 		})
 	}

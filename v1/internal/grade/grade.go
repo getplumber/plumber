@@ -30,15 +30,6 @@ func ranges() []letterRange {
 	}
 }
 
-func Of(points int) Grade {
-	for _, r := range ranges() {
-		if points >= r.lowest {
-			return r.grade
-		}
-	}
-	return E
-}
-
 func (g Grade) Range() (lowest, highest int, ok bool) {
 	for _, r := range ranges() {
 		if strings.EqualFold(string(r.grade), string(g)) {
@@ -46,4 +37,14 @@ func (g Grade) Range() (lowest, highest int, ok bool) {
 		}
 	}
 	return 0, 0, false
+}
+
+func (g Grade) Meaning() string {
+	return map[Grade]string{
+		A: "nothing significant",
+		B: "no way in from outside, but protections are missing",
+		C: "one compromised third party is enough to reach your secrets or releases",
+		D: "a path to your secrets or releases exists, but something may block it",
+		E: "anyone can reach your secrets or releases today",
+	}[g]
 }

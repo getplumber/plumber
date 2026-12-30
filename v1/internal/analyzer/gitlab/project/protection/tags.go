@@ -29,7 +29,7 @@ func Tags(cfg configproject.ProtectedTags) check.Check {
 	}
 	return check.New("tags", "gitlab.project.protection.tags", cfg, func(doc *document.Document) (any, error) {
 		return tagsOf(doc, cfg), nil
-	}).Reads(needs...)
+	}).WithNeeds(needs...)
 }
 
 func tagsOf(doc *document.Document, cfg configproject.ProtectedTags) tagsInput {

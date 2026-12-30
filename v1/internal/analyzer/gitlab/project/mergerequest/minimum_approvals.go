@@ -16,5 +16,5 @@ type minimumApprovalsInput struct {
 func MinimumApprovals(cfg configproject.MinimumApprovals) check.Check {
 	return check.New("minimum_approvals", "gitlab.project.merge_request.minimum_approvals", cfg, func(doc *document.Document) (any, error) {
 		return minimumApprovalsInput{Rules: append([]model.ApprovalRule{}, doc.ApprovalRules...), Config: cfg}, nil
-	}).Reads(need.ApprovalRules)
+	}).WithNeeds(need.ApprovalRules)
 }

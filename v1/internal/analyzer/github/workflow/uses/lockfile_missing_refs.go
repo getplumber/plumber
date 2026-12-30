@@ -17,5 +17,5 @@ type lockfileInput struct {
 func LockfileMissingRefs(cfg configworkflow.LockfileMissingRefs) check.Check {
 	return check.New("lockfile_missing_refs", "github.workflow.uses.lockfile_missing_refs", cfg, func(doc *document.Document) (any, error) {
 		return lockfileInput{References: doc.References(), Lockfile: doc.Lockfile, Callers: doc.Callers()}, nil
-	}).Reads(need.Workflows, need.Imports, need.Lockfile)
+	}).WithNeeds(need.Workflows, need.Imports, need.Lockfile)
 }

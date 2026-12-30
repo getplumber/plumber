@@ -38,7 +38,7 @@ func PinnedBySHA(cfg configworkflow.PinnedBySHA) check.Check {
 			References: doc.References(), Revisions: doc.Facts.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
 			Repository: doc.RepositoryPath(), Config: settings,
 		}, nil
-	}).Reads(need.Workflows, need.Imports, check.Optional(need.Revisions), check.Optional(need.Lockfile)).
+	}).WithNeeds(need.Workflows, need.Imports, check.Optional(need.Revisions), check.Optional(need.Lockfile)).
 		WarnsOffline("the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release").
 		WarnsOffline(unknownRepository, document.RepositoryVariable)
 }

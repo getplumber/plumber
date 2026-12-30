@@ -17,5 +17,5 @@ type archivedInput struct {
 func Archived(cfg configworkflow.Archived) check.Check {
 	return check.New("archived", "github.workflow.uses.archived", cfg, func(doc *document.Document) (any, error) {
 		return archivedInput{References: doc.References(), Repositories: doc.Facts.Repositories}, nil
-	}).Reads(need.Workflows, need.Imports, need.Repositories)
+	}).WithNeeds(need.Workflows, need.Imports, need.Repositories)
 }

@@ -24,5 +24,5 @@ func InvalidWorkflows(cfg configworkflow.InvalidWorkflows) check.Check {
 			in.Workflows = append(in.Workflows, invalidWorkflow{File: w.Path, Error: w.Err.Error()})
 		}
 		return in, nil
-	}).Reads(need.Workflows)
+	}).WithNeeds(need.Workflows)
 }

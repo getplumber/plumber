@@ -84,7 +84,7 @@ func RequiredTasks(cfg configmise.RequiredTasks, exempt policyinput.Exemptions) 
 			}
 		}
 		return input, nil
-	}).Reads(need.Configs, need.Tasks)
+	}).WithNeeds(need.Configs, need.Tasks)
 }
 
 func folderTasks(p *document.Project) taskFolder {

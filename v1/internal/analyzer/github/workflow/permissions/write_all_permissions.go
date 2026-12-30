@@ -10,5 +10,5 @@ import (
 func WriteAllPermissions(cfg configworkflow.WriteAllPermissions) check.Check {
 	return check.New("write_all_permissions", "github.workflow.permissions.write_all_permissions", cfg, func(doc *document.Document) (any, error) {
 		return permissionsOf(doc), nil
-	}).Reads(need.Workflows)
+	}).WithNeeds(need.Workflows)
 }

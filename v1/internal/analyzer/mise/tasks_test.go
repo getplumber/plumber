@@ -118,7 +118,7 @@ func TestLoadTasks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in := analyzer.Input{Files: repository(t, tt.files, tt.links), Fetch: func(context.Context, []string) ([]string, error) { return tt.refused, nil }}
+			in := analyzer.Input{Files: repository(t, tt.files, tt.links), FetchFiles: func(context.Context, []string) ([]string, error) { return tt.refused, nil }}
 			d := &document.Document{}
 			if content, ok := tt.files["mise.toml"]; ok {
 				c, err := model.ParseConfig("mise.toml", []byte(content))
@@ -143,7 +143,7 @@ func TestLoadTasksClosedFolder(t *testing.T) {
 	dir := checkout(t, map[string]string{"mise-tasks/a": "#!/bin/sh\n"}, nil)
 	require.NoError(t, os.Mkdir(dir+"/mise-tasks/closed", 0o000))
 	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Plumber: model.ConfigFacts{Path: "mise.toml"}}}}}
-	require.NoError(t, loadTasks(t.Context(), analyzer.Input{Files: os.DirFS(dir), Fetch: fetchNothing}, d, maxTaskFiles))
+	require.NoError(t, loadTasks(t.Context(), analyzer.Input{Files: os.DirFS(dir), FetchFiles: fetchNothing}, d, maxTaskFiles))
 	assert.Equal(t, document.Include{Name: "mise-tasks", Glob: "mise-tasks", Unread: true}, d.Projects[0].Includes[0])
 }
 
@@ -152,7 +152,7 @@ func TestLoadTasksCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	d := &document.Document{Configs: []*document.Config{{Config: &model.Config{Plumber: model.ConfigFacts{Path: "mise.toml"}}}}}
-	in := analyzer.Input{Files: repository(t, nil, nil), Fetch: fetchNothing}
+	in := analyzer.Input{Files: repository(t, nil, nil), FetchFiles: fetchNothing}
 	assert.ErrorIs(t, loadTasks(ctx, in, d, maxTaskFiles), context.Canceled)
 }
 
@@ -161,7 +161,7 @@ func TestLoadTasksResolvesExcludes(t *testing.T) {
 	c, err := model.ParseConfig("mise.toml", []byte("settings.task.disable_paths = ['off', 't']\n[task_config]\nexcludes = ['off/*.sh']\n"))
 	require.NoError(t, err)
 	d := &document.Document{Configs: []*document.Config{{Config: c}}}
-	in := analyzer.Input{Files: repository(t, map[string]string{"t/x": ""}, map[string]string{"off": "t"}), Fetch: fetchNothing}
+	in := analyzer.Input{Files: repository(t, map[string]string{"t/x": ""}, map[string]string{"off": "t"}), FetchFiles: fetchNothing}
 	require.NoError(t, loadTasks(t.Context(), in, d, maxTaskFiles))
 	assert.Equal(t, []string{"off/*.sh", "t/*.sh"}, d.Projects[0].Excludes)
 	assert.Equal(t, []string{"off", "t", "t"}, d.Projects[0].DisablePaths)

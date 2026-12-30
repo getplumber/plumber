@@ -153,7 +153,7 @@ func (c *Client) options(tok string) ghapi.ClientOptions {
 	return ghapi.ClientOptions{
 		Host:         c.host,
 		AuthToken:    tok,
-		Transport:    authTransport{host: c.host, token: tok, rt: c.requests.Transport(cmp.Or(c.Transport, http.DefaultTransport))},
+		Transport:    authTransport{host: c.host, token: tok, rt: c.requests.Transport(c.log, cmp.Or(c.Transport, http.DefaultTransport))},
 		Timeout:      timeout,
 		LogIgnoreEnv: true,
 	}

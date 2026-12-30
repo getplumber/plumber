@@ -14,5 +14,5 @@ type dangerousTriggersInput struct {
 func DangerousTriggers(cfg configworkflow.DangerousTriggers) check.Check {
 	return check.New("dangerous_triggers", "github.workflow.triggers.dangerous_triggers", cfg, func(doc *document.Document) (any, error) {
 		return dangerousTriggersInput{Checkouts: checkoutsOf(doc)}, nil
-	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
+	}).WithNeeds(need.WithPaths(need.Workflows, need.Imports)...)
 }

@@ -17,5 +17,5 @@ type securityPolicySourceInput struct {
 func Source(cfg configproject.SecurityPolicySource) check.Check {
 	return check.New("source", "gitlab.project.security_policy.source", cfg, func(doc *document.Document) (any, error) {
 		return securityPolicySourceInput{Project: doc.PolicyProject, Config: cfg}, nil
-	}).Reads(need.PolicyProject)
+	}).WithNeeds(need.PolicyProject)
 }

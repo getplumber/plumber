@@ -127,6 +127,6 @@ func (c *Client) readToken() (string, error) {
 
 func (c *Client) httpClient() *http.Client {
 	hc := *cmp.Or(c.HTTP, &http.Client{Timeout: timeout})
-	hc.Transport = c.requests.Transport(cmp.Or(hc.Transport, http.DefaultTransport))
+	hc.Transport = c.requests.Transport(c.log, cmp.Or(hc.Transport, http.DefaultTransport))
 	return &hc
 }

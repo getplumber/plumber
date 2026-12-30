@@ -67,7 +67,7 @@ func TestAnalyzerRun(t *testing.T) {
 		},
 		{name: "an invalid glob", files: fstest.MapFS{}, exempt: []string{"[a"}, want: want{error: assert.Error}},
 	}
-	failing := analyzer.Input{Files: repository(t, nil, map[string]string{".mise": "x"}), Fetch: func(context.Context, []string) ([]string, error) { return nil, errors.New("no network") }}
+	failing := analyzer.Input{Files: repository(t, nil, map[string]string{".mise": "x"}), FetchFiles: func(context.Context, []string) ([]string, error) { return nil, errors.New("no network") }}
 	_, err := New(&configmise.Mise{}).Run(t.Context(), failing, nil)
 	require.EqualError(t, err, "no network")
 	for _, tt := range tests {
@@ -76,7 +76,7 @@ func TestAnalyzerRun(t *testing.T) {
 			settings := configmise.Default()
 			settings.Enabled, settings.Config.Required.Enabled, settings.ExemptPaths = true, true, tt.exempt
 			a := New(settings)
-			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, Fetch: fetchNothing, Tracked: tracksAll}
+			in := analyzer.Input{Files: tt.files, Degraded: &analyzer.Degraded{}, FetchFiles: fetchNothing, Tracked: tracksAll}
 			found, err := a.Run(t.Context(), in, a.Controls())
 			tt.want.error(t, err)
 			var codes []string

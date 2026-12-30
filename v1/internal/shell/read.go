@@ -7,8 +7,6 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-const maxNesting = 8
-
 type Script struct {
 	Commands []string
 	Paths    []string
@@ -38,11 +36,10 @@ func dedupe(list []string) []string {
 
 type reader struct {
 	scope
+	walker
 
-	parser *syntax.Parser
-	depth  int
-	cds    int
-	out    Script
+	cds int
+	out Script
 }
 
 type scope struct {
@@ -51,24 +48,7 @@ type scope struct {
 }
 
 func (r *reader) read(src string) {
-	f, err := r.parser.Parse(strings.NewReader(src), "")
-	if err != nil {
-		return
-	}
-	var saved []*scope
-	syntax.Walk(f, func(n syntax.Node) bool {
-		if n == nil {
-			if s := saved[len(saved)-1]; s != nil {
-				r.scope = *s
-			}
-			saved = saved[:len(saved)-1]
-			return true
-		}
-		var s *scope
-		if childShell(n) {
-			s = &scope{dir: r.dir, stopped: r.stopped}
-		}
-		saved = append(saved, s)
+	walk(&r.walker, src, &r.scope, func(n syntax.Node) {
 		switch n := n.(type) {
 		case *syntax.Redirect:
 			if n.Hdoc != nil {
@@ -81,29 +61,11 @@ func (r *reader) read(src string) {
 				r.call(src, n.Args)
 			}
 		}
-		return true
 	})
 }
 
-func childShell(n syntax.Node) bool {
-	switch n := n.(type) {
-	case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
-		return true
-	case *syntax.BinaryCmd:
-		return n.Op == syntax.Pipe || n.Op == syntax.PipeAll
-	}
-	return false
-}
-
 func (r *reader) nested(src string) {
-	if r.depth >= maxNesting {
-		return
-	}
-	outer := r.scope
-	r.depth++
-	r.read(src)
-	r.depth--
-	r.scope = outer
+	nest(&r.walker, &r.scope, func() { r.read(src) })
 }
 
 func (r *reader) call(src string, args []*syntax.Word) {
@@ -124,7 +86,7 @@ func (r *reader) call(src string, args []*syntax.Word) {
 
 func inlineScript(src string, args []*syntax.Word, w []string) (string, bool) {
 	i := program(w)
-	if !shell(w[i]) {
+	if !isShell(w[i]) {
 		return "", false
 	}
 	operand, inline, ok := shellArgs(w[i+1:])

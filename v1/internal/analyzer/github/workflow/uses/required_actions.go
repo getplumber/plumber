@@ -36,7 +36,7 @@ func RequiredActions(cfg configworkflow.RequiredActions) check.Check {
 			Folded: folded,
 			Config: requiredSettings{RequiredGroups: groups},
 		}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func usedNames(doc *document.Document) []string {

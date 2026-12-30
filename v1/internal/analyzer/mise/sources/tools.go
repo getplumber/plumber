@@ -33,5 +33,5 @@ func Tools(cfg configmise.Trust, exempt policyinput.Exemptions) check.Check {
 			input.Unread = append(input.Unread, f.Path)
 		}
 		return input, nil
-	}).Reads(need.Configs, need.Lockfiles, need.LocalLockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles, need.LocalLockfiles)
 }
