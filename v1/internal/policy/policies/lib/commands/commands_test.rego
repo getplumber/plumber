@@ -1,6 +1,6 @@
-package lib.attack_test
+package lib.commands_test
 
-import data.lib.attack
+import data.lib.commands
 
 running := {
 	"./scripts/test.sh",
@@ -33,7 +33,7 @@ running := {
 
 test_runs_code[command] if {
 	some command in running
-	attack.runs_code(["echo hi", command])
+	commands.runs_code(["echo hi", command])
 }
 
 not_running := {
@@ -62,14 +62,14 @@ not_running := {
 
 test_not_runs_code[command] if {
 	some command in not_running
-	not attack.runs_code([command])
+	not commands.runs_code([command])
 }
 
-test_runs_code_after_a_safe_install if attack.runs_code(["npm ci --ignore-scripts", "npm test"])
+test_runs_code_after_a_safe_install if commands.runs_code(["npm ci --ignore-scripts", "npm test"])
 
 test_harmless if {
-	attack.harmless([])
-	attack.harmless(["set -e", "git rev-parse HEAD", "[ -n $SHA ]", "echo $SHA"])
-	not attack.harmless(["echo hi", "gtg 12"])
-	not attack.harmless(["github-tool"])
+	commands.harmless([])
+	commands.harmless(["set -e", "git rev-parse HEAD", "[ -n $SHA ]", "echo $SHA"])
+	not commands.harmless(["echo hi", "gtg 12"])
+	not commands.harmless(["github-tool"])
 }

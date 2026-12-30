@@ -10,7 +10,7 @@
 package gitlab.ci.include.pinned
 
 import data.gitlab.ci.include.forbidden
-import data.lib.attack
+import data.lib.urls
 
 # METADATA
 # title: Include that can change
@@ -48,7 +48,7 @@ deny contains {
 
 _names_a_commit(inc) if {
 	not inc.dot_segment
-	attack.pinned_url(inc.source)
+	urls.names_a_commit(inc.source)
 }
 
 _named(inc) := $"`{inc.source}` of `{inc.address}`" if {

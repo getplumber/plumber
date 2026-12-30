@@ -18,7 +18,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as {"lines": [line(tc)], "events": {"ci.yml": object.get(tc, "events", ["issues"])}}
-	{f.ref | some f in found} == tc.want
+	{ref | some f in found; some ref in f.refs; contains(f.message, $"`{ref}`")} == tc.want
 }
 
 test_finding if {
@@ -28,7 +28,6 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",
-		"ref": title,
 		"refs": {title},
 		"conditions": set(),
 		"message": concat("", [

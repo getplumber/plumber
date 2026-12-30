@@ -6,6 +6,8 @@
 #   waits for the conditions and the environments of the jobs it needs.
 package lib.attack.github
 
+import data.lib.github
+
 # METADATA
 # description: What a stranger does to start each event, for the title and for the entry.
 opens := {
@@ -23,13 +25,7 @@ starts(job, event) if {
 	not disabled(job.state)
 	opens[event.name]
 	_from_outside(event)
-	passes(event.key, job.conditions)
-}
-
-# METADATA
-# description: No condition is false for a stranger who starts this event.
-passes(key, conditions) if every condition in conditions {
-	not key in condition.excludes
+	github.passes(event.key, job.conditions)
 }
 
 _from_outside(event) if event.name != "workflow_run"

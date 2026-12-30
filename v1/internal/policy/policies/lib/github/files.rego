@@ -1,4 +1,4 @@
-package lib.attack.github
+package lib.github
 
 # METADATA
 # description: |
@@ -115,24 +115,6 @@ _inside(path, folder) if startswith(path, $"{folder}/")
 _inside(path, ".") if not regex.match(`^([/$~]|\.\.(/|$))`, path)
 
 # METADATA
-# description: |
-#   The first step that runs what is in the folder, with what may stop it. A
-#   step that surely runs it comes first.
-running_step(steps, place, key) := [doubts, at] if {
-	[_, _, doubts, at] := min({[count(stops), i, stops, {"file": step.file, "line": step.line}] |
-		some i, step in steps
-		passes(key, step.conditions)
-		stops := array.concat(guards(step, step.conditions, key), _doubts(step, place))
-	})
-}
-
-_doubts(step, place) := [] if {
-	runs_from(step, place)
-} else := [barrier(step.file, step.line, "nothing proves that this step runs their code")] if {
-	not _harmless(step)
-}
-
-# METADATA
 # scope: document
 # description: The step surely runs what is in the folder.
 runs_from(step, ".") if _certain(step)
@@ -144,7 +126,7 @@ runs_from(step, place) if {
 
 runs_from(step, place) if {
 	some command in step.commands
-	not data.lib.attack.safe(command.text)
+	not data.lib.commands.only_looks_like_running(command.text)
 	_runs(command, place)
 }
 
@@ -156,7 +138,7 @@ _runs(command, place) if {
 _runs(command, place) if {
 	command.script == ""
 	_inside(command.folder, place)
-	data.lib.attack.runs_code([command.text])
+	data.lib.commands.runs_code([command.text])
 }
 
 _runs(command, place) if {
@@ -194,24 +176,3 @@ _runners := {
 	"pre-commit/action",
 	"pypa/cibuildwheel",
 }
-
-_harmless(step) if {
-	step.uses == ""
-	step.parsed
-	data.lib.attack.harmless([command.text | some command in step.commands])
-}
-
-_harmless(step) if regex.match(_quiet_actions, action(step.uses))
-
-_harmless(step) if {
-	action(step.uses) == "actions/github-script"
-	script := regex.replace(object.get(step.inputs, "script", ""), _own_modules, "")
-	not regex.match(`\b(require|import|exec|execSync|spawn|spawnSync|eval)\b`, script)
-}
-
-_own_modules := `require\(["'](node:)?(fs|path|os|util|url|crypto)(/promises)?["']\)`
-
-_quiet_actions := concat("", [
-	`^(actions/(checkout|cache|setup-[\w-]+|upload-artifact|download-artifact|labeler`,
-	`|create-github-app-token)(/.*)?|dependabot/fetch-metadata)$`,
-])

@@ -58,7 +58,7 @@ _installed(installs, step, job) := {install |
 }
 
 _commands(step) := {{"text": _by_the_action(step.inputs), "folder": step.working_directory}} if {
-	github.action(step.uses) == "jdx/mise-action"
+	data.lib.github.action(step.uses) == "jdx/mise-action"
 	lower(object.get(step.inputs, "install", "true")) != "false"
 	object.get(step.inputs, "mise_toml", "") == ""
 } else := {command | some command in step.commands}
@@ -67,7 +67,7 @@ _by_the_action(inputs) := $"mise install {object.get(inputs, "install_args", "")
 
 _checkouts(steps, before) := {step.folder |
 	some step in steps
-	github.action(step.uses) == "actions/checkout"
+	data.lib.github.action(step.uses) == "actions/checkout"
 	not _later(step, before)
 	regex.match(`^(\$\{\{\s*github\.repository\s*\}\})?$`, object.get(step.inputs, "repository", ""))
 }

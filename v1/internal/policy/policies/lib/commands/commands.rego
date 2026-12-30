@@ -1,16 +1,19 @@
-package lib.attack
+# METADATA
+# title: Commands
+# description: Whether a command runs the files of the repository, only looks like it does, or runs none of them.
+package lib.commands
 
 # METADATA
 # description: One of the commands runs what is in the repository's files, such as a build or its tests.
 runs_code(commands) if {
 	some command in commands
-	not safe(command)
+	not only_looks_like_running(command)
 	regex.match(_runs, command)
 }
 
 # METADATA
 # description: The command only looks like it runs the files of the repository.
-safe(command) if {
+only_looks_like_running(command) if {
 	some pattern in _safe_options
 	regex.match(pattern, command)
 }

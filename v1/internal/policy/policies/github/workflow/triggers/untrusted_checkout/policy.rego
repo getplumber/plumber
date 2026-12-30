@@ -20,7 +20,6 @@ deny contains {
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,
-	"ref": ref,
 	"refs": refs,
 	"message": concat("", [
 		$"`actions/checkout` fetches `{ref}` in a run that `pull_request_target` starts, ",

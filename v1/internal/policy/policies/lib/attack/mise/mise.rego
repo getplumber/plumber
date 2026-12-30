@@ -50,7 +50,7 @@ step(job, at) := {"kind": "link", "file": at.file, "line": at.line, "text": $"th
 
 _hosts := {"github": "github.com", "ubi": "github.com", "aqua": "github.com", "gitlab": "gitlab.com"}
 
-_start := $`^{data.lib.attack.wrappers}(?:\S*/)?mise\s+{data.lib.attack.mise_options}`
+_start := $`^{data.lib.commands.wrappers}(?:\S*/)?mise\s+{data.lib.commands.mise_options}`
 
 _task := `(?:run|r|watch|w|(?:tasks?|t)\s+(?:run|r))`
 
@@ -58,7 +58,7 @@ _installing := $`{_start}(?:install|i|exec|x|bootstrap|{_task})(?:\s|$)`
 
 _naming_tools := $`{_start}(?:install|i|exec|x)(?:\s|$)`
 
-_running_a_task := $`{_start}{_task}\s+{data.lib.attack.mise_options}`
+_running_a_task := $`{_start}{_task}\s+{data.lib.commands.mise_options}`
 
 _options_with_value := `\s(?:-j|--jobs|-C|--cd|-E|--env|--log-level|--minimum-release-age|--before|--shared)\s+\S+`
 

@@ -97,10 +97,6 @@ _leaves_a_ref(except) if {
 	not ref in except
 }
 
-# METADATA
-# description: GitLab's own components.
-official := {"gitlab.com/components/", "gitlab.com/gitlab-org/"}
-
 _feature_only(except) if {
 	"tags" in except
 	some ref in except
@@ -132,7 +128,7 @@ running(scripts) := [script, doubt] if {
 }
 
 _doubts(script) := [] if {
-	data.lib.attack.runs_code(script.commands)
+	data.lib.commands.runs_code(script.commands)
 } else := [{
 	"kind": "barrier",
 	"file": script.file,
@@ -144,7 +140,7 @@ _doubts(script) := [] if {
 
 _harmless(script) if {
 	script.parsed
-	data.lib.attack.harmless(script.commands)
+	data.lib.commands.harmless(script.commands)
 }
 
 # METADATA

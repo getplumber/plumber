@@ -40,8 +40,13 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as document(object.union(base, tc))
-	{event | some f in found; some event in f.triggers} == object.union(base, tc).want
+	{event | some f in found; some event in _events(f.message)} == object.union(base, tc).want
 	count(found) <= 1
+}
+
+_events(message) := {event |
+	some i, event in split(split(message, "in a run that")[1], "`")
+	i % 2 == 1
 }
 
 test_finding if {
@@ -51,9 +56,7 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",
-		"ref": "github.event.workflow_run.head_sha",
 		"refs": {"github.event.workflow_run.head_sha"},
-		"triggers": {"fork", "gollum"},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.event.workflow_run.head_sha` in a run that `fork` or `gollum` starts, ",
 			"so code from a fork runs with the repository's secrets.",

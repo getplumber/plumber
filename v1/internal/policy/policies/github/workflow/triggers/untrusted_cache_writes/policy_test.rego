@@ -21,7 +21,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as document(object.union(base, tc), false)
-	{event | some f in found; some event in f.triggers} == object.union(base, tc).want
+	{event | some f in found; some event in f.refs} == object.union(base, tc).want
 }
 
 message_cases := {
@@ -37,7 +37,6 @@ test_message[name] if {
 		"file": "triage.yml",
 		"line": 5,
 		"job": "label",
-		"triggers": {"issue_comment"},
 		"refs": {"issue_comment"},
 		"message": concat("", [
 			$"Job `label` runs on `issue_comment` with {tc.want} ",

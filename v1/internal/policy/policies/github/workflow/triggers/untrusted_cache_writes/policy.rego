@@ -35,7 +35,6 @@ deny contains {
 	"file": job.file,
 	"line": job.cache_mode.line,
 	"job": job.name,
-	"triggers": events,
 	"refs": events,
 	"message": concat("", [
 		$"Job `{job.name}` runs on {listed} with `cache-mode: {job.cache_mode.value}`{_where(job.cache_mode.inherited)}, ",
