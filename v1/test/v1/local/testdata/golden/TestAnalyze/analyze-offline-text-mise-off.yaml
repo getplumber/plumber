@@ -3,16 +3,16 @@ exit: 0
 stdout: |2
    ────────────────────────────────────────────────────────────────
    Plumber Score · local files · plumber dev
-  
+
     █████╗
    ██╔══██╗  100 / 100
    ███████║  ████████████████████████████
    ██╔══██║  Nothing significant
    ██║  ██║
    ╚═╝  ╚═╝  0 critical   0 high   0 medium   0 low   0 info
-  
+
    Passed: the minimum is 100
-  
+
    ⚠ an attack path may be missing, because these checks are off in .plumber.yaml:
      mise
      set `enabled: true` under each name to turn it on

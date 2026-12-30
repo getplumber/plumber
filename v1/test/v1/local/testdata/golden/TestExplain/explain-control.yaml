@@ -2,7 +2,7 @@ command: plumber explain gitlab.ci.image
 exit: 0
 stdout: |
   gitlab.ci.image: Where the jobs' images come from and how they are referenced.
-  
+
   GL-CI-IMAGE-1  Untrusted image source
     Setting:      gitlab.ci.image.authorized_sources
     Description:  A container image is pulled from a registry that is not

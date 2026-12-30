@@ -3,5 +3,5 @@ exit: 2
 stdout: ""
 stderr: |
   The command is terminated due to an error: read min-score.plumber.yaml: decode the configuration: decoding failed due to the following error(s):
-  
+
   'analyze.min_score' "Z" is not a number from 0 to 100, or a letter from A to E

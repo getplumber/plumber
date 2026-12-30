@@ -1,4 +1,5 @@
 command: plumber analyze https://gitlab.example.com/a/b
 exit: 2
 stdout: ""
-stderr: "ERR GitLab needs a token: export GITLAB_TOKEN\n"
+stderr: |
+  ERR GitLab needs a token: export GITLAB_TOKEN

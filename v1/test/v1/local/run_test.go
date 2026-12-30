@@ -24,6 +24,12 @@ type cliCase struct {
 func runCase(t *testing.T, tt cliCase) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden", t.Name()+".yaml")
+	if *update {
+		if err := run(t, tt).write(path); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	want, err := readGolden(path)
 	if err != nil {
 		t.Fatal(err)

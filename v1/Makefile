@@ -23,7 +23,7 @@ test-integration-v1:
 # without it. The settings rows of test/v0/e2e also need the token to read the
 # fixture's protection and settings (test/README.md). test-e2e runs both
 # providers. Run one test with
-# `go test -tags cli,e2e -run TestGitHubIssue102 ./test/v0/e2e`. The rows run
+# `go test -tags cli,e2e -count=1 -run TestGitHubIssue102 ./test/v0/e2e`. The rows run
 # one at a time, and -p 1 keeps the two packages from running at once: two
 # analyses at the same time get throttled. A throttled row waits up to 3
 # minutes, so each provider gets 30 minutes instead of go test's default 10,

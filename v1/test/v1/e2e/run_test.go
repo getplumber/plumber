@@ -21,6 +21,12 @@ type e2eCase struct {
 func runE2E(t *testing.T, provider string, tt e2eCase) {
 	t.Helper()
 	path := filepath.Join("testdata", provider, "golden", t.Name()+".yaml")
+	if *update {
+		if err := run(t, provider, tt).write(path); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	want, err := readGolden(path)
 	if err != nil {
 		t.Fatal(err)

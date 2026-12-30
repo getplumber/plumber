@@ -1,4 +1,5 @@
 command: plumber config migrate -c overlay.plumber.yaml
 exit: 0
 stdout: ""
-stderr: "overlay.plumber.yaml is already a v1 configuration. Nothing to do.\n"
+stderr: |
+  overlay.plumber.yaml is already a v1 configuration. Nothing to do.

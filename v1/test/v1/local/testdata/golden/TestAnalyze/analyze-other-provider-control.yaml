@@ -1,4 +1,5 @@
 command: plumber analyze --provider github a/b --controls gitlab.ci.image
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: controls that no analyzer of this run has: gitlab.ci.image\n"
+stderr: |
+  The command is terminated due to an error: controls that no analyzer of this run has: gitlab.ci.image
