@@ -22,19 +22,21 @@ deny contains {
 	"line": line.line,
 	"job": line.job,
 	"ref": found.ref,
+	"refs": {f.ref | some f in written},
 	"message": concat("", [
 		$"{free_text.described(found)} is put in the script as code, ",
 		"so whoever writes its text can run commands.",
 	]),
 } if {
 	some line in input.lines
-	found := min({{"text": e.text, "ref": source.ref} |
+	written := {{"text": e.text, "ref": source.ref} |
 		some e in line.expressions
 		some source in e.sources
 		free_text.written_by_outsiders(source.ref, object.get(input.events, line.file, []))
 		not "replaced" in source.transforms
 		not _data(source.transforms, e.quoted_heredoc)
-	})
+	}
+	found := min(written)
 }
 
 _data(transforms, true) if "json" in transforms

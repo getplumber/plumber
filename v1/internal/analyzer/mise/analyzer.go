@@ -10,7 +10,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configmise "github.com/getplumber/plumber/v1/pkg/config/mise"
 )
@@ -43,15 +42,17 @@ func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings)
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	doc, err := Load(ctx, in, controls)
 	if err != nil {
-		return nil, err
+		return analyzer.Result{}, err
 	}
-	if err := a.reportUnread(in.Degraded, doc.Unread); err != nil {
-		return nil, err
+	err = a.reportUnread(in.Degraded, doc.Unread)
+	if err != nil {
+		return analyzer.Result{}, err
 	}
-	return analyzer.Evaluate(ctx, in, doc, controls)
+	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
+	return analyzer.Result{Findings: findings}, err
 }
 
 func (a Analyzer) reportUnread(degraded *analyzer.Degraded, unread []document.UnreadFile) error {

@@ -1,0 +1,52 @@
+command: plumber analyze --offline
+exit: 1
+stdout: |
+  {
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use DEPLOY_KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/triage.yml",
+            "line": 4,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/triage.yml",
+            "line": 14,
+            "text": "their text runs as code"
+          },
+          {
+            "kind": "target",
+            "file": ".github/workflows/triage.yml",
+            "line": 17,
+            "text": "the job holds `DEPLOY_KEY`"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/triage.yml",
+        "line": 14,
+        "job": "triage",
+        "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN found 1 finding

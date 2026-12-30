@@ -17,6 +17,7 @@ deny contains {
 	"file": script.file,
 	"line": script.line + _offset(script.text, name),
 	"job": script.job,
+	"refs": [name],
 	"message": sprintf("Job `%s` expands `$%s` in a script line: `%s`.", [script.job, name, trim_space(script.text)]),
 } if {
 	some script in input.scripts

@@ -14,6 +14,10 @@ type JobFacts struct {
 	UsesLine int
 }
 
+type EventFacts struct {
+	Line int
+}
+
 type StepFacts struct {
 	Line int
 }

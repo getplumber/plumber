@@ -23,18 +23,20 @@ deny contains {
 	"line": write.line,
 	"job": write.job,
 	"ref": found.ref,
+	"refs": {f.ref | some f in written},
 	"message": concat("", [
 		$"The script writes {free_text.described(found)} to `${write.target}`, ",
 		$"so whoever writes its text can change the {_changes[write.target]} of the next steps.",
 	]),
 } if {
 	some write in input.writes
-	found := min({{"text": value.text, "ref": source.ref} |
+	written := {{"text": value.text, "ref": source.ref} |
 		some value in write.values
 		some source in value.sources
 		_reaches(write.target, value.inlined, source)
 		free_text.written_by_outsiders(source.ref, object.get(input.events, write.file, []))
-	})
+	}
+	found := min(written)
 }
 
 _changes := {"GITHUB_ENV": "variables", "GITHUB_PATH": "`PATH`"}

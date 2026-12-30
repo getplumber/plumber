@@ -122,10 +122,10 @@ func TestAnalyzerRun(t *testing.T) {
 			if tt.provider != "" {
 				in.Provider = tt.provider
 			}
-			findings, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
+			got, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
 			tt.want.error(t, err)
 			var found []string
-			for _, f := range findings {
+			for _, f := range got.Findings {
 				found = append(found, fmt.Sprintf("%s:%d:%s", f.Code, f.Line, f.Control))
 			}
 			assert.Equal(t, tt.want.findings, found)
@@ -224,10 +224,10 @@ func TestAnalyzerRunImports(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			in := analyzer.Input{Log: zerolog.Nop(), Files: tt.files}
-			findings, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
+			got, err := New(containerOnly(), nil).Run(t.Context(), in, controls(containerOnly(), nil))
 			require.NoError(t, err)
-			require.Len(t, findings, 1)
-			assert.Equal(t, tt.want.message, findings[0].Message)
+			require.Len(t, got.Findings, 1)
+			assert.Equal(t, tt.want.message, got.Findings[0].Message)
 		})
 	}
 }

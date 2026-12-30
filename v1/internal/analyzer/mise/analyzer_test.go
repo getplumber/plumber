@@ -80,7 +80,7 @@ func TestAnalyzerRun(t *testing.T) {
 			found, err := a.Run(t.Context(), in, a.Controls())
 			tt.want.error(t, err)
 			var codes []string
-			for _, f := range found {
+			for _, f := range found.Findings {
 				codes = append(codes, f.Code)
 			}
 			assert.Equal(t, tt.want.codes, codes)

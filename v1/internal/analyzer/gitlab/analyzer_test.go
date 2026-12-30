@@ -558,7 +558,7 @@ func TestAnalyzerRun(t *testing.T) {
 			settings := configgitlab.Default()
 			settings.Project.Protection.Branches.NamePatterns = tt.patterns
 			settings.Project.Protection.Tags.NamePatterns = tt.tagPatterns
-			findings, err := New(settings, nil).Run(t.Context(), in, tt.controls)
+			result, err := New(settings, nil).Run(t.Context(), in, tt.controls)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.ElementsMatch(t, tt.want.requests, got.get())
 			if tt.want.error != "" {
@@ -567,7 +567,7 @@ func TestAnalyzerRun(t *testing.T) {
 			}
 			require.NoError(t, err)
 			var found []string
-			for _, f := range findings {
+			for _, f := range result.Findings {
 				found = append(found, fmt.Sprintf("%s %s %s:%d %s", f.Code, f.Job, f.File, f.Line, f.Image))
 			}
 			assert.ElementsMatch(t, tt.want.findings, found)
@@ -698,10 +698,10 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			section.CI.Runners.AuthorizedRunners = tt.settings
 			section.CI.Runners.AuthorizedRunners.Enabled = true
 			a := New(section, nil)
-			findings, err := a.Run(t.Context(), in, a.Controls())
+			result, err := a.Run(t.Context(), in, a.Controls())
 			require.NoError(t, err)
 			var found []string
-			for _, f := range findings {
+			for _, f := range result.Findings {
 				found = append(found, f.Code+" "+f.Job+" "+f.Message)
 			}
 			assert.ElementsMatch(t, tt.want.findings, found)

@@ -8,10 +8,10 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/attack"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/check"
-	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/pkg/config"
 	configgitlab "github.com/getplumber/plumber/v1/pkg/config/gitlab"
@@ -58,7 +58,7 @@ func (a Analyzer) file() string {
 	return strings.TrimPrefix(path.Clean("/"+a.settings.CI.File), "/")
 }
 
-func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) ([]finding.Finding, error) {
+func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	var doc *document.Document
 	var err error
 	if in.Offline() {
@@ -67,13 +67,22 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 		doc, controls, err = a.remote(ctx, in, controls)
 	}
 	if err != nil {
-		return nil, err
+		return analyzer.Result{}, err
 	}
 	if doc == nil {
-		return []finding.Finding{}, nil
+		return analyzer.Result{}, nil
 	}
 	doc.Environment = in.Environment
-	return analyzer.Evaluate(ctx, in, doc, controls)
+	return Judge(ctx, in, doc, controls)
+}
+
+func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, controls []check.Control) (analyzer.Result, error) {
+	findings, err := analyzer.Evaluate(ctx, in, doc, controls)
+	if err != nil {
+		return analyzer.Result{}, err
+	}
+	paths, err := attack.InjectedText(ctx, doc, findings)
+	return analyzer.Result{Findings: findings, Paths: paths}, err
 }
 
 func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []check.Control) (*document.Document, []check.Control, error) {

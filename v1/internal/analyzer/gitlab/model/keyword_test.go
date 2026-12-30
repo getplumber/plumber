@@ -63,7 +63,10 @@ func TestConfigRules(t *testing.T) {
 		{
 			name: "each rule's if and when, from the job it extends",
 			yaml: ".t:\n  rules:\n    - if: $CI_COMMIT_TAG\n    - when: never\nbuild:\n  extends: .t\n",
-			want: want{rules: []Rule{{If: "$CI_COMMIT_TAG"}, {When: "never"}}},
+			want: want{rules: []Rule{
+				{If: "$CI_COMMIT_TAG", Plumber: RuleFacts{File: ".gitlab-ci.yml", Line: 3}},
+				{When: "never", Plumber: RuleFacts{File: ".gitlab-ci.yml", Line: 4}},
+			}},
 		},
 		{name: "a rule that isn't a mapping", yaml: "build:\n  rules: [x]\n"},
 	}
@@ -99,6 +102,30 @@ func TestConfigOnly(t *testing.T) {
 			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, want{only: c.Jobs[len(c.Jobs)-1].Only})
+		})
+	}
+}
+
+func TestConfigWorkflow(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		workflow Workflow
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "none", yaml: "build: {}\n"},
+		{
+			name: "its rules", yaml: "workflow:\n  rules:\n    - if: $CI_COMMIT_TAG\nbuild: {}\n",
+			want: want{workflow: Workflow{Rules: []Rule{{If: "$CI_COMMIT_TAG", Plumber: RuleFacts{File: ".gitlab-ci.yml", Line: 3}}}}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.workflow, config(t, tt.yaml).Workflow)
 		})
 	}
 }

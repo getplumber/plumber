@@ -64,3 +64,8 @@ type IncludeFacts struct {
 	Data         []byte
 	Err          error
 }
+
+type RuleFacts struct {
+	File string
+	Line int
+}

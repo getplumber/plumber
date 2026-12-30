@@ -65,7 +65,8 @@ func analyzers(ran *[]string) []Analyzer {
 				{Name: "workflow.syntax"},
 				ctl("repository.protection", protections),
 			},
-			findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", File: "b"}}},
+			findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", File: "b"}},
+			paths:    []finding.Path{{Grade: "D"}, {Grade: "E"}}},
 		fake{name: "gitlab", provider: "gitlab", markers: []string{"/ci"}, ran: ran,
 			controls: []check.Control{ctl("ci.image", ciFile), ctl("ci.jobs", ciFile), ctl("project.members", protections)}},
 		fake{name: "mise", markers: []string{"mise.toml"}, ran: ran,
@@ -318,7 +319,8 @@ func TestPlanRun(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, report.Report{Findings: tt.want.findings}, got)
+			attacks := []finding.Path{{Analyzer: "github", Grade: "E"}, {Analyzer: "github", Grade: "D"}}
+			assert.Equal(t, report.Report{Findings: tt.want.findings, Paths: attacks}, got)
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
 			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))

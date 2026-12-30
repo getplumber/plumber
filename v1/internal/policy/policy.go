@@ -75,6 +75,23 @@ func prepare(ctx context.Context, query string) (rego.PreparedEvalQuery, error) 
 
 func Eval(ctx context.Context, pkg string, input any) ([]finding.Finding, error) {
 	query := "data." + pkg + ".deny"
+	rs, err := eval(ctx, query, input)
+	if err != nil {
+		return nil, err
+	}
+	return findings(query, rs)
+}
+
+func Paths(ctx context.Context, pkg string, input any) ([]finding.Path, error) {
+	query := "data." + pkg + ".paths"
+	rs, err := eval(ctx, query, input)
+	if err != nil {
+		return nil, err
+	}
+	return decode[finding.Path](query, rs)
+}
+
+func eval(ctx context.Context, query string, input any) (rego.ResultSet, error) {
 	prepared, err := prepare(ctx, query)
 	if err != nil {
 		return nil, err
@@ -83,27 +100,43 @@ func Eval(ctx context.Context, pkg string, input any) ([]finding.Finding, error)
 	if err != nil {
 		return nil, fmt.Errorf("evaluate %s: %w", query, err)
 	}
-	return findings(query, rs)
+	return rs, nil
+}
+
+type denied struct {
+	finding.Finding
+
+	Refs []string `json:"refs"`
 }
 
 func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
-	if len(rs) != 1 || len(rs[0].Expressions) != 1 {
-		return nil, fmt.Errorf("%s returned no deny set", query)
-	}
-	data, err := json.Marshal(rs[0].Expressions[0].Value)
+	all, err := decode[denied](query, rs)
 	if err != nil {
-		return nil, fmt.Errorf("encode the findings: %w", err)
+		return nil, err
 	}
-	var out []finding.Finding
-	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, fmt.Errorf("decode the findings: %w", err)
-	}
-	for i, f := range out {
+	out := make([]finding.Finding, len(all))
+	for i, f := range all {
 		issue, ok := config.LookupIssue(f.Code)
 		if !ok {
 			return nil, fmt.Errorf("the catalog has no %s", f.Code)
 		}
-		out[i].Severity = cmp.Or(f.Severity, issue.Severity)
+		out[i] = f.Finding
+		out[i].Refs, out[i].Severity = f.Refs, cmp.Or(f.Severity, issue.Severity)
+	}
+	return out, nil
+}
+
+func decode[T any](query string, rs rego.ResultSet) ([]T, error) {
+	if len(rs) != 1 || len(rs[0].Expressions) != 1 {
+		return nil, fmt.Errorf("%s returned no set", query)
+	}
+	data, err := json.Marshal(rs[0].Expressions[0].Value)
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", query, err)
+	}
+	var out []T
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", query, err)
 	}
 	return out, nil
 }

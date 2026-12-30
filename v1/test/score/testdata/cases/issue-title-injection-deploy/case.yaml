@@ -2,6 +2,7 @@ letter: D
 why: 'Anyone can open an issue, and its text is pasted into a script in a job that holds INLED_REPO_PAT. Two things
   block a stranger: the issue needs the label deploy-package, and an earlier step stops the job when the author
   isn''t the admin.'
+path: injected_text
 source: https://github.com/Inled-Pulsar-OS/PKG
 commit: ffaa15b037251dd8593499c076efdc1f78e7cc56
 captured: '2026-10-03'

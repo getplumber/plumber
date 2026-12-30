@@ -16,6 +16,8 @@ type Finding struct {
 	Image    string `json:"image,omitempty"`
 	Tag      string `json:"tag,omitempty"`
 	Message  string `json:"message"`
+
+	Refs []string `json:"-"`
 }
 
 func Sort(findings []Finding) {

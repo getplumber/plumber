@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a merge request, and its title runs as code in a job that holds NPM_TOKEN and PREVIEW_DEPLOY_TOKEN.
   A member has to start the pipeline of a fork in this project.
+path: injected_text
 source: reconstruction of a GitLab merge request preview job with an injected title
 captured: '2026-10-03'
 group: incident

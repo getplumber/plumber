@@ -1,0 +1,11 @@
+letter: D
+why: Anyone can open an issue, and its title runs as code in a job that holds DEPLOY_KEY. It only runs after a member adds a label.
+path: injected_text
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

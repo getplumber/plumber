@@ -83,7 +83,7 @@ func TestEval(t *testing.T) {
 			name:  "no such policy",
 			pkg:   "github.workflow.container.missing",
 			input: settings(),
-			want:  want{error: errorContains("data.github.workflow.container.missing.deny returned no deny set")},
+			want:  want{error: errorContains("data.github.workflow.container.missing.deny returned no set")},
 		},
 		{
 			name:  "input not encodable",
@@ -101,6 +101,43 @@ func TestEval(t *testing.T) {
 				return
 			}
 			assert.Equal(t, tt.want.findings, got)
+		})
+	}
+}
+
+func TestPaths(t *testing.T) {
+	t.Parallel()
+	job := map[string]any{
+		"link": map[string]any{"code": "GH-WORKFLOW-RUN-1", "file": "ci.yml", "line": 7, "refs": []string{"github.event.issue.title"}},
+		"file": "ci.yml", "line": 4, "conditions": []any{}, "environment": map[string]any{"value": ""}, "permissions": []any{},
+		"events":  []any{map[string]any{"name": "issues", "file": "ci.yml", "line": 1, "types": []any{}, "upstream": []any{}}},
+		"secrets": []any{map[string]any{"name": "KEY", "file": "ci.yml", "line": 9}},
+	}
+	type want struct {
+		titles []string
+		error  assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name  string
+		pkg   string
+		input any
+		want  want
+	}{
+		{name: "a path", pkg: "github.attack.injected_text", input: map[string]any{"jobs": []any{job}}, want: want{titles: []string{"Anyone who opens an issue can use KEY"}, error: assert.NoError}},
+		{name: "no path", pkg: "github.attack.injected_text", input: map[string]any{"jobs": []any{}}, want: want{error: assert.NoError}},
+		{name: "no such policy", pkg: "github.attack.missing", want: want{error: errorContains("data.github.attack.missing.paths returned no set")}},
+		{name: "input not encodable", pkg: "github.attack.injected_text", input: func() {}, want: want{error: errorContains("evaluate data.github.attack.injected_text.paths")}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			paths, err := Paths(t.Context(), tt.pkg, tt.input)
+			tt.want.error(t, err)
+			var titles []string
+			for _, p := range paths {
+				titles = append(titles, p.Title)
+			}
+			assert.Equal(t, tt.want.titles, titles)
 		})
 	}
 }
@@ -170,8 +207,8 @@ func TestFindings(t *testing.T) {
 	}{
 		{
 			name: "severity of the code",
-			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a"}}),
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium"}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}}}),
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}}}, error: assert.NoError},
 		},
 		{
 			name: "severity set by the policy",
@@ -184,10 +221,10 @@ func TestFindings(t *testing.T) {
 			want: want{error: errorContains("the catalog has no GL-CI-IMAGE-999")},
 		},
 		{name: "empty deny set", rs: result([]any{}), want: want{findings: []finding.Finding{}, error: assert.NoError}},
-		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no deny set")}},
-		{name: "two results", rs: append(result([]any{}), result([]any{})...), want: want{error: errorContains("returned no deny set")}},
-		{name: "not a set", rs: result("x"), want: want{error: errorContains("decode the findings")}},
-		{name: "value JSON can't encode", rs: result(func() {}), want: want{error: errorContains("encode the findings")}},
+		{name: "empty result", rs: rego.ResultSet{}, want: want{error: errorContains("returned no set")}},
+		{name: "two results", rs: append(result([]any{}), result([]any{})...), want: want{error: errorContains("returned no set")}},
+		{name: "not a set", rs: result("x"), want: want{error: errorContains("decode data.p.deny")}},
+		{name: "value JSON can't encode", rs: result(func() {}), want: want{error: errorContains("encode data.p.deny")}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

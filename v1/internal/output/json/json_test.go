@@ -22,6 +22,7 @@ func TestWrite(t *testing.T) {
 	tests := []struct {
 		name     string
 		findings []finding.Finding
+		paths    []finding.Path
 		want     want
 	}{
 		{
@@ -48,12 +49,40 @@ func TestWrite(t *testing.T) {
 			findings: nil,
 			want:     want{error: assert.NoError, output: "{\n  \"findings\": []\n}\n"},
 		},
+		{
+			name:  "a path, without the file of a setting",
+			paths: []finding.Path{{Analyzer: "gitlab", Grade: "D", Title: "t", Steps: []finding.Step{{Kind: "link", Code: "c", File: "f", Line: 2, Text: "a"}, {Kind: "barrier", Text: "b"}}}},
+			want: want{error: assert.NoError, output: `{
+  "paths": [
+    {
+      "analyzer": "gitlab",
+      "grade": "D",
+      "title": "t",
+      "steps": [
+        {
+          "kind": "link",
+          "code": "c",
+          "file": "f",
+          "line": 2,
+          "text": "a"
+        },
+        {
+          "kind": "barrier",
+          "text": "b"
+        }
+      ]
+    }
+  ],
+  "findings": []
+}
+`},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var b bytes.Buffer
-			tt.want.error(t, Write(&b, report.Report{Findings: tt.findings}))
+			tt.want.error(t, Write(&b, report.Report{Findings: tt.findings, Paths: tt.paths}))
 			assert.Equal(t, tt.want.output, b.String())
 		})
 	}

@@ -32,6 +32,8 @@ func (c *Config) ruleWhens(r ref) []Keyword {
 type Rule struct {
 	If   string `json:"if"`
 	When string `json:"when"`
+
+	Plumber RuleFacts `json:"-"`
 }
 
 func (c *Config) rules(r ref) []Rule {
@@ -40,7 +42,7 @@ func (c *Config) rules(r ref) []Rule {
 		if item.node.Kind != yaml.MappingNode {
 			return
 		}
-		var rule Rule
+		rule := Rule{Plumber: RuleFacts{File: item.file, Line: item.node.Line}}
 		if k := c.setting(c.value(item, "if")); k != nil {
 			rule.If = k.Value
 		}

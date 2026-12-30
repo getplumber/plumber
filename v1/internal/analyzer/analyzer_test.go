@@ -27,6 +27,7 @@ type fake struct {
 	flags          []Flag
 	controls       []check.Control
 	findings       []finding.Finding
+	paths          []finding.Path
 	err            error
 	ran            *[]string
 	seen           *Input
@@ -38,7 +39,7 @@ func (f fake) Markers() []string         { return f.markers }
 func (f fake) Flags() []Flag             { return f.flags }
 func (f fake) Controls() []check.Control { return f.controls }
 
-func (f fake) Run(_ context.Context, in Input, controls []check.Control) ([]finding.Finding, error) {
+func (f fake) Run(_ context.Context, in Input, controls []check.Control) (Result, error) {
 	if f.seen != nil {
 		*f.seen = in
 	}
@@ -47,7 +48,7 @@ func (f fake) Run(_ context.Context, in Input, controls []check.Control) ([]find
 			*f.ran = append(*f.ran, f.name+"."+c.Name)
 		}
 	}
-	return f.findings, f.err
+	return Result{Findings: f.findings, Paths: f.paths}, f.err
 }
 
 func TestInputOffline(t *testing.T) {
@@ -98,7 +99,7 @@ func TestEvaluate(t *testing.T) {
 		{
 			name:     "a check without its policy",
 			controls: []check.Control{{Name: "container", Checks: []check.Check{missing}}},
-			want:     want{error: errorContains("container.missing: data.github.workflow.container.missing.deny returned no deny set")},
+			want:     want{error: errorContains("container.missing: data.github.workflow.container.missing.deny returned no set")},
 		},
 	}
 	for _, tt := range tests {
