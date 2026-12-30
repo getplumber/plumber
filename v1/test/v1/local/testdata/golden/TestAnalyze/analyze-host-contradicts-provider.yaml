@@ -2,4 +2,4 @@ command: plumber analyze --provider gitlab https://github.com/a/b
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: github.com is a GitHub host: drop --provider gitlab
+  ERR github.com is a GitHub host: drop --provider gitlab

@@ -2,4 +2,4 @@ command: plumber config generate
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: .plumber.yaml already exists: use --force to overwrite it
+  ERR .plumber.yaml already exists: use --force to overwrite it

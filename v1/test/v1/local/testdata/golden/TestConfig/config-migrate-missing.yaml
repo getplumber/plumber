@@ -2,4 +2,4 @@ command: plumber config migrate -c missing.yaml
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: read missing.yaml: open missing.yaml: no such file or directory
+  ERR read missing.yaml: open missing.yaml: no such file or directory

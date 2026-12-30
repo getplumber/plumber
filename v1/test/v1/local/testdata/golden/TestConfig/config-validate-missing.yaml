@@ -2,4 +2,4 @@ command: plumber config validate -c missing.yaml
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: read the configuration: open missing.yaml: no such file or directory
+  ERR read the configuration: open missing.yaml: no such file or directory

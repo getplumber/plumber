@@ -2,4 +2,4 @@ command: plumber analyze --nope
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: unknown flag: --nope
+  ERR unknown flag: --nope

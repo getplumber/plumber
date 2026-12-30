@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/cli/version"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 )
 
 func equalError(s string) assert.ErrorAssertionFunc {
@@ -137,6 +138,7 @@ func TestRootCommandExecute(t *testing.T) {
 	type want struct {
 		error  assert.ErrorAssertionFunc
 		stdout string
+		stderr string
 	}
 	tests := []struct {
 		name string
@@ -154,16 +156,16 @@ func TestRootCommandExecute(t *testing.T) {
 			args: []string{"version", "--no-color"},
 			want: want{error: assert.NoError, stdout: "plumber has version 1.2.3 built with go1.0 from abc on today\n"},
 		},
-		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version")}},
-		{name: "no -v shorthand", args: []string{"-v"}, want: want{error: equalError("unknown shorthand flag: 'v' in -v")}},
+		{name: "no --version flag", args: []string{"--version"}, want: want{error: equalError("unknown flag: --version"), stderr: "ERR unknown flag: --version\n"}},
+		{name: "no -v shorthand", args: []string{"-v"}, want: want{error: equalError("unknown shorthand flag: 'v' in -v"), stderr: "ERR unknown shorthand flag: 'v' in -v\n"}},
 		{name: "no argument prints the help", args: nil, want: want{error: assert.NoError, stdout: "Plumber scans"}},
-		{name: "unknown command", args: []string{"bogus"}, want: want{error: equalError(`unknown command "bogus" for "plumber"`)}},
+		{name: "unknown command", args: []string{"bogus"}, want: want{error: equalError(`unknown command "bogus" for "plumber"`), stderr: "ERR unknown command \"bogus\" for \"plumber\"\n"}},
 		{
 			name: "-c reaches a subcommand",
 			args: []string{"config", "validate", "-c", "missing.yaml"},
 			want: want{error: func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 				return assert.ErrorContains(t, err, "open missing.yaml", msgAndArgs...)
-			}},
+			}, stderr: "ERR read the configuration: open missing.yaml: no such file or directory\n"},
 		},
 		{
 			name: "a command's error comes back as it is",
@@ -171,7 +173,13 @@ func TestRootCommandExecute(t *testing.T) {
 			err:  errFailed,
 			want: want{error: func(t assert.TestingT, err error, msgAndArgs ...any) bool {
 				return assert.ErrorIs(t, err, errFailed, msgAndArgs...)
-			}},
+			}, stderr: "ERR failed\n"},
+		},
+		{
+			name: "an error that a command has reported isn't printed again",
+			args: []string{"degraded"},
+			err:  &exitcode.Error{Code: exitcode.Degraded},
+			want: want{error: assert.Error},
 		},
 	}
 	for _, tt := range tests {
@@ -189,7 +197,7 @@ func TestRootCommandExecute(t *testing.T) {
 			} else {
 				assert.True(t, strings.HasPrefix(stdout.String(), tt.want.stdout), "stdout %q has no prefix %q", stdout, tt.want.stdout)
 			}
-			assert.Empty(t, stderr.String(), "the root prints nothing")
+			assert.Equal(t, tt.want.stderr, stderr.String())
 		})
 	}
 }

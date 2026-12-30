@@ -2,4 +2,4 @@ command: plumber analyze --provider github a/b -c overlay.plumber.yaml --control
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: controls turned off in the configuration: github.workflow.container
+  ERR controls turned off in the configuration: github.workflow.container
