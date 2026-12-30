@@ -1,0 +1,35 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls gitlab.ci.image,gitlab.project.protection -o report.json
+exit: 3
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "GL-CI-IMAGE-2",
+        "control": "ci.image",
+        "file": ".gitlab-ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 4,
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
+        "severity": "low",
+        "tag": "latest"
+      },
+      {
+        "analyzer": "gitlab",
+        "code": "GL-CI-IMAGE-3",
+        "control": "ci.image",
+        "file": ".gitlab-ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 4,
+        "message": "Job `build` uses image `node:latest` without a digest.",
+        "severity": "low",
+        "tag": "latest"
+      }
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    }
+  }

@@ -17,6 +17,7 @@ type e2eCase struct {
 	name   string
 	args   []string
 	inputs []string
+	public bool
 }
 
 func runRows(t *testing.T, provider string, tests []e2eCase) {
@@ -59,9 +60,16 @@ func runE2E(t *testing.T, provider string, tt e2eCase) {
 
 func run(t *testing.T, provider string, tt e2eCase) *golden {
 	t.Helper()
-	sb := newSandbox(t, provider, tt, token(t, provider))
+	sb := newSandbox(t, provider, tt)
+	if !tt.public {
+		sb.envs = append(sb.envs, token(t, provider))
+	}
 
 	stdout, stderr, code := runRetrying(t, sb, provider, tt.args)
+
+	if tt.public && strings.Contains(stdout+stderr, "rate limit") {
+		t.Skip("the hourly limit of requests without a token is reached: nothing was compared")
+	}
 
 	got, err := sb.newGolden(tt, code)
 	if err != nil {

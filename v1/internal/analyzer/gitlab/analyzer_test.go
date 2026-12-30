@@ -161,7 +161,7 @@ func TestAnalyzerDocument(t *testing.T) {
 			want: want{
 				findings: []string{"GL-CI-IMAGE-2 lint ci/a.yml:2 l:latest", "GL-CI-IMAGE-3 lint ci/a.yml:2 l:latest"},
 				logs: []string{"gitlab: the resolved pipeline isn't read (the lint API failed: 403 Forbidden), so the run reads ci/main.yml " +
-					"and its include:local files, and 1 include of ci/main.yml isn't in the repository and isn't read"},
+					"and its include:local files (other includes, not read: 1)"},
 				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "the lint API failed: 403 Forbidden"}},
 			},
 		},
@@ -180,6 +180,18 @@ func TestAnalyzerDocument(t *testing.T) {
 			want: want{
 				logs:     []string{"so the run reads .gitlab-ci.yml and its include:local files\n"},
 				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "x"}},
+			},
+		},
+		{
+			name: "lint fails, and so does the read of an include",
+			pipeline: &model.Pipeline{
+				ConfigPath: ".gitlab-ci.yml",
+				Files:      unreadableInclude{fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: a.yml\n")}}},
+				LintError:  errors.New("x"),
+			},
+			want: want{
+				logs:     []string{"so the run reads .gitlab-ci.yml and its include:local files\n"},
+				degraded: []report.Degradation{{Subject: "the CI file a.yml", Reason: "permission denied"}, {Subject: "the resolved pipeline", Reason: "x"}},
 			},
 		},
 		{
@@ -397,6 +409,23 @@ func TestAnalyzerRun(t *testing.T) {
 				requests: slices.Concat(session, pipelineReads),
 				logs:     "gitlab: the resolved pipeline isn't read",
 				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "missing right"}},
+			},
+		},
+		{
+			name: "lint fails and the CI file is in another project: its checks don't run",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+			},
+			controls: pipelineOnly,
+			want: want{
+				requests: slices.Concat(session, pipelineReads),
+				logs:     ".gitlab-ci.yml: it isn't in the repository",
+				degraded: []report.Degradation{
+					{Subject: "gitlab.ci.image.forbidden_tags", Reason: ".gitlab-ci.yml: it isn't in the repository", NotRun: true},
+					{Subject: "the resolved pipeline", Reason: "missing right"},
+				},
 			},
 		},
 		{

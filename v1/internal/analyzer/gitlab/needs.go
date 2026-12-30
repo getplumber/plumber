@@ -2,6 +2,8 @@ package gitlab
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
@@ -11,6 +13,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
+	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
 
@@ -43,20 +46,30 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.N
 		listed.Do(func() { project, projectErr = r.projectVariables(ctx) })
 		return project
 	}
-	return map[string]analyzer.NeedReader{
+	readers := map[string]analyzer.NeedReader{
 		need.Pipeline.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			return nil
 		},
 		need.IncludeRefs.Name: func(ctx context.Context) error {
 			pipeline(ctx)
+			if err := f.unresolved(); err != nil {
+				return err
+			}
 			r.collisions(ctx, f.pipeline.Includes)
 			return nil
 		},
 		need.IncludeVersions.Name: func(ctx context.Context) error {
 			pipeline(ctx)
+			if err := f.unresolved(); err != nil {
+				return err
+			}
 			r.latestVersions(ctx, f.pipeline.Includes)
 			return nil
+		},
+		need.Includes.Name: func(ctx context.Context) error {
+			pipeline(ctx)
+			return f.unresolved()
 		},
 		need.VariableValues.Name: func(ctx context.Context) error {
 			f.variables = r.variables(ctx, func() []*gitlab.ProjectVariable { return listProject(ctx) })
@@ -72,6 +85,10 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.N
 		},
 		need.Project.Name: func(context.Context) error {
 			f.project = new(r.describe())
+			return nil
+		},
+		need.Registry.Name: func(context.Context) error {
+			r.noteRegistry()
 			return nil
 		},
 		need.ProtectedBranches.Name: func(ctx context.Context) (err error) {
@@ -118,6 +135,28 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.N
 			pipeline(ctx)
 			return nil
 		},
+	}
+	if r.s.Anonymous {
+		refuseMemberSettings(readers)
+	}
+	return readers
+}
+
+func (f *fetched) unresolved() error {
+	p := f.pipeline
+	if p.LintError == nil || errors.Is(p.LintError, errInvalidPipeline) {
+		return nil
+	}
+	_, unread, err := Load(p.Files, p.ConfigPath)
+	if _, missing := fs.ReadFile(p.Files, p.ConfigPath); err != nil || missing != nil || unread.missing+len(unread.failed) > 0 {
+		return p.LintError
+	}
+	return nil
+}
+
+func refuseMemberSettings(readers map[string]analyzer.NeedReader) {
+	for _, n := range []check.Need{need.ProtectedTags, need.ApprovalRules, need.ApprovalSettings, need.MergeSettings, need.CacheSettings, need.Members} {
+		readers[n.Name] = func(context.Context) error { return errNoToken }
 	}
 }
 

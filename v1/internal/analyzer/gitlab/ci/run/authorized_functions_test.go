@@ -21,7 +21,7 @@ func TestAuthorizedFunctions(t *testing.T) {
 	ck := AuthorizedFunctions(cfg)
 	assert.Equal(t, "authorized_functions", ck.Name)
 	assert.Equal(t, "gitlab.ci.run.authorized_functions", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Registry)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{Jobs: []model.Job{{
 		Name:    "build",
 		Plumber: model.JobFacts{Functions: []model.Function{{Ref: "registry.gitlab.com/acme/greet:1", Kind: model.Remote, File: ".gitlab-ci.yml", Line: 4}}},

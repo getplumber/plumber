@@ -20,7 +20,7 @@ func TestRequiredTemplates(t *testing.T) {
 	ck := RequiredTemplates(cfg)
 	assert.Equal(t, "required_templates", ck.Name)
 	assert.Equal(t, "gitlab.ci.include.required_templates", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, need.Includes}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

@@ -31,7 +31,15 @@ func TestClientRemote(t *testing.T) {
 				URL: "https://gitlab.com/g/p.git", Commit: sha, Auth: git.Auth{User: "oauth2", Token: "t"},
 			}},
 		},
-		{name: "no token", want: want{error: errorContains("GitLab needs a token: export GITLAB_TOKEN")}},
+		{
+			name: "no token",
+			routes: map[string]route{
+				projectPath:        {anonymous: true, body: `{"id": 1, "default_branch": "main"}`},
+				commitPath("main"): {anonymous: true, body: `{"id": "` + sha + `"}`},
+				graphqlPath:        {anonymous: true, body: `{"data": {"project": {"ciConfigPathOrDefault": ".gitlab-ci.yml"}}}`},
+			},
+			want: want{error: assert.NoError, remote: git.Remote{URL: "https://gitlab.com/g/p.git", Commit: sha, Auth: git.Auth{User: "oauth2"}}},
+		},
 		{name: "ref not resolved", token: "t", want: want{error: errorContains("project g/p not found, or the token can't read it")}},
 	}
 	for _, tt := range tests {

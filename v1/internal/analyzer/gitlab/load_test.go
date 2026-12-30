@@ -2,6 +2,8 @@ package gitlab
 
 import (
 	"io/fs"
+	"maps"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -22,7 +24,8 @@ func TestLoad(t *testing.T) {
 	type want struct {
 		jobs     []model.Job
 		includes []model.IncludeEntry
-		unread   int
+		missing  int
+		failed   []string
 		error    string
 	}
 	tests := []struct {
@@ -41,7 +44,25 @@ func TestLoad(t *testing.T) {
 					{Name: "build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true, Origin: model.Hardcoded, Keywords: []string{"image"}}, Image: &model.Image{Name: "node:22", Plumber: model.ImageFacts{File: ".gitlab-ci.yml", Line: 3}}},
 				},
 				includes: []model.IncludeEntry{entry(model.NewIncludeEntry("local", "a.yml", ""), ".gitlab-ci.yml", 1), entry(model.NewIncludeEntry("local", "b.yml", ""), ".gitlab-ci.yml", 1)},
-				unread:   1,
+				missing:  1,
+			},
+		},
+		{
+			name:  "an include that fails to be read is told apart from a missing one",
+			path:  ".gitlab-ci.yml",
+			files: unreadableInclude{fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: a.yml\n")}}},
+			want: want{
+				jobs: []model.Job{}, failed: []string{"a.yml"},
+				includes: []model.IncludeEntry{entry(model.NewIncludeEntry("local", "a.yml", ""), ".gitlab-ci.yml", 1)},
+			},
+		},
+		{
+			name:  "a path that isn't valid counts as missing",
+			path:  ".gitlab-ci.yml",
+			files: fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: ../a.yml\n")}},
+			want: want{
+				jobs: []model.Job{}, missing: 1,
+				includes: []model.IncludeEntry{entry(model.NewIncludeEntry("local", "../a.yml", ""), ".gitlab-ci.yml", 1)},
 			},
 		},
 		{name: "no CI file is a configuration without a job", path: "ci.yml", files: fstest.MapFS{}, want: want{jobs: []model.Job{}, includes: []model.IncludeEntry{}}},
@@ -60,7 +81,8 @@ func TestLoad(t *testing.T) {
 			assert.Equal(t, tt.path, in.CI.Plumber.Path)
 			assert.Equal(t, tt.want.jobs, in.CI.Jobs)
 			assert.Equal(t, tt.want.includes, in.CI.Includes)
-			assert.Equal(t, tt.want.unread, unread)
+			assert.Equal(t, tt.want.missing, unread.missing)
+			assert.ElementsMatch(t, tt.want.failed, slices.Collect(maps.Keys(unread.failed)))
 		})
 	}
 }

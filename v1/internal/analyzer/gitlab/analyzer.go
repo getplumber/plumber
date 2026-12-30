@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"path"
 	"strings"
 
@@ -120,8 +121,8 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 
 func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
-	if unread > 0 {
-		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(unread, a.file()))
+	if n := unread.missing + len(unread.failed); n > 0 {
+		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(n, a.file()))
 	}
 	if err != nil {
 		return nil, err
@@ -133,16 +134,7 @@ func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.
 
 func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]model.Variable) (*document.Document, error) {
 	if p.LintError != nil {
-		doc, unread, err := Load(p.Files, p.ConfigPath)
-		msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)
-		if unread > 0 {
-			msg += ", and " + unreadIncludes(unread, p.ConfigPath)
-		}
-		in.Log.Warn().Msg(msg)
-		if !errors.Is(p.LintError, errInvalidPipeline) {
-			in.Degraded.NotRead("the resolved pipeline", reason(p.LintError))
-		}
-		return doc, err
+		return readFiles(in, name, p)
 	}
 	for _, inc := range p.Includes {
 		if inc.Plumber.Err != nil {
@@ -151,6 +143,29 @@ func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]mod
 		}
 	}
 	return Resolve(p, vars)
+}
+
+func readFiles(in analyzer.Input, name string, p *model.Pipeline) (*document.Document, error) {
+	doc, unread, err := Load(p.Files, p.ConfigPath)
+	if err != nil {
+		return nil, err
+	}
+	msg := fmt.Sprintf("%s: the resolved pipeline isn't read (%v), so the run reads %s and its include:local files", name, p.LintError, p.ConfigPath)
+	if unread.missing > 0 {
+		msg += fmt.Sprintf(" (other includes, not read: %d)", unread.missing)
+	}
+	in.Log.Warn().Msg(msg)
+	for file, readErr := range unread.failed {
+		in.Degraded.NotRead("the CI file "+file, reason(readErr))
+	}
+	if errors.Is(p.LintError, errInvalidPipeline) {
+		return doc, nil
+	}
+	in.Degraded.NotRead("the resolved pipeline", reason(p.LintError))
+	if _, err := fs.ReadFile(p.Files, p.ConfigPath); err != nil {
+		doc.CI.Plumber.Unread = &model.Problem{File: p.ConfigPath, Message: "it isn't in the repository"}
+	}
+	return doc, nil
 }
 
 func unreadIncludes(n int, file string) string {

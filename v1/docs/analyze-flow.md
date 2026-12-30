@@ -5,7 +5,7 @@ text and JSON aren't built yet.
 
 A run has five phases before the evaluation:
 
-1. Preflight: the token is set, it can read the repository, and the ref exists. `analyze --offline` skips it.
+1. Preflight: the repository can be read, and the ref exists. GitHub also needs a token. `analyze --offline` skips it.
 2. Source: the files of the working directory, or of a remote repository at one commit.
 3. Static analysis: each analyzer checks its own files, such as the workflows, `.gitlab-ci.yml` or the mise files.
 4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
@@ -115,9 +115,25 @@ Usage errors, besides a malformed target and a provider that can't be settled:
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
 
-- a token is set for the host;
-- the token can read the repository;
+- on GitHub, a token is set for the host;
+- the repository can be read, with the token or, on GitLab, without one when the project is public;
 - the ref exists.
+
+On GitLab, a run without a token starts with a warning that names `GITLAB_TOKEN`, and its error about a project it can't
+read says that the project may be private. It lists what GitLab doesn't show it, with the reason "needs a token":
+
+- the CI/CD variables, and the [settings](#settings) that only a member or a signed-in user can read: the protected
+  tags, the approvals, the merge settings, the cache settings and the members. The run sends no request for them;
+- the resolved pipeline, which GitLab.com gives without a token for some projects only. The run then reads the CI file
+  and its `include:local` files, apart from those written with a `*`. When another include is left, the checks that
+  need all of them are "not run". A pipeline that GitLab finds invalid is listed too, because it can include a private
+  file;
+- on a self-managed GitLab, the address of the container registry, which is then a guess.
+
+The REST API also hides the path of the CI file, so the run reads it with GraphQL. GitLab.com allows 60 requests an hour
+from one address without a token, and a run sends about 15 to 30, or more with many includes. Once the limit is reached,
+the reads that are left are listed with the reason "rate limit reached". When it is reached before the project or its CI
+file is read, the run stops with exit code 2.
 
 The rights that the settings need aren't a preflight check: see [Settings](#settings). An offline run needs no
 token and no network.
@@ -264,7 +280,7 @@ degraded: 2 checks not run, 1 read failed
   the script ci/deploy.sh             permission denied
 ```
 
-The reason is "missing right" for a refused call or a role too low for the read, "rate limit reached" or "not found, or
+The reason is "missing right" for a refused call or a role too low for the read, "rate limit reached", "not found, or
 the token can't read it" on GitHub, "call failed (502)" for another HTTP status, and the error itself otherwise. An
 offline run reads no setting: its settings checks are in the offline "not run" line, and its exit code doesn't change.
 Once `plumber doctor` exists, the list ends with a line that points at it.

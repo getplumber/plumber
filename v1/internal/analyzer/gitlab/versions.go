@@ -94,7 +94,7 @@ func (r *reader) catalog(ctx context.Context, project string) ([]release, error)
 			} `json:"versions"`
 		} `json:"ciCatalogResource"`
 	}
-	if err := r.graphql(ctx, catalogQuery, project, &data); err != nil {
+	if err := r.s.Query(ctx, catalogQuery, project, &data); err != nil {
 		return nil, err
 	}
 	if data.Resource == nil {

@@ -33,10 +33,20 @@ func TestReaderVariables(t *testing.T) {
 		degraded  []report.Degradation
 	}
 	tests := []struct {
-		name   string
-		routes map[string]route
-		want   want
+		name      string
+		routes    map[string]route
+		anonymous bool
+		want      want
 	}{
+		{
+			name:      "no token: the list says that they aren't read",
+			routes:    map[string]route{projectPath: projectWith(`null`)},
+			anonymous: true,
+			want: want{
+				variables: map[string]model.Variable{}, reason: "needs a token",
+				degraded: []report.Degradation{{Subject: "the CI/CD variables of project g/p", Reason: "needs a token"}},
+			},
+		},
 		{
 			name:   "no membership: GitLab refuses",
 			routes: map[string]route{projectPath: projectWith(`null`), projectVars: forbidden},
@@ -133,7 +143,7 @@ func TestReaderVariables(t *testing.T) {
 			srv, got := server(t, tt.routes)
 			var logs bytes.Buffer
 			r := testReader(t, srv, &logs)
-			r.degraded = &analyzer.Degraded{}
+			r.degraded, r.s.Anonymous = &analyzer.Degraded{}, tt.anonymous
 			project, err := r.projectVariables(t.Context())
 			why := ""
 			if err != nil {

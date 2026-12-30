@@ -41,17 +41,17 @@ func TestAuthorizedRunners(t *testing.T) {
 		cfg  setting.AuthorizedRunners
 		want want
 	}{
-		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableValues), need.Scripts}}},
+		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, need.Includes, check.Optional(need.Project), check.Optional(need.VariableValues), need.Scripts}}},
 		{
 			name: "every job in scope: no script to read",
 			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}},
-			want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project)}},
+			want: want{needs: []check.Need{need.Pipeline, need.Includes, check.Optional(need.Project)}},
 		},
 		{
 			name: "hosted runners forbidden: the host isn't known offline",
 			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}, ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
-				needs:   []check.Need{need.Pipeline, check.Optional(need.Project)},
+				needs:   []check.Need{need.Pipeline, need.Includes, check.Optional(need.Project)},
 				notices: []check.OfflineNotice{{Text: "the GitLab host isn't known without CI_SERVER_FQDN, so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", Unless: []string{"CI_SERVER_FQDN"}}},
 			},
 		},

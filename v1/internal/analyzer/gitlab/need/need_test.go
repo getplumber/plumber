@@ -11,8 +11,10 @@ import (
 func TestNeeds(t *testing.T) {
 	t.Parallel()
 	assert.Equal(t, check.Need{Name: "pipeline", Offline: true}, Pipeline)
+	assert.Equal(t, check.Need{Name: "all includes", Offline: true}, Includes)
 	assert.Equal(t, check.Need{Name: "variables"}, VariableValues)
 	assert.Equal(t, check.Need{Name: "project"}, Project)
+	assert.Equal(t, check.Need{Name: "registry address"}, Registry)
 	assert.Equal(t, check.Need{Name: "refs"}, IncludeRefs)
 	assert.Equal(t, check.Need{Name: "scripts", Offline: true}, Scripts)
 }

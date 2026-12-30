@@ -2,9 +2,9 @@
 
 Plumber reads its tokens from environment variables only, and
 [analyze-flow.md](../analyze-flow.md#inputs-configuration-and-preflight) lists them. go-gh would look a token up in
-gh's own configuration when it gets none, so the GitHub client always passes one explicitly and fails before the
-first request when the environment has none. It also sets `LogIgnoreEnv`, so that `GH_DEBUG` can't print the
-requests.
+gh's own configuration when it gets none, so the GitHub client always passes one explicitly and fails before the first
+request when the environment has none. It also sets `LogIgnoreEnv`, so that `GH_DEBUG` can't print the requests. The
+GitLab client goes on without one, for public projects.
 
 No other variable is a setting. Plumber also reads what the CI sets: offline, these variables give the repository, its
 host, its registry and its default branch, and `GITHUB_ACTIONS` and `GITLAB_CI` turn colors on. `NO_COLOR` turns them
@@ -13,4 +13,5 @@ off. Every setting is a flag or a key of `.plumber.yaml`, so that the command li
 `PLUMBER_CONFIG`, `PLUMBER_ANALYZE_REF` and `PLUMBER_ANALYZE_MIN_SCORE` became `--log-level`, `-c`, `--ref` and
 `--min-score`, and a leftover one is ignored. A token stays a variable: as a flag it would show up in `ps`, in shell
 history and in CI logs that print the command, and it can't change a run without anyone noticing, since a remote run
-without one fails. Tests that write to the environment don't run in parallel.
+without one fails on GitHub, and warns and lists what it can't read on GitLab. Tests that write to the environment
+don't run in parallel.

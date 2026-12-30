@@ -2,6 +2,7 @@ package gitlab
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/url"
@@ -9,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
+
+	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 func TestReason(t *testing.T) {
@@ -28,6 +31,8 @@ func TestReason(t *testing.T) {
 		{name: "settings GitLab leaves out", err: errHiddenSettings, want: want{reason: "missing right"}},
 		{name: "refused", err: response(http.StatusForbidden), want: want{reason: "missing right"}},
 		{name: "no token", err: response(http.StatusUnauthorized), want: want{reason: "missing right"}},
+		{name: "the setting needs a token", err: errNoToken, want: want{reason: "needs a token"}},
+		{name: "too many requests", err: fmt.Errorf("read a.yml: %w", providergitlab.ErrRateLimit), want: want{reason: "rate limit reached"}},
 		{name: "a server error", err: response(http.StatusBadGateway), want: want{reason: "call failed (502)"}},
 		{name: "a GraphQL query refused", err: &gitlab.GraphQLResponseError{Err: response(http.StatusBadRequest)}, want: want{reason: "call failed (400)"}},
 		{name: "a file", err: &fs.PathError{Op: "read", Path: "/w/deploy.sh", Err: errors.New("is a directory")}, want: want{reason: "is a directory"}},

@@ -11,5 +11,5 @@ import (
 func ForbiddenTags(cfg setting.ForbiddenTags) check.Check {
 	return check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", cfg, func(doc *document.Document) (any, error) {
 		return sharedimage.ForbiddenTagsInput(jobImages(doc.CI), cfg), nil
-	}).WithNeeds(need.WithPaths(need.Pipeline, check.Optional(need.VariableValues), check.Optional(need.Project))...)
+	}).WithNeeds(need.WithPaths(need.Pipeline, check.Optional(need.VariableValues), check.Optional(need.Project), check.Optional(need.Registry))...)
 }

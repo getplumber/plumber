@@ -88,11 +88,12 @@ func TestNewCmd(t *testing.T) {
 		out   string
 	}
 	tests := []struct {
-		name string
-		env  map[string]string
-		cwd  string
-		args []string
-		want want
+		name     string
+		env      map[string]string
+		cwd      string
+		args     []string
+		canceled bool
+		want     want
 	}{
 		{name: "no target outside a clone", cwd: "empty", args: []string{}, want: want{error: errorContains("isn't a git clone")}},
 		{name: "two targets", args: []string{"o/r", "g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
@@ -167,14 +168,16 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: equalError(`a target names its host with a URL: write "https://github.com/o/r"`)},
 		},
 		{
-			name: "self-managed GitLab",
-			args: []string{"https://gitlab.corp.io/g/p"},
-			want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"},
+			name:     "self-managed GitLab",
+			args:     []string{"https://gitlab.corp.io/g/p"},
+			canceled: true,
+			want:     want{error: exitError(exitcode.Fatal), logs: "Export GITLAB_TOKEN"},
 		},
 		{
-			name: "provider from the configuration file",
-			args: []string{"https://code.corp.io/g/p", "-c", onlyGitLab},
-			want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"},
+			name:     "provider from the configuration file",
+			args:     []string{"https://code.corp.io/g/p", "-c", onlyGitLab},
+			canceled: true,
+			want:     want{error: exitError(exitcode.Fatal), logs: "Export GITLAB_TOKEN"},
 		},
 		{
 			name: "bad GitHub path",
@@ -182,7 +185,7 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)},
 		},
 		{name: "github no token", args: []string{"https://github.com/o/r"}, want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"}},
-		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"}},
+		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, canceled: true, want: want{error: exitError(exitcode.Fatal), logs: "Export GITLAB_TOKEN"}},
 		{
 			name: "offline with a target",
 			cwd:  "both",
@@ -260,7 +263,12 @@ func TestNewCmd(t *testing.T) {
 			cmd.SetOut(&out)
 			cmd.SetErr(&out)
 			cmd.SetArgs(tt.args)
-			tt.want.error(t, cmd.Execute())
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tt.canceled {
+				cancel()
+			}
+			tt.want.error(t, cmd.ExecuteContext(ctx))
 			assert.Contains(t, out.String(), tt.want.out)
 			if tt.want.logs == "" {
 				assert.Empty(t, logs.String())
