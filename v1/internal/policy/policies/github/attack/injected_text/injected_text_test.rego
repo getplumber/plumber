@@ -15,11 +15,11 @@ started(name) := {"name": name, "file": "ci.yml", "line": 2, "types": [], "upstr
 job := {
 	"link": {"code": "GH-WORKFLOW-RUN-1", "file": "action.yml", "line": 7, "refs": [title]},
 	"file": "ci.yml",
-	"job": "build",
 	"line": 4,
 	"events": [started("issues")],
 	"conditions": [],
-	"environment": {"value": ""},
+	"state": "",
+	"environments": [],
 	"secrets": [secret],
 	"permissions": [],
 }
@@ -32,6 +32,11 @@ upstream(events) := object.union(
 )
 
 condition(text) := {"conditions": [{"text": text, "excludes": []}]}
+
+environment(facts) := object.union(
+	{"event": "issues", "name": "prod", "unread": "", "file": "gate.yml", "line": 6, "known": true, "rules": []},
+	facts,
+)
 
 permission(scope, level) := {
 	"secrets": [],
@@ -51,7 +56,25 @@ letters := {
 	},
 	"a text the event doesn't carry": {"job": with_refs([branch]), "want": set()},
 	"nothing to reach": {"job": {"secrets": []}, "want": set()},
-	"an environment": {"job": {"environment": {"value": "prod"}}, "want": {"D"}},
+	"an environment nobody read": {"job": {"environments": [environment({"known": false})]}, "want": {"D"}},
+	"a workflow nobody read": {
+		"job": {"environments": [environment({"name": "", "unread": "acme/ci/x.yml@v1", "known": false})]},
+		"want": {"D"},
+	},
+	"an environment with a reviewer": {
+		"job": {"environments": [environment({"rules": ["branch_policy", "required_reviewers"]})]},
+		"want": {"D"},
+	},
+	"an environment without a reviewer": {
+		"job": {"environments": [environment({"rules": ["branch_policy", "wait_timer"]})]},
+		"want": {"E"},
+	},
+	"an environment of another event": {
+		"job": {"environments": [environment({"event": "push", "known": false})]},
+		"want": {"E"},
+	},
+	"a disabled workflow": {"job": {"state": "disabled_inactivity"}, "want": set()},
+	"an active workflow": {"job": {"state": "active"}, "want": {"E"}},
 	"a label": {"job": {"events": [object.union(started("issues"), {"types": ["labeled"]})]}, "want": {"D"}},
 	"a label or an opening": {
 		"job": {"events": [object.union(started("issues"), {"types": ["labeled", "opened"]})]},
@@ -109,7 +132,7 @@ test_title[name] if {
 }
 
 test_steps if {
-	found := policy.paths with input as {"jobs": [object.union(job, {"environment": {"value": "prod"}})]}
+	found := policy.paths with input as {"jobs": [object.union(job, {"environments": [environment({"known": false})]})]}
 	{p.steps | some p in found} == {[
 		{"kind": "entry", "file": "ci.yml", "line": 2, "text": "anyone can open an issue"},
 		{
@@ -121,8 +144,8 @@ test_steps if {
 		},
 		{
 			"kind": "barrier",
-			"file": "ci.yml",
-			"line": 4,
+			"file": "gate.yml",
+			"line": 6,
 			"text": "the environment `prod` may ask for an approval first",
 		},
 		{"kind": "target", "file": "ci.yml", "line": 9, "text": "the job holds `KEY`"},

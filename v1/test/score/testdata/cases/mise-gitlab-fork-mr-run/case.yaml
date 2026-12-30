@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a merge request, and mise runs the build task of its mise.toml in a job that holds NPM_TOKEN.
   A member has to start the pipeline of a fork in this project.
+path: untrusted_code
 source: written for this suite
 captured: '2026-12-29'
 group: written

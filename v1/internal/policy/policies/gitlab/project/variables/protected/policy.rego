@@ -13,6 +13,7 @@ deny contains {
 	"code": "GL-PROJECT-VARIABLES-1",
 	"file": "",
 	"line": 0,
+	"refs": [v.name],
 	"message": concat(" ", [
 		$"The CI/CD settings variable {_variable(v)} is not protected",
 		"and reaches pipelines on unprotected branches.",

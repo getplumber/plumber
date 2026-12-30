@@ -50,10 +50,10 @@ v1/
                              control/workflow/<control>/ and control/repository/<control>/
       gitlab/                the gitlab analyzer: reads the resolved pipeline, or the CI file and its include:local
                              files offline; model/, document/ and need/ as for github, and the checks in
-                             control/ci/<control>/ and control/project/<control>/
+                             control/ci/<control>/ and control/project/<control>/. Like github, it gathers the
+                             facts of the attack paths in attack/, one file per kind of path
       mise/                  the mise analyzer: model/, document/ and need/ as for github, the data several checks
-                             read in shape/, and the checks in control/<control>/; github and
-                             gitlab gather the facts of the attack paths in attack/
+                             read in shape/, and the checks in control/<control>/
       control/<control>/     the data work of a control both providers have
       registry/              builds every analyzer from the configuration, and lists their flags
     capability/              reads the shell of a CI script: its lines, the images it runs and the repository scripts

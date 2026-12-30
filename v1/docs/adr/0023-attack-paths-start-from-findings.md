@@ -23,5 +23,24 @@ earlier step whose name says that it checks access. A condition that says nothin
 word in a comment, stops nobody.
 
 A fact that isn't known adds nothing. Without `permissions:`, the token's rights depend on a setting that v1 doesn't
-read, so they aren't a target. An environment is a doubt until its rules are read. A fork's `pull_request` run has no
-secret and a read-only token, so it reaches nothing.
+read, so they aren't a target. A fork's `pull_request` run has no secret and a read-only token, so it reaches nothing.
+
+A job also waits for the jobs it needs, and for those of the workflow that calls it: their conditions and environments
+count as its own. When the job's `if` has `always()` or `failure()`, v1 evaluates it as if the needed job had failed,
+then as if it had been skipped: a gate counts when the job wouldn't run. The rules of the environments and the state of
+the workflows come from the provider. They are optional needs of the checks that start a path. An environment that isn't
+read is a doubt, one without a reviewer stops nobody, and a disabled workflow starts nothing.
+
+Since June 2026, `actions/checkout` refuses a fork's code in a `pull_request_target` or `workflow_run` run, unless the
+step sets `allow-unsafe-pr-checkout`. GitHub moved the tags `v2` to `v7` to versions that refuse. The `action.yml` of
+the version says so, since it has the input, and v1 already reads that file: there is no list of versions to keep. A
+checkout that refuses gives no path, because it stops every stranger. The finding stays.
+
+Downloading code isn't running it. Go reads the commands of each later step with a shell parser, and the policy looks
+for one that runs the repository's files, such as a build, a test or a local action. A step it doesn't know is a doubt,
+and so is a script that the parser can't read. A later checkout of the repository's own code in the same folder replaces
+the stranger's, so the steps after it are safe.
+
+On GitLab, a merge request pipeline always has the code of the merge request. What makes it dangerous is a secret that
+isn't protected, so the path starts from that finding. `gitlab.project.variables.protected` is off by default, and then
+there is no path.

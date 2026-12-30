@@ -1,6 +1,7 @@
-letter: E
-why: Anyone can open a pull request, and Frogbot scans its code in a job that holds FROGBOT_ACCESS_TOKEN. The environment
-  frogbot doesn't exist, so nobody approves the run.
+letter: B
+why: No way in from outside. Still, something it runs is not pinned, in a job with nothing to steal; it runs code
+  of its own organization from a branch or a tag; actions come from owners outside the trusted list. actions/checkout
+  refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/jfrog-secret-rotator-lambda
 commit: af437818c5198255e2b022c4bae72e0c18151201
 captured: '2026-10-15'

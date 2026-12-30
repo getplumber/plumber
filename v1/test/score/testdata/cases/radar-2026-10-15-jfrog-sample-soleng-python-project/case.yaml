@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds JF_ACCESS_TOKEN and
-  JF_URL. The environment frogbot makes a reviewer approve the run first.
+letter: C
+why: If docker/build-push-action@v5 is compromised, it runs in a job that holds JF_ACCESS_TOKEN. 3 other dependencies
+  can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/sample-soleng-python-project
 commit: 2aaea00eda6437574abb2aaf9ce6e8a8a3cf346a
 captured: '2026-10-15'

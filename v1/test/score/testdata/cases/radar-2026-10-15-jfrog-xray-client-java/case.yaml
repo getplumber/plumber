@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and test.yml runs its code in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
-  It only runs after a maintainer adds a label.
+letter: C
+why: If actions-ecosystem/action-remove-labels@v1 is compromised, it runs in a job that holds PLATFORM_ADMIN_TOKEN
+  and PLATFORM_URL. 2 other dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody
+  gets in that way.
 source: https://github.com/jfrog/xray-client-java
 commit: 65d667db53d817bf6de1744a3cd92cd8d3d7894b
 captured: '2026-10-15'

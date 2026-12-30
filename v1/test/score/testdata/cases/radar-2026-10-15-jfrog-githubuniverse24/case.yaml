@@ -1,6 +1,6 @@
-letter: E
-why: Anyone can open a pull request, and Frogbot scans its code in a job that holds JF_ACCESS_TOKEN. The environment
-  frogbot has no rule, so nobody approves the run.
+letter: C
+why: If docker/build-push-action@v5 is compromised, it runs in a job that holds JF_ACCESS_TOKEN. 3 other dependencies
+  can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/GitHubUniverse24
 commit: c35e31574f058495e79b34e116d543fb8e239662
 captured: '2026-10-15'

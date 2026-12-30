@@ -51,6 +51,7 @@ deny contains {
 	"line": checkout.line,
 	"job": checkout.job,
 	"ref": ref,
+	"refs": refs,
 	"triggers": events,
 	"message": concat("", [
 		$"`actions/checkout` fetches `{ref}` in a run that {listed} starts, ",
@@ -59,12 +60,8 @@ deny contains {
 } if {
 	some checkout in input.checkouts
 	not _guarded(checkout.conditions)
-	ref := min({source.ref |
-		some source in checkout.refs
-		some pattern in _untrusted
-		regex.match(pattern, source.ref)
-		not _guarded(source.conditions)
-	})
+	refs := _refs(checkout.refs)
+	ref := min(refs)
 	events := {event |
 		some run in checkout.runs
 		not _guarded(run.conditions)
@@ -74,6 +71,13 @@ deny contains {
 	}
 	events != set()
 	listed := concat(" or ", [$"`{event}`" | some event in events])
+}
+
+_refs(sources) := {source.ref |
+	some source in sources
+	some pattern in _untrusted
+	regex.match(pattern, source.ref)
+	not _guarded(source.conditions)
 }
 
 _guarded(conditions) if {

@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds FROGBOT_ACCESS_TOKEN
-  and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+letter: C
+why: If https://raw.githubusercontent.com/securego/gosec/master/install.sh is compromised, it runs in a job that
+  holds FROGBOT_ACCESS_TOKEN and FROGBOT_URL. 3 other dependencies can do the same. actions/checkout refuses the
+  code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/gomod-absolutizer
 commit: 2bf19fd6b65b1d5d7f3a88673216d836e3583806
 captured: '2026-10-15'

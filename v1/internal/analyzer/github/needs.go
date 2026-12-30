@@ -37,6 +37,14 @@ func needs(in analyzer.Input, doc *document.Document, controls []check.Control, 
 			doc.Rulesets, err = settings.rulesets(ctx)
 			return err
 		},
+		need.Environments.Name: func(ctx context.Context) (err error) {
+			doc.Environments, err = environments(ctx, in, doc)
+			return err
+		},
+		need.WorkflowStates.Name: func(ctx context.Context) (err error) {
+			doc.WorkflowStates, err = workflowStates(ctx, in, doc)
+			return err
+		},
 		need.Tags.Name: func(ctx context.Context) (err error) {
 			doc.Tags, err = settings.tags(ctx)
 			return err

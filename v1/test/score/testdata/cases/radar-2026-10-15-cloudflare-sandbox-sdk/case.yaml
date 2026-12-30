@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and pr-privileged.yml runs its code with CLOUDFLARE_API_TOKEN. The policy job
-  lets a fork in only after a maintainer adds the label ok-to-test.
+letter: C
+why: If peter-evans/dockerhub-description@v4 is compromised, it runs in a job that holds DOCKER_HUB_ACCESS_TOKEN
+  and DOCKER_HUB_USERNAME. One other dependency can do the same. actions/checkout refuses the code of a fork here,
+  so nobody gets in that way.
 source: https://github.com/cloudflare/sandbox-sdk
 commit: a080a659c5007b7e99cee6a4195ea164cfdc96e7
 captured: '2026-10-15'

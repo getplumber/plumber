@@ -1,6 +1,7 @@
-letter: D
-why: 'Anyone can open a pull request, and pr-check.yml installs its code with a token that can mark a commit as
-  green. It may be blocked: the job stops when GitHub gives no pull request number, which is common for forks.'
+letter: C
+why: If pypa/gh-action-pypi-publish@release/v1 is compromised, it runs in a job that leads to a published package.
+  2 other dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that
+  way.
 source: https://github.com/dsifry/goodtogo
 commit: 08bc6ad7290ae603615e77e5b7b918489b07529e
 captured: '2026-10-15'

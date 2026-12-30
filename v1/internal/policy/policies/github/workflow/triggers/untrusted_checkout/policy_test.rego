@@ -37,6 +37,7 @@ test_finding if {
 		"line": 7,
 		"job": "build",
 		"ref": "github.head_ref",
+		"refs": {"github.head_ref"},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.head_ref` in a run that `pull_request_target` starts, ",
 			"so code from a fork runs with the repository's secrets.",

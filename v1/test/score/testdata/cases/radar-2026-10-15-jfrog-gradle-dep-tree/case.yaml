@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and frogbot-scan-pr.yml runs its code in a job that holds FROGBOT_ACCESS_TOKEN
-  and FROGBOT_URL. The environment frogbot makes a reviewer approve the run first.
+letter: C
+why: If cla-assistant/github-action@v2.1.3-beta is compromised, it runs in a job that holds CLA_SIGN_TOKEN. 2 other
+  dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/gradle-dep-tree
 commit: 9b2e86f724bf65f2eb8e414b8339ed454e576388
 captured: '2026-10-15'

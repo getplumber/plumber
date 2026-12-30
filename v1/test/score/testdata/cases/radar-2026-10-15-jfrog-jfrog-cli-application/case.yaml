@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and e2e-tests.yml runs its code in a job that holds JFROG_APPTRUST_CLI_TESTS_JFROG_ACCESS_TOKEN
   and JFROG_APPTRUST_CLI_TESTS_JFROG_URL. It only runs after a maintainer adds a label.
+path: untrusted_code
 source: https://github.com/jfrog/jfrog-cli-application
 commit: d7783acedd8cce43217b66a8ab8e5282afbaafe4
 captured: '2026-10-15'

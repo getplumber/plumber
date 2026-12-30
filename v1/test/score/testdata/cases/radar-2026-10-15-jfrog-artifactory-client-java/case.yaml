@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and tests.yml runs its code in a job that holds RTLIC. It only runs after a
-  maintainer adds a label.
+letter: C
+why: If actions-ecosystem/action-regex-match@v2 is compromised, it runs in a job that holds CLA_SIGN_TOKEN. One
+  other dependency can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/artifactory-client-java
 commit: eece1d4c9729cdfaf2bb6af1a6ff2df49708b0d6
 captured: '2026-10-15'

@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and cli-integration-tests.yml runs its code in a job that holds CONTAINER_REGISTRY,
-  EPLUS_ADMIN_TOKEN and EPLUS_PLATFORM_URL. It only runs after a maintainer adds a label.
+letter: C
+why: If stCarolas/setup-maven@v5 is compromised, it runs in a job that holds RTLIC. 5 other dependencies can do
+  the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/build-info-go
 commit: f9d40441f2628e32d7dd78c9226673e71904ba0e
 captured: '2026-10-15'

@@ -14,5 +14,5 @@ type untrustedCheckoutInput struct {
 func UntrustedCheckout(cfg configworkflow.UntrustedCheckout) check.Check {
 	return check.New("untrusted_checkout", "github.workflow.triggers.untrusted_checkout", cfg, func(doc *document.Document) (any, error) {
 		return untrustedCheckoutInput{Checkouts: checkoutsOf(doc)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).Reads(need.WithPaths(need.Workflows, need.Imports)...)
 }

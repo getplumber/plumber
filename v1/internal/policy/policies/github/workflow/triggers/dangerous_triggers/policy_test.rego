@@ -79,6 +79,7 @@ test_finding if {
 		"line": 7,
 		"job": "build",
 		"ref": "github.event.workflow_run.head_sha",
+		"refs": {"github.event.workflow_run.head_sha"},
 		"triggers": {"fork", "gollum"},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.event.workflow_run.head_sha` in a run that `fork` or `gollum` starts, ",

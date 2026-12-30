@@ -1,6 +1,6 @@
-letter: D
-why: Anyone can open a pull request, and Frogbot scans its code in a job that can get a JFrog access token through
-  OIDC. The environment frogbot makes a reviewer approve the run first.
+letter: C
+why: If docker/setup-buildx-action@v3 is compromised, it runs in a job that leads to a published package. 2 other
+  dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/jfrog-github-example
 commit: 50ad3b6bd875427e68095afb0d95bc56b5f79e07
 captured: '2026-10-15'

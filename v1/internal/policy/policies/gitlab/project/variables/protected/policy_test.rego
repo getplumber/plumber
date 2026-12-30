@@ -14,6 +14,7 @@ raised(shown) := {
 	"code": "GL-PROJECT-VARIABLES-1",
 	"file": "",
 	"line": 0,
+	"refs": ["TOKEN"],
 	"message": $"The CI/CD settings variable {shown} is not protected and reaches pipelines on unprotected branches.",
 }
 

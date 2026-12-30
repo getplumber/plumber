@@ -385,13 +385,15 @@ func TestAnalyzerRun(t *testing.T) {
 			routes: map[string]route{
 				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 30}}}`},
 				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {body: `{"valid": true, "errors": [], "merged_yaml": "{}", "includes": []}`},
+				rootPath:    {body: "{}"},
 			},
 			controls: []check.Control{{Name: "project.variables", Checks: []check.Check{
 				variables.Protected(configproject.ProtectedVariables{Enabled: true}),
 				variables.Masked(configproject.MaskedVariables{Enabled: true}),
 			}}},
 			want: want{
-				requests: session,
+				requests: slices.Concat(session, pipelineReads),
 				logs:     "gitlab: variable list isn't read (the token needs the Maintainer role), so these checks don't run: project.variables.protected, project.variables.masked",
 				degraded: []report.Degradation{
 					{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true},
@@ -404,6 +406,8 @@ func TestAnalyzerRun(t *testing.T) {
 			routes: map[string]route{
 				projectPath: {body: `{"id": 1, "default_branch": "main", "permissions": {"project_access": {"access_level": 40}}}`},
 				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {body: `{"valid": true, "errors": [], "merged_yaml": "{}", "includes": []}`},
+				rootPath:    {body: "{}"},
 				"/api/v4/projects/1/variables?page=1&per_page=100": {body: `[{"key": "TOKEN", "value": "s", "variable_type": "env_var", "environment_scope": "*"}]`},
 			},
 			controls: []check.Control{{Name: "project.variables", Checks: []check.Check{
@@ -412,7 +416,7 @@ func TestAnalyzerRun(t *testing.T) {
 			}}},
 			want: want{
 				findings: []string{"GL-PROJECT-VARIABLES-1  :0 ", "GL-PROJECT-VARIABLES-2  :0 "},
-				requests: append(slices.Clone(session), "/api/v4/projects/1/variables?page=1&per_page=100"),
+				requests: append(slices.Concat(session, pipelineReads), "/api/v4/projects/1/variables?page=1&per_page=100"),
 			},
 		},
 		{

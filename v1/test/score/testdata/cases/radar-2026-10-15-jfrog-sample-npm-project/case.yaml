@@ -1,6 +1,7 @@
-letter: D
-why: Anyone can open a pull request, and Frogbot scans its code in a job that can get a JFrog access token through
-  OIDC. The environment frogbot makes a reviewer approve the run first.
+letter: B
+why: No way in from outside. Still, the default branch is not protected; it runs code of its own organization from
+  a branch or a tag; actions are not pinned. actions/checkout refuses the code of a fork here, so nobody gets in
+  that way.
 source: https://github.com/jfrog/sample-npm-project
 commit: b1d911e4d806bc44100a505ac384ec5c35b81000
 captured: '2026-10-15'

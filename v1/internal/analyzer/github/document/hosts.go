@@ -2,7 +2,9 @@ package document
 
 import (
 	"maps"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
@@ -17,14 +19,30 @@ const (
 	maxPlaces    = 20_000
 )
 
+var (
+	runsAnyway = regexp.MustCompile(`(?i)\b(always|failure|cancelled)\s*\(`)
+	statusCall = regexp.MustCompile(`(?i)\b(always|success|failure|cancelled)\s*\(\s*\)`)
+	anyResult  = regexp.MustCompile(`(?i)\bcontains\s*\(\s*needs\.\*\.result\s*,\s*'(\w+)'\s*\)`)
+)
+
 type Host struct {
-	Started     *model.Workflow
-	Workflow    *model.Workflow
-	Job         model.Job
-	Conditions  []string
-	Secrets     []Secret
-	Permissions []Permission
-	Places      []Place
+	Started      *model.Workflow
+	Workflow     *model.Workflow
+	Job          model.Job
+	Conditions   []string
+	Environments []Environment
+	Secrets      []Secret
+	Permissions  []Permission
+	Places       []Place
+}
+
+type Environment struct {
+	Name   string
+	Unread string
+	File   string
+	Line   int
+
+	Conditions []string
 }
 
 type Place struct {
@@ -32,6 +50,15 @@ type Place struct {
 	Job        string
 	Steps      []model.Step
 	Conditions []string
+
+	caller *Place
+	step   int
+}
+
+type PlacedStep struct {
+	model.Step
+
+	File string
 }
 
 type Secret struct {
@@ -49,15 +76,47 @@ type Permission struct {
 
 func (p Place) ConditionsAt(line int) []string {
 	conditions := slices.Clone(p.Conditions)
-	for _, s := range slices.Backward(p.Steps) {
-		if s.Plumber.Line <= line {
-			return append(conditions, model.Conditions(s.If)...)
-		}
+	if i := p.index(line); i >= 0 {
+		return append(conditions, model.Conditions(p.Steps[i].If)...)
 	}
 	return conditions
 }
 
+func (p Place) StepAt(line int) (step model.Step, next []PlacedStep, found bool) {
+	i := p.index(line)
+	if i < 0 {
+		return model.Step{}, nil, false
+	}
+	return p.Steps[i], p.after(i), true
+}
+
+func (p Place) index(line int) int {
+	found := -1
+	for i, s := range p.Steps {
+		if s.Plumber.Line <= line && (found < 0 || s.Plumber.Line > p.Steps[found].Plumber.Line) {
+			found = i
+		}
+	}
+	return found
+}
+
+func (p Place) after(i int) []PlacedStep {
+	var out []PlacedStep
+	for _, s := range p.Steps[i+1:] {
+		out = append(out, PlacedStep{Step: s, File: p.File})
+	}
+	if p.caller == nil {
+		return out
+	}
+	return append(out, p.caller.after(p.step)...)
+}
+
 func (d *Document) Hosts() []Host {
+	d.hostsOnce.Do(func() { d.hosts = d.findHosts() })
+	return d.hosts
+}
+
+func (d *Document) findHosts() []Host {
 	h := hosts{workflows: d.workflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
 	for _, w := range d.Workflows {
 		if len(Run{Workflow: w}.Events()) > 0 {
@@ -78,12 +137,13 @@ type hosts struct {
 }
 
 type caller struct {
-	started     *model.Workflow
-	conditions  []string
-	passes      func(name string) []string
-	permissions []Permission
-	limited     bool
-	depth       int
+	started      *model.Workflow
+	conditions   []string
+	environments []Environment
+	passes       func(name string) []string
+	permissions  []Permission
+	limited      bool
+	depth        int
 }
 
 func (h *hosts) workflow(w *model.Workflow, from caller) {
@@ -93,28 +153,141 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 			return
 		}
 		permissions, limited := granted(w, job, from)
-		conditions := slices.Concat(from.conditions, model.Conditions(job.If))
+		conditions, environments := h.waits(w, job)
+		conditions, environments = slices.Concat(from.conditions, conditions), slices.Concat(from.environments, environments)
 		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
 			if called := h.workflows[ref.Key()]; called != nil && from.depth < maxHostDepth {
 				h.workflow(called, caller{
-					started: from.started, conditions: conditions, passes: passedSecrets(job.Secrets, from.passes),
+					started: from.started, conditions: conditions, environments: environments, passes: passedSecrets(job.Secrets, from.passes),
 					permissions: permissions, limited: limited, depth: from.depth + 1,
 				})
 			}
 			continue
 		}
 		host := Host{
-			Started: from.started, Workflow: w, Job: job, Conditions: conditions,
+			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
 			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
 			Places: []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
 		}
-		h.places(&host, job.Steps, w.Plumber.Reference, nil, nil)
+		h.places(&host, host.Places[0], w.Plumber.Reference, nil)
 		h.found = append(h.found, host)
 	}
 }
 
-func (h *hosts) places(host *Host, steps []model.Step, from model.Reference, conditions []string, inside []*model.Action) {
-	for _, s := range steps {
+type gate struct {
+	conditions   bool
+	environments bool
+}
+
+type waiting struct {
+	workflows    map[string]*model.Workflow
+	seen         map[*model.Workflow]map[string]gate
+	conditions   []string
+	environments []Environment
+}
+
+func (h *hosts) waits(w *model.Workflow, job model.Job) ([]string, []Environment) {
+	q := waiting{workflows: h.workflows, seen: map[*model.Workflow]map[string]gate{}}
+	own := job
+	own.Uses = ""
+	q.visit(w, own, nil, gate{conditions: true, environments: true})
+	q.follow(w, job)
+	return q.conditions, q.environments
+}
+
+func (q *waiting) follow(w *model.Workflow, job model.Job) {
+	if !runsAnyway.MatchString(job.If) {
+		q.needed(w, job, gate{conditions: true, environments: true})
+		return
+	}
+	if expression.Excludes(withStatus(job.If, "failure", false), nil) {
+		q.needed(w, job, gate{environments: true})
+	}
+	for _, other := range w.Jobs {
+		if !slices.Contains(job.Needs, other.ID) {
+			continue
+		}
+		alone := len(job.Needs) == 1
+		holds := gate{conditions: stopsWhen(job.If, other, "skipped", alone), environments: stopsWhen(job.If, other, "failure", alone)}
+		if q.visit(w, other, nil, holds) && holds.conditions {
+			q.follow(w, other)
+		}
+	}
+}
+
+func (q *waiting) needed(w *model.Workflow, job model.Job, holds gate) {
+	for _, other := range w.Jobs {
+		if slices.Contains(job.Needs, other.ID) && q.visit(w, other, nil, holds) {
+			q.needed(w, other, holds)
+		}
+	}
+}
+
+func stopsWhen(condition string, needed model.Job, result string, alone bool) bool {
+	condition = withStatus(condition, result, alone && len(needed.Needs) == 0)
+	condition = anyResult.ReplaceAllStringFunc(condition, func(call string) string {
+		if strings.EqualFold(anyResult.FindStringSubmatch(call)[1], result) {
+			return "true"
+		}
+		if alone {
+			return "false"
+		}
+		return call
+	})
+	return expression.Excludes(condition, map[string]string{"needs." + strings.ToLower(needed.ID) + ".result": result})
+}
+
+func withStatus(condition, result string, alone bool) string {
+	return statusCall.ReplaceAllStringFunc(condition, func(call string) string {
+		name := strings.ToLower(statusCall.FindStringSubmatch(call)[1])
+		if name == "failure" && result != name && !alone {
+			return call
+		}
+		return strconv.FormatBool(name == "always" || name == result)
+	})
+}
+
+func (q *waiting) visit(w *model.Workflow, job model.Job, outer []string, holds gate) bool {
+	if q.seen[w] == nil {
+		q.seen[w] = map[string]gate{}
+	}
+	seen := q.seen[w][job.ID]
+	added := gate{conditions: holds.conditions && !seen.conditions, environments: holds.environments && !seen.environments}
+	if added == (gate{}) {
+		return false
+	}
+	q.seen[w][job.ID] = gate{conditions: holds.conditions || seen.conditions, environments: holds.environments || seen.environments}
+	own := model.Conditions(job.If)
+	if added.conditions {
+		q.conditions = append(q.conditions, own...)
+	}
+	outer = slices.Concat(outer, own)
+	if added.environments && job.Environment.Value != "" {
+		q.environments = append(q.environments, Environment{Name: job.Environment.Value, File: w.Plumber.Path, Line: job.Environment.Line, Conditions: outer})
+	}
+	if job.Uses != "" {
+		q.called(w, job, outer, added)
+	}
+	return true
+}
+
+func (q *waiting) called(w *model.Workflow, job model.Job, outer []string, holds gate) {
+	ref, _ := model.WorkflowReference(job.Uses, w.Plumber.Reference)
+	called := q.workflows[ref.Key()]
+	if called == nil {
+		if holds.environments {
+			q.environments = append(q.environments, Environment{Unread: job.Uses, File: w.Plumber.Path, Line: job.Plumber.Line, Conditions: outer})
+		}
+		return
+	}
+	holds.conditions = holds.conditions && len(called.Jobs) == 1
+	for _, inner := range called.Jobs {
+		q.visit(called, inner, outer, holds)
+	}
+}
+
+func (h *hosts) places(host *Host, in Place, from model.Reference, inside []*model.Action) {
+	for i, s := range in.Steps {
 		ref, ok := model.ActionReference(s.Uses, from)
 		a := h.actions[ref.Key()]
 		if !ok || a == nil || len(inside) == maxHostDepth || slices.Contains(inside, a) {
@@ -124,9 +297,12 @@ func (h *hosts) places(host *Host, steps []model.Step, from model.Reference, con
 		if h.left < 0 {
 			return
 		}
-		under := slices.Concat(conditions, model.Conditions(s.If))
-		host.Places = append(host.Places, Place{File: a.Plumber.Path, Steps: a.Runs.Steps, Conditions: under})
-		h.places(host, a.Runs.Steps, a.Plumber.Reference, under, append(slices.Clone(inside), a))
+		place := Place{
+			File: a.Plumber.Path, Steps: a.Runs.Steps,
+			Conditions: slices.Concat(in.Conditions, model.Conditions(s.If)), caller: &in, step: i,
+		}
+		host.Places = append(host.Places, place)
+		h.places(host, place, a.Plumber.Reference, append(slices.Clone(inside), a))
 	}
 }
 

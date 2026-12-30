@@ -58,7 +58,7 @@ func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, contr
 	if err != nil {
 		return analyzer.Result{}, err
 	}
-	paths, err := attack.InjectedText(ctx, doc, findings)
+	paths, err := attack.Paths(ctx, doc, findings)
 	chains := doc.Chains()
 	for i, f := range findings {
 		if chain, ok := chains[f.File]; ok {

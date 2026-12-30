@@ -77,7 +77,7 @@ func (r *subjectReader) script(text string) capability.Script {
 	if !ok {
 		script = capability.Read(text)
 		if strings.Contains(text, "${{") {
-			parsed := capability.Read(expression.ReplaceAll(text, func(string) string { return "$EXPRESSION" }))
+			parsed := capability.Read(expression.AsVariable(text))
 			script.Commands = append(script.Commands, parsed.Commands...)
 			script.Images = append(script.Images, parsed.Images...)
 		}

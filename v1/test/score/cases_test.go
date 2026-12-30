@@ -111,7 +111,7 @@ func TestPaths(t *testing.T) {
 			t.Parallel()
 			c := readCase(t, dir)
 			grades := []string{"A"}
-			for _, p := range slices.Concat(githubPaths(t, dir), gitlabPaths(t, dir, c)) {
+			for _, p := range slices.Concat(githubPaths(t, dir, c), gitlabPaths(t, dir, c)) {
 				grades = append(grades, p.Grade)
 			}
 			worst := slices.Max(grades)
@@ -124,16 +124,17 @@ func TestPaths(t *testing.T) {
 	}
 }
 
-func githubPaths(t *testing.T, dir string) []finding.Path {
+func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	t.Helper()
 	repository := filepath.Join(dir, "repository")
 	doc, err := github.Load(os.DirFS(repository))
 	require.NoError(t, err)
-	doc.Imports.Actions = importedActions(t, filepath.Join(dir, "imports"))
+	doc.Imports.Actions = append(importedActions(t, filepath.Join(dir, "imports")), checkouts(t)...)
+	doc.Environments, doc.WorkflowStates = settings(c)
 	in := analyzer.Input{Log: zerolog.Nop(), Degraded: &analyzer.Degraded{}}
 	doc.Degraded = in.Degraded
 	cfg := loadConfig(t, repository)
-	got, err := github.Judge(t.Context(), in, doc, textControls(github.New(cfg.Github, cfg.Capabilities)))
+	got, err := github.Judge(t.Context(), in, doc, pathControls(github.New(cfg.Github, cfg.Capabilities)))
 	require.NoError(t, err)
 	assert.Empty(t, in.Degraded.List())
 	return got.Paths
@@ -168,14 +169,51 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 		doc.Variables = append(doc.Variables, gitlabmodel.SettingsVariable(v))
 	}
 	cfg := loadConfig(t, repository)
-	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, textControls(gitlab.New(cfg.Gitlab, cfg.Capabilities)))
+	cfg.Gitlab.Project.Variables.Protected.Enabled = true
+	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, pathControls(gitlab.New(cfg.Gitlab, cfg.Capabilities)))
 	require.NoError(t, err)
 	return got.Paths
 }
 
-func textControls(a analyzer.Analyzer) []check.Control {
+func checkouts(t *testing.T) []*githubmodel.Action {
+	t.Helper()
+	data, err := os.ReadFile("testdata/checkout.yaml")
+	require.NoError(t, err)
+	var refuses map[string]bool
+	require.NoError(t, yaml.Unmarshal(data, &refuses))
+	var out []*githubmodel.Action
+	for ref, refuse := range refuses {
+		a := &githubmodel.Action{Plumber: githubmodel.File{Reference: githubmodel.Reference{Owner: "actions", Repo: "checkout", Ref: ref}}}
+		if refuse {
+			a.Inputs = map[string]githubmodel.Input{"allow-unsafe-pr-checkout": {}}
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func settings(c scoreCase) ([]githubmodel.Environment, []githubmodel.WorkflowState) {
+	var environments []githubmodel.Environment
+	if c.EnvironmentsKnown {
+		environments = []githubmodel.Environment{}
+	}
+	for _, e := range c.Environments {
+		set := githubmodel.Environment{Name: e.Name}
+		if e.RequiredReviewers {
+			set.ProtectionRules = []githubmodel.ProtectionRule{{Type: "required_reviewers"}}
+		}
+		environments = append(environments, set)
+	}
+	var states []githubmodel.WorkflowState
+	for file, state := range c.WorkflowStates {
+		states = append(states, githubmodel.WorkflowState{Path: file, State: state})
+	}
+	return environments, states
+}
+
+func pathControls(a analyzer.Analyzer) []check.Control {
 	return slices.DeleteFunc(a.Controls(), func(c check.Control) bool {
-		return c.Name != "workflow.run" && c.Name != "ci.script"
+		return !slices.Contains([]string{"workflow.run", "workflow.triggers", "ci.script", "project.variables"}, c.Name)
 	})
 }
 

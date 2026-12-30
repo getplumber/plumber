@@ -135,6 +135,34 @@ func Excludes(condition string, facts map[string]string) bool {
 	return c.or() == isFalse && !c.tooDeep && c.peek() == ""
 }
 
+var (
+	choice = regexp.MustCompile(`(?s)^((?:[^|(]|\([^()]*\))*?)&&\s*'([^']*)'\s*\|\|\s*(.+)$`)
+	quoted = regexp.MustCompile(`^'([^']*)'$`)
+)
+
+func Text(text string, facts map[string]string) (value string, known bool) {
+	if !strings.Contains(text, "${{") {
+		return text, true
+	}
+	left := Unwrap(text)
+	for {
+		if m := quoted.FindStringSubmatch(strings.TrimSpace(left)); m != nil {
+			return m[1], true
+		}
+		m := choice.FindStringSubmatch(left)
+		switch {
+		case m == nil:
+			return text, false
+		case Excludes(m[1], facts), m[2] == "" && Excludes("!("+m[1]+")", facts):
+			left = m[3]
+		case Excludes("!("+m[1]+")", facts):
+			return m[2], true
+		default:
+			return text, false
+		}
+	}
+}
+
 type facter struct {
 	parser
 

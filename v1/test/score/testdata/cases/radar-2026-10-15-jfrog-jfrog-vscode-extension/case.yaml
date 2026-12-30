@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and test.yml runs its code in a job that holds PLATFORM_ADMIN_TOKEN and PLATFORM_URL.
   It only runs after a maintainer adds a label.
+path: untrusted_code
 source: https://github.com/jfrog/jfrog-vscode-extension
 commit: 696f270960977c12f891b03d5c4194c9bbe035fb
 captured: '2026-10-15'

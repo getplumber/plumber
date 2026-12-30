@@ -22,4 +22,11 @@ var (
 	Branches = check.Need{Name: "branches"}
 	Rulesets = check.Need{Name: "rulesets"}
 	Tags     = check.Need{Name: "tags"}
+
+	Environments   = check.Need{Name: "environments"}
+	WorkflowStates = check.Need{Name: "workflow states"}
 )
+
+func WithPaths(needs ...check.Need) []check.Need {
+	return append(needs, check.Optional(Environments), check.Optional(WorkflowStates))
+}

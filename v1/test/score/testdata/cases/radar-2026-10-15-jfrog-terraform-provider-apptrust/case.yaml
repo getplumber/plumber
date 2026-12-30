@@ -1,6 +1,7 @@
 letter: D
 why: Anyone can open a pull request, and acceptance-tests.yml runs its code with every secret of the repository.
   The environment build-gate makes a reviewer approve the run first.
+path: untrusted_code
 source: https://github.com/jfrog/terraform-provider-apptrust
 commit: 2e8a80e57e65333b5617d270e3e9bb9906b8ada7
 captured: '2026-10-15'

@@ -49,11 +49,16 @@ type Document struct {
 	Rulesets      []model.Ruleset `json:"-"`
 	Tags          []string        `json:"-"`
 
+	Environments   []model.Environment   `json:"-"`
+	WorkflowStates []model.WorkflowState `json:"-"`
+
 	Degraded *analyzer.Degraded `json:"-"`
 
 	called         called
 	referencesOnce sync.Once
 	references     []Reference
+	hostsOnce      sync.Once
+	hosts          []Host
 	callersOnce    sync.Once
 	callers        map[string][]Caller
 }
@@ -83,6 +88,10 @@ func (d *Document) AllSteps() []Step {
 		add(&model.Workflow{Plumber: a.Plumber, Jobs: []model.Job{{Steps: a.Runs.Steps}}})
 	}
 	return out
+}
+
+func (d *Document) Action(ref model.Reference) *model.Action {
+	return d.actionsByKey()[ref.Key()]
 }
 
 func (d *Document) actionsByKey() map[string]*model.Action {

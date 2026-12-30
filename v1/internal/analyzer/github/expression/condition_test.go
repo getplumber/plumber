@@ -124,3 +124,35 @@ func TestExcludes(t *testing.T) {
 		})
 	}
 }
+
+func TestText(t *testing.T) {
+	t.Parallel()
+	const byEvent = "${{ github.event_name == 'issues' && 'gate' || '' }}"
+	type want struct {
+		value string
+		known bool
+	}
+	tests := []struct {
+		name  string
+		text  string
+		event string
+		want  want
+	}{
+		{name: "no expression", text: "prod", want: want{value: "prod", known: true}},
+		{name: "the condition is true", text: byEvent, event: "issues", want: want{value: "gate", known: true}},
+		{name: "the condition is false", text: byEvent, event: "push", want: want{known: true}},
+		{name: "the first of two choices", text: "${{ github.event_name == 'issues' && 'gate' || github.ref == 'x' && 'prod' || 'dev' }}", event: "issues", want: want{value: "gate", known: true}},
+		{name: "the second of two choices isn't known", text: "${{ github.event_name == 'issues' && 'gate' || github.ref == 'x' && 'prod' || 'dev' }}", event: "push", want: want{value: "${{ github.event_name == 'issues' && 'gate' || github.ref == 'x' && 'prod' || 'dev' }}"}},
+		{name: "an empty first choice", text: "${{ github.event_name == 'issues' && '' || 'gate' }}", event: "issues", want: want{value: "gate", known: true}},
+		{name: "a condition in parentheses", text: "${{ (github.event_name == 'issues' || github.event_name == 'x') && 'gate' || '' }}", event: "issues", want: want{value: "gate", known: true}},
+		{name: "the condition isn't known", text: "${{ inputs.x && 'a' || 'b' }}", want: want{value: "${{ inputs.x && 'a' || 'b' }}"}},
+		{name: "another expression", text: "${{ inputs.x }}", want: want{value: "${{ inputs.x }}"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			value, known := Text(tt.text, map[string]string{"github.event_name": tt.event})
+			assert.Equal(t, tt.want, want{value: value, known: known})
+		})
+	}
+}

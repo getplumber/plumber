@@ -123,10 +123,7 @@ func (r *reader) call(src string, args []*syntax.Word) {
 }
 
 func inlineScript(src string, args []*syntax.Word, w []string) (string, bool) {
-	i := 0
-	for i < len(w)-1 && (w[i] == "sudo" || w[i] == "env" || w[i] == "time" || isAssignment(w[i])) {
-		i++
-	}
+	i := program(w)
 	if !shell(w[i]) {
 		return "", false
 	}
@@ -140,6 +137,14 @@ func inlineScript(src string, args []*syntax.Word, w []string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func program(w []string) int {
+	i := 0
+	for i < len(w)-1 && (w[i] == "sudo" || w[i] == "env" || w[i] == "time" || isAssignment(w[i])) {
+		i++
+	}
+	return i
 }
 
 func unparsed(src string, w *syntax.Word) (string, bool) {

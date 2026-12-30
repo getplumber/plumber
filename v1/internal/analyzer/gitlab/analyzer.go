@@ -81,7 +81,7 @@ func Judge(ctx context.Context, in analyzer.Input, doc *document.Document, contr
 	if err != nil {
 		return analyzer.Result{}, err
 	}
-	paths, err := attack.InjectedText(ctx, doc, findings)
+	paths, err := attack.Paths(ctx, doc, findings)
 	return analyzer.Result{Findings: findings, Paths: paths}, err
 }
 
