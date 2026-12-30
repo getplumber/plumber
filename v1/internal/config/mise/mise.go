@@ -1,3 +1,4 @@
+// Package mise holds the mise settings and their defaults.
 package mise
 
 import "github.com/getplumber/plumber/v1/internal/config/setting"

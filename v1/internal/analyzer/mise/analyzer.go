@@ -1,3 +1,4 @@
+// Package mise is the mise analyzer: it reads the mise-en-place files of a repository, on any forge.
 package mise
 
 import (

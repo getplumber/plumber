@@ -1,3 +1,4 @@
+// Package mergerequest prepares what the checks of gitlab.project.merge_request decide on.
 package mergerequest
 
 import (

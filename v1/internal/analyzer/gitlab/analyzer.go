@@ -1,3 +1,4 @@
+// Package gitlab is the gitlab analyzer: it reads the resolved pipeline, its includes and the settings of the project.
 package gitlab
 
 import (

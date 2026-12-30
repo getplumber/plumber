@@ -1,3 +1,4 @@
+// Package registry builds every analyzer from the configuration.
 package registry
 
 import (

@@ -1,3 +1,4 @@
+// Package github connects to the GitHub API.
 package github
 
 import (

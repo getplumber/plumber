@@ -1,3 +1,4 @@
+// Package shell reads the scripts of a CI job: its commands, the images it runs and the scripts it calls.
 package shell
 
 import (

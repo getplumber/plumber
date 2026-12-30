@@ -1,3 +1,4 @@
+// Package jsonkey gives the JSON keys of a Go struct.
 package jsonkey
 
 import (

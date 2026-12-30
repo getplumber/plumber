@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/config"
 )
 
@@ -113,6 +114,78 @@ func TestBuildMatchesPolicies(t *testing.T) {
 	}))
 	require.NotEmpty(t, policies)
 	assert.ElementsMatch(t, policies, slices.Collect(maps.Keys(used)), "each check has a policy, and each policy a check")
+}
+
+func pathsBelow(t *testing.T, root string, groups []string, files bool) []string {
+	t.Helper()
+	var paths []string
+	for _, group := range groups {
+		entries, err := os.ReadDir(filepath.Join(root, group))
+		require.NoError(t, err)
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() == files {
+				continue
+			}
+			if files {
+				stem, isGo := strings.CutSuffix(name, ".go")
+				if !isGo || strings.HasSuffix(stem, "_test") || stem == path.Base(group) {
+					continue
+				}
+				name = stem
+			}
+			paths = append(paths, group+"/"+name)
+		}
+	}
+	return paths
+}
+
+func TestControlsHaveOnePath(t *testing.T) {
+	t.Parallel()
+	var listed, declared, groups, controls, packages []string
+	for _, a := range Build(config.Default()) {
+		for _, c := range a.Controls() {
+			declared = append(declared, a.Name()+"."+c.Name)
+		}
+	}
+	for _, c := range builtin.New("").Controls {
+		listed = append(listed, c.Path())
+		p := strings.ReplaceAll(c.Path(), ".", "/")
+		groups = append(groups, path.Dir(p))
+		controls = append(controls, p)
+		packages = append(packages, strings.ReplaceAll(p, "_", ""))
+	}
+	slices.Sort(groups)
+	groups = slices.Compact(groups)
+	assert.ElementsMatch(t, listed, declared, "the analyzers declare the controls of the catalog")
+	tests := []struct {
+		name   string
+		root   string
+		files  bool
+		shared []string
+		want   []string
+	}{
+		{name: "settings", root: "../../config", files: true, want: controls},
+		{name: "issues", root: "../../catalog", files: true, want: controls},
+		{
+			name:   "analyzers",
+			root:   "..",
+			shared: []string{"mise/document", "mise/misetest", "mise/model", "mise/need", "mise/policyinput"},
+			want:   packages,
+		},
+		{
+			name:   "policies",
+			root:   "../../policy/policies",
+			shared: []string{"github/workflow/steps", "mise/exempt", "mise/installs", "mise/pairing", "mise/request", "mise/tools"},
+			want:   controls,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.ElementsMatch(t, slices.Concat(tt.want, tt.shared), pathsBelow(t, tt.root, groups, tt.files))
+		})
+	}
 }
 
 func TestPathChecks(t *testing.T) {

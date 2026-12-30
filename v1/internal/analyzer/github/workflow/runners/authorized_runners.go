@@ -1,3 +1,4 @@
+// Package runners prepares what the checks of github.workflow.runners decide on.
 package runners
 
 import (

@@ -1,3 +1,4 @@
+// Package model parses GitLab CI files and the settings of a GitLab project.
 package model
 
 import (

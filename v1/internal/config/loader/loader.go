@@ -1,3 +1,4 @@
+// Package loader finds .plumber.yaml, reads it and applies the flags on top.
 package loader
 
 import (

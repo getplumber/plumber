@@ -1,3 +1,4 @@
+// Package plan picks the analyzers and controls of a run, runs them and merges their findings.
 package plan
 
 import (

@@ -1,3 +1,4 @@
+// Package yamldoc decodes YAML and keeps the line of every node.
 package yamldoc
 
 import (

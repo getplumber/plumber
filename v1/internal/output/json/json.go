@@ -1,3 +1,4 @@
+// Package json writes the JSON report.
 package json
 
 import (

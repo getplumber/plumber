@@ -1,3 +1,4 @@
+// Package policyinput builds the inputs that several mise policies share: exemptions, tool requests and lockfile matches.
 package policyinput
 
 import (

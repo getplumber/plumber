@@ -1,3 +1,4 @@
+// Package target finds which repository a run analyzes, and on which forge.
 package target
 
 import (

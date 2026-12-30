@@ -1,3 +1,4 @@
+// Package secrets prepares what the checks of github.workflow.secrets decide on.
 package secrets
 
 import (

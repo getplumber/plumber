@@ -1,3 +1,4 @@
+// Package services prepares what the checks of github.workflow.services decide on.
 package services
 
 import (

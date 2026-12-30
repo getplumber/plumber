@@ -1,3 +1,4 @@
+// Package github is the github analyzer: it reads the workflows, what they import and the settings of the repository.
 package github
 
 import (

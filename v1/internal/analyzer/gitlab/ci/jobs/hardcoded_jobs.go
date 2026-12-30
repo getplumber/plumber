@@ -1,3 +1,4 @@
+// Package jobs prepares what the checks of gitlab.ci.jobs decide on.
 package jobs
 
 import (

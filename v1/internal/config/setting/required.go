@@ -1,3 +1,4 @@
+// Package setting holds the types that several settings share.
 package setting
 
 import (

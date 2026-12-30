@@ -21,7 +21,8 @@ their shape before inventing one.
 
 When two sources disagree, the first wins:
 
-1. [ADR 0001](../../../v1/docs/decisions/0001-no-comments-in-code.md): no comments, doc comments included. A name says what
+1. [ADR 0001](../../../v1/docs/decisions/0001-no-comments-in-code.md): no comments, except one
+   line per package, `// Package <name> …`, that says what it is for. A name says what
    a comment would; the ADR says where the rest goes.
 2. use-modern-go.
 3. The [Google Go Style Guide](https://google.github.io/styleguide/go/guide), its

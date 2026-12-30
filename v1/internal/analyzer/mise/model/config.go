@@ -1,3 +1,4 @@
+// Package model parses mise configurations, lockfiles and tasks.
 package model
 
 import (

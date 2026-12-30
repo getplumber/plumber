@@ -1,3 +1,4 @@
+// Package flag holds the flags that several commands share.
 package flag
 
 import (

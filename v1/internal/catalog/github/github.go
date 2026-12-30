@@ -1,3 +1,4 @@
+// Package github lists the controls of GitHub.
 package github
 
 import (

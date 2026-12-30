@@ -1,3 +1,4 @@
+// Package include prepares what the checks of gitlab.ci.include decide on.
 package include
 
 import (

@@ -1,3 +1,4 @@
+// Package permissions prepares what the checks of github.workflow.permissions decide on.
 package permissions
 
 import (

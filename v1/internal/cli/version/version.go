@@ -1,3 +1,4 @@
+// Package version is the version command.
 package version
 
 import (

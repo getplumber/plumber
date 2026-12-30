@@ -1,3 +1,4 @@
+// Package git runs the git binary: it opens the local clone and makes the sparse clone of a remote run.
 package git
 
 import (

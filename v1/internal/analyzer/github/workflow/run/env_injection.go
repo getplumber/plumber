@@ -1,3 +1,4 @@
+// Package run prepares what the checks of github.workflow.run decide on.
 package run
 
 import (

@@ -1,3 +1,4 @@
+// Package tomldoc decodes TOML and keeps the line of every key.
 package tomldoc
 
 import (

@@ -1,3 +1,4 @@
+// Package model parses workflows, actions and the settings of a GitHub repository.
 package model
 
 import (

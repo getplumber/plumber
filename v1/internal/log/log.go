@@ -1,3 +1,4 @@
+// Package log builds the logger.
 package log
 
 import (

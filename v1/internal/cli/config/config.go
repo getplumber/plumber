@@ -1,3 +1,4 @@
+// Package config holds the config commands: validate, diff, generate and migrate.
 package config
 
 import (

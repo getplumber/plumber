@@ -1,3 +1,4 @@
+// Package expression decides whether the condition of a GitLab CI rule can hold inside or outside a merge request pipeline.
 package expression
 
 import (

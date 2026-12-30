@@ -1,3 +1,4 @@
+// Package catalog describes the issue codes: their severity, texts and labels.
 package catalog
 
 import "slices"

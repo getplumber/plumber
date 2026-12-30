@@ -1,3 +1,4 @@
+// Package symlink finds where a repository path leads once its links are followed.
 package symlink
 
 import (

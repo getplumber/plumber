@@ -1,3 +1,4 @@
+// Package uses prepares what the checks of github.workflow.uses decide on.
 package uses
 
 import (

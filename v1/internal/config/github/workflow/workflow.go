@@ -1,3 +1,4 @@
+// Package workflow holds the github.workflow settings and their defaults.
 package workflow
 
 type Workflow struct {

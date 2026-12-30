@@ -1,3 +1,4 @@
+// Package workspace gives the files of a run, from the working directory or from a sparse clone.
 package workspace
 
 import (

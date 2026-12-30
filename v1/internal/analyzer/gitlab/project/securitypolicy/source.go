@@ -1,3 +1,4 @@
+// Package securitypolicy prepares what the checks of gitlab.project.security_policy decide on.
 package securitypolicy
 
 import (

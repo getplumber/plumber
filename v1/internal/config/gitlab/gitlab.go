@@ -1,3 +1,4 @@
+// Package gitlab holds the gitlab settings of .plumber.yaml.
 package gitlab
 
 import (

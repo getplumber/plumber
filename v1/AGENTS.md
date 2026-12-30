@@ -20,7 +20,7 @@ Read what the task needs:
 
 - Before you write, change or review Go, run the go-style skill. It orders the guides, names the patterns, and gives the
   test shape.
-- No comments in Go or Rego, doc comments included. [ADR 0001](docs/decisions/0001-no-comments-in-code.md) says where each
+- No comments in Go or Rego, doc comments included, except one line per Go package that says what it is for. [ADR 0001](docs/decisions/0001-no-comments-in-code.md) says where each
   kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
   delete-comment skill.
 - Each Go file has its `_test.go` next to it, and each package at least 80% unit-test coverage

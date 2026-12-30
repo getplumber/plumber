@@ -1,3 +1,4 @@
+// Package container prepares what the checks of github.workflow.container decide on.
 package container
 
 import (

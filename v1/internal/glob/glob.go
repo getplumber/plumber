@@ -1,3 +1,4 @@
+// Package glob turns a glob on a name, such as a runner label, into a regular expression. For paths, use pathglob.
 package glob
 
 import (

@@ -1,3 +1,4 @@
+// Package image reads image references and builds the inputs of the image checks of both providers.
 package image
 
 type AuthorizedSourcesSettings struct {

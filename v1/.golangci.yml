@@ -107,7 +107,7 @@ linters:
   #   testpackage         the suite is the internal package test.
   #   mnd                 too noisy on exit codes and test data.
   #   funlen              the row tables are long functions by design.
-  #   godoclint, godot    they check doc comments, and v1 has no comments.
+  #   godoclint, godot    they check doc comments, and v1 has only package ones.
 
   settings:
     cyclop:
@@ -225,8 +225,9 @@ linters:
     staticcheck:
       checks:
         - all
-        # These four ask for doc comments, which lint/comments.go bans.
-        - -ST1000
+        # These three ask for doc comments, which lint/comments.go bans.
+        # ST1000 stays on: each package has one comment that says what it is
+        # for.
         - -ST1020
         - -ST1021
         - -ST1022

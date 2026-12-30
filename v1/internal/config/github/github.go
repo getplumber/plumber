@@ -1,3 +1,4 @@
+// Package github holds the github settings of .plumber.yaml.
 package github
 
 import (

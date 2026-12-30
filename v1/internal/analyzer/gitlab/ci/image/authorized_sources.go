@@ -1,3 +1,4 @@
+// Package image prepares what the checks of gitlab.ci.image decide on.
 package image
 
 import (

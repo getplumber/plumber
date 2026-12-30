@@ -1,3 +1,4 @@
+// Package output defines the exit codes and the error that carries one. Its subpackages write the reports.
 package output
 
 import "fmt"

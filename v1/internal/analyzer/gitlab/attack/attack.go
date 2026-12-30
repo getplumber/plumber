@@ -1,3 +1,4 @@
+// Package attack finds the attack paths of a GitLab project, one file per kind of path.
 package attack
 
 import (

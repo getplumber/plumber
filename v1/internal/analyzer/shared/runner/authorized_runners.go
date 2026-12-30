@@ -1,3 +1,4 @@
+// Package runner turns runner labels and the authorized_runners settings into the input of the runner checks of both providers.
 package runner
 
 import (

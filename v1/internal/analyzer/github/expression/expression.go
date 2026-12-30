@@ -1,3 +1,4 @@
+// Package expression finds the ${{ }} expressions of a workflow and the values they can give.
 package expression
 
 import (

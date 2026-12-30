@@ -1,3 +1,4 @@
+// Package protection prepares what the checks of gitlab.project.protection decide on.
 package protection
 
 import (

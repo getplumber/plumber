@@ -1,3 +1,4 @@
+// Package refpattern tells whether a branch or tag pattern has wildcards, and gives the prefixes to search for.
 package refpattern
 
 import (
