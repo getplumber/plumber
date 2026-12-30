@@ -43,7 +43,7 @@ func TestControls(t *testing.T) {
 				"ci.image.forbidden_tags: gitlab.ci.image.forbidden_tags, reads pipeline, variables",
 				"ci.image.authorized_sources: gitlab.ci.image.authorized_sources, reads pipeline, variables",
 				"ci.services.docker_in_docker: gitlab.ci.services.docker_in_docker, reads pipeline, variables",
-				"ci.script.unsafe_variable_expansion: gitlab.ci.script.unsafe_variable_expansion, reads pipeline",
+				"ci.script.unsafe_variable_expansion: gitlab.ci.script.unsafe_variable_expansion, reads pipeline, variable list",
 				"ci.script.unverified_scripts: gitlab.ci.script.unverified_scripts, reads pipeline",
 				"ci.variables.debug_trace: gitlab.ci.variables.debug_trace, reads pipeline",
 				"ci.variables.overridden_variables: gitlab.ci.variables.overridden_variables, reads pipeline",

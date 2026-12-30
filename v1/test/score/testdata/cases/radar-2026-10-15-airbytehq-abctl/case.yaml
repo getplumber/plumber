@@ -1,6 +1,6 @@
 letter: C
-why: If softprops/action-gh-release@v1 is compromised, it runs in a job that holds ABCTL_HOMEBREW_KEY and PRODENG_BOT_EMAIL.
-  One other dependency can do the same.
+why: If goreleaser/goreleaser-action@v6 is compromised, it runs in a job that holds ABCTL_HOMEBREW_KEY and can
+  write to the repository.
 source: https://github.com/airbytehq/abctl
 commit: b446bffd0a3c0e284dbab1b3810afc012feb877c
 captured: '2026-10-15'

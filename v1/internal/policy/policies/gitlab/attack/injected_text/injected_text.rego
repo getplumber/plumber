@@ -18,16 +18,16 @@ import data.lib.attack.gitlab
 # description: One path for each script line that runs a merge request's text next to a secret.
 paths contains {
 	"grade": attack.grade([gitlab.barrier]),
-	"title": $"Anyone who opens a merge request can use {attack.listed([v.name | some v in secrets])}",
+	"title": $"Anyone who opens a merge request can use {attack.listed(secrets)}",
 	"steps": array.concat(
 		[gitlab.entry(job.name, starts), attack.link(job.link, "their text runs as code"), gitlab.barrier],
-		[gitlab.target(v.name) | some v in secrets],
+		[gitlab.goal(name) | some name in secrets],
 	),
 } if {
 	gitlab.pipeline_starts(input.workflow)
-	secrets := [v | some v in input.variables; gitlab.reachable(v)]
-	secrets != []
 	some job in input.jobs
+	secrets := sort({v.name | some v in input.variables; gitlab.reachable(v, job.environment)})
+	secrets != []
 	_written(job.link.refs)
 	starts := gitlab.starts(job, input.workflow)
 }

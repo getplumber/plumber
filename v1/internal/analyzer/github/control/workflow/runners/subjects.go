@@ -43,14 +43,12 @@ func (r *subjectReader) of(w *model.Workflow, job model.Job) subjects {
 	j.condition(job.If)
 	j.references(r.workflowEnv(w))
 	j.values(job.Env, job.Outputs)
-	containers := job.Services
 	if job.Container != nil {
-		containers = slices.Concat([]model.Container{*job.Container}, containers)
 		for _, ref := range job.Container.References() {
 			j.add(&j.out.Images, container.RepositoryKey(ref))
 		}
 	}
-	for _, c := range containers {
+	for _, c := range job.Containers() {
 		j.values(c.Env, c.Credentials)
 	}
 	walk := r.calls.Walk()

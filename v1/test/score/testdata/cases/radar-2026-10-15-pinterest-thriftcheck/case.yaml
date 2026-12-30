@@ -1,6 +1,6 @@
 letter: C
-why: If golangci/golangci-lint-action@v9 is compromised, it runs in a job that leads to a published package. One
-  other dependency can do the same.
+why: If goreleaser/goreleaser-action@v7 is compromised, it runs in a job that publishes the release and can write
+  to the repository.
 source: https://github.com/pinterest/thriftcheck
 commit: a209be3d589dbd84bb2225ef64169caccda6b0c5
 captured: '2026-10-15'

@@ -20,26 +20,26 @@ import data.lib.attack.github
 # description: For each job, the path with the fewest barriers.
 paths contains {
 	"grade": attack.grade(barriers),
-	"title": github.title(event.name, targets),
+	"title": github.title(event, goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, "the job downloads their code"),
 		attack.runs(step),
 		barriers,
-		[target.step | some target in targets],
+		[goal.step | some goal in goals],
 	]),
 } if {
 	some job in input.jobs
-	targets := github.targets(job)
-	targets != []
+	goals := github.goals(job)
+	goals != []
 	[_, event, step, barriers] := min({[count(stops), started, ran, stops] |
 		some started in job.events
 		github.starts(job, started)
 		_fetches(started, job)
 		not _refused(started.name, job.checkout)
-		[doubts, _, ran] := _running_step(job, started.name)
+		[doubts, _, ran] := _running_step(job, started.key)
 		stops := array.flatten([
-			github.barriers(job, _needed(started, job)),
+			github.barriers(job, started),
 			_version(started.name, job),
 			_repository(job),
 			doubts,
@@ -57,7 +57,7 @@ _fetches(event, job) if {
 	_unclear(job.checkout.repository)
 }
 
-_fetches(event, job) if _fork_branch(event.name, job)
+_fetches(event, job) if _fork_branch(event, job)
 
 _commit(event, refs) if {
 	some ref in refs
@@ -65,23 +65,21 @@ _commit(event, refs) if {
 }
 
 _commit(event, refs) if {
-	event.name == "workflow_run"
-	"pull_request" in event.upstream
+	event.upstream.event == "pull_request"
 	some ref in refs
 	regex.match(`(?i)github\.event\.workflow_run\.(head_sha|head_commit\.id)`, ref)
 }
 
-_fork_branch(name, job) if {
+_fork_branch(event, job) if {
 	_fork(job.checkout.repository)
+	_of_pull_request(event)
 	some ref in job.link.refs
-	regex.match(_branches[name], ref)
+	regex.match(_branches[event.name], ref)
 }
 
-_needed(event, job) := object.union(event, {"upstream": ["pull_request"]}) if {
-	event.name == "workflow_run"
-	"pull_request" in event.upstream
-	not _fork_branch(event.name, job)
-} else := event
+_of_pull_request(event) if event.name == "pull_request_target"
+
+_of_pull_request(event) if github.after_pull_request(event.upstream.event)
 
 _commits := {
 	"pull_request_target": `(?i)github\.event\.(number|pull_request\.(head\.sha|number|merge_commit_sha))`,
@@ -132,12 +130,12 @@ _version(event, job) := [github.barrier(job.link.file, job.link.line, text)] if 
 	text := "this version of the checkout may refuse a fork's code"
 } else := []
 
-_running_step(job, event) := [doubts, i, at] if {
+_running_step(job, key) := [doubts, i, at] if {
 	[_, i, doubts, at] := min({[count(stops), i, stops, {"file": step.file, "line": step.line}] |
 		some i, step in job.next
 		i < _replaced(job)
-		github.passes(event, step.conditions)
-		stops := array.concat(github.guards(step.file, step.line, step.conditions), _doubts(step, job.checkout.path))
+		github.passes(key, step.conditions)
+		stops := array.concat(github.guards(step, step.conditions, key), _doubts(step, job.checkout.path))
 	})
 }
 

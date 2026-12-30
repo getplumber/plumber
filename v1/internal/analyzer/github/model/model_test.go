@@ -427,3 +427,22 @@ func TestWorkflowProblem(t *testing.T) {
 		})
 	}
 }
+
+func TestJobContainers(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		job  Job
+		want []Container
+	}{
+		{name: "none"},
+		{name: "services", job: Job{Services: []Container{{Image: "db"}}}, want: []Container{{Image: "db"}}},
+		{name: "the job's container first", job: Job{Container: &Container{Image: "go"}, Services: []Container{{Image: "db"}}}, want: []Container{{Image: "go"}, {Image: "db"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.job.Containers())
+		})
+	}
+}

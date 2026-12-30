@@ -30,8 +30,8 @@ jobs:
 		follower = "on: {workflow_run: {workflows: [ci]}}\njobs:\n  a:\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n" +
 			"      - uses: actions/checkout@v4\n        with: {ref: \"${{ github.event.workflow_run.head_sha }}\"}\n      - run: make\n"
 	)
-	followed := []finding.Finding{{Code: "GH-WORKFLOW-TRIGGERS-3", Control: triggersControl, File: file, Line: 6, Job: "a", Refs: []string{"github.event.workflow_run.head_sha"}}}
-	found := []finding.Finding{{Code: "GH-WORKFLOW-TRIGGERS-3", Control: triggersControl, File: file, Line: 7, Job: "a", Refs: []string{head}}}
+	followed := []finding.Finding{{Code: "GH-WORKFLOW-TRIGGERS-3", Control: "workflow.triggers", Check: "untrusted_checkout", File: file, Line: 6, Job: "a", Refs: []string{"github.event.workflow_run.head_sha"}}}
+	found := []finding.Finding{{Code: "GH-WORKFLOW-TRIGGERS-3", Control: "workflow.triggers", Check: "untrusted_checkout", File: file, Line: 7, Job: "a", Refs: []string{head}}}
 	checkout := func(inputs map[string]model.Input) []*model.Action {
 		return []*model.Action{{Inputs: inputs, Plumber: model.File{Reference: model.Reference{Owner: "actions", Repo: "checkout", Ref: "v4"}}}}
 	}
@@ -57,7 +57,7 @@ jobs:
 		{name: "another workflow is disabled", findings: found, actions: checkout(nil), environments: open, states: []model.WorkflowState{{Path: "x", State: "disabled_manually"}}, want: want{grades: []string{"E"}}},
 		{name: "a workflow that follows a disabled one", workflow: follower, findings: followed, actions: checkout(nil), states: []model.WorkflowState{{Path: "ci", State: "disabled_manually"}}},
 		{name: "a workflow that follows another", workflow: follower, findings: followed, actions: checkout(nil), want: want{grades: []string{"D"}}},
-		{name: "no step at the line", findings: []finding.Finding{{Control: triggersControl, File: file, Line: 1, Job: "a", Refs: []string{head}}}},
+		{name: "no step at the line", findings: []finding.Finding{{Control: "workflow.triggers", Check: "untrusted_checkout", File: file, Line: 1, Job: "a", Refs: []string{head}}}},
 		{name: "no finding"},
 	}
 	for _, tt := range tests {

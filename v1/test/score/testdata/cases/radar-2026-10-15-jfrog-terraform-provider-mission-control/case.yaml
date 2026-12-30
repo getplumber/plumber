@@ -1,6 +1,6 @@
 letter: C
-why: If hashicorp/setup-terraform@v3 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE, ARTIFACTORY_PASSWORD
-  and GPG_PASSPHRASE. 8 other dependencies can do the same.
+why: If hashicorp/setup-terraform@v3 is compromised, it runs in a job that holds ARTIFACTORY_LICENSE and
+  ARTIFACTORY_PASSWORD.
 source: https://github.com/jfrog/terraform-provider-mission-control
 commit: 59e77f8eb4a3051f45135cf14a17be8168a1d555
 captured: '2026-10-15'

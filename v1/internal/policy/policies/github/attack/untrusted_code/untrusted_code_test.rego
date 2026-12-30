@@ -6,16 +6,26 @@ head := "github.event.pull_request.head.sha"
 
 head_repository := "${{ github.event.pull_request.head.repo.full_name }}"
 
-started(name) := {"name": name, "file": "ci.yml", "line": 2, "types": [], "upstream": []}
+started(name) := {
+	"key": name, "name": name, "file": "ci.yml", "line": 2, "types": [],
+	"upstream": {"event": "", "state": "", "types": []},
+}
+
+after(event, facts) := object.union(started("workflow_run"), {
+	"key": $"workflow_run after {event}",
+	"upstream": object.union({"event": event, "state": "active", "types": []}, facts),
+})
 
 step(facts) := object.union(
 	{"uses": "", "inputs": {}, "commands": [], "parsed": true, "file": "ci.yml", "line": 12, "conditions": []},
 	facts,
 )
 
-when(text) := object.union(build, {"conditions": [{"text": text, "excludes": []}]})
+when(text) := object.union(build, {"conditions": [{"text": text, "excludes": [], "always": []}]})
 
 using(uses, inputs) := {"next": [step({"uses": uses, "inputs": inputs})]}
+
+skipped := {"text": "x", "excludes": ["pull_request_target"], "always": []}
 
 build := step({"commands": ["npm ci"]})
 
@@ -37,7 +47,7 @@ fetching(ref, repository) := {"link": {"refs": [ref]}, "checkout": {"repository"
 
 following(upstream, ref) := {
 	"link": {"refs": [ref]},
-	"events": [object.union(started("workflow_run"), {"upstream": upstream})],
+	"events": [after(event, {}) | some event in upstream],
 }
 
 cases := {
@@ -45,7 +55,7 @@ cases := {
 	"nothing to reach": {"job": {"secrets": []}, "want": set()},
 	"another event": {"job": {"events": [started("push")]}, "want": set()},
 	"a condition false for a stranger": {
-		"job": {"conditions": [{"text": "x", "excludes": ["pull_request_target"]}]},
+		"job": {"conditions": [{"text": "x", "excludes": ["pull_request_target"], "always": []}]},
 		"want": set(),
 	},
 	"the branch of a fork, in its repository": {"job": fetching("github.head_ref", head_repository), "want": {"E"}},
@@ -63,6 +73,14 @@ cases := {
 	},
 	"after a pull_request_target, its commit is the base": {
 		"job": following(["pull_request_target"], "github.event.workflow_run.head_sha"),
+		"want": set(),
+	},
+	"after an issue": {"job": following(["issues"], "github.event.workflow_run.head_sha"), "want": set()},
+	"after an issue, a branch of a fork": {
+		"job": object.union(
+			following(["issues"], "github.event.workflow_run.head_branch"),
+			{"checkout": {"repository": "${{ github.event.workflow_run.head_repository.full_name }}"}},
+		),
 		"want": set(),
 	},
 	"a checkout that refuses": {"job": {"checkout": {"refuses": true}}, "want": set()},
@@ -83,7 +101,7 @@ cases := {
 	},
 	"no step after": {"job": {"next": []}, "want": set()},
 	"a step for another event": {
-		"job": {"next": [step({"commands": ["make"], "conditions": [{"text": "x", "excludes": ["pull_request_target"]}]})]},
+		"job": {"next": [object.union(build, {"conditions": [skipped]})]},
 		"want": set(),
 	},
 	"an action of the repository": {"job": {"next": [step({"uses": "./build"})]}, "want": {"E"}},
@@ -188,7 +206,7 @@ test_path if {
 				"line": 12,
 				"text": "nothing proves that this step runs their code",
 			},
-			{"kind": "target", "file": "ci.yml", "line": 14, "text": "the job holds `KEY`"},
+			{"kind": "goal", "file": "ci.yml", "line": 14, "text": "the job holds `KEY`"},
 		],
 	}}
 }

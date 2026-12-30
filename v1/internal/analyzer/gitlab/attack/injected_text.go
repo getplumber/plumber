@@ -9,6 +9,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
 
+var scriptChecks = []string{"ci.script.unsafe_variable_expansion"}
+
 type injectedTextInput struct {
 	Jobs      []injectedJob            `json:"jobs"`
 	Workflow  []rule                   `json:"workflow"`
@@ -37,7 +39,7 @@ func injectedJobs(doc *document.Document, findings []finding.Finding) []injected
 	}
 	var out []injectedJob
 	for _, f := range findings {
-		if f.Control != scriptControl || len(f.Refs) == 0 {
+		if !f.Links(scriptChecks) {
 			continue
 		}
 		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}})

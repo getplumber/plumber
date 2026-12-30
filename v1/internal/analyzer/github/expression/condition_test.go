@@ -79,7 +79,7 @@ func TestInputName(t *testing.T) {
 func TestExcludes(t *testing.T) {
 	t.Parallel()
 	facts := map[string]string{
-		"github.event_name": "issues", "github.repository": Own("repository"), "fork.name": Own("fork"), "fork.is": "true", "off": "false",
+		"github.event_name": "issues", "github.repository": Own("repository"), "fork.name": Own("fork"), "fork.is": "true", "off": "false", "none": Null,
 	}
 	type want struct {
 		excluded bool
@@ -107,6 +107,25 @@ func TestExcludes(t *testing.T) {
 		{condition: "!(github.event_name == 'issues')", want: want{excluded: true}},
 		{condition: "(github.event_name == 'push') == true"},
 		{condition: "a.b == 'x'"},
+		{condition: "none", want: want{excluded: true}},
+		{condition: "!none"},
+		{condition: "none == 'x'", want: want{excluded: true}},
+		{condition: "none != 'x'"},
+		{condition: "none == github.repository", want: want{excluded: true}},
+		{condition: "none == false"},
+		{condition: "none != null", want: want{excluded: true}},
+		{condition: "contains(fromJSON('[\"push\", \"schedule\"]'), github.event_name)", want: want{excluded: true}},
+		{condition: "contains(fromJSON('[\"push\", \"Issues\"]'), github.event_name)"},
+		{condition: "contains(fromJSON('[\"issues_x\"]'), github.event_name)", want: want{excluded: true}},
+		{condition: "contains(fromJSON(a.b), github.event_name)"},
+		{condition: "contains(github.event_name, 'pull_request')", want: want{excluded: true}},
+		{condition: "contains('push schedule', github.event_name)", want: want{excluded: true}},
+		{condition: "startsWith(github.event_name, 'pull')", want: want{excluded: true}},
+		{condition: "endsWith(github.event_name, 'target')", want: want{excluded: true}},
+		{condition: "endsWith(github.event_name, 'ues')"},
+		{condition: "contains(github.repository, 'x')"},
+		{condition: "contains(5, 'x')"},
+		{condition: "format(github.event_name, 'x')"},
 		{condition: "github.event_name > 'a'"},
 		{condition: "${{ off }} && true"},
 		{condition: "off )"},

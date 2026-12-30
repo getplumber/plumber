@@ -49,12 +49,15 @@ func (c *Config) rules(r ref) []Rule {
 		if k := c.setting(c.value(item, "when")); k != nil {
 			rule.When = k.Value
 		}
+		for _, name := range []string{"changes", "exists"} {
+			rule.Plumber.Partial = rule.Plumber.Partial || c.value(item, name).node != nil
+		}
 		out = append(out, rule)
 	})
 	return out
 }
 
-func (c *Config) only(r ref) []string {
+func (c *Config) refs(r ref) []string {
 	r, resolved := c.resolve(r)
 	if !resolved || r.node == nil {
 		return nil
@@ -69,4 +72,17 @@ func (c *Config) only(r ref) []string {
 		}
 	})
 	return out
+}
+
+func (c *Config) environment(chain []ref) string {
+	for _, r := range chain {
+		at, _ := c.resolve(c.value(r, "environment"))
+		if at.node != nil && at.node.Kind == yaml.MappingNode {
+			at = c.value(at, "name")
+		}
+		if k := c.setting(at); k != nil {
+			return k.Value
+		}
+	}
+	return ""
 }

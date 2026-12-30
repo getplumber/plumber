@@ -106,7 +106,8 @@ func eval(ctx context.Context, query string, input any) (rego.ResultSet, error) 
 type denied struct {
 	finding.Finding
 
-	Refs []string `json:"refs"`
+	Refs       []string `json:"refs"`
+	Conditions []string `json:"conditions"`
 }
 
 func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
@@ -121,7 +122,7 @@ func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 			return nil, fmt.Errorf("the catalog has no %s", f.Code)
 		}
 		out[i] = f.Finding
-		out[i].Refs, out[i].Severity = f.Refs, cmp.Or(f.Severity, issue.Severity)
+		out[i].Refs, out[i].Conditions, out[i].Severity = f.Refs, f.Conditions, cmp.Or(f.Severity, issue.Severity)
 	}
 	return out, nil
 }

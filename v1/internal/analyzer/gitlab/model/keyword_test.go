@@ -68,6 +68,11 @@ func TestConfigRules(t *testing.T) {
 				{When: "never", Plumber: RuleFacts{File: ".gitlab-ci.yml", Line: 4}},
 			}},
 		},
+		{
+			name: "a rule about files",
+			yaml: "build:\n  rules:\n    - changes: [docs/**]\n",
+			want: want{rules: []Rule{{Plumber: RuleFacts{File: ".gitlab-ci.yml", Line: 3, Partial: true}}}},
+		},
 		{name: "a rule that isn't a mapping", yaml: "build:\n  rules: [x]\n"},
 	}
 	for _, tt := range tests {
@@ -80,7 +85,7 @@ func TestConfigRules(t *testing.T) {
 	}
 }
 
-func TestConfigOnly(t *testing.T) {
+func TestConfigRefs(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		only []string
@@ -126,6 +131,30 @@ func TestConfigWorkflow(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.workflow, config(t, tt.yaml).Workflow)
+		})
+	}
+}
+
+func TestConfigEnvironment(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "none", yaml: "build: {}\n"},
+		{name: "a name", yaml: "build:\n  environment: prod\n", want: "prod"},
+		{name: "a mapping", yaml: "build:\n  environment: {name: review/$X}\n", want: "review/$X"},
+		{name: "the name of the job it extends", yaml: ".t:\n  environment: {name: prod}\nbuild:\n  extends: .t\n  environment: {url: x}\n", want: "prod"},
+		{name: "a mapping without a name", yaml: "build:\n  environment: {url: x}\n"},
+		{name: "a reference to nothing", yaml: "build:\n  environment: !reference [.gone, environment]\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte(tt.yaml))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, c.Jobs[len(c.Jobs)-1].Environment)
 		})
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
 
+var variableChecks = []string{"project.variables.protected"}
+
 type untrustedCodeInput struct {
 	Code        string                   `json:"code"`
 	Unprotected []string                 `json:"unprotected"`
@@ -34,7 +36,7 @@ type script struct {
 func untrustedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
 	in := untrustedCodeInput{Variables: doc.Variables}
 	for _, f := range findings {
-		if f.Control == variablesControl && len(f.Refs) > 0 {
+		if f.Links(variableChecks) {
 			in.Code, in.Unprotected = f.Code, append(in.Unprotected, f.Refs...)
 		}
 	}

@@ -1,6 +1,7 @@
 package expression
 
 import (
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,7 +28,7 @@ func NeverTrue(condition string, inputs map[string]string) bool {
 		condition = Unwrap(condition)
 	}
 	c := evaluator{tokens: token.FindAllString(condition, -1), inputs: inputs}
-	return c.or() == isFalse && !c.failed && c.peek() == ""
+	return c.decide(c.not) == isFalse && !c.failed && c.peek() == ""
 }
 
 func InputName(ref string) (string, bool) {
@@ -35,27 +36,30 @@ func InputName(ref string) (string, bool) {
 	return strings.ToLower(name), strings.EqualFold(context, "inputs") && name != "" && !strings.ContainsAny(name, ".*")
 }
 
+func (p *parser) decide(operand func() truth) truth {
+	every := func() truth {
+		result := operand()
+		for p.accept("&&") {
+			result = min(result, operand())
+		}
+		return result
+	}
+	result := every()
+	for p.accept("||") {
+		result = max(result, every())
+	}
+	return result
+}
+
+func unquote(literal string) string {
+	return strings.ReplaceAll(strings.TrimSuffix(literal[1:], "'"), "''", "'")
+}
+
 type evaluator struct {
 	parser
 
 	inputs map[string]string
 	failed bool
-}
-
-func (c *evaluator) or() truth {
-	result := c.and()
-	for c.accept("||") {
-		result = max(result, c.and())
-	}
-	return result
-}
-
-func (c *evaluator) and() truth {
-	result := c.not()
-	for c.accept("&&") {
-		result = min(result, c.not())
-	}
-	return result
 }
 
 func (c *evaluator) not() truth {
@@ -67,7 +71,7 @@ func (c *evaluator) not() truth {
 	case c.accept("!"):
 		return -c.not()
 	case c.accept("("):
-		result := c.or()
+		result := c.decide(c.not)
 		if !c.accept(")") {
 			return c.fail()
 		}
@@ -98,8 +102,8 @@ func (c *evaluator) comparison() truth {
 
 func (c *evaluator) side() (value string, known bool) {
 	t := c.next()
-	if text, ok := strings.CutPrefix(t, "'"); ok {
-		return strings.ReplaceAll(strings.TrimSuffix(text, "'"), "''", "'"), true
+	if strings.HasPrefix(t, "'") {
+		return unquote(t), true
 	}
 	if !name.MatchString(t) {
 		c.fail()
@@ -115,7 +119,10 @@ func (c *evaluator) side() (value string, known bool) {
 
 var number = regexp.MustCompile(`^\d`)
 
-const own = "\x00"
+const (
+	Null = "null"
+	own  = "\x00"
+)
 
 func Own(name string) string {
 	return own + name
@@ -132,7 +139,7 @@ func Excludes(condition string, facts map[string]string) bool {
 		return false
 	}
 	c := facter{tokens: token.FindAllString(condition, -1), facts: facts}
-	return c.or() == isFalse && !c.tooDeep && c.peek() == ""
+	return c.decide(c.not) == isFalse && !c.tooDeep && c.peek() == ""
 }
 
 var (
@@ -169,22 +176,6 @@ type facter struct {
 	facts map[string]string
 }
 
-func (c *facter) or() truth {
-	result := c.and()
-	for c.accept("||") {
-		result = max(result, c.and())
-	}
-	return result
-}
-
-func (c *facter) and() truth {
-	result := c.not()
-	for c.accept("&&") {
-		result = min(result, c.not())
-	}
-	return result
-}
-
 func (c *facter) not() truth {
 	c.depth++
 	defer func() { c.depth-- }()
@@ -199,20 +190,34 @@ func (c *facter) not() truth {
 	operator := c.peek()
 	if !slices.Contains(comparisons, operator) {
 		if known {
-			return truthOf(left != "" && !strings.EqualFold(left, "false") && left != "0" && left != "null")
+			return truthOf(left != "" && !strings.EqualFold(left, "false") && left != "0" && left != Null)
 		}
 		return result
 	}
 	c.next()
 	right, knownRight, _ := c.side()
-	decided := known && knownRight && strings.HasPrefix(left, own) == strings.HasPrefix(right, own)
 	switch {
-	case decided && operator == "==":
-		return truthOf(strings.EqualFold(left, right))
-	case decided && operator == "!=":
-		return truthOf(!strings.EqualFold(left, right))
+	case !known || !knownRight:
+		return unknown
+	case operator == "==":
+		return equal(left, right)
+	case operator == "!=":
+		return -equal(left, right)
 	}
 	return unknown
+}
+
+func equal(left, right string) truth {
+	if right == Null {
+		left, right = right, left
+	}
+	switch {
+	case left == Null && slices.Contains([]string{"", "false", "0"}, right):
+		return unknown
+	case left != Null && strings.HasPrefix(left, own) != strings.HasPrefix(right, own):
+		return unknown
+	}
+	return truthOf(strings.EqualFold(left, right))
 }
 
 func truthOf(b bool) truth {
@@ -226,19 +231,70 @@ func (c *facter) side() (value string, known bool, group truth) {
 	t := c.next()
 	switch {
 	case t == "(":
-		group = c.or()
+		group = c.decide(c.not)
 		c.accept(")")
 		return "", false, group
 	case strings.HasPrefix(t, "'"):
-		return strings.ReplaceAll(strings.TrimSuffix(t[1:], "'"), "''", "'"), true, unknown
+		return unquote(t), true, unknown
 	case !name.MatchString(t):
 		return t, number.MatchString(t), unknown
 	case c.accept("("):
-		c.arguments()
-		return "", false, unknown
+		return "", false, c.call(strings.ToLower(t))
 	case containsFold(literals, t):
 		return t, true, unknown
 	}
 	value, known = c.facts[strings.ToLower(c.reference(t))]
 	return value, known, unknown
+}
+
+func (c *facter) call(function string) truth {
+	arguments := c.tokens
+	if text, search, ok := c.pair(); ok {
+		switch function {
+		case "contains":
+			return truthOf(slices.ContainsFunc(text, func(s string) bool { return strings.Contains(s, search) }))
+		case "startswith":
+			return truthOf(strings.HasPrefix(text[0], search))
+		case "endswith":
+			return truthOf(strings.HasSuffix(text[0], search))
+		}
+	}
+	c.tokens = arguments
+	c.arguments()
+	return unknown
+}
+
+func (c *facter) pair() (text []string, search string, ok bool) {
+	first := c.next()
+	if strings.EqualFold(first, "fromJSON") {
+		c.accept("(")
+		list := c.next()
+		if !strings.HasPrefix(list, "'") || json.Unmarshal([]byte(strings.ToLower(unquote(list))), &text) != nil || !c.accept(")") {
+			return nil, "", false
+		}
+		for i := range text {
+			text[i] = own + text[i] + own
+		}
+	} else if value, known := c.text(first); known {
+		text = []string{value}
+	}
+	if len(text) == 0 || !c.accept(",") {
+		return nil, "", false
+	}
+	search, ok = c.text(c.next())
+	if strings.EqualFold(first, "fromJSON") {
+		search = own + search + own
+	}
+	return text, search, ok && c.accept(")")
+}
+
+func (c *facter) text(t string) (value string, known bool) {
+	if strings.HasPrefix(t, "'") {
+		return strings.ToLower(unquote(t)), true
+	}
+	if !name.MatchString(t) {
+		return "", false
+	}
+	value, known = c.facts[strings.ToLower(c.reference(t))]
+	return strings.ToLower(value), known && value != Null && !strings.HasPrefix(value, own)
 }

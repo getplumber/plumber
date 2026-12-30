@@ -1,5 +1,6 @@
 letter: A
-why: Every action is pinned, the permissions are minimal, and the release runs in a protected environment.
+why: Every action is pinned, the permissions are minimal, and the release job uses the environment release. No fact
+  says if a reviewer must approve it.
 source: https://github.com/praw-dev/praw
 commit: 54583aaa61c309392c998d230f617a7f996b4fe2
 captured: '2026-10-03'

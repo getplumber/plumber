@@ -14,6 +14,8 @@ import (
 
 const allowUnsafe = "allow-unsafe-pr-checkout"
 
+var checkoutChecks = []string{"workflow.triggers.dangerous_triggers", "workflow.triggers.untrusted_checkout"}
+
 type untrustedCodeInput struct {
 	Repository string        `json:"repository"`
 	Jobs       []checkoutJob `json:"jobs"`
@@ -54,7 +56,7 @@ func untrustedCode(ctx context.Context, doc *document.Document, findings []findi
 
 func checkoutJobs(doc *document.Document, findings []finding.Finding) []checkoutJob {
 	out := []checkoutJob{}
-	for _, j := range jobsWith(doc, findings, triggersControl) {
+	for _, j := range jobsWith(doc, findings, checkoutChecks) {
 		at, next, ok := j.place.StepAt(j.Link.Line)
 		if !ok {
 			continue

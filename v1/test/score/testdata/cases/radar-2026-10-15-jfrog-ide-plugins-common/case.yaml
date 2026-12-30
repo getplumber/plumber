@@ -1,7 +1,6 @@
 letter: C
-why: If actions-ecosystem/action-remove-labels@v1 is compromised, it runs in a job that holds FASTCI_TOKEN, FROGBOT_ACCESS_TOKEN
-  and FROGBOT_URL. 5 other dependencies can do the same. actions/checkout refuses the code of a fork here, so nobody
-  gets in that way.
+why: If gradle/actions/setup-gradle@v4 is compromised, it runs in a job that holds JFROG_CLI_TEST_ACCESS_TOKEN and
+  JFROG_CLI_TEST_PASSWORD. actions/checkout refuses the code of a fork here, so nobody gets in that way.
 source: https://github.com/jfrog/ide-plugins-common
 commit: 9c7522dea804bd81f9204b52aa103151979314e2
 captured: '2026-10-15'

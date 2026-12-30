@@ -1,6 +1,7 @@
 package document
 
 import (
+	"cmp"
 	"maps"
 	"regexp"
 	"slices"
@@ -76,7 +77,7 @@ type Permission struct {
 
 func (p Place) ConditionsAt(line int) []string {
 	conditions := slices.Clone(p.Conditions)
-	if i := p.index(line); i >= 0 {
+	if i := p.index(line); i >= 0 && !p.shared(i) {
 		return append(conditions, model.Conditions(p.Steps[i].If)...)
 	}
 	return conditions
@@ -88,6 +89,11 @@ func (p Place) StepAt(line int) (step model.Step, next []PlacedStep, found bool)
 		return model.Step{}, nil, false
 	}
 	return p.Steps[i], p.after(i), true
+}
+
+func (p Place) shared(i int) bool {
+	line := p.Steps[i].Plumber.Line
+	return slices.ContainsFunc(p.Steps[i+1:], func(s model.Step) bool { return s.Plumber.Line == line })
 }
 
 func (p Place) index(line int) int {
@@ -345,11 +351,7 @@ func secretsOf(w *model.Workflow, job model.Job, passes func(string) []string) [
 		add(s.Run)
 		groups = append(groups, s.Env, s.With)
 	}
-	containers := job.Services
-	if job.Container != nil {
-		containers = append(slices.Clone(containers), *job.Container)
-	}
-	for _, c := range containers {
+	for _, c := range job.Containers() {
 		groups = append(groups, c.Env, c.Credentials)
 	}
 	for _, group := range groups {
@@ -380,10 +382,7 @@ func secretsIn(text string) []string {
 }
 
 func granted(w *model.Workflow, job model.Job, from caller) (permissions []Permission, limited bool) {
-	p := job.Permissions
-	if p == nil {
-		p = w.Permissions
-	}
+	p := cmp.Or(job.Permissions, w.Permissions)
 	if p == nil {
 		return from.permissions, from.limited
 	}

@@ -110,7 +110,7 @@ func TestPaths(t *testing.T) {
 	job := map[string]any{
 		"link": map[string]any{"code": "GH-WORKFLOW-RUN-1", "file": "ci.yml", "line": 7, "refs": []string{"github.event.issue.title"}},
 		"file": "ci.yml", "line": 4, "conditions": []any{}, "state": "", "environments": []any{}, "permissions": []any{},
-		"events":  []any{map[string]any{"name": "issues", "file": "ci.yml", "line": 1, "types": []any{}, "upstream": []any{}}},
+		"events":  []any{map[string]any{"key": "issues", "name": "issues", "file": "ci.yml", "line": 1, "types": []any{}, "upstream": map[string]any{"event": "", "state": "", "types": []any{}}}},
 		"secrets": []any{map[string]any{"name": "KEY", "file": "ci.yml", "line": 9}},
 	}
 	type want struct {

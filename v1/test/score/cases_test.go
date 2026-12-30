@@ -19,7 +19,6 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab"
 	gitlabmodel "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
-	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/env"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/report"
@@ -48,6 +47,14 @@ type scoreCase struct {
 	Actions             map[string]action `yaml:"actions"`
 	Advisories          []advisory        `yaml:"advisories"`
 }
+
+var (
+	pathCodes = map[string][]string{
+		"injected_text":  {"GH-WORKFLOW-RUN-1", "GH-WORKFLOW-RUN-2", "GL-CI-SCRIPT-1"},
+		"untrusted_code": {"GH-WORKFLOW-TRIGGERS-1", "GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GL-PROJECT-VARIABLES-1"},
+	}
+	laterPaths = []string{"poisoned_cache", "malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
+)
 
 type branch struct {
 	Name      string `yaml:"name"`
@@ -110,16 +117,25 @@ func TestPaths(t *testing.T) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 			c := readCase(t, dir)
-			grades := []string{"A"}
+			grades, ofKind := []string{"A"}, []string{"A"}
 			for _, p := range slices.Concat(githubPaths(t, dir, c), gitlabPaths(t, dir, c)) {
 				grades = append(grades, p.Grade)
+				if slices.ContainsFunc(p.Steps, func(s finding.Step) bool { return slices.Contains(pathCodes[c.Path], s.Code) }) {
+					ofKind = append(ofKind, p.Grade)
+				}
 			}
 			worst := slices.Max(grades)
-			if c.Path != "" {
+			switch {
+			case pathCodes[c.Path] != nil:
 				assert.Equal(t, c.Letter, worst)
-				return
+				assert.Equal(t, c.Letter, slices.Max(ofKind))
+			case c.Path != "":
+				assert.Contains(t, laterPaths, c.Path)
+				assert.Less(t, worst, c.Letter, "v1 finds this path now: move its kind to pathCodes")
+			default:
+				assert.Contains(t, "ABC", c.Letter, "a D or an E needs a path")
+				assert.LessOrEqual(t, worst, c.Letter)
 			}
-			assert.LessOrEqual(t, worst, c.Letter)
 		})
 	}
 }
@@ -134,7 +150,7 @@ func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	in := analyzer.Input{Log: zerolog.Nop(), Degraded: &analyzer.Degraded{}}
 	doc.Degraded = in.Degraded
 	cfg := loadConfig(t, repository)
-	got, err := github.Judge(t.Context(), in, doc, pathControls(github.New(cfg.Github, cfg.Capabilities)))
+	got, err := github.Judge(t.Context(), in, doc, github.New(cfg.Github, cfg.Capabilities).Controls())
 	require.NoError(t, err)
 	assert.Empty(t, in.Degraded.List())
 	return got.Paths
@@ -169,7 +185,7 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 		doc.Variables = append(doc.Variables, gitlabmodel.SettingsVariable(v))
 	}
 	cfg := loadConfig(t, repository)
-	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, pathControls(gitlab.New(cfg.Gitlab, cfg.Capabilities)))
+	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, gitlab.New(cfg.Gitlab, cfg.Capabilities).Controls())
 	require.NoError(t, err)
 	return got.Paths
 }
@@ -208,12 +224,6 @@ func settings(c scoreCase) ([]githubmodel.Environment, []githubmodel.WorkflowSta
 		states = append(states, githubmodel.WorkflowState{Path: file, State: state})
 	}
 	return environments, states
-}
-
-func pathControls(a analyzer.Analyzer) []check.Control {
-	return slices.DeleteFunc(a.Controls(), func(c check.Control) bool {
-		return !slices.Contains([]string{"workflow.run", "workflow.triggers", "ci.script", "project.variables"}, c.Name)
-	})
 }
 
 func readCase(t *testing.T, dir string) scoreCase {

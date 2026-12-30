@@ -30,6 +30,7 @@ test_finding if {
 		"job": "build",
 		"ref": title,
 		"refs": {title},
+		"conditions": set(),
 		"message": concat("", [
 			"`${{ env.T }}`, which can hold the text of `github.event.issue.title`, is put in the script as code, ",
 			"so whoever writes its text can run commands.",

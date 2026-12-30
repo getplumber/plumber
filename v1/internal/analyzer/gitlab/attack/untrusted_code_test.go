@@ -16,7 +16,7 @@ func TestUntrustedCode(t *testing.T) {
 	const yaml = "test:\n  rules:\n    - if: $CI_PIPELINE_SOURCE == \"merge_request_event\"\n  script:\n    - ./test.sh\n"
 	ci, err := model.Build(model.Decode(".gitlab-ci.yml", []byte(yaml)), nil)
 	require.NoError(t, err)
-	found := []finding.Finding{{Code: "GL-PROJECT-VARIABLES-1", Control: variablesControl, Refs: []string{"TOKEN"}}}
+	found := []finding.Finding{{Code: "GL-PROJECT-VARIABLES-1", Control: "project.variables", Check: "protected", Refs: []string{"TOKEN"}}}
 	type want struct {
 		grades []string
 	}
@@ -28,7 +28,8 @@ func TestUntrustedCode(t *testing.T) {
 	}{
 		{name: "an unprotected token", ci: ci, findings: found, want: want{grades: []string{"D"}}},
 		{name: "no job", ci: &model.Config{}, findings: found},
-		{name: "a finding of another control", ci: ci, findings: []finding.Finding{{Control: scriptControl, Refs: []string{"TOKEN"}}}},
+		{name: "a finding of another check of the control", ci: ci, findings: []finding.Finding{{Control: "project.variables", Check: "masked", Refs: []string{"TOKEN"}}}},
+		{name: "a finding of another control", ci: ci, findings: []finding.Finding{{Control: "ci.script", Check: "unsafe_variable_expansion", Refs: []string{"TOKEN"}}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

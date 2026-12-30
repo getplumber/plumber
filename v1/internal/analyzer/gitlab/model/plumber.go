@@ -66,6 +66,7 @@ type IncludeFacts struct {
 }
 
 type RuleFacts struct {
-	File string
-	Line int
+	File    string
+	Line    int
+	Partial bool
 }

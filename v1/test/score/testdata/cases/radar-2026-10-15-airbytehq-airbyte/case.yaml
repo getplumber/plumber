@@ -1,6 +1,6 @@
 letter: C
-why: If gradle/gradle-build-action@v3 is compromised, it runs in a job that holds GCP_GSM_CREDENTIALS, GCP_PROJECT_ID
-  and OCTAVIA_BOT_ADMIN_APP_ID. One other dependency can do the same.
+why: If peter-evans/create-or-update-comment@v4 is compromised, it runs in a job that holds OCTAVIA_BOT_PRIVATE_KEY
+  and DEVIN_AI_API_KEY.
 source: https://github.com/airbytehq/airbyte
 commit: bf548810a2aad784e81d87b77ab477a8746eafd7
 captured: '2026-10-15'

@@ -1,6 +1,7 @@
 letter: E
 why: tj-actions/changed-files@v42 is known to be malicious, and it runs in a job that holds NPM_TOKEN and BITOVI_OS_PAT.
   This is the attack of March 2025.
+path: malicious_dependency
 source: https://github.com/bitovi/hatchify
 commit: 2f937a12994756a85b81fbd28c2eeca69bae9121
 captured: '2026-10-03'

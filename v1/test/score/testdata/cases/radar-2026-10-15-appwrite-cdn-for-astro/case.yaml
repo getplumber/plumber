@@ -1,5 +1,5 @@
 letter: C
-why: If changesets/action@v1 is compromised, it runs in a job that holds NPM_TOKEN.
+why: If changesets/action@v1 is compromised, it runs in a job that can write to the repository.
 source: https://github.com/appwrite/cdn-for-astro
 commit: 792f0d3d7134d945b46aa7ed8dc52f84c668a3c7
 captured: '2026-10-15'

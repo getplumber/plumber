@@ -3,7 +3,8 @@
 # description: |
 #   Whether a merge request starts a job, and the secrets of the settings
 #   that its pipeline gets. A member always has to start the pipeline of a
-#   fork in the parent project. A rule that only accepts the project's own
+#   fork in the parent project. A rule that only sometimes matches, on the
+#   changed files or on a text a stranger writes, doesn't stop them. A rule that only accepts the project's own
 #   branches keeps strangers out.
 package lib.attack.gitlab
 
@@ -20,6 +21,7 @@ starts(job, workflow) := {"file": rule.file, "line": rule.line} if {
 	rule := _first(job.rules)
 } else := {"file": job.file, "line": job.line} if {
 	job.rules == []
+	not "merge_requests" in job.except
 	_without_rules(job.only, workflow)
 }
 
@@ -28,38 +30,33 @@ _without_rules(only, _) if "merge_requests" in only
 _without_rules([], workflow) if workflow != []
 
 _first(rules) := rules[i] if {
-	i := min({n | some n, rule in rules; _matches(rule["if"]); not _avoidable(rule)})
+	i := min({n | some n, rule in rules; _decides(rule)})
 	rules[i].when != "never"
 }
 
-_avoidable(rule) if {
+_decides(rule) if {
 	rule.when == "never"
-	regex.match(`\$CI_MERGE_REQUEST_(TITLE|DESCRIPTION|DRAFT|LABELS|SOURCE_BRANCH_NAME)\b`, rule["if"])
+	rule.starts == "yes"
+	not rule.partial
 }
 
-_matches("")
-
-_matches(condition) if {
-	regex.match(`\$CI_PIPELINE_SOURCE\s*==\s*["']merge_request_event["']|\$CI_MERGE_REQUEST_\w+`, condition)
-	not regex.match(`\$CI_MERGE_REQUEST_\w+\s*==\s*null`, condition)
-	not _own(condition)
+_decides(rule) if {
+	rule.when != "never"
+	_can_start(rule)
 }
 
-_own(condition) if {
-	some pattern in _own_branches
-	regex.match(pattern, condition)
-}
+_can_start(rule) if rule.starts == "yes"
 
-_own_branches := {
-	`\$CI_MERGE_REQUEST_SOURCE_PROJECT_\w+\s*==\s*\$CI_(MERGE_REQUEST_)?PROJECT_`,
-	`\$CI_(MERGE_REQUEST_)?PROJECT_\w+\s*==\s*\$CI_MERGE_REQUEST_SOURCE_PROJECT_`,
+_can_start(rule) if {
+	rule.starts == "maybe"
+	regex.match(`\$\{?CI_MERGE_REQUEST_|merge_request_event`, rule["if"])
 }
 
 # METADATA
-# description: A secret of the settings that a merge request pipeline gets.
-reachable(v) if {
+# description: A secret of the settings that a job of this environment gets in a merge request pipeline.
+reachable(v, environment) if {
 	not v.protected
-	v.environment == "*"
+	glob.match(v.environment, null, environment)
 	_secret(v)
 }
 
@@ -67,7 +64,9 @@ _secret(v) if v.masked
 
 _secret(v) if v.type == "file"
 
-_secret(v) if regex.match(`(?i)token|secret|passw|credential|(^|_)key`, v.name)
+_secret(v) if regex.match(_secret_name, v.name)
+
+_secret_name := `(?i)token|secret|passw|credential|key(s|store|file|pass)?\d*(_|$)|(^|_)(pass|pwd|pat)(_|$)`
 
 # METADATA
 # description: The first step of a path.
@@ -87,7 +86,7 @@ barrier := {
 
 # METADATA
 # description: A secret that the job holds.
-target(name) := {
-	"kind": "target",
+goal(name) := {
+	"kind": "goal",
 	"text": $"the job holds `{name}`, set in the CI/CD settings",
 }

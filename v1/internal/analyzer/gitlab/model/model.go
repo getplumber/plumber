@@ -46,6 +46,8 @@ type Job struct {
 	When         *Keyword            `json:"when,omitempty"`
 	Rules        []Rule              `json:"rules,omitempty"`
 	Only         []string            `json:"only,omitempty"`
+	Except       []string            `json:"except,omitempty"`
+	Environment  string              `json:"environment,omitempty"`
 
 	Plumber JobFacts `json:"-"`
 }
@@ -289,7 +291,8 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.When = c.setting(c.first(chain, "when"))
 	rules := c.first(chain, "rules")
 	j.Plumber.RuleWhens, j.Plumber.OwnRules = c.ruleWhens(rules), c.own(rules.file)
-	j.Rules, j.Only = c.rules(rules), c.only(c.first(chain, "only"))
+	j.Rules, j.Only = c.rules(rules), c.refs(c.first(chain, "only"))
+	j.Except, j.Environment = c.refs(c.first(chain, "except")), c.environment(chain)
 	j.Tags, j.Plumber.UnresolvedTags = c.tags(chain, gap, inherit)
 	j.Plumber.Keywords, j.Plumber.Reports, j.Plumber.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j

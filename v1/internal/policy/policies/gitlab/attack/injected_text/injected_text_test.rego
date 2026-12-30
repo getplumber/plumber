@@ -4,11 +4,21 @@ import data.gitlab.attack.injected_text as policy
 
 in_merge_requests := "$CI_PIPELINE_SOURCE == \"merge_request_event\""
 
-rule(condition, when) := {"if": condition, "when": when, "file": ".gitlab-ci.yml", "line": 5}
+rule(starts, when) := {
+	"if": in_merge_requests, "when": when, "starts": starts, "partial": false,
+	"file": ".gitlab-ci.yml", "line": 5,
+}
+
+partly(rule) := object.union(rule, {"partial": true})
+
+about(condition) := object.union(rule("maybe", ""), {"if": condition})
 
 variable := {"name": "TOKEN", "type": "env_var", "environment": "*", "protected": false, "masked": true}
 
-request := {"rules": [rule(in_merge_requests, "")], "only": [], "ref": "CI_MERGE_REQUEST_TITLE", "workflow": []}
+request := {
+	"rules": [rule("yes", "")], "only": [], "except": [],
+	"environment": "", "ref": "CI_MERGE_REQUEST_TITLE", "workflow": [],
+}
 
 pipeline(tc) := {
 	"jobs": [{
@@ -18,6 +28,8 @@ pipeline(tc) := {
 		"line": 3,
 		"rules": tc.rules,
 		"only": tc.only,
+		"except": tc.except,
+		"environment": tc.environment,
 	}],
 	"workflow": tc.workflow,
 	"variables": [object.union(variable, object.get(tc, "variable", {}))],
@@ -30,21 +42,39 @@ cases := {
 	"no rule": {"with": {"rules": []}, "found": false},
 	"only merge requests": {"with": {"rules": [], "only": ["merge_requests"]}, "found": true},
 	"only branches": {"with": {"rules": [], "only": ["branches"]}, "found": false},
-	"a rule for branches": {"with": {"rules": [rule("$CI_COMMIT_BRANCH", "")]}, "found": false},
-	"a rule for every pipeline": {"with": {"rules": [rule("", "always")]}, "found": true},
+	"a rule for branches": {"with": {"rules": [rule("no", "")]}, "found": false},
+	"a rule for every pipeline": {"with": {"rules": [rule("yes", "always")]}, "found": true},
 	"never in merge requests": {
-		"with": {"rules": [rule(in_merge_requests, "never"), rule("", "always")]},
+		"with": {"rules": [rule("yes", "never"), rule("yes", "always")]},
 		"found": false,
 	},
-	"outside merge requests": {"with": {"rules": [rule("$CI_MERGE_REQUEST_IID == null", "")]}, "found": false},
-	"its own branches only": {
-		"with": {"rules": [rule("$CI_MERGE_REQUEST_SOURCE_PROJECT_PATH == $CI_PROJECT_PATH", "")]},
+	"never for some files": {
+		"with": {"rules": [partly(rule("yes", "never")), rule("yes", "always")]},
+		"found": true,
+	},
+	"never for some merge requests": {
+		"with": {"rules": [rule("maybe", "never"), rule("yes", "")]},
+		"found": true,
+	},
+	"some merge requests": {"with": {"rules": [about("$CI_MERGE_REQUEST_LABELS =~ /x/")]}, "found": true},
+	"a variable nobody knows": {"with": {"rules": [about("$NIGHTLY")]}, "found": false},
+	"every pipeline of the project": {"with": {"rules": [], "workflow": [rule("yes", "")]}, "found": true},
+	"every pipeline except merge requests": {
+		"with": {"rules": [], "workflow": [rule("yes", "")], "except": ["merge_requests"]},
 		"found": false,
 	},
-	"a pipeline without merge requests": {"with": {"workflow": [rule("$CI_COMMIT_BRANCH", "")]}, "found": false},
-	"a pipeline of merge requests": {"with": {"workflow": [rule(in_merge_requests, "")]}, "found": true},
+	"a pipeline without merge requests": {"with": {"workflow": [rule("no", "")]}, "found": false},
+	"a pipeline of merge requests": {"with": {"workflow": [rule("yes", "")]}, "found": true},
 	"a protected variable": {"with": {"variable": {"protected": true}}, "found": false},
 	"a variable of one environment": {"with": {"variable": {"environment": "production"}}, "found": false},
+	"a variable of the job's environment": {
+		"with": {"environment": "review/$CI_COMMIT_REF_SLUG", "variable": {"environment": "review/*"}},
+		"found": true,
+	},
+	"a password": {"with": {"variable": {"masked": false, "name": "DB_PASS"}}, "found": true},
+	"a second key": {"with": {"variable": {"masked": false, "name": "DEPLOY_KEY2"}}, "found": true},
+	"keys": {"with": {"variable": {"masked": false, "name": "SSH_KEYS"}}, "found": true},
+	"an address": {"with": {"variable": {"masked": false, "name": "KEYCLOAK_URL"}}, "found": false},
 	"a file": {"with": {"variable": {"masked": false, "name": "KUBECONFIG", "type": "file"}}, "found": true},
 	"a name that says it is a secret": {"with": {"variable": {"masked": false}}, "found": true},
 	"a variable that isn't a secret": {"with": {"variable": {"masked": false, "name": "REGION"}}, "found": false},
@@ -76,7 +106,13 @@ test_path if {
 				"text": "their text runs as code",
 			},
 			{"kind": "barrier", "text": "a member has to start the pipeline of a fork in this project"},
-			{"kind": "target", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
 		],
 	}}
+}
+
+test_a_secret_of_two_environments if {
+	twice := {"variables": [variable, object.union(variable, {"environment": "prod"})]}
+	jobs := object.union(pipeline(object.union(request, {"environment": "prod"})), twice)
+	{p.title | some p in policy.paths with input as jobs} == {"Anyone who opens a merge request can use TOKEN"}
 }
