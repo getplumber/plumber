@@ -85,7 +85,7 @@ test-rego:
 # through golangci-lint-action (.github/workflows/v1.yml); keep them in sync.
 # lint also checks the Rego: Regal, opa fmt (it fails on a file to format) and
 # opa check --strict. Both linters fail on a comment in the code
-# (docs/adr/0001-no-comments-in-code.md): the Go rule is lint/comments.go, the
+# (docs/decisions/0001-no-comments-in-code.md): the Go rule is lint/comments.go, the
 # Rego rule lint/regal/no_comments.rego.
 lint: lint-go lint-rego
 

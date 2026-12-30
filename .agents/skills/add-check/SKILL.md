@@ -6,7 +6,7 @@ description: Use when adding a check or an issue code to v1/, or moving a contro
 # Add a check
 
 A check is Go and a policy, and the policy is the source of truth. The Go side says what the check reads and changes
-the data; the policy reads that data and the settings, and decides every finding ([ADR 0021](../../../v1/docs/adr/0021-checks-declare-their-needs-and-build-their-input.md)).
+the data; the policy reads that data and the settings, and decides every finding ([ADR 0021](../../../v1/docs/decisions/0021-checks-declare-their-needs-and-build-their-input.md)).
 A reader opens one Go function and one short policy and sees what makes the check fail.
 
 Write the Go under the go-style skill. Run the commands from `v1/`.
@@ -15,9 +15,9 @@ Write the Go under the go-style skill. Run the commands from `v1/`.
 
 1. **Configuration.** In `pkg/config/<block>/<group>/<control>.go`, such as `gitlab/ci/image.go` (mise has no group:
    `mise/lockfile.go`), or `pkg/config/control/` when both providers have the check: its settings, its default and its
-   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `OWASP` and `CWE` are its labels: every code that isn't a convention has an `OWASP` one, `CWE` stays empty when none fits, and a new id gets its official name in `pkg/config/control/label.go` ([ADR 0025](../../../v1/docs/adr/0025-labels-name-a-problem-they-dont-rank-it.md)). `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/adr/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
+   issue codes with their texts. `Fix` is one short line that says what to change, at most 90 characters and with no final period: the text report prints it under the finding. `OWASP` and `CWE` are its labels: every code that isn't a convention has an `OWASP` one, `CWE` stays empty when none fits, and a new id gets its official name in `pkg/config/control/label.go` ([ADR 0025](../../../v1/docs/decisions/0025-labels-name-a-problem-they-dont-rank-it.md)). `Setting` names the block that turns a code on. `Convention: true` marks a rule the team chose, which never changes the letter of the score ([ADR 0024](../../../v1/docs/decisions/0024-the-score-comes-from-the-attack-paths.md)). A new code takes the next number of
    its control, such as `GL-CI-IMAGE-4`, and no `OldCode`. It goes in the frozen list of `pkg/config/catalog_test.go`;
-   an existing one never changes ([ADR 0014](../../../v1/docs/adr/0014-issue-codes-live-in-go.md)). Add its keys to
+   an existing one never changes ([ADR 0014](../../../v1/docs/decisions/0014-issue-codes-live-in-go.md)). Add its keys to
    `docs/config-reference.md`.
 2. **Needs.** Pick the needs it reads from the analyzer's set (`pipeline`, `variables`, `scripts`, `workflows`…). Mark one
    `check.Optional` when the check copes without it. A new need is declared in the analyzer's `need` package, and its read goes in the analyzer's `needs.go`, with the field of `document.Document` it fills. The read itself sits in a file of its own, such as `gitlab/variables.go`, so `Run` never changes.

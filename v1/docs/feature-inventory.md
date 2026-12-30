@@ -23,7 +23,7 @@ Built:
 | Controls are topics with named checks (12 on GitHub, 13 on GitLab, 5 for mise), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` or `--controls mise` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
-| The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
+| The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](decisions/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
 | Findings are in a stable order. `analyze` prints a text report that shows each attack path with the line to fix, and `--findings` prints every finding with its fix instead. `-o report.json` also writes the JSON report, and `-o -` prints it alone. The text report gives findings and paths their OWASP, CWE and MITRE ATT&CK labels, and warns when a check that is off may hide a path | A text report with tables, `--print` |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
@@ -59,7 +59,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 | `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
 | `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o <file> -f` replaces `--in-place`, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
-| `analyze` | keep, run analyzers | One command runs the analyzers of the provider, or of the working directory with `--offline`, and merges their findings ([ADR 0017](adr/0017-analyze-runs-analyzers.md)). |
+| `analyze` | keep, run analyzers | One command runs the analyzers of the provider, or of the working directory with `--offline`, and merges their findings ([ADR 0017](decisions/0017-analyze-runs-analyzers.md)). |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |
 | `version` | keep, add `--json` and `--short` | `plumber --version` stays an unknown flag. |
 | `-v`, `--verbose` (global) | replace with `--log-level` | `-v` stays unused. |
@@ -68,7 +68,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 
 An option is a flag, and some also have a key of the `analyze:` section
 ([Configuration](project-structure.md#configuration)). The flag wins over the file, and an empty flag counts as unset.
-No option has a variable ([ADR 0003](adr/0003-tokens-come-from-the-environment.md)): every `PLUMBER_ANALYZE_*`
+No option has a variable ([ADR 0003](decisions/0003-tokens-come-from-the-environment.md)): every `PLUMBER_ANALYZE_*`
 variable is ignored. A removed flag gives cobra's plain "unknown flag" error. Flags that aren't listed are kept as
 they are.
 
@@ -130,16 +130,16 @@ The JSON report changes:
 |---|---|---|
 | `analyze` (new) | add | `min_score`, the option above that has a key. |
 | `gitlab.ci.file` (new) | add | The CI file of an offline run, as `--ci-file`. |
-| `extends` | remove | Every file overlays the built-in default ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
+| `extends` | remove | Every file overlays the built-in default ([ADR 0015](decisions/0015-every-file-overlays-the-default.md)). `config migrate` removes it. |
 | `capabilities` | keep | Document it in the migration guide. Platform mode ignores it. |
-| `includePlumberDefaults` | remove | A list in `.plumber.yaml` is the whole list ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). `config migrate` writes the built-in list and the file's together where v0 joined them. |
+| `includePlumberDefaults` | remove | A list in `.plumber.yaml` is the whole list ([ADR 0015](decisions/0015-every-file-overlays-the-default.md)). `config migrate` writes the built-in list and the file's together where v0 joined them. |
 | `<provider>.auth.requireAuth` | remove | Parsed and never read. |
 | top-level `controls` and `engine` | turn into an error | v0 converts the first and ignores the second, with a warning. `config migrate` handles both. |
 | `releaseWorkflowsMustNotRestoreUntrustedCache`, `pipelineMustNotLeakSecretsInConfig` | remove with v1 | A renamed control and a removed one, which v0 warns about. |
 
 ### Key names in v1
 
-Each v0 control becomes one check of a v1 control ([ADR 0013](adr/0013-one-control-per-topic.md)), and
+Each v0 control becomes one check of a v1 control ([ADR 0013](decisions/0013-one-control-per-topic.md)), and
 `config migrate` rewrites a v0 file.
 
 | v0 | v1 |

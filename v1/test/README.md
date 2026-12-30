@@ -2,7 +2,7 @@
 
 The black-box suites build `plumber`, run it as a user would and compare the result with a golden file. Rules 5 to 7 of
 [AGENTS.md](../AGENTS.md) say what they are for, and
-[ADR 0012](../docs/adr/0012-golden-suites-run-the-binary.md) why they work the way they do.
+[ADR 0012](../docs/decisions/0012-golden-suites-run-the-binary.md) why they work the way they do.
 
 | Package | Runs | Needs |
 |---|---|---|

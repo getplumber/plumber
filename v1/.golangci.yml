@@ -175,7 +175,7 @@ linters:
         - rangeValCopy
       settings:
         ruleguard:
-          # Bans comments (docs/adr/0001-no-comments-in-code.md).
+          # Bans comments (docs/decisions/0001-no-comments-in-code.md).
           rules: ${base-path}/lint/comments.go
           failOn: all
     govet:

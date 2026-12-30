@@ -6,9 +6,9 @@ adds, removes or changes a key.
 Every key is snake_case. Keys are read case-insensitively, so `GitHub` reads as `github`. An unknown key is an
 error that gives the right spelling, suggests the closest key or lists the valid ones. A file is read on top of
 the built-in default, so a key it leaves out keeps its default value, and a list in the file replaces the
-default one ([ADR 0015](adr/0015-every-file-overlays-the-default.md)). A null value or an empty section is
+default one ([ADR 0015](decisions/0015-every-file-overlays-the-default.md)). A null value or an empty section is
 ignored. A value of another type is an error: `"true"` and `0` are not booleans
-([ADR 0010](adr/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
+([ADR 0010](decisions/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
 `analyze` and `config validate` read the file that `-c` names. Otherwise they look for `.plumber.yaml` in the
@@ -17,7 +17,7 @@ working directory, then in each parent directory. `analyze` runs on the built-in
 
 A control, such as `gitlab.ci.image`, holds checks, such as `gitlab.ci.image.forbidden_tags`. Both
 have an `enabled` key, and a check runs when its control and the check itself are on
-([ADR 0013](adr/0013-one-control-per-topic.md)). The `mise` block has one too, and a
+([ADR 0013](decisions/0013-one-control-per-topic.md)). The `mise` block has one too, and a
 file that has the block must say it.
 
 ## Config
