@@ -175,7 +175,7 @@ The v1 check of each v0 control:
 | `mergeRequestSettingsMustBeCompliant` | `gitlab.project.merge_request.merge_settings` | |
 | `numberOfProjectMembersMustRespectQuota` | `gitlab.project.members.quota` | |
 | `projectMustHaveSecurityPolicySource` | `gitlab.project.security_policy.source` | |
-| `cicdVariablesMustBeProtected` | `gitlab.project.variables.protected` | |
+| `cicdVariablesMustBeProtected` | `gitlab.project.variables.protected` | On by default, since the GitLab attack paths need it. A migrated file that doesn't set it gets it too. |
 | `cicdVariablesMustBeMasked` | `gitlab.project.variables.masked` | |
 | `externalRefsMustNotCollide` | `gitlab.ci.include.colliding_refs` | `github.workflow.uses.colliding_refs` |
 | `pipelineMustNotEnableDebugTrace` | `gitlab.ci.variables.debug_trace` | `github.workflow.env.debug_trace` |

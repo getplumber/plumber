@@ -19,7 +19,8 @@ type MaskedVariables struct {
 
 func defaultVariables() Variables {
 	return Variables{
-		Enabled: true,
+		Enabled:   true,
+		Protected: ProtectedVariables{Enabled: true},
 	}
 }
 

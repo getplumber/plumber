@@ -308,6 +308,7 @@ func TestAnalyzerRun(t *testing.T) {
 	pipelineReads := []string{lintPath, rootPath}
 	noSettings := configgitlab.Default()
 	noSettings.Project.Protection.Enabled = false
+	noSettings.Project.Variables.Enabled = false
 	defaults := controls(noSettings, nil)
 	functions := slices.IndexFunc(defaults, func(c check.Control) bool { return c.Name == "ci.run" })
 	pipelineOnly := []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].Reads(need.Pipeline)}}}
@@ -631,7 +632,7 @@ func TestAnalyzerRunAuthorizedRunners(t *testing.T) {
 			settings: control.AuthorizedRunners{ForbidGithubOrGitlabHostedRunners: true},
 			want: want{
 				findings: []string{hosted},
-				requests: []string{projectPath, commitPath, lintPath, rootPath, deployRaw, goneRaw},
+				requests: []string{projectPath, commitPath, lintPath, rootPath, projectVars, deployRaw, goneRaw},
 				logs:     []string{"debug: gitlab: the script ci/gone.sh isn't read: open g/p/ci/gone.sh: file does not exist"},
 			},
 		},

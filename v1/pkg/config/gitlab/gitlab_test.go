@@ -36,7 +36,6 @@ func TestDefault(t *testing.T) {
 		"Project.MergeRequest.MergeSettings",
 		"Project.Members.Quota",
 		"Project.SecurityPolicy.Source",
-		"Project.Variables.Protected",
 		"Project.Variables.Masked",
 	}
 	got := Default()

@@ -169,7 +169,6 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 		doc.Variables = append(doc.Variables, gitlabmodel.SettingsVariable(v))
 	}
 	cfg := loadConfig(t, repository)
-	cfg.Gitlab.Project.Variables.Protected.Enabled = true
 	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, pathControls(gitlab.New(cfg.Gitlab, cfg.Capabilities)))
 	require.NoError(t, err)
 	return got.Paths
