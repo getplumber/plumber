@@ -142,3 +142,96 @@ test_steps if {
 		},
 	]]
 }
+
+rustup := "https://sh.rustup.rs"
+
+changed := object.union(downloading("Acme/x/sub@v1", [rustup]), {"link": {"code": "GH-WORKFLOW-USES-8"}})
+
+using := object.union(job, changed)
+
+inside_the_action := object.union(job, {
+	"check": "unverified_scripts",
+	"link": {
+		"code": "GH-WORKFLOW-RUN-3",
+		"file": $"https://github.com/acme/x/blob/v1/action.yml",
+		"line": 155,
+		"refs": [rustup],
+	},
+})
+
+both_uses := ["GH-WORKFLOW-USES-8", "GH-WORKFLOW-RUN-3"]
+
+merged := {
+	"the action and its download": {
+		"jobs": [inside_the_action, using],
+		"want": {{"title": $"If `{rustup}` is compromised, it can use TOKEN", "codes": both_uses}},
+	},
+	"the download of another action": {
+		"jobs": [object.union(inside_the_action, {"link": {"file": "https://github.com/acme/y/blob/v1/action.yml"}}), using],
+		"want": apart,
+	},
+	"the download of another job": {"jobs": [object.union(inside_the_action, {"name": "test"}), using], "want": apart},
+	"a job of the same name that holds something else": {
+		"jobs": [object.union(inside_the_action, {"secrets": [object.union(token, {"line": 40})]}), using],
+		"want": apart,
+	},
+	"the source of another version": {
+		"jobs": [object.union(inside_the_action, {"link": {"file": "https://github.com/acme/x/blob/v2/action.yml"}}), using],
+		"want": apart,
+	},
+	"a second download that no finding names": {
+		"jobs": [inside_the_action, object.union(using, {"link": {"refs": ["acme/x@v1", "https://b.example/i", rustup]}})],
+		"want": {{"title": "If what `acme/x@v1` downloads is compromised, it can use TOKEN", "codes": both_uses}},
+	},
+	"a download that every runner has already": {
+		"jobs": [
+			object.union(inside_the_action, {"missing": "rustup"}),
+			object.union(using, {"link": {"refs": ["acme/x@v1", "https://b.example/i", rustup]}}),
+		],
+		"want": {{
+			"title": "If what `acme/x@v1` downloads is compromised, it can use TOKEN",
+			"codes": ["GH-WORKFLOW-USES-8"],
+		}},
+	},
+	"two downloads": {
+		"jobs": [
+			inside_the_action,
+			object.union(inside_the_action, {"link": {"line": 160, "refs": ["https://b.example/i"]}}),
+			object.union(using, {"link": {"refs": ["acme/x@v1", rustup, "https://b.example/i"]}}),
+		],
+		"want": {{
+			"title": "If what `acme/x@v1` downloads is compromised, it can use TOKEN",
+			"codes": ["GH-WORKFLOW-USES-8", "GH-WORKFLOW-RUN-3", "GH-WORKFLOW-RUN-3"],
+		}},
+	},
+	"an action used on two lines": {
+		"jobs": [inside_the_action, using, object.union(using, {"link": {"line": 12}})],
+		"want": {{"title": $"If `{rustup}` is compromised, it can use TOKEN", "codes": both_uses}},
+	},
+}
+
+apart := {
+	{"title": "If what `Acme/x/sub@v1` downloads is compromised, it can use TOKEN", "codes": ["GH-WORKFLOW-USES-8"]},
+	{"title": $"If `{rustup}` is compromised, it can use TOKEN", "codes": ["GH-WORKFLOW-RUN-3"]},
+}
+
+test_one_path_for_an_action_and_its_download[name] if {
+	some name, tc in merged
+	found := policy.paths with input as given(tc.jobs)
+	{{"title": path.title, "codes": [step.code | some step in path.steps; step.code]} | some path in found} == tc.want
+}
+
+test_one_path_for_each_line_of_the_action if {
+	found := policy.paths with input as given(merged["an action used on two lines"].jobs)
+	count(found) == 2
+}
+
+test_the_download_of_a_job_that_the_path_does_not_show if {
+	action := object.union(using, {"link": {"refs": ["acme/x@v1", "https://b.example/i", rustup]}})
+	download := object.union(inside_the_action, {"missing": "rustup"})
+	hosted := {"name": "hosted", "secrets": [token, object.union(token, {"name": "OTHER"})]}
+	own := {"name": "own", "runners": ["self-hosted"]}
+	jobs := [object.union(at, who) | some at in [action, download]; some who in [hosted, own]]
+	found := policy.paths with input as given(jobs)
+	{step.code | some path in found; some step in path.steps; step.code} == {"GH-WORKFLOW-USES-8", "GH-WORKFLOW-RUN-3"}
+}
