@@ -5,7 +5,7 @@ text and JSON aren't built yet.
 
 A run has five phases before the evaluation:
 
-1. Preflight: the repository can be read, and the ref exists. GitHub also needs a token. `analyze --offline` skips it.
+1. Preflight: the repository can be read, and the ref exists. `analyze --offline` skips it.
 2. Source: the files of the working directory, or of a remote repository at one commit.
 3. Static analysis: each analyzer checks its own files, such as the workflows, `.gitlab-ci.yml` or the mise files.
 4. Resolve: the imported actions, reusable workflows, includes and components, as deep as they go.
@@ -115,25 +115,37 @@ Usage errors, besides a malformed target and a provider that can't be settled:
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
 
-- on GitHub, a token is set for the host;
-- the repository can be read, with the token or, on GitLab, without one when the project is public;
+- a token is set, on a GitHub host other than github.com;
+- the repository can be read, with the token, or without one when it is public;
 - the ref exists.
 
-On GitLab, a run without a token starts with a warning that names `GITLAB_TOKEN`, and its error about a project it can't
-read says that the project may be private. It lists what GitLab doesn't show it, with the reason "needs a token":
+On github.com and GitLab, a run without a token starts with a warning that names the variable to export, and its error
+about a repository it can't read says that it may be private. It lists what isn't public with the reason "needs a token".
 
-- the CI/CD variables, and the [settings](#settings) that only a member or a signed-in user can read: the protected
-  tags, the approvals, the merge settings, the cache settings and the members. The run sends no request for them;
+On github.com:
+
+- GraphQL refuses a request without a token, so the run reads the imports as it does for an organization that refuses the
+  token ([ADR 0022](decisions/0022-github-imports-are-read-level-by-level.md)), and the advisories and the
+  [settings](#settings) with the REST API;
+- a branch protection rule isn't public, only the fact that there is one. When a branch to check has one, the check of
+  the branches is "not run". Rulesets are public. A run reads 10 branches at most.
+
+On GitLab, what isn't shown is:
+
+- the CI/CD variables, and the settings that only a member or a signed-in user can read: the protected tags, the
+  approvals, the merge settings, the cache settings and the members. The run sends no request for them;
 - the resolved pipeline, which GitLab.com gives without a token for some projects only. The run then reads the CI file
   and its `include:local` files, apart from those written with a `*`. When another include is left, the checks that
   need all of them are "not run". A pipeline that GitLab finds invalid is listed too, because it can include a private
   file;
 - on a self-managed GitLab, the address of the container registry, which is then a guess.
 
-The REST API also hides the path of the CI file, so the run reads it with GraphQL. GitLab.com allows 60 requests an hour
-from one address without a token, and a run sends about 15 to 30, or more with many includes. Once the limit is reached,
-the reads that are left are listed with the reason "rate limit reached". When it is reached before the project or its CI
-file is read, the run stops with exit code 2.
+GitLab's REST API also hides the path of the CI file, so the run reads it with GraphQL.
+
+Without a token, github.com and GitLab.com each allow 60 requests an hour from one address. A GitLab run sends about 15
+to 30, and more with many includes. A GitHub run sends one for each repository it imports from, and about 10 more. Once
+the limit is reached, the reads that are left are listed with the reason "rate limit reached". When it is reached before
+the repository or the CI file of GitLab is read, the run stops with exit code 2.
 
 The rights that the settings need aren't a preflight check: see [Settings](#settings). An offline run needs no
 token and no network.

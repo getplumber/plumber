@@ -129,10 +129,11 @@ func TestNewCmd(t *testing.T) {
 		},
 		{name: "missing configuration named with -c", args: []string{"o/r", "-c", "missing.yaml"}, want: want{error: errorContains("missing.yaml")}},
 		{
-			name: "PLUMBER_CONFIG is ignored",
-			env:  map[string]string{"PLUMBER_CONFIG": v0},
-			args: []string{"o/r", "--provider", "github"},
-			want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"},
+			name:     "PLUMBER_CONFIG is ignored",
+			env:      map[string]string{"PLUMBER_CONFIG": v0},
+			args:     []string{"o/r", "--provider", "github"},
+			canceled: true,
+			want:     want{error: exitError(exitcode.Fatal), logs: "Export GITHUB_TOKEN"},
 		},
 		{
 			name: "PLUMBER_ANALYZE_PROVIDER is ignored",
@@ -152,9 +153,10 @@ func TestNewCmd(t *testing.T) {
 			want: want{error: errorContains("read " + badScore + ": decode the configuration:")},
 		},
 		{
-			name: "--min-score replaces min_score from the file",
-			args: []string{"o/r", "--provider", "github", "-c", badScore, "--min-score", "80"},
-			want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"},
+			name:     "--min-score replaces min_score from the file",
+			args:     []string{"o/r", "--provider", "github", "-c", badScore, "--min-score", "80"},
+			canceled: true,
+			want:     want{error: exitError(exitcode.Fatal), logs: "Export GITHUB_TOKEN"},
 		},
 		{name: "--resolve-depth is gone", args: []string{"o/r", "--resolve-depth", "1"}, want: want{error: errorContains("unknown flag: --resolve-depth")}},
 		{
@@ -184,7 +186,7 @@ func TestNewCmd(t *testing.T) {
 			args: []string{"https://github.com/o/r/x"},
 			want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)},
 		},
-		{name: "github no token", args: []string{"https://github.com/o/r"}, want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"}},
+		{name: "github no token", args: []string{"https://github.com/o/r"}, canceled: true, want: want{error: exitError(exitcode.Fatal), logs: "Export GITHUB_TOKEN"}},
 		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, canceled: true, want: want{error: exitError(exitcode.Fatal), logs: "Export GITLAB_TOKEN"}},
 		{
 			name: "offline with a target",

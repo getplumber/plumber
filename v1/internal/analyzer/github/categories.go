@@ -15,6 +15,9 @@ import (
 const queryAdvisories = 50
 
 func (r *importReader) categories(ctx context.Context, s *providergithub.Session) {
+	if s.Anonymous {
+		return
+	}
 	ids := map[string]bool{}
 	for _, vulnerabilities := range r.doc.ImportData.Vulnerabilities {
 		for _, v := range vulnerabilities {

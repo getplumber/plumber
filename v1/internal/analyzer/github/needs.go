@@ -6,19 +6,27 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
+	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
 )
 
-func needs(in analyzer.Input, doc *document.Document, controls []check.Control, s *configgithub.Github) map[string]analyzer.NeedReader {
+type protectionReader interface {
+	branches(ctx context.Context) (string, []model.Branch, error)
+	rulesets(ctx context.Context) ([]model.Ruleset, error)
+	tags(ctx context.Context) ([]string, error)
+}
+
+func needs(ctx context.Context, in analyzer.Input, doc *document.Document, controls []check.Control, s *configgithub.Github) map[string]analyzer.NeedReader {
 	var once sync.Once
 	var err error
 	imports := func(ctx context.Context) error {
 		once.Do(func() { err = newImporter(in, doc, controls).run(ctx) })
 		return err
 	}
-	settings := newSettings(in, s.Repository.Protection)
+	settings := protectionSettings(ctx, in, s.Repository.Protection)
 	return map[string]analyzer.NeedReader{
 		need.Imports.Name:      imports,
 		need.Repositories.Name: imports,
@@ -50,4 +58,15 @@ func needs(in analyzer.Input, doc *document.Document, controls []check.Control, 
 			return err
 		},
 	}
+}
+
+func protectionSettings(ctx context.Context, in analyzer.Input, cfg configrepository.Protection) protectionReader {
+	r := newSettings(in, cfg)
+	if in.Offline() {
+		return r
+	}
+	if s, err := session(ctx, in); err == nil && s.Anonymous {
+		return newPublicSettings(ctx, s, r, cfg.Branches)
+	}
+	return r
 }

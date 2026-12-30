@@ -20,6 +20,7 @@ func TestClientRemote(t *testing.T) {
 	tests := []struct {
 		name   string
 		token  string
+		host   string
 		routes map[string]route
 		want   want
 	}{
@@ -31,7 +32,12 @@ func TestClientRemote(t *testing.T) {
 				URL: "https://github.com/o/r.git", Commit: sha, Auth: git.Auth{User: "x-access-token", Token: "t"},
 			}},
 		},
-		{name: "no token", want: want{error: errorContains("GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN")}},
+		{
+			name:   "no token",
+			routes: resolveRoutes("", sha),
+			want:   want{error: assert.NoError, remote: git.Remote{URL: "https://github.com/o/r.git", Commit: sha, Auth: git.Auth{User: "x-access-token"}}},
+		},
+		{name: "no token on another host", host: "ghes.corp.io", want: want{error: errorContains("ghes.corp.io needs a token: export GITHUB_TOKEN or GH_TOKEN")}},
 		{name: "ref not resolved", token: "t", want: want{error: errorContains("repository o/r not found, or the token can't read it")}},
 	}
 	for _, tt := range tests {
@@ -39,7 +45,7 @@ func TestClientRemote(t *testing.T) {
 			t.Setenv("GITHUB_TOKEN", "")
 			t.Setenv("GH_TOKEN", "")
 			srv, got := server(t, tt.routes)
-			c := testClient(srv, got, "", "")
+			c := testClient(srv, got, tt.host, "")
 			c.Token = tt.token
 			remote, err := c.Remote(t.Context())
 			tt.want.error(t, err)

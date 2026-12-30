@@ -39,7 +39,8 @@ serves its files, and neither uses the API quota. The advisories come from GitHu
 `GET /repos`, and both still accept the token. Two reads cost one of the 60 requests an hour that an
 address has without a token: the release of a tag, and what a pinned SHA is when no action is found at it. The raw host gives a
 symbolic link as the path it leads to, so a one-line file that names another file of the repository is taken as a link. A
-private repository stays a failed read, because these addresses refuse it too. The
+private repository stays a failed read, because these addresses refuse it too. A run without a token reads every import
+this way. The
 [test on a runner](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-30-organization-refuses-token)
 shows what GitHub answers. The old CLI needed a second token for this, in `PLUMBER_METADATA_TOKEN`, and pull requests
 from forks don't get such a secret.

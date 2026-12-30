@@ -166,11 +166,12 @@ func TestClientResolve(t *testing.T) {
 		error assert.ErrorAssertionFunc
 	}
 	tests := []struct {
-		name   string
-		host   string
-		ref    string
-		routes map[string]route
-		want   want
+		name      string
+		host      string
+		ref       string
+		routes    map[string]route
+		want      want
+		anonymous bool
 	}{
 		{
 			name:   "annotated tag, peeled to its commit",
@@ -225,6 +226,11 @@ func TestClientResolve(t *testing.T) {
 			want: want{urls: []string{api + commitsPath + "v1.0", api + repoPath}, error: errorContains("repository o/r not found, or the token can't read it")},
 		},
 		{
+			name:      "repository not found without a token",
+			anonymous: true,
+			want:      want{urls: []string{api + commitsPath + "HEAD", api + repoPath}, error: errorContains("repository o/r not found, or it may be private: export GITHUB_TOKEN or GH_TOKEN to read it")},
+		},
+		{
 			name:   "no ref",
 			ref:    "v1.0",
 			routes: map[string]route{repoPath: {body: `{}`}},
@@ -264,7 +270,7 @@ func TestClientResolve(t *testing.T) {
 			client := testClient(srv, got, tt.host, tt.ref)
 			rest, err := ghapi.NewRESTClient(client.options("t"))
 			require.NoError(t, err)
-			sha, err := client.resolve(t.Context(), rest)
+			sha, err := client.resolve(t.Context(), &Session{REST: rest, Anonymous: tt.anonymous})
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.sha, sha)
 			assert.Equal(t, tt.want.urls, got.get(), "requests")
@@ -372,12 +378,14 @@ func TestAuthTransportRoundTrip(t *testing.T) {
 	tests := []struct {
 		name   string
 		host   string
+		token  string
 		header string
 		want   want
 	}{
-		{name: "the host, port included", host: "", want: want{auth: "token t"}},
-		{name: "another host", host: "other.example.com:1"},
-		{name: "a token already set", host: "", header: "token gh", want: want{auth: "token gh"}},
+		{name: "the host, port included", token: "t", want: want{auth: "token t"}},
+		{name: "another host", token: "t", host: "other.example.com:1"},
+		{name: "a token already set", token: "t", header: "token gh", want: want{auth: "token gh"}},
+		{name: "no token: the header of the client goes", header: "token none"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -387,7 +395,7 @@ func TestAuthTransportRoundTrip(t *testing.T) {
 				got = r.Header.Get("Authorization")
 			}))
 			t.Cleanup(srv.Close)
-			a := authTransport{host: cmp.Or(tt.host, srv.Listener.Addr().String()), token: "t", rt: srv.Client().Transport}
+			a := authTransport{host: cmp.Or(tt.host, srv.Listener.Addr().String()), token: tt.token, rt: srv.Client().Transport}
 			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 			require.NoError(t, err)
 			if tt.header != "" {
@@ -410,36 +418,22 @@ func setToken(t *testing.T, env map[string]string) {
 
 //nolint:paralleltest // it sets the token variables, which the whole package shares
 func TestClientReadToken(t *testing.T) {
-	type want struct {
-		error assert.ErrorAssertionFunc
-		token string
-	}
 	tests := []struct {
 		name string
 		env  map[string]string
 		own  string
-		want want
+		want string
 	}{
-		{name: "GITHUB_TOKEN", env: map[string]string{"GITHUB_TOKEN": "ght"}, want: want{error: assert.NoError, token: "ght"}},
-		{name: "GH_TOKEN", env: map[string]string{"GH_TOKEN": "gh"}, want: want{error: assert.NoError, token: "gh"}},
-		{
-			name: "GITHUB_TOKEN wins over GH_TOKEN",
-			env:  map[string]string{"GITHUB_TOKEN": "ght", "GH_TOKEN": "gh"},
-			want: want{error: assert.NoError, token: "ght"},
-		},
-		{
-			name: "GITLAB_TOKEN is not read",
-			env:  map[string]string{"GITLAB_TOKEN": "glt"},
-			want: want{error: errorContains("GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN")},
-		},
-		{name: "the client's own token wins", env: map[string]string{"GITHUB_TOKEN": "env"}, own: "own", want: want{error: assert.NoError, token: "own"}},
+		{name: "GITHUB_TOKEN", env: map[string]string{"GITHUB_TOKEN": "ght"}, want: "ght"},
+		{name: "GH_TOKEN", env: map[string]string{"GH_TOKEN": "gh"}, want: "gh"},
+		{name: "GITHUB_TOKEN wins over GH_TOKEN", env: map[string]string{"GITHUB_TOKEN": "ght", "GH_TOKEN": "gh"}, want: "ght"},
+		{name: "GITLAB_TOKEN is not read", env: map[string]string{"GITLAB_TOKEN": "glt"}},
+		{name: "the client's own token wins", env: map[string]string{"GITHUB_TOKEN": "env"}, own: "own", want: "own"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setToken(t, tt.env)
-			got, err := (&Client{Token: tt.own}).readToken()
-			tt.want.error(t, err)
-			assert.Equal(t, tt.want.token, got)
+			assert.Equal(t, tt.want, (&Client{Token: tt.own}).readToken())
 		})
 	}
 }

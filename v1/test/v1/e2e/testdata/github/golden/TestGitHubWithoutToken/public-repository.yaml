@@ -1,0 +1,45 @@
+command: plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls github.workflow.container,github.repository.protection -o report.json
+exit: 3
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "github",
+        "code": "GH-REPOSITORY-PROTECTION-3",
+        "control": "repository.protection",
+        "file": "",
+        "job": "",
+        "line": 0,
+        "message": "Tags are not protected by a rule on all tags (`~ALL`).",
+        "severity": "low"
+      },
+      {
+        "analyzer": "github",
+        "code": "GH-WORKFLOW-CONTAINER-1",
+        "control": "workflow.container",
+        "file": ".github/workflows/ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
+        "severity": "low",
+        "tag": "latest"
+      },
+      {
+        "analyzer": "github",
+        "code": "GH-WORKFLOW-CONTAINER-2",
+        "control": "workflow.container",
+        "file": ".github/workflows/ci.yml",
+        "image": "node:latest",
+        "job": "build",
+        "line": 10,
+        "message": "Job `build` uses image `node:latest` without a digest.",
+        "severity": "low",
+        "tag": "latest"
+      }
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 87
+    }
+  }

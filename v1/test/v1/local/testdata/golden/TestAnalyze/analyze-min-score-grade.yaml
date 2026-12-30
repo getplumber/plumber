@@ -2,4 +2,5 @@ command: plumber analyze --provider github a/b --min-score B
 exit: 2
 stdout: ""
 stderr: |
-  ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN
+  WRN no token: only public data is read. Export GITHUB_TOKEN or GH_TOKEN to run every check
+  ERR read a/b: Get "https://api.github.com/repos/a/b/commits/HEAD": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused

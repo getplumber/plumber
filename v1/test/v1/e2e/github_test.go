@@ -383,3 +383,14 @@ func TestGitHubMiseExample(t *testing.T) {
 	}
 	runRows(t, providerGitHub, tests)
 }
+
+func TestGitHubWithoutToken(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "public-repository",
+			args:   []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-102", "--controls", "github.workflow.container,github.repository.protection", "-o", "report.json"},
+			public: true,
+		},
+	}
+	runRows(t, providerGitHub, tests)
+}

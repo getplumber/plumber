@@ -113,8 +113,9 @@ on a CI becomes a case.
   less, they report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
-- Keep the GitLab fixture public, with its repository: the row of `TestGitLabWithoutToken` reads it with no token.
-  GitLab.com allows 60 such requests an hour from one address, and the row is skipped once they are used.
+- Keep both fixtures public, with their repository: the rows of `TestGitHubWithoutToken` and `TestGitLabWithoutToken`
+  read them with no token. Each host allows 60 such requests an hour from one address, and the row is skipped once they
+  are used.
 - Keep `main` of both fixtures without a mise config, for row 1010.
 - Keep the `action` branch on the GitHub fixture, and its commit: row 718 uses its action.
 - Keep `issue-402-ref` on the GitHub fixture as both a branch and a tag, for row 402. No rule protects the tag, so rows

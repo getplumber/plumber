@@ -57,7 +57,7 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	for _, f := range doc.Unread {
 		in.Degraded.NotRead(f.Path, f.Err.Error())
 	}
-	controls = analyzer.ReadNeeds(ctx, in, a.Name(), controls, needs(in, doc, controls, a.settings), reason)
+	controls = analyzer.ReadNeeds(ctx, in, a.Name(), controls, needs(ctx, in, doc, controls, a.settings), reason)
 	doc.Environment, doc.Degraded, doc.Repository = in.Environment, in.Degraded, repository(in)
 	return Judge(ctx, in, doc, controls)
 }
