@@ -1,0 +1,9 @@
+GH-WORKFLOW-SECRETS-2 "analyze" .github/workflows/codeql-analysis.yml:47: 1
+GH-WORKFLOW-SECRETS-2 "build" .github/workflows/build-test.yml:21: 1
+GH-WORKFLOW-SECRETS-2 "canary-release" .github/workflows/release.yml:88: 1
+GH-WORKFLOW-SECRETS-2 "golangci" .github/workflows/golangci-lint.yml:16: 1
+GH-WORKFLOW-SECRETS-2 "release" .github/workflows/release.yml:23: 1
+GH-WORKFLOW-USES-7 "canary-release" .github/workflows/release.yml:110: 1
+GH-WORKFLOW-USES-7 "release" .github/workflows/release.yml:62: 1
+GH-WORKFLOW-USES-7 "release" .github/workflows/release.yml:73: 1
+exit: 1

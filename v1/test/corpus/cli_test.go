@@ -45,6 +45,12 @@ func v1CLI(bin string) cli {
 	}
 }
 
+func (c cli) with(flags ...string) cli {
+	args := c.args
+	c.args = func(tt corpusCase) []string { return append(args(tt), flags...) }
+	return c
+}
+
 func (c cli) call(tt corpusCase) string {
 	return "plumber " + strings.Join(c.args(tt), " ")
 }
