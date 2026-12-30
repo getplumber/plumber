@@ -19,7 +19,7 @@ This document goes away at the switch (step 13 of
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 5 | 0 | 52 | 0 |
+| 6 | 4 | 51 | 0 |
 
 ## Changed
 
@@ -64,6 +64,17 @@ v1 writes `forbid_github_or_gitlab_hosted_runners: false`, as it does for the ot
 ```diff
   enabled: false
 + forbid_github_or_gitlab_hosted_runners: false
+```
+
+### gitlab.project.variables.protected
+
+v0: `gitlab.controls.cicdVariablesMustBeProtected`
+
+On by default in v1: some GitLab attack paths start from this check. It is off in v0. `config migrate` keeps the value that a v0 file sets.
+
+```diff
+- enabled: false
++ enabled: true
 ```
 
 ### mise
@@ -165,7 +176,41 @@ v1's file has a new shape: every key is snake_case and a control holds named che
 
 ## New in v1
 
-None.
+### github.workflow.triggers.untrusted_artifacts
+
+New in v1: finds a `workflow_run` job that runs the files of a pull request's run.
+
+```yaml
+enabled: true
+```
+
+### gitlab.ci.cache.unprotected_caches
+
+New in v1: finds a job that restores a cache with `unprotect: true`, which a merge request can write.
+
+```yaml
+enabled: true
+```
+
+### gitlab.ci.include.pinned
+
+New in v1: finds an include that its owner can change. It is a remote file without `integrity`, or a component or a file of another project that isn't pinned to a commit.
+
+```yaml
+enabled: true
+trust_same_group: true
+trusted_sources:
+    - gitlab.com/components/*
+    - gitlab.com/gitlab-org/*
+```
+
+### gitlab.project.cache.separate_caches
+
+New in v1: checks that the project keeps the caches of its protected branches apart.
+
+```yaml
+enabled: true
+```
 
 ## Identical
 
@@ -222,7 +267,6 @@ The same values under v1's key. The v0 key follows when it differs.
 - `gitlab.project.protection.tags` (v0: `gitlab.controls.tagMustBeProtected`)
 - `gitlab.project.security_policy.source` (v0: `gitlab.controls.projectMustHaveSecurityPolicySource`)
 - `gitlab.project.variables.masked` (v0: `gitlab.controls.cicdVariablesMustBeMasked`)
-- `gitlab.project.variables.protected` (v0: `gitlab.controls.cicdVariablesMustBeProtected`)
 
 ## Only in v0
 

@@ -7,12 +7,15 @@ its namesake in the old CLI's suite (`test/v0/local`). Files are compared on the
 the exit code, stdout and stderr, decoded from YAML, so a change of quoting style doesn't show.
 `␛` marks an ANSI escape: the rewrite's logs are colored.
 
+A row with `--offline` reads the files of the working directory and sends no request. The
+flag is new in v1.
+
 This document, like `test/v0`, goes away at the switch (step 13 of
 [project-structure.md](project-structure.md#rewrite-order)).
 
 | Changed | New in v1 | Identical | Only in v0 |
 |---|---|---|---|
-| 48 | 80 | 9 | 44 |
+| 48 | 99 | 9 | 44 |
 
 ## Changed
 
@@ -20,13 +23,13 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 `$ plumber analyze --provider github a/b --min-score Z` (v0: `$ plumber analyze --provider github --project a/b --min-score Z`), exit 2
 
-`--min-score` takes points from 0 to 100, as the old `--min-points` did, not a grade.
+`--min-score` takes points from 0 to 100, as the old `--min-points` did, or a letter from A to E. `Z` is neither.
 
 stderr:
 
 ```diff
 - Error: min-score must be one of A, B, C, D, E
-+ The command is terminated due to an error: --min-score: "Z" is not a number from 0 to 100
++ The command is terminated due to an error: --min-score: "Z" is not a number from 0 to 100, or a letter from A to E
 ```
 
 ### TestAnalyze/analyze-bad-provider
@@ -173,7 +176,7 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.cache, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.cache, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestAnalyze/analyze-unknown-skip-control
@@ -236,7 +239,7 @@ stderr:
 -   - workflowsMustBeValid
 -   - workflowsMustDeclarePermissions
 -
-+ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
++ The command is terminated due to an error: unknown control names: bogusControl (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.cache, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.cache, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestCompletion/completion
@@ -255,7 +258,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber completion [command] --help" for more information about a command.
 ```
@@ -297,7 +300,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber config [command] --help" for more information about a command.
 ```
@@ -986,6 +989,7 @@ stdout:
 +   github.workflow.uses            The actions and reusable workflows the workflows use: where they come from, their versions, and the ones that must be there.
 +
 + gitlab:
++   gitlab.ci.cache                 The caches the jobs restore.
 +   gitlab.ci.image                 Where the jobs' images come from and how they are referenced.
 +   gitlab.ci.include               What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.
 +   gitlab.ci.jobs                  Where the jobs are defined, and whether the security jobs can still fail the pipeline.
@@ -994,6 +998,7 @@ stdout:
 +   gitlab.ci.script                The commands the jobs run.
 +   gitlab.ci.services              The services the jobs start.
 +   gitlab.ci.variables             The variables the CI configuration sets.
++   gitlab.project.cache            The cache settings of the project.
 +   gitlab.project.members          The members of the project.
 +   gitlab.project.merge_request    The approval rules and the merge request settings of the project.
 +   gitlab.project.protection       The protection of branches and tags in the project settings.
@@ -1079,7 +1084,7 @@ stdout:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +   -h, --help[=true|false]       help for plumber
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -1088,17 +1093,13 @@ stdout:
 
 `$ plumber analyze --help`, exit 0
 
-v1's `analyze`: a target with `--ref`, or `--offline` for the files on disk. `--min-score` takes points, and exit code 3 says that something couldn't be read. The output formats and the score come with step 12. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+v1's `analyze`: a target with `--ref`, or `--offline` for the files on disk. It prints a text report with the attack paths and the score, `--findings` prints the findings instead, and `-o` writes the JSON. `--min-score` takes points or a letter, and exit code 3 says that something couldn't be read. The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
 ```diff
 - Analyze the CI/CD configuration and report its security findings.
-+ Analyze runs the analyzers that apply to a repository and writes their
-+ findings as one JSON report. There is one analyzer per block of the
-+ configuration: github (the workflows), gitlab (.gitlab-ci.yml) and mise (its
-+ config files).
-
+-
 - Without TARGET, the repository is the git remote of the current directory.
 - With TARGET, it is that repository, fetched through the provider API:
 -   github.com/owner/repo, https://github.com/owner/repo, owner/repo (github.com),
@@ -1106,56 +1107,31 @@ stdout:
 -   git@host:path.git. A /tree/<branch> suffix selects the branch; the other page
 -   suffixes a browser URL carries (/blob, /pull, /-/merge_requests) are ignored.
 -   Any host other than github.com and gitlab.com is GitLab unless --provider github.
-+ A remote run reads a GitHub repository or a GitLab project at a ref, through
-+ the provider's API and a partial clone of the files the analyzers read. The
-+ target is owner/repo or group/subgroup/project, a URL or a git remote:
-+   owner/repo
-+   https://github.example.com/owner/repo
-+   git@gitlab.example.com:group/project.git
-+ Without a target, analyze reads the origin remote of the git clone in the
-+ working directory, at its HEAD commit, which must be pushed. It never analyzes the
-+ files on disk. The ref is a branch, a tag or a commit SHA. It defaults to the
-+ default branch, or to HEAD when there is no target.
-
+-
 - GitHub (github.com remote, or a GitHub TARGET / --project):
 -   Inside a clone, scans the local .github/workflows and the repository settings.
 -   With a TARGET or --project, fetches the workflows through the GitHub API.
 -   Token: GH_TOKEN (GH_ENTERPRISE_TOKEN for a GitHub Enterprise Server host).
-+ The provider is GitHub or GitLab. It comes from --provider, or else from the
-+ host: github.com, *.ghe.com and gitlab.com, then a host with github or gitlab
-+ in its name. Else it comes from the configuration file when it has only a
-+ github or only a gitlab block. A path such as owner/repo is on github.com or
-+ gitlab.com.
-
+-
 - GitLab (gitlab.com or self-hosted remote, or a GitLab TARGET / --gitlab-url):
 -   Connects to GitLab, retrieves CI/CD configuration and project settings, and runs
 -   checks including pipeline origins, images, tags, and branch protection.
 -   Token: GITLAB_TOKEN, unless --platform is set: platform mode reads the
 -   configuration and project settings from the platform, so a CI job can run with
 -   no GitLab token at all.
-+ On GitLab, a remote run asks GitLab for the resolved pipeline: the CI file the
-+ project names, with its includes, extends and references merged. Each finding
-+ points at the file that defines its job, an included file too. Images are
-+ expanded with the YAML variables and the CI/CD variables the token can read.
-
+-
 - Every run keeps its JSON report in the user cache directory, under
 - plumber/runs/<provider>/<owner>/<repo>.json (plumber/runs/local/<hash>.json
 - without a project), where plumber explain -a N reads an attack path back.
-+ With --offline, analyze reads the files of the working directory, or of the
-+ root of the git clone it is in, uncommitted edits included. The github and
-+ gitlab analyzers run when their files are there, and mise when the configuration
-+ turns it on. It needs no token and sends no request, so imports and settings
-+ aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
-+ or gitlab.ci.file names, and its include:local files, and it warns when other
-+ includes aren't read. --offline takes no target, no --ref and no --provider.
-
+-
 - Flags (auto-detected from git remote if not specified; TARGET sets them for you):
 -   --gitlab-url    GitLab instance URL (auto-detected from git remote)
 -   --github-url    GitHub Enterprise Server API host (empty = api.github.com)
 -   --project       Full path of the project (auto-detected from git remote)
 -   --provider      Force github or gitlab when the host does not tell
-+ --controls and --skip-controls take the path of a control in .plumber.yaml, such
-+ as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
++ Analyze runs the analyzers that apply to a repository and prints one report.
++ There is one analyzer per block of the configuration: github (the workflows),
++ gitlab (.gitlab-ci.yml) and mise (its config files).
 
 - Optional flags:
 -   --config           Path to .plumber.yaml config file (default: .plumber.yaml)
@@ -1186,47 +1162,88 @@ stdout:
 -                      --skip-controls
 -   --fail-warnings    Treat configuration warnings as errors (exit 2)
 -   --ci-config-path   Override the CI configuration file path (default: auto-detected from GitLab project settings, usually .gitlab-ci.yml)
-+ The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
-+ on GitLab.
++ The report shows the attack paths first, with the line to fix, then the other
++ findings and the Plumber Score. --findings prints every finding with its fix
++ instead, grouped by file. -o report.json also writes the report as JSON, and
++ -o - prints the JSON alone.
 
 - Exit codes:
 -   0  Analysis passed (score gate met, or --no-controls with data collection intact)
 -   1  Gate failure (Plumber Score below --min-points / --min-score, or deprecated --threshold not met)
 -   2  Runtime error (configuration error, network failure, missing token, etc.)
-+ Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
-+ input is wrong or the analysis fails, 3 when a check didn't run or a read
-+ failed, whatever the findings.
++ A remote run reads a GitHub repository or a GitLab project at a ref, through
++ the provider's API and a partial clone of the files the analyzers read. The
++ target is owner/repo or group/subgroup/project, a URL or a git remote:
++   owner/repo
++   https://github.example.com/owner/repo
++   git@gitlab.example.com:group/project.git
++ Without a target, analyze reads the origin remote of the git clone in the
++ working directory, at its HEAD commit, which must be pushed. It never analyzes the
++ files on disk. The ref is a branch, a tag or a commit SHA. It defaults to the
++ default branch, or to HEAD when there is no target.
 
-  Examples:
+- Examples:
 -   # Set token via environment variable
 -   export GITLAB_TOKEN=glpat-xxxx
--
++ The provider is GitHub or GitLab. It comes from --provider, or else from the
++ host: github.com, *.ghe.com and gitlab.com, then a host with github or gitlab
++ in its name. Else it comes from the configuration file when it has only a
++ github or only a gitlab block. A path such as owner/repo is on github.com or
++ gitlab.com.
+
 -   # Analyze the current repo (provider, host and project from the git remote)
 -   plumber analyze
--
++ On GitLab, a remote run asks GitLab for the resolved pipeline: the CI file the
++ project names, with its includes, extends and references merged. Each finding
++ points at the file that defines its job, an included file too. Images are
++ expanded with the YAML variables and the CI/CD variables the token can read.
+
 -   # Analyze another repository, on GitHub or GitLab
 -   plumber analyze github.com/owner/repo
 -   plumber analyze https://gitlab.com/mygroup/myproject
 -   plumber analyze https://gitlab.example.com/mygroup/myproject/-/tree/release
--
++ With --offline, analyze reads the files of the working directory, or of the
++ root of the git clone it is in, uncommitted edits included. The github and
++ gitlab analyzers run when their files are there, and mise when the configuration
++ turns it on. It needs no token and sends no request, so imports and settings
++ aren't read. On GitLab it reads .gitlab-ci.yml, or the file --ci-file
++ or gitlab.ci.file names, and its include:local files, and it warns when other
++ includes aren't read. --offline takes no target, no --ref and no --provider.
+
 -   # The same with explicit flags
 -   plumber analyze --provider github --project owner/repo
 -   plumber analyze --gitlab-url https://gitlab.com --project mygroup/myproject
--
++ --controls and --skip-controls take the path of a control in .plumber.yaml, such
++ as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
+
 -   # Analyze with custom config and a relaxed score gate
 -   plumber analyze gitlab.com/mygroup/myproject --config custom.yaml --min-points 80
--
++ The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
++ on GitLab.
+
 -   # Analyze and save JSON to file (no stdout)
 -   plumber analyze gitlab.com/mygroup/myproject --print=false --output results.json
--
++ The Plumber Score is a letter and points from 0 to 100. The letter says who can
++ attack the pipeline: E, anyone can today; D, a path exists, but something may
++ block it; C, one compromised third party is enough; B, only protections are
++ missing; A, nothing significant. A run needs 100 points, so any finding fails.
++ --min-score lowers that, with a letter or points: B is the same as 71.
+
 -   # Analyze a project that uses a custom CI configuration file path
 -   plumber analyze --ci-config-path my-custom-ci.yml
--
++ Exit codes: 0 when the score is high enough, 1 when it is too low, 2 when the
++ input is wrong or the analysis fails, 3 when a check didn't run or a read
++ failed, whatever the score.
+
 -   # PBOM only: no control evaluated, no score, no gate (exit 0 unless collection fails)
 -   plumber analyze --pbom-cyclonedx pbom.cdx --no-controls --print=false
++ Examples:
 +   plumber analyze owner/repo --provider github
 +   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
 +   plumber analyze --skip-controls github.workflow.container
++   plumber analyze --min-score B
++   plumber analyze --findings
++   plumber analyze -o report.json
 +   plumber analyze --offline
 
   Usage:
@@ -1275,14 +1292,15 @@ stdout:
 +   -c, --config string           Path to the configuration file (default: .plumber.yaml in the working directory or a parent)
 +       --controls strings        Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci
 +       --skip-controls strings   Run every control but the listed ones (comma-separated)
-+       --min-score score         Lowest score that passes, from 0 to 100 (default: 100, any finding fails)
-+   -o, --output string           Write the JSON report to this file instead of stdout
++       --min-score score         Lowest score that passes: points from 0 to 100, or a letter from A to E (default: 100, any finding fails)
++   -o, --output string           Write the JSON report to this file, or to stdout with -, which replaces the text report
++       --findings[=true|false]   Print every finding with its fix, grouped by file, instead of the attack paths
 +   -h, --help[=true|false]       help for analyze
 
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-completion
@@ -1301,7 +1319,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber completion [command] --help" for more information about a command.
 ```
@@ -1322,7 +1340,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-completion-fish
@@ -1341,7 +1359,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-completion-powershell
@@ -1360,7 +1378,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-completion-zsh
@@ -1379,7 +1397,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-config
@@ -1419,7 +1437,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber config [command] --help" for more information about a command.
 ```
@@ -1470,7 +1488,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-config-generate
@@ -1513,7 +1531,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-config-migrate
@@ -1575,7 +1593,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-config-validate
@@ -1618,14 +1636,14 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-explain
 
 `$ plumber explain --help`, exit 0
 
-The help of `explain <control>`, with `--list` only. `--all`, `--json` and the issue code argument are gone, and `-a` comes back with the outputs (step 12). The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
+The help of `explain <control>`, with `--list` only. `--all`, `--json` and the issue code argument are gone, and `-a` comes back with the other outputs (monorepo#804). The global `-v, --verbose` is gone. `--log-level` and `--no-color` are on every command.
 
 stdout:
 
@@ -1635,7 +1653,7 @@ stdout:
 -
 - Use --list to see all available issue codes, or --all for a full reference dump.
 + Display a control of Plumber: what it checks, and every issue code it can
-+ raise, with its severity, the setting of .plumber.yaml that turns it on, its
++ raise, with the setting of .plumber.yaml that turns it on, its
 + description, its remediation and its documentation link.
 
 - With -a N (--attack N), print attack path N of the last plumber analyze run,
@@ -1675,7 +1693,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-help
@@ -1694,7 +1712,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestHelpFlag/help-flag-version
@@ -1721,7 +1739,7 @@ stdout:
   Global Flags:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 ```
 
 ### TestRoot/help
@@ -1764,7 +1782,7 @@ stdout:
 -   -v, --verbose[=true|false]   Enable debug logging on stderr (level=debug); replaces the progress bar
 +   -h, --help[=true|false]       help for plumber
 +       --log-level string        Log level: debug, info, warn or error (default "info")
-+       --no-color[=true|false]   Print without colors (default: colors only on a terminal)
++       --no-color[=true|false]   Print without colors (default: colors on a terminal and in GitHub and GitLab CI logs)
 
   Use "plumber [command] --help" for more information about a command.
 ```
@@ -1853,7 +1871,7 @@ New in v1: `--controls` takes control names. `gitlab.ci.image.forbidden_tags` is
 stderr:
 
 ```
-The command is terminated due to an error: unknown control names: gitlab.ci.image.forbidden_tags (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
+The command is terminated due to an error: unknown control names: gitlab.ci.image.forbidden_tags (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.cache, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.cache, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestAnalyze/analyze-ci-file-with-target
@@ -1913,7 +1931,7 @@ New row: `--controls` takes the full path of a control or of a group. `variables
 stderr:
 
 ```
-The command is terminated due to an error: unknown control names: variables (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
+The command is terminated due to an error: unknown control names: variables (valid: github.repository, github.repository.protection, github.workflow, github.workflow.container, github.workflow.env, github.workflow.jobs, github.workflow.permissions, github.workflow.run, github.workflow.runners, github.workflow.secrets, github.workflow.services, github.workflow.syntax, github.workflow.triggers, github.workflow.uses, gitlab.ci, gitlab.ci.cache, gitlab.ci.image, gitlab.ci.include, gitlab.ci.jobs, gitlab.ci.run, gitlab.ci.runners, gitlab.ci.script, gitlab.ci.services, gitlab.ci.variables, gitlab.project, gitlab.project.cache, gitlab.project.members, gitlab.project.merge_request, gitlab.project.protection, gitlab.project.security_policy, gitlab.project.variables, mise, mise.config, mise.lockfile, mise.sources, mise.tasks, mise.versions)
 ```
 
 ### TestAnalyze/analyze-controls-and-skip-controls
@@ -1926,6 +1944,18 @@ stderr:
 
 ```
 The command is terminated due to an error: --controls and --skip-controls can't be used together
+```
+
+### TestAnalyze/analyze-findings-with-json
+
+`$ plumber analyze --offline --findings -o -`, exit 2
+
+New row: `--findings` changes the text report, so it can't be used with `-o -`, which prints the JSON alone.
+
+stderr:
+
+```
+The command is terminated due to an error: --findings changes the text report, which -o - replaces: drop one of them
 ```
 
 ### TestAnalyze/analyze-host-contradicts-provider
@@ -1968,44 +1998,48 @@ ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN
 
 `$ plumber analyze --provider github a/b -c min-score.plumber.yaml`, exit 2
 
-New in v1: the gate can come from `analyze.min_score` in the configuration. A value that isn't a number from 0 to 100 is an error.
+New in v1: the gate can come from `analyze.min_score` in the configuration. It takes a number from 0 to 100 or a letter from A to E. Anything else is an error.
 
 stderr:
 
 ```
 The command is terminated due to an error: read min-score.plumber.yaml: decode the configuration: decoding failed due to the following error(s):
 
-'analyze.min_score' "Z" is not a number from 0 to 100
+'analyze.min_score' "Z" is not a number from 0 to 100, or a letter from A to E
 ```
 
 ### TestAnalyze/analyze-min-score-grade
 
 `$ plumber analyze --provider github a/b --min-score B`, exit 2
 
-New in v1: a grade letter is an error, and it gives the points where that grade starts.
+New in v1: `--min-score B` is valid and means 71 points. The run goes on until it needs a token.
 
 stderr:
 
 ```
-The command is terminated due to an error: --min-score: "B" is a grade: give points, B starts at 71
+ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN
 ```
 
 ### TestAnalyze/analyze-offline
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. The log names the checks that need GitHub and don't run, and what the others can't know.
+New in v1. The log names the checks that need GitHub and don't run, and what the others can't know.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 87
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
       "control": "workflow.permissions",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 3,
       "job": "build",
@@ -2015,7 +2049,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -2027,7 +2061,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -2048,24 +2082,106 @@ WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so it
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN found 3 findings
+WRN Plumber Score 87 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 87), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
-### TestAnalyze/analyze-offline-authorized-runners
+### TestAnalyze/analyze-offline-attack-path
 
-`$ plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-RUNNERS-1` and `GL-CI-RUNNERS-2` on GitLab jobs.
+New in v1. The title of an issue runs in a script of a job that holds a secret, so the JSON has one attack path and the score is an E.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "E",
+    "points": 30
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "E",
+      "title": "Anyone who opens an issue can use DEPLOY_KEY",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/triage.yml",
+          "line": 4,
+          "text": "anyone can open an issue"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-RUN-1",
+          "file": ".github/workflows/triage.yml",
+          "line": 14,
+          "text": "their text runs as code",
+          "technique": "T1677"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/triage.yml",
+          "line": 17,
+          "text": "the job holds `DEPLOY_KEY`",
+          "technique": "T1552"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-RUN-1",
+      "analyzer": "github",
+      "control": "workflow.run",
+      "severity": "critical",
+      "file": ".github/workflows/triage.yml",
+      "line": 14,
+      "job": "triage",
+      "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 1 finding
+WRN Plumber Score 30 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
+  to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+    analyze:
+      min_score: E
+```
+
+### TestAnalyze/analyze-offline-authorized-runners
+
+`$ plumber analyze --offline -c runners.plumber.yaml --controls gitlab.ci.runners -o -`, exit 1
+
+New in v1. This row covers `GL-CI-RUNNERS-1` and `GL-CI-RUNNERS-2` on GitLab jobs.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "A",
+    "points": 91
+  },
   "findings": [
     {
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 2,
       "job": "deploy",
@@ -2075,7 +2191,7 @@ stdout:
       "code": "GL-CI-RUNNERS-2",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 8,
       "job": "release",
@@ -2085,7 +2201,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 14,
       "job": "publish",
@@ -2095,7 +2211,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 26,
       "job": "publish-if",
@@ -2105,7 +2221,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 29,
       "job": "publish-not",
@@ -2115,7 +2231,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 32,
       "job": "publish-output",
@@ -2125,7 +2241,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 35,
       "job": "publish-heredoc",
@@ -2135,7 +2251,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 42,
       "job": "notes",
@@ -2145,7 +2261,7 @@ stdout:
       "code": "GL-CI-RUNNERS-1",
       "analyzer": "gitlab",
       "control": "ci.runners",
-      "severity": "high",
+      "severity": "info",
       "file": "runners/ci.yml",
       "line": 49,
       "job": "read-token",
@@ -2159,24 +2275,32 @@ stderr:
 
 ```
 WRN found 9 findings
+WRN Plumber Score 91 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 91), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-block-control
 
-`$ plumber analyze --offline --controls gitlab.ci.image`, exit 1
+`$ plumber analyze --offline --controls gitlab.ci.image -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.ci.image` takes the full path of a control.
+New in v1. `--controls gitlab.ci.image` takes the full path of a control.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2188,7 +2312,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2204,24 +2328,32 @@ stderr:
 
 ```
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-ci-file-from-config
 
-`$ plumber analyze --offline -c ci-file.plumber.yaml`, exit 1
+`$ plumber analyze --offline -c ci-file.plumber.yaml -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. Same as `analyze-offline-include-local`, with the CI file named by `gitlab.ci.file` in the configuration.
+New in v1. Same as `analyze-offline-include-local`, with the CI file named by `gitlab.ci.file` in the configuration.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
@@ -2233,7 +2365,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
@@ -2248,22 +2380,31 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags, project.variables.protected, project.cache.separate_caches
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-degraded
 
-`$ plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.ci.runners`, exit 3
+`$ plumber analyze --offline -c degraded.plumber.yaml --controls gitlab.ci.runners -o -`, exit 3
 
-New in v1: `--offline` reads the files of the working directory and sends no request. A script that can't be read is listed, and the run exits 3: its findings aren't complete.
+New in v1. A script that can't be read is listed, and the run exits 3: its findings aren't complete.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
   "findings": []
 }
 ```
@@ -2272,26 +2413,235 @@ stderr:
 
 ```
 WRN gitlab: the script degraded/deploy.sh isn't read, so what it runs isn't checked: read <WORK>/degraded/deploy.sh: is a directory
+INF Plumber Score 100 / 100 (A): nothing significant
 WRN degraded: 1 read failed
   the script degraded/deploy.sh  is a directory
 ```
 
-### TestAnalyze/analyze-offline-forbidden-versions
+### TestAnalyze/analyze-offline-dependencies
 
-`$ plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.ci.include`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-INCLUDE-3`, which needs only the text of the includes.
+New in v1. An action, an image and a script that their owners can change run in a job that holds a secret: three attack paths, and a C.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "C",
+    "points": 56
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `node:22` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 13,
+          "text": "someone takes over `node:22`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-CONTAINER-2",
+          "file": ".github/workflows/release.yml",
+          "line": 13,
+          "text": "the job `publish` runs `node:22`, which its owner can change"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `acme/publish@v1` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "someone takes over `acme/publish@v1`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-USES-3",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "the job `publish` runs `acme/publish@v1`, which its owner can change"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `https://get.example.com/install.sh` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 20,
+          "text": "someone takes over `https://get.example.com/install.sh`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-RUN-3",
+          "file": ".github/workflows/release.yml",
+          "line": 20,
+          "text": "the job `publish` runs what it downloads, without checking it"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "low",
+      "file": ".github/workflows/release.yml",
+      "line": 8,
+      "job": "test",
+      "message": "Job `test` uses the action `acme/test@v1` with a mutable ref. Pin it to a commit SHA."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-7",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "info",
+      "file": ".github/workflows/release.yml",
+      "line": 8,
+      "job": "test",
+      "message": "Job `test` uses the action `acme/test@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-CONTAINER-2",
+      "analyzer": "github",
+      "control": "workflow.container",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 13,
+      "job": "publish",
+      "image": "node:22",
+      "tag": "22",
+      "message": "Job `publish` uses image `node:22` without a digest."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 17,
+      "job": "publish",
+      "message": "Job `publish` uses the action `acme/publish@v1` with a mutable ref. Pin it to a commit SHA."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-7",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "info",
+      "file": ".github/workflows/release.yml",
+      "line": 17,
+      "job": "publish",
+      "message": "Job `publish` uses the action `acme/publish@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-RUN-3",
+      "analyzer": "github",
+      "control": "workflow.run",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 20,
+      "job": "publish",
+      "message": "Job `publish` runs a script fetched from the network: `curl -fsSL https://get.example.com/install.sh | sh`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 2 imports from other repositories aren't read
+WRN found 6 findings
+WRN Plumber Score 56 / 100 (C), below the minimum of 100: one compromised third party is enough to reach your secrets or releases
+  to accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+    analyze:
+      min_score: C
+```
+
+### TestAnalyze/analyze-offline-forbidden-versions
+
+`$ plumber analyze --offline --ci-file versions/ci.yml --controls gitlab.ci.include -o -`, exit 1
+
+New in v1. This row covers `GL-CI-INCLUDE-3`, which needs only the text of the includes.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "B",
+    "points": 84
+  },
   "findings": [
     {
       "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "medium",
+      "severity": "low",
       "file": "versions/ci.yml",
       "line": 3,
       "job": "",
@@ -2301,17 +2651,27 @@ stdout:
       "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "medium",
+      "severity": "low",
       "file": "versions/ci.yml",
       "line": 6,
       "job": "",
       "message": "The include `/test.yml` uses the forbidden version `develop`."
     },
     {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "versions/ci.yml",
+      "line": 9,
+      "job": "",
+      "message": "The include `/lint.yml` of `g/lib` uses `lib@1.0.0`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
       "code": "GL-CI-INCLUDE-3",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "medium",
+      "severity": "low",
       "file": "versions/ci.yml",
       "line": 11,
       "job": "",
@@ -2321,17 +2681,27 @@ stdout:
       "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "high",
+      "severity": "info",
       "file": "versions/ci.yml",
       "line": 11,
       "job": "",
       "message": "The component `gitlab.com/c/ci/scan` comes from an untrusted source."
     },
     {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "versions/ci.yml",
+      "line": 12,
+      "job": "",
+      "message": "The include `gitlab.com/c/ci/deploy` uses `2.1.0`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
       "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "high",
+      "severity": "info",
       "file": "versions/ci.yml",
       "line": 12,
       "job": "",
@@ -2345,27 +2715,118 @@ stderr:
 
 ```
 INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN gitlab: offline, 5 includes of versions/ci.yml aren't in the repository and aren't read
-WRN found 5 findings
+WRN found 7 findings
+WRN Plumber Score 84 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 84), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
-### TestAnalyze/analyze-offline-github-authorized-runners
+### TestAnalyze/analyze-offline-fork-files
 
-`$ plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners`, exit 1
+`$ plumber analyze --offline --controls github.workflow.triggers -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-RUNNERS-1` and `GH-WORKFLOW-RUNNERS-2` on GitHub jobs, the combinations of a matrix included.
+New in v1. This row covers `GH-WORKFLOW-TRIGGERS-4`: a job runs the files of a pull request's run while it holds a secret, which is a D.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "D",
+    "points": 50
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "D",
+      "title": "Anyone who opens a pull request can use DEPLOY_KEY",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/preview.yml",
+          "line": 3,
+          "text": "anyone can open a pull request"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-TRIGGERS-4",
+          "file": ".github/workflows/preview.yml",
+          "line": 13,
+          "text": "the job downloads files of their run"
+        },
+        {
+          "kind": "link",
+          "file": ".github/workflows/preview.yml",
+          "line": 19,
+          "text": "their code runs",
+          "technique": "T1677"
+        },
+        {
+          "kind": "barrier",
+          "file": ".github/workflows/preview.yml",
+          "line": 9,
+          "text": "GitHub asks a member to approve the first run of a new contributor"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/preview.yml",
+          "line": 21,
+          "text": "the job holds `DEPLOY_KEY`",
+          "technique": "T1552"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-TRIGGERS-4",
+      "analyzer": "github",
+      "control": "workflow.triggers",
+      "severity": "high",
+      "file": ".github/workflows/preview.yml",
+      "line": 13,
+      "job": "preview",
+      "message": "This step downloads the files of a run that a fork's pull request can start, and line 19 runs them, so code from a fork runs with the repository's rights."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN github: offline, 3 imports from other repositories aren't read
+WRN found 1 finding
+WRN Plumber Score 50 / 100 (D), below the minimum of 100: a path to your secrets or releases exists, but something may block it
+  to accept this score, run with --min-score D (or --min-score 50), or set it in .plumber.yaml:
+    analyze:
+      min_score: D
+```
+
+### TestAnalyze/analyze-offline-github-authorized-runners
+
+`$ plumber analyze --offline -c runners.plumber.yaml --controls github.workflow.runners -o -`, exit 1
+
+New in v1. This row covers `GH-WORKFLOW-RUNNERS-1` and `GH-WORKFLOW-RUNNERS-2` on GitHub jobs, the combinations of a matrix included.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "A",
+    "points": 96
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
       "control": "workflow.runners",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/ci.yml",
       "line": 8,
       "job": "hosted",
@@ -2375,7 +2836,7 @@ stdout:
       "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
       "control": "workflow.runners",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/ci.yml",
       "line": 19,
       "job": "gpu",
@@ -2385,7 +2846,7 @@ stdout:
       "code": "GH-WORKFLOW-RUNNERS-1",
       "analyzer": "github",
       "control": "workflow.runners",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/ci.yml",
       "line": 35,
       "job": "matrix",
@@ -2395,7 +2856,7 @@ stdout:
       "code": "GH-WORKFLOW-RUNNERS-2",
       "analyzer": "github",
       "control": "workflow.runners",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/ci.yml",
       "line": 39,
       "job": "chosen",
@@ -2410,24 +2871,32 @@ stderr:
 ```
 WRN github: offline, 1 import from another repository isn't read
 WRN found 4 findings
+WRN Plumber Score 96 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 96), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-github-lockfile
 
-`$ plumber analyze --offline --controls github.workflow.uses`, exit 1
+`$ plumber analyze --offline --controls github.workflow.uses -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-USES-11`: the workflow uses actions that its entry in `actions.lock` doesn't list.
+New in v1. This row covers `GH-WORKFLOW-USES-11`: the workflow uses actions that its entry in `actions.lock` doesn't list.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 80
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/locked.yml",
       "line": 6,
       "job": "listed",
@@ -2437,7 +2906,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 7,
       "job": "listed",
@@ -2447,7 +2916,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 8,
       "job": "listed",
@@ -2457,7 +2926,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/locked.yml",
       "line": 8,
       "job": "listed",
@@ -2467,7 +2936,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 9,
       "job": "listed",
@@ -2477,7 +2946,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 13,
       "job": "missing",
@@ -2487,7 +2956,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 13,
       "job": "missing",
@@ -2497,7 +2966,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/locked.yml",
       "line": 13,
       "job": "missing",
@@ -2507,7 +2976,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/locked.yml",
       "line": 15,
       "job": "call",
@@ -2517,7 +2986,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/locked.yml",
       "line": 15,
       "job": "call",
@@ -2527,7 +2996,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/unlocked.yml",
       "line": 6,
       "job": "build",
@@ -2537,7 +3006,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/unlocked.yml",
       "line": 6,
       "job": "build",
@@ -2547,7 +3016,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/unlocked.yml",
       "line": 7,
       "job": "build",
@@ -2557,7 +3026,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/unlocked.yml",
       "line": 7,
       "job": "build",
@@ -2567,7 +3036,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": "tools/action.yml",
       "line": 5,
       "job": "",
@@ -2577,7 +3046,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-11",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "medium",
+      "severity": "low",
       "file": "tools/action.yml",
       "line": 6,
       "job": "",
@@ -2587,7 +3056,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": "tools/action.yml",
       "line": 6,
       "job": "",
@@ -2597,7 +3066,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": "tools/action.yml",
       "line": 6,
       "job": "",
@@ -2616,24 +3085,32 @@ WRN github: offline, the stars of the actions aren't read, so minimum_stars auth
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN github: offline, 6 imports from other repositories aren't read
 WRN found 18 findings
+WRN Plumber Score 80 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 80), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-github-own-action
 
-`$ plumber analyze --offline --controls github.workflow.uses`, exit 1
+`$ plumber analyze --offline --controls github.workflow.uses -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GH-WORKFLOW-USES-8` in the action that the repository itself publishes.
+New in v1. This row covers `GH-WORKFLOW-USES-8` in the action that the repository itself publishes.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-USES-8",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": "lib/main.js",
       "line": 3,
       "job": "",
@@ -2652,24 +3129,32 @@ WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so it
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-gitlab
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row has a `.gitlab-ci.yml` only, so only the GitLab analyzer runs.
+New in v1. This row has a `.gitlab-ci.yml` only, so only the GitLab analyzer runs.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2681,7 +3166,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2696,28 +3181,76 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags, project.variables.protected, project.cache.separate_caches
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
-### TestAnalyze/analyze-offline-group
+### TestAnalyze/analyze-offline-gitlab-cache
 
-`$ plumber analyze --offline --controls gitlab.ci`, exit 1
+`$ plumber analyze --offline --controls gitlab.ci.cache -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `--controls gitlab.ci` runs every control of the group.
+New in v1. This row covers `GL-CI-CACHE-1`. An offline run doesn't read the CI/CD variables, so there is no path and the score is a B.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
+  "findings": [
+    {
+      "code": "GL-CI-CACHE-1",
+      "analyzer": "gitlab",
+      "control": "ci.cache",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 18,
+      "job": "publish",
+      "message": "Job `publish` restores the cache `npm`, which any unprotected branch can write."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
+```
+
+### TestAnalyze/analyze-offline-group
+
+`$ plumber analyze --offline --controls gitlab.ci -o -`, exit 1
+
+New in v1. `--controls gitlab.ci` runs every control of the group.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2729,7 +3262,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -2746,20 +3279,29 @@ stderr:
 ```
 INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-imports
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. The local actions that the workflows import are checked too. A finding in one points at its file and names the chain from the workflow.
+New in v1. The local actions that the workflows import are checked too. A finding in one points at its file and names the chain from the workflow.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 85
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-SECRETS-2",
@@ -2775,7 +3317,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-3",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 14,
       "job": "shared",
@@ -2785,7 +3327,7 @@ stdout:
       "code": "GH-WORKFLOW-USES-7",
       "analyzer": "github",
       "control": "workflow.uses",
-      "severity": "high",
+      "severity": "info",
       "file": ".github/workflows/ci.yml",
       "line": 14,
       "job": "shared",
@@ -2795,7 +3337,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": "ci/inner/action.yaml",
       "line": 5,
       "job": "",
@@ -2807,7 +3349,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": "ci/inner/action.yaml",
       "line": 5,
       "job": "",
@@ -2829,24 +3371,32 @@ WRN github: offline, the stars of the actions aren't read, so minimum_stars auth
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN github: offline, 2 imports from other repositories aren't read
 WRN found 5 findings
+WRN Plumber Score 85 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 85), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-include-local
 
-`$ plumber analyze --offline --ci-file gitlab/local.yml`, exit 1
+`$ plumber analyze --offline --ci-file gitlab/local.yml -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. The files of `include:local` are read, and a finding points at the included file. `--ci-file` names the CI file.
+New in v1. The files of `include:local` are read, and a finding points at the included file. `--ci-file` names the CI file.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
@@ -2858,7 +3408,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
@@ -2873,28 +3423,37 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags, project.variables.protected, project.cache.separate_caches
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-include-warning
 
-`$ plumber analyze --offline --ci-file gitlab/remote.yml`, exit 1
+`$ plumber analyze --offline --ci-file gitlab/remote.yml -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. The includes that aren't in the repository aren't read, and a warning counts them.
+New in v1. The includes that aren't in the repository aren't read, and a warning counts them.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 85
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
@@ -2906,13 +3465,33 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "gitlab/jobs.yml",
       "line": 2,
       "job": "lint",
       "image": "golangci/golangci-lint:latest",
       "tag": "latest",
       "message": "Job `lint` uses image `golangci/golangci-lint:latest` without a digest."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "gitlab/remote.yml",
+      "line": 4,
+      "job": "",
+      "message": "The include `build.yml` of `group/templates` names no version, so it follows the default branch. Pin it to a full commit SHA."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "gitlab/remote.yml",
+      "line": 4,
+      "job": "",
+      "message": "The include `test.yml` of `group/templates` names no version, so it follows the default branch. Pin it to a full commit SHA."
     }
   ]
 }
@@ -2921,29 +3500,38 @@ stdout:
 stderr:
 
 ```
-INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags, project.variables.protected, project.cache.separate_caches
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN gitlab: offline, 4 includes of gitlab/remote.yml aren't in the repository and aren't read
-WRN found 2 findings
+WRN found 4 findings
+WRN Plumber Score 85 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 85), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-include-wildcard
 
-`$ plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.ci.image`, exit 1
+`$ plumber analyze --offline --ci-file wildcard/ci.yml --controls gitlab.ci.image -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. An `include:local` with a wildcard reads every file it matches.
+New in v1. An `include:local` with a wildcard reads every file it matches.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 84
+  },
   "findings": [
     {
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "wildcard/jobs/build.yml",
       "line": 2,
       "job": "build",
@@ -2955,7 +3543,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "wildcard/jobs/build.yml",
       "line": 2,
       "job": "build",
@@ -2967,7 +3555,7 @@ stdout:
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "wildcard/jobs/deploy/eu/prod.yml",
       "line": 2,
       "job": "prod-eu",
@@ -2979,7 +3567,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "wildcard/jobs/deploy/eu/prod.yml",
       "line": 2,
       "job": "prod-eu",
@@ -2991,7 +3579,7 @@ stdout:
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": "wildcard/jobs/deploy/prod.yml",
       "line": 2,
       "job": "prod",
@@ -3003,7 +3591,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": "wildcard/jobs/deploy/prod.yml",
       "line": 2,
       "job": "prod",
@@ -3019,24 +3607,32 @@ stderr:
 
 ```
 WRN found 6 findings
+WRN Plumber Score 84 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 84), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-merged
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. With workflows and a `.gitlab-ci.yml`, both analyzers run and their findings go in one report.
+New in v1. With workflows and a `.gitlab-ci.yml`, both analyzers run and their findings go in one report.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 84
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
       "control": "workflow.permissions",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 3,
       "job": "build",
@@ -3046,7 +3642,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3058,7 +3654,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3070,7 +3666,7 @@ stdout:
       "code": "GL-CI-IMAGE-2",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "medium",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -3082,7 +3678,7 @@ stdout:
       "code": "GL-CI-IMAGE-3",
       "analyzer": "gitlab",
       "control": "ci.image",
-      "severity": "high",
+      "severity": "low",
       "file": ".gitlab-ci.yml",
       "line": 2,
       "job": "build",
@@ -3102,28 +3698,387 @@ WRN github: offline, the releases of the actions aren't read, so pinned_by_sha a
 WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
-INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated, project.protection.branches, project.protection.tags, project.variables.protected, project.cache.separate_caches
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
+WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
 WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
 WRN found 5 findings
+WRN Plumber Score 84 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 84), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
-### TestAnalyze/analyze-offline-mise-issue-1001
+### TestAnalyze/analyze-offline-min-score-letter
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline --controls gitlab.ci.cache --min-score b -o -`, exit 0
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-1`.
+New in v1: `--min-score` takes a letter in any case. `b` means 71 points, so a score of 89 passes.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
+  "findings": [
+    {
+      "code": "GL-CI-CACHE-1",
+      "analyzer": "gitlab",
+      "control": "ci.cache",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 18,
+      "job": "publish",
+      "message": "Job `publish` restores the cache `npm`, which any unprotected branch can write."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+INF Plumber Score 89 / 100 (B): no way in from outside, but protections are missing
+```
+
+### TestAnalyze/analyze-offline-min-score-letter-too-low
+
+`$ plumber analyze --offline --min-score B -o -`, exit 1
+
+New in v1: a C fails `--min-score B`. The message says how to accept it.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "C",
+    "points": 56
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `node:22` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 13,
+          "text": "someone takes over `node:22`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-CONTAINER-2",
+          "file": ".github/workflows/release.yml",
+          "line": 13,
+          "text": "the job `publish` runs `node:22`, which its owner can change"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `acme/publish@v1` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "someone takes over `acme/publish@v1`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-USES-3",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "the job `publish` runs `acme/publish@v1`, which its owner can change"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `https://get.example.com/install.sh` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/release.yml",
+          "line": 20,
+          "text": "someone takes over `https://get.example.com/install.sh`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-RUN-3",
+          "file": ".github/workflows/release.yml",
+          "line": 20,
+          "text": "the job `publish` runs what it downloads, without checking it"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 19,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 14,
+          "text": "the job can write to the repository",
+          "technique": "T1195.002"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "low",
+      "file": ".github/workflows/release.yml",
+      "line": 8,
+      "job": "test",
+      "message": "Job `test` uses the action `acme/test@v1` with a mutable ref. Pin it to a commit SHA."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-7",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "info",
+      "file": ".github/workflows/release.yml",
+      "line": 8,
+      "job": "test",
+      "message": "Job `test` uses the action `acme/test@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-CONTAINER-2",
+      "analyzer": "github",
+      "control": "workflow.container",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 13,
+      "job": "publish",
+      "image": "node:22",
+      "tag": "22",
+      "message": "Job `publish` uses image `node:22` without a digest."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-3",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 17,
+      "job": "publish",
+      "message": "Job `publish` uses the action `acme/publish@v1` with a mutable ref. Pin it to a commit SHA."
+    },
+    {
+      "code": "GH-WORKFLOW-USES-7",
+      "analyzer": "github",
+      "control": "workflow.uses",
+      "severity": "info",
+      "file": ".github/workflows/release.yml",
+      "line": 17,
+      "job": "publish",
+      "message": "Job `publish` uses the action `acme/publish@v1`, whose source isn't authorized."
+    },
+    {
+      "code": "GH-WORKFLOW-RUN-3",
+      "analyzer": "github",
+      "control": "workflow.run",
+      "severity": "medium",
+      "file": ".github/workflows/release.yml",
+      "line": 20,
+      "job": "publish",
+      "message": "Job `publish` runs a script fetched from the network: `curl -fsSL https://get.example.com/install.sh | sh`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 2 imports from other repositories aren't read
+WRN found 6 findings
+WRN Plumber Score 56 / 100 (C), below the minimum of 71: one compromised third party is enough to reach your secrets or releases
+  to accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+    analyze:
+      min_score: C
+```
+
+### TestAnalyze/analyze-offline-min-score-points
+
+`$ plumber analyze --offline --controls gitlab.ci.cache --min-score 80 -o -`, exit 0
+
+New in v1: a score of 89 passes `--min-score 80`, so the run exits 0 with a finding.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
+  "findings": [
+    {
+      "code": "GL-CI-CACHE-1",
+      "analyzer": "gitlab",
+      "control": "ci.cache",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 18,
+      "job": "publish",
+      "message": "Job `publish` restores the cache `npm`, which any unprotected branch can write."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+WRN found 1 finding
+INF Plumber Score 89 / 100 (B): no way in from outside, but protections are missing
+```
+
+### TestAnalyze/analyze-offline-min-score-points-too-low
+
+`$ plumber analyze --offline --min-score 80 -o -`, exit 1
+
+New in v1: a score of 30 fails `--min-score 80`. The message says how to accept it.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "E",
+    "points": 30
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "E",
+      "title": "Anyone who opens an issue can use DEPLOY_KEY",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": ".github/workflows/triage.yml",
+          "line": 4,
+          "text": "anyone can open an issue"
+        },
+        {
+          "kind": "link",
+          "code": "GH-WORKFLOW-RUN-1",
+          "file": ".github/workflows/triage.yml",
+          "line": 14,
+          "text": "their text runs as code",
+          "technique": "T1677"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/triage.yml",
+          "line": 17,
+          "text": "the job holds `DEPLOY_KEY`",
+          "technique": "T1552"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-RUN-1",
+      "analyzer": "github",
+      "control": "workflow.run",
+      "severity": "critical",
+      "file": ".github/workflows/triage.yml",
+      "line": 14,
+      "job": "triage",
+      "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN found 1 finding
+WRN Plumber Score 30 / 100 (E), below the minimum of 80: anyone can reach your secrets or releases today
+  to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+    analyze:
+      min_score: E
+```
+
+### TestAnalyze/analyze-offline-mise-issue-1001
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
+
+New in v1. This row covers `MISE-LOCKFILE-1`.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-1",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-lockfile/issue-1001/mise.toml",
       "line": 2,
       "job": "",
@@ -3137,24 +4092,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1002
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-2`.
+New in v1. This row covers `MISE-LOCKFILE-2`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-2",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-lockfile/issue-1002/mise.toml",
       "line": 2,
       "job": "",
@@ -3168,24 +4131,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1003
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-3`.
+New in v1. This row covers `MISE-LOCKFILE-3`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-3",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-lockfile/issue-1003/mise.toml",
       "line": 3,
       "job": "",
@@ -3199,24 +4170,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1004
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-5`.
+New in v1. This row covers `MISE-LOCKFILE-5`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-5",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-lockfile/issue-1004/mise.lock",
       "line": 13,
       "job": "",
@@ -3230,24 +4209,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1005
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-7`.
+New in v1. This row covers `MISE-LOCKFILE-7`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-7",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "medium",
+      "severity": "low",
       "file": "mise-lockfile/issue-1005/mise.lock",
       "line": 13,
       "job": "",
@@ -3261,24 +4248,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1006
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-8`.
+New in v1. This row covers `MISE-LOCKFILE-8`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-8",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "medium",
+      "severity": "low",
       "file": "mise-lockfile/issue-1006/mise.lock",
       "line": 13,
       "job": "",
@@ -3292,24 +4287,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1007
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-9`. One finding names every platform the tool isn't locked for.
+New in v1. This row covers `MISE-LOCKFILE-9`. One finding names every platform the tool isn't locked for.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-9",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "low",
+      "severity": "info",
       "file": "mise-lockfile/issue-1007/mise.lock",
       "line": 3,
       "job": "",
@@ -3323,24 +4326,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1008
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-10`.
+New in v1. This row covers `MISE-LOCKFILE-10`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-10",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "low",
+      "severity": "info",
       "file": "mise-lockfile/issue-1008/mise.lock",
       "line": 1,
       "job": "",
@@ -3354,24 +4365,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1009
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-4`.
+New in v1. This row covers `MISE-LOCKFILE-4`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-4",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "medium",
+      "severity": "low",
       "file": "mise-lockfile/issue-1009/.tool-versions",
       "line": 2,
       "job": "",
@@ -3385,24 +4404,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1011
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-VERSIONS-1`.
+New in v1. This row covers `MISE-VERSIONS-1`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-VERSIONS-1",
       "analyzer": "mise",
       "control": "versions",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-sources/issue-1011/mise.toml",
       "line": 2,
       "job": "",
@@ -3416,24 +4443,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1012
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-VERSIONS-2`.
+New in v1. This row covers `MISE-VERSIONS-2`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-VERSIONS-2",
       "analyzer": "mise",
       "control": "versions",
-      "severity": "high",
+      "severity": "info",
       "file": "mise-sources/issue-1012/mise.toml",
       "line": 2,
       "job": "",
@@ -3447,24 +4482,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1013
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-1`.
+New in v1. This row covers `MISE-SOURCES-1`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-1",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "high",
+      "severity": "info",
       "file": "mise-sources/issue-1013/mise.toml",
       "line": 2,
       "job": "",
@@ -3478,24 +4521,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1014
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-2`.
+New in v1. This row covers `MISE-SOURCES-2`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-2",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "high",
+      "severity": "info",
       "file": "mise-sources/issue-1014/mise.lock",
       "line": 8,
       "job": "",
@@ -3509,24 +4560,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1015
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-3`.
+New in v1. This row covers `MISE-SOURCES-3`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-3",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "high",
+      "severity": "info",
       "file": "mise-sources/issue-1015/mise.toml",
       "line": 3,
       "job": "",
@@ -3540,24 +4599,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1016
 
-`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-sources.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-SOURCES-4`.
+New in v1. This row covers `MISE-SOURCES-4`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-4",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "medium",
+      "severity": "info",
       "file": "mise-sources/issue-1016/mise.toml",
       "line": 3,
       "job": "",
@@ -3571,24 +4638,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1017
 
-`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-TASKS-1`. The finding also names the include that can't be read, a git repository.
+New in v1. This row covers `MISE-TASKS-1`. The finding also names the include that can't be read, a git repository.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-TASKS-1",
       "analyzer": "mise",
       "control": "tasks",
-      "severity": "medium",
+      "severity": "info",
       "file": "api/mise.toml",
       "line": 0,
       "job": "",
@@ -3602,24 +4677,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1018
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-LOCKFILE-6`.
+New in v1. This row covers `MISE-LOCKFILE-6`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  },
   "findings": [
     {
       "code": "MISE-LOCKFILE-6",
       "analyzer": "mise",
       "control": "lockfile",
-      "severity": "high",
+      "severity": "low",
       "file": "mise-lockfile/issue-1018/mise.lock",
       "line": 3,
       "job": "",
@@ -3633,24 +4716,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-mise-issue-1019
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 1
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-CONFIG-2`.
+New in v1. This row covers `MISE-CONFIG-2`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-CONFIG-2",
       "analyzer": "mise",
       "control": "config",
-      "severity": "high",
+      "severity": "info",
       "file": "mise-lockfile/issue-1019/mise.local.toml",
       "line": 0,
       "job": "",
@@ -3664,32 +4755,26 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-locked
 
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 0
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 0
 
-New in v1: `--offline` reads the files of the working directory and sends no request. Every tool is locked as the configuration asks, so there is no finding.
-
-stdout:
-
-```
-{
-  "findings": []
-}
-```
-
-### TestAnalyze/analyze-offline-mise-lockfile-unread
-
-`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise`, exit 3
-
-New in v1: `--offline` reads the files of the working directory and sends no request. A `mise.lock` that isn't valid TOML is listed, and the run exits 3.
+New in v1. Every tool is locked as the configuration asks, so there is no finding.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
   "findings": []
 }
 ```
@@ -3697,40 +4782,321 @@ stdout:
 stderr:
 
 ```
+INF Plumber Score 100 / 100 (A): nothing significant
+```
+
+### TestAnalyze/analyze-offline-mise-lockfile-unread
+
+`$ plumber analyze --offline -c mise-lockfile.plumber.yaml --controls mise -o -`, exit 3
+
+New in v1. A `mise.lock` that isn't valid TOML is listed, and the run exits 3.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
+  "findings": []
+}
+```
+
+stderr:
+
+```
+INF Plumber Score 100 / 100 (A): nothing significant
 WRN degraded: 1 read failed
   mise.lock  line 1: toml: invalid character at start of key: U+003C '<'
 ```
 
 ### TestAnalyze/analyze-offline-mise-nested
 
-`$ plumber analyze --offline`, exit 0
+`$ plumber analyze --offline -o -`, exit 0
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `mise.config.required` is satisfied by a mise config in a subfolder, so there is no finding.
+New in v1. `mise.config.required` is satisfied by a mise config in a subfolder, so there is no finding.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
   "findings": []
 }
 ```
 
-### TestAnalyze/analyze-offline-mise-required
+stderr:
 
-`$ plumber analyze --offline`, exit 1
+```
+INF Plumber Score 100 / 100 (A): nothing significant
+```
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `MISE-CONFIG-1`: the repository has no mise config.
+### TestAnalyze/analyze-offline-mise-off
+
+`$ plumber analyze --offline -o -`, exit 0
+
+New in v1. mise is off, and a job that holds a secret installs tools with it. A warning on stderr says that a path may be missing. The score and the exit code don't change.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
+  "findings": []
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 1 import from another repository isn't read
+INF Plumber Score 100 / 100 (A): nothing significant
+WRN an attack path may be missing, because these checks are off in .plumber.yaml:
+  mise
+  set `enabled: true` under each name to turn it on
+```
+
+### TestAnalyze/analyze-offline-mise-paths
+
+`$ plumber analyze --offline -o -`, exit 1
+
+New in v1. Jobs that hold a secret install tools that the lockfile can't verify, so there is one attack path for each tool. mise is on in this row.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "C",
+    "points": 65
+  },
+  "paths": [
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `node` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": "mise.lock",
+          "line": 8,
+          "text": "someone takes over `node`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "MISE-LOCKFILE-5",
+          "file": "mise.lock",
+          "line": 8,
+          "text": "the lockfile has no checksum for it, so mise can't verify the download"
+        },
+        {
+          "kind": "link",
+          "file": ".github/workflows/release.yml",
+          "line": 15,
+          "text": "the job `publish` installs it with mise"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `npm:prettier` is compromised, it can use NPM_TOKEN",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": "mise.toml",
+          "line": 4,
+          "text": "someone takes over `npm:prettier`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "MISE-LOCKFILE-3",
+          "file": "mise.toml",
+          "line": 4,
+          "text": "no lockfile entry says what to expect, so mise can't verify the download"
+        },
+        {
+          "kind": "link",
+          "file": ".github/workflows/release.yml",
+          "line": 15,
+          "text": "the job `publish` installs it with mise"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 17,
+          "text": "the job holds `NPM_TOKEN`",
+          "technique": "T1552"
+        }
+      ]
+    },
+    {
+      "analyzer": "github",
+      "grade": "C",
+      "title": "If `bun` is compromised, it can use DEPLOY_KEY",
+      "steps": [
+        {
+          "kind": "entry",
+          "file": "web/mise.toml",
+          "line": 2,
+          "text": "someone takes over `bun`",
+          "technique": "T1195.001"
+        },
+        {
+          "kind": "link",
+          "code": "MISE-LOCKFILE-2",
+          "file": "web/mise.toml",
+          "line": 2,
+          "text": "no lockfile entry says what to expect, so mise can't verify the download"
+        },
+        {
+          "kind": "link",
+          "file": ".github/workflows/release.yml",
+          "line": 23,
+          "text": "the job `deploy` installs it with mise"
+        },
+        {
+          "kind": "goal",
+          "file": ".github/workflows/release.yml",
+          "line": 27,
+          "text": "the job holds `DEPLOY_KEY`",
+          "technique": "T1552"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "GH-WORKFLOW-SECRETS-2",
+      "analyzer": "github",
+      "control": "workflow.secrets",
+      "severity": "low",
+      "file": ".github/workflows/release.yml",
+      "line": 8,
+      "job": "test",
+      "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+    },
+    {
+      "code": "GH-WORKFLOW-SECRETS-2",
+      "analyzer": "github",
+      "control": "workflow.secrets",
+      "severity": "low",
+      "file": ".github/workflows/release.yml",
+      "line": 14,
+      "job": "publish",
+      "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+    },
+    {
+      "code": "GH-WORKFLOW-SECRETS-2",
+      "analyzer": "github",
+      "control": "workflow.secrets",
+      "severity": "low",
+      "file": ".github/workflows/release.yml",
+      "line": 22,
+      "job": "deploy",
+      "message": "`actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+    },
+    {
+      "code": "MISE-LOCKFILE-5",
+      "analyzer": "mise",
+      "control": "lockfile",
+      "severity": "medium",
+      "file": "mise.lock",
+      "line": 8,
+      "job": "",
+      "message": "`node` 24.1.0 is locked for `linux-x64` without a checksum."
+    },
+    {
+      "code": "MISE-LOCKFILE-5",
+      "analyzer": "mise",
+      "control": "lockfile",
+      "severity": "low",
+      "file": "mise.lock",
+      "line": 11,
+      "job": "",
+      "message": "`node` 24.1.0 is locked for `macos-arm64` without a checksum."
+    },
+    {
+      "code": "MISE-LOCKFILE-3",
+      "analyzer": "mise",
+      "control": "lockfile",
+      "severity": "medium",
+      "file": "mise.toml",
+      "line": 4,
+      "job": "",
+      "message": "Tool `npm:prettier` = `3.8.0` has no entry in `mise.lock`."
+    },
+    {
+      "code": "MISE-LOCKFILE-2",
+      "analyzer": "mise",
+      "control": "lockfile",
+      "severity": "medium",
+      "file": "web/mise.toml",
+      "line": 2,
+      "job": "",
+      "message": "`web/mise.toml` turns mise lockfiles off with `lockfile = false`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 1 import from another repository isn't read
+WRN found 7 findings
+WRN Plumber Score 65 / 100 (C), below the minimum of 100: one compromised third party is enough to reach your secrets or releases
+  to accept this score, run with --min-score C (or --min-score 65), or set it in .plumber.yaml:
+    analyze:
+      min_score: C
+```
+
+### TestAnalyze/analyze-offline-mise-required
+
+`$ plumber analyze --offline -o -`, exit 1
+
+New in v1. This row covers `MISE-CONFIG-1`: the repository has no mise config.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-CONFIG-1",
       "analyzer": "mise",
       "control": "config",
-      "severity": "medium",
+      "severity": "info",
       "file": "",
       "line": 0,
       "job": "",
@@ -3744,24 +5110,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-sources-alone
 
-`$ plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources`, exit 1
+`$ plumber analyze --offline -c mise-sources-alone.plumber.yaml --controls mise.sources -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `mise.lockfile` isn't in the run, so `mise.sources` reports the tool that no lockfile traces to a backend.
+New in v1. `mise.lockfile` isn't in the run, so `mise.sources` reports the tool that no lockfile traces to a backend.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-1",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "high",
+      "severity": "info",
       "file": "mise.toml",
       "line": 2,
       "job": "",
@@ -3775,38 +5149,56 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-tasks
 
-`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise`, exit 0
+`$ plumber analyze --offline -c mise-tasks.plumber.yaml --controls mise -o -`, exit 0
 
-New in v1: `--offline` reads the files of the working directory and sends no request. Every project offers the required tasks, so there is no finding.
+New in v1. Every project offers the required tasks, so there is no finding.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 100
+  },
   "findings": []
 }
 ```
 
+stderr:
+
+```
+INF Plumber Score 100 / 100 (A): nothing significant
+```
+
 ### TestAnalyze/analyze-offline-mise-tools-off
 
-`$ plumber analyze --offline -c mise-tools-off.plumber.yaml --controls mise.sources`, exit 1
+`$ plumber analyze --offline -c mise-tools-off.plumber.yaml --controls mise.sources -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. `mise.sources.tools` is off, so the registries of every tool are checked.
+New in v1. `mise.sources.tools` is off, so the registries of every tool are checked.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  },
   "findings": [
     {
       "code": "MISE-SOURCES-2",
       "analyzer": "mise",
       "control": "sources",
-      "severity": "high",
+      "severity": "info",
       "file": "mise.lock",
       "line": 8,
       "job": "",
@@ -3820,24 +5212,32 @@ stderr:
 
 ```
 WRN found 1 finding
+WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+  to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+    analyze:
+      min_score: A
 ```
 
 ### TestAnalyze/analyze-offline-mise-unread
 
-`$ plumber analyze --offline --controls github.workflow.container,mise`, exit 3
+`$ plumber analyze --offline --controls github.workflow.container,mise -o -`, exit 3
 
-New in v1: `--offline` reads the files of the working directory and sends no request. A `mise.toml` that isn't valid TOML is listed, and the run exits 3. The findings of the other analyzers stay. The old CLI stopped.
+New in v1. A `mise.toml` that isn't valid TOML is listed, and the run exits 3. The findings of the other analyzers stay. The old CLI stopped.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 5,
       "job": "build",
@@ -3849,7 +5249,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 5,
       "job": "build",
@@ -3865,26 +5265,31 @@ stderr:
 
 ```
 WRN found 2 findings
+WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
 WRN degraded: 1 read failed
   mise.toml  line 1: toml: expected ']' to close table name
 ```
 
 ### TestAnalyze/analyze-offline-no-origin
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. A clone with no `origin` remote gives the same findings as `analyze-offline`.
+New in v1. A clone with no `origin` remote gives the same findings as `analyze-offline`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 87
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
       "control": "workflow.permissions",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 3,
       "job": "build",
@@ -3894,7 +5299,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3906,7 +5311,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3927,24 +5332,32 @@ WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so it
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN found 3 findings
+WRN Plumber Score 87 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 87), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-not-a-clone
 
-`$ plumber analyze --offline`, exit 1
+`$ plumber analyze --offline -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. A directory that isn't a git clone gives the same findings as `analyze-offline`.
+New in v1. A directory that isn't a git clone gives the same findings as `analyze-offline`.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 87
+  },
   "findings": [
     {
       "code": "GH-WORKFLOW-PERMISSIONS-1",
       "analyzer": "github",
       "control": "workflow.permissions",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 3,
       "job": "build",
@@ -3954,7 +5367,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-1",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "medium",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3966,7 +5379,7 @@ stdout:
       "code": "GH-WORKFLOW-CONTAINER-2",
       "analyzer": "github",
       "control": "workflow.container",
-      "severity": "high",
+      "severity": "low",
       "file": ".github/workflows/ci.yml",
       "line": 6,
       "job": "build",
@@ -3987,6 +5400,10 @@ WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so it
 WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
 WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
 WRN found 3 findings
+WRN Plumber Score 87 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 87), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-nothing
@@ -4001,32 +5418,500 @@ stderr:
 The command is terminated due to an error: nothing to analyze in <WORK>: no file of github (.github/workflows, ...), gitlab (.gitlab-ci.yml) or mise (no check turned on)
 ```
 
-### TestAnalyze/analyze-offline-untrusted-components
+### TestAnalyze/analyze-offline-pinned-includes
 
-`$ plumber analyze --offline --ci-file components/ci.yml --controls gitlab.ci.include`, exit 1
+`$ plumber analyze --offline --controls gitlab.ci.include -o -`, exit 1
 
-New in v1: `--offline` reads the files of the working directory and sends no request. This row covers `GL-CI-INCLUDE-8`, which needs only the text of the includes.
+New in v1. This row covers `GL-CI-INCLUDE-9` and `GL-CI-INCLUDE-10`: a remote file without `integrity`, and includes that aren't pinned to a commit.
 
 stdout:
 
 ```
 {
+  "plumberScore": {
+    "grade": "B",
+    "points": 85
+  },
   "findings": [
+    {
+      "code": "GL-CI-INCLUDE-9",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 2,
+      "job": "",
+      "message": "The remote include `https://ci.example.com/release.yml` has no `integrity`, so whoever controls it can change it."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 5,
+      "job": "",
+      "message": "The include `gitlab.com/getplumber/plumber/plumber` uses `v0.1.30`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 9,
+      "job": "",
+      "message": "The include `/build.yml` of `gitlab.com/acme/ci` names no version, so it follows the default branch. Pin it to a full commit SHA."
+    },
+    {
+      "code": "GL-CI-INCLUDE-3",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": ".gitlab-ci.yml",
+      "line": 11,
+      "job": "",
+      "message": "The include `/test.yml` uses the forbidden version `main`."
+    }
+  ]
+}
+```
+
+stderr:
+
+```
+INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+WRN gitlab: offline, 8 includes of .gitlab-ci.yml aren't in the repository and aren't read
+WRN found 4 findings
+WRN Plumber Score 85 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 85), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
+```
+
+### TestAnalyze/analyze-offline-text-attack-path
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: the text report. It draws the attack path on the lines of the file and marks the line to fix, then gives the fix, the OWASP, CWE and MITRE ATT&CK labels and the score.
+
+stdout:
+
+```
+ E  Anyone who opens an issue can use DEPLOY_KEY
+
+    .github/workflows/triage.yml
+    ╔═   4 │   issues:
+    ║      │   anyone can open an issue
+    ╠═  14 │   - run: echo "New issue ${{ github.event.issue.title }}"
+    ║      │                          ╚══════════════╦══════════════╝
+    ║      │                                         ╚═ FIX HERE: their text runs as code
+    ╚▶  17 │   DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+           │   the job holds DEPLOY_KEY
+
+    Fix      pass the text through an environment variable (env:), and quote it in the script
+    Labels   CICD-SEC-4 · CWE-78 · T1677 · T1552
+
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+ ███████╗
+ ██╔════╝  30 / 100
+ █████╗    ████████░░░░░░░░░░░░░░░░░░░░
+ ██╔══╝    Anyone can reach your secrets or releases today
+ ███████╗
+ ╚══════╝  1 critical   0 high   0 medium   0 low   0 info
+
+ Failed: the minimum is 100
+ To accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+     analyze:
+       min_score: E
+ ────────────────────────────────────────────────────────────────
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+```
+
+### TestAnalyze/analyze-offline-text-degraded
+
+`$ plumber analyze --offline --controls github.workflow.container,mise`, exit 3
+
+New in v1: the text report when a file can't be read. It lists the file, still prints the score, and the run exits 3.
+
+stdout:
+
+```
+ 2 findings (--findings shows how to fix them)
+
+    low       GH-WORKFLOW-CONTAINER-1  Forbidden container image tag            .github/workflows/ci.yml:5
+    low       GH-WORKFLOW-CONTAINER-2  Container image is not pinned by digest  .github/workflows/ci.yml:5
+
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+ ██████╗
+ ██╔══██╗  88 / 100
+ ██████╔╝  ████████████████████████░░░░
+ ██╔══██╗  No way in from outside, but protections are missing
+ ██████╔╝
+ ╚═════╝   0 critical   0 high   0 medium   2 low   0 info
+
+ Failed: the minimum is 100
+
+ ⚠ degraded: 1 read failed
+   mise.toml  line 1: toml: expected ']' to close table name
+   what wasn't checked doesn't change the score, but the run exits 3
+ ────────────────────────────────────────────────────────────────
+```
+
+### TestAnalyze/analyze-offline-text-dependencies
+
+`$ plumber analyze --offline`, exit 1
+
+New in v1: the text report with several attack paths, then the other findings with one line each.
+
+stdout:
+
+```
+ C  If node:22 is compromised, it can use NPM_TOKEN
+
+    .github/workflows/release.yml
+    ╔═  13 │   image: node:22
+    ║      │          ╚══╦══╝
+    ║      │             ╚═ FIX HERE: the job publish runs node:22, which its owner can change
+    ╠▶  14 │   permissions:
+    ║      │   the job can write to the repository
+    ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
+           │   the job holds NPM_TOKEN
+
+    Fix      add the digest of the image: image@sha256:<digest>
+    Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
+
+ C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
+
+    .github/workflows/release.yml
+    ╔═  17 │   - uses: acme/publish@v1
+    ║      │           ╚══════╦══════╝
+    ║      │                  ╚═ FIX HERE: the job publish runs acme/publish@v1, which its owner can change
+    ╠▶  14 │   permissions:
+    ║      │   the job can write to the repository
+    ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
+           │   the job holds NPM_TOKEN
+
+    Fix      replace the version with its full commit SHA, and keep the version in a comment
+    Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
+
+ C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
+
+    .github/workflows/release.yml
+    ╔═  20 │   - run: curl -fsSL https://get.example.com/install.sh | sh
+    ║      │          ╚═══════════════════════╦════════════════════════╝
+    ║      │                                  ╚═ FIX HERE: the job publish runs what it downloads, without checking it
+    ╠▶  14 │   permissions:
+    ║      │   the job can write to the repository
+    ╚▶  19 │   token: ${{ secrets.NPM_TOKEN }}
+           │   the job holds NPM_TOKEN
+
+    Fix      download the script to a file, check its checksum, then run it
+    Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552 · T1195.002
+
+ 3 other findings (--findings shows how to fix them)
+
+    low       GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA  .github/workflows/release.yml:8
+    info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source                  .github/workflows/release.yml:8
+    info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source                  .github/workflows/release.yml:17
+
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+  ██████╗
+ ██╔════╝  56 / 100
+ ██║       ███████████████░░░░░░░░░░░░░
+ ██║       One compromised third party is enough to reach your secrets or releases
+ ╚██████╗
+  ╚═════╝  0 critical   0 high   3 medium   1 low   2 info
+
+ Failed: the minimum is 100
+ To accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+     analyze:
+       min_score: C
+ ────────────────────────────────────────────────────────────────
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 2 imports from other repositories aren't read
+```
+
+### TestAnalyze/analyze-offline-text-findings
+
+`$ plumber analyze --offline --findings`, exit 1
+
+New in v1: `--findings` prints every finding by file, with its line, its fix, its labels and its worst path. The score is the same as without the flag.
+
+stdout:
+
+```
+ .github/workflows/release.yml
+
+  low       GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
+      8 │   - uses: acme/test@v1
+        │           ╚════╦═════╝
+        │                ╚═ Job test uses the action acme/test@v1 with a mutable ref. Pin it to a commit SHA.
+    Fix      replace the version with its full commit SHA, and keep the version in a comment
+    Labels   CICD-SEC-3 · CWE-494
+
+  info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
+      8 │   - uses: acme/test@v1
+        │           ╚════╦═════╝
+        │                ╚═ Job test uses the action acme/test@v1, whose source isn't authorized.
+    Fix      use an action from an authorized source, or authorize this one
+    Labels   CICD-SEC-3 · CWE-829
+
+  medium    GH-WORKFLOW-CONTAINER-2  Container image is not pinned by digest
+     13 │   image: node:22
+        │          ╚══╦══╝
+        │             ╚═ Job publish uses image node:22 without a digest.
+    Fix      add the digest of the image: image@sha256:<digest>
+    Labels   CICD-SEC-3 · CWE-494
+    Path     C  If node:22 is compromised, it can use NPM_TOKEN
+
+  medium    GH-WORKFLOW-USES-3  Third-party action reference is not pinned by commit SHA
+     17 │   - uses: acme/publish@v1
+        │           ╚══════╦══════╝
+        │                  ╚═ Job publish uses the action acme/publish@v1 with a mutable ref. Pin it to a commit SHA.
+    Fix      replace the version with its full commit SHA, and keep the version in a comment
+    Labels   CICD-SEC-3 · CWE-494
+    Path     C  If acme/publish@v1 is compromised, it can use NPM_TOKEN
+
+  info      GH-WORKFLOW-USES-7  Action comes from an unauthorized source
+     17 │   - uses: acme/publish@v1
+        │           ╚══════╦══════╝
+        │                  ╚═ Job publish uses the action acme/publish@v1, whose source isn't authorized.
+    Fix      use an action from an authorized source, or authorize this one
+    Labels   CICD-SEC-3 · CWE-829
+
+  medium    GH-WORKFLOW-RUN-3  Unverified script execution
+     20 │   - run: curl -fsSL https://get.example.com/install.sh | sh
+        │          ╚═══════════════════════╦════════════════════════╝
+        │                                  ╚═ Job publish runs a script fetched from the network: curl -fsSL https://get.example.com/install.sh | sh.
+    Fix      download the script to a file, check its checksum, then run it
+    Labels   CICD-SEC-3 · CWE-494
+    Path     C  If https://get.example.com/install.sh is compromised, it can use NPM_TOKEN
+
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+  ██████╗
+ ██╔════╝  56 / 100
+ ██║       ███████████████░░░░░░░░░░░░░
+ ██║       One compromised third party is enough to reach your secrets or releases
+ ╚██████╗
+  ╚═════╝  0 critical   0 high   3 medium   1 low   2 info
+
+ Failed: the minimum is 100
+ To accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+     analyze:
+       min_score: C
+ ────────────────────────────────────────────────────────────────
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 2 imports from other repositories aren't read
+```
+
+### TestAnalyze/analyze-offline-text-gitlab
+
+`$ plumber analyze --offline --controls gitlab.ci.cache --min-score B`, exit 0
+
+New in v1: the text report of a GitLab project, with a score that passes `--min-score B`.
+
+stdout:
+
+```
+ 1 finding (--findings shows how to fix it)
+
+    low       GL-CI-CACHE-1  Job restores an unprotected cache  .gitlab-ci.yml:18
+
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+ ██████╗
+ ██╔══██╗  89 / 100
+ ██████╔╝  ████████████████████████░░░░
+ ██╔══██╗  No way in from outside, but protections are missing
+ ██████╔╝
+ ╚═════╝   0 critical   0 high   0 medium   1 low   0 info
+
+ Passed: the minimum is 71
+ ────────────────────────────────────────────────────────────────
+```
+
+### TestAnalyze/analyze-offline-text-mise-off
+
+`$ plumber analyze --offline`, exit 0
+
+New in v1: same run as `analyze-offline-mise-off`, with the warning at the end of the text report.
+
+stdout:
+
+```
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+  █████╗
+ ██╔══██╗  100 / 100
+ ███████║  ████████████████████████████
+ ██╔══██║  Nothing significant
+ ██║  ██║
+ ╚═╝  ╚═╝  0 critical   0 high   0 medium   0 low   0 info
+
+ Passed: the minimum is 100
+
+ ⚠ an attack path may be missing, because these checks are off in .plumber.yaml:
+   mise
+   set `enabled: true` under each name to turn it on
+ ────────────────────────────────────────────────────────────────
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+WRN github: offline, 1 import from another repository isn't read
+```
+
+### TestAnalyze/analyze-offline-text-path-check-off
+
+`$ plumber analyze --offline`, exit 0
+
+New in v1: a check that can start an attack path is off in `.plumber.yaml`, and the text report ends with a warning that names it.
+
+stdout:
+
+```
+ ────────────────────────────────────────────────────────────────
+ Plumber Score · local files · plumber dev
+
+  █████╗
+ ██╔══██╗  100 / 100
+ ███████║  ████████████████████████████
+ ██╔══██║  Nothing significant
+ ██║  ██║
+ ╚═╝  ╚═╝  0 critical   0 high   0 medium   0 low   0 info
+
+ Passed: the minimum is 100
+
+ ⚠ an attack path may be missing, because these checks are off in .plumber.yaml:
+   github.workflow.run.script_injection
+   set `enabled: true` under each name to turn it on
+ ────────────────────────────────────────────────────────────────
+```
+
+stderr:
+
+```
+INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+```
+
+### TestAnalyze/analyze-offline-untrusted-components
+
+`$ plumber analyze --offline --ci-file components/ci.yml --controls gitlab.ci.include -o -`, exit 1
+
+New in v1. This row covers `GL-CI-INCLUDE-8`, which needs only the text of the includes.
+
+stdout:
+
+```
+{
+  "plumberScore": {
+    "grade": "B",
+    "points": 85
+  },
+  "findings": [
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "components/ci.yml",
+      "line": 3,
+      "job": "",
+      "message": "The include `git.acme.io/platform/ci/deploy` uses `2.0.0`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "components/ci.yml",
+      "line": 5,
+      "job": "",
+      "message": "The include `gitlab.com/getplumber/ci/lint` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "components/ci.yml",
+      "line": 6,
+      "job": "",
+      "message": "The include `gitlab.com/someone/ci/scan` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
+    },
     {
       "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "high",
+      "severity": "info",
       "file": "components/ci.yml",
       "line": 6,
       "job": "",
       "message": "The component `gitlab.com/someone/ci/scan` comes from an untrusted source."
     },
     {
+      "code": "GL-CI-INCLUDE-10",
+      "analyzer": "gitlab",
+      "control": "ci.include",
+      "severity": "low",
+      "file": "components/ci.yml",
+      "line": 7,
+      "job": "",
+      "message": "The include `git.acme.io/acme/../evil/run` uses `1.0.0`, which its owner can move. Pin it to a full commit SHA."
+    },
+    {
       "code": "GL-CI-INCLUDE-8",
       "analyzer": "gitlab",
       "control": "ci.include",
-      "severity": "high",
+      "severity": "info",
       "file": "components/ci.yml",
       "line": 7,
       "job": "",
@@ -4042,7 +5927,11 @@ stderr:
 INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
 WRN gitlab: offline, the default branch isn't known without CI_DEFAULT_BRANCH, so default_branch_is_forbidden_version adds no version
 WRN gitlab: offline, 6 includes of components/ci.yml aren't in the repository and aren't read
-WRN found 2 findings
+WRN found 6 findings
+WRN Plumber Score 85 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+  to accept this score, run with --min-score B (or --min-score 85), or set it in .plumber.yaml:
+    analyze:
+      min_score: B
 ```
 
 ### TestAnalyze/analyze-offline-with-ref
@@ -4231,14 +6120,14 @@ The command is terminated due to an error: ISSUE-102 is now GH-WORKFLOW-CONTAINE
 
 `$ plumber explain gitlab.ci.image`, exit 0
 
-New in v1: `explain <control>` prints the control's description and analyzers, then every issue code it can raise, with its severity, setting, description, remediation and docs link.
+New in v1: `explain <control>` prints the control's description and analyzers, then every issue code it can raise, with its setting, description, remediation, docs link, and OWASP and CWE labels. It gives no severity, since v1 calculates it for each finding.
 
 stdout:
 
 ```
 gitlab.ci.image: Where the jobs' images come from and how they are referenced.
 
-GL-CI-IMAGE-1  high  Untrusted image source
+GL-CI-IMAGE-1  Untrusted image source
   Setting:      gitlab.ci.image.authorized_sources
   Description:  A container image is pulled from a registry that is not
                 listed in the authorized sources. Using untrusted
@@ -4248,8 +6137,12 @@ GL-CI-IMAGE-1  high  Untrusted image source
                 gitlab.ci.image.authorized_sources.trusted_urls, or add
                 the registry to the authorized list.
   Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-1
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                https://cwe.mitre.org/data/definitions/829.html
 ────────────────────────────────────────────────────────────
-GL-CI-IMAGE-2  medium  Forbidden container image tag
+GL-CI-IMAGE-2  Forbidden container image tag
   Setting:      gitlab.ci.image.forbidden_tags
   Description:  A container image in the pipeline uses a tag that is
                 forbidden by the configuration (e.g., 'latest', 'dev').
@@ -4261,8 +6154,12 @@ GL-CI-IMAGE-2  medium  Forbidden container image tag
                 github.workflow.container.forbidden_tags.tags or
                 gitlab.ci.image.forbidden_tags.tags.
   Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-2
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-494 Download of Code Without Integrity Check
+                https://cwe.mitre.org/data/definitions/494.html
 ────────────────────────────────────────────────────────────
-GL-CI-IMAGE-3  high  Container image is not pinned by digest
+GL-CI-IMAGE-3  Container image is not pinned by digest
   Setting:      gitlab.ci.image.forbidden_tags
   Description:  A container image in the pipeline is not pinned by its
                 SHA256 digest. Without digest pinning, a tag can be
@@ -4273,6 +6170,10 @@ GL-CI-IMAGE-3  high  Container image is not pinned by digest
                 find the digest with 'docker inspect
                 --format={{.RepoDigests}} <image>'.
   Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-3
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-494 Download of Code Without Integrity Check
+                https://cwe.mitre.org/data/definitions/494.html
 ```
 
 ### TestExplain/explain-mise
@@ -4286,7 +6187,7 @@ stdout:
 ```
 mise.sources: Where mise downloads the tools from.
 
-MISE-SOURCES-1  high  mise: a tool is not trusted
+MISE-SOURCES-1  mise: a tool is not trusted
   Setting:      mise.sources.tools
   Description:  A tool in a mise config matches no pattern of
                 `mise.sources.tools.trusted`. The pattern is matched
@@ -4302,8 +6203,12 @@ MISE-SOURCES-1  high  mise: a tool is not trusted
                 `mise.sources.tools.trusted` once you have reviewed it, or
                 list it in `mise.exempt_packages`.
   Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-1
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                https://cwe.mitre.org/data/definitions/829.html
 ────────────────────────────────────────────────────────────
-MISE-SOURCES-2  high  mise: a locked download URL is not a trusted registry
+MISE-SOURCES-2  mise: a locked download URL is not a trusted registry
   Setting:      mise.sources.registries
   Description:  A platform entry of `mise.lock` records a download URL
                 (`url`, `url_api`, or the `url` of an additional artifact
@@ -4317,8 +6222,12 @@ MISE-SOURCES-2  high  mise: a locked download URL is not a trusted registry
                 `mise.sources.registries.trusted` once you operate or
                 trust it.
   Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-2
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                https://cwe.mitre.org/data/definitions/829.html
 ────────────────────────────────────────────────────────────
-MISE-SOURCES-3  high  mise: a URL replacement is not trusted
+MISE-SOURCES-3  mise: a URL replacement is not trusted
   Setting:      mise.sources.replacements
   Description:  A mise config sets `[settings] url_replacements`, and a
                 replacement URL matches no pattern of
@@ -4330,8 +6239,12 @@ MISE-SOURCES-3  high  mise: a URL replacement is not trusted
                 `mise.sources.replacements.trusted` once you operate or
                 trust the host.
   Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-3
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                https://cwe.mitre.org/data/definitions/829.html
 ────────────────────────────────────────────────────────────
-MISE-SOURCES-4  medium  mise: a tool option sets an untrusted URL
+MISE-SOURCES-4  mise: a tool option sets an untrusted URL
   Setting:      mise.sources.options
   Description:  A tool that `mise.sources.tools` does not report sets an
                 option that changes where it is downloaded from, to a URL
@@ -4347,6 +6260,10 @@ MISE-SOURCES-4  medium  mise: a tool option sets an untrusted URL
                 mirror), or list the tool in `mise.exempt_packages` once
                 reviewed.
   Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-4
+  Labels:       CICD-SEC-3 Dependency Chain Abuse
+                https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                https://cwe.mitre.org/data/definitions/829.html
 ```
 
 ### TestExplain/explain-new-code
