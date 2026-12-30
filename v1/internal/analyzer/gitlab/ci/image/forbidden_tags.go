@@ -5,16 +5,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	sharedimage "github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
-func ForbiddenTags(cfg configci.ForbiddenTags) check.Check {
-	settings := sharedimage.ForbiddenTagsSettings{
-		Tags:                 cfg.Tags,
-		MustBePinnedByDigest: cfg.MustBePinnedByDigest,
-		ExemptImages:         cfg.ExemptImages,
-	}
+func ForbiddenTags(cfg setting.ForbiddenTags) check.Check {
 	return check.New("forbidden_tags", "gitlab.ci.image.forbidden_tags", cfg, func(doc *document.Document) (any, error) {
-		return sharedimage.ForbiddenTagsInput(jobImages(doc.CI), settings), nil
+		return sharedimage.ForbiddenTagsInput(jobImages(doc.CI), cfg), nil
 	}).WithNeeds(need.WithPaths(need.Pipeline, check.Optional(need.VariableValues), check.Optional(need.Project))...)
 }

@@ -12,12 +12,12 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestDockerInDocker(t *testing.T) {
 	t.Parallel()
-	ck := DockerInDocker(configworkflow.DockerInDocker{DetectInsecureDaemon: true})
+	ck := DockerInDocker(setting.DockerInDocker{DetectInsecureDaemon: true})
 	assert.Equal(t, "docker_in_docker", ck.Name)
 	assert.Equal(t, "github.workflow.services.docker_in_docker", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
@@ -47,8 +47,8 @@ func TestServiceJobs(t *testing.T) {
 			job:  model.Job{ID: "build", Services: []model.Container{{Image: "redis:7", Plumber: model.ContainerFacts{Line: 7}}}, Env: scalar(9, "DOCKER_HOST", "tcp://docker:2375")},
 			want: want{jobs: []serviceJob{{
 				Name: "build", File: "ci.yml",
-				Services:   []service{{Line: 7, Ref: "redis:7", Name: "redis", Tag: "7", TLSCertDir: []setting{}}},
-				DockerHost: []setting{{Line: 9, Value: "tcp://docker:2375"}},
+				Services:   []service{{Line: 7, Ref: "redis:7", Name: "redis", Tag: "7", TLSCertDir: []writtenVariable{}}},
+				DockerHost: []writtenVariable{{Line: 9, Value: "tcp://docker:2375"}},
 			}}},
 		},
 	}
@@ -72,8 +72,8 @@ func TestServices(t *testing.T) {
 		want  want
 	}{
 		{name: "each image of the matrix, with its own TLS directory", want: want{services: []service{
-			{Line: 5, Ref: "Docker:27-dind", Name: "docker", Tag: "27-dind", TLSCertDir: []setting{{Line: 6}}},
-			{Line: 5, Ref: "Docker:28-dind", Name: "docker", Tag: "28-dind", TLSCertDir: []setting{{Line: 6}}},
+			{Line: 5, Ref: "Docker:27-dind", Name: "docker", Tag: "27-dind", TLSCertDir: []writtenVariable{{Line: 6}}},
+			{Line: 5, Ref: "Docker:28-dind", Name: "docker", Tag: "28-dind", TLSCertDir: []writtenVariable{{Line: 6}}},
 		}}},
 		{name: "too much text", spent: document.MaxFileText, want: want{services: []service{}}},
 	}
@@ -91,7 +91,7 @@ func TestServices(t *testing.T) {
 func TestSettings(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		settings []setting
+		settings []writtenVariable
 	}
 	tests := []struct {
 		name     string
@@ -99,9 +99,9 @@ func TestSettings(t *testing.T) {
 		spent    int
 		want     want
 	}{
-		{name: "set twice", variable: "DOCKER_HOST", want: want{settings: []setting{{Line: 3, Value: "a"}, {Line: 4, Value: "b"}}}},
-		{name: "not set", variable: "DOCKER_TLS_CERTDIR", want: want{settings: []setting{}}},
-		{name: "too much text", variable: "DOCKER_HOST", spent: document.MaxFileText, want: want{settings: []setting{}}},
+		{name: "set twice", variable: "DOCKER_HOST", want: want{settings: []writtenVariable{{Line: 3, Value: "a"}, {Line: 4, Value: "b"}}}},
+		{name: "not set", variable: "DOCKER_TLS_CERTDIR", want: want{settings: []writtenVariable{}}},
+		{name: "too much text", variable: "DOCKER_HOST", spent: document.MaxFileText, want: want{settings: []writtenVariable{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

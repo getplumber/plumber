@@ -16,7 +16,6 @@ func jobs() catalog.Control {
 			Fix:         "replace the job with a component or an include",
 			Description: "A job in the pipeline is defined directly in the CI configuration instead of being sourced from a CI/CD component or include. Hardcoded jobs bypass governance and standardization.",
 			Remediation: "Replace the hardcoded job with a CI/CD component or an include from an approved catalog. Use 'include:' or 'component:' directives in your .gitlab-ci.yml.",
-			Role:        catalog.RoleHygiene,
 		}}, catalog.WeakenedSecurityJobsIssues("GL-CI-JOBS-2")...),
 	}
 }

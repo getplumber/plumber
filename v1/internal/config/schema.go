@@ -42,7 +42,7 @@ func FileSchema() *Schema {
 	return fileSchema()
 }
 
-func checkKeys(settings map[string]any) error {
+func validateKeys(settings map[string]any) error {
 	return FileSchema().check(settings, "")
 }
 

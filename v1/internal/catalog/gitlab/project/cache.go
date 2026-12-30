@@ -17,8 +17,6 @@ func cache() catalog.Control {
 				CWE:         catalog.CWE653,
 				Description: "The project does not keep separate caches for protected branches. Anyone who can run a pipeline on an unprotected branch or a merge request can change the files that a protected branch restores, such as in a release job, and run code next to its secrets.",
 				Remediation: "Turn on \"Use separate caches for protected branches\" in Settings > CI/CD > General pipelines.",
-				Role:        catalog.RoleEntry,
-				EntryKind:   catalog.EntryPoisonedCache,
 			},
 		},
 	}

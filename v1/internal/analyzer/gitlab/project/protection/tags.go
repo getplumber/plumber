@@ -6,15 +6,15 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configproject "github.com/getplumber/plumber/v1/internal/config/gitlab/project"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type tagsInput struct {
-	Patterns []string                    `json:"patterns"`
-	Tags     []string                    `json:"tags"`
-	Rules    []model.TagRule             `json:"rules"`
-	Jobs     []tagJob                    `json:"jobs"`
-	Config   configproject.ProtectedTags `json:"config"`
+	Patterns []string              `json:"patterns"`
+	Tags     []string              `json:"tags"`
+	Rules    []model.TagRule       `json:"rules"`
+	Jobs     []tagJob              `json:"jobs"`
+	Config   setting.ProtectedTags `json:"config"`
 }
 
 type tagJob struct {
@@ -22,7 +22,7 @@ type tagJob struct {
 	Rules []model.Rule `json:"rules"`
 }
 
-func Tags(cfg configproject.ProtectedTags) check.Check {
+func Tags(cfg setting.ProtectedTags) check.Check {
 	needs := []check.Need{need.ProtectedTags, need.Tags}
 	if len(refpattern.TagPatterns(cfg.NamePatterns)) == 0 {
 		needs = append(needs, check.Optional(need.Pipeline))
@@ -32,7 +32,7 @@ func Tags(cfg configproject.ProtectedTags) check.Check {
 	}).WithNeeds(needs...)
 }
 
-func tagsOf(doc *document.Document, cfg configproject.ProtectedTags) tagsInput {
+func tagsOf(doc *document.Document, cfg setting.ProtectedTags) tagsInput {
 	in := tagsInput{
 		Patterns: refpattern.TagPatterns(cfg.NamePatterns),
 		Tags:     append([]string{}, doc.Tags...),

@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestDockerInDocker(t *testing.T) {
@@ -70,7 +70,7 @@ func TestDockerInDockerOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			data, err := json.Marshal(dockerInDockerOf(&document.Document{CI: tt.ci}, configci.DockerInDocker{DetectInsecureDaemon: true}))
+			data, err := json.Marshal(dockerInDockerOf(&document.Document{CI: tt.ci}, setting.DockerInDocker{DetectInsecureDaemon: true}))
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
 		})

@@ -1,5 +1,7 @@
 package image
 
+import "github.com/getplumber/plumber/v1/internal/config/setting"
+
 type Image struct {
 	Ref      string `json:"ref"`
 	Job      string `json:"job"`
@@ -8,7 +10,7 @@ type Image struct {
 	Resolved bool   `json:"resolved"`
 }
 
-type ForbiddenTagsSettings struct {
+type forbiddenTagsSettings struct {
 	Tags                 []string `json:"tags"`
 	MustBePinnedByDigest bool     `json:"must_be_pinned_by_digest"`
 	ExemptImages         []string `json:"exempt_images"`
@@ -16,7 +18,7 @@ type ForbiddenTagsSettings struct {
 
 type forbiddenTagsInput struct {
 	Images []taggedImage         `json:"images"`
-	Config ForbiddenTagsSettings `json:"config"`
+	Config forbiddenTagsSettings `json:"config"`
 }
 
 type taggedImage struct {
@@ -27,12 +29,12 @@ type taggedImage struct {
 	Repository string `json:"repository"`
 }
 
-func ForbiddenTagsInput(images []Image, s ForbiddenTagsSettings) any {
+func ForbiddenTagsInput(images []Image, cfg setting.ForbiddenTags) any {
 	in := forbiddenTagsInput{
 		Images: []taggedImage{},
-		Config: ForbiddenTagsSettings{
-			Tags:                 append([]string{}, s.Tags...),
-			MustBePinnedByDigest: s.MustBePinnedByDigest,
+		Config: forbiddenTagsSettings{
+			Tags:                 append([]string{}, cfg.Tags...),
+			MustBePinnedByDigest: cfg.MustBePinnedByDigest,
 			ExemptImages:         []string{},
 		},
 	}
@@ -44,7 +46,7 @@ func ForbiddenTagsInput(images []Image, s ForbiddenTagsSettings) any {
 		}
 		in.Images = append(in.Images, tagged)
 	}
-	for _, pattern := range s.ExemptImages {
+	for _, pattern := range cfg.ExemptImages {
 		in.Config.ExemptImages = append(in.Config.ExemptImages, canonicalPattern(pattern))
 	}
 	return in

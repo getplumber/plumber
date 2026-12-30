@@ -4,7 +4,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type unverifiedScriptsInput struct {
@@ -16,13 +16,13 @@ type unverifiedScriptsSettings struct {
 	TrustedURLs []string `json:"trusted_urls"`
 }
 
-func UnverifiedScripts(cfg configci.UnverifiedScripts) check.Check {
+func UnverifiedScripts(cfg setting.UnverifiedScripts) check.Check {
 	return check.New("unverified_scripts", "gitlab.ci.script.unverified_scripts", cfg, func(doc *document.Document) (any, error) {
 		return unverifiedScriptsOf(doc, cfg), nil
 	}).WithNeeds(need.WithPaths(need.Pipeline, check.Optional(need.Project))...)
 }
 
-func unverifiedScriptsOf(doc *document.Document, cfg configci.UnverifiedScripts) unverifiedScriptsInput {
+func unverifiedScriptsOf(doc *document.Document, cfg setting.UnverifiedScripts) unverifiedScriptsInput {
 	return unverifiedScriptsInput{
 		Scripts: jobScripts(doc.CI),
 		Config:  unverifiedScriptsSettings{TrustedURLs: append([]string{}, cfg.TrustedURLs...)},

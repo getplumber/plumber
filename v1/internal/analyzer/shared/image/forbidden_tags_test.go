@@ -6,6 +6,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 func TestForbiddenTagsInput(t *testing.T) {
@@ -14,13 +16,13 @@ func TestForbiddenTagsInput(t *testing.T) {
 	tests := []struct {
 		name     string
 		images   []Image
-		settings ForbiddenTagsSettings
+		settings setting.ForbiddenTags
 		want     string
 	}{
 		{
 			name:     "an untagged image keeps no tag, and patterns get their canonical form",
 			images:   []Image{node},
-			settings: ForbiddenTagsSettings{Tags: []string{"latest"}, MustBePinnedByDigest: true, ExemptImages: []string{"debian", "ghcr.io/*"}},
+			settings: setting.ForbiddenTags{Tags: []string{"latest"}, MustBePinnedByDigest: true, ExemptImages: []string{"debian", "ghcr.io/*"}},
 			want: `{
 				"images": [{"ref": "node", "job": "build", "file": "ci.yml", "line": 3, "resolved": true, "tag": "", "digest": "", "repository": "docker.io/library/node"}],
 				"config": {"tags": ["latest"], "must_be_pinned_by_digest": true, "exempt_images": ["docker.io/library/debian", "ghcr.io/*"]}

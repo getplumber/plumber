@@ -3,15 +3,15 @@ package migrate
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/go-viper/mapstructure/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
 
 	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/loader"
 )
 
 func hasKey(path string) bool {
@@ -27,13 +27,6 @@ func hasKey(path string) bool {
 		s = next
 	}
 	return true
-}
-
-func parseYAML(t *testing.T, src string) map[string]any {
-	t.Helper()
-	var settings map[string]any
-	require.NoError(t, yaml.Unmarshal([]byte(src), &settings))
-	return settings
 }
 
 func TestToV1(t *testing.T) {
@@ -402,7 +395,7 @@ gitlab:
 			input: "capabilities:\n  - name: a\n  - nme: b\n",
 			want:  want{unknown: []string{"capabilities[1].nme"}},
 		},
-		{name: "list item not a mapping", input: "capabilities: [build]\n", want: want{yaml: "version: \"3.0\"\ncapabilities:\n  - build\n"}, invalid: "capabilities: the value has the wrong shape"},
+		{name: "list item not a mapping", input: "capabilities: [build]\n", want: want{yaml: "version: \"3.0\"\ncapabilities:\n  - build\n"}, invalid: "'capabilities[0]' expected a map or struct"},
 		{name: "empty", input: "", want: want{yaml: "version: \"3.0\"\n"}},
 		{name: "comments", input: "# head\nversion: \"2.0\" # line\n", want: want{yaml: "version: \"3.0\"\n", comments: true}},
 		{
@@ -442,14 +435,22 @@ capabilities:
 			if got.Current {
 				return
 			}
-			err = config.Check(parseYAML(t, string(got.Data)), func(string) bool { return false })
+			err = loadMigrated(t, got.Data)
 			if tt.invalid != "" {
-				assert.EqualError(t, err, tt.invalid)
+				assert.ErrorContains(t, err, tt.invalid)
 				return
 			}
 			assert.NoError(t, err)
 		})
 	}
+}
+
+func loadMigrated(t *testing.T, data []byte) error {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), config.DefaultFile)
+	require.NoError(t, os.WriteFile(path, data, 0o600))
+	_, _, err := loader.New().Load(path)
+	return err
 }
 
 func yamlItems(items []string) string {
@@ -466,13 +467,7 @@ func TestToV1V0Default(t *testing.T) {
 	require.NoError(t, err)
 	got, err := ToV1(data)
 	require.NoError(t, err)
-	settings := parseYAML(t, string(got.Data))
-	require.NoError(t, config.Check(settings, func(string) bool { return false }))
-	c := &mapstructure.DecoderConfig{Result: config.Default()}
-	config.DecoderConfig(c)
-	dec, err := mapstructure.NewDecoder(c)
-	require.NoError(t, err)
-	assert.NoError(t, dec.Decode(settings))
+	assert.NoError(t, loadMigrated(t, got.Data))
 }
 
 func TestUnknownKeysErrorError(t *testing.T) {

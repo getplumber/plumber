@@ -17,7 +17,6 @@ func variables() catalog.Control {
 				OWASP:       catalog.OWASPFlowControl,
 				Description: "A CI/CD variable that should only be set in GitLab CI/CD Settings (as a protected or project-level variable) is redefined in the pipeline configuration. This can neutralize security scanners, disable protections, or alter intended behavior.",
 				Remediation: "Remove the variable from .gitlab-ci.yml and set it in GitLab CI/CD Settings > Variables instead. Configure the list of controlled variables in .plumber.yaml under gitlab.ci.variables.overridden_variables.variables.",
-				Role:        catalog.RoleGate,
 			},
 		),
 	}

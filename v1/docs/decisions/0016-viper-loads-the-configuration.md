@@ -2,8 +2,9 @@
 
 The commands that read `.plumber.yaml`, `analyze` and `config validate`, load it the way golangci-lint loads
 `.golangci.yml`. Each command builds a `loader.Loader` with `loader.New()`. `Loader.Load` finds the file. One Viper instance
-reads it alone, so that `config.Check` names an unknown key of the file and never a flag. The instance of `Loader` reads
+reads it alone, so that `config.ValidateFile` names an unknown key of the file and never a flag. The instance of `Loader` reads
 it again, and `viper.Unmarshal` decodes it, with the flags bound on it, on top of `config.Default()`.
+`Config.Validate` then checks the values that a type can't, such as a pattern or a quota.
 `Load` returns the configuration and the path it read. `analyze` loads it in `PreRunE`.
 
 The Viper instance of `Loader` reads no variable: it has no `AutomaticEnv` and binds none

@@ -1,8 +1,6 @@
 package config
 
 import (
-	"encoding/json/v2"
-	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -132,74 +130,48 @@ func TestEncode(t *testing.T) {
 	}
 }
 
-func TestYamlNode(t *testing.T) {
+func TestSettingsOf(t *testing.T) {
 	t.Parallel()
-	type pair struct {
-		Name string  `json:"name"`
-		Size *int    `json:"size"`
-		Tags []int   `json:"tags,omitempty"`
-		Skip float64 `json:"-"`
+	type inner struct {
+		Size *int `json:"size"`
+	}
+	type outer struct {
+		Name  string                 `json:"name"`
+		Inner *inner                 `json:"inner,omitzero"`
+		Tags  []string               `json:"tags,omitempty"`
+		Score plumberconfig.MinScore `json:"score"`
+		Skip  float64                `json:"-"`
 	}
 	type want struct {
-		yaml         string
-		marshalError bool
+		settings map[string]any
+		error    assert.ErrorAssertionFunc
 	}
 	tests := []struct {
 		name  string
 		value any
 		want  want
 	}{
-		{name: "struct in field order", value: pair{Name: "a"}, want: want{yaml: "name: a\nsize: null\ntags: []\n"}},
-		{name: "pointer to struct", value: &pair{Name: "b", Size: new(2), Tags: []int{1}}, want: want{yaml: "name: b\nsize: 2\ntags:\n    - 1\n"}},
-		{name: "marshaler", value: plumberconfig.MinScore(71), want: want{yaml: "71\n"}},
-		{name: "unsupported value", value: make(chan int), want: want{marshalError: true}},
+		{
+			name:  "nothing set, every key kept",
+			value: outer{},
+			want:  want{settings: map[string]any{"name": "", "inner": nil, "tags": []any{}, "score": 0.0}, error: assert.NoError},
+		},
+		{
+			name:  "everything set",
+			value: outer{Name: "a", Inner: &inner{Size: new(2)}, Tags: []string{"x"}, Score: 71},
+			want: want{
+				settings: map[string]any{"name": "a", "inner": map[string]any{"size": 2.0}, "tags": []any{"x"}, "score": 71.0},
+				error:    assert.NoError,
+			},
+		},
+		{name: "unsupported value", value: struct{ C chan int }{C: make(chan int)}, want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			node, err := yamlNode(reflect.ValueOf(tt.value))
-			if tt.want.marshalError {
-				_, ok := errors.AsType[*json.SemanticError](err)
-				assert.True(t, ok, "want a *json.SemanticError, got %v", err)
-				return
-			}
-			require.NoError(t, err)
-			out, err := yaml.Marshal(node)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.yaml, string(out))
-		})
-	}
-}
-
-func TestLeafNode(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		yaml         string
-		marshalError bool
-	}
-	tests := []struct {
-		name  string
-		value any
-		want  want
-	}{
-		{name: "string", value: "3.0", want: want{yaml: "\"3.0\"\n"}},
-		{name: "nil pointer", value: (*int)(nil), want: want{yaml: "null\n"}},
-		{name: "nil slice", value: []string(nil), want: want{yaml: "[]\n"}},
-		{name: "unsupported value", value: func() {}, want: want{marshalError: true}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			node, err := leafNode(reflect.ValueOf(tt.value))
-			if tt.want.marshalError {
-				_, ok := errors.AsType[*json.SemanticError](err)
-				assert.True(t, ok, "want a *json.SemanticError, got %v", err)
-				return
-			}
-			require.NoError(t, err)
-			out, err := yaml.Marshal(node)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want.yaml, string(out))
+			got, err := settingsOf(reflect.ValueOf(tt.value))
+			tt.want.error(t, err)
+			assert.Equal(t, tt.want.settings, got)
 		})
 	}
 }

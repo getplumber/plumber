@@ -74,8 +74,6 @@ func TestNew(t *testing.T) {
 	assert.Equal(t, "ISSUE-102", issue.OldCode)
 	assert.Equal(t, "forbidden_tags", issue.Setting)
 	assert.Equal(t, "https://getplumber.io/docs/cli/issues/GH-WORKFLOW-CONTAINER-1", issue.DocURL)
-	assert.Equal(t, "entry", issue.Role)
-	assert.Equal(t, "mutable_dependency", issue.EntryKind)
 }
 
 func TestNewReturnsNewValues(t *testing.T) {
@@ -346,8 +344,6 @@ func TestEveryTextIsSet(t *testing.T) {
 		assert.NotEmpty(t, issue.Remediation, issue.Code)
 		assert.Contains(t, []string{"", "premium", "ultimate"}, issue.RequiresTier, issue.Code)
 		assert.Contains(t, []string{"low", "medium", "high", "critical"}, issue.Severity, issue.Code)
-		assert.Contains(t, []string{"entry", "privilege", "gate", "hygiene"}, issue.Role, issue.Code)
-		assert.True(t, issue.EntryKind == "" || issue.Role == "entry", issue.Code)
 	}
 }
 

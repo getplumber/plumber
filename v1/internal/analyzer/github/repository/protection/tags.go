@@ -9,15 +9,15 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/refpattern"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type tagsInput struct {
-	Patterns []string                       `json:"patterns"`
-	Tags     []string                       `json:"tags"`
-	Rulesets []tagRuleset                   `json:"rulesets"`
-	Triggers []model.On                     `json:"triggers"`
-	Config   configrepository.ProtectedTags `json:"config"`
+	Patterns []string              `json:"patterns"`
+	Tags     []string              `json:"tags"`
+	Rulesets []tagRuleset          `json:"rulesets"`
+	Triggers []model.On            `json:"triggers"`
+	Config   setting.ProtectedTags `json:"config"`
 }
 
 type tagRuleset struct {
@@ -28,13 +28,13 @@ type tagRuleset struct {
 	Exclude     []string               `json:"exclude"`
 }
 
-func Tags(cfg configrepository.ProtectedTags) check.Check {
+func Tags(cfg setting.ProtectedTags) check.Check {
 	return check.New("tags", "github.repository.protection.tags", cfg, func(doc *document.Document) (any, error) {
 		return tagsOf(doc, cfg), nil
 	}).WithNeeds(need.Workflows, need.Rulesets, need.Tags)
 }
 
-func tagsOf(doc *document.Document, cfg configrepository.ProtectedTags) tagsInput {
+func tagsOf(doc *document.Document, cfg setting.ProtectedTags) tagsInput {
 	in := tagsInput{
 		Patterns: refpattern.TagPatterns(cfg.NamePatterns), Tags: append([]string{}, doc.Tags...),
 		Rulesets: []tagRuleset{}, Triggers: []model.On{}, Config: cfg,

@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type debugTraceInput struct {
@@ -33,7 +33,7 @@ type debugTraceSettings struct {
 	ForbiddenVariables []string `json:"forbidden_variables"`
 }
 
-func DebugTrace(cfg configworkflow.DebugTrace) check.Check {
+func DebugTrace(cfg setting.DebugTrace) check.Check {
 	return check.New("debug_trace", "github.workflow.env.debug_trace", cfg, func(doc *document.Document) (any, error) {
 		forbidden := make([]string, 0, len(cfg.ForbiddenVariables))
 		for _, name := range cfg.ForbiddenVariables {

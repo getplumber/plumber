@@ -76,7 +76,7 @@ func TestFileSchemaOrder(t *testing.T) {
 	}
 }
 
-func TestCheckKeys(t *testing.T) {
+func TestValidateKeys(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		error string
@@ -113,7 +113,7 @@ func TestCheckKeys(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			err := checkKeys(tt.settings)
+			err := validateKeys(tt.settings)
 			if tt.want.error == "" {
 				assert.NoError(t, err)
 				return

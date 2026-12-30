@@ -7,8 +7,8 @@ import (
 type Protection struct {
 	setting.Toggle
 
-	Branches ProtectedBranches `json:"branches"`
-	Tags     ProtectedTags     `json:"tags"`
+	Branches ProtectedBranches     `json:"branches"`
+	Tags     setting.ProtectedTags `json:"tags"`
 }
 
 type ProtectedBranches struct {
@@ -27,14 +27,6 @@ type ProtectedBranches struct {
 	MinPushAccessLevel int `json:"min_push_access_level"`
 }
 
-type ProtectedTags struct {
-	setting.Toggle
-
-	NamePatterns []string `json:"name_patterns,omitzero"`
-
-	RequireCreationRestricted bool `json:"require_creation_restricted"`
-}
-
 func defaultProtection() Protection {
 	return Protection{
 		Enabled: true,
@@ -51,7 +43,7 @@ func defaultProtection() Protection {
 			MinMergeAccessLevel:    30,
 			MinPushAccessLevel:     40,
 		},
-		Tags: ProtectedTags{
+		Tags: setting.ProtectedTags{
 			Enabled:                   true,
 			NamePatterns:              []string{},
 			RequireCreationRestricted: true,

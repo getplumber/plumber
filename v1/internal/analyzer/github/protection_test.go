@@ -12,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	configrepository "github.com/getplumber/plumber/v1/internal/config/github/repository"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 type settingsRepository struct {
@@ -262,7 +263,7 @@ func TestSettingsTags(t *testing.T) {
 			t.Parallel()
 			client, queries := gitHub(t, "github.com", tt.repository.answer, answered)
 			degraded := &analyzer.Degraded{}
-			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configrepository.Protection{Tags: configrepository.ProtectedTags{NamePatterns: tt.patterns}})
+			r := newSettings(analyzer.Input{Provider: client, Degraded: degraded}, configrepository.Protection{Tags: setting.ProtectedTags{NamePatterns: tt.patterns}})
 			tags, err := r.tags(t.Context())
 			tt.want.error(t, err)
 			assert.Equal(t, tt.want.tags, tags)

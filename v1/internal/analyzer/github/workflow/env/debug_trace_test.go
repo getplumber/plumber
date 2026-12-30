@@ -12,13 +12,13 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/check"
-	configworkflow "github.com/getplumber/plumber/v1/internal/config/github/workflow"
+	"github.com/getplumber/plumber/v1/internal/config/setting"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func TestDebugTrace(t *testing.T) {
 	t.Parallel()
-	ck := DebugTrace(configworkflow.DebugTrace{ForbiddenVariables: []string{"actions_step_debug"}})
+	ck := DebugTrace(setting.DebugTrace{ForbiddenVariables: []string{"actions_step_debug"}})
 	assert.Equal(t, "debug_trace", ck.Name)
 	assert.Equal(t, "github.workflow.env.debug_trace", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
