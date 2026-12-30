@@ -43,7 +43,7 @@ cases := {
 		]},
 	},
 	"1003: format 0": {
-		"configs": unlocked({}), "lockfiles": {"mise.lock": 0},
+		"configs": unlocked({}), "lockfile_versions": {"mise.lock": 0},
 		"want": {[
 			"MISE-LOCKFILE-3", "mise.toml", 2,
 			"Tool `age` can't be matched to `mise.lock`: its format 0 records no specifiers.",
@@ -61,7 +61,7 @@ cases := {
 		object.union(asdf, {"path": "examples/.tool-versions"}),
 		object.union(asdf, {"tools": [{"name": "jq", "mise_name": "jq", "line": 1}]}),
 	]},
-	"1003: the committed check reports the missing lockfile": {"configs": unlocked({}), "lockfiles": {}},
+	"1003: the committed check reports the missing lockfile": {"configs": unlocked({}), "lockfile_versions": {}},
 	"1003: an exempted tool": {"configs": unlocked({"name": "jq"})},
 	"1003: an exempted config": {"configs": [object.union(c, {"path": "examples/mise.toml"}) | some c in unlocked({})]},
 	"1003: a local config": {"configs": [object.union(c, {"local": true}) | some c in unlocked({})]},
@@ -74,7 +74,7 @@ test_installs if {
 	})]})
 	found := locked_tools.deny with input as {
 		"configs": changed({"project": "", "environment": "", "tools": [object.union(age, tool)]}),
-		"lockfiles": {"mise.lock": 5}, "tool_versions": [file],
+		"lockfile_versions": {"mise.lock": 5}, "tool_versions": [file],
 		"config": {"exempt_packages": [], "exempt_paths": []},
 	}
 	{install.tool | some f in found; some install in f.installs} == {"age", "go"}
@@ -84,7 +84,7 @@ test_deny[name] if {
 	some name, tc in cases
 	found := locked_tools.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", {"mise.lock": 5}),
+		"lockfile_versions": object.get(tc, "lockfile_versions", {"mise.lock": 5}),
 		"tool_versions": object.get(tc, "tool_versions", []),
 		"config": {"exempt_packages": ["jq"], "exempt_paths": ["examples/**"]},
 	}

@@ -23,21 +23,21 @@ platform(changes) := locks({"platforms": [object.union(linux, changes)]})
 cases := {
 	"a checksum": {},
 	"1004: no checksum": {
-		"lockfiles": platform({"checksum": ""}),
+		"lockfile_entries": platform({"checksum": ""}),
 		"want": {["MISE-LOCKFILE-5", "mise.lock", 7, "`age` 1.3.2 is locked for `linux-x64` without a checksum."]},
 	},
 	"1018: no platform": {
-		"lockfiles": locks({"platforms": []}),
+		"lockfile_entries": locks({"platforms": []}),
 		"want": {[
 			"MISE-LOCKFILE-6", "mise.lock", 3,
 			"`age` 1.3.2 is locked from `aqua:a/age` with no platform, so no download URL or checksum.",
 		]},
 	},
 	"1018: a backend that downloads no binary": {
-		"lockfiles": locks({"backend": "npm:age", "platforms": []}),
+		"lockfile_entries": locks({"backend": "npm:age", "platforms": []}),
 	},
 	"1018: a platform with nothing to verify": {
-		"lockfiles": platform({"url": "", "checksum": ""}),
+		"lockfile_entries": platform({"url": "", "checksum": ""}),
 		"want": {[
 			"MISE-LOCKFILE-6", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` with no download URL or checksum.",
@@ -46,15 +46,15 @@ cases := {
 }
 
 installs := {
-	"no checksum": {"lockfiles": platform({"checksum": ""}), "want": ["linux-x64"]},
-	"no platform": {"lockfiles": locks({"platforms": []}), "want": []},
-	"nothing to verify": {"lockfiles": platform({"url": "", "checksum": ""}), "want": ["linux-x64"]},
+	"no checksum": {"lockfile_entries": platform({"checksum": ""}), "want": ["linux-x64"]},
+	"no platform": {"lockfile_entries": locks({"platforms": []}), "want": []},
+	"nothing to verify": {"lockfile_entries": platform({"url": "", "checksum": ""}), "want": ["linux-x64"]},
 }
 
 test_installs[name] if {
 	some name, tc in installs
 	found := checksums.deny with input as {
-		"configs": [object.union(config, {"project": "app", "environment": ""})], "lockfiles": tc.lockfiles,
+		"configs": [object.union(config, {"project": "app", "environment": ""})], "lockfile_entries": tc.lockfile_entries,
 		"config": {"exempt_packages": [], "exempt_paths": []},
 	}
 	want := [{"tool": "age", "source": "aqua:a/age", "project": "app", "platforms": tc.want}]
@@ -65,7 +65,7 @@ test_deny[name] if {
 	some name, tc in cases
 	found := checksums.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", locks({})),
+		"lockfile_entries": object.get(tc, "lockfile_entries", locks({})),
 		"config": {"exempt_packages": ["jq"], "exempt_paths": ["examples/**"]},
 	}
 	got := {[f.code, f.file, f.line, f.message] | some f in found}

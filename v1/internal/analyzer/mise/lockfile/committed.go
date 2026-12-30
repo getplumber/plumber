@@ -12,9 +12,9 @@ import (
 )
 
 type committedInput struct {
-	Configs   []committedConfig      `json:"configs"`
-	Lockfiles []string               `json:"lockfiles"`
-	Config    policyinput.Exemptions `json:"config"`
+	Configs       []committedConfig      `json:"configs"`
+	LockfilePaths []string               `json:"lockfile_paths"`
+	Config        policyinput.Exemptions `json:"config"`
 }
 
 type committedConfig struct {
@@ -31,7 +31,7 @@ type declaredTool struct {
 
 func Committed(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("committed", "mise.lockfile.committed", cfg, func(doc *document.Document) (any, error) {
-		input := committedInput{Configs: []committedConfig{}, Lockfiles: slices.AppendSeq([]string{}, maps.Keys(doc.Lockfiles)), Config: exempt}
+		input := committedInput{Configs: []committedConfig{}, LockfilePaths: slices.AppendSeq([]string{}, maps.Keys(doc.Lockfiles)), Config: exempt}
 		for c := range doc.ReadConfigs() {
 			out := committedConfig{Pairing: policyinput.Pair(c), Tools: []declaredTool{}}
 			for _, t := range c.Tools {

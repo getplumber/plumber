@@ -21,6 +21,6 @@ deny contains {
 	some config in input.configs
 	pairing.judged(config)
 	not exempt.path(input.config.exempt_paths, config.path)
-	lockfile := input.lockfiles[config.lockfile.path]
+	lockfile := input.lockfile_formats[config.lockfile.path]
 	lockfile.version < minimum
 }

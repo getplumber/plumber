@@ -25,12 +25,12 @@ deny contains {
 
 _downloads contains [path, download] if {
 	some [path, name] in trust.entries
-	some download in input.lockfiles[path].entries[name].downloads
+	some download in input.lockfile_sources[path].entries[name].downloads
 }
 
 _downloads contains [path, download] if {
 	some [path, _] in trust.entries
-	some download in input.lockfiles[path].conda_packages
+	some download in input.lockfile_sources[path].conda_packages
 }
 
 _untrusted_urls(download) := {url |

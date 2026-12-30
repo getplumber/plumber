@@ -81,7 +81,7 @@ test_deny[name] if {
 	locked := {"entries": {"age 1": entry}, "conda_packages": object.get(tc, "conda", [])}
 	found := options.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", {"mise.lock": locked}),
+		"lockfile_sources": object.get(tc, "lockfile_sources", {"mise.lock": locked}),
 		"config": object.union(
 			{
 				"trusted_tools": trusted_tools, "trusted": ["https://ghe.acme.io/*"],

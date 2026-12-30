@@ -46,13 +46,13 @@ deny contains {
 _reported(config, "") if {
 	"lockfile.committed" in input.running
 	pairing.judged(config)
-	not input.lockfiles[config.lockfile.path]
+	not input.lockfile_sources[config.lockfile.path]
 }
 
 _reported(config, "") if {
 	"lockfile.locked_tools" in input.running
 	pairing.judged(config)
-	input.lockfiles[config.lockfile.path]
+	input.lockfile_sources[config.lockfile.path]
 }
 
 _reported(config, _) if config.lockfile.path in _unread

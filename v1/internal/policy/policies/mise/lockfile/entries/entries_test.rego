@@ -37,7 +37,7 @@ test_projects[name] if {
 
 given(changes) := {
 	"configs": [object.union(config, changes)],
-	"lockfiles": {"mise.lock": {"age 1": locked}},
+	"lockfile_entries": {"mise.lock": {"age 1": locked}},
 	"config": {"exempt_packages": ["jq"], "exempt_paths": ["examples/**"]},
 }
 

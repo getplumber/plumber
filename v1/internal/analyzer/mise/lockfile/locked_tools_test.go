@@ -23,14 +23,14 @@ func TestLockedTools(t *testing.T) {
 	}{
 		{
 			name: "nothing",
-			want: `{"configs": [], "lockfiles": {}, "tool_versions": [], "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`,
+			want: `{"configs": [], "lockfile_versions": {}, "tool_versions": [], "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`,
 		},
 		{
 			name: "whether each tool is locked",
 			doc:  document.Document{Configs: []*document.Config{misetest.Unread("a/mise.toml"), misetest.Config("mise.toml", node, model.Tool{Name: "jq", Version: "1", Plumber: model.ToolFacts{Unquoted: true, Line: 3}})}, Lockfiles: map[string]*model.Lockfile{"mise.lock": lock}},
 			want: `{"configs": [{"path": "mise.toml", "local": false, "settings": [], "project": "", "environment": "", "locked_mode": false, "lockfile": {"path": "mise.lock", "known": true}, "tools": [
 				{"name": "node", "request": "24", "unquoted": false, "line": 2, "platforms": [], "locked": true}, {"name": "jq", "request": "1", "unquoted": true, "line": 3, "platforms": [], "locked": false}
-			]}], "lockfiles": {"mise.lock": 5}, "tool_versions": [], "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`,
+			]}], "lockfile_versions": {"mise.lock": 5}, "tool_versions": [], "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`,
 		},
 	}
 	for _, tt := range tests {

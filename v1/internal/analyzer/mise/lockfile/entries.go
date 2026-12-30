@@ -45,17 +45,19 @@ type lockedPlatform struct {
 
 func lockedEntries(doc *document.Document) (configs []installingConfig, lockfiles map[string]map[string]entry) {
 	configs, lockfiles = []installingConfig{}, map[string]map[string]entry{}
-	matchers := map[string]*policyinput.Matcher[entry]{}
+	collectors := map[string]*policyinput.EntryCollector[entry]{}
 	for path, l := range doc.Lockfiles {
-		matchers[path] = policyinput.NewMatcher(l, mergedEntry)
-		lockfiles[path] = matchers[path].Entries
+		collectors[path] = policyinput.NewEntryCollector(l, mergedEntry)
 	}
 	for c := range doc.ReadConfigs() {
 		out := installingConfig{Pairing: policyinput.Pair(c), Tools: []installedTool{}}
 		for _, t := range c.Tools {
-			out.Tools = append(out.Tools, installedTool{Name: t.Name, OS: selectors(t.OS), Entry: matchers[c.Lockfile.Path].Entry(t)})
+			out.Tools = append(out.Tools, installedTool{Name: t.Name, OS: selectors(t.OS), Entry: collectors[c.Lockfile.Path].Add(t)})
 		}
 		configs = append(configs, out)
+	}
+	for path, c := range collectors {
+		lockfiles[path] = c.Entries()
 	}
 	return configs, lockfiles
 }

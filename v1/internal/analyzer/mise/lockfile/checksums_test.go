@@ -11,5 +11,5 @@ import (
 
 func TestChecksums(t *testing.T) {
 	t.Parallel()
-	misetest.Input(t, Checksums(setting.Toggle{}, policyinput.Exemptions{Packages: []string{"jq"}, Paths: []string{"a/**"}}), &document.Document{}, `{"configs": [], "lockfiles": {}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`)
+	misetest.Input(t, Checksums(setting.Toggle{}, policyinput.Exemptions{Packages: []string{"jq"}, Paths: []string{"a/**"}}), &document.Document{}, `{"configs": [], "lockfile_entries": {}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"]}}`)
 }

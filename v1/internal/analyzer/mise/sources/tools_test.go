@@ -27,7 +27,7 @@ func TestTools(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			misetest.Input(t, Tools(configmise.Trust{Trusted: []string{"t"}}, exempt), &tt.doc, `{"configs": [], "lockfiles": {}, `+tt.want+`, "config": {
+			misetest.Input(t, Tools(configmise.Trust{Trusted: []string{"t"}}, exempt), &tt.doc, `{"configs": [], "lockfile_sources": {}, `+tt.want+`, "config": {
 				"exempt_packages": ["jq"], "exempt_paths": ["a/**"], "trusted_tools": ["t"]
 			}}`)
 		})
