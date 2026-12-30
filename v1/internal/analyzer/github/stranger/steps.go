@@ -1,6 +1,7 @@
 package stranger
 
 import (
+	"cmp"
 	"regexp"
 	"strings"
 
@@ -24,7 +25,7 @@ type Step struct {
 
 func StepOf(s model.Step, file string, events []Event) Step {
 	inputs := Inputs(s)
-	commands, parsed := capability.Commands(named(s.Run.Value), named(s.WorkingDirectory))
+	commands, _, parsed := capability.Commands(named(s.Run.Value), capability.Shell{Folder: named(cmp.Or(s.WorkingDirectory, s.Plumber.DefaultFolder))})
 	return Step{
 		Uses: s.Uses, Inputs: inputs, Env: values(s.Env), Folder: capability.Folder(named(inputs["path"])),
 		Commands: append([]capability.Command{}, commands...), Parsed: parsed, File: file, Line: s.Plumber.Line,

@@ -24,7 +24,7 @@ func TestConfigScripts(t *testing.T) {
 		{
 			name: "before_script, script and after_script, in that order",
 			yaml: "build:\n  after_script: [a]\n  script: s\n  before_script: [b]\n",
-			want: want{scripts: []Script{at("b", 4), at("s", 3), at("a", 2)}},
+			want: want{scripts: []Script{at("b", 4), at("s", 3), {Text: "a", File: ".gitlab-ci.yml", Line: 2, NewShell: true}}},
 		},
 		{
 			name: "a block scalar starts on the line after its indicator",

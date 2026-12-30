@@ -28,6 +28,17 @@ locked contains [path, entry] if {
 _used contains [config.lockfile.path, tool.entry] if some [config, tool] in installed
 
 # METADATA
+# title: Folders of an entry
+# description: The folders of the configs that use the entry, except those that need MISE_ENV or lock.
+projects(path, entry) := {config.project |
+	some [config, tool] in installed
+	config.lockfile.path == path
+	input.lockfiles[path][tool.entry] == entry
+	config.environment == ""
+	not config.locked_mode
+}
+
+# METADATA
 # title: Entry in a message
 # description: The name and the version of an entry.
 named(entry) := $"`{entry.name}` {entry.version}"

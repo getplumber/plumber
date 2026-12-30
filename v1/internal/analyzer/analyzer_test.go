@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -29,6 +30,8 @@ type fake struct {
 	findings       []finding.Finding
 	paths          []finding.Path
 	err            error
+	pathsErr       error
+	judged         *int
 	ran            *[]string
 	seen           *Input
 }
@@ -48,7 +51,19 @@ func (f fake) Run(_ context.Context, in Input, controls []check.Control) (Result
 			*f.ran = append(*f.ran, f.name+"."+c.Name)
 		}
 	}
-	return Result{Findings: f.findings, Paths: f.paths}, f.err
+	return Result{Findings: f.findings, Paths: f.finder()}, f.err
+}
+
+func (f fake) finder() PathFinder {
+	if f.paths == nil && f.pathsErr == nil {
+		return nil
+	}
+	return func(_ context.Context, findings []finding.Finding) ([]finding.Path, error) {
+		if f.judged != nil {
+			*f.judged = len(findings)
+		}
+		return slices.Clone(f.paths), f.pathsErr
+	}
 }
 
 func TestInputOffline(t *testing.T) {

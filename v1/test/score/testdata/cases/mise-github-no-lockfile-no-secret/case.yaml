@@ -1,0 +1,10 @@
+letter: B
+why: Nothing says which node to expect, since there is no lockfile, but the job holds nothing.
+source: written for this suite
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true

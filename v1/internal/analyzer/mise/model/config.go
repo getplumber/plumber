@@ -14,6 +14,7 @@ type Config struct {
 	Tools      []Tool
 	Tasks      []Task
 	TaskConfig TaskConfig
+	ToolConfig ToolConfig
 	Settings   Settings
 	Monorepo   Monorepo
 
@@ -48,8 +49,13 @@ func (t Tool) Request() string {
 
 var refKinds = []string{"branch", "ref", "rev", "tag"}
 
+type ToolConfig struct {
+	Locked bool
+}
+
 type Settings struct {
 	Lockfile        *bool
+	Locked          *bool
 	URLReplacements []URLReplacement
 	Task            TaskSettings
 
@@ -75,8 +81,21 @@ func ParseConfig(path string, data []byte) (*Config, error) {
 	if on, ok := table(doc.Values, "settings")["lockfile"].(bool); ok {
 		c.Settings = Settings{Lockfile: &on, Plumber: SettingsFacts{LockfileLine: doc.Line("settings", "lockfile")}}
 	}
-	c.Settings.Task = taskSettings(table(doc.Values, "settings"))
-	replacements := table(table(doc.Values, "settings"), "url_replacements")
+	settings, strict := table(doc.Values, "settings"), true
+	if required, ok := settings["locked_require_checksum"].(bool); ok {
+		strict = required
+	} else if settings["lockfile_mode"] == "merge" {
+		strict = false
+	}
+	if on, ok := settings["locked"].(bool); ok {
+		on = on && strict
+		c.Settings.Locked = &on
+	}
+	if on, ok := table(doc.Values, "tool_config")["locked"].(bool); ok {
+		c.ToolConfig.Locked = on && strict
+	}
+	c.Settings.Task = taskSettings(settings)
+	replacements := table(settings, "url_replacements")
 	for _, from := range slices.Sorted(maps.Keys(replacements)) {
 		for _, to := range texts(replacements[from]) {
 			line := doc.Line("settings", "url_replacements", from)

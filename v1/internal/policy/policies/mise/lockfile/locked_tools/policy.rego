@@ -7,6 +7,7 @@
 package mise.lockfile.locked_tools
 
 import data.mise.exempt
+import data.mise.installs
 import data.mise.pairing
 import data.mise.request
 import data.mise.tools
@@ -20,6 +21,7 @@ deny contains {
 	"file": config.path,
 	"line": tool.line,
 	"message": _not_locked(config.lockfile.path, tool),
+	"installs": installs.declared(config, [tool]),
 } if {
 	some [config, tool] in tools.judged
 	pairing.judged(config)
@@ -38,6 +40,7 @@ deny contains {
 	"file": file.path,
 	"line": tool.line,
 	"message": $"`{file.path}` declares `{tool.name}`, which mise reads but never locks.",
+	"installs": installs.declared(file, [tool]),
 } if {
 	some file in input.tool_versions
 	file.known

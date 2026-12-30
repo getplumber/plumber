@@ -23,22 +23,24 @@ type requestingConfig struct {
 }
 
 type matchedTool struct {
-	shape.Request
+	declaredTool
 
 	Locked bool `json:"locked"`
 }
 
 type toolVersions struct {
 	Path     string         `json:"path"`
+	Project  string         `json:"project"`
 	Known    bool           `json:"known"`
+	Locked   bool           `json:"locked_mode"`
 	Tools    []asdfTool     `json:"tools"`
 	Declared map[string]any `json:"declared"`
 }
 
 type asdfTool struct {
-	Name     string `json:"name"`
+	declaredTool
+
 	MiseName string `json:"mise_name"`
-	Line     int    `json:"line"`
 }
 
 func LockedTools(cfg control.Toggle, exempt shape.Exemptions) check.Check {
@@ -52,7 +54,7 @@ func LockedTools(cfg control.Toggle, exempt shape.Exemptions) check.Check {
 		for c := range doc.ReadConfigs() {
 			out := requestingConfig{Pairing: shape.Pair(c), Tools: []matchedTool{}}
 			for _, t := range c.Tools {
-				out.Tools = append(out.Tools, matchedTool{Request: shape.RequestOf(t), Locked: matchers[c.Lockfile.Path].Has(t)})
+				out.Tools = append(out.Tools, matchedTool{Request: shape.RequestOf(t), Platforms: platforms(t.OS), Locked: matchers[c.Lockfile.Path].Has(t)})
 			}
 			input.Configs = append(input.Configs, out)
 		}
@@ -79,12 +81,12 @@ func asdfFiles(doc *document.Document) []toolVersions {
 	out := []toolVersions{}
 	for _, file := range doc.ToolVersions {
 		project := model.Parent(file.Plumber.Path)
-		f := toolVersions{Path: file.Plumber.Path, Known: !unread[project], Tools: []asdfTool{}, Declared: declared[project]}
+		f := toolVersions{Path: file.Plumber.Path, Project: project, Locked: doc.LockedMode(project), Known: !unread[project], Tools: []asdfTool{}, Declared: declared[project]}
 		if f.Declared == nil {
 			f.Declared = map[string]any{}
 		}
 		for _, t := range file.Tools {
-			f.Tools = append(f.Tools, asdfTool{Name: t.Name, MiseName: model.ToolName(t.Name), Line: t.Plumber.Line})
+			f.Tools = append(f.Tools, asdfTool{Request: shape.RequestOf(t), Platforms: platforms(t.OS), MiseName: model.ToolName(t.Name)})
 		}
 		out = append(out, f)
 	}

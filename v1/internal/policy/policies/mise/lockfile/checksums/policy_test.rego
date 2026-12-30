@@ -45,6 +45,22 @@ cases := {
 	},
 }
 
+installs := {
+	"no checksum": {"lockfiles": platform({"checksum": ""}), "want": ["linux-x64"]},
+	"no platform": {"lockfiles": locks({"platforms": []}), "want": []},
+	"nothing to verify": {"lockfiles": platform({"url": "", "checksum": ""}), "want": ["linux-x64"]},
+}
+
+test_installs[name] if {
+	some name, tc in installs
+	found := checksums.deny with input as {
+		"configs": [object.union(config, {"project": "app", "environment": ""})], "lockfiles": tc.lockfiles,
+		"config": {"exempt_packages": [], "exempt_paths": []},
+	}
+	want := [{"tool": "age", "source": "aqua:a/age", "project": "app", "platforms": tc.want}]
+	[f.installs | some f in found] == [want]
+}
+
 test_deny[name] if {
 	some name, tc in cases
 	found := checksums.deny with input as {

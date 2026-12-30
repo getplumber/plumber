@@ -38,8 +38,10 @@ type Analyzer interface {
 
 type Result struct {
 	Findings []finding.Finding
-	Paths    []finding.Path
+	Paths    PathFinder
 }
+
+type PathFinder func(ctx context.Context, findings []finding.Finding) ([]finding.Path, error)
 
 type Document interface {
 	Problems() []string

@@ -23,16 +23,22 @@ _safe_options := {
 	`\b(node|perl|ruby)\s+(-\S+\s+)*-[a-z]*e(\s|$)`,
 }
 
-_wrappers := `(?:(?:sudo|env|exec|nohup|time|xvfb-run|timeout\s+\S+|-\S+|\w+=\S*)\s+)*`
+# METADATA
+# description: What can come before the name of a command.
+wrappers := `(?:(?:sudo|env|exec|command|nohup|time|xvfb-run|timeout\s+\S+|-\S+|\w+=\S*)\s+)*`
 
-_runs := $"^{_wrappers}(?:{concat("|", _commands)})"
+_runs := $"^{wrappers}(?:{concat("|", _commands)})"
+
+# METADATA
+# description: The options of mise that come before the name of its command.
+mise_options := `(?:(?:-C|--cd|-E|--env|-j|--jobs|-o|--output|-t|--tool|-s|--shell|--log-level)[ =]\S+\s+|-\S+\s+)*`
 
 _commands := {
 	`[\w.-]+/\S`,
 	`(npm|pnpm|yarn|bun)\s+(ci|i|install|add|t|tst|test|run|run-script|start|exec|pack|publish|build|lint|dlx|x|turbo)\b`,
 	`(yarn|npx|bunx)(\s|$)`,
 	`(make|just|task|mvn|gradle|sbt|ant|rake|tox|nox|pytest|bazel|cmake|pre-commit)(\s|$)`,
-	`mise\s+(install|run|exec|use|i|r|x)\b`,
+	$`mise\s+{mise_options}(install|run|exec|use|bootstrap|watch|i|r|x|u|w|(tasks?|t)\s+(run|r))\b`,
 	`go\s+(test|generate)\b`,
 	`go\s+run\s+[^@]+$`,
 	`cargo\s+(build|test|run|check|clippy|bench|publish)\b`,

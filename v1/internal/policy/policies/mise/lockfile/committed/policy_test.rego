@@ -42,6 +42,31 @@ cases := {
 	"a local config that turns lockfiles off": {"configs": changed(object.union(off("mise.toml"), {"local": true}))},
 }
 
+tool := object.union(age, {"request": "1", "unquoted": false, "platforms": []})
+
+placed := object.union(config, {
+	"project": "", "environment": "",
+	"tools": [tool, object.union(tool, {"name": "jq"})],
+})
+
+installs := {
+	"no lockfile": {"config": placed, "lockfiles": []},
+	"lockfiles turned off": {"config": object.union(placed, off("mise.toml")), "lockfiles": ["mise.lock"]},
+	"lockfiles turned off by an exempted parent": {
+		"config": object.union(placed, off("examples/mise.toml")),
+		"lockfiles": ["mise.lock"],
+	},
+}
+
+test_installs[name] if {
+	some name, tc in installs
+	found := committed.deny with input as {
+		"configs": [tc.config], "lockfiles": tc.lockfiles,
+		"config": {"exempt_packages": ["jq"], "exempt_paths": ["examples/**"]},
+	}
+	[[install.tool | some install in f.installs] | some f in found] == [["age"]]
+}
+
 test_deny[name] if {
 	some name, tc in cases
 	found := committed.deny with input as {

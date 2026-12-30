@@ -168,6 +168,12 @@ _allows := {
 }
 
 # METADATA
+# description: What a job holds, as numbers that sort the job that reaches the most first.
+rank(goals) := [0 - count(every_secret), 0 - count(goals)] if {
+	every_secret := [goal | some goal in goals; goal.name == "every secret of the repository"]
+}
+
+# METADATA
 # description: The title of a path, from what a stranger does to what they reach.
 title(event, reached) := $"Anyone who {_opening(event).does} can {reach(reached)}"
 

@@ -7,6 +7,7 @@
 package mise.lockfile.committed
 
 import data.mise.exempt
+import data.mise.installs
 import data.mise.pairing
 
 # METADATA
@@ -18,14 +19,12 @@ deny contains {
 	"file": config.path,
 	"line": min([tool.line | some tool in tools]),
 	"message": $"`{config.path}` declares tools, but its lockfile `{config.lockfile.path}` isn't committed.",
+	"installs": installs.declared(config, tools),
 } if {
 	some config in _configs
 	pairing.judged(config)
 	not config.lockfile.path in {path | some path in input.lockfiles}
-	tools := [tool |
-		some tool in config.tools
-		not exempt.tool(input.config.exempt_packages, tool.name)
-	]
+	tools := _tools(config.tools)
 	tools != []
 }
 
@@ -37,6 +36,7 @@ deny contains {
 	"file": config.path,
 	"line": by.line,
 	"message": $"`{config.path}` turns mise lockfiles off with `lockfile = false`.",
+	"installs": installs.declared(config, _tools(config.tools)),
 } if {
 	some config in _configs
 	some by in pairing.turned_off(config.settings)
@@ -53,12 +53,18 @@ deny contains {
 	"file": config.path,
 	"line": 0,
 	"message": $"`{config.path}` inherits `lockfile = false` from `{by.path}`, so mise lockfiles are off.",
+	"installs": installs.declared(config, _tools(config.tools)),
 } if {
 	some config in _configs
 	some by in pairing.turned_off(config.settings)
 	by.path != config.path
 	exempt.path(input.config.exempt_paths, by.path)
 }
+
+_tools(declared) := [tool |
+	some tool in declared
+	not exempt.tool(input.config.exempt_packages, tool.name)
+]
 
 _configs contains config if {
 	some config in input.configs

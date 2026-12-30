@@ -162,6 +162,28 @@ held(v, environment) if {
 }
 
 # METADATA
+# description: |
+#   The secrets of the settings that the job gets. On a protected branch, it
+#   gets all those of its environment. Elsewhere, only the unprotected ones.
+gets(job, workflow, variables) := {v | some v in variables; held(v, job.environment)} if {
+	pipeline_outside(workflow)
+	outside(job)
+} else := {v | some v in variables; reachable(v, job.environment)} if {
+	_unprotected(job, workflow)
+}
+
+_unprotected(job, workflow) if {
+	pipeline_outside(workflow)
+	job.rules == []
+	unprotected_outside(job)
+}
+
+_unprotected(job, workflow) if {
+	pipeline_starts(workflow)
+	starts(job, workflow)
+}
+
+# METADATA
 # description: The variable looks like a secret.
 # scope: document
 secret(v) if v.masked

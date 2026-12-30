@@ -131,6 +131,7 @@ func TestAnalyze(t *testing.T) {
 			args:   []string{"analyze", "--offline", "-c", "degraded.plumber.yaml", "--controls", "gitlab.ci.runners"},
 			inputs: []string{"degraded", "degraded.plumber.yaml"},
 		},
+		{name: "analyze-offline-mise-paths", args: []string{"analyze", "--offline"}, dir: "mise-paths"},
 		{name: "analyze-offline-mise-required", args: []string{"analyze", "--offline"}, dir: "mise-required"},
 		{name: "analyze-offline-mise-nested", args: []string{"analyze", "--offline"}, dir: "mise-nested"},
 		{name: "analyze-offline-mise-unread", args: []string{"analyze", "--offline", "--controls", "github.workflow.container,mise"}, dir: "mise-unread"},

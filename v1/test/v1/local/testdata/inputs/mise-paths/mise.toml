@@ -1,0 +1,4 @@
+[tools]
+node = "24.1.0"
+jq = "1.8.1"
+"npm:prettier" = "3.8.0"

@@ -25,6 +25,7 @@ type Config struct {
 	Location model.Location
 	Unread   bool
 	Lockfile Lockfile
+	Locked   bool
 }
 
 type Lockfile struct {
@@ -90,7 +91,29 @@ func (d *Document) PairLockfiles() {
 		}
 		setBy, settled := setting(c, projects)
 		c.Lockfile = Lockfile{Path: path.Join(folder, c.Location.LockfileName()), Known: known && settled, SetBy: setBy}
+		c.Locked = d.LockedMode(c.Location.Project)
 	}
+}
+
+func (d *Document) LockedMode(folder string) bool {
+	set := map[string]bool{}
+	for c := range d.ReadConfigs() {
+		if c.Location.Environment != "" {
+			continue
+		}
+		if c.ToolConfig.Locked && c.Location.Project == folder {
+			return true
+		}
+		if on := c.Settings.Locked; on != nil {
+			set[c.Location.Project] = set[c.Location.Project] || *on
+		}
+	}
+	for _, name := range model.Parents(folder) {
+		if on, ok := set[name]; ok {
+			return on
+		}
+	}
+	return false
 }
 
 func sharedFolder(root *Config) string {

@@ -67,6 +67,19 @@ cases := {
 	"1003: a local config": {"configs": [object.union(c, {"local": true}) | some c in unlocked({})]},
 }
 
+test_installs if {
+	tool := {"request": "1", "platforms": [], "locked": false}
+	file := object.union(asdf, {"project": "", "tools": [object.union(asdf.tools[1], {
+		"request": "1.26", "unquoted": false, "platforms": [],
+	})]})
+	found := locked_tools.deny with input as {
+		"configs": changed({"project": "", "environment": "", "tools": [object.union(age, tool)]}),
+		"lockfiles": {"mise.lock": 5}, "tool_versions": [file],
+		"config": {"exempt_packages": [], "exempt_paths": []},
+	}
+	{install.tool | some f in found; some install in f.installs} == {"age", "go"}
+}
+
 test_deny[name] if {
 	some name, tc in cases
 	found := locked_tools.deny with input as {

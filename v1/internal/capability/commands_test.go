@@ -31,6 +31,8 @@ func TestCommands(t *testing.T) {
 		{name: "in a script in a script", text: `cd app; bash -c "cd x; npm ci"`, want: want{folder: "app/x", into: "app/x"}},
 		{name: "after a script in a script", text: `bash -c "cd x"; npm ci`, want: want{folder: ".", into: "."}},
 		{name: "a folder option", text: "make -C dist all", want: want{folder: "dist", into: "."}},
+		{name: "a folder option of mise", text: "mise -C app run build", want: want{folder: "app", into: "."}},
+		{name: "the workspace of GitLab", text: "cd ${CI_PROJECT_DIR}/app && mise run build", folder: "x", want: want{folder: "app", into: "app"}},
 		{name: "a long folder option", text: "npm ci --prefix=dist", want: want{folder: "dist", into: "."}},
 		{name: "a script", text: "./dist/x.sh", want: want{folder: ".", script: "dist/x.sh", into: "."}},
 		{name: "a script of the workspace", text: `bash "$GITHUB_WORKSPACE/dist/x.sh"`, folder: "app", want: want{folder: "app", script: "dist/x.sh", into: "app", paths: []string{"dist/x.sh"}}},
@@ -54,7 +56,7 @@ func TestCommands(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, parsed := Commands(tt.text, tt.folder)
+			got, _, parsed := Commands(tt.text, Shell{Folder: tt.folder})
 			assert.True(t, parsed)
 			last := got[len(got)-1]
 			if last.Text == "pwd" || strings.HasPrefix(last.Text, "curl") {
@@ -64,6 +66,37 @@ func TestCommands(t *testing.T) {
 				tt.want.paths = []string{}
 			}
 			assert.Equal(t, tt.want, want{folder: last.Folder, script: last.Script, into: last.Into, paths: last.Paths})
+		})
+	}
+}
+
+func TestCommandsShell(t *testing.T) {
+	t.Parallel()
+	on := map[string]string{"A": "1"}
+	type want struct {
+		env map[string]string
+		to  Shell
+	}
+	tests := []struct {
+		name string
+		text string
+		want want
+	}{
+		{name: "the same shell", text: "npm ci", want: want{to: Shell{Folder: "app"}}},
+		{name: "after cd", text: "cd web; npm ci", want: want{to: Shell{Folder: "app/web"}}},
+		{name: "after a subshell", text: "(cd web; export A=1); npm ci", want: want{to: Shell{Folder: "app"}}},
+		{name: "a variable of the command", text: `A="1" npm ci`, want: want{env: on, to: Shell{Folder: "app"}}},
+		{name: "an exported variable", text: "export A=1 B\nnpm ci", want: want{env: on, to: Shell{Folder: "app", Env: on}}},
+		{name: "a variable given to env", text: "env A=1 npm ci", want: want{env: on, to: Shell{Folder: "app"}}},
+		{name: "a variable given to a script", text: `A=1 bash -c "npm ci"`, want: want{env: on, to: Shell{Folder: "app"}}},
+		{name: "a variable removed", text: "export A=1; unset A; npm ci", want: want{env: map[string]string{}, to: Shell{Folder: "app", Env: map[string]string{}}}},
+		{name: "a script in a script", text: `export A=1; bash -c "export A=2"; npm ci`, want: want{env: on, to: Shell{Folder: "app", Env: on}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			commands, to, _ := Commands(tt.text, Shell{Folder: "app"})
+			assert.Equal(t, tt.want, want{env: commands[len(commands)-1].Env, to: to})
 		})
 	}
 }

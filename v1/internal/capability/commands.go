@@ -15,17 +15,24 @@ const (
 )
 
 type Command struct {
-	Text   string   `json:"text"`
-	Folder string   `json:"folder"`
-	Script string   `json:"script"`
-	Into   string   `json:"into"`
-	Paths  []string `json:"paths"`
+	Text   string            `json:"text"`
+	Folder string            `json:"folder"`
+	Script string            `json:"script"`
+	Into   string            `json:"into"`
+	Paths  []string          `json:"paths"`
+	Env    map[string]string `json:"env,omitempty"`
 }
 
-func Commands(text, folder string) (commands []Command, parsed bool) {
-	c := caller{parser: syntax.NewParser(), folder: Folder(folder)}
+type Shell struct {
+	Folder string
+	Env    map[string]string
+}
+
+func Commands(text string, from Shell) (commands []Command, to Shell, parsed bool) {
+	from.Folder = Folder(from.Folder)
+	c := caller{parser: syntax.NewParser(), Shell: from}
 	parsed = c.read(strings.ReplaceAll(text, "\r\n", "\n"))
-	return c.commands, parsed
+	return c.commands, c.Shell, parsed
 }
 
 func Folder(name string) string {
@@ -33,7 +40,7 @@ func Folder(name string) string {
 }
 
 func within(folder, name string) string {
-	name = strings.NewReplacer("${GITHUB_WORKSPACE}", workspaceVariable, "${RUNNER_TEMP}", "$RUNNER_TEMP").Replace(name)
+	name = strings.NewReplacer("${GITHUB_WORKSPACE}", workspaceVariable, "${RUNNER_TEMP}", "$RUNNER_TEMP", "${CI_PROJECT_DIR}", workspaceVariable, "$CI_PROJECT_DIR", workspaceVariable).Replace(name)
 	if rest, ok := strings.CutPrefix(name, workspaceVariable); ok && (rest == "" || rest[0] == '/') {
 		return path.Clean("." + rest)
 	}
@@ -43,34 +50,55 @@ func within(folder, name string) string {
 	return path.Join(folder, name)
 }
 
-func (c *caller) command(src string, args []*syntax.Word, text string) Command {
+func (c *caller) command(src string, args []*syntax.Word, text string, env map[string]string) Command {
 	words := make([]string, len(args))
 	for i, a := range args {
 		words[i] = plain(src, a)
 	}
-	words = words[wrapped(words):]
-	out := Command{Text: text, Folder: c.folder, Paths: []string{}}
+	at := wrapped(words)
+	out := Command{Text: text, Folder: c.Folder, Paths: []string{}, Env: assigned(env, words[:at])}
+	words = words[at:]
 	name, rest := path.Base(words[0]), words[1:]
 	if name == "cd" {
-		c.folder = moved(c.folder, rest)
+		c.Folder = moved(c.Folder, rest)
 		return out
 	}
-	if to, ok := option(rest, folderOptions[name]); ok {
-		out.Folder = within(c.folder, to)
+	if to, ok := option(ownArgs(name, rest), folderOptions[name]); ok {
+		out.Folder = within(c.Folder, to)
 	}
-	out.Into = c.folder
+	out.Into = c.Folder
 	if to, ok := option(rest, targetOptions[name]); ok {
-		out.Into = within(c.folder, to)
+		out.Into = within(c.Folder, to)
 	}
 	if script := scriptOf(words); script != "" && !strings.HasPrefix(script, "<(") {
-		out.Script = within(c.folder, script)
+		out.Script = within(c.Folder, script)
 	}
 	for _, word := range rest {
 		if file(word) {
-			out.Paths = append(out.Paths, within(c.folder, word))
+			out.Paths = append(out.Paths, within(c.Folder, word))
 		}
 	}
 	return out
+}
+
+func ownArgs(name string, args []string) []string {
+	end := slices.IndexFunc(args, func(a string) bool {
+		return a == "--" || name == "mise" && (a == "-c" || a == "--command" || strings.HasPrefix(a, "--command="))
+	})
+	if end < 0 {
+		return args
+	}
+	return args[:end]
+}
+
+func assigned(env map[string]string, words []string) map[string]string {
+	for _, w := range words {
+		if isAssignment(w) {
+			name, value, _ := strings.Cut(w, "=")
+			env = set(env, name, value)
+		}
+	}
+	return env
 }
 
 func moved(folder string, args []string) string {
@@ -87,6 +115,7 @@ func moved(folder string, args []string) string {
 var (
 	folderOptions = map[string][]string{
 		"make": {"-C", "--directory"},
+		"mise": {"-C", "--cd"},
 		"npm":  {"--prefix", "-C"},
 		"pnpm": {"--dir", "-C", "--prefix"},
 		"yarn": {"--cwd"},
