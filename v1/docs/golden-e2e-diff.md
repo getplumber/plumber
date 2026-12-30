@@ -7,6 +7,11 @@ its namesake in the old CLI's (`test/v0/e2e`). A row is compared on its command,
 code and its report. A report is compared by top-level key: the keys only one side has are listed,
 and a key both have shows the diff of its value.
 
+v1's report has another shape. `plumberScore` has the letter and the points, and `paths` has
+the attack paths. Each finding has a message, and a file and a line when they are known. v1
+calculates the severity from the attack paths. The fingerprints and the rest come with the JSON
+report (monorepo#804). A row names v1's control instead of the old camelCase key.
+
 This document, like `test/v0`, goes away at the switch (step 13 of
 [project-structure.md](project-structure.md#rewrite-order)).
 
@@ -20,9 +25,9 @@ This document, like `test/v0`, goes away at the switch (step 13 of
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-102 --controls github.workflow.container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so `GH-WORKFLOW-CONTAINER-2` fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+The row runs v1's default configuration, so `GH-WORKFLOW-CONTAINER-2` fires on the same image.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -37,7 +42,7 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 10,
     "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
-    "severity": "medium",
+    "severity": "low",
     "tag": "latest"
   },
   {
@@ -49,19 +54,141 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 10,
     "message": "Job `build` uses image `node:latest` without a digest.",
-    "severity": "high",
+    "severity": "low",
     "tag": "latest"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "fb6a45c4310ecdd273561d888f874c23e2d2d3cc671498e2e1cb249ff36699ba",
+-     "code": "ISSUE-102",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "69c8c269adb4d1d2",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `node:latest` (pin the image by digest) recovers 3 points and keeps the score at A.",
+-     "subject": "node:latest"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "69c8c269adb4d1d2"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-102",
+-       "anchorCodes": [
+-         "ISSUE-102"
+-       ],
+-       "anchorHash": "fb6a45c4310ecdd273561d888f874c23e2d2d3cc671498e2e1cb249ff36699ba",
+-       "anchorHashes": [
+-         "fb6a45c4310ecdd273561d888f874c23e2d2d3cc671498e2e1cb249ff36699ba"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "ci/build",
+-           "jobs": [
+-             "ci/build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "node:latest"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `ci/build` uses the forbidden tag `latest` of image `node:latest`.",
+-         "file": ".github/workflows/ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 10,
+-         "state": "proven",
+-         "subject": "node:latest"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "fb6a45c4310ecdd273561d888f874c23e2d2d3cc671498e2e1cb249ff36699ba"
+-       ],
+-       "gateHashes": [],
+-       "id": "69c8c269adb4d1d2",
+-       "jobs": [
+-         "ci/build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `node:latest` runs inside `ci/build` without any change in this repository, but it holds no secret and cannot write anything: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### github/TestGitHubIssue103/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-103 --controls github.workflow.container -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -76,19 +203,141 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 9,
     "message": "Job `build` uses image `node:22` without a digest.",
-    "severity": "high",
+    "severity": "low",
     "tag": "22"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "0b5a75ed69f96aa570994a111a270894aecafda4b060ef32b7432b2ea5678fcb",
+-     "code": "ISSUE-103",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "46e170d75a11a030",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `node:22` (pin the image by digest) recovers 3 points and keeps the score at A.",
+-     "subject": "node:22"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "46e170d75a11a030"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-103",
+-       "anchorCodes": [
+-         "ISSUE-103"
+-       ],
+-       "anchorHash": "0b5a75ed69f96aa570994a111a270894aecafda4b060ef32b7432b2ea5678fcb",
+-       "anchorHashes": [
+-         "0b5a75ed69f96aa570994a111a270894aecafda4b060ef32b7432b2ea5678fcb"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "ci/build",
+-           "jobs": [
+-             "ci/build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "node:22"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `ci/build` uses image `node:22` without a digest.",
+-         "file": ".github/workflows/ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 9,
+-         "state": "proven",
+-         "subject": "node:22"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "0b5a75ed69f96aa570994a111a270894aecafda4b060ef32b7432b2ea5678fcb"
+-       ],
+-       "gateHashes": [],
+-       "id": "46e170d75a11a030",
+-       "jobs": [
+-         "ci/build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `node:22` runs inside `ci/build` without any change in this repository, but it holds no secret and cannot write anything: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue203/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-203 --controls github.workflow.env -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable. The variable belongs to the workflow, so the finding names no job.
+The finding is on the line that sets the variable. The variable belongs to the workflow, so the finding names no job. v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -102,18 +351,74 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 6,
     "message": "The workflow sets the debug variable `ACTIONS_STEP_DEBUG` to \"true\".",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "4ac998ad251b9adcf89f1891954a63223f51dd071b5eda0c3206018260c6b43f",
+-     "code": "ISSUE-203",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Pipeline enables CI debug trace (`ACTIONS_STEP_DEBUG`) recovers 20 points and moves the score to A.",
+-     "subject": "ACTIONS_STEP_DEBUG"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-203",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue207/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-207 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-207 --controls workflowMustNotInjectUserInputInScripts -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `critical`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -127,18 +432,140 @@ New in the v1 report, `findings`:
     "job": "greet",
     "line": 11,
     "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "c1519b25a71a2ef4d258527921c101b79bcdbd319da50faa2f592cbd03b43a3d",
+-     "code": "ISSUE-207",
+-     "job": "triage/greet",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "67afd77cc6b5e214",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `github.event.issue.title` (pass the input through an environment variable) recovers 3 points and keeps the score at A.",
+-     "subject": "github.event.issue.title"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "67afd77cc6b5e214"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-207",
+-       "anchorCodes": [
+-         "ISSUE-207"
+-       ],
+-       "anchorHash": "c1519b25a71a2ef4d258527921c101b79bcdbd319da50faa2f592cbd03b43a3d",
+-       "anchorHashes": [
+-         "c1519b25a71a2ef4d258527921c101b79bcdbd319da50faa2f592cbd03b43a3d"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "triage/greet",
+-           "jobs": [
+-             "triage/greet"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "github.event.issue.title"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "job \"triage/greet\" interpolates a user-controlled template expression into an inline script (template-injection risk)",
+-         "file": ".github/workflows/triage.yml",
+-         "kind": "untrusted_expression",
+-         "line": 11,
+-         "state": "proven",
+-         "subject": "github.event.issue.title"
+-       },
+-       "entryKind": "untrusted_expression",
+-       "exposure": "public",
+-       "findingIds": [
+-         "c1519b25a71a2ef4d258527921c101b79bcdbd319da50faa2f592cbd03b43a3d"
+-       ],
+-       "gateHashes": [],
+-       "id": "67afd77cc6b5e214",
+-       "jobs": [
+-         "triage/greet"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "Anyone who can open or edit an issue controls `github.event.issue.title`, which `triage/greet` passes to a shell, but it holds no secret and cannot write anything: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue209/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-209 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-209 --controls workflowMustNotWriteUntrustedContentToGitHubEnv -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `workflow.run` control, so the same line also gives `GH-WORKFLOW-RUN-1`. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+The row runs the whole `workflow.run` control, so the same line also gives `GH-WORKFLOW-RUN-1`.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -152,7 +579,7 @@ New in the v1 report, `findings`:
     "job": "export",
     "line": 11,
     "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
-    "severity": "critical"
+    "severity": "low"
   },
   {
     "analyzer": "github",
@@ -162,18 +589,140 @@ New in the v1 report, `findings`:
     "job": "export",
     "line": 11,
     "message": "The script writes `${{ github.event.issue.title }}` to `$GITHUB_ENV`, so whoever writes its text can change the variables of the next steps.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "7fb9ed8f2aa5dedff96575ab9289f9561848cc9ff0672f87de670e604845c253",
+-     "code": "ISSUE-209",
+-     "job": "triage/export",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "67afd77cc6b5e214",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `github.event.issue.title` (pass the input through an environment variable) recovers 3 points and keeps the score at A.",
+-     "subject": "github.event.issue.title"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "67afd77cc6b5e214"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-209",
+-       "anchorCodes": [
+-         "ISSUE-209"
+-       ],
+-       "anchorHash": "7fb9ed8f2aa5dedff96575ab9289f9561848cc9ff0672f87de670e604845c253",
+-       "anchorHashes": [
+-         "7fb9ed8f2aa5dedff96575ab9289f9561848cc9ff0672f87de670e604845c253"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "triage/export",
+-           "jobs": [
+-             "triage/export"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "github.event.issue.title"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "job \"triage/export\" writes a user-controlled template expression into $GITHUB_ENV or $GITHUB_PATH; an attacker can hijack later steps",
+-         "file": ".github/workflows/triage.yml",
+-         "kind": "untrusted_expression",
+-         "line": 11,
+-         "state": "proven",
+-         "subject": "github.event.issue.title"
+-       },
+-       "entryKind": "untrusted_expression",
+-       "exposure": "public",
+-       "findingIds": [
+-         "7fb9ed8f2aa5dedff96575ab9289f9561848cc9ff0672f87de670e604845c253"
+-       ],
+-       "gateHashes": [],
+-       "id": "67afd77cc6b5e214",
+-       "jobs": [
+-         "triage/export"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "Anyone who can open or edit an issue controls `github.event.issue.title`, which `triage/export` passes to a shell, but it holds no secret and cannot write anything: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### github/TestGitHubIssue302/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-302 --controls github.workflow.secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-302 --controls reusableWorkflowsMustNotInheritSecrets -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -187,18 +736,74 @@ New in the v1 report, `findings`:
     "job": "call",
     "line": 9,
     "message": "Job `call` passes every secret it can read to `./.github/workflows/reusable.yml` with `secrets: inherit`. Name the ones that workflow needs.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "da0d132b0ec9ef6199319f444fc0c15ba23c349891409232528006e8129be8df",
+-     "code": "ISSUE-302",
+-     "job": "caller/call",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Reusable workflow called with `secrets: inherit` (`./.github/workflows/reusable.yml`) recovers 10 points and keeps the score at A.",
+-     "subject": "./.github/workflows/reusable.yml"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-302",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 2 jobs in 2 workflows. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue309/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-309 --controls github.workflow.secrets -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-309 --controls workflowMustNotExportEntireSecretsContext -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -212,18 +817,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 10,
     "message": "`${{ toJson(secrets) }}` puts every secret that the job can read in one text, so a single log or action can leak them all. Pass the ones it needs by name.",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "2b387d3f7733c404eef69d1f6da4660dd92e6c9178a0c777e8529c907e3bac97",
+-     "code": "ISSUE-309",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Entire secrets context exported via toJson(secrets) (`ci/build`) recovers 20 points and moves the score to A.",
+-     "subject": "ci/build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-309",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue410/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-410 --controls github.workflow.jobs -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -237,18 +898,74 @@ New in the v1 report, `findings`:
     "job": "trivy-scan",
     "line": 9,
     "message": "Security job `trivy-scan` is weakened by `continue-on-error: true`, which hides a failed scan.",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "74090f22bdca40dc2f52e1b9a970abb18d6b9d88f27157bfe87d0062e2b107ca",
+-     "code": "ISSUE-410",
+-     "job": "security/trivy-scan",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Security job weakened (`security/trivy-scan`) recovers 20 points and moves the score to A.",
+-     "subject": "security/trivy-scan"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-410",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue411/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-411 --controls github.workflow.run -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `pathBlocks`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -262,18 +979,140 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 9,
     "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "e29026ab252a70eb78b9871e16b59841f876ce3a7f3e1a8a2bb37c2a169b7167",
+-     "code": "ISSUE-411",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "fe13efbb6d50e748",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `https://get.example.com/install.sh` (download the script, check its checksum, then run it) recovers 3 points and keeps the score at A.",
+-     "subject": "https://get.example.com/install.sh"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "fe13efbb6d50e748"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-411",
+-       "anchorCodes": [
+-         "ISSUE-411"
+-       ],
+-       "anchorHash": "e29026ab252a70eb78b9871e16b59841f876ce3a7f3e1a8a2bb37c2a169b7167",
+-       "anchorHashes": [
+-         "e29026ab252a70eb78b9871e16b59841f876ce3a7f3e1a8a2bb37c2a169b7167"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "ci/build",
+-           "jobs": [
+-             "ci/build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "https://get.example.com/install.sh"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `ci/build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
+-         "file": ".github/workflows/ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 9,
+-         "state": "proven",
+-         "subject": "https://get.example.com/install.sh"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "e29026ab252a70eb78b9871e16b59841f876ce3a7f3e1a8a2bb37c2a169b7167"
+-       ],
+-       "gateHashes": [],
+-       "id": "fe13efbb6d50e748",
+-       "jobs": [
+-         "ci/build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `https://get.example.com/install.sh` runs inside `ci/build` without any change in this repository, but it holds no secret and cannot write anything: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue417/required-action
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-417 --controls github.workflow.uses --config required-action.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-417 --controls workflowMustIncludeRequiredActions --config required-action.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing action.
+The message names the missing action. v1 gives `info`, since the code is a convention. The old CLI gave `high`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -287,18 +1126,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "The workflows use none of the required actions and reusable workflows: they miss `getplumber/plumber-action`.",
-    "severity": "high"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "732c1404a7062853d66fb9f9314fe3db6bfd3e89074ad373249cdca4ab0587f9",
+-     "code": "ISSUE-417",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Required action or reusable workflow is missing recovers 10 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-417",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### github/TestGitHubIssue423/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-423 --controls github.workflow.syntax -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-423 --controls workflowsMustBeValid -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message carries the YAML parser's error.
+The message carries the YAML parser's error. v1 gives `info`, since the code is a convention. The old CLI gave `low`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -312,18 +1205,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "The file isn't a valid workflow, so GitHub doesn't run it: yaml: line 2: did not find expected ',' or ']'.",
-    "severity": "low"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "f8d52da62c2aafcacd243489a107c2a8db2a4b296d28141a4c84abf63574709a",
+-     "code": "ISSUE-423",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 2,
+-     "sentence": "Fixing Workflow file is not valid recovers 2 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 2,
+-       "code": "ISSUE-423",
+-       "count": 1,
+-       "severity": "low",
+-       "uncappedLoss": 2,
+-       "weight": 2
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 98,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 2,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 0,
+-       "low": 1,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 2
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 98,
+-   "rawPointsUnclamped": 98,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### github/TestGitHubIssue501/protected-fixture-branch
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-501 --controls github.repository.protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
+The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `partialControls`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `partialControls`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -337,18 +1284,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Branch `issue-501` is not protected.",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "4516005f86bd1aec2fbc73d73292a402b49a5af4ebe49f624a4ccd8df6a35aab",
+-     "code": "ISSUE-501",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Branch protection missing (`issue-501`) recovers 10 points and keeps the score at A.",
+-     "subject": "issue-501"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-501",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue505/code-owner-approval
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-505 --controls github.repository.protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag.
+The message says which setting is missing. The configuration of the row turns the tag check off, since the fixture repository has an unprotected tag. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -362,18 +1364,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "d9a9cea94540ba52ee1ef0a0e293a835c8c35fbb6fd45b7aeb6c8ab478404324",
+-     "code": "ISSUE-505",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Branch protection configuration not compliant (`main`) recovers 10 points and keeps the score at A.",
+-     "subject": "main"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-505",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Workflows: 1 job in 1 workflow. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue714/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-714 --controls github.workflow.uses -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-714 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that fetches the script.
+The finding is on the line of `action.yml` that fetches the script. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (39): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -387,18 +1444,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 9,
     "message": "The action this repository publishes runs remote code that can change: `curl -sSL https://raw.githubusercontent.com/example/tool/main/install.sh | sh` (action.yml#L9). No commit SHA pins that code.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "4f8ac13194212fbc568fc286293092be3f2f3f492652cd75a9e0b037e2b47d73",
+-     "code": "ISSUE-714",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Action fetches and runs remote code from a mutable ref (in the open) recovers 10 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-714",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 0 jobs in 0 workflows. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue715/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-715 --controls github.workflow.uses -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-715 --controls actionsMustNotExecuteMutableRemoteCode -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of `action.yml` that decodes the code.
+The finding is on the line of `action.yml` that decodes the code. v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (39): `actionPinningResult`, `analyzeBranch`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -412,18 +1523,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 9,
     "message": "The action this repository publishes decodes code and runs it: `base64 -d | sh` (action.yml#L9).",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "a3e109db12ec19d7acd2cba0dbeba904a23b3739cd39f6131911b9efcf04edfd",
+-     "code": "ISSUE-715",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Action obfuscates a remote code fetch/exec recovers 20 points and moves the score to A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-715",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 0 jobs in 0 workflows. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue801/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-801 --controls github.workflow.permissions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-801 --controls workflowsMustDeclarePermissions -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `medium`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -437,18 +1602,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 5,
     "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions.",
-    "severity": "medium"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "eb79a734f7257a60bb0d3245e5f4fe9da357f89149ab926285c4742418b60f21",
+-     "code": "ISSUE-801",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 5,
+-     "sentence": "Fixing Workflow has no explicit `permissions:` block (`ci/build`) recovers 5 points and keeps the score at A.",
+-     "subject": "ci/build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 5,
+-       "code": "ISSUE-801",
+-       "count": 1,
+-       "severity": "medium",
+-       "uncappedLoss": 5,
+-       "weight": 5
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 1
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 95,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 5,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 1
+-     },
+-     "uncappedLoss": 5
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 95,
+-   "rawPointsUnclamped": 95,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow. Default token: unknown, scored as contents and packages write."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### github/TestGitHubIssue803/default
 
 `$ plumber analyze --provider github getplumber-examples/plumber-cli-e2e --ref issue-803 --controls github.workflow.permissions -o report.json` (v0: `$ plumber analyze github.com/getplumber-examples/plumber-cli-e2e --branch issue-803 --controls workflowMustNotGrantPermissionsWriteAll -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (41): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
+Only in the v0 report (40): `actionPinningResult`, `analyzeBranch`, `analyzedCiConfig`, `archivedActionsResult`, `authorizedActionSourcesResult`, `branchProtectionResult`, `cachePoisoningResult`, `checkoutCredentialsResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cliVersion`, `configFileSha256`, `dangerousTriggersResult`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `excessivePermissionsResult`, `githubEnvInjectionResult`, `imageForbiddenTagsResult`, `impostorCommitResult`, `invalidWorkflowsResult`, `knownVulnerableActionsResult`, `minPoints`, `mutableRemoteExecResult`, `overprovisionedSecretsResult`, `passed`, `permissionsResult`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectPath`, `pullRequestTargetHeadCheckoutResult`, `refConfusionResult`, `requiredActionsResult`, `reusableSecretsResult`, `securityJobsWeakenedResult`, `tagProtectionResult`, `templateInjectionResult`, `unverifiedScriptsResult`.
 
 New in the v1 report, `findings`:
 
@@ -462,18 +1683,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 4,
     "message": "Job `build` runs with `permissions: write-all`, so its token can write to everything.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "a8966811dbba2f06ff42ef36af480153779f68955ca25fd7703d59f8200232bd",
+-     "code": "ISSUE-803",
+-     "job": "ci/build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Excessive workflow permissions (`ci/build`) recovers 10 points and keeps the score at A.",
+-     "subject": "ci/build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-803",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Workflows: 1 job in 1 workflow, 1 publishes or deploys. Default token: not used, every job declares or inherits its permissions."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue102/forbidden-tags-only
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-102 --controls gitlab.ci.image -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-102 --controls containerImageMustNotUseForbiddenTags --config forbidden-tags-only.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs v1's default configuration, so `GL-CI-IMAGE-3` fires on the same image. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+The row runs v1's default configuration, so `GL-CI-IMAGE-3` fires on the same image.
 
-Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -488,7 +1765,7 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 4,
     "message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
-    "severity": "medium",
+    "severity": "low",
     "tag": "latest"
   },
   {
@@ -500,19 +1777,147 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 4,
     "message": "Job `build` uses image `node:latest` without a digest.",
-    "severity": "high",
+    "severity": "low",
     "tag": "latest"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "ce62f7122aead2cd3f7187264d4b405d09d44bcd74049df0c769f5ba9e848c82",
+-     "code": "ISSUE-102",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "bbe7fe5b7d5a92c3",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `docker.io/node:latest` (pin the image by digest) recovers 3 points and keeps the score at A.",
+-     "subject": "docker.io/node:latest"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "bbe7fe5b7d5a92c3"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-102",
+-       "anchorCodes": [
+-         "ISSUE-102"
+-       ],
+-       "anchorHash": "ce62f7122aead2cd3f7187264d4b405d09d44bcd74049df0c769f5ba9e848c82",
+-       "anchorHashes": [
+-         "ce62f7122aead2cd3f7187264d4b405d09d44bcd74049df0c769f5ba9e848c82"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "build",
+-           "jobs": [
+-             "build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "docker.io/node:latest"
+-         },
+-         {
+-           "kind": "secret",
+-           "source": "unlisted",
+-           "state": "unknown",
+-           "subject": "secrets Plumber could not list"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `build` uses the forbidden tag `latest` of image `docker.io/node:latest`.",
+-         "file": ".gitlab-ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 3,
+-         "state": "proven",
+-         "subject": "docker.io/node:latest"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "ce62f7122aead2cd3f7187264d4b405d09d44bcd74049df0c769f5ba9e848c82"
+-       ],
+-       "gateHashes": [],
+-       "id": "bbe7fe5b7d5a92c3",
+-       "jobs": [
+-         "build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `docker.io/node:latest` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### gitlab/TestGitLabIssue103/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-103 --controls gitlab.ci.image -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-103 --controls containerImageMustNotUseForbiddenTags -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -527,19 +1932,147 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 3,
     "message": "Job `build` uses image `node:22` without a digest.",
-    "severity": "high",
+    "severity": "low",
     "tag": "22"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "ae24cae4f350b87b7750c3cb3ee49802e0583a8567fb130f464749adbe3095d2",
+-     "code": "ISSUE-103",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "f7afd65f3758b652",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `docker.io/node:22` (pin the image by digest) recovers 3 points and keeps the score at A.",
+-     "subject": "docker.io/node:22"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "f7afd65f3758b652"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-103",
+-       "anchorCodes": [
+-         "ISSUE-103"
+-       ],
+-       "anchorHash": "ae24cae4f350b87b7750c3cb3ee49802e0583a8567fb130f464749adbe3095d2",
+-       "anchorHashes": [
+-         "ae24cae4f350b87b7750c3cb3ee49802e0583a8567fb130f464749adbe3095d2"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "build",
+-           "jobs": [
+-             "build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "docker.io/node:22"
+-         },
+-         {
+-           "kind": "secret",
+-           "source": "unlisted",
+-           "state": "unknown",
+-           "subject": "secrets Plumber could not list"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `build` uses image `docker.io/node:22` without a digest.",
+-         "file": ".gitlab-ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 2,
+-         "state": "proven",
+-         "subject": "docker.io/node:22"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "ae24cae4f350b87b7750c3cb3ee49802e0583a8567fb130f464749adbe3095d2"
+-       ],
+-       "gateHashes": [],
+-       "id": "f7afd65f3758b652",
+-       "jobs": [
+-         "build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `docker.io/node:22` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue203/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-203 --controls gitlab.ci.variables -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-203 --controls pipelineMustNotEnableDebugTrace -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
+The finding is on the line that sets the variable. v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -553,18 +2086,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 3,
     "message": "The root `variables:` keyword of the CI configuration sets the debug variable `CI_DEBUG_TRACE` to \"true\".",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "23777729168243c28a9049b5985a5a13b9a55f8d3579a06f3bb3a8c28db23845",
+-     "code": "ISSUE-203",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Pipeline enables CI debug trace (`CI_DEBUG_TRACE`) recovers 20 points and moves the score to A.",
+-     "subject": "CI_DEBUG_TRACE"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-203",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue204/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-204 --controls gitlab.ci.script -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-204 --controls pipelineMustNotUseUnsafeVariableExpansion -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `medium`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -578,18 +2166,146 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 5,
     "message": "Job `build` expands `$CI_COMMIT_MESSAGE` in a script line: `eval \"$CI_COMMIT_MESSAGE\"`.",
-    "severity": "medium"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "6b704d2e3b0129b5af18058a9648f1ec27f5edf3af8a5ab4a812ddfc5165a838",
+-     "code": "ISSUE-204",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "376554c58522a739",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `CI_COMMIT_MESSAGE` (keep the variable out of eval and sub-shells) recovers 3 points and keeps the score at A.",
+-     "subject": "CI_COMMIT_MESSAGE"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "376554c58522a739"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-204",
+-       "anchorCodes": [
+-         "ISSUE-204"
+-       ],
+-       "anchorHash": "6b704d2e3b0129b5af18058a9648f1ec27f5edf3af8a5ab4a812ddfc5165a838",
+-       "anchorHashes": [
+-         "6b704d2e3b0129b5af18058a9648f1ec27f5edf3af8a5ab4a812ddfc5165a838"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "build",
+-           "jobs": [
+-             "build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "CI_COMMIT_MESSAGE"
+-         },
+-         {
+-           "kind": "secret",
+-           "source": "unlisted",
+-           "state": "unknown",
+-           "subject": "secrets Plumber could not list"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `build` expands `$CI_COMMIT_MESSAGE` in a script line: `eval \"$CI_COMMIT_MESSAGE\"`.",
+-         "file": ".gitlab-ci.yml",
+-         "kind": "untrusted_expression",
+-         "line": 2,
+-         "state": "proven",
+-         "subject": "CI_COMMIT_MESSAGE"
+-       },
+-       "entryKind": "untrusted_expression",
+-       "exposure": "public",
+-       "findingIds": [
+-         "6b704d2e3b0129b5af18058a9648f1ec27f5edf3af8a5ab4a812ddfc5165a838"
+-       ],
+-       "gateHashes": [],
+-       "id": "376554c58522a739",
+-       "jobs": [
+-         "build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "Someone who can push to this repository controls `CI_COMMIT_MESSAGE`, which `build` passes to a shell, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue205/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-205 --controls gitlab.ci.variables -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-205 --controls pipelineMustNotOverrideJobVariables -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line that sets the variable.
+The finding is on the line that sets the variable. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -603,18 +2319,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 3,
     "message": "The root `variables:` keyword of the CI configuration overrides the controlled variable `SAST_DISABLED` with \"true\".",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "b875d56e9dc17e9f51b5b54cf58054ca9847e869325b26ff544d3c72223a954b",
+-     "code": "ISSUE-205",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Job variable overrides controlled variable (`SAST_DISABLED`) recovers 10 points and keeps the score at A.",
+-     "subject": "SAST_DISABLED"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-205",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue401/hardcoded-jobs
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-401 --controls gitlab.ci.jobs --config hardcoded-jobs.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-401 --controls pipelineMustNotIncludeHardcodedJobs --config hardcoded-jobs.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `info`, since the code is a convention. The old CLI gave `medium`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -628,18 +2399,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 3,
     "message": "Job `build` is defined in the project CI configuration, not in an included template or component.",
-    "severity": "medium"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "dd268a12b24856c1619b013926f62788dcac0331dbbe4a87c82f5155336786a3",
+-     "code": "ISSUE-401",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 5,
+-     "sentence": "Fixing Hardcoded job (`build`) recovers 5 points and keeps the score at A.",
+-     "subject": "build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 5,
+-       "code": "ISSUE-401",
+-       "count": 1,
+-       "severity": "medium",
+-       "uncappedLoss": 5,
+-       "weight": 5
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 1
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 95,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 5,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 1
+-     },
+-     "uncappedLoss": 5
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 95,
+-   "rawPointsUnclamped": 95,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### gitlab/TestGitLabIssue402/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-402 --controls gitlab.ci.include -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-402 --controls externalRefsMustNotCollide -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The finding is on the line of the include. v1's severity is the catalog's: `medium`. The old CLI gave `low`.
+The finding is on the line of the include.
 
-Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -653,18 +2480,146 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 4,
     "message": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
-    "severity": "medium"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35",
+-     "code": "ISSUE-402",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "e0666f98f766625c",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `templates/build.yml@issue-402-ref` (pin the include on a commit SHA) recovers 3 points and keeps the score at A.",
+-     "subject": "templates/build.yml@issue-402-ref"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "e0666f98f766625c"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-402",
+-       "anchorCodes": [
+-         "ISSUE-402"
+-       ],
+-       "anchorHash": "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35",
+-       "anchorHashes": [
+-         "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "build",
+-           "jobs": [
+-             "build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "templates/build.yml@issue-402-ref"
+-         },
+-         {
+-           "kind": "secret",
+-           "source": "unlisted",
+-           "state": "unknown",
+-           "subject": "secrets Plumber could not list"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
+-         "file": ".gitlab-ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 5,
+-         "state": "proven",
+-         "subject": "templates/build.yml@issue-402-ref"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "763f02ff6deda1c2e0207b55e408a6d9836aed286ab6c19cd9c9e2af87e50f35"
+-       ],
+-       "gateHashes": [],
+-       "id": "e0666f98f766625c",
+-       "jobs": [
+-         "build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `templates/build.yml@issue-402-ref` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue405/required-template
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-405 --controls gitlab.ci.include --config required-template.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-405 --controls pipelineMustIncludeTemplate --config required-template.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing template.
+The message names the missing template. v1 gives `info`, since the code is a convention. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -678,18 +2633,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "The pipeline includes none of the required templates: it misses `templates/go/go`.",
-    "severity": "high"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "224fe8073e4762b9a378056494708fccfec85e96fbe254f49cf3d3d213dd6257",
+-     "code": "ISSUE-405",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Missing required template recovers 10 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-405",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### gitlab/TestGitLabIssue408/required-component
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-408 --controls gitlab.ci.include --config required-component.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-408 --controls pipelineMustIncludeComponent --config required-component.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message names the missing component.
+The message names the missing component. v1 gives `info`, since the code is a convention. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -703,18 +2712,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "The pipeline includes none of the required components: it misses `components/sast/sast`.",
-    "severity": "high"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "c881b324ec94ee6a8797fd446bbbc1182ac4d5ccd496d1b51096c04887c6a2c8",
+-     "code": "ISSUE-408",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Missing required component recovers 10 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-408",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### gitlab/TestGitLabIssue410/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-410 --controls gitlab.ci.jobs -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-410 --controls securityJobsMustNotBeWeakened -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `critical`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -728,18 +2791,74 @@ New in the v1 report, `findings`:
     "job": "semgrep-sast",
     "line": 5,
     "message": "Security job `semgrep-sast` is weakened by `when: manual`, which stops the scan from running automatically.",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "69a4dae92aadc0695ba3f3781589dd111c58c6fd8e7a2c1f2fb4b1cf2e1bdaa4",
+-     "code": "ISSUE-410",
+-     "job": "semgrep-sast",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Security job weakened (`semgrep-sast`) recovers 20 points and moves the score to A.",
+-     "subject": "semgrep-sast"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-410",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue411/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-411 --controls gitlab.ci.script -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-411 --controls pipelineMustNotExecuteUnverifiedScripts -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. v1's severity is the catalog's: `high`. The old CLI gave `low`, after its attack-path scoring.
+Only the shape of the report changes.
 
-Only in the v0 report (43): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pathBlocks`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -753,18 +2872,146 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 5,
     "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "18a9e4a73c21d65f769bdd45486a553ac205329ad97c5b0228312a4eb8a987de",
+-     "code": "ISSUE-411",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pathId": "fe13efbb6d50e748",
+-     "pointsGained": 3,
+-     "sentence": "Fixing the path through `https://get.example.com/install.sh` (download the script, check its checksum, then run it) recovers 3 points and keeps the score at A.",
+-     "subject": "https://get.example.com/install.sh"
+-   },
+-   "codeLosses": [],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 1,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 97,
+-   "losses": [],
+-   "pathCounts": {
+-     "low": 1
+-   },
+-   "pathLosses": [
+-     {
+-       "cap": 29,
+-       "cappedLoss": 3,
+-       "count": 1,
+-       "pathIds": [
+-         "fe13efbb6d50e748"
+-       ],
+-       "tier": "low",
+-       "weight": 3
+-     }
+-   ],
+-   "paths": [
+-     {
+-       "anchorCode": "ISSUE-411",
+-       "anchorCodes": [
+-         "ISSUE-411"
+-       ],
+-       "anchorHash": "18a9e4a73c21d65f769bdd45486a553ac205329ad97c5b0228312a4eb8a987de",
+-       "anchorHashes": [
+-         "18a9e4a73c21d65f769bdd45486a553ac205329ad97c5b0228312a4eb8a987de"
+-       ],
+-       "baseTier": "low",
+-       "branches": [
+-         {
+-           "job": "build",
+-           "jobs": [
+-             "build"
+-           ],
+-           "modifiers": [],
+-           "reach": {
+-             "allSecrets": false,
+-             "executes": true,
+-             "impacts": null,
+-             "secrets": [],
+-             "tokenWrite": []
+-           },
+-           "state": "proven",
+-           "tier": "low"
+-         }
+-       ],
+-       "claims": [
+-         {
+-           "kind": "entry",
+-           "state": "proven",
+-           "subject": "https://get.example.com/install.sh"
+-         },
+-         {
+-           "kind": "secret",
+-           "source": "unlisted",
+-           "state": "unknown",
+-           "subject": "secrets Plumber could not list"
+-         }
+-       ],
+-       "entry": {
+-         "evidence": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
+-         "file": ".gitlab-ci.yml",
+-         "kind": "mutable_dependency",
+-         "line": 2,
+-         "state": "proven",
+-         "subject": "https://get.example.com/install.sh"
+-       },
+-       "entryKind": "mutable_dependency",
+-       "exposure": "public",
+-       "findingIds": [
+-         "18a9e4a73c21d65f769bdd45486a553ac205329ad97c5b0228312a4eb8a987de"
+-       ],
+-       "gateHashes": [],
+-       "id": "fe13efbb6d50e748",
+-       "jobs": [
+-         "build"
+-       ],
+-       "loss": 3,
+-       "modifiers": [],
+-       "reach": {
+-         "allSecrets": false,
+-         "executes": true,
+-         "impacts": null,
+-         "secrets": [],
+-         "tokenWrite": []
+-       },
+-       "reachKind": "execution",
+-       "reachKinds": [
+-         "execution"
+-       ],
+-       "sentence": "A new version of `https://get.example.com/install.sh` runs inside `build` without any change in this repository, holding secrets Plumber could not list: code runs on an ephemeral runner and nothing else is proven.",
+-       "state": "proven",
+-       "tier": "low"
+-     }
+-   ],
+-   "profileId": "scoring-v4",
+-   "rawPoints": 97,
+-   "rawPointsUnclamped": 97,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue412/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-412 --controls gitlab.ci.services -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-412 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -778,18 +3025,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 5,
     "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "b2fb6ad08ef5520bae3172433858023fbd83c2b489906c6f0931fd66db0cd98e",
+-     "code": "ISSUE-412",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Docker-in-Docker service detected (`build`) recovers 10 points and keeps the score at A.",
+-     "subject": "build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-412",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue413/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-413 --controls gitlab.ci.services -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-413 --controls pipelineMustNotUseDockerInDocker -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -803,7 +3106,7 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 6,
     "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
-    "severity": "high"
+    "severity": "low"
   },
   {
     "analyzer": "gitlab",
@@ -813,18 +3116,82 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 9,
     "message": "Job `build` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` uses the non-TLS port 2375 (`tcp://docker:2375`).",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "b2fb6ad08ef5520bae3172433858023fbd83c2b489906c6f0931fd66db0cd98e",
+-     "code": "ISSUE-412",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 90,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Docker-in-Docker service detected (`build`) recovers 10 points and moves the score to A.",
+-     "subject": "build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-412",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     },
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-413",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 2,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 2,
+-     "counts": {
+-       "critical": 0,
+-       "high": 2,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### gitlab/TestGitLabIssue415/default
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-415 --controls gitlab.ci.run -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-415 --controls functionMustComeFromAuthorizedSources -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key.
+v1 gives `info`, since the code is a convention. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -838,18 +3205,74 @@ New in the v1 report, `findings`:
     "job": "build",
     "line": 7,
     "message": "Job `build` uses the function `registry.example.com/other-group/greet:1.0` from an untrusted source.",
-    "severity": "high"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "f847b1cd8a7919c1e1d463af5aa58a1fe95256a09500c80d93bcb906fd0ea57f",
+-     "code": "ISSUE-415",
+-     "job": "build",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Untrusted GitLab CI/CD function reference (`build`) recovers 10 points and keeps the score at A.",
+-     "subject": "build"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-415",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### gitlab/TestGitLabIssue501/protected-fixture-branch
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-501 --controls gitlab.project.protection --config protected-fixture-branch.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-501 --controls branchMustBeProtected --config protected-fixture-branch.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`. v1's severity is the catalog's: `critical`. The old CLI gave `high`.
+The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -863,7 +3286,7 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Branch `issue-501` is not protected.",
-    "severity": "critical"
+    "severity": "low"
   },
   {
     "analyzer": "gitlab",
@@ -873,18 +3296,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Tags are not protected by a rule on all tags (`*`).",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "4516005f86bd1aec2fbc73d73292a402b49a5af4ebe49f624a4ccd8df6a35aab",
+-     "code": "ISSUE-501",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Branch protection missing (`issue-501`) recovers 10 points and keeps the score at A.",
+-     "subject": "issue-501"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-501",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### gitlab/TestGitLabIssue503/approval-settings
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-503 --controls gitlab.project.merge_request --config approval-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-503 --controls mergeRequestApprovalSettingsMustBeCompliant --config approval-settings.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
+The message says which setting doesn't match. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -898,18 +3376,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Merge request approval settings do not match the policy: committers can approve.",
-    "severity": "high"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "01fae3a921eb79d866f4caf90bcde74db363f589861f7630c9e1d3912f8584f8",
+-     "code": "ISSUE-503",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing MR approval settings are not compliant recovers 10 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-503",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 89
+  }
 ```
 
 ### gitlab/TestGitLabIssue505/code-owner-approval
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-505 --controls gitlab.project.protection --config code-owner-approval.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-505 --controls branchMustBeProtected --config code-owner-approval.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting is missing. The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`.
+The message says which setting is missing. The row runs the whole `project.protection` control, so the tags, which no rule protects, also give `GL-PROJECT-PROTECTION-3`. v1 gives `low`, since no attack path uses the finding. The old CLI gave `high`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -923,7 +3455,7 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Branch `main` has non-compliant protection settings: code owner approval is not required.",
-    "severity": "high"
+    "severity": "low"
   },
   {
     "analyzer": "gitlab",
@@ -933,18 +3465,73 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Tags are not protected by a rule on all tags (`*`).",
-    "severity": "critical"
+    "severity": "low"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "d9a9cea94540ba52ee1ef0a0e293a835c8c35fbb6fd45b7aeb6c8ab478404324",
+-     "code": "ISSUE-505",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 10,
+-     "sentence": "Fixing Branch protection configuration not compliant (`main`) recovers 10 points and keeps the score at A.",
+-     "subject": "main"
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 10,
+-       "code": "ISSUE-505",
+-       "count": 1,
+-       "severity": "high",
+-       "uncappedLoss": 10,
+-       "weight": 10
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 1,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 90,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 10,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 1,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 10
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 90,
+-   "rawPointsUnclamped": 90,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Pipeline: 1 job in 1 pipeline."
++   "grade": "B",
++   "points": 88
+  }
 ```
 
 ### gitlab/TestGitLabIssue506/merge-settings
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-506 --controls gitlab.project.merge_request --config merge-settings.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-506 --controls mergeRequestSettingsMustBeCompliant --config merge-settings.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message says which setting doesn't match.
+The message says which setting doesn't match. v1 gives `info`, since the code is a convention. The old CLI gave `medium`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -958,18 +3545,72 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "Merge request settings do not match the policy: Merge method is \"Merge commit\" (expected \"Fast-forward merge\").",
-    "severity": "medium"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "d7c081c7486f7feed082a31d1186ffe5ff687c307c52a0544debf008674492cb",
+-     "code": "ISSUE-506",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 5,
+-     "sentence": "Fixing MR settings are not compliant recovers 5 points and keeps the score at A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 5,
+-       "code": "ISSUE-506",
+-       "count": 1,
+-       "severity": "medium",
+-       "uncappedLoss": 5,
+-       "weight": 5
+-     }
+-   ],
+-   "counts": {
+-     "critical": 0,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 1
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 95,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 5,
+-     "count": 1,
+-     "counts": {
+-       "critical": 0,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 1
+-     },
+-     "uncappedLoss": 5
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 95,
+-   "rawPointsUnclamped": 95,
+-   "score": "A",
+-   "situation": "Repository: public. Default branch: main, protected. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ### gitlab/TestGitLabIssue601/security-policy-source
 
 `$ plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-601 --controls gitlab.project.security_policy --config security-policy-source.plumber.yaml -o report.json` (v0: `$ plumber analyze gitlab.com/getplumber/examples/plumber-cli-e2e --branch issue-601 --controls projectMustHaveSecurityPolicySource --config security-policy-source.plumber.yaml -o report.json`), exit 1
 
-v1's report holds only `findings` for now, each with its message, and its file and line when it has them. The score, the attack paths, the fingerprints and the rest come with the outputs (step 12). The row names v1's control, which covers a topic, instead of the old camelCase key. The message gives the expected project, and says that the token may not be able to read the link.
+The message gives the expected project, and says that the token may not be able to read the link. v1 gives `info`, since the code is a convention. The old CLI gave `critical`.
 
-Only in the v0 report (42): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `plumberScore`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
+Only in the v0 report (41): `analyzeBranch`, `analyzedCiConfig`, `branchProtectionResult`, `ciConfigSource`, `ciMissing`, `ciValid`, `cicdVariablesMaskedResult`, `cicdVariablesProtectedResult`, `cliVersion`, `componentAuthorizedSourcesResult`, `configFileSha256`, `debugTraceResult`, `defaultBranch`, `dockerInDockerResult`, `forbiddenVersionsIncludesResult`, `functionAuthorizedSourcesResult`, `hardcodedJobsResult`, `headCommitSha`, `imageAuthorizedSourcesResult`, `imageForbiddenTagsResult`, `includeRefConfusionResult`, `jobVariablesOverrideResult`, `minPoints`, `mrApprovalRulesCoverAllBranchesResult`, `mrApprovalRulesMinApprovalsResult`, `mrApprovalSettingsResult`, `mrSettingsResult`, `outdatedIncludesResult`, `passed`, `pipelineImageMetrics`, `pipelineOriginMetrics`, `projectId`, `projectMemberQuotaResult`, `projectPath`, `requiredComponentsResult`, `requiredTemplatesResult`, `securityJobsWeakenedResult`, `securityPolicyProjectResult`, `tagProtectionResult`, `unverifiedScriptsResult`, `variableInjectionResult`.
 
 New in the v1 report, `findings`:
 
@@ -983,9 +3624,63 @@ New in the v1 report, `findings`:
     "job": "",
     "line": 0,
     "message": "No GitLab security policy project is linked to this project (expected path `getplumber/examples/plumber-cli-e2e-policies`), or the token can't read it.",
-    "severity": "critical"
+    "severity": "info"
   }
 ]
+```
+
+`plumberScore` differs:
+
+```diff
+  {
+-   "bestFix": {
+-     "anchorHash": "61b56a3079d332b4d180be9a9f6505fe13ade511042e2d274b81575845cc4060",
+-     "code": "ISSUE-601",
+-     "newLetter": "A",
+-     "newPoints": 100,
+-     "pointsGained": 20,
+-     "sentence": "Fixing Missing security policy source on project recovers 20 points and moves the score to A."
+-   },
+-   "codeLosses": [
+-     {
+-       "cappedLoss": 20,
+-       "code": "ISSUE-601",
+-       "count": 1,
+-       "severity": "critical",
+-       "uncappedLoss": 20,
+-       "weight": 20
+-     }
+-   ],
+-   "counts": {
+-     "critical": 1,
+-     "high": 0,
+-     "low": 0,
+-     "medium": 0
+-   },
+-   "criticalMalusApplied": false,
+-   "finalPoints": 80,
+-   "losses": [],
+-   "otherFindings": {
+-     "cap": 30,
+-     "capApplied": false,
+-     "cappedLoss": 20,
+-     "count": 1,
+-     "counts": {
+-       "critical": 1,
+-       "high": 0,
+-       "low": 0,
+-       "medium": 0
+-     },
+-     "uncappedLoss": 20
+-   },
+-   "profileId": "scoring-v4",
+-   "rawPoints": 80,
+-   "rawPointsUnclamped": 80,
+-   "score": "B",
+-   "situation": "Repository: public. Default branch: main, protection unknown. Pipeline: 1 job in 1 pipeline."
++   "grade": "A",
++   "points": 99
+  }
 ```
 
 ## New in v1
@@ -1009,9 +3704,13 @@ report:
       "job": "",
       "line": 0,
       "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
-      "severity": "medium"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1036,7 +3735,11 @@ report:
       "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`.",
       "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1059,9 +3762,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "`actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` keeps the job's token in `.git`, and `actions/upload-artifact@v3.1.3` at .github/workflows/ci.yml:11 uploads it with the path `.`, so whoever downloads the artifact can read the token.",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1084,9 +3791,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@issue-402-ref`, whose ref is both a tag and a branch of its repository.",
-      "severity": "medium"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1109,9 +3820,13 @@ report:
       "job": "build",
       "line": 11,
       "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1134,7 +3849,7 @@ report:
       "job": "build",
       "line": 11,
       "message": "Job `build` uses the Docker-in-Docker service `docker:27-dind`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "github",
@@ -1144,9 +3859,13 @@ report:
       "job": "build",
       "line": 13,
       "message": "Job `build` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` uses the non-TLS port 2375 (`tcp://docker:2375`).",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 88
+  }
 }
 ```
 
@@ -1169,9 +3888,13 @@ report:
       "job": "",
       "line": 0,
       "message": "Tag pattern `v*` is not protected.",
-      "severity": "critical"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1194,9 +3917,13 @@ report:
       "job": "build",
       "line": 9,
       "message": "Job `build` asks for the runner label `ubuntu-latest`, which satisfies no authorized runner.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1219,9 +3946,13 @@ report:
       "job": "build",
       "line": 12,
       "message": "Job `build` asks for the runner label `${{ inputs.runner }}`, whose expressions decide whether it is an authorized runner.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1244,9 +3975,13 @@ report:
       "job": "build",
       "line": 11,
       "message": "Job `build` uses the action `actions/checkout@v4.2.2` with a mutable ref. Pin it to a commit SHA.",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1269,9 +4004,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `actions/create-release@0cb9c9b65d5d1901c1f53e5e66eaf4afd303e70e`, whose repository is archived: it gets no more security fixes.",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1294,9 +4033,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe`, which has published security advisories: GHSA-cxww-7g56-2vh6 (https://github.com/advisories/GHSA-cxww-7g56-2vh6).",
-      "severity": "critical"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1319,9 +4062,13 @@ report:
       "job": "build",
       "line": 9,
       "message": "Job `build` runs on `issue_comment` with `cache-mode: write`, so it can write caches that the runs of the default branch restore.",
-      "severity": "high"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1344,9 +4091,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@1111111111111111111111111111111111111111`, but its repository has no such commit.",
-      "severity": "critical"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1369,9 +4120,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683`, whose source isn't authorized.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1394,9 +4149,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `getplumber-examples/no-such-action@2222222222222222222222222222222222222222`, whose source can't be verified: `action.yml` isn't read.",
-      "severity": "low"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1419,9 +4178,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "Job `build` uses the action `getplumber-examples/plumber-cli-e2e@85344f3db05d7d5abeb0d3ff7f6d040de447b1f7`, which the lockfile entry of `.github/workflows/ci.yml` doesn't list: the run doesn't start. Run `gh actions-lock`.",
-      "severity": "medium"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1444,9 +4207,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "`actions/checkout` fetches `github.event.issue.number` in a run that `issue_comment` starts, so code from a fork runs with the repository's secrets.",
-      "severity": "critical"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1469,9 +4236,13 @@ report:
       "job": "build",
       "line": 10,
       "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so code from a fork runs with the repository's secrets.",
-      "severity": "critical"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1494,7 +4265,7 @@ report:
       "job": "",
       "line": 3,
       "message": "`lockfile/issue-1001/mise.toml` declares tools, but its lockfile `lockfile/issue-1001/mise.lock` isn't committed.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1504,7 +4275,7 @@ report:
       "job": "",
       "line": 3,
       "message": "`lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1514,7 +4285,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` = `1.3.2` has no entry in `lockfile/issue-1003/mise.lock`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1524,7 +4295,7 @@ report:
       "job": "",
       "line": 14,
       "message": "`node` 24.23.0 is locked for `macos-arm64` without a checksum.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1534,7 +4305,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `minisign`.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1544,7 +4315,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` 1.3.2 is locked for `linux-x64` from `aqua:FiloSottile/age` without provenance.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1554,7 +4325,7 @@ report:
       "job": "",
       "line": 5,
       "message": "`node` 24.23.0 isn't locked for `macos-arm64`.",
-      "severity": "low"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1564,7 +4335,7 @@ report:
       "job": "",
       "line": 3,
       "message": "The lockfile has format 4, older than the required format 5.",
-      "severity": "low"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1574,7 +4345,7 @@ report:
       "job": "",
       "line": 2,
       "message": "`lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1584,7 +4355,7 @@ report:
       "job": "",
       "line": 5,
       "message": "`age` 1.3.2 is locked from `aqua:FiloSottile/age` with no platform, so no download URL or checksum.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1594,7 +4365,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1604,7 +4375,7 @@ report:
       "job": "",
       "line": 3,
       "message": "Tool `github:cli/cli` is `github:cli/cli`, which isn't a trusted tool.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1614,7 +4385,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age/age-v1.3.2-linux-amd64.tar.gz`, which isn't a trusted registry.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1624,7 +4395,7 @@ report:
       "job": "",
       "line": 3,
       "message": "Downloads from `https://releases.hashicorp.com/` are sent to `https://hashicorp-mirror.example.com/`, which isn't a trusted replacement.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1634,7 +4405,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `github:FiloSottile/age` sets `platforms.linux-x64.url` to `https://github.com/FiloSottile/age/releases/download/v{{ version }}/age-v{{ version }}-linux-amd64.tar.gz`, which isn't a trusted option.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1644,7 +4415,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`tasks/issue-1017/disabled-dir/mise.toml` doesn't declare the required tasks: missing `test`.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1654,7 +4425,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`tasks/issue-1017/skipped-task/mise.toml` doesn't declare the required tasks: missing `lint`.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -1664,7 +4435,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` asks for the forbidden version `latest`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1674,7 +4445,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` can't be matched to `versions/issue-1012/mise.lock`: the version is a template, which only mise can resolve.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1684,9 +4455,13 @@ report:
       "job": "",
       "line": 4,
       "message": "The version of tool `age` can't be read: the version is a template, which only mise can resolve.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 80
+  }
 }
 ```
 
@@ -1710,9 +4485,13 @@ report:
       "job": "build",
       "line": 3,
       "message": "Job `build` uses image `registry.example.com/team/tool:1.0` from an unauthorized source.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1735,9 +4514,13 @@ report:
       "job": "",
       "line": 0,
       "message": "The repository has no mise config (`mise.toml`), so the tools CI uses aren't declared or locked with mise.",
-      "severity": "medium"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1760,9 +4543,13 @@ report:
       "job": "",
       "line": 0,
       "message": "The CI/CD settings variable `E2E_FAKE_VARIABLE` is not protected and reaches pipelines on unprotected branches.",
-      "severity": "medium"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1785,9 +4572,13 @@ report:
       "job": "",
       "line": 0,
       "message": "The CI/CD settings variable `E2E_FAKE_VARIABLE` is not masked and its value prints in job logs.",
-      "severity": "medium"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1810,9 +4601,13 @@ report:
       "job": "",
       "line": 4,
       "message": "The include `templates/build.yml` uses version `1.0.0` while the latest is `1.1.0`.",
-      "severity": "low"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1835,9 +4630,13 @@ report:
       "job": "",
       "line": 4,
       "message": "The include `templates/build.yml` uses the forbidden version `issue-404`.",
-      "severity": "medium"
+      "severity": "low"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 89
+  }
 }
 ```
 
@@ -1860,9 +4659,13 @@ report:
       "job": "build",
       "line": 7,
       "message": "Job `build` redefines `script` of the required template `templates/build`.",
-      "severity": "medium"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1885,9 +4688,13 @@ report:
       "job": "scan",
       "line": 5,
       "message": "Job `scan` redefines `script` of the required component `getplumber/examples/plumber-cli-e2e/scan`.",
-      "severity": "medium"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1910,9 +4717,13 @@ report:
       "job": "",
       "line": 3,
       "message": "The component `gitlab.com/getplumber/examples/plumber-cli-e2e/scan` comes from an untrusted source.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1935,9 +4746,13 @@ report:
       "job": "build",
       "line": 3,
       "message": "Job `build` asks for no runner tag, which a GitLab.com hosted runner can pick up.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1960,9 +4775,13 @@ report:
       "job": "build",
       "line": 4,
       "message": "Job `build` asks for the runner label `$RUNNER_POOL`, whose expressions decide whether it is an authorized runner.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "A",
+    "points": 99
+  }
 }
 ```
 
@@ -1985,7 +4804,7 @@ report:
       "job": "",
       "line": 3,
       "message": "`lockfile/issue-1001/mise.toml` declares tools, but its lockfile `lockfile/issue-1001/mise.lock` isn't committed.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -1995,7 +4814,7 @@ report:
       "job": "",
       "line": 3,
       "message": "`lockfile/issue-1002/mise.toml` turns mise lockfiles off with `lockfile = false`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2005,7 +4824,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` = `1.3.2` has no entry in `lockfile/issue-1003/mise.lock`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2015,7 +4834,7 @@ report:
       "job": "",
       "line": 14,
       "message": "`node` 24.23.0 is locked for `macos-arm64` without a checksum.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2025,7 +4844,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `minisign`.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2035,7 +4854,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` 1.3.2 is locked for `linux-x64` from `aqua:FiloSottile/age` without provenance.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2045,7 +4864,7 @@ report:
       "job": "",
       "line": 5,
       "message": "`node` 24.23.0 isn't locked for `macos-arm64`.",
-      "severity": "low"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2055,7 +4874,7 @@ report:
       "job": "",
       "line": 3,
       "message": "The lockfile has format 4, older than the required format 5.",
-      "severity": "low"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2065,7 +4884,7 @@ report:
       "job": "",
       "line": 2,
       "message": "`lockfile/issue-1009/.tool-versions` declares `shellcheck`, which mise reads but never locks.",
-      "severity": "medium"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2075,7 +4894,7 @@ report:
       "job": "",
       "line": 5,
       "message": "`age` 1.3.2 is locked from `aqua:FiloSottile/age` with no platform, so no download URL or checksum.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2085,7 +4904,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`lockfile/issue-1019/mise.local.toml` is a mise local config, and it's committed: every clone and CI run loads it.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2095,7 +4914,7 @@ report:
       "job": "",
       "line": 3,
       "message": "Tool `github:cli/cli` is `github:cli/cli`, which isn't a trusted tool.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2105,7 +4924,7 @@ report:
       "job": "",
       "line": 10,
       "message": "`age` is locked for `linux-x64` from `https://downloads.example.com/age/age-v1.3.2-linux-amd64.tar.gz`, which isn't a trusted registry.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2115,7 +4934,7 @@ report:
       "job": "",
       "line": 3,
       "message": "Downloads from `https://releases.hashicorp.com/` are sent to `https://hashicorp-mirror.example.com/`, which isn't a trusted replacement.",
-      "severity": "high"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2125,7 +4944,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `github:FiloSottile/age` sets `platforms.linux-x64.url` to `https://github.com/FiloSottile/age/releases/download/v{{ version }}/age-v{{ version }}-linux-amd64.tar.gz`, which isn't a trusted option.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2135,7 +4954,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`tasks/issue-1017/disabled-dir/mise.toml` doesn't declare the required tasks: missing `test`.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2145,7 +4964,7 @@ report:
       "job": "",
       "line": 0,
       "message": "`tasks/issue-1017/skipped-task/mise.toml` doesn't declare the required tasks: missing `lint`.",
-      "severity": "medium"
+      "severity": "info"
     },
     {
       "analyzer": "mise",
@@ -2155,7 +4974,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` asks for the forbidden version `latest`.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2165,7 +4984,7 @@ report:
       "job": "",
       "line": 4,
       "message": "Tool `age` can't be matched to `versions/issue-1012/mise.lock`: the version is a template, which only mise can resolve.",
-      "severity": "high"
+      "severity": "low"
     },
     {
       "analyzer": "mise",
@@ -2175,9 +4994,13 @@ report:
       "job": "",
       "line": 4,
       "message": "The version of tool `age` can't be read: the version is a template, which only mise can resolve.",
-      "severity": "high"
+      "severity": "info"
     }
-  ]
+  ],
+  "plumberScore": {
+    "grade": "B",
+    "points": 80
+  }
 }
 ```
 
