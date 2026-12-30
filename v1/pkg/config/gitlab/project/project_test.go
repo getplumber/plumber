@@ -13,7 +13,7 @@ import (
 
 func TestProject(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"protection", "merge_request", "members", "security_policy", "variables"}, jsonKeys(t, Project{}))
+	assert.ElementsMatch(t, []string{"protection", "merge_request", "members", "security_policy", "variables", "cache"}, jsonKeys(t, Project{}))
 }
 
 func jsonKeys(t *testing.T, v any) []string {
@@ -43,5 +43,5 @@ func TestControls(t *testing.T) {
 	for _, c := range Controls() {
 		got = append(got, c.Name)
 	}
-	assert.Equal(t, []string{"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables"}, got)
+	assert.Equal(t, []string{"project.protection", "project.merge_request", "project.members", "project.security_policy", "project.variables", "project.cache"}, got)
 }

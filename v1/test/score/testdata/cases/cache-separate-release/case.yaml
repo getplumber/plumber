@@ -1,0 +1,18 @@
+letter: B
+why: The publish job restores a cache with the same key, but GitLab keeps the caches of protected branches apart,
+  so a merge request can not change it. The lint job still pipes a script from the internet into a shell.
+source: written for this suite, after the documentation of cache:unprotect
+captured: '2026-12-29'
+group: written
+visibility: public
+default_branch: main
+branches:
+  - name: main
+    protected: true
+variables:
+  - name: NPM_TOKEN
+    type: env_var
+    environment: '*'
+    protected: true
+    masked: true
+separated_caches: true

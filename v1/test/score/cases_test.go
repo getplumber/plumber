@@ -38,6 +38,7 @@ type scoreCase struct {
 	DefaultBranch       string            `yaml:"default_branch"`
 	Branches            []branch          `yaml:"branches"`
 	Variables           []variable        `yaml:"variables"`
+	SeparatedCaches     *bool             `yaml:"separated_caches"`
 	EnvironmentsKnown   bool              `yaml:"environments_known"`
 	Environments        []environment     `yaml:"environments"`
 	WorkflowStatesKnown bool              `yaml:"workflow_states_known"`
@@ -50,11 +51,12 @@ type scoreCase struct {
 
 var (
 	pathCodes = map[string][]string{
-		"injected_text":  {"GH-WORKFLOW-RUN-1", "GH-WORKFLOW-RUN-2", "GL-CI-SCRIPT-1"},
-		"untrusted_code": {"GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GH-WORKFLOW-TRIGGERS-4", "GL-PROJECT-VARIABLES-1"},
-		"poisoned_cache": {"GH-WORKFLOW-TRIGGERS-1"},
+		"injected_text":         {"GH-WORKFLOW-RUN-1", "GH-WORKFLOW-RUN-2", "GL-CI-SCRIPT-1"},
+		"untrusted_code":        {"GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GH-WORKFLOW-TRIGGERS-4", "GL-PROJECT-VARIABLES-1"},
+		"poisoned_cache":        {"GH-WORKFLOW-TRIGGERS-1"},
+		"poisoned_gitlab_cache": {"GL-CI-CACHE-1", "GL-PROJECT-CACHE-1"},
 	}
-	laterPaths = []string{"poisoned_gitlab_cache", "malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
+	laterPaths = []string{"malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
 )
 
 type branch struct {
@@ -184,6 +186,9 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	require.NoError(t, err)
 	for _, v := range c.Variables {
 		doc.Variables = append(doc.Variables, gitlabmodel.SettingsVariable(v))
+	}
+	if c.SeparatedCaches != nil {
+		doc.CacheSettings = &gitlabmodel.CacheSettings{SeparatedCaches: *c.SeparatedCaches}
 	}
 	cfg := loadConfig(t, repository)
 	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, gitlab.New(cfg.Gitlab, cfg.Capabilities).Controls())

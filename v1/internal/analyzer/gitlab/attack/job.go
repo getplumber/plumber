@@ -28,6 +28,7 @@ type rule struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 	Starts  string `json:"starts"`
+	Outside string `json:"outside"`
 	Partial bool   `json:"partial"`
 }
 
@@ -40,7 +41,7 @@ func jobOf(j model.Job) job {
 func rules(from []model.Rule) []rule {
 	out := []rule{}
 	for _, r := range from {
-		out = append(out, rule{Rule: r, File: r.Plumber.File, Line: r.Plumber.Line, Starts: starts[expression.InMergeRequest(r.If)], Partial: r.Plumber.Partial})
+		out = append(out, rule{Rule: r, File: r.Plumber.File, Line: r.Plumber.Line, Starts: starts[expression.InMergeRequest(r.If)], Outside: starts[expression.OutsideMergeRequest(r.If)], Partial: r.Plumber.Partial})
 	}
 	return out
 }

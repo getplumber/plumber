@@ -1,0 +1,19 @@
+command: plumber analyze --offline --controls gitlab.ci.cache
+exit: 1
+stdout: |
+  {
+    "findings": [
+      {
+        "code": "GL-CI-CACHE-1",
+        "analyzer": "gitlab",
+        "control": "ci.cache",
+        "severity": "high",
+        "file": ".gitlab-ci.yml",
+        "line": 18,
+        "job": "publish",
+        "message": "Job `publish` restores the cache `npm`, which any unprotected branch can write."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding

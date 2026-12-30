@@ -56,6 +56,7 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		locateVariables(j.Variables, l.Variables, j.Plumber.File, j.Plumber.Line)
 		locateScripts(j, l.Plumber.Scripts)
 		locateServices(j, l.Services)
+		locateCaches(j, l.Caches)
 		j.Plumber.Origin, j.Plumber.Include, j.Plumber.Project, j.Plumber.Overrides, j.Plumber.InInclude = l.Plumber.Origin, l.Plumber.Include, l.Plumber.Project, l.Plumber.Overrides, l.Plumber.InInclude
 		j.Plumber.OwnRules = l.Plumber.OwnRules && slices.Equal(l.Rules, j.Rules)
 		locateTags(j, l.Tags, located.Plumber.Path)
@@ -158,5 +159,17 @@ func locateServices(j *Job, at []Image) {
 		if i < len(at) && at[i].Name == s.Name {
 			s.Plumber.File, s.Plumber.Line = at[i].Plumber.File, at[i].Plumber.Line
 		}
+	}
+}
+
+func locateCaches(j *Job, at []Cache) {
+	for i := range j.Caches {
+		c := &j.Caches[i]
+		c.Plumber.File, c.Plumber.Line = j.Plumber.File, j.Plumber.Line
+		var unprotect *Keyword
+		if i < len(at) && at[i].Plumber.Name == c.Plumber.Name {
+			c.Plumber.File, c.Plumber.Line, unprotect = at[i].Plumber.File, at[i].Plumber.Line, at[i].Unprotect
+		}
+		locateKeyword(c.Unprotect, unprotect, j)
 	}
 }

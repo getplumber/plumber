@@ -1,11 +1,21 @@
 package model
 
-import "gopkg.in/yaml.v3"
+import (
+	"slices"
+
+	"gopkg.in/yaml.v3"
+)
 
 type Keyword struct {
 	Value string `json:"value"`
 	File  string `json:"file"`
 	Line  int    `json:"line"`
+}
+
+var yaml11True = []string{"true", "True", "TRUE", "yes", "Yes", "YES", "on", "On", "ON"}
+
+func (k *Keyword) IsTrue() bool {
+	return k != nil && slices.Contains(yaml11True, k.Value)
 }
 
 func (c *Config) setting(r ref) *Keyword {

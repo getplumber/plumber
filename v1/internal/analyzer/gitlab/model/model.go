@@ -40,6 +40,7 @@ type Job struct {
 	Name         string              `json:"name"`
 	Image        *Image              `json:"image,omitempty"`
 	Services     []Image             `json:"services,omitempty"`
+	Caches       []Cache             `json:"cache,omitempty"`
 	Variables    map[string]Variable `json:"variables,omitempty"`
 	Tags         []Keyword           `json:"tags,omitempty"`
 	AllowFailure *Keyword            `json:"allow_failure,omitempty"`
@@ -284,6 +285,9 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Plumber.InheritDefaultImage = inheritsDefault(inherit, "image")
 	j.Plumber.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
+	if !j.Plumber.Trigger {
+		j.Caches = c.caches(chain, inherit)
+	}
 	o, overrides := c.origin(key)
 	j.Plumber.Origin, j.Plumber.Include, j.Plumber.Project, j.Plumber.Overrides = o.Kind, o.Location, o.Project, overrides
 	_, j.Plumber.InInclude = c.external(key.Value)

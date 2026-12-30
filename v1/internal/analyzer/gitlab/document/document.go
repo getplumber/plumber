@@ -27,6 +27,7 @@ type Document struct {
 	ApprovalRules    []model.ApprovalRule    `json:"-"`
 	ApprovalSettings *model.ApprovalSettings `json:"-"`
 	MergeSettings    *model.MergeSettings    `json:"-"`
+	CacheSettings    *model.CacheSettings    `json:"-"`
 	Members          model.MemberCounts      `json:"-"`
 	PolicyProject    model.PolicyProject     `json:"-"`
 }

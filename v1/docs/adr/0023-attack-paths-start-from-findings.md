@@ -70,3 +70,11 @@ reason, unlike in v0. It needs the Maintainer role: with a lower one it doesn't 
 Go evaluates each `if` of the GitLab rules as a stranger's merge request sees it: true, false, or not known. The policy
 takes the first rule that decides. A `when: never` that isn't always true, because it depends on the changed files or on
 a title, stops nobody. A variable of the settings counts when its environment scope matches the environment of the job.
+
+GitLab adds `protected` or `non_protected` to the name of a cache, so a merge request can't change what a release
+restores. Two things remove this: `unprotect: true` on the cache of the release job, which `unprotected_caches` finds,
+and the project setting, which `separate_caches` finds. The path then goes from a job that a merge request starts to a
+job that also runs outside merge requests, restores a cache with the same name and holds a secret, even a protected one.
+v1 compares the names once the variables of the CI file are replaced. A name with `$CI_COMMIT_REF_SLUG` can match any
+branch, because a stranger chooses the name of theirs. When a Maintainer starts the pipeline of a fork, GitLab gives it the protected caches
+even with the default settings: v1 has no finding for that, so no path.

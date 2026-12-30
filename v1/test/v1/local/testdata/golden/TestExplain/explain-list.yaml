@@ -16,6 +16,7 @@ stdout: |
     github.workflow.uses            The actions and reusable workflows the workflows use: where they come from, their versions, and the ones that must be there.
 
   gitlab:
+    gitlab.ci.cache                 The caches the jobs restore.
     gitlab.ci.image                 Where the jobs' images come from and how they are referenced.
     gitlab.ci.include               What the pipeline includes: where the templates and components come from, their versions, and the ones it must have.
     gitlab.ci.jobs                  Where the jobs are defined, and whether the security jobs can still fail the pipeline.
@@ -24,6 +25,7 @@ stdout: |
     gitlab.ci.script                The commands the jobs run.
     gitlab.ci.services              The services the jobs start.
     gitlab.ci.variables             The variables the CI configuration sets.
+    gitlab.project.cache            The cache settings of the project.
     gitlab.project.members          The members of the project.
     gitlab.project.merge_request    The approval rules and the merge request settings of the project.
     gitlab.project.protection       The protection of branches and tags in the project settings.

@@ -11,7 +11,7 @@ type kind func(ctx context.Context, doc *document.Document, findings []finding.F
 
 func Paths(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
 	var out []finding.Path
-	for _, find := range []kind{injectedText, untrustedCode} {
+	for _, find := range []kind{injectedText, untrustedCode, cachedCode} {
 		paths, err := find(ctx, doc, findings)
 		if err != nil {
 			return nil, err

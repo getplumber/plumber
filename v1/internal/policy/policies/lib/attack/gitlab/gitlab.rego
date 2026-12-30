@@ -53,9 +53,86 @@ _can_start(rule) if {
 }
 
 # METADATA
+# description: The pipeline also runs outside merge requests.
+# scope: document
+pipeline_outside([])
+
+pipeline_outside(workflow) if _outside(workflow)
+
+# METADATA
+# description: The job also runs outside merge requests, such as on a branch or a tag.
+# scope: document
+outside(job) if _outside(job.rules)
+
+outside(job) if {
+	job.rules == []
+	job.only == []
+	not _feature_only(job.except)
+}
+
+outside(job) if {
+	job.rules == []
+	not _feature_only(job.except)
+	some ref in job.only
+	ref != "merge_requests"
+}
+
+_feature_only(except) if {
+	"tags" in except
+	some ref in except
+	ref in {"branches", "main", "master"}
+}
+
+_outside(rules) if {
+	some i, rule in rules
+	rule.when != "never"
+	rule.outside != "no"
+	every earlier in array.slice(rules, 0, i) {
+		not _never_outside(earlier)
+	}
+}
+
+_never_outside(rule) if {
+	rule.when == "never"
+	rule.outside == "yes"
+	not rule.partial
+}
+
+# METADATA
+# description: The line of the job that runs the repository's files, with the doubt when nothing proves it.
+running(scripts) := [script, doubt] if {
+	[_, _, script, doubt] := min({[count(stops), n, line, stops] |
+		some n, line in scripts
+		stops := _doubts(line)
+	})
+}
+
+_doubts(script) := [] if {
+	data.lib.attack.runs_code(script.commands)
+} else := [{
+	"kind": "barrier",
+	"file": script.file,
+	"line": script.line,
+	"text": "nothing proves that this line runs their code",
+}] if {
+	not _harmless(script)
+}
+
+_harmless(script) if {
+	script.parsed
+	data.lib.attack.harmless(script.commands)
+}
+
+# METADATA
 # description: A secret of the settings that a job of this environment gets in a merge request pipeline.
 reachable(v, environment) if {
 	not v.protected
+	held(v, environment)
+}
+
+# METADATA
+# description: A secret of the settings that a job of this environment gets on a protected branch.
+held(v, environment) if {
 	glob.match(v.environment, null, environment)
 	_secret(v)
 }

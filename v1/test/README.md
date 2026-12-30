@@ -61,8 +61,9 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
   to report, `own` for Plumber's repositories and examples, and `written` for a case made for this suite.
 - `path` names the kind of attack path that gives the letter, and every D and E has one. v1 finds `injected_text`, a
   stranger's text that runs in a script, `untrusted_code`, a stranger's code or files that a job downloads and runs, and
-  `poisoned_cache`, either of them in a job that writes the cache of a release. It doesn't find the others yet:
-  `poisoned_gitlab_cache`, `agent_on_their_code`, `malicious_dependency` and `vulnerable_dependency`.
+  `poisoned_cache`, either of them in a job that writes the cache of a release, and `poisoned_gitlab_cache`, a
+  stranger's code in a cache that GitLab doesn't keep apart. It doesn't find the others yet: `agent_on_their_code`,
+  `malicious_dependency` and `vulnerable_dependency`.
 - A fact that `case.yaml` leaves out is unknown.
 - Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
   group on GitLab. Anything else is a third party, a website of the same company included. GitHub's own actions, such

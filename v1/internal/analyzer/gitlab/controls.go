@@ -3,6 +3,7 @@ package gitlab
 import (
 	"slices"
 
+	cicache "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/cache"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/image"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/include"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/jobs"
@@ -11,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/script"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/services"
 	civariables "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/ci/variables"
+	projectcache "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/cache"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/members"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/mergerequest"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/control/project/protection"
@@ -32,6 +34,7 @@ func ciControls(s configci.CI, capabilities []config.Capability) []check.Control
 	return []check.Control{
 		check.NewControl("ci.image", s.Image, image.ForbiddenTags(s.Image.ForbiddenTags), image.AuthorizedSources(s.Image.AuthorizedSources)),
 		check.NewControl("ci.services", s.Services, services.DockerInDocker(s.Services.DockerInDocker)),
+		check.NewControl("ci.cache", s.Cache, cicache.UnprotectedCaches(s.Cache.UnprotectedCaches)),
 		check.NewControl("ci.script", s.Script, script.UnsafeVariableExpansion(s.Script.UnsafeVariableExpansion), script.UnverifiedScripts(s.Script.UnverifiedScripts)),
 		check.NewControl("ci.variables", s.Variables, civariables.DebugTrace(s.Variables.DebugTrace), civariables.OverriddenVariables(s.Variables.OverriddenVariables)),
 		check.NewControl("ci.jobs", s.Jobs, jobs.HardcodedJobs(s.Jobs.HardcodedJobs), jobs.WeakenedSecurityJobs(s.Jobs.WeakenedSecurityJobs)),
@@ -61,5 +64,6 @@ func projectControls(s configproject.Project) []check.Control {
 		check.NewControl("project.members", s.Members, members.Quota(s.Members.Quota)),
 		check.NewControl("project.security_policy", s.SecurityPolicy, securitypolicy.Source(s.SecurityPolicy.Source)),
 		check.NewControl("project.variables", s.Variables, projectvariables.Protected(s.Variables.Protected), projectvariables.Masked(s.Variables.Masked)),
+		check.NewControl("project.cache", s.Cache, projectcache.SeparateCaches(s.Cache.SeparateCaches)),
 	}
 }
