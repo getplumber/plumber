@@ -29,20 +29,20 @@ type authorizedRunnersInput struct {
 }
 
 type runnerJob struct {
-	Name       string                 `json:"name"`
-	File       string                 `json:"file"`
-	Line       int                    `json:"line"`
-	Trigger    bool                   `json:"trigger"`
-	Resolved   bool                   `json:"tags_resolved"`
-	Requests   []runner.RunnerRequest `json:"requests"`
-	Images     []string               `json:"images"`
-	Templates  []string               `json:"gitlab_include_template"`
-	Components []string               `json:"gitlab_include_component"`
-	Projects   []string               `json:"gitlab_include_project"`
-	Reports    []string               `json:"gitlab_report_types"`
-	Keywords   []string               `json:"gitlab_keywords"`
-	Commands   []string               `json:"commands"`
-	Scripts    []string               `json:"scripts"`
+	Name       string                    `json:"name"`
+	File       string                    `json:"file"`
+	Line       int                       `json:"line"`
+	Trigger    bool                      `json:"trigger"`
+	Resolved   bool                      `json:"tags_resolved"`
+	Requests   []runner.ExpandedSelector `json:"requests"`
+	Images     []string                  `json:"images"`
+	Templates  []string                  `json:"gitlab_include_template"`
+	Components []string                  `json:"gitlab_include_component"`
+	Projects   []string                  `json:"gitlab_include_project"`
+	Reports    []string                  `json:"gitlab_report_types"`
+	Keywords   []string                  `json:"gitlab_keywords"`
+	Commands   []string                  `json:"commands"`
+	Scripts    []string                  `json:"scripts"`
 }
 
 func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
@@ -52,7 +52,7 @@ func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capabili
 	}
 	ck := check.New("authorized_runners", "gitlab.ci.runners.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersOf(doc, cfg, declared), nil
-	}).Reads(needs...)
+	}).WithNeeds(needs...)
 	if cfg.ForbidGithubOrGitlabHostedRunners {
 		ck = ck.WarnsOffline("the GitLab host isn't known without "+document.HostVariable+", so forbid_github_or_gitlab_hosted_runners doesn't flag the GitLab.com hosted runners", document.HostVariable)
 	}
@@ -114,11 +114,11 @@ func runnerJobOf(ci *model.Config, job model.Job) runnerJob {
 	return out
 }
 
-func runnerRequests(job model.Job) []runner.RunnerRequest {
+func runnerRequests(job model.Job) []runner.ExpandedSelector {
 	tags := make([]string, len(job.Tags))
 	for i, t := range job.Tags {
 		tags[i] = t.Value
 	}
-	requests, _ := tagSyntax.Requests(runner.RunnerAsk{Labels: tags}, job.Plumber.Matrix, func(...string) bool { return true })
+	requests, _ := tagSyntax.Requests(runner.Selector{Labels: tags}, job.Plumber.Matrix, func(...string) bool { return true })
 	return requests
 }

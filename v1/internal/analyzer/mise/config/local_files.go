@@ -17,5 +17,5 @@ type localFilesInput struct {
 func LocalFiles(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("local_files", "mise.config.local_files", cfg, func(doc *document.Document) (any, error) {
 		return localFilesInput{LocalConfigs: policyinput.List(doc.LocalConfigs), Config: exempt}, nil
-	}).Reads(need.Configs)
+	}).WithNeeds(need.Configs)
 }

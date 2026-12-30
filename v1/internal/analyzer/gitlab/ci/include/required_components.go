@@ -10,5 +10,5 @@ import (
 func RequiredComponents(cfg configci.RequiredComponents) check.Check {
 	return check.New("required_components", "gitlab.ci.include.required_components", cfg, func(doc *document.Document) (any, error) {
 		return requiredOf(doc, true, cfg.Required), nil
-	}).Reads(need.Pipeline)
+	}).WithNeeds(need.Pipeline)
 }

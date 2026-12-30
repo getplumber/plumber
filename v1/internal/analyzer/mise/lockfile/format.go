@@ -38,5 +38,5 @@ func Format(cfg configmise.Format, exempt policyinput.Exemptions) check.Check {
 			input.Configs = append(input.Configs, policyinput.Pair(c))
 		}
 		return input, nil
-	}).Reads(need.Configs, need.Lockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles)
 }

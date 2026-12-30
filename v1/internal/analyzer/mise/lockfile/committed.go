@@ -40,5 +40,5 @@ func Committed(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 			input.Configs = append(input.Configs, out)
 		}
 		return input, nil
-	}).Reads(need.Configs, need.Lockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles)
 }

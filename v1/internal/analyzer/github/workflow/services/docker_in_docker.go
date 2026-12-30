@@ -42,7 +42,7 @@ type dockerInDockerSettings struct {
 func DockerInDocker(cfg configworkflow.DockerInDocker) check.Check {
 	return check.New("docker_in_docker", "github.workflow.services.docker_in_docker", cfg, func(doc *document.Document) (any, error) {
 		return dockerInDockerInput{Jobs: serviceJobs(doc), Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon}}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func serviceJobs(doc *document.Document) []serviceJob {

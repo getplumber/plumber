@@ -19,5 +19,5 @@ func Checksums(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("checksums", "mise.lockfile.checksums", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := lockedEntries(doc)
 		return checksumsInput{Configs: configs, Lockfiles: lockfiles, Config: exempt}, nil
-	}).Reads(need.Configs, need.Lockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles)
 }

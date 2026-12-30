@@ -11,9 +11,9 @@ import (
 	"github.com/getplumber/plumber/v1/internal/check"
 )
 
-type Read func(ctx context.Context) error
+type NeedReader func(ctx context.Context) error
 
-func Fetch(ctx context.Context, in Input, name string, controls []check.Control, reads map[string]Read, reason func(error) string) []check.Control {
+func ReadNeeds(ctx context.Context, in Input, name string, controls []check.Control, reads map[string]NeedReader, reason func(error) string) []check.Control {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(need string, err error) {
@@ -55,7 +55,7 @@ func Fetch(ctx context.Context, in Input, name string, controls []check.Control,
 	for _, missing := range slices.Sorted(maps.Keys(failed)) {
 		if checks := skipped[missing]; len(checks) > 0 {
 			in.Log.Warn().Msgf("%s: %s isn't read (%v), so these checks don't run: %s", name, missing, failed[missing], strings.Join(checks, ", "))
-		} else if check.Reads(kept, check.Need{Name: missing}) {
+		} else if check.AnyReads(kept, check.Need{Name: missing}) {
 			in.Log.Warn().Msgf("%s: %s isn't read: %v", name, missing, failed[missing])
 		}
 	}

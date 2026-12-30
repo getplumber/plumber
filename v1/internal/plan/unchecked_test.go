@@ -12,7 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-func TestUncheckedBy(t *testing.T) {
+func TestDisabledPathChecks(t *testing.T) {
 	t.Parallel()
 	run := check.Control{Name: "workflow.run", Off: []check.Off{{Check: "workflow.run.b", Key: "workflow.run.b"}, {Check: "workflow.run.c", Key: "workflow.run.c"}}}
 	uses := check.Control{Name: "workflow.uses", Off: []check.Off{{Check: "workflow.uses.d", Key: "workflow.uses"}, {Check: "workflow.uses.e", Key: "workflow.uses"}}}
@@ -38,7 +38,7 @@ func TestUncheckedBy(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, uncheckedBy(step{analyzer: f, controls: tt.controls}, tt.offline, tt.only, tt.skip))
+			assert.Equal(t, tt.want, disabledPathChecks(step{analyzer: f, controls: tt.controls}, tt.offline, tt.only, tt.skip))
 		})
 	}
 }

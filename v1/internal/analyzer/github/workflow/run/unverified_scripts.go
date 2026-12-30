@@ -24,5 +24,5 @@ func UnverifiedScripts(cfg configworkflow.UnverifiedScripts) check.Check {
 			Repository: doc.Repository,
 			Config:     unverifiedScriptsSettings{TrustedURLs: append([]string{}, cfg.TrustedURLs...)},
 		}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }

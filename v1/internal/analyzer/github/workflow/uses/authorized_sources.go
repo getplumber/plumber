@@ -36,7 +36,7 @@ func AuthorizedSources(cfg configworkflow.AuthorizedSources) check.Check {
 		return sourcesInput{
 			References: doc.References(), Repositories: doc.Facts.Repositories, Repository: doc.RepositoryPath(), Config: settings,
 		}, nil
-	}).Reads(need.Workflows, need.Imports, check.Optional(need.Repositories)).WarnsOffline(unknownRepository, document.RepositoryVariable)
+	}).WithNeeds(need.Workflows, need.Imports, check.Optional(need.Repositories)).WarnsOffline(unknownRepository, document.RepositoryVariable)
 	if cfg.MinimumStars > 0 {
 		ck = ck.WarnsOffline("the stars of the actions aren't read, so minimum_stars authorizes none")
 	}

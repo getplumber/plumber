@@ -72,11 +72,11 @@ func newFacts(in analyzer.Input, doc *document.Document, controls []check.Contro
 	return &facts{
 		in: in, doc: doc, asked: map[string]bool{},
 		wanted: asks{
-			repository: check.Reads(controls, need.Repositories),
-			revision:   check.Reads(controls, need.Revisions),
-			immutable:  check.Reads(controls, need.Revisions),
-			advisories: check.Reads(controls, need.Advisories),
-			sources:    check.Reads(controls, need.Sources),
+			repository: check.AnyReads(controls, need.Repositories),
+			revision:   check.AnyReads(controls, need.Revisions),
+			immutable:  check.AnyReads(controls, need.Revisions),
+			advisories: check.AnyReads(controls, need.Advisories),
+			sources:    check.AnyReads(controls, need.Sources),
 		},
 	}
 }

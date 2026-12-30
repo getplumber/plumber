@@ -12,13 +12,13 @@ func onProvider(a analyzer.Analyzer, in analyzer.Input) bool {
 	return in.Offline() || a.Provider() == "" || a.Provider() == in.Provider.Name()
 }
 
-func hasSubject(s step, in analyzer.Input) bool {
+func hasFilesToCheck(s step, in analyzer.Input) bool {
 	markers := s.analyzer.Markers()
 	switch {
 	case !in.Offline():
 		return true
 	case len(markers) == 0:
-		return slices.ContainsFunc(s.controls, func(c check.Control) bool { return !turnedOff(c) })
+		return slices.ContainsFunc(s.controls, func(c check.Control) bool { return !isOff(c) })
 	}
 	return analyzer.Found(in.Files, markers...)
 }

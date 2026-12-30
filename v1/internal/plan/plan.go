@@ -44,7 +44,7 @@ type Options struct {
 }
 
 func New(ctx context.Context, o Options) (*Plan, error) {
-	p := &Plan{input: analyzer.Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment, Fetch: o.Workspace.Fetch, Tracked: o.Workspace.Tracked}, workspace: o.Workspace}
+	p := &Plan{input: analyzer.Input{Log: o.Log, Provider: o.Provider, Environment: o.Environment, FetchFiles: o.Workspace.Fetch, Tracked: o.Workspace.Tracked}, workspace: o.Workspace}
 	if err := p.build(ctx, o); err != nil {
 		return nil, errors.Join(err, p.Close())
 	}
@@ -60,53 +60,61 @@ func (p *Plan) build(ctx context.Context, o Options) error {
 		}
 		in.Files = files
 	}
-	candidates := make([]step, 0, len(o.Analyzers))
+	all := make([]step, 0, len(o.Analyzers))
 	for _, a := range o.Analyzers {
-		candidates = append(candidates, step{analyzer: a, controls: a.Controls()})
+		all = append(all, step{analyzer: a, controls: a.Controls()})
 	}
-	if err := checkNames(candidates, slices.Concat(o.Only, o.Skip)); err != nil {
+	if err := checkNames(all, slices.Concat(o.Only, o.Skip)); err != nil {
 		return err
 	}
-	candidates = slices.DeleteFunc(candidates, func(s step) bool { return !onProvider(s.analyzer, *in) })
-	var applicable, steps []step
-	for _, candidate := range candidates {
-		subject := hasSubject(candidate, *in)
-		switch off := uncheckedBy(candidate, in.Offline(), o.Only, o.Skip); {
-		case candidate.analyzer.Provider() == "":
-			p.uncheckedTools = append(p.uncheckedTools, off...)
-		case subject:
-			p.unchecked = append(p.unchecked, off...)
-		}
-		if !subject {
+	anyFiles, found := false, statuses{}
+	for _, s := range all {
+		if !onProvider(s.analyzer, *in) {
 			continue
 		}
-		applicable = append(applicable, candidate)
-		if s := choose(candidate, *in, o.Only, o.Skip); len(s.controls) > 0 {
-			steps = append(steps, s)
+		hasFiles := hasFilesToCheck(s, *in)
+		anyFiles = anyFiles || hasFiles
+		p.addUnchecked(s, hasFiles, o)
+		if s = choose(s, *in, hasFiles, o, found); len(s.controls) > 0 {
+			p.steps = append(p.steps, s)
 		}
 	}
-	off := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool {
-		return !named(candidates, o.Skip, n, turnedOff) || named(steps, nil, n, anyControl)
-	})
-	if len(off) > 0 {
+	if off := found.filter(o.Only, func(got []status) bool { return slices.Contains(got, turnedOff) && !slices.Contains(got, runs) }); len(off) > 0 {
 		return fmt.Errorf("controls turned off in the configuration: %s", strings.Join(off, ", "))
 	}
-	if in.Offline() && len(applicable) == 0 {
+	if !anyFiles && in.Offline() {
 		return fmt.Errorf("nothing to analyze in %s: no file of %s", p.workspace, describe(o.Analyzers))
 	}
-	if missing := slices.DeleteFunc(slices.Clone(o.Only), func(n string) bool { return named(applicable, o.Skip, n, anyControl) }); len(missing) > 0 {
+	if missing := found.filter(o.Only, func(got []status) bool { return len(got) == 0 }); len(missing) > 0 {
 		return fmt.Errorf("controls that no analyzer of this run has: %s", strings.Join(missing, ", "))
 	}
-	p.steps = steps
 	return nil
 }
 
-func choose(candidate step, in analyzer.Input, only, skip []string) step {
+func (p *Plan) addUnchecked(s step, hasFiles bool, o Options) {
+	disabled := disabledPathChecks(s, p.input.Offline(), o.Only, o.Skip)
+	switch {
+	case s.analyzer.Provider() == "":
+		p.uncheckedTools = append(p.uncheckedTools, disabled...)
+	case hasFiles:
+		p.unchecked = append(p.unchecked, disabled...)
+	}
+}
+
+func choose(candidate step, in analyzer.Input, hasFiles bool, o Options, found statuses) step {
 	a := candidate.analyzer
 	s := step{analyzer: a}
 	var unread []string
 	for _, c := range candidate.controls {
-		if turnedOff(c) || !selected(only, skip, a.Name(), c.Name) {
+		if !selected(o.Only, o.Skip, a.Name(), c.Name) {
+			continue
+		}
+		full := qualified(a.Name(), c.Name)
+		if isOff(c) {
+			found[full] = turnedOff
+			continue
+		}
+		if !hasFiles {
 			continue
 		}
 		if in.Offline() {
@@ -114,14 +122,17 @@ func choose(candidate step, in analyzer.Input, only, skip []string) step {
 			c, dropped = offline(c)
 			unread = append(unread, dropped...)
 		}
-		if len(c.Checks) > 0 {
-			s.controls = append(s.controls, c)
+		if len(c.Checks) == 0 {
+			found[full] = needsProvider
+			continue
 		}
+		found[full] = runs
+		s.controls = append(s.controls, c)
 	}
 	if len(unread) > 0 {
 		in.Log.Info().Msgf("%s: offline, the provider isn't read, so these checks don't run: %s", a.Name(), strings.Join(unread, ", "))
 	}
-	if in.Offline() {
+	if in.Offline() && hasFiles {
 		warnOffline(in, a.Name(), s.controls)
 	}
 	return s
@@ -144,20 +155,9 @@ func onlineOnly(n check.Need) bool {
 	return !n.Optional && !n.Offline
 }
 
-func anyControl(check.Control) bool { return true }
+func isOff(c check.Control) bool { return len(c.Checks) == 0 }
 
-func turnedOff(c check.Control) bool { return len(c.Checks) == 0 }
-
-func named(steps []step, skip []string, name string, keep func(check.Control) bool) bool {
-	return slices.ContainsFunc(steps, func(s step) bool {
-		return slices.ContainsFunc(s.controls, func(c check.Control) bool {
-			return matches(name, s.analyzer.Name(), c.Name) && selected(nil, skip, s.analyzer.Name(), c.Name) && keep(c)
-		})
-	})
-}
-
-func matches(name, owner, control string) bool {
-	full := qualified(owner, control)
+func matches(name, full string) bool {
 	return name == full || name == groupOf(full)
 }
 
@@ -171,7 +171,7 @@ func groupOf(full string) string {
 
 func selected(only, skip []string, owner, control string) bool {
 	in := func(names []string) bool {
-		return slices.ContainsFunc(names, func(n string) bool { return matches(n, owner, control) })
+		return slices.ContainsFunc(names, func(n string) bool { return matches(n, qualified(owner, control)) })
 	}
 	return (len(only) == 0 || in(only)) && !in(skip)
 }

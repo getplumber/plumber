@@ -16,5 +16,5 @@ type approvalSettingsInput struct {
 func ApprovalSettings(cfg configproject.ApprovalSettings) check.Check {
 	return check.New("approval_settings", "gitlab.project.merge_request.approval_settings", cfg, func(doc *document.Document) (any, error) {
 		return approvalSettingsInput{Settings: doc.ApprovalSettings, Config: cfg}, nil
-	}).Reads(need.ApprovalSettings)
+	}).WithNeeds(need.ApprovalSettings)
 }

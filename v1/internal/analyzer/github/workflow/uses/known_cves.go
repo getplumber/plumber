@@ -24,7 +24,7 @@ type advisory struct {
 func KnownCVEs(cfg configworkflow.KnownCVEs) check.Check {
 	return check.New("known_cves", "github.workflow.uses.known_cves", cfg, func(doc *document.Document) (any, error) {
 		return cvesOf(doc), nil
-	}).Reads(need.Workflows, need.Imports, need.Advisories)
+	}).WithNeeds(need.Workflows, need.Imports, need.Advisories)
 }
 
 func cvesOf(doc *document.Document) cvesInput {

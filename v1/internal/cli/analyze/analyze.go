@@ -19,7 +19,6 @@ import (
 	textreport "github.com/getplumber/plumber/v1/internal/output/text"
 	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
-	"github.com/getplumber/plumber/v1/internal/score"
 )
 
 type analyzeOptions struct {
@@ -258,10 +257,10 @@ func (c *analyzeCommand) printScore(r report.Report) {
 	}
 	text := fmt.Sprintf("Plumber Score %d / 100 (%s)", s.Points, s.Grade)
 	if s.Points >= c.minScore {
-		c.log.Info().Msgf("%s: %s", text, score.Meaning(s.Grade))
+		c.log.Info().Msgf("%s: %s", text, s.Grade.Meaning())
 		return
 	}
-	text = fmt.Sprintf("%s, below the minimum of %d: %s", text, c.minScore, score.Meaning(s.Grade))
+	text = fmt.Sprintf("%s, below the minimum of %d: %s", text, c.minScore, s.Grade.Meaning())
 	if len(r.Degraded) > 0 {
 		c.log.Warn().Msg(text)
 		return

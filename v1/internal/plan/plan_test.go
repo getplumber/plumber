@@ -33,7 +33,7 @@ var (
 )
 
 func ctl(name string, needs ...check.Need) check.Control {
-	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
+	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).WithNeeds(needs...)}}
 }
 
 type forge string
@@ -383,7 +383,7 @@ func TestPlanRun(t *testing.T) {
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
 			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))
-			refused, err := seen.Fetch(t.Context(), []string{"a", "b"})
+			refused, err := seen.FetchFiles(t.Context(), []string{"a", "b"})
 			require.NoError(t, err)
 			assert.Equal(t, []string{"b"}, refused)
 		})

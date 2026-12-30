@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/getplumber/plumber/v1/internal/report"
-	"github.com/getplumber/plumber/v1/internal/score"
 )
 
 const (
@@ -52,7 +51,7 @@ func (p *printer) letter(s report.Score) {
 		"",
 		p.strong(color, fmt.Sprintf("%d / 100", s.Points)),
 		p.paint(color, strings.Repeat("█", full)) + p.paint(gray, strings.Repeat("░", barWidth-full)),
-		capitalized(score.Meaning(s.Grade)),
+		capitalized(s.Grade.Meaning()),
 		"",
 		p.counts(),
 	}

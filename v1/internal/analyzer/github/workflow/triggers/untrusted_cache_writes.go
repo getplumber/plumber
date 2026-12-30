@@ -50,7 +50,7 @@ func UntrustedCacheWrites(cfg configworkflow.UntrustedCacheWrites) check.Check {
 				ExemptJobs:      append([]string{}, cfg.ExemptJobs...),
 			},
 		}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func cacheJobs(doc *document.Document) []cacheJob {

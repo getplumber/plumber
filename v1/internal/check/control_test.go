@@ -7,7 +7,7 @@ import (
 )
 
 func check(name string, enabled bool, needs ...Need) Check {
-	return New(name, "p."+name, &tagsConfig{Enabled: enabled}, func(*document) (any, error) { return struct{}{}, nil }).Reads(needs...)
+	return New(name, "p."+name, &tagsConfig{Enabled: enabled}, func(*document) (any, error) { return struct{}{}, nil }).WithNeeds(needs...)
 }
 
 func names(c Control) []string {
@@ -44,7 +44,7 @@ func TestNewControl(t *testing.T) {
 	}
 }
 
-func TestReads(t *testing.T) {
+func TestAnyReads(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		reads bool
@@ -61,7 +61,7 @@ func TestReads(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			controls := []Control{NewControl("c", &tagsConfig{Enabled: true}, check("x", true, Need{Name: "a", Optional: true}))}
-			assert.Equal(t, tt.want.reads, Reads(controls, tt.need))
+			assert.Equal(t, tt.want.reads, AnyReads(controls, tt.need))
 		})
 	}
 }

@@ -2,7 +2,6 @@
 package score
 
 import (
-	"cmp"
 	"slices"
 
 	"github.com/getplumber/plumber/v1/internal/catalog"
@@ -151,13 +150,4 @@ func severity(path *finding.Path, convention bool) string {
 		return catalog.SeverityInfo
 	}
 	return catalog.SeverityLow
-}
-
-func Meaning(g grade.Grade) string {
-	return cmp.Or(map[grade.Grade]string{
-		grade.E: "anyone can reach your secrets or releases today",
-		grade.D: "a path to your secrets or releases exists, but something may block it",
-		grade.C: "one compromised third party is enough to reach your secrets or releases",
-		grade.B: "no way in from outside, but protections are missing",
-	}[g], "nothing significant")
 }

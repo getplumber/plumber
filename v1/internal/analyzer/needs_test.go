@@ -15,7 +15,7 @@ import (
 )
 
 func ctl(name string, needs ...check.Need) check.Control {
-	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).Reads(needs...)}}
+	return check.Control{Name: name, Checks: []check.Check{check.New("check", "p", on, func(any) (any, error) { return struct{}{}, nil }).WithNeeds(needs...)}}
 }
 
 func checksOf(controls []check.Control) []string {
@@ -28,7 +28,7 @@ func checksOf(controls []check.Control) []string {
 	return out
 }
 
-func TestFetch(t *testing.T) {
+func TestReadNeeds(t *testing.T) {
 	t.Parallel()
 	pipeline := check.Need{Name: "pipeline", Offline: true}
 	vars := check.Need{Name: "variables"}
@@ -120,7 +120,7 @@ func TestFetch(t *testing.T) {
 			t.Parallel()
 			var mu sync.Mutex
 			var reads []string
-			readOf := func(name string) Read {
+			readOf := func(name string) NeedReader {
 				return func(context.Context) error {
 					mu.Lock()
 					defer mu.Unlock()
@@ -131,7 +131,7 @@ func TestFetch(t *testing.T) {
 			var logs bytes.Buffer
 			degraded := &Degraded{}
 			in := Input{Log: zerolog.New(&logs), Degraded: degraded}
-			got := Fetch(t.Context(), in, "forge", tt.controls, map[string]Read{
+			got := ReadNeeds(t.Context(), in, "forge", tt.controls, map[string]NeedReader{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
 			}, func(err error) string { return "why: " + err.Error() })
 			assert.Equal(t, tt.want.controls, checksOf(got))

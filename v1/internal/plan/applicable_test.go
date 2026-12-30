@@ -34,7 +34,7 @@ func TestApplicable(t *testing.T) {
 			t.Parallel()
 			var got []string
 			for _, a := range all {
-				if onProvider(a, tt.in) && hasSubject(step{analyzer: a, controls: a.Controls()}, tt.in) {
+				if onProvider(a, tt.in) && hasFilesToCheck(step{analyzer: a, controls: a.Controls()}, tt.in) {
 					got = append(got, a.Name())
 				}
 			}

@@ -36,7 +36,7 @@ func injectedJobs(doc *document.Document, findings []finding.Finding) []injected
 	jobs := jobsByName(doc)
 	var out []injectedJob
 	for _, f := range findings {
-		if !f.Links(scriptChecks) {
+		if !f.HasRefsFrom(scriptChecks) {
 			continue
 		}
 		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: linkOf(f)})

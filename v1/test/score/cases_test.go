@@ -234,8 +234,8 @@ func miseFindings(t *testing.T, repository string) []finding.Finding {
 	a := mise.New(loadConfig(t, repository).Mise)
 	in := analyzer.Input{
 		Log: zerolog.Nop(), Files: os.DirFS(repository), Degraded: &analyzer.Degraded{},
-		Fetch:   func(context.Context, []string) ([]string, error) { return nil, nil },
-		Tracked: func(_ context.Context, paths []string) []string { return paths },
+		FetchFiles: func(context.Context, []string) ([]string, error) { return nil, nil },
+		Tracked:    func(_ context.Context, paths []string) []string { return paths },
 	}
 	got, err := a.Run(t.Context(), in, a.Controls())
 	require.NoError(t, err)

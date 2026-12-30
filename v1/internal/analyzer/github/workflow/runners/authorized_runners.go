@@ -33,16 +33,16 @@ type authorizedRunnersInput struct {
 type runnerJob struct {
 	subjects
 
-	Name     string                 `json:"name"`
-	File     string                 `json:"file"`
-	Line     int                    `json:"line"`
-	Requests []runner.RunnerRequest `json:"requests"`
+	Name     string                    `json:"name"`
+	File     string                    `json:"file"`
+	Line     int                       `json:"line"`
+	Requests []runner.ExpandedSelector `json:"requests"`
 }
 
 func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
 	return check.New("authorized_runners", "github.workflow.runners.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersInput{Jobs: runnerJobs(doc, cfg.AppliesTo.AllJobs), Config: labelSyntax.Settings(cfg, declared)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func runnerJobs(doc *document.Document, allJobs bool) []runnerJob {
@@ -51,12 +51,12 @@ func runnerJobs(doc *document.Document, allJobs bool) []runnerJob {
 	reader := newSubjectReader(doc)
 	for _, w := range doc.AllWorkflows() {
 		for _, job := range w.Jobs {
-			ask := runnerAskOf(job)
-			if len(ask.Labels) == 0 && ask.Group == "" {
+			selector := runnerSelector(job)
+			if len(selector.Labels) == 0 && selector.Group == "" {
 				continue
 			}
 			spend := func(texts ...string) bool { return runners.Spend(w.Plumber.Path, texts...) }
-			requests, ok := labelSyntax.Requests(ask, job.RunsOn.Plumber.Combinations, spend)
+			requests, ok := labelSyntax.Requests(selector, job.RunsOn.Plumber.Combinations, spend)
 			if !ok || !spend(job.ID) {
 				break
 			}
@@ -72,17 +72,17 @@ func runnerJobs(doc *document.Document, allJobs bool) []runnerJob {
 	return out
 }
 
-func runnerAskOf(job model.Job) runner.RunnerAsk {
+func runnerSelector(job model.Job) runner.Selector {
 	if job.RunsOn == nil || job.Uses != "" {
-		return runner.RunnerAsk{}
+		return runner.Selector{}
 	}
-	ask := runner.RunnerAsk{Group: strings.TrimSpace(job.RunsOn.Group.Value), OneText: job.RunsOn.Plumber.OneText}
+	selector := runner.Selector{Group: strings.TrimSpace(job.RunsOn.Group.Value), OneText: job.RunsOn.Plumber.OneText}
 	for _, s := range job.RunsOn.Labels {
 		if text := strings.TrimSpace(s.Value); text != "" {
-			ask.Labels = append(ask.Labels, text)
+			selector.Labels = append(selector.Labels, text)
 		}
 	}
-	return ask
+	return selector
 }
 
 func keyValues(text string) []string {

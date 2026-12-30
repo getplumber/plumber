@@ -20,5 +20,5 @@ func Required(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 			configs = append(configs, c.Plumber.Path)
 		}
 		return requiredInput{Configs: append(configs, doc.UnreadFolders...), Config: exempt}, nil
-	}).Reads(need.Configs)
+	}).WithNeeds(need.Configs)
 }

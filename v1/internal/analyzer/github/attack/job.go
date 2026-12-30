@@ -58,7 +58,7 @@ func placed(hosts []document.Host, findings []finding.Finding, checks []string) 
 	type spot struct{ file, job string }
 	links := map[spot][]finding.Finding{}
 	for _, f := range findings {
-		if f.Links(checks) {
+		if f.HasRefsFrom(checks) {
 			at := spot{f.File, f.Job}
 			links[at] = append(links[at], f)
 		}

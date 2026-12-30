@@ -21,5 +21,5 @@ func Quota(cfg configproject.MemberQuota) check.Check {
 	if cfg == (configproject.MemberQuota{Toggle: cfg.Toggle}) {
 		return ck
 	}
-	return ck.Reads(need.Members)
+	return ck.WithNeeds(need.Members)
 }

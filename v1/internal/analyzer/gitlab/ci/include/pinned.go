@@ -40,7 +40,7 @@ type pinnedSettings struct {
 func Pinned(cfg configci.PinnedIncludes, forbidden configci.ForbiddenVersions) check.Check {
 	ck := check.New("pinned", "gitlab.ci.include.pinned", cfg, func(doc *document.Document) (any, error) {
 		return pinnedOf(doc, cfg, forbidden), nil
-	}).Reads(need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables))
+	}).WithNeeds(need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables))
 	if cfg.TrustSameGroup {
 		ck = ck.WarnsOffline("the GitLab host and project aren't known without "+document.HostVariable+" and "+document.ProjectVariable+
 			", so the trust_same_group of pinned trusts no include", document.HostVariable, document.ProjectVariable)

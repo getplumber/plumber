@@ -51,7 +51,7 @@ func New[D any](name, policy string, config Config, input func(doc D) (any, erro
 	}
 }
 
-func (c Check) Reads(needs ...Need) Check {
+func (c Check) WithNeeds(needs ...Need) Check {
 	c.Needs = needs
 	return c
 }

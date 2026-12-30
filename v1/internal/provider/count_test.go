@@ -2,8 +2,10 @@ package provider
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -30,7 +32,7 @@ func TestRequestsTransport(t *testing.T) {
 			srv := httptest.NewServer(http.NotFoundHandler())
 			t.Cleanup(srv.Close)
 			var r Requests
-			rt := r.Transport(srv.Client().Transport)
+			rt := r.Transport(zerolog.Nop(), srv.Client().Transport)
 			for range tt.calls {
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL, http.NoBody)
 				require.NoError(t, err)
@@ -64,6 +66,48 @@ func TestRequestsLog(t *testing.T) {
 			r.sent.Store(tt.sent)
 			r.Log(zerolog.New(&logs), "github.com/o/r")
 			assert.JSONEq(t, `{"level":"debug","message":"`+tt.want.log+`"}`, logs.String())
+		})
+	}
+}
+
+type answer struct {
+	resp *http.Response
+	err  error
+}
+
+func (a answer) RoundTrip(*http.Request) (*http.Response, error) {
+	return a.resp, a.err
+}
+
+func TestCounterRoundTrip(t *testing.T) {
+	t.Parallel()
+	status := func(code int, header http.Header) answer {
+		return answer{resp: &http.Response{StatusCode: code, Header: header, Body: http.NoBody}}
+	}
+	tests := []struct {
+		name   string
+		answer answer
+		want   string
+	}{
+		{name: "an answer", answer: status(http.StatusOK, nil)},
+		{name: "a missing right", answer: status(http.StatusForbidden, http.Header{"X-Ratelimit-Remaining": {"12"}})},
+		{name: "too many requests", answer: status(http.StatusTooManyRequests, http.Header{"Retry-After": {"7"}}), want: `{"level":"debug","retry_after":"7","message":"GET /api/x: answered 429"}`},
+		{name: "the hourly limit of GitHub", answer: status(http.StatusForbidden, http.Header{"X-Ratelimit-Remaining": {"0"}}), want: `{"level":"debug","retry_after":"","message":"GET /api/x: answered 403"}`},
+		{name: "a server error", answer: status(http.StatusBadGateway, nil), want: `{"level":"debug","retry_after":"","message":"GET /api/x: answered 502"}`},
+		{name: "no answer", answer: answer{err: errors.New("reset")}, want: `{"level":"debug","error":"reset","message":"GET /api/x: no answer"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com/api/x?private=1", http.NoBody)
+			require.NoError(t, err)
+			resp, err := new(Requests).Transport(zerolog.New(&logs), tt.answer).RoundTrip(req)
+			if resp != nil {
+				require.NoError(t, resp.Body.Close())
+			}
+			assert.Equal(t, tt.answer.err, err)
+			assert.Equal(t, tt.want, strings.TrimSpace(logs.String()))
 		})
 	}
 }

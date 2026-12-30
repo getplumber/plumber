@@ -35,7 +35,7 @@ func WeakenedSecurityJobs(cfg configworkflow.WeakenedSecurityJobs) check.Check {
 			SecurityJobPatterns:     append([]string{}, cfg.SecurityJobPatterns...),
 			AllowFailureMustBeFalse: cfg.AllowFailureMustBeFalse.Enabled,
 		}}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func failingJobs(doc *document.Document) []failingJob {

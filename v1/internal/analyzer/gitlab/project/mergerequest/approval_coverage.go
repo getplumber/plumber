@@ -16,5 +16,5 @@ type approvalCoverageInput struct {
 func ApprovalCoverage(cfg configproject.ApprovalCoverage) check.Check {
 	return check.New("approval_coverage", "gitlab.project.merge_request.approval_coverage", cfg, func(doc *document.Document) (any, error) {
 		return approvalCoverageInput{Rules: append([]model.ApprovalRule{}, doc.ApprovalRules...)}, nil
-	}).Reads(need.ApprovalRules)
+	}).WithNeeds(need.ApprovalRules)
 }

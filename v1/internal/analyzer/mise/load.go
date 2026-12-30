@@ -23,7 +23,7 @@ func Load(ctx context.Context, in analyzer.Input, controls []check.Control) (*do
 	tracked := func(paths []string) []string { return in.Tracked(ctx, paths) }
 	files, links, unread := walk(fsys)
 	if len(links) > 0 {
-		if _, err := in.Fetch(ctx, links); err != nil {
+		if _, err := in.FetchFiles(ctx, links); err != nil {
 			return nil, err
 		}
 		files, _, unread = walk(fsys)
@@ -41,13 +41,13 @@ func Load(ctx context.Context, in analyzer.Input, controls []check.Control) (*do
 		}
 	}
 	d.PairLockfiles()
-	if check.Reads(controls, need.Lockfiles) {
-		loadLockfiles(fsys, d, tracked, check.Reads(controls, need.LocalLockfiles))
+	if check.AnyReads(controls, need.Lockfiles) {
+		loadLockfiles(fsys, d, tracked, check.AnyReads(controls, need.LocalLockfiles))
 	}
-	if check.Reads(controls, need.ToolVersions) && len(d.Configs) > 0 {
+	if check.AnyReads(controls, need.ToolVersions) && len(d.Configs) > 0 {
 		loadToolVersions(fsys, d, files)
 	}
-	if check.Reads(controls, need.Tasks) {
+	if check.AnyReads(controls, need.Tasks) {
 		if err := loadTasks(ctx, in, d, maxTaskFiles); err != nil {
 			return nil, err
 		}

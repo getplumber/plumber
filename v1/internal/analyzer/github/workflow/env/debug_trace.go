@@ -40,7 +40,7 @@ func DebugTrace(cfg configworkflow.DebugTrace) check.Check {
 			forbidden = append(forbidden, strings.ToUpper(name))
 		}
 		return debugTraceInput{Variables: variables(doc), Scripts: doc.Scripts(), Config: debugTraceSettings{ForbiddenVariables: forbidden}}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func variables(doc *document.Document) []variable {

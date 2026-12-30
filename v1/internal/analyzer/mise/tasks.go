@@ -50,7 +50,7 @@ func loadTasks(ctx context.Context, in analyzer.Input, d *document.Document, lim
 	}
 	slices.Sort(globs)
 	globs = slices.Compact(globs)
-	refused, err := in.Fetch(ctx, globs)
+	refused, err := in.FetchFiles(ctx, globs)
 	if err != nil {
 		return err
 	}

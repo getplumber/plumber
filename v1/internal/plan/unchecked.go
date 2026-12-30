@@ -9,7 +9,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-func uncheckedBy(s step, offline bool, only, skip []string) []string {
+func disabledPathChecks(s step, offline bool, only, skip []string) []string {
 	var keys []string
 	name := s.analyzer.Name()
 	starts := s.analyzer.PathChecks(offline)

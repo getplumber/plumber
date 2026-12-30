@@ -22,7 +22,7 @@ type workflowCall struct {
 func InheritedSecrets(cfg configworkflow.InheritedSecrets) check.Check {
 	return check.New("inherited_secrets", "github.workflow.secrets.inherited_secrets", cfg, func(doc *document.Document) (any, error) {
 		return inheritedInput{Calls: workflowCalls(doc)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func workflowCalls(doc *document.Document) []workflowCall {

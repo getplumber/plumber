@@ -36,5 +36,5 @@ func ForbiddenVersions(cfg configmise.ForbiddenVersions, exempt policyinput.Exem
 			input.Configs = append(input.Configs, out)
 		}
 		return input, nil
-	}).Reads(need.Configs)
+	}).WithNeeds(need.Configs)
 }

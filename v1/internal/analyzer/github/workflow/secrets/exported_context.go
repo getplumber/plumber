@@ -28,7 +28,7 @@ type located struct {
 func ExportedContext(cfg configworkflow.ExportedContext) check.Check {
 	return check.New("exported_context", "github.workflow.secrets.exported_context", cfg, func(doc *document.Document) (any, error) {
 		return exportedInput{Expressions: expressions(doc)}, nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 type collector struct {

@@ -16,5 +16,5 @@ type mergeSettingsInput struct {
 func MergeSettings(cfg configproject.MergeSettings) check.Check {
 	return check.New("merge_settings", "gitlab.project.merge_request.merge_settings", cfg, func(doc *document.Document) (any, error) {
 		return mergeSettingsInput{Settings: doc.MergeSettings, Config: cfg}, nil
-	}).Reads(need.MergeSettings)
+	}).WithNeeds(need.MergeSettings)
 }

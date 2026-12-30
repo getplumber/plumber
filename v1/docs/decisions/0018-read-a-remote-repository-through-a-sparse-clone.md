@@ -21,7 +21,7 @@ Measured on 2026-12-16 (monorepo#999):
 | nodejs/node | 57,502 | | 2.3 s | 4.3 s |
 
 Some paths are known only once files are read: the task folders a mise config includes, and the target of a linked
-mise folder. An analyzer asks for them with `Input.Fetch`, which does nothing offline. The clone finds them in the tree
+mise folder. An analyzer asks for them with `Input.FetchFiles`, which does nothing offline. The clone finds them in the tree
 it already has, follows the links they hold, adds them to the sparse patterns and runs `sparse-checkout reapply`, so
 git fetches the missing blobs in one request. Its paths are globs from the root of the repository, while the paths of a need are
 sparse-checkout patterns, which match in any folder when they hold no slash. On jdx/mise, 111 files took 0.8 s. `git checkout` with

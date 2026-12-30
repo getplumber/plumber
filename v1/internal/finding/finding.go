@@ -47,7 +47,7 @@ func AnyTool() Install {
 	return Install{Tool: "*", Platforms: []string{}}
 }
 
-func (f Finding) Links(checks []string) bool {
+func (f Finding) HasRefsFrom(checks []string) bool {
 	return len(f.Refs) > 0 && slices.Contains(checks, f.Control+"."+f.Check)
 }
 

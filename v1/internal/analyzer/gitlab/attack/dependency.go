@@ -37,9 +37,9 @@ func dependency(ctx context.Context, doc *document.Document, findings []finding.
 	jobs := jobsByName(doc)
 	for _, f := range findings {
 		switch {
-		case f.Links(jobDependencyChecks):
+		case f.HasRefsFrom(jobDependencyChecks):
 			in.Jobs = append(in.Jobs, dependentJob{job: jobOf(jobs[f.Job]), Link: linkOf(f), Check: f.Check})
-		case f.Links(includeChecks):
+		case f.HasRefsFrom(includeChecks):
 			in.Includes = append(in.Includes, linkOf(f))
 		}
 	}

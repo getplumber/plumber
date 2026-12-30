@@ -246,7 +246,8 @@ with the offline warning. That fallback is a failed read when the lint call fail
 invalid. So are an included file the run can't read, a script that exists but can't be read, a failed ref or version
 lookup, and a CI/CD variable list that fails for another reason than a missing right: the run lists them and exits 3.
 
-At `--log-level debug`, a run logs how many API requests it sent to the forge.
+At `--log-level debug`, a run logs how many API requests it sent to the forge, and each request that
+the forge throttled, answered with a server error or didn't answer.
 
 ## Settings
 

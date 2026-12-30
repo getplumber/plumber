@@ -59,7 +59,7 @@ func LockedTools(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check 
 			input.Configs = append(input.Configs, out)
 		}
 		return input, nil
-	}).Reads(need.Configs, need.Lockfiles, need.ToolVersions)
+	}).WithNeeds(need.Configs, need.Lockfiles, need.ToolVersions)
 }
 
 func asdfFiles(doc *document.Document) []toolVersions {

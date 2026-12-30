@@ -110,9 +110,9 @@ func TestLoad(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			on := setting.Toggle{Enabled: true}
-			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(tt.needs...)
+			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).WithNeeds(tt.needs...)
 			controls := []check.Control{check.NewControl("mise", on, ck)}
-			in := analyzer.Input{Files: repository(t, tt.files, tt.links), Fetch: fetchNothing, Tracked: func(_ context.Context, paths []string) []string {
+			in := analyzer.Input{Files: repository(t, tt.files, tt.links), FetchFiles: fetchNothing, Tracked: func(_ context.Context, paths []string) []string {
 				var out []string
 				for _, p := range paths {
 					if slices.Contains(tt.tracked, p) {
@@ -183,10 +183,10 @@ func TestLoadFetches(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			on := setting.Toggle{Enabled: true}
-			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(tt.needs...)
+			ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).WithNeeds(tt.needs...)
 			dir := checkout(t, tt.files, tt.links)
 			var got want
-			in := analyzer.Input{Files: os.DirFS(dir), Tracked: tracksAll, Fetch: func(_ context.Context, globs []string) ([]string, error) {
+			in := analyzer.Input{Files: os.DirFS(dir), Tracked: tracksAll, FetchFiles: func(_ context.Context, globs []string) ([]string, error) {
 				got.fetched = append(got.fetched, globs)
 				if slices.Contains(globs, tt.fails) {
 					return nil, errors.New("no network")
@@ -210,8 +210,8 @@ func TestLoadFetches(t *testing.T) {
 func TestLoadUnreadLockfile(t *testing.T) {
 	t.Parallel()
 	on := setting.Toggle{Enabled: true}
-	ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).Reads(need.Lockfiles)
-	in := analyzer.Input{Fetch: fetchNothing, Tracked: tracksAll, Files: fstest.MapFS{
+	ck := check.New("x", "", on, func(*document.Document) (any, error) { return struct{}{}, nil }).WithNeeds(need.Lockfiles)
+	in := analyzer.Input{FetchFiles: fetchNothing, Tracked: tracksAll, Files: fstest.MapFS{
 		"mise.toml": {}, "mise.lock": {Data: []byte("[tools\n")}, "mise.local.toml": {}, "a/mise.toml": {},
 	}}
 	doc, err := Load(t.Context(), in, []check.Control{check.NewControl("lockfile", on, ck)})

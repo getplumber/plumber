@@ -41,7 +41,7 @@ type pattern struct {
 func PersistedCredentials(cfg configworkflow.PersistedCredentials) check.Check {
 	return check.New("persisted_credentials", "github.workflow.secrets.persisted_credentials", cfg, func(doc *document.Document) (any, error) {
 		return credentials(doc), nil
-	}).Reads(need.Workflows, need.Imports)
+	}).WithNeeds(need.Workflows, need.Imports)
 }
 
 func credentials(doc *document.Document) credentialsInput {

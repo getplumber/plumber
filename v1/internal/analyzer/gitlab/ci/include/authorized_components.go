@@ -42,7 +42,7 @@ type componentSourcesSettings struct {
 func AuthorizedComponents(cfg configci.AuthorizedComponents) check.Check {
 	ck := check.New("authorized_components", "gitlab.ci.include.authorized_components", cfg, func(doc *document.Document) (any, error) {
 		return componentSourcesOf(doc, cfg), nil
-	}).Reads(need.Pipeline, check.Optional(need.Project))
+	}).WithNeeds(need.Pipeline, check.Optional(need.Project))
 	if cfg.TrustSameGroupComponents || cfg.TrustSameInstanceComponents {
 		ck = ck.WarnsOffline("the GitLab host and project aren't known without "+document.HostVariable+" and "+document.ProjectVariable+
 			", so trust_same_group_components and trust_same_instance_components trust no component", document.HostVariable, document.ProjectVariable)

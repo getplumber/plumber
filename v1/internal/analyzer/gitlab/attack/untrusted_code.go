@@ -36,7 +36,7 @@ type script struct {
 func untrustedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
 	in := untrustedCodeInput{Variables: doc.Variables}
 	for _, f := range findings {
-		if f.Links(variableChecks) {
+		if f.HasRefsFrom(variableChecks) {
 			in.Code, in.Unprotected = f.Code, append(in.Unprotected, f.Refs...)
 		}
 	}

@@ -11,5 +11,5 @@ import (
 func Registries(cfg, tools configmise.Trust, exempt policyinput.Exemptions) check.Check {
 	return check.New("registries", "mise.sources.registries", cfg, func(doc *document.Document) (any, error) {
 		return trustedInputOf(doc, cfg.Trusted, tools, exempt), nil
-	}).Reads(need.Configs, need.Lockfiles, need.LocalLockfiles)
+	}).WithNeeds(need.Configs, need.Lockfiles, need.LocalLockfiles)
 }
