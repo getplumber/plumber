@@ -16,6 +16,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/check/checktest"
 	"github.com/getplumber/plumber/v1/internal/config"
 	configgithub "github.com/getplumber/plumber/v1/internal/config/github"
 	"github.com/getplumber/plumber/v1/internal/config/setting"
@@ -38,7 +39,7 @@ func TestAnalyzerNames(t *testing.T) {
 	assert.Equal(t, "github", a.Provider())
 	assert.Equal(t, []string{"/.github/workflows/", "/action.yml", "/action.yaml"}, a.Markers())
 	assert.Empty(t, a.Flags())
-	assert.Equal(t, describe(controls(config.Default().Github, nil)), describe(a.Controls()))
+	assert.Equal(t, checktest.Describe(controls(config.Default().Github, nil)), checktest.Describe(a.Controls()))
 }
 
 func TestAnalyzerMarkers(t *testing.T) {

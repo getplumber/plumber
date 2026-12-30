@@ -21,6 +21,26 @@ type cliCase struct {
 	env         []string
 }
 
+func runCases(t *testing.T, tests []cliCase) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("testdata", "golden", t.Name(), "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		row := strings.TrimSuffix(filepath.Base(file), ".yaml")
+		if !slices.ContainsFunc(tests, func(tt cliCase) bool { return tt.name == row }) {
+			t.Errorf("%s has no row: delete it, or add the row %q", file, row)
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			runCase(t, tt)
+		})
+	}
+}
+
 func runCase(t *testing.T, tt cliCase) {
 	t.Helper()
 	path := filepath.Join("testdata", "golden", t.Name()+".yaml")

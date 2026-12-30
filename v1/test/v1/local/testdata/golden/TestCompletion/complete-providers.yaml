@@ -1,0 +1,9 @@
+command: 'plumber __complete config generate --providers '
+exit: 0
+stdout: |
+  github
+  gitlab
+  mise
+  :4
+stderr: |
+  Completion ended with directive: ShellCompDirectiveNoFileComp

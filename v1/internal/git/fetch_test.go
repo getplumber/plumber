@@ -7,15 +7,17 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 )
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestCloneFetch(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
-	gitIn(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+	gittest.Run(t, dir, "init", "-q")
+	gittest.Run(t, dir, "config", "uploadpack.allowFilter", "true")
+	gittest.Run(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
 	for name, target := range map[string]string{".mise": "shared", "tasks/lint": "../scripts/lint.sh", "apps/a": "../real", "[id]/l": "../real", "tasks/abs": "/etc", "tasks/out": "../../x"} {
 		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o750))
 		require.NoError(t, os.Symlink(target, filepath.Join(dir, name)))
@@ -24,9 +26,9 @@ func TestCloneFetch(t *testing.T) {
 		"mise.toml": "", "shared/config.toml": "", "shared/deep/x": "", "scripts/lint.sh": "", "scripts/other.sh": "",
 		"tasks/build": "", "ci/a.toml": "x = 1\n", "ci/b/c.toml": "", "pkg/a/tasks/x": "", "pkg/a/main.go": "", "x [y]*/f": "", "x y/f": "", "z\nz/f": "", "real/t.toml": "", "real/deep/x.sh": "",
 	})
-	gitIn(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+gitIn(t, dir, "rev-parse", "HEAD")+",lib")
-	gitIn(t, dir, "commit", "-q", "-m", "module")
-	sha := gitIn(t, dir, "rev-parse", "HEAD")
+	gittest.Run(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+gittest.Run(t, dir, "rev-parse", "HEAD")+",lib")
+	gittest.Run(t, dir, "commit", "-q", "-m", "module")
+	sha := gittest.Run(t, dir, "rev-parse", "HEAD")
 	cloned := []string{".mise", "[id]/l", "apps/a", "mise.toml", "tasks/abs", "tasks/lint", "tasks/out"}
 	type want struct {
 		files   []string

@@ -58,7 +58,7 @@ Read what the task needs:
    except the mise codes, which share one row ([test/README.md](test/README.md)).
 7. Every row has a golden file, and one without it fails. Read the diff of a golden before you commit it, and say in the
    PR why each v1 golden that changes, or differs from its v0 namesake, does.
-8. Run `make -C v1 lint` before you open a PR: 0 issues, with the golangci-lint version `v1.yml` pins (v2.15.0). A
+8. Run `make -C v1 lint` before you open a PR: 0 issues, with the golangci-lint version the `Makefile` names. A
    `//nolint` names one linter and says why.
 9. One issue per change. An issue gets one PR, or a stack of PRs when the issue says so: each PR is based on the one
    below it, they squash-merge into `release/v1` from the bottom up, and the next one is retargeted after each merge.
@@ -75,6 +75,7 @@ above or in the issue.
 From the repository root:
 
 ```sh
+make -C v1 test                 # the unit tests and the score cases, with the race detector. No token
 make -C v1 test-integration     # both local suites, offline. Run before every push. -v0 or -v1 runs one
 make -C v1 test-e2e             # both e2e suites. Needs GITHUB_TOKEN (or GH_TOKEN) and GITLAB_TOKEN exported
 make -C v1 test-e2e-github      # one provider, both CLIs (or test-e2e-gitlab)

@@ -2,37 +2,20 @@ package git
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
 
-func sandbox(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git isn't on PATH")
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-}
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
+)
 
 func realDir(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	return dir
-}
-
-func gitIn(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main"}, args...)
-	out, err := exec.CommandContext(t.Context(), "git", full...).CombinedOutput()
-	require.NoError(t, err, string(out))
-	return strings.TrimSpace(string(out))
 }
 
 func commit(t *testing.T, dir string, files map[string]string) string {
@@ -42,14 +25,14 @@ func commit(t *testing.T, dir string, files map[string]string) string {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	}
-	gitIn(t, dir, "add", "-A")
-	gitIn(t, dir, "commit", "-q", "-m", "c")
-	return gitIn(t, dir, "rev-parse", "HEAD")
+	gittest.Run(t, dir, "add", "-A")
+	gittest.Run(t, dir, "commit", "-q", "-m", "c")
+	return gittest.Run(t, dir, "rev-parse", "HEAD")
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestOpen(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	type want struct {
 		error error
 	}
@@ -62,7 +45,7 @@ func TestOpen(t *testing.T) {
 			name: "clone",
 			setup: func(t *testing.T, dir string) (string, string) {
 				t.Helper()
-				gitIn(t, dir, "init", "-q")
+				gittest.Run(t, dir, "init", "-q")
 				return dir, dir
 			},
 		},
@@ -70,7 +53,7 @@ func TestOpen(t *testing.T) {
 			name: "subdirectory of a clone",
 			setup: func(t *testing.T, dir string) (string, string) {
 				t.Helper()
-				gitIn(t, dir, "init", "-q")
+				gittest.Run(t, dir, "init", "-q")
 				sub := filepath.Join(dir, "a", "b")
 				require.NoError(t, os.MkdirAll(sub, 0o750))
 				return sub, dir
@@ -82,10 +65,10 @@ func TestOpen(t *testing.T) {
 				t.Helper()
 				main := filepath.Join(dir, "main")
 				require.NoError(t, os.Mkdir(main, 0o750))
-				gitIn(t, main, "init", "-q")
+				gittest.Run(t, main, "init", "-q")
 				commit(t, main, map[string]string{"f": "x"})
 				wt := filepath.Join(dir, "wt")
-				gitIn(t, main, "worktree", "add", "-q", wt)
+				gittest.Run(t, main, "worktree", "add", "-q", wt)
 				return wt, wt
 			},
 		},
@@ -102,7 +85,7 @@ func TestOpen(t *testing.T) {
 			name: "bare clone",
 			setup: func(t *testing.T, dir string) (string, string) {
 				t.Helper()
-				gitIn(t, dir, "init", "-q", "--bare")
+				gittest.Run(t, dir, "init", "-q", "--bare")
 				return dir, ""
 			},
 			want: want{error: ErrNotClone},
@@ -129,20 +112,20 @@ func TestOpenWithoutGit(t *testing.T) {
 }
 
 func TestOpenIgnoresGitDir(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	other := realDir(t)
-	gitIn(t, other, "init", "-q")
+	gittest.Run(t, other, "init", "-q")
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
+	gittest.Run(t, dir, "init", "-q")
 	t.Setenv("GIT_DIR", filepath.Join(other, ".git"))
 	got, err := Open(t.Context(), dir)
 	require.NoError(t, err)
 	assert.Equal(t, dir, got.Root())
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestRepoOrigin(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	type want struct {
 		url   string
 		error error
@@ -175,9 +158,9 @@ func TestRepoOrigin(t *testing.T) {
 	for _, tt := range tests { //nolint:paralleltest // t.Setenv forbids t.Parallel
 		t.Run(tt.name, func(t *testing.T) {
 			dir := realDir(t)
-			gitIn(t, dir, "init", "-q")
+			gittest.Run(t, dir, "init", "-q")
 			for _, step := range tt.steps {
-				gitIn(t, dir, step...)
+				gittest.Run(t, dir, step...)
 			}
 			repo, err := Open(t.Context(), dir)
 			require.NoError(t, err)
@@ -192,11 +175,11 @@ func TestRepoOrigin(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestRepoOriginFails(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
+	gittest.Run(t, dir, "init", "-q")
 	repo, err := Open(t.Context(), dir)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[broken"), 0o600))
@@ -204,9 +187,9 @@ func TestRepoOriginFails(t *testing.T) {
 	require.ErrorContains(t, err, "read the origin remote: exit status 128")
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestRepoHead(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	tests := []struct {
 		name   string
 		commit bool
@@ -220,13 +203,13 @@ func TestRepoHead(t *testing.T) {
 	for _, tt := range tests { //nolint:paralleltest // t.Setenv forbids t.Parallel
 		t.Run(tt.name, func(t *testing.T) {
 			dir := realDir(t)
-			gitIn(t, dir, "init", "-q")
+			gittest.Run(t, dir, "init", "-q")
 			var want string
 			if tt.commit {
 				want = commit(t, dir, map[string]string{"f": "x"})
 			}
 			if tt.detach {
-				gitIn(t, dir, "checkout", "-q", "--detach")
+				gittest.Run(t, dir, "checkout", "-q", "--detach")
 			}
 			repo, err := Open(t.Context(), dir)
 			require.NoError(t, err)
@@ -241,11 +224,11 @@ func TestRepoHead(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestRepoHeadFails(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
+	gittest.Run(t, dir, "init", "-q")
 	repo, err := Open(t.Context(), dir)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("[broken"), 0o600))
@@ -271,11 +254,11 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestRepoTracked(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
+	gittest.Run(t, dir, "init", "-q")
 	commit(t, dir, map[string]string{"a/mise.local.toml": "", "b c.toml": "", "x1": ""})
 	repo, err := Open(t.Context(), dir)
 	require.NoError(t, err)

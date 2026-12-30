@@ -47,8 +47,6 @@ func TestAnalyze(t *testing.T) {
 		},
 		{name: "analyze-offline-with-target", args: []string{"analyze", "--offline", "a/b"}, inputs: []string{".github"}},
 		{name: "analyze-offline-with-ref", args: []string{"analyze", "--offline", "--ref", "main", "--provider", "github"}, inputs: []string{".github"}},
-		{name: "analyze-offline-no-origin", args: []string{"analyze", "--offline", "-o", "-"}, inputs: []string{".github"}, clone: noOrigin},
-		{name: "analyze-offline-not-a-clone", args: []string{"analyze", "--offline", "-o", "-"}, inputs: []string{".github"}},
 		{name: "analyze-offline-imports", args: []string{"analyze", "--offline", "-o", "-"}, dir: "imports"},
 		{name: "analyze-offline-attack-path", args: []string{"analyze", "--offline", "-o", "-"}, dir: "issue-title"},
 		{name: "analyze-offline-fork-files", args: []string{"analyze", "--offline", "--controls", "github.workflow.triggers", "-o", "-"}, dir: "fork-files"},
@@ -282,10 +280,5 @@ func TestAnalyze(t *testing.T) {
 		},
 		{name: "analyze-config-found", args: []string{"analyze", "--provider", "github", "a/b"}, inputs: []string{".plumber.yaml"}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			runCase(t, tt)
-		})
-	}
+	runCases(t, tests)
 }

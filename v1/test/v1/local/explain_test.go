@@ -16,10 +16,5 @@ func TestExplain(t *testing.T) {
 		{name: "explain-no-argument", args: []string{"explain"}},
 		{name: "explain-list", args: []string{"explain", "--list"}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			runCase(t, tt)
-		})
-	}
+	runCases(t, tests)
 }

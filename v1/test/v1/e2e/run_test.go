@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,25 @@ type e2eCase struct {
 	name   string
 	args   []string
 	inputs []string
+}
+
+func runRows(t *testing.T, provider string, tests []e2eCase) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join("testdata", provider, "golden", t.Name(), "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		row := strings.TrimSuffix(filepath.Base(file), ".yaml")
+		if !slices.ContainsFunc(tests, func(tt e2eCase) bool { return tt.name == row }) {
+			t.Errorf("%s has no row: delete it, or add the row %q", file, row)
+		}
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runE2E(t, provider, tt)
+		})
+	}
 }
 
 func runE2E(t *testing.T, provider string, tt e2eCase) {

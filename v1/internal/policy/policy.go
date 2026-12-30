@@ -21,7 +21,7 @@ import (
 //go:embed policies
 var policies embed.FS
 
-var compiler = sync.OnceValues(func() (*ast.Compiler, error) {
+var Compiler = sync.OnceValues(func() (*ast.Compiler, error) {
 	return compile(policies)
 })
 
@@ -61,7 +61,7 @@ func prepare(ctx context.Context, query string) (rego.PreparedEvalQuery, error) 
 	prepared, ok := queries[query]
 	if !ok {
 		prepared = sync.OnceValues(func() (rego.PreparedEvalQuery, error) {
-			c, err := compiler()
+			c, err := Compiler()
 			if err != nil {
 				return rego.PreparedEvalQuery{}, err
 			}

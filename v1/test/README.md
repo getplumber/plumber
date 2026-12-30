@@ -20,7 +20,8 @@ The black-box suites build `plumber`, run it as a user would and compare the res
 - Write its golden, `testdata/golden/<Test>/<row>.yaml`. In v1, `-update` does it (below).
 - A command rewritten in v1 keeps the file, test, row and golden names it has in `v0/local`, so that
   `diff -r test/v0/local test/v1/local` shows what the rewrite changes. `v0` keeps its rows until the switch.
-- When you remove a row, delete its golden: nothing else reports it.
+- When you remove a row, delete its golden: a golden with no row fails its test. When you remove a whole test, delete
+  its folder too, because nothing reports that one.
 
 ## Adding an e2e row
 
@@ -80,6 +81,10 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
 - A C has no `path`: it is a supply chain exposure, and v1 must find one. `laterExposures` in the test lists the few that
   it doesn't find yet, with the reason.
 - A fact that `case.yaml` leaves out is unknown.
+- Some facts are recorded, and v1 doesn't read them, so changing one doesn't change the letter: `default_token_write`,
+  `default_token_source`, `workflow_states_known`, `environments[].known`, `branch_policy`, `reviewers` and
+  `prevent_self_review`, `actions[].ref_kind` and `redirected_owner`, the `tier` of a download, and the `severity` of an
+  advisory.
 - Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
   group on GitLab. Anything else is a third party, a website of the same company included. GitHub's own actions, such
   as `actions/checkout`, aren't one: a tag there is a weakness, so a B.

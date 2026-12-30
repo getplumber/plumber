@@ -1,11 +1,11 @@
 package mise
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 	configmise "github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
@@ -13,7 +13,7 @@ func TestControls(t *testing.T) {
 	t.Parallel()
 	defaults := configmise.Default()
 	defaults.Enabled = true
-	off := everyCheckOn()
+	off := configtest.EnableAll(configmise.Default())
 	off.Enabled = false
 	tests := []struct {
 		name string
@@ -25,7 +25,7 @@ func TestControls(t *testing.T) {
 			"config.local_files", "lockfile.committed", "lockfile.locked_tools", "lockfile.checksums", "lockfile.provenance",
 			"lockfile.platforms", "lockfile.format", "versions.forbidden_versions",
 		}},
-		{name: "every check", mise: everyCheckOn(), want: []string{
+		{name: "every check", mise: configtest.EnableAll(configmise.Default()), want: []string{
 			"config.required", "config.local_files", "lockfile.committed", "lockfile.locked_tools", "lockfile.checksums", "lockfile.provenance",
 			"lockfile.platforms", "lockfile.format", "versions.forbidden_versions", "sources.tools", "sources.registries", "sources.replacements",
 			"sources.options", "tasks.required_tasks",
@@ -44,20 +44,4 @@ func TestControls(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func everyCheckOn() *configmise.Mise {
-	mise := configmise.Default()
-	mise.Enabled = true
-	for field, ctl := range reflect.ValueOf(mise).Elem().Fields() {
-		if field.Anonymous || ctl.Kind() != reflect.Struct {
-			continue
-		}
-		for check, value := range ctl.Fields() {
-			if !check.Anonymous {
-				value.FieldByName("Enabled").SetBool(true)
-			}
-		}
-	}
-	return mise
 }

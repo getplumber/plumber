@@ -9,18 +9,10 @@ func TestCompletion(t *testing.T) {
 	tests := []cliCase{
 		{name: "completion", args: []string{"completion"}},
 		{name: "completion-bash", args: []string{"completion", "bash"}},
-		{name: "completion-zsh", args: []string{"completion", "zsh"}},
-		{name: "completion-fish", args: []string{"completion", "fish"}},
-		{name: "completion-powershell", args: []string{"completion", "powershell"}},
-		{name: "completion-bash-no-descriptions", args: []string{"completion", "bash", "--no-descriptions"}},
-		{name: "completion-zsh-no-descriptions", args: []string{"completion", "zsh", "--no-descriptions"}},
-		{name: "completion-fish-no-descriptions", args: []string{"completion", "fish", "--no-descriptions"}},
-		{name: "completion-powershell-no-descriptions", args: []string{"completion", "powershell", "--no-descriptions"}},
+		{name: "complete-commands", args: []string{"__complete", ""}},
+		{name: "complete-log-level", args: []string{"__complete", "analyze", "--log-level", ""}},
+		{name: "complete-providers", args: []string{"__complete", "config", "generate", "--providers", ""}},
+		{name: "complete-control", args: []string{"__complete", "explain", ""}},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			runCase(t, tt)
-		})
-	}
+	runCases(t, tests)
 }

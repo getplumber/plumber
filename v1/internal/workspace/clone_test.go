@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 )
 
 type source struct {
@@ -31,42 +31,25 @@ func (s *source) Remote(context.Context) (git.Remote, error) {
 	return s.remote, s.err
 }
 
-func sandbox(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git isn't on PATH")
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-}
-
-func gitIn(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
-	out, err := exec.CommandContext(t.Context(), "git", full...).CombinedOutput()
-	require.NoError(t, err, string(out))
-	return strings.TrimSpace(string(out))
-}
-
 func repository(t *testing.T, files map[string]string) git.Remote {
 	t.Helper()
 	dir := t.TempDir()
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
-	gitIn(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+	gittest.Run(t, dir, "init", "-q")
+	gittest.Run(t, dir, "config", "uploadpack.allowFilter", "true")
+	gittest.Run(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
 	for name, content := range files {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
 		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
 	}
-	gitIn(t, dir, "add", "-A")
-	gitIn(t, dir, "commit", "-q", "-m", "c")
-	return git.Remote{URL: "file://" + dir, Commit: gitIn(t, dir, "rev-parse", "HEAD")}
+	gittest.Run(t, dir, "add", "-A")
+	gittest.Run(t, dir, "commit", "-q", "-m", "c")
+	return git.Remote{URL: "file://" + dir, Commit: gittest.Run(t, dir, "rev-parse", "HEAD")}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestCloneFiles(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	remote := repository(t, map[string]string{".gitlab-ci.yml": "build: {}\n", "src/main.go": "package main\n"})
 	type want struct {
 		error assert.ErrorAssertionFunc
@@ -127,9 +110,9 @@ func TestCloneFiles(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestCloneFilesOnce(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	s := &source{remote: repository(t, map[string]string{"mise.toml": "[tools]\n"})}
 	c := NewClone(zerolog.Nop(), s)
 	t.Cleanup(func() { assert.NoError(t, c.Close()) })
@@ -140,9 +123,9 @@ func TestCloneFilesOnce(t *testing.T) {
 	assert.Equal(t, 1, s.calls)
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestCloneClose(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	c := NewClone(zerolog.Nop(), &source{remote: repository(t, map[string]string{"mise.toml": "[tools]\n"})})
 	require.NoError(t, c.Close())
 	_, err := c.Files(t.Context(), []string{"/mise.toml"})
@@ -158,9 +141,9 @@ func TestCloneTracked(t *testing.T) {
 	assert.Equal(t, []string{"a"}, (&Clone{}).Tracked(t.Context(), []string{"a"}))
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestCloneFetch(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	remote := repository(t, map[string]string{"mise.toml": "[tools]\n", "tasks/a": "x"})
 	c := NewClone(zerolog.Nop(), &source{remote: remote})
 	refused, err := c.Fetch(t.Context(), []string{"tasks"})
