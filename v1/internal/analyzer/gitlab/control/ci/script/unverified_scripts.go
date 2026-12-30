@@ -19,7 +19,7 @@ type unverifiedScriptsSettings struct {
 func UnverifiedScripts(cfg configci.UnverifiedScripts) check.Check {
 	return check.New("unverified_scripts", "gitlab.ci.script.unverified_scripts", cfg, func(doc *document.Document) (any, error) {
 		return unverifiedScriptsOf(doc, cfg), nil
-	}).Reads(need.Pipeline)
+	}).Reads(need.Pipeline, check.Optional(need.SettingsVariables), check.Optional(need.Project))
 }
 
 func unverifiedScriptsOf(doc *document.Document, cfg configci.UnverifiedScripts) unverifiedScriptsInput {

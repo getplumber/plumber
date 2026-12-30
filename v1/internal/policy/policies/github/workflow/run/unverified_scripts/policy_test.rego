@@ -72,7 +72,7 @@ input_of(text, repository) := {
 }
 
 script(text, fields) := object.union(
-	{"file": "ci.yml", "line": 7, "job": "build", "text": text, "literal": true},
+	{"file": "ci.yml", "line": 7, "job": "build", "text": text, "literal": true, "missing": "rustup"},
 	fields,
 )
 

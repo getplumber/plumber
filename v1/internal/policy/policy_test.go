@@ -62,12 +62,12 @@ func TestEval(t *testing.T) {
 					{
 						Code: "GH-WORKFLOW-CONTAINER-1", Severity: "medium",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
-						Message: "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
+						Message: "Job `build` uses the forbidden tag `latest` of image `node:latest`.", Refs: []string{"node:latest"},
 					},
 					{
 						Code: "GH-WORKFLOW-CONTAINER-2", Severity: "high",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
-						Message: "Job `build` uses image `node:latest` without a digest.",
+						Message: "Job `build` uses image `node:latest` without a digest.", Refs: []string{"node:latest"},
 					},
 				},
 				error: assert.NoError,
@@ -207,8 +207,8 @@ func TestFindings(t *testing.T) {
 	}{
 		{
 			name: "severity of the code",
-			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}}}),
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}}}, error: assert.NoError},
+			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}, "advisories": []any{"GHSA-1"}, "missing": "rustup"}}),
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}, Advisories: []string{"GHSA-1"}, Missing: "rustup"}}, error: assert.NoError},
 		},
 		{
 			name: "severity set by the policy",

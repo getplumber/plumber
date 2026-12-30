@@ -9,6 +9,7 @@
 package github.workflow.uses.mutable_remote_code
 
 import data.github.workflow.uses.references
+import data.lib.scripts
 
 # METADATA
 # title: Remote code that can change
@@ -19,6 +20,8 @@ import data.github.workflow.uses.references
 deny contains object.union(_place(action.place, worst.found), {
 	"code": worst.code,
 	"message": $"{action.subject} {worst.text}",
+	"refs": _refs(worst.code, action),
+	"missing": worst.missing,
 }) if {
 	some action in _actions
 	worst := _worst(action.source)
@@ -26,17 +29,18 @@ deny contains object.union(_place(action.place, worst.found), {
 
 _worst(source) := {
 	"code": "GH-WORKFLOW-USES-9", "found": found,
-	"text": $"decodes code and runs it: {_shown(found)}.",
+	"text": $"decodes code and runs it: {_shown(found)}.", "missing": "",
 } if {
 	found := _first(_hidden(source.commands))
 } else := {
 	"code": "GH-WORKFLOW-USES-8", "found": found,
 	"text": $"runs remote code that can change: {_shown(found)}. No commit SHA pins that code.",
+	"missing": _missing(_mutable(source)),
 } if {
 	found := _first(_mutable(source))
 } else := {
 	"code": "GH-WORKFLOW-USES-10", "found": {"file": file, "line": 1},
-	"text": $"can't be verified: `{file}` isn't read.",
+	"text": $"can't be verified: `{file}` isn't read.", "missing": "",
 } if {
 	file := min(source.unread)
 }
@@ -44,19 +48,34 @@ _worst(source) := {
 _actions contains {
 	"source": input.sources[ref.key],
 	"subject": $"{references.subject(ref)}, whose source",
+	"refs": [ref.uses],
 	"place": {"file": ref.file, "line": ref.line, "job": ref.job},
 } if {
 	some ref in input.references
 	not references.official(ref.owner)
 }
 
-_actions contains {"source": input.own, "subject": "The action this repository publishes", "place": {}}
+_actions contains {"source": input.own, "subject": "The action this repository publishes", "refs": [], "place": {}}
 
 _place(place, found) := object.union({"file": found.file, "line": found.line, "job": ""}, place)
 
 _first(found) := {"file": file, "line": line, "text": text} if {
 	[file, line, text] := min({[f.file, f.line, f.text] | some f in found})
 }
+
+_refs(code, action) := array.concat(action.refs, sort(addresses)) if {
+	code == "GH-WORKFLOW-USES-8"
+	addresses := {address |
+		some found in _mutable(action.source)
+		some address in object.get(found, "images", scripts.downloads(object.get(found, "command", "")))
+	}
+} else := []
+
+_missing(found) := tool if {
+	tools := {object.get(f, "missing", "") | some f in found}
+	count(tools) == 1
+	some tool in tools
+} else := ""
 
 _shown(found) := $"`{found.text}` ({found.file}#L{found.line})"
 
@@ -102,7 +121,7 @@ _verification := concat("", [
 	`cosign\s+verify|gpg\s+--verify|--checksum\b|slsa-verifier\s+verify)`,
 ])
 
-_moving_image(image) := {"file": image.file, "line": image.line, "text": image.uses} if {
+_moving_image(image) := {"file": image.file, "line": image.line, "text": image.uses, "images": [image.uses]} if {
 	image.digest == ""
 	not regex.match(`^v?\d+(?:\.\d+)*$`, image.tag)
 }

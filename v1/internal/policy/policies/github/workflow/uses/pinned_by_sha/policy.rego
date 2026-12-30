@@ -19,6 +19,7 @@ deny contains {
 	"file": ref.file,
 	"line": ref.line,
 	"job": ref.job,
+	"refs": [ref.uses],
 	"message": $"{references.subject(ref)} with a mutable ref{_gap(ref.workflow, ref.file)}. Pin it to a commit SHA.",
 } if {
 	some ref in input.references

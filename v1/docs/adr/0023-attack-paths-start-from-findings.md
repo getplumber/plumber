@@ -78,3 +78,32 @@ job that also runs outside merge requests, restores a cache with the same name a
 v1 compares the names once the variables of the CI file are replaced. A name with `$CI_COMMIT_REF_SLUG` can match any
 branch, because a stranger chooses the name of theirs. When a Maintainer starts the pipeline of a fork, GitLab gives it the protected caches
 even with the default settings: v1 has no finding for that, so no path.
+
+A dependency is code that somebody else controls: an action, a called workflow, an image, an included file, or a script
+that a job downloads. It gets everything its job holds, so the path is short: who controls it, the line that runs it, and
+what the job holds. What the letter depends on is who controls it today. A version that an advisory puts in CWE-506 is
+malicious, so an E. Another advisory is a flaw that an attacker still has to use, so a D. A dependency that its owner can
+change is an exposure, so a C. On a job with nothing to reach, none of them is a path.
+
+A job that pins a commit of a malicious version is a D. The attack on tj-actions moved the tags, and a commit from before
+it is safe, but the advisory only gives versions: v1 can't tell which one this is.
+
+The repository's own organization isn't a third party: the same owner on GitHub, `ghcr.io` and `raw.githubusercontent.com`,
+or the same top-level group on GitLab. An account with the same name on Docker Hub is one, because nothing proves that it
+is the same organization. GitHub's own actions aren't third parties, nor are GitLab's own components and images. This only
+applies to the C: a known flaw counts whoever wrote the code.
+
+When a variable names the host or the owner of a script, v1 doesn't know who controls it, so there is no path. When several
+downloads share a line, only the ones that run count. Some scripts download on one line and run the file on another: v1
+doesn't follow the file, so there is a path only when the script has a single address.
+
+The categories of the advisories are a second query, for the advisories that were found. Asking for them with the
+advisories made that query cost 51 points instead of 1, out of the 5,000 that a user has per hour.
+
+A called workflow gets the secrets that the call passes, whether it uses them or not, so v1 reads the call and not the
+called file. An included GitLab file can add a job to any environment, so it reaches every secret of the pipeline. An
+action pinned to a commit can still download code that isn't. Some only do it when a tool is missing, such as `rustup`:
+on a runner that GitHub hosts, the tool is there, so there is no path.
+
+On GitLab, v1 reads no advisory, so it finds exposures only. No check finds a remote include that can change, or a
+component pinned to a version instead of a commit, so these give no path yet.

@@ -123,7 +123,7 @@ func TestResolve(t *testing.T) {
 			},
 			want: want{jobs: []model.Job{{
 				Name: "x", Plumber: model.JobFacts{File: "ci.yml", Line: 5, InheritDefaultImage: true, Origin: "project", Include: "/t.yml", Project: "g/p", Overrides: []string{"stage"}, InInclude: true, Scripts: []model.Script{{Text: "x", File: "t.yml", Line: 2}}, Keywords: []string{"script", "stage"}},
-			}}, includes: []model.Included{entry(model.NewIncluded("project", "/t.yml", "v1"), "ci.yml", 3)}},
+			}}, includes: []model.Included{entry(fromProject("g/p", "/t.yml", "v1"), "ci.yml", 3)}},
 		},
 		{
 			name: "an include pinned in a project file, with its entry and its collision",
@@ -139,7 +139,7 @@ func TestResolve(t *testing.T) {
 			want: want{jobs: []model.Job{}, includes: []model.Included{
 				entry(model.NewIncluded("local", "/ci/a.yml", ""), "ci.yml", 1),
 				func() model.Included {
-					inc := entry(model.NewIncluded("project", "/t.yml", "v1"), "ci/a.yml", 3)
+					inc := entry(fromProject("g/lib", "/t.yml", "v1"), "ci/a.yml", 3)
 					inc.Plumber.Branch, inc.Plumber.Tag = true, true
 					return inc
 				}(),
@@ -157,8 +157,8 @@ func TestResolve(t *testing.T) {
 				},
 			},
 			want: want{jobs: []model.Job{}, includes: []model.Included{
-				entry(model.NewIncluded("project", "/t.yml", "v1"), "ci.yml", 3),
-				entry(model.NewIncluded("project", "/n.yml", "v2"), "t.yml", 3),
+				entry(fromProject("g/p", "/t.yml", "v1"), "ci.yml", 3),
+				entry(fromProject("g/lib", "/n.yml", "v2"), "t.yml", 3),
 			}},
 		},
 		{
@@ -194,5 +194,11 @@ func TestResolve(t *testing.T) {
 
 func entry(inc model.Included, file string, line int) model.Included {
 	inc.Plumber.File, inc.Plumber.Line = file, line
+	return inc
+}
+
+func fromProject(project, location, ref string) model.Included {
+	inc := model.NewIncluded("project", location, ref)
+	inc.Project = project
 	return inc
 }

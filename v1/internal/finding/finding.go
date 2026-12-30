@@ -20,6 +20,8 @@ type Finding struct {
 	Check      string   `json:"-"`
 	Refs       []string `json:"-"`
 	Conditions []string `json:"-"`
+	Advisories []string `json:"-"`
+	Missing    string   `json:"-"`
 }
 
 func (f Finding) Links(checks []string) bool {

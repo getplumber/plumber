@@ -94,6 +94,7 @@ test_finding_fields if {
 		"job": "build",
 		"image": "node:latest",
 		"tag": "latest",
+		"refs": ["node:latest"],
 		"message": "Job `build` uses the forbidden tag `latest` of image `node:latest`.",
 	}}
 }

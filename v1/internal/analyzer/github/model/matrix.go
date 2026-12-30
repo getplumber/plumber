@@ -15,13 +15,20 @@ const maxMatrixRefs = 64
 
 const maxMatrixJobs = 256
 
-var matrixValueExpr = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
+var (
+	matrixValueExpr  = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
+	matrixNestedExpr = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\s*\}\}`)
+)
 
 func expandMatrixRef(ref string, combinations func() []map[string]string) []string {
-	if !matrixValueExpr.MatchString(ref) {
+	return expandMatrix(matrixValueExpr, ref, combinations)
+}
+
+func expandMatrix(expr *regexp.Regexp, ref string, combinations func() []map[string]string) []string {
+	if !expr.MatchString(ref) {
 		return nil
 	}
-	if strings.Contains(matrixValueExpr.ReplaceAllString(ref, ""), "${{") {
+	if strings.Contains(expr.ReplaceAllString(ref, ""), "${{") {
 		return nil
 	}
 	combos := combinations()
@@ -31,8 +38,8 @@ func expandMatrixRef(ref string, combinations func() []map[string]string) []stri
 	seen := map[string]bool{}
 	for _, combo := range combos {
 		missing := false
-		r := matrixValueExpr.ReplaceAllStringFunc(ref, func(expr string) string {
-			v, ok := combo[strings.ToLower(matrixValueExpr.FindStringSubmatch(expr)[1])]
+		r := expr.ReplaceAllStringFunc(ref, func(text string) string {
+			v, ok := combo[strings.ToLower(expr.FindStringSubmatch(text)[1])]
 			missing = missing || !ok
 			return v
 		})
@@ -82,14 +89,21 @@ func matrixCombinations(strategy *yaml.Node) []map[string]string {
 	out := make([]map[string]string, 0, len(combos))
 	for _, combo := range combos {
 		r := make(map[string]string, len(combo))
-		for k, v := range combo {
-			if s, ok := matrixScalar(v); ok {
-				r[strings.ToLower(k)] = s
-			}
-		}
+		flatten(r, "", combo)
 		out = append(out, r)
 	}
 	return out
+}
+
+func flatten(into map[string]string, prefix string, values map[string]any) {
+	for key, value := range values {
+		name := prefix + strings.ToLower(key)
+		if inner, ok := value.(map[string]any); ok {
+			flatten(into, name+".", inner)
+		} else if s, ok := matrixScalar(value); ok {
+			into[name] = s
+		}
+	}
 }
 
 func include(combos, entries []map[string]any, axes []string) []map[string]any {

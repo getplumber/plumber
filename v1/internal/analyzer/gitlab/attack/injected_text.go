@@ -33,16 +33,13 @@ func injectedText(ctx context.Context, doc *document.Document, findings []findin
 }
 
 func injectedJobs(doc *document.Document, findings []finding.Finding) []injectedJob {
-	jobs := map[string]model.Job{}
-	for _, job := range doc.CI.Jobs {
-		jobs[job.Name] = job
-	}
+	jobs := jobsByName(doc)
 	var out []injectedJob
 	for _, f := range findings {
 		if !f.Links(scriptChecks) {
 			continue
 		}
-		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}})
+		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: linkOf(f)})
 	}
 	return out
 }

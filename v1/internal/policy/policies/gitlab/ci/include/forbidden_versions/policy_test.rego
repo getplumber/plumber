@@ -4,13 +4,14 @@ import data.gitlab.ci.include.forbidden_versions as policy
 
 include(version) := {
 	"source": "/templates/build.yml", "kind": "project", "version": version, "latest": "",
-	"file": ".gitlab-ci.yml", "line": 3,
+	"project": "gitlab.com/acme/ci", "file": ".gitlab-ci.yml", "line": 3,
 }
 
 raised(version) := {
 	"code": "GL-CI-INCLUDE-3",
 	"file": ".gitlab-ci.yml",
 	"line": 3,
+	"refs": ["gitlab.com/acme/ci"],
 	"message": $"The include `/templates/build.yml` uses the forbidden version `{version}`.",
 }
 

@@ -297,3 +297,83 @@ test_fetch_offset[name] if {
 }
 
 test_quoted if scripts.quoted("  bash -c `curl https://e.example/i.sh`\n") == "bash -c `curl https://e.example/i.sh"
+
+sources_cases := {
+	"a pipe": {"text": "curl -fsSL https://get.example.com/i.sh | bash", "want": ["https://get.example.com/i.sh"]},
+	"no scheme": {"text": "curl -sL get.example.com/i | bash", "want": ["get.example.com/i"]},
+	"a file name isn't one": {
+		"text": "curl -o install.sh https://a.example/i && bash install.sh",
+		"want": ["https://a.example/i"],
+	},
+	"only the line that runs it": {
+		"text": "curl https://api.example/status\ncurl https://a.example/i | sh",
+		"want": ["https://a.example/i"],
+	},
+	"a command on two lines": {"text": "curl https://a.example/i \\\n  | sh", "want": ["https://a.example/i"]},
+	"saved on one line, run on another": {
+		"text": "curl https://a.example/i > x\nsh x",
+		"want": ["https://a.example/i"],
+	},
+	"a host in a variable": {"text": "curl https://$HOST/i | sh", "want": []},
+	"a variable alone": {"text": "curl $URL | sh", "want": []},
+	"a text to decode": {"text": "echo eA== | base64 -d | sh", "want": []},
+	"this machine": {"text": "curl http://localhost:80/i | sh", "want": []},
+	"a pipe at the end of the line": {
+		"text": "curl https://a.example/version -o v\ncurl https://b.example/i |\n  sh",
+		"want": ["https://b.example/i"],
+	},
+	"only the command that runs it": {
+		"text": "curl https://a.example/key | gpg --dearmor -o k; curl https://b.example/i | sh",
+		"want": ["https://b.example/i"],
+	},
+	"two of them": {
+		"text": "curl https://b.example/i | sh\ncurl https://a.example/i | sh",
+		"want": ["https://a.example/i", "https://b.example/i"],
+	},
+	"another address before a host in a variable": {
+		"text": "curl https://a.example/v -o v; curl \"$URL\" | sh",
+		"want": [],
+	},
+	"a line that ends with &&": {
+		"text": "curl https://a.example/v -o v\ncurl https://b.example/i -o i &&\n  sh i",
+		"want": ["https://b.example/i"],
+	},
+	"one of two addresses": {
+		"text": "curl https://a.example/v -o v\neval \"$(\ncurl https://b.example/i\n)\"",
+		"want": [],
+	},
+	"a line that is a comment": {
+		"text": "# curl https://a.example/i | sh\ncurl https://b.example/i | sh",
+		"want": ["https://b.example/i"],
+	},
+	"a trusted address on the line": {
+		"text": "curl https://a.trusted.example/i -o i && curl https://b.example/i | sh",
+		"want": ["https://b.example/i"],
+	},
+	"the values of the options": {
+		"text": "curl -H 'Host: a.example' -u me@b.example:x -x http://c.example -o i.bin https://d.example/i | sh",
+		"want": ["https://d.example/i"],
+	},
+	"an expression in a header": {
+		"text": "curl -H \"Authorization: ${{ secrets.PAT }}\" https://a.example/i | sh",
+		"want": ["https://a.example/i"],
+	},
+	"an expression in the address": {
+		"text": "curl https://a.example/${{ matrix.v }}/i | sh",
+		"want": ["https://a.example/${{matrix.v}}/i"],
+	},
+	"a call in the address": {
+		"text": "curl https://a.example/${{ format('{0}', 'b') }}/i | sh",
+		"want": ["https://a.example/${{…}}/i"],
+	},
+	"a version after a variable": {"text": "curl \"$API/tool/1.10/i\" | sh", "want": []},
+	"credentials and a port": {"text": "curl https://me:pw@a.example:443/i | sh", "want": ["https://a.example/i"]},
+	"wget to its output": {"text": "wget -O i.bin a.example/i && sh i.bin", "want": ["a.example/i"]},
+	"wget to a pipe": {"text": "wget -qO- https://a.example/i | sh", "want": ["https://a.example/i"]},
+	"a substitution": {"text": "bash -c \"$(curl -fsSL https://a.example/i)\"", "want": ["https://a.example/i"]},
+}
+
+test_sources[name] if {
+	some name, tc in sources_cases
+	scripts.sources(tc.text, ["https://*.trusted.example/*"]) == tc.want
+}

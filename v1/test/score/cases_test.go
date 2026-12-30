@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -15,7 +16,9 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github"
+	githubdocument "github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	githubmodel "github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/source"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab"
 	gitlabmodel "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
@@ -55,8 +58,16 @@ var (
 		"untrusted_code":        {"GH-WORKFLOW-TRIGGERS-2", "GH-WORKFLOW-TRIGGERS-3", "GH-WORKFLOW-TRIGGERS-4", "GL-PROJECT-VARIABLES-1"},
 		"poisoned_cache":        {"GH-WORKFLOW-TRIGGERS-1"},
 		"poisoned_gitlab_cache": {"GL-CI-CACHE-1", "GL-PROJECT-CACHE-1"},
+		"malicious_dependency":  {"GH-WORKFLOW-USES-5"},
+		"vulnerable_dependency": {"GH-WORKFLOW-USES-5"},
 	}
-	laterPaths = []string{"malicious_dependency", "vulnerable_dependency", "agent_on_their_code"}
+	laterPaths     = []string{"agent_on_their_code"}
+	laterExposures = map[string]string{
+		"gitlab-remote-include-release":                   "no check finds a remote include that can change",
+		"mise-github-tool-no-checksum":                    "the paths don't read mise yet",
+		"radar-2026-10-15-clickhouse-clickhouse-analyzer": "v1 doesn't read what the token can do by default",
+		"radar-2026-10-15-clickhouse-clickhouse-cs":       "no check finds a download that PowerShell runs",
+	}
 )
 
 type branch struct {
@@ -82,13 +93,22 @@ type environment struct {
 }
 
 type action struct {
-	RefKind           string         `yaml:"ref_kind"`
-	RedirectedOwner   string         `yaml:"redirected_owner"`
-	MutableRemoteExec map[string]any `yaml:"mutable_remote_exec"`
+	RefKind           string    `yaml:"ref_kind"`
+	RedirectedOwner   string    `yaml:"redirected_owner"`
+	MutableRemoteExec *download `yaml:"mutable_remote_exec"`
+}
+
+type download struct {
+	Tier     string `yaml:"tier"`
+	URL      string `yaml:"url"`
+	File     string `yaml:"file"`
+	Guard    string `yaml:"download_guard"`
+	Verified bool   `yaml:"download_verified"`
 }
 
 type advisory struct {
 	Action   string   `yaml:"action"`
+	Version  string   `yaml:"version"`
 	ID       string   `yaml:"id"`
 	Severity string   `yaml:"severity"`
 	CWEs     []string `yaml:"cwes"`
@@ -137,6 +157,11 @@ func TestPaths(t *testing.T) {
 				assert.Less(t, worst, c.Letter, "v1 finds this path now: move its kind to pathCodes")
 			default:
 				assert.Contains(t, "ABC", c.Letter, "a D or an E needs a path")
+				if reason, later := laterExposures[filepath.Base(dir)]; later {
+					assert.Less(t, worst, c.Letter, "v1 finds this exposure now, so remove it from laterExposures: %s", reason)
+					return
+				}
+				assert.Equal(t, c.Letter == "C", worst == "C")
 				assert.LessOrEqual(t, worst, c.Letter)
 			}
 		})
@@ -150,6 +175,10 @@ func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	require.NoError(t, err)
 	doc.Imports.Actions = append(importedActions(t, filepath.Join(dir, "imports")), checkouts(t)...)
 	doc.Environments, doc.WorkflowStates = settings(c)
+	if name, ok := strings.CutPrefix(c.Source, "https://"); ok {
+		doc.Repository = name
+	}
+	doc.Facts = facts(c)
 	in := analyzer.Input{Log: zerolog.Nop(), Degraded: &analyzer.Degraded{}}
 	doc.Degraded = in.Degraded
 	cfg := loadConfig(t, repository)
@@ -157,6 +186,29 @@ func githubPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	require.NoError(t, err)
 	assert.Empty(t, in.Degraded.List())
 	return got.Paths
+}
+
+func facts(c scoreCase) githubdocument.Facts {
+	out := githubdocument.Facts{Vulnerabilities: map[string][]githubmodel.SecurityVulnerability{}, Sources: map[string]*githubdocument.Source{}, Tags: map[string]string{}, Categories: map[string][]string{}}
+	for _, a := range c.Advisories {
+		ref, _ := githubmodel.ActionReference(a.Action, githubmodel.Reference{})
+		v := githubmodel.SecurityVulnerability{VulnerableVersionRange: ">= 0"}
+		v.Advisory.GhsaID = a.ID
+		out.Categories[a.ID] = a.CWEs
+		out.Tags[githubdocument.TagKey(ref.Repository(), ref.Ref)] = a.Version
+		out.Vulnerabilities[ref.Repository()] = append(out.Vulnerabilities[ref.Repository()], v)
+	}
+	for uses, a := range c.Actions {
+		download := a.MutableRemoteExec
+		if download == nil || download.Verified {
+			continue
+		}
+		ref, _ := githubmodel.ActionReference(uses, githubmodel.Reference{})
+		out.Sources[ref.Key()] = &githubdocument.Source{Unread: []string{}, Commands: []source.Command{{
+			How: source.Piped, Text: "curl " + download.URL + " | sh", Command: "curl " + download.URL + " | sh", File: download.File, Line: 1, Missing: download.Guard,
+		}}}
+	}
+	return out
 }
 
 func importedActions(t *testing.T, dir string) []*githubmodel.Action {
@@ -190,6 +242,7 @@ func gitlabPaths(t *testing.T, dir string, c scoreCase) []finding.Path {
 	if c.SeparatedCaches != nil {
 		doc.CacheSettings = &gitlabmodel.CacheSettings{SeparatedCaches: *c.SeparatedCaches}
 	}
+	doc.Project = &gitlabmodel.Project{Path: "own-group/project", Host: "gitlab.com", RegistryHost: "registry.gitlab.com", DefaultBranch: c.DefaultBranch}
 	cfg := loadConfig(t, repository)
 	got, err := gitlab.Judge(t.Context(), analyzer.Input{Log: zerolog.Nop()}, doc, gitlab.New(cfg.Gitlab, cfg.Capabilities).Controls())
 	require.NoError(t, err)

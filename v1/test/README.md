@@ -61,9 +61,11 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
   to report, `own` for Plumber's repositories and examples, and `written` for a case made for this suite.
 - `path` names the kind of attack path that gives the letter, and every D and E has one. v1 finds `injected_text`, a
   stranger's text that runs in a script, `untrusted_code`, a stranger's code or files that a job downloads and runs, and
-  `poisoned_cache`, either of them in a job that writes the cache of a release, and `poisoned_gitlab_cache`, a
-  stranger's code in a cache that GitLab doesn't keep apart. It doesn't find the others yet: `agent_on_their_code`,
-  `malicious_dependency` and `vulnerable_dependency`.
+  `poisoned_cache`, either of them in a job that writes the cache of a release, `poisoned_gitlab_cache`, a
+  stranger's code in a cache that GitLab doesn't keep apart, and `malicious_dependency` and `vulnerable_dependency`, a
+  dependency that an advisory names. It doesn't find `agent_on_their_code` yet.
+- A C has no `path`: it is a supply chain exposure, and v1 must find one. `laterExposures` in the test lists the few that
+  it doesn't find yet, with the reason.
 - A fact that `case.yaml` leaves out is unknown.
 - Code belongs to the repository's own organization when its owner has the same name: the owner on GitHub, the top-level
   group on GitLab. Anything else is a third party, a website of the same company included. GitHub's own actions, such
@@ -76,8 +78,8 @@ letter from the meaning of each [grade](../docs/glossary.md), never from what th
   verdict in more detail, with the tiers of the old score.
 
 `TestCases` checks that each case is complete and that v1 reads its files without a problem. `TestPaths` looks for the
-attack paths: the worst one must have the letter and the kind of the case. No path can be worse than the letter of a case
-without a `path`. A case whose kind v1 doesn't find yet fails once v1 finds a path with its letter. v1 doesn't compute a
+attack paths: the worst one must have the letter and the kind of the case. A case without a `path` must have an exposure
+when its letter is C, and nothing at all when it is an A or a B. A case whose kind v1 doesn't find yet fails once v1 finds a path with its letter. v1 doesn't compute a
 letter for the whole repository yet.
 
 To add a case, create its folder and write the letter and the reason before you run the CLI on it. Each new public attack

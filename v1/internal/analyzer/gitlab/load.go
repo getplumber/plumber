@@ -135,6 +135,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	included := []model.Included{}
 	for _, inc := range p.Includes {
 		entry := model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref)
+		entry.Project = inc.Project
 		entry.Plumber.RefFacts = inc.Plumber.RefFacts
 		included = append(included, entry)
 		if inc.Plumber.Err != nil {

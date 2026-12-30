@@ -1,0 +1,20 @@
+on: push
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: acme/test@v1
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container:
+      image: node:22
+    permissions:
+      contents: write
+    steps:
+      - uses: acme/publish@v1
+        with:
+          token: ${{ secrets.NPM_TOKEN }}
+      - run: curl -fsSL https://get.example.com/install.sh | sh

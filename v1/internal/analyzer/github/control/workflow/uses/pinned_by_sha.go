@@ -36,14 +36,9 @@ func PinnedBySHA(cfg configworkflow.PinnedBySHA) check.Check {
 	return check.New("pinned_by_sha", "github.workflow.uses.pinned_by_sha", cfg, func(doc *document.Document) (any, error) {
 		return pinnedInput{
 			References: doc.References(), Revisions: doc.Facts.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
-			Repository: repository(doc), Config: settings,
+			Repository: doc.RepositoryPath(), Config: settings,
 		}, nil
 	}).Reads(need.Workflows, need.Imports, check.Optional(need.Revisions), check.Optional(need.Lockfile)).
 		WarnsOffline("the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release").
 		WarnsOffline(unknownRepository, document.RepositoryVariable)
-}
-
-func repository(doc *document.Document) string {
-	_, name, _ := strings.Cut(doc.Repository, "/")
-	return strings.ToLower(name)
 }

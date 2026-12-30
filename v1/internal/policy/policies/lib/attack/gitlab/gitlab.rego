@@ -77,6 +77,30 @@ outside(job) if {
 	ref != "merge_requests"
 }
 
+# METADATA
+# description: The job also runs on a branch or a tag that may not be protected.
+# scope: document
+unprotected_outside(job) if {
+	_leaves_a_ref(job.except)
+	job.only == []
+}
+
+unprotected_outside(job) if {
+	_leaves_a_ref(job.except)
+	some ref in job.only
+	not ref in {"merge_requests", "main", "master"}
+	not ref in job.except
+}
+
+_leaves_a_ref(except) if {
+	some ref in {"branches", "tags"}
+	not ref in except
+}
+
+# METADATA
+# description: GitLab's own components.
+official := {"gitlab.com/components/", "gitlab.com/gitlab-org/"}
+
 _feature_only(except) if {
 	"tags" in except
 	some ref in except
@@ -134,14 +158,17 @@ reachable(v, environment) if {
 # description: A secret of the settings that a job of this environment gets on a protected branch.
 held(v, environment) if {
 	glob.match(v.environment, null, environment)
-	_secret(v)
+	secret(v)
 }
 
-_secret(v) if v.masked
+# METADATA
+# description: The variable looks like a secret.
+# scope: document
+secret(v) if v.masked
 
-_secret(v) if v.type == "file"
+secret(v) if v.type == "file"
 
-_secret(v) if regex.match(_secret_name, v.name)
+secret(v) if regex.match(_secret_name, v.name)
 
 _secret_name := `(?i)token|secret|passw|credential|key(s|store|file|pass)?\d*(_|$)|(^|_)(pass|pwd|pat)(_|$)`
 

@@ -3,6 +3,7 @@ package document
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
@@ -59,10 +60,16 @@ type Document struct {
 	references     []Reference
 	hostsOnce      sync.Once
 	hosts          []Host
+	callHosts      []Host
 	indexOnce      sync.Once
 	index          map[string]*model.Action
 	callersOnce    sync.Once
 	callers        map[string][]Caller
+}
+
+func (d *Document) RepositoryPath() string {
+	_, path, _ := strings.Cut(d.Repository, "/")
+	return strings.ToLower(path)
 }
 
 type called struct {

@@ -10,6 +10,7 @@ type Facts struct {
 	Repositories    map[string]model.Repository
 	Revisions       map[string]Revision
 	Vulnerabilities map[string][]model.SecurityVulnerability
+	Categories      map[string][]string
 	Tags            map[string]string
 	Sources         map[string]*Source
 	OwnSource       *Source

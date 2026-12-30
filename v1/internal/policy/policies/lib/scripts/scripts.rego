@@ -23,6 +23,85 @@ unverified(text, trusted_urls) if {
 }
 
 # METADATA
+# title: Sources of a script
+# description: |
+#   What the script downloads its code from: each command that is unverified
+#   on its own, or else the only address of the line, or of the script, that
+#   is. With several, nobody knows which one runs. An address that matches
+#   trusted_urls is left out, and so is one whose host is a variable, since
+#   nobody knows whose it is.
+sources(text, trusted_urls) := sort({s |
+	some line in lines
+	unverified(line, trusted_urls)
+	some s in _line_sources(line, trusted_urls)
+}) if {
+	lines := _lines(text)
+	some line in lines
+	unverified(line, trusted_urls)
+} else := _only({s | some line in _lines(text); some s in _known(line, trusted_urls)})
+
+# METADATA
+# title: Downloads of a command
+# description: The addresses that the command downloads from, without the credentials and the values of the options.
+downloads(text) := {address |
+	some command in _fetch_commands(_without_spaces(text))
+	some address in _addresses(command)
+	host := _target_host(address)
+	not contains(host, "$")
+	not _local_host(host)
+}
+
+_lines(text) := [line | some line in split(joined, "\n"); not regex.match(`^\s*#`, line)] if {
+	joined := regex.replace(regex.replace(text, `\\\r?\n`, " "), `(\||&&)[ \t]*\r?\n`, "$1 ")
+}
+
+_line_sources(line, trusted_urls) := {s | some part in risky; some s in _known(part, trusted_urls)} if {
+	risky := {part | some part in regex.split(`;|&&|\|\|`, line); unverified(part, trusted_urls)}
+	risky != set()
+} else := {s | some s in _only(_known(line, trusted_urls))}
+
+_known(text, trusted_urls) := {address | some address in downloads(text); not _trusted_target(address, trusted_urls)}
+
+_only(found) := [s | count(found) == 1; some s in found]
+
+_without_spaces(text) := regex.replace(short, `\$\{\{(?:\s|[^\s}]+\s)(?:[^}]|\}[^}])*\}\}`, "$${{…}}") if {
+	short := regex.replace(text, `\$\{\{\s*([^\s}]+)\s*\}\}`, "$${{$1}}")
+}
+
+_addresses(command) := urls if {
+	urls := {_address(word) | some word in _words(command); regex.match(`(?i)^(https?|ftps?)://`, word)}
+	urls != set()
+} else := {word |
+	some word in _words(command)
+	regex.match(_bare_host, word)
+	not regex.match(_file_name, split(word, "/")[0])
+}
+
+_address(url) := regex.replace(regex.replace(url, `^(\w+://)[^/@]*@`, "$1"), `^(\w+://[^/:]+):(?:80|443)(/|$)`, "$1$2")
+
+_words(command) := {word |
+	some raw in regex.split(`\s+`, regex.replace(_without_options(command), `["']`, ""))
+	word := trim(raw, "()`")
+	word != ""
+}
+
+_without_options(command) := regex.replace(regex.replace(command, _value_option, " "), `[0-9&]?>+[ \t]*\S+`, " ") if {
+	regex.match(`(?i)^curl`, command)
+} else := regex.replace(regex.replace(command, _wget_value_option, " "), `[0-9&]?>+[ \t]*\S+`, " ")
+
+_value := `(?:[ \t]*"[^"]*"|[ \t]*'[^']*'|[ \t]+[^\s"']\S*)`
+
+_value_option := concat("", [
+	`[ \t](?:-[a-zA-Z]*[oHuxdeAbFTmwKEXrCDc]|--(?:output|header|user|proxy|data[a-z-]*|referer|user-agent|`,
+	$`cookie|cookie-jar|form|request|write-out|cacert|cert|key|resolve|connect-to))=?{_value}`,
+])
+
+_wget_value_option := concat("", [
+	`[ \t](?:-[a-zA-Z]*[OoPUt]|--(?:output-document|output-file|header|user|password|referer|user-agent|`,
+	$`post-data|directory-prefix))=?{_value}`,
+])
+
+# METADATA
 # title: Line of the fetch
 # description: |
 #   The index of the first line of the script that fetches from the network

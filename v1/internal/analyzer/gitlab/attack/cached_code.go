@@ -56,6 +56,6 @@ func sharedBy(findings []finding.Finding, job string, c document.Cache) *link {
 	if i < 0 {
 		return nil
 	}
-	f := findings[i]
-	return &link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}
+	out := linkOf(findings[i])
+	return &out
 }

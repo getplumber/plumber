@@ -79,11 +79,42 @@ test_finding if {
 	found := policy.deny with input as input_of(step, {"commands": [object.union(first, {"line": 7}), first]})
 	found == {{
 		"code": "GH-WORKFLOW-USES-8", "file": "ci.yml", "line": 5, "job": "build",
+		"refs": ["acme/a@v1", "https://x.example/i"], "missing": "",
 		"message": concat("", [
 			"Job `build` uses the action `acme/a@v1`, whose source runs remote code that can change: ",
 			"`curl https://x.example/i | sh` (u#L3). No commit SHA pins that code.",
 		]),
 	}}
+}
+
+refs_cases := {
+	"a download": {
+		"source": {"commands": [piped("curl https://x.example/i | sh")]},
+		"want": ["acme/a@v1", "https://x.example/i"],
+	},
+	"an image": {"source": {"image": image("", "")}, "want": ["acme/a@v1", "docker://acme/a"]},
+	"decoded code downloads nothing": {"source": {"commands": [decoded]}, "want": []},
+	"a file that isn't read": {"source": {"unread": ["v"]}, "want": []},
+}
+
+test_refs[name] if {
+	some name, tc in refs_cases
+	found := policy.deny with input as input_of(step, tc.source)
+	{f.refs | some f in found} == {tc.want}
+}
+
+missing_cases := {
+	"every download needs the same missing tool": {"tools": ["rustup", "rustup"], "want": {"rustup"}},
+	"one download needs nothing": {"tools": ["rustup", ""], "want": {""}},
+}
+
+test_missing[name] if {
+	some name, tc in missing_cases
+	found := policy.deny with input as input_of(step, {"commands": [
+	object.union(piped("curl https://x.example/i | sh"), {"line": i, "missing": tool}) |
+		some i, tool in tc.tools
+	]})
+	{f.missing | some f in found} == tc.want
 }
 
 own_cases := {
@@ -100,7 +131,10 @@ own_cases := {
 test_own[name] if {
 	some name, tc in own_cases
 	found := policy.deny with input as {"references": [], "sources": {}, "own": source_of(tc.source)}
-	found == {{"code": tc.code, "file": "u", "line": tc.line, "job": "", "message": tc.message}}
+	found == {{
+		"code": tc.code, "file": "u", "line": tc.line, "job": "",
+		"refs": [], "missing": "", "message": tc.message,
+	}}
 }
 
 step := {

@@ -44,9 +44,24 @@ func runsOn(node *yaml.Node, lists labelLists, combinations func() []map[string]
 		}
 	}
 	out.Labels = lists.of(labels)
-	readsMatrix := func(s Scalar) bool { return matrixValueExpr.MatchString(s.Value) }
+	readsMatrix := func(s Scalar) bool { return matrixNestedExpr.MatchString(s.Value) }
 	if readsMatrix(out.Group) || slices.ContainsFunc(out.Labels, readsMatrix) {
 		out.Plumber.Combinations = combinations()
+	}
+	return out
+}
+
+func (r *RunsOn) Runners() []string {
+	out := []string{}
+	if r == nil || r.Group != (Scalar{}) {
+		return out
+	}
+	for _, label := range r.Labels {
+		resolved := expandMatrix(matrixNestedExpr, label.Value, func() []map[string]string { return r.Plumber.Combinations })
+		if resolved == nil {
+			resolved = []string{label.Value}
+		}
+		out = append(out, resolved...)
 	}
 	return out
 }

@@ -508,6 +508,9 @@ Verifies that container images referenced in the pipeline are pulled only from a
 
 Flags container images referenced by mutable or forbidden tags (such as latest) and, when configured, requires images to be pinned by digest.
 
+A finding here can start an attack path, which also needs the CI/CD variables of the project settings. Without the
+Maintainer role, the check runs and shows no path.
+
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
@@ -573,6 +576,9 @@ Maintainer role, the check runs and shows no path.
 #### `gitlab.ci.script.unverified_scripts`
 
 Detects pipeline jobs that execute a script without integrity verification, such as piping a remote download directly into a shell.
+
+A finding here can start an attack path, which also needs the CI/CD variables of the project settings. Without the
+Maintainer role, the check runs and shows no path.
 
 | Key | Type | Description |
 |---|---|---|
@@ -683,6 +689,9 @@ Verifies that included CI/CD components and templates use the latest available v
 #### `gitlab.ci.include.forbidden_versions`
 
 Flags included CI/CD components and templates that use a version forbidden by the configuration, such as a mutable branch reference. The patterns are globs, where `*` matches any text and `{main,master}` matches either name. The default branch is the project's. An offline run without `CI_DEFAULT_BRANCH` doesn't know it, so only the patterns count, and it says so.
+
+A finding here can start an attack path, which also needs the CI/CD variables of the project settings. Without the
+Maintainer role, the check runs and shows no path.
 
 | Key | Type | Description |
 |---|---|---|

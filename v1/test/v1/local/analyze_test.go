@@ -52,6 +52,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-imports", args: []string{"analyze", "--offline"}, dir: "imports"},
 		{name: "analyze-offline-attack-path", args: []string{"analyze", "--offline"}, dir: "issue-title"},
 		{name: "analyze-offline-fork-files", args: []string{"analyze", "--offline", "--controls", "github.workflow.triggers"}, dir: "fork-files"},
+		{name: "analyze-offline-dependencies", args: []string{"analyze", "--offline"}, dir: "dependencies"},
 		{name: "analyze-offline-gitlab-cache", args: []string{"analyze", "--offline", "--controls", "gitlab.ci.cache"}, dir: "gitlab-cache"},
 		{name: "analyze-offline-nothing", args: []string{"analyze", "--offline"}},
 		{name: "analyze-offline-gitlab", args: []string{"analyze", "--offline"}, inputs: []string{".gitlab-ci.yml"}, clone: "https://gitlab.com/g/p.git"},

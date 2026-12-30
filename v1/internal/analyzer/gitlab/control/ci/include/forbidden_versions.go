@@ -21,7 +21,7 @@ type forbiddenVersionsSettings struct {
 func ForbiddenVersions(cfg configci.ForbiddenVersions) check.Check {
 	ck := check.New("forbidden_versions", "gitlab.ci.include.forbidden_versions", cfg, func(doc *document.Document) (any, error) {
 		return forbiddenVersionsOf(doc, cfg), nil
-	}).Reads(need.Pipeline, check.Optional(need.Project))
+	}).Reads(need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables))
 	if cfg.DefaultBranchIsForbiddenVersion {
 		ck = ck.WarnsOffline("the default branch isn't known without "+document.DefaultBranchVariable+", so default_branch_is_forbidden_version adds no version", document.DefaultBranchVariable)
 	}

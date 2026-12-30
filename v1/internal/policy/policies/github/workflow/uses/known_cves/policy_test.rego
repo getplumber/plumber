@@ -70,6 +70,8 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 5,
 		"job": "build",
+		"refs": ["acme/a@v1"],
+		"advisories": ["GHSA-1", "GHSA-2"],
 		"message": concat("", [
 			"Job `build` uses the action `acme/a@v1`, which has published security advisories: ",
 			"GHSA-1 (https://github.com/advisories/GHSA-1), GHSA-2 (https://github.com/advisories/GHSA-2).",

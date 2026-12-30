@@ -195,6 +195,52 @@ jobs:
 	}
 }
 
+func TestDocumentCallHosts(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		hosts []string
+	}
+	tests := []struct {
+		name  string
+		files map[string]string
+		want  want
+	}{
+		{name: "no call", files: map[string]string{"ci.yml": "on: push\njobs:\n  a: {steps: [{run: ls}]}\n"}},
+		{
+			name: "what each call gives, without what its own file keeps",
+			files: map[string]string{
+				"ci.yml": `on: push
+env: {KEPT: "${{ secrets.KEPT }}"}
+jobs:
+  named:
+    uses: acme/ci/.github/workflows/x.yml@v1
+    permissions: {contents: write}
+    secrets: {token: "${{ secrets.A }}"}
+  all:
+    uses: ./.github/workflows/called.yml
+    secrets: inherit
+`,
+				"called.yml": "on: workflow_call\njobs:\n  inner:\n    uses: acme/ci/.github/workflows/y.yml@v1\n    secrets: {token: \"${{ secrets.B }}\"}\n",
+			},
+			want: want{hosts: []string{
+				"ci.yml/named if=[] environments=[] secrets=[A:7] permissions=[contents:write:6] places=[ci.yml named []]",
+				"ci.yml/all if=[] environments=[] secrets=[*:10] permissions=[] places=[ci.yml all []]",
+				"called.yml/inner if=[] environments=[] secrets=[B:5] permissions=[] places=[called.yml inner []]",
+			}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got []string
+			for _, h := range documentOf(t, tt.files, nil).CallHosts() {
+				got = append(got, describe(h))
+			}
+			assert.ElementsMatch(t, tt.want.hosts, got)
+		})
+	}
+}
+
 func nested() map[string]string {
 	out := map[string]string{}
 	for i := range maxHostDepth {

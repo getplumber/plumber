@@ -136,11 +136,20 @@ func (p Place) After(i int) []PlacedStep {
 }
 
 func (d *Document) Hosts() []Host {
-	d.hostsOnce.Do(func() { d.hosts = d.findHosts() })
+	d.findHostsOnce()
 	return d.hosts
 }
 
-func (d *Document) findHosts() []Host {
+func (d *Document) CallHosts() []Host {
+	d.findHostsOnce()
+	return d.callHosts
+}
+
+func (d *Document) findHostsOnce() {
+	d.hostsOnce.Do(func() { d.hosts, d.callHosts = d.findHosts() })
+}
+
+func (d *Document) findHosts() (found, calls []Host) {
 	h := hosts{workflows: d.workflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
 	for _, w := range d.Workflows {
 		if len(Run{Workflow: w}.Events()) > 0 {
@@ -150,13 +159,14 @@ func (d *Document) findHosts() []Host {
 	if h.left < 0 {
 		d.Degraded.NotRead("the attack paths of the workflows", "their jobs run too many actions")
 	}
-	return h.found
+	return h.found, h.calls
 }
 
 type hosts struct {
 	workflows map[string]*model.Workflow
 	actions   map[string]*model.Action
 	found     []Host
+	calls     []Host
 	left      int
 }
 
@@ -184,7 +194,14 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 		}
 		conditions, environments := h.waits(w, job)
 		conditions, environments = slices.Concat(from.conditions, conditions), slices.Concat(from.environments, environments)
+		host := Host{
+			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
+			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
+			CacheMode: cache,
+			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
+		}
 		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
+			h.calls = append(h.calls, host)
 			if called := h.workflows[ref.Key()]; called != nil && from.depth < maxHostDepth {
 				h.workflow(called, caller{
 					started: from.started, conditions: conditions, environments: environments, passes: passedSecrets(job.Secrets, from.passes),
@@ -192,12 +209,6 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 				})
 			}
 			continue
-		}
-		host := Host{
-			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
-			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
-			CacheMode: cache,
-			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
 		}
 		h.places(&host, host.Places[0], w.Plumber.Reference, nil)
 		h.found = append(h.found, host)
@@ -370,13 +381,24 @@ func secretsOf(w *model.Workflow, job model.Job, passes func(string) []string) [
 			}
 		}
 	}
-	groups := []map[string]model.Scalar{w.Env, job.Env}
+	var groups []map[string]model.Scalar
+	if job.Uses == "" {
+		groups = append(groups, w.Env, job.Env)
+	}
 	for _, s := range job.Steps {
 		add(s.Run)
 		groups = append(groups, s.Env, s.With)
 	}
 	for _, c := range job.Containers() {
 		groups = append(groups, c.Env, c.Credentials)
+	}
+	if job.Secrets != nil {
+		groups = append(groups, job.Secrets.Named)
+		if job.Secrets.Inherit.Value != "" {
+			for _, name := range passes(EverySecret) {
+				lines[name] = job.Secrets.Inherit.Line
+			}
+		}
 	}
 	for _, group := range groups {
 		for _, value := range group {
