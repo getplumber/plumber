@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"runtime"
@@ -66,8 +65,7 @@ func TestResolveVersion(t *testing.T) {
 func TestExitCode(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		code   int
-		stderr string
+		code int
 	}
 	tests := []struct {
 		name string
@@ -76,22 +74,20 @@ func TestExitCode(t *testing.T) {
 	}{
 		{name: "no error", err: nil, want: want{code: exitcode.Passed}},
 		{
-			name: "an exit error gives its code and prints nothing",
+			name: "an exit error gives its code",
 			err:  fmt.Errorf("wrapped: %w", &exitcode.Error{Code: exitcode.BelowMinimum}),
 			want: want{code: exitcode.BelowMinimum},
 		},
 		{
-			name: "any other error is printed",
+			name: "any other error is fatal",
 			err:  errors.New("unknown command"),
-			want: want{code: exitcode.Fatal, stderr: "The command is terminated due to an error: unknown command\n"},
+			want: want{code: exitcode.Fatal},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			var stderr bytes.Buffer
-			assert.Equal(t, tt.want.code, exitCode(tt.err, &stderr))
-			assert.Equal(t, tt.want.stderr, stderr.String())
+			assert.Equal(t, tt.want.code, exitCode(tt.err))
 		})
 	}
 }

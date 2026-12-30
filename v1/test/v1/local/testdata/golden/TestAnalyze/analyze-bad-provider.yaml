@@ -2,4 +2,4 @@ command: plumber analyze --provider bogus a/b
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: --provider is github or gitlab (got "bogus")
+  ERR --provider is github or gitlab (got "bogus")

@@ -3,6 +3,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,6 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
 	"github.com/getplumber/plumber/v1/internal/cli/terminal"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
 
@@ -47,7 +49,7 @@ includes, and the repository settings. It reports the findings and a score.`,
 			if err != nil {
 				return err
 			}
-			c.log = log.New(cmd.ErrOrStderr(), level, terminal.UseColor(flag.NoColor(cmd), cmd.ErrOrStderr()))
+			c.log = newLogger(cmd, level)
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -71,5 +73,15 @@ includes, and the repository settings. It reports the findings and a score.`,
 }
 
 func (c *rootCommand) Execute(ctx context.Context) error {
-	return c.cmd.ExecuteContext(ctx)
+	cmd, err := c.cmd.ExecuteContextC(ctx)
+	if _, reported := errors.AsType[*exitcode.Error](err); err != nil && !reported {
+		logger := newLogger(cmd, zerolog.ErrorLevel)
+		logger.Error().Msg(err.Error())
+	}
+	return err
+}
+
+func newLogger(cmd *cobra.Command, level zerolog.Level) zerolog.Logger {
+	w := cmd.ErrOrStderr()
+	return log.New(w, level, terminal.UseColor(flag.NoColor(cmd), w))
 }

@@ -2,4 +2,4 @@ command: plumber config validate -c legacy.plumber.yaml
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: read legacy.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it
+  ERR read legacy.plumber.yaml: this is a v0 configuration: run "plumber config migrate" to rewrite it

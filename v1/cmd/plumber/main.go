@@ -2,8 +2,6 @@ package main
 
 import (
 	"errors"
-	"fmt"
-	"io"
 	"os"
 	"runtime/debug"
 	"strings"
@@ -20,18 +18,16 @@ var (
 )
 
 func main() {
-	os.Exit(exitCode(cli.Execute(buildInfo()), os.Stderr))
+	os.Exit(exitCode(cli.Execute(buildInfo())))
 }
 
-func exitCode(err error, w io.Writer) int {
-	exitErr, ok := errors.AsType[*exitcode.Error](err)
-	switch {
-	case err == nil:
+func exitCode(err error) int {
+	if err == nil {
 		return exitcode.Passed
-	case ok:
+	}
+	if exitErr, ok := errors.AsType[*exitcode.Error](err); ok {
 		return exitErr.Code
 	}
-	_, _ = fmt.Fprintf(w, "The command is terminated due to an error: %v\n", err) //nolint:errcheck // nowhere left to report a failed write to stderr
 	return exitcode.Fatal
 }
 

@@ -2,4 +2,4 @@ command: plumber analyze
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: no target given, and <WORK> isn't a git clone: give a target, such as owner/repo
+  ERR no target given, and <WORK> isn't a git clone: give a target, such as owner/repo

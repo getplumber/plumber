@@ -111,8 +111,8 @@ one of them differs.
   ([ADR 0018](decisions/0018-read-a-remote-repository-through-a-sparse-clone.md)).
 - Every command and flag has a description, and a test fails when one hasn't.
 - No package-level state: no flag variables, and no `init` that registers anything.
-- A command writes its output to cobra's writers and returns its errors, which `main` prints. `analyze` also takes a
-  logger and logs the errors of its run. Only `main` exits
+- A command writes its output to cobra's writers and returns its errors, which the root command logs. `analyze` also
+  takes a logger and logs the errors of its run. Only `main` exits
   ([ADR 0002](decisions/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of every
   node, and each check builds its policy's input from it in Go, in a package per control under its analyzer, such as

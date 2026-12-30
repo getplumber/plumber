@@ -2,4 +2,4 @@ command: plumber explain GL-CI-IMAGE-1
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: GL-CI-IMAGE-1 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'
+  ERR GL-CI-IMAGE-1 belongs to gitlab.ci.image; run 'plumber explain gitlab.ci.image'

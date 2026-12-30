@@ -2,4 +2,4 @@ command: plumber analyze --provider github a/b --controls github.workflow.contai
 exit: 2
 stdout: ""
 stderr: |
-  The command is terminated due to an error: --controls and --skip-controls can't be used together
+  ERR --controls and --skip-controls can't be used together
