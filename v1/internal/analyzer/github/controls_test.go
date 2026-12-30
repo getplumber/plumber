@@ -61,6 +61,7 @@ func TestControls(t *testing.T) {
 				"workflow.triggers.untrusted_cache_writes: github.workflow.triggers.untrusted_cache_writes, reads workflows, imports",
 				"workflow.triggers.dangerous_triggers: github.workflow.triggers.dangerous_triggers, reads workflows, imports, environments, workflow states",
 				"workflow.triggers.untrusted_checkout: github.workflow.triggers.untrusted_checkout, reads workflows, imports, environments, workflow states",
+				"workflow.triggers.untrusted_artifacts: github.workflow.triggers.untrusted_artifacts, reads workflows, imports, environments, workflow states",
 				"workflow.permissions.missing_permissions: github.workflow.permissions.missing_permissions, reads workflows",
 				"workflow.permissions.write_all_permissions: github.workflow.permissions.write_all_permissions, reads workflows",
 				"workflow.syntax.invalid_workflows: github.workflow.syntax.invalid_workflows, reads workflows",

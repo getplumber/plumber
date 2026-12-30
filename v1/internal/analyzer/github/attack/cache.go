@@ -8,6 +8,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
@@ -56,7 +57,7 @@ func restorers(doc *document.Document, jobs []job) []restorer {
 		}
 		out = append(out, restorer{
 			Name: host.Job.ID, File: host.Workflow.Plumber.Path, Line: host.Job.Plumber.Line,
-			Started: host.Started.Plumber.Path, State: stateOf(doc, host.Started), CacheMode: host.CacheMode.Value, Steps: usedActions(doc, host),
+			Started: host.Started.Plumber.Path, State: stranger.StateOf(doc, host.Started), CacheMode: host.CacheMode.Value, Steps: usedActions(doc, host),
 			Secrets:     append([]document.Secret{}, host.Secrets...),
 			Permissions: append([]document.Permission{}, host.Permissions...),
 		})
@@ -105,7 +106,7 @@ func effectiveInputs(doc *document.Document, s model.Step) (inputs map[string]st
 			}
 		}
 	}
-	maps.Copy(defaults, inputsOf(s))
+	maps.Copy(defaults, stranger.Inputs(s))
 	return defaults, read
 }
 

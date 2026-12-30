@@ -2,7 +2,8 @@
 # title: A stranger's code runs in a job
 # description: |
 #   The input gives each checkout that a finding says fetches a fork's code,
-#   once for each job that runs it, with the steps that come after it. A path
+#   once for each job that runs it, with the steps that come after it. A step
+#   that downloads the files of a fork's run counts as a checkout too. A path
 #   needs an event that a stranger starts, a checkout that really fetches
 #   their code, a later step that runs it, and something worth reaching.
 #   actions/checkout refuses a fork's code in a pull_request_target or
@@ -23,7 +24,7 @@ paths contains {
 	"title": github.title(event, ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
-		attack.link(job.link, "the job downloads their code"),
+		attack.link(job.link, _brings(job.step.uses)),
 		attack.runs(step),
 		stops,
 		ending.steps,
@@ -37,7 +38,7 @@ paths contains {
 		github.starts(job, started)
 		_fetches(started, job)
 		not _refused(started.name, job.checkout)
-		[doubts, _, ran] := _running_step(job, started.key)
+		some [doubts, ran] in _running(job, started.key)
 		found := array.flatten([
 			github.barriers(job, started),
 			_version(started.name, job),
@@ -60,6 +61,11 @@ _fetches(event, job) if {
 }
 
 _fetches(event, job) if _fork_branch(event, job)
+
+_fetches(event, job) if {
+	_artifact(job.step.uses)
+	event.upstream.event == "pull_request"
+}
 
 _commit(event, refs) if {
 	some ref in refs
@@ -92,6 +98,21 @@ _branches := {
 	"pull_request_target": `(?i)github\.(head_ref|event\.pull_request\.head\.ref)`,
 	"workflow_run": `(?i)github\.event\.workflow_run\.head_branch`,
 }
+
+_artifact(uses) if github.action(uses) != "actions/checkout"
+
+_running(job, key) := {found |
+	some [place, steps] in _places(job)
+	found := github.running_step(steps, place, key)
+}
+
+_places(job) := github.artifact_places(job.step, job.next) if {
+	_artifact(job.step.uses)
+} else := {github.checkout_place(job.step.folder, job.next)}
+
+_brings(uses) := "the job downloads files of their run" if {
+	_artifact(uses)
+} else := "the job downloads their code"
 
 _same_network("")
 
@@ -127,89 +148,8 @@ _allowed(allows) if not lower(allows) in {"", "false"}
 
 _version(event, job) := [github.barrier(job.link.file, job.link.line, text)] if {
 	event in _guarded_events
+	not _artifact(job.step.uses)
 	not job.checkout.read
 	not _allowed(job.checkout.allows)
 	text := "this version of the checkout may refuse a fork's code"
 } else := []
-
-_running_step(job, key) := [doubts, i, at] if {
-	[_, i, doubts, at] := min({[count(stops), i, stops, {"file": step.file, "line": step.line}] |
-		some i, step in job.next
-		i < _replaced(job)
-		github.passes(key, step.conditions)
-		stops := array.concat(github.guards(step, step.conditions, key), _doubts(step, job.checkout.path))
-	})
-}
-
-_replaced(job) := min({count(job.next)} | {i |
-	some i, step in job.next
-	github.action(step.uses) == "actions/checkout"
-	step.conditions == []
-	_folder(object.get(step.inputs, "path", "")) == _folder(job.checkout.path)
-	source := [object.get(step.inputs, name, "") | some name in ["ref", "repository"]]
-	not contains(concat(" ", source), "${{")
-})
-
-_folder(path) := "" if {
-	regex.match(`^(\.?/?|\$\{\{\s*github\.workspace\s*\}\}/?)$`, path)
-} else := trim_suffix(trim_prefix(path, "./"), "/")
-
-_doubts(step, path) := [] if {
-	_folder(path) == ""
-	_certain(step)
-} else := [github.barrier(step.file, step.line, "nothing proves that this step runs their code")] if {
-	not _harmless(step)
-}
-
-_certain(step) if startswith(step.uses, "./")
-
-_certain(step) if github.action(step.uses) in _runners
-
-_certain(step) if {
-	github.action(step.uses) == "docker/build-push-action"
-	regex.match(`^(\.|[\w-]+(/|$))`, object.get(step.inputs, "context", ""))
-}
-
-_certain(step) if {
-	github.action(step.uses) == "actions/github-script"
-	regex.match(_loads_their_file, object.get(step.inputs, "script", ""))
-}
-
-_certain(step) if attack.runs_code(step.commands)
-
-_loads_their_file := concat("", [
-	`\b(require|import)\s*\(\s*["'`, "`", `](\.{1,2}/|\$\{\{?\s*(github\.workspace|process\.env\.GITHUB_WORKSPACE))`,
-])
-
-_runners := {
-	"bahmutov/npm-install",
-	"borales/actions-yarn",
-	"cypress-io/github-action",
-	"goreleaser/goreleaser-action",
-	"gradle/gradle-build-action",
-	"jdx/mise-action",
-	"jfrog/frogbot",
-	"pre-commit/action",
-	"pypa/cibuildwheel",
-}
-
-_harmless(step) if {
-	step.uses == ""
-	step.parsed
-	attack.harmless(step.commands)
-}
-
-_harmless(step) if regex.match(_quiet_actions, github.action(step.uses))
-
-_harmless(step) if {
-	github.action(step.uses) == "actions/github-script"
-	script := regex.replace(object.get(step.inputs, "script", ""), _own_modules, "")
-	not regex.match(`\b(require|import|exec|execSync|spawn|spawnSync|eval)\b`, script)
-}
-
-_own_modules := `require\(["'](node:)?(fs|path|os|util|url|crypto)(/promises)?["']\)`
-
-_quiet_actions := concat("", [
-	`^(actions/(checkout|cache|setup-[\w-]+|upload-artifact|download-artifact|labeler`,
-	`|create-github-app-token)(/.*)?|dependabot/fetch-metadata)$`,
-])

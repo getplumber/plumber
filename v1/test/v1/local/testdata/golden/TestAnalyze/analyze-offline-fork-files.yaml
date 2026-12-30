@@ -1,0 +1,60 @@
+command: plumber analyze --offline --controls github.workflow.triggers
+exit: 1
+stdout: |
+  {
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "D",
+        "title": "Anyone who opens a pull request can use DEPLOY_KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/preview.yml",
+            "line": 3,
+            "text": "anyone can open a pull request"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-TRIGGERS-4",
+            "file": ".github/workflows/preview.yml",
+            "line": 13,
+            "text": "the job downloads files of their run"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/preview.yml",
+            "line": 19,
+            "text": "their code runs"
+          },
+          {
+            "kind": "barrier",
+            "file": ".github/workflows/preview.yml",
+            "line": 9,
+            "text": "GitHub asks a member to approve the first run of a new contributor"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/preview.yml",
+            "line": 21,
+            "text": "the job holds `DEPLOY_KEY`"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-TRIGGERS-4",
+        "analyzer": "github",
+        "control": "workflow.triggers",
+        "severity": "critical",
+        "file": ".github/workflows/preview.yml",
+        "line": 13,
+        "job": "preview",
+        "message": "This step downloads the files of a run that a fork's pull request can start, and line 19 runs them, so code from a fork runs with the repository's rights."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 3 imports from other repositories aren't read
+  WRN found 1 finding

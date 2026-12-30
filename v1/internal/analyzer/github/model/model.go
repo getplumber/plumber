@@ -78,6 +78,8 @@ type Step struct {
 	Run  Scalar            `json:"run,omitzero"`
 	Env  map[string]Scalar `json:"env,omitempty"`
 
+	WorkingDirectory string `json:"working-directory,omitempty"`
+
 	Plumber StepFacts `json:"-"`
 }
 

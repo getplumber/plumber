@@ -46,6 +46,11 @@ for one that runs the repository's files, such as a build, a test or a local act
 and so is a script that the parser can't read. A later checkout of the repository's own code in the same folder replaces
 the stranger's, so the steps after it are safe.
 
+Files can bring their code too. A `workflow_run` job that downloads the files of a pull request's run gets what the
+fork put in them, and `untrusted_artifacts` reports it when a later step surely runs them. Go gives each command with
+the folder it runs in, the script it starts and where it extracts files, and the policy compares these with the folder
+of the download. A job that only reads or publishes the files has no finding, so it has no path.
+
 A cache leads from one job to another. On GitHub, a run that a stranger starts can only read the caches of the default
 branch, unless the job sets `cache-mode: write`, which `untrusted_cache_writes` finds. When their code runs in such a
 job, the path goes on to the jobs that restore a cache and hold something. A restored cache can replace any file of the

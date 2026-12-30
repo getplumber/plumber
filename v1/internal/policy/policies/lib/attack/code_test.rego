@@ -44,6 +44,7 @@ not_running := {
 	"cargo install cargo-nextest",
 	"docker buildx create --use",
 	". venv/bin/activate",
+	"perl -pe s/a/b/ body.md",
 	"source /etc/profile",
 	"pip install twine",
 	"go vet ./...",

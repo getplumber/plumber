@@ -59,6 +59,7 @@ func workflowControls(s configworkflow.Workflow, capabilities []config.Capabilit
 			triggers.UntrustedCacheWrites(s.Triggers.UntrustedCacheWrites),
 			triggers.DangerousTriggers(s.Triggers.DangerousTriggers),
 			triggers.UntrustedCheckout(s.Triggers.UntrustedCheckout),
+			triggers.UntrustedArtifacts(s.Triggers.UntrustedArtifacts),
 		),
 		check.NewControl("workflow.permissions", s.Permissions,
 			permissions.MissingPermissions(s.Permissions.MissingPermissions),

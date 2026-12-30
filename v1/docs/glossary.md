@@ -44,6 +44,11 @@ compromised first. Once that has happened, it is an attack path: E when the vers
 when it has a known vulnerability.
 _Avoid_: attack path (for this meaning)
 
+**Stranger**:
+Anyone with an account and no rights on the repository. We don't know who they are, only what they can start, such as
+an issue, a comment or a pull request from a fork.
+_Avoid_: outsider, attacker (for this meaning)
+
 **Entry**:
 The step where an attack path starts: who can start it, and how, such as a stranger who opens an issue.
 
