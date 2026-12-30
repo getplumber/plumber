@@ -91,7 +91,10 @@ func (c *Config) cacheName(layers []ref, index int) string {
 	case len(keys) == 0:
 		return defaultCacheKey
 	case !isMapping(keys[0]):
-		return keys[0].node.Value
+		if key := c.setting(keys[0]); key != nil {
+			return key.Value
+		}
+		return ""
 	}
 	name := strings.Join(append(c.stringList(c.first(keys, "files")), c.stringList(c.first(keys, "files_commits"))...), ", ")
 	if prefix := c.setting(c.first(keys, "prefix")); prefix != nil {
@@ -108,7 +111,7 @@ var braces = regexp.MustCompile(`\$\{(\w+)\}\B`)
 func (c *Config) expandCaches(j *Job) {
 	lookup := c.lookup(nil, j.Variables)
 	full := func(text string) string {
-		return braces.ReplaceAllString(expand(text, lookup, 0), "$$$1")
+		return braces.ReplaceAllString(c.expand(text, j.Plumber.File, j.Plumber.Line, lookup), "$$$1")
 	}
 	for i := range j.Caches {
 		cache := &j.Caches[i]

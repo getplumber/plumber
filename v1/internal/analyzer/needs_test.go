@@ -141,3 +141,13 @@ func TestReadNeeds(t *testing.T) {
 		})
 	}
 }
+
+func TestDropUnread(t *testing.T) {
+	t.Parallel()
+	pipeline := check.Need{Name: "pipeline"}
+	in := Input{Log: zerolog.Nop(), Degraded: &Degraded{}}
+	controls := []check.Control{ctl("container", pipeline), ctl("tags", check.Optional(pipeline)), ctl("members")}
+	kept := DropUnread(in, "forge", controls, map[string]error{"pipeline": errors.New("boom")}, error.Error)
+	assert.Equal(t, []string{"tags.check", "members.check"}, checksOf(kept))
+	assert.Equal(t, []report.Degradation{{Subject: "forge.container.check", Reason: "boom", NotRun: true}}, in.Degraded.List())
+}

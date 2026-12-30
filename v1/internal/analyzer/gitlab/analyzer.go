@@ -12,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/attack"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
 	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/config"
@@ -80,6 +81,13 @@ func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.C
 	}
 	if doc == nil {
 		return analyzer.Result{}, nil
+	}
+	if unread := doc.CI.Plumber.Unread; unread != nil {
+		controls = analyzer.DropUnread(in, a.Name(), controls, map[string]error{need.Pipeline.Name: errors.New(unread.String())}, reason)
+		if check.AnyReads(controls, need.Pipeline) {
+			in.Degraded.NotRead("the pipeline", unread.String())
+		}
+		doc.CI = &model.Config{}
 	}
 	doc.Environment = in.Environment
 	return Judge(ctx, in, doc, controls)

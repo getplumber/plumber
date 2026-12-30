@@ -7,6 +7,7 @@ type File struct {
 	Reference Reference
 	Chain     []string
 	Problems  []yamldoc.Problem
+	Copied    yamldoc.Copies
 }
 
 type JobFacts struct {

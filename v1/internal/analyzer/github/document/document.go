@@ -9,6 +9,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 const RepositoryVariable = "GITHUB_REPOSITORY"
@@ -41,6 +42,7 @@ type Document struct {
 	Workflows   []*model.Workflow `json:"workflows"`
 	Imports     Imports           `json:"-"`
 	Invalid     []InvalidFile     `json:"-"`
+	Unread      []InvalidFile     `json:"-"`
 	Environment map[string]string `json:"-"`
 	Repository  string            `json:"-"`
 	ImportData  ImportData        `json:"-"`
@@ -56,7 +58,9 @@ type Document struct {
 
 	Degraded *analyzer.Degraded `json:"-"`
 
-	called         called
+	called called
+	copied yamldoc.Copies
+
 	referencesOnce sync.Once
 	references     []Reference
 	jobRunsOnce    sync.Once
@@ -112,6 +116,15 @@ func (d *Document) actionsByKey() map[string]*model.Action {
 		}
 	})
 	return d.index
+}
+
+func (d *Document) Admit(f model.File) error {
+	copied := d.copied.Plus(f.Copied)
+	if copied.TooMany() {
+		return fmt.Errorf("with the files read before, %w", yamldoc.ErrTooManyCopies)
+	}
+	d.copied = copied
+	return nil
 }
 
 func (d *Document) files() []*model.File {

@@ -2,10 +2,13 @@ package github
 
 import (
 	"io/fs"
+	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 func errorContains(s string) assert.ErrorAssertionFunc {
@@ -32,6 +35,7 @@ func TestLoad(t *testing.T) {
 	type want struct {
 		workflows []string
 		invalid   []string
+		unread    []string
 		error     assert.ErrorAssertionFunc
 	}
 	tests := []struct {
@@ -65,6 +69,23 @@ func TestLoad(t *testing.T) {
 			},
 		},
 		{
+			name: "workflows whose aliases copy too much, alone or with the ones before",
+			files: fstest.MapFS{
+				".github/workflows/a.yml": {Data: []byte("x: &x [" + strings.Repeat("a, ", 150000) + "]\ny: *x\n")},
+				".github/workflows/b.yml": {Data: []byte("x: &x [" + strings.Repeat("a, ", 100000) + "]\ny: *x\n")},
+				".github/workflows/c.yml": {Data: []byte("x: &x [" + strings.Repeat("a, ", 100000) + "]\ny: [*x, *x]\n")},
+				".github/workflows/d.yml": {Data: []byte("x: &x a\ny: *x\n")},
+			},
+			want: want{
+				workflows: []string{".github/workflows/a.yml", ".github/workflows/d.yml"},
+				unread: []string{
+					"parse .github/workflows/b.yml: with the files read before, " + yamldoc.ErrTooManyCopies.Error(),
+					"parse .github/workflows/c.yml: line 2: " + yamldoc.ErrTooManyCopies.Error(),
+				},
+				error: assert.NoError,
+			},
+		},
+		{
 			name:  "unreadable workflow",
 			files: unreadable{fstest.MapFS{".github/workflows/ci.yml": {}}},
 			want:  want{error: errorContains("read .github/workflows/ci.yml: open .github/workflows/ci.yml: permission denied")},
@@ -94,6 +115,11 @@ func TestLoad(t *testing.T) {
 				invalid = append(invalid, file.String())
 			}
 			assert.Equal(t, tt.want.invalid, invalid)
+			var unread []string
+			for _, file := range in.Unread {
+				unread = append(unread, file.String())
+			}
+			assert.Equal(t, tt.want.unread, unread)
 		})
 	}
 }

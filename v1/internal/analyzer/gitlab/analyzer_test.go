@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -34,6 +35,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type forge string
@@ -299,6 +301,8 @@ func TestAnalyzerRun(t *testing.T) {
 			projectVars: varsRoute,
 		}
 	}
+	long := "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n"
+	overLimit := ".gitlab-ci.yml: line 2: " + yamldoc.ErrTooManyCopies.Error()
 	session := []string{projectPath, commitPath}
 	pipelineReads := []string{lintPath, rootPath}
 	noSettings := configgitlab.Default()
@@ -348,6 +352,24 @@ func TestAnalyzerRun(t *testing.T) {
 				},
 				requests: slices.Concat(session, pipelineReads, []string{projectVars}),
 			},
+		},
+		{
+			name:     "a CI file over the limit: the checks that need the pipeline don't run",
+			files:    fstest.MapFS{ConfigPath: {Data: []byte(long)}},
+			controls: defaults[:1],
+			want: want{
+				degraded: []report.Degradation{
+					{Subject: "gitlab.ci.image.authorized_sources", Reason: overLimit, NotRun: true},
+					{Subject: "gitlab.ci.image.forbidden_tags", Reason: overLimit, NotRun: true},
+				},
+				logs: "gitlab: pipeline isn't read",
+			},
+		},
+		{
+			name:     "a CI file over the limit, with a check that can run without the pipeline",
+			files:    fstest.MapFS{ConfigPath: {Data: []byte(long)}},
+			controls: []check.Control{{Name: "ci.image", Checks: []check.Check{defaults[0].Checks[0].WithNeeds(check.Optional(need.Pipeline))}}},
+			want:     want{degraded: []report.Degradation{{Subject: "the pipeline", Reason: overLimit}}, logs: "gitlab: pipeline isn't read"},
 		},
 		{
 			name:     "no control reads the variables: no request for them",

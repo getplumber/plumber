@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
-	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -36,18 +35,15 @@ func (c *Config) variables(r ref) map[string]Variable {
 	yamldoc.Pairs(r.node, func(k, v *yaml.Node) {
 		at := Variable{Plumber: VariableFacts{File: cmp.Or(c.files[k], r.file), Line: k.Line}}
 		if v.Kind == yaml.MappingNode {
-			value := yamldoc.Value(v, "value")
 			expand := yamldoc.Value(v, "expand")
-			if value != nil && value.Kind == yaml.ScalarNode {
-				at.Value, at.Raw = value.Value, expand != nil && slices.Contains(yaml11False, expand.Value)
-				out[k.Value] = at
-			}
+			at.Raw = expand != nil && slices.Contains(yaml11False, expand.Value)
+			v = yamldoc.Value(v, "value")
+		}
+		if v == nil || v.Kind != yaml.ScalarNode || yamldoc.IsNull(v) || !c.spend(at.Plumber.File, k.Line, len(v.Value)) {
 			return
 		}
-		if v.Kind == yaml.ScalarNode && !yamldoc.IsNull(v) {
-			at.Value = v.Value
-			out[k.Value] = at
-		}
+		at.Value = v.Value
+		out[k.Value] = at
 	})
 	return out
 }
@@ -56,19 +52,19 @@ func (c *Config) Expand(cicd map[string]Variable) {
 	for i := range c.Jobs {
 		j := &c.Jobs[i]
 		lookup := c.lookup(cicd, j.Variables)
-		if j.Image != nil && strings.Contains(j.Image.Name, "$") {
-			j.Image.Name = expand(j.Image.Name, lookup, 0)
-		}
-		j.Environment = expand(j.Environment, lookup, 0)
+		c.expandImage(j.Image, lookup)
+		j.Environment = c.expand(j.Environment, j.Plumber.File, j.Plumber.Line, lookup)
 		c.expandCaches(j)
 		for k := range j.Services {
-			if s := &j.Services[k]; strings.Contains(s.Name, "$") {
-				s.Name = expand(s.Name, lookup, 0)
-			}
+			c.expandImage(&j.Services[k], lookup)
 		}
 	}
-	if c.Plumber.DefaultImage != nil && strings.Contains(c.Plumber.DefaultImage.Name, "$") {
-		c.Plumber.DefaultImage.Name = expand(c.Plumber.DefaultImage.Name, c.lookup(cicd, nil), 0)
+	c.expandImage(c.Plumber.DefaultImage, c.lookup(cicd, nil))
+}
+
+func (c *Config) expandImage(img *Image, lookup func(string) (Variable, bool)) {
+	if img != nil {
+		img.Name = c.expand(img.Name, img.Plumber.File, img.Plumber.Line, lookup)
 	}
 }
 
@@ -87,17 +83,23 @@ var reference = regexp.MustCompile(`\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za
 
 const maxExpand = 5
 
-func expand(s string, lookup func(string) (Variable, bool), depth int) string {
-	return reference.ReplaceAllStringFunc(s, func(m string) string {
-		sub := reference.FindStringSubmatch(m)
-		name := sub[1] + sub[2]
-		v, ok := lookup(name)
-		switch {
-		case name == "" || !ok:
-			return m
-		case v.Raw || depth >= maxExpand:
-			return v.Value
-		}
-		return expand(v.Value, lookup, depth+1)
-	})
+func (c *Config) expand(s, file string, line int, lookup func(string) (Variable, bool)) string {
+	var expanded func(s string, depth int) string
+	expanded = func(s string, depth int) string {
+		return reference.ReplaceAllStringFunc(s, func(m string) string {
+			sub := reference.FindStringSubmatch(m)
+			name := sub[1] + sub[2]
+			v, ok := lookup(name)
+			switch {
+			case name == "" || !ok:
+				return m
+			case !c.spend(file, line, len(v.Value)):
+				return ""
+			case v.Raw || depth >= maxExpand:
+				return v.Value
+			}
+			return expanded(v.Value, depth+1)
+		})
+	}
+	return expanded(s, 0)
 }

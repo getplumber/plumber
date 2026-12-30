@@ -13,10 +13,11 @@ import (
 )
 
 type requiredInput struct {
-	Uses   []string          `json:"uses"`
-	Unread int               `json:"unread"`
-	Folded map[string]string `json:"folded"`
-	Config requiredSettings  `json:"config"`
+	Uses            []string          `json:"uses"`
+	Unread          int               `json:"unread"`
+	UnreadWorkflows int               `json:"unread_workflows"`
+	Folded          map[string]string `json:"folded"`
+	Config          requiredSettings  `json:"config"`
 }
 
 type requiredSettings struct {
@@ -31,10 +32,11 @@ func RequiredActions(cfg configworkflow.RequiredActions) check.Check {
 			folded[entry] = model.FoldName(entry)
 		}
 		return requiredInput{
-			Uses:   usedNames(doc),
-			Unread: doc.Imports.Unread,
-			Folded: folded,
-			Config: requiredSettings{RequiredGroups: groups},
+			Uses:            usedNames(doc),
+			Unread:          doc.Imports.Unread,
+			UnreadWorkflows: len(doc.Unread),
+			Folded:          folded,
+			Config:          requiredSettings{RequiredGroups: groups},
 		}, nil
 	}).WithNeeds(need.Workflows, need.Imports)
 }

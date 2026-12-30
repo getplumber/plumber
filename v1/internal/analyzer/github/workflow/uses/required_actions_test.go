@@ -20,13 +20,14 @@ func TestRequiredActions(t *testing.T) {
 	assert.Equal(t, "required_actions", ck.Name)
 	assert.Equal(t, "github.workflow.uses.required_actions", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports}, ck.Needs)
-	got, err := ck.Input(&document.Document{Imports: document.Imports{Unread: 2}})
+	got, err := ck.Input(&document.Document{Imports: document.Imports{Unread: 2}, Unread: []document.InvalidFile{{Path: "a.yml"}}})
 	require.NoError(t, err)
 	assert.Equal(t, requiredInput{
-		Uses:   []string{},
-		Unread: 2,
-		Folded: map[string]string{"Acme/CI": "acme/ci", "acme/lint@v1": "acme/lint@v1"},
-		Config: requiredSettings{RequiredGroups: [][]string{{"Acme/CI", "acme/lint@v1"}}},
+		Uses:            []string{},
+		Unread:          2,
+		UnreadWorkflows: 1,
+		Folded:          map[string]string{"Acme/CI": "acme/ci", "acme/lint@v1": "acme/lint@v1"},
+		Config:          requiredSettings{RequiredGroups: [][]string{{"Acme/CI", "acme/lint@v1"}}},
 	}, got)
 }
 

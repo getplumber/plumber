@@ -31,7 +31,7 @@ func config(t *testing.T, src string) *Config {
 	t.Helper()
 	c, err := parse([]byte(src))
 	require.NoError(t, err)
-	c.Plumber.Problems = nil
+	c.Plumber.Problems, c.reported = nil, nil
 	return c
 }
 
@@ -271,6 +271,15 @@ all:
 				error:    assert.NoError,
 			},
 		},
+		{
+			name: "a job name GitLab refuses",
+			yaml: strings.Repeat("é", 256) + ": {script: [x]}\n" + strings.Repeat("é", 255) + ": {script: x}\n",
+			want: want{
+				jobs:     []Job{{Name: strings.Repeat("é", 255), Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 2, InheritDefaultImage: true}}},
+				problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: "a job name has more than 255 characters"}},
+				error:    assert.NoError,
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -296,6 +305,7 @@ func TestRoot(t *testing.T) {
 		ok    bool
 		spec  bool
 		error assert.ErrorAssertionFunc
+		loops int
 	}
 	tests := []struct {
 		name string
@@ -308,19 +318,22 @@ func TestRoot(t *testing.T) {
 		{name: "two documents, no spec in the first", yaml: "doc: one\n---\ndoc: two\n", want: want{doc: "one", ok: true, error: assert.NoError}},
 		{name: "spec alone is the configuration", yaml: "spec: {}\ndoc: one\n", want: want{doc: "one", ok: true, error: assert.NoError}},
 		{name: "third document not read", yaml: "spec: {}\n---\ndoc: two\n---\ndoc: [\n", want: want{doc: "two", ok: true, spec: true, error: assert.NoError}},
+		{name: "an alias in its own value, in each document", yaml: "spec: &s [*s]\n---\ndoc: two\nx: &x [*x]\n", want: want{doc: "two", ok: true, spec: true, loops: 2, error: assert.NoError}},
+		{name: "too many aliases", yaml: "x: &x [" + strings.Repeat("a, ", 200000) + "]\ndoc: *x\n", want: want{error: assert.Error}},
 		{name: "invalid YAML", yaml: "doc: [\n", want: want{error: assert.Error}},
 		{name: "invalid second document", yaml: "doc: one\n---\ndoc: [\n", want: want{error: assert.Error}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, spec, err := root([]byte(tt.yaml))
-			ok := got != nil
-			if !tt.want.error(t, err) || !assert.Equal(t, tt.want.ok, ok) || !ok {
+			src := root([]byte(tt.yaml))
+			ok := src.root != nil
+			if !tt.want.error(t, src.err) || !assert.Equal(t, tt.want.ok, ok) || !ok {
 				return
 			}
-			assert.Equal(t, tt.want.spec, spec != nil)
-			doc := yamldoc.Value(got, "doc")
+			assert.Equal(t, tt.want.spec, src.spec != nil)
+			assert.Len(t, src.loops, tt.want.loops)
+			doc := yamldoc.Value(src.root, "doc")
 			require.NotNil(t, doc, "root() returned no document with the key doc")
 			assert.Equal(t, tt.want.doc, doc.Value)
 		})
@@ -441,105 +454,118 @@ func TestConfigKeyword(t *testing.T) {
 	}
 }
 
-func nested(item func(level int) string, leaf string) string {
-	const levels, width = 8, 9
+func nested(leaf string) string {
+	const levels, width = 5, 9
 	var b strings.Builder
-	b.WriteString(".l0: &l0 [" + leaf + "]\n")
+	b.WriteString(".l0: [" + leaf + "]\n")
 	for i := range levels {
-		fmt.Fprintf(&b, ".l%d: &l%d [%s]\n", i+1, i+1, strings.Join(slices.Repeat([]string{item(i)}, width), ", "))
+		fmt.Fprintf(&b, ".l%d: [%s]\n", i+1, strings.Join(slices.Repeat([]string{fmt.Sprintf("!reference [.l%d]", i)}, width), ", "))
 	}
 	return b.String()
 }
 
-func byAlias(level int) string { return fmt.Sprintf("*l%d", level) }
-
-func byReference(level int) string { return fmt.Sprintf("!reference [.l%d]", level) }
-
 func TestConfigItems(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		items    int
-		problems []Problem
+		items  int
+		whole  bool
+		unread *Problem
 	}
-	list := func(n int) string { return "x: [" + strings.Repeat("a, ", n) + "]\n" }
-	tooMany := func(line int) []Problem {
-		return []Problem{{File: ".gitlab-ci.yml", Line: line, Message: tooManyItems}}
+	tooMany := func(line int) *Problem {
+		return &Problem{File: ".gitlab-ci.yml", Line: line, Message: tooManyValues}
 	}
 	tests := []struct {
 		name string
 		yaml string
-		used int
+		read yamldoc.Copies
 		want want
 	}{
-		{name: "none", yaml: "y: 1\n"},
-		{name: "none, with nothing left for the configuration", yaml: "y: 1\n", used: maxConfigItems},
-		{name: "a scalar, with nothing left for the configuration", yaml: "x: a\n", used: maxConfigItems, want: want{problems: []Problem{{File: ".gitlab-ci.yml", Line: 1, Message: tooManyConfigItems}}}},
-		{name: "a scalar", yaml: "x: a\n", want: want{items: 1}},
-		{name: "at the limit, the list itself counted", yaml: list(maxItems - 1), want: want{items: maxItems - 1}},
-		{name: "one over the limit", yaml: list(maxItems), want: want{items: maxItems - 1, problems: tooMany(1)}},
-		{name: "nested aliases", yaml: nested(byAlias, "a") + "x: *l8\n", want: want{items: 4703, problems: tooMany(9)}},
-		{name: "nested references", yaml: nested(byReference, "a") + "x: !reference [.l8]\n", want: want{items: 4703, problems: tooMany(10)}},
-		{name: "nested aliases of empty lists", yaml: nested(byAlias, "") + "x: *l8\n", want: want{problems: tooMany(9)}},
+		{name: "none", yaml: "y: 1\n", want: want{whole: true}},
+		{name: "a scalar", yaml: "x: a\n", want: want{items: 1, whole: true}},
+		{name: "a list in a list", yaml: "x: [a, [b, c]]\n", want: want{items: 3, whole: true}},
+		{name: "a reference that doesn't resolve", yaml: "x: [a, !reference [.y], b]\n", want: want{items: 2}},
+		{name: "at the limit, the list itself counted", yaml: "x: [a, b]\n", read: yamldoc.Copies{Values: maxJobValues - 3}, want: want{items: 2, whole: true}},
+		{name: "one value over the limit", yaml: "x:\n  - a\n  - b\n", read: yamldoc.Copies{Values: maxJobValues - 2}, want: want{items: 1, unread: tooMany(3)}},
+		{name: "the text over the limit", yaml: "x: [ab]\n", read: yamldoc.Copies{Text: maxJobText - 1}, want: want{unread: tooMany(1)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c := config(t, tt.yaml)
-			c.left -= tt.used
+			c.read = tt.read
 			var got want
-			c.items(c.top("x"), func(ref) { got.items++ })
-			got.problems = c.Plumber.Problems
+			got.whole = c.items(c.top("x"), func(ref) { got.items++ })
+			got.unread = c.Plumber.Unread
 			assert.Equal(t, tt.want, got)
 		})
 	}
 }
 
-func sharedList(jobs int) string {
-	var b strings.Builder
-	b.WriteString(nested(byAlias, "a"))
-	for i := range jobs {
-		fmt.Fprintf(&b, "j%d: {script: *l8, parallel: {matrix: [{A: 1}]}}\n", i)
-	}
-	return b.String()
-}
-
-func TestConfigItemsOfEveryJob(t *testing.T) {
+func TestBuildUnread(t *testing.T) {
 	t.Parallel()
-	type want struct {
-		jobs     int
-		first    int
-		last     int
-		matrices int
-		problems []string
+	jobs := func(base string) string {
+		var b strings.Builder
+		b.WriteString(".base:\n" + base)
+		for i := range 60 {
+			fmt.Fprintf(&b, "j%d: {extends: .base}\n", i)
+		}
+		return b.String()
 	}
-	list := ".gitlab-ci.yml: line 9: " + tooManyItems
+	lines := func(format string) string {
+		var b strings.Builder
+		for i := range 9000 {
+			fmt.Fprintf(&b, format, i)
+		}
+		return b.String()
+	}
+	wide := func(keys int) string {
+		var b strings.Builder
+		b.WriteString(".w:\n")
+		for i := range keys {
+			fmt.Fprintf(&b, "  k%d: x\n", i)
+		}
+		return b.String()
+	}
+	type want struct {
+		message string
+	}
 	tests := []struct {
 		name string
-		jobs int
+		yaml string
 		want want
 	}{
-		{name: "under the limit of the configuration", jobs: 10, want: want{jobs: 10, first: 4703, last: 4703, matrices: 10, problems: []string{list}}},
-		{
-			name: "over it: every job stays, and one problem says so",
-			jobs: 50,
-			want: want{jobs: 50, first: 4703, matrices: 19, problems: []string{list, ".gitlab-ci.yml: line 9: " + tooManyConfigItems}},
-		},
+		{name: "nested references", yaml: nested("a") + "a: {script: !reference [.l5]}\n", want: want{message: tooManyItems}},
+		{name: "nested references of empty lists", yaml: nested("") + "a: {script: !reference [.l5]}\n", want: want{message: tooManyItems}},
+		{name: "a script that jobs extend", yaml: jobs("  script:\n" + lines("    - echo %d\n")), want: want{message: tooManyValues}},
+		{name: "variables that jobs extend", yaml: jobs("  variables:\n" + lines("    V%d: x\n")), want: want{message: tooManyValues}},
+		{name: "keys that jobs extend", yaml: jobs(lines("  k%d: x\n")), want: want{message: tooManyValues}},
+		{name: "reports that jobs extend", yaml: jobs("  artifacts:\n    reports:\n" + lines("      r%d: x\n")), want: want{message: tooManyValues}},
+		{name: "functions that jobs extend", yaml: jobs("  run:\n" + lines("    - {name: n%d, func: f}\n")), want: want{message: tooManyValues}},
+		{name: "a text that jobs extend", yaml: jobs("  image: " + strings.Repeat("a", maxJobText/50) + "\n"), want: want{message: tooManyValues}},
+		{name: "a long list", yaml: "a: {script: [" + strings.Repeat("a, ", maxItems) + "]}\n", want: want{message: tooManyItems}},
+		{name: "bases that jobs extend", yaml: jobs("  extends: [" + strings.Repeat("x, ", 9000) + "]\n"), want: want{message: tooManyValues}},
+		{name: "a text behind a reference", yaml: ".t: {s: " + strings.Repeat("a", maxJobText/50) + "}\na: {script: [" + strings.Repeat("!reference [.t, s], ", 60) + "]}\n", want: want{message: tooManyValues}},
+		{name: "a cache key that jobs extend", yaml: jobs("  cache: {key: " + strings.Repeat("a", maxJobText/50) + ", paths: [a]}\n"), want: want{message: tooManyValues}},
+		{name: "a function that jobs extend", yaml: jobs("  run: [{name: n, func: {x: " + strings.Repeat("a", maxJobText/50) + "}}]\n"), want: want{message: tooManyValues}},
+		{name: "a matrix of many variables", yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + strings.Repeat("a, ", 100) + "]\n" + strings.ReplaceAll(lines("    V%d: x\n"), "    V", "        V"), want: want{message: tooManyValues}},
+		{name: "a function reference that isn't found", yaml: jobs("  run: [!reference [" + strings.Repeat("a", maxJobText/50) + "]]\n"), want: want{message: tooManyValues}},
+		{name: "a long function behind a short name", yaml: jobs("  run: [{func: {git: {url: a/b, rev: x, extra: [" + strings.Repeat("a, ", 9000) + "]}}}]\n"), want: want{message: tooManyValues}},
+		{name: "references into a wide mapping", yaml: wide(9000) + jobs("  script: ["+strings.Repeat("!reference [.w, k1], ", 100)+"]\n"), want: want{message: tooManyValues}},
+		{name: "many jobs that share many scripts", yaml: wide(300) + jobs("  script: ["+strings.Repeat("!reference [.w, k1], ", 20)+"]\n")},
+		{name: "tags in each job of a matrix", yaml: jobs("  tags: [$A, " + strings.Repeat("a", maxJobText/1000) + "]\n  parallel: {matrix: [{A: [" + strings.Repeat("a, ", 199) + "]}]}\n"), want: want{message: tooManyValues}},
+		{name: "a long value in each job of a matrix", yaml: "a: {parallel: {matrix: [{A: [" + strings.Repeat("a", maxJobText/50) + "], B: [" + strings.Repeat("b, ", 199) + "]}]}}\n", want: want{message: tooManyValues}},
+		{name: "aliases of the file", yaml: ".x: &x [" + strings.Repeat("a, ", 200000) + "]\na: {script: *x}\n", want: want{message: "line 2: " + yamldoc.ErrTooManyCopies.Error()}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c, err := parse([]byte(sharedList(tt.jobs)))
+			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
-			got := want{jobs: len(c.Jobs), first: len(c.Jobs[0].Plumber.Scripts), last: len(c.Jobs[len(c.Jobs)-1].Plumber.Scripts)}
-			for _, j := range c.Jobs {
-				if j.Plumber.Matrix != nil {
-					got.matrices++
-				}
+			var message string
+			if c.Plumber.Unread != nil {
+				message = c.Plumber.Unread.Message
 			}
-			for _, p := range c.Plumber.Problems {
-				got.problems = append(got.problems, p.String())
-			}
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.want.message, message)
 		})
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
@@ -54,6 +55,16 @@ func TestDocumentProblems(t *testing.T) {
 			assert.Equal(t, tt.want.problems, in.Problems())
 		})
 	}
+}
+
+func TestDocumentAdmit(t *testing.T) {
+	t.Parallel()
+	d := &Document{}
+	most := model.File{Copied: yamldoc.Copies{Values: 200000}}
+	require.NoError(t, d.Admit(most))
+	require.NoError(t, d.Admit(model.File{}))
+	require.ErrorIs(t, d.Admit(model.File{Copied: yamldoc.Copies{Values: 1}}), yamldoc.ErrTooManyCopies)
+	require.NoError(t, d.Admit(model.File{}), "a refused file doesn't count")
 }
 
 func TestDocumentChains(t *testing.T) {

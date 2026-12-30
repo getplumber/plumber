@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -29,8 +30,8 @@ type Config struct {
 	defs    map[string][]string
 	origins map[string]Origin
 
-	left    int
-	reached []string
+	read     yamldoc.Copies
+	reported map[Problem]bool
 }
 
 type Workflow struct {
@@ -59,14 +60,17 @@ type Source struct {
 	Own    bool
 	Origin Origin
 
-	root *yaml.Node
-	spec *yaml.Node
-	err  error
+	root   *yaml.Node
+	spec   *yaml.Node
+	loops  []yamldoc.Problem
+	copied yamldoc.Copies
+	err    error
 }
 
 func Decode(file string, data []byte) Source {
-	root, spec, err := root(data)
-	return Source{File: file, root: root, spec: spec, err: err}
+	src := root(data)
+	src.File = file
+	return src
 }
 
 type Problem struct {
@@ -100,7 +104,7 @@ var globalKeywords = []string{
 
 func Build(main Source, includes []Source) (*Config, error) {
 	c, err := merge(main, includes)
-	if err != nil || c.root == nil {
+	if err != nil || c.root == nil || c.Plumber.Unread != nil {
 		return c, err
 	}
 	c.globals()
@@ -117,25 +121,36 @@ func (c *Config) globals() {
 }
 
 func merge(main Source, includes []Source) (*Config, error) {
-	if main.err != nil {
+	if main.err != nil && !errors.Is(main.err, yamldoc.ErrTooManyCopies) {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
 	c := &Config{
 		Includes: []IncludeEntry{}, Jobs: []Job{}, Plumber: ConfigFacts{Path: main.File, ProjectFiles: []string{main.File}},
-		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{}, left: maxConfigItems,
+		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
 	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
+	var copied yamldoc.Copies
 	for _, src := range slices.Concat(external, own, []Source{main}) {
+		copied = copied.Plus(src.copied)
 		if src.Own && !slices.Contains(c.Plumber.ProjectFiles, src.File) {
 			c.Plumber.ProjectFiles = append(c.Plumber.ProjectFiles, src.File)
 		}
 		if !src.Own && src.File != main.File {
 			c.origins[src.File] = src.Origin
 		}
+		for _, p := range src.loops {
+			c.report(Problem{File: src.File, Problem: p})
+		}
 		switch {
+		case errors.Is(src.err, yamldoc.ErrTooManyCopies):
+			c.refuse(src.File, 0, src.err.Error())
+			return c, nil
+		case copied.TooMany():
+			c.refuse(src.File, 0, tooManyFileCopies)
+			return c, nil
 		case src.err != nil:
-			c.Plumber.Problems = append(c.Plumber.Problems, Problem{File: src.File, Message: src.err.Error()})
+			c.report(Problem{File: src.File, Message: src.err.Error()})
 		case src.root == nil:
 		case src.root.Kind != yaml.MappingNode:
 			c.problem(ref{src.root, src.File}, "a CI configuration is a mapping")
@@ -194,9 +209,10 @@ func (c *Config) deepMerge(base, over *yaml.Node, file string) *yaml.Node {
 	return out
 }
 
-func root(data []byte) (node, spec *yaml.Node, err error) {
+func root(data []byte) Source {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	var docs []*yaml.Node
+	var src Source
 	for len(docs) < 2 {
 		var doc yaml.Node
 		err := dec.Decode(&doc)
@@ -204,18 +220,23 @@ func root(data []byte) (node, spec *yaml.Node, err error) {
 			break
 		}
 		if err != nil {
-			return nil, nil, err
+			return Source{err: err}
 		}
+		copied, loops, err := yamldoc.CheckAliases(&doc)
+		if err != nil {
+			return Source{err: err}
+		}
+		src.copied, src.loops = src.copied.Plus(copied), append(src.loops, loops...)
 		docs = append(docs, yamldoc.Resolve(doc.Content[0]))
 	}
 	switch {
 	case len(docs) == 0:
-		return nil, nil, nil
 	case len(docs) == 2 && yamldoc.Value(docs[0], "spec") != nil:
-		return docs[1], yamldoc.Value(docs[0], "spec"), nil
+		src.root, src.spec = docs[1], yamldoc.Value(docs[0], "spec")
 	default:
-		return docs[0], nil, nil
+		src.root = docs[0]
 	}
+	return src
 }
 
 func (c *Config) top(name string) ref {
@@ -256,13 +277,19 @@ func (c *Config) JobImage(job Job) *Image {
 	return nil
 }
 
+const maxJobName = 255
+
 func (c *Config) eachJob(yield func(key *yaml.Node)) {
 	for i := 0; i < len(c.root.Content); i += 2 {
 		key, node := c.root.Content[i], c.root.Content[i+1]
 		switch {
+		case c.Plumber.Unread != nil:
+			return
 		case slices.Contains(globalKeywords, key.Value) || strings.HasPrefix(key.Value, "."):
 		case node.Kind != yaml.MappingNode:
 			c.problem(ref{node, c.files[node]}, fmt.Sprintf("job %s is a mapping", key.Value))
+		case utf8.RuneCountInString(key.Value) > maxJobName:
+			c.problem(ref{key, c.files[key]}, "a job name has more than 255 characters")
 		default:
 			yield(key)
 		}
@@ -272,6 +299,7 @@ func (c *Config) eachJob(yield func(key *yaml.Node)) {
 func (c *Config) job(key *yaml.Node) Job {
 	j := Job{Name: key.Value, Plumber: JobFacts{File: c.files[key], Line: key.Line}}
 	chain, gap := c.chain(key.Value)
+	j.Plumber.Keywords = c.keywords(chain)
 	for _, r := range slices.Backward(chain) {
 		vars := c.variables(c.value(r, "variables"))
 		if len(vars) > 0 && j.Variables == nil {
@@ -299,7 +327,11 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Rules, j.Only = c.rules(rules), c.stringList(c.first(chain, "only"))
 	j.Except, j.Environment = c.stringList(c.first(chain, "except")), c.environment(chain)
 	j.Tags, j.Plumber.UnresolvedTags = c.tags(chain, gap, inherit)
-	j.Plumber.Keywords, j.Plumber.Reports, j.Plumber.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
+	j.Plumber.Reports, j.Plumber.Matrix = c.reports(chain), c.matrix(chain)
+	for _, t := range j.Tags {
+		n := len(j.Plumber.Matrix)
+		c.charge(t.File, t.Line, yamldoc.Copies{Values: n, Text: n * len(t.Value)})
+	}
 	return j
 }
 
@@ -333,66 +365,69 @@ func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
 }
 
 const (
-	maxItems       = 10000
-	maxConfigItems = 200000
+	maxJobValues = 500000
+	maxJobText   = 20 << 20
 )
 
-const (
-	tooManyConfigItems = "the configuration has more than 200000 list items once its aliases and references are followed, so the lists after this one aren't read"
-	tooManyItems       = "a list has more than 10000 items once its aliases and references are followed, so the rest isn't read"
-)
+const tooManyValues = "the jobs have more than 500000 values or 20 MB of text once extends, references and variables are followed"
 
-type reading struct {
-	left    int
-	partial bool
+const tooManyFileCopies = "the CI files copy more than 200000 values or 10 MB of text through aliases and inputs"
+
+const maxItems = 10000
+
+const tooManyItems = "a list has more than 10000 items once its references are followed"
+
+func (c *Config) spend(file string, line, text int) bool {
+	return c.charge(file, line, yamldoc.Copies{Values: 1, Text: text})
+}
+
+func (c *Config) charge(file string, line int, copies yamldoc.Copies) bool {
+	c.read = c.read.Plus(copies)
+	if c.read.Over(yamldoc.Copies{Values: maxJobValues, Text: maxJobText}) {
+		c.refuse(file, line, tooManyValues)
+	}
+	return c.Plumber.Unread == nil
+}
+
+func (c *Config) refuse(file string, line int, message string) {
+	if c.Plumber.Unread == nil {
+		c.Plumber.Unread = &Problem{File: file, Line: line, Message: message}
+	}
 }
 
 func (c *Config) items(r ref, yield func(ref)) (whole bool) {
-	rd := &reading{left: maxItems}
-	c.each(r, 0, rd, yield)
-	c.overrun(r, rd.left)
-	return !rd.partial
+	left := maxItems
+	return c.each(r, 0, &left, yield)
 }
 
-func (c *Config) each(r ref, depth int, rd *reading, yield func(ref)) {
+func (c *Config) each(r ref, depth int, left *int, yield func(ref)) (whole bool) {
 	if r.node == nil {
-		return
+		return true
 	}
-	rd.left--
-	c.left--
-	if c.over(rd.left) {
-		rd.partial = true
-		return
+	*left--
+	if *left < 0 {
+		c.refuse(r.file, r.node.Line, tooManyItems)
 	}
-	r, resolved := c.resolve(r)
-	switch {
-	case !resolved || depth > maxReferences:
-		rd.partial = true
-	case r.node.Kind == yaml.SequenceNode:
-		for _, n := range r.node.Content {
-			if c.over(rd.left) {
-				return
-			}
-			c.each(ref{yamldoc.Resolve(n), r.file}, depth+1, rd, yield)
+	found, resolved := c.resolve(r)
+	read := yamldoc.Copies{Values: 1}
+	if resolved {
+		read.Text = len(found.node.Value)
+		if found.node.Kind == yaml.MappingNode {
+			read.Values += len(found.node.Content)
 		}
-	default:
-		yield(r)
 	}
-}
-
-func (c *Config) over(left int) bool { return left < 0 || c.left < 0 }
-
-func (c *Config) overrun(r ref, left int) {
 	switch {
-	case c.left < 0 && !slices.Contains(c.reached, tooManyConfigItems):
-		c.reached = append(c.reached, tooManyConfigItems)
-		c.problem(r, tooManyConfigItems)
-	case left < 0:
-		if !slices.Contains(c.reached, tooManyItems) {
-			c.reached = append(c.reached, tooManyItems)
+	case !c.charge(r.file, r.node.Line, read), !resolved, depth > maxReferences:
+		return false
+	case found.node.Kind == yaml.SequenceNode:
+		whole = true
+		for _, n := range found.node.Content {
+			whole = c.each(ref{yamldoc.Resolve(n), found.file}, depth+1, left, yield) && whole
 		}
-		c.problem(r, tooManyItems)
+		return whole
 	}
+	yield(found)
+	return true
 }
 
 func (c *Config) services(r ref) []Image {
@@ -444,6 +479,9 @@ func (c *Config) bases(name string, seen []string, read map[visit]bool) (refs []
 		gap = len(refs)
 	}
 	for _, base := range slices.Backward(extends(bases.node)) {
+		if !c.spend(r.file, r.node.Line, 0) {
+			return nil, 0
+		}
 		more, at := c.bases(base, seen, read)
 		if gap < 0 && at >= 0 {
 			gap = len(refs) + at
@@ -498,10 +536,13 @@ func (c *Config) image(r ref) (img *Image, resolved bool) {
 		c.problem(r, "an image is a string")
 		return nil, true
 	}
+	c.spend(r.file, r.node.Line, len(r.node.Value))
 	return &Image{Name: r.node.Value, Plumber: ImageFacts{File: r.file, Line: r.node.Line}}, true
 }
 
 const maxReferences = 10
+
+const keysPerValue = 20
 
 func (c *Config) resolve(r ref) (ref, bool) {
 	for range maxReferences {
@@ -513,6 +554,9 @@ func (c *Config) resolve(r ref) (ref, bool) {
 			if name := yamldoc.Resolve(key).Value; target.node == c.root {
 				target = c.top(name)
 			} else {
+				if !c.charge(r.file, r.node.Line, yamldoc.Copies{Values: len(target.node.Content) / keysPerValue}) {
+					return ref{}, false
+				}
 				target = c.value(target, name)
 			}
 			if target.node == nil {
@@ -525,7 +569,15 @@ func (c *Config) resolve(r ref) (ref, bool) {
 }
 
 func (c *Config) problem(r ref, msg string) {
-	if p := (Problem{File: r.file, Line: r.node.Line, Message: msg}); !slices.Contains(c.Plumber.Problems, p) {
+	c.report(Problem{File: r.file, Line: r.node.Line, Message: msg})
+}
+
+func (c *Config) report(p Problem) {
+	if c.reported == nil {
+		c.reported = map[Problem]bool{}
+	}
+	if !c.reported[p] {
+		c.reported[p] = true
 		c.Plumber.Problems = append(c.Plumber.Problems, p)
 	}
 }

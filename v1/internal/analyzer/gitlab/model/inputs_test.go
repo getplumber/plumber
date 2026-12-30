@@ -68,8 +68,7 @@ func TestSourceInterpolate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			src := Decode("c.yml", []byte(tt.yaml))
-			src.Interpolate(tt.given)
+			src := Decode("c.yml", []byte(tt.yaml)).Interpolate(tt.given)
 			assert.Equal(t, encode(t, Decode("want.yml", []byte(tt.want.yaml)).root), encode(t, src.root))
 		})
 	}

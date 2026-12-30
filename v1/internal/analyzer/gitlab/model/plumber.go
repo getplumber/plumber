@@ -5,6 +5,7 @@ type ConfigFacts struct {
 	ProjectFiles []string
 	DefaultImage *Image
 	Problems     []Problem
+	Unread       *Problem
 }
 
 type JobFacts struct {

@@ -25,6 +25,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/check"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type toServer struct {
@@ -142,6 +143,7 @@ func TestImporterRun(t *testing.T) {
 		blob = "https://github.com/"
 		node = "runs:\n  using: node24\n"
 	)
+	long := "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n"
 	wide := remoteFiles{"acme/wide@v1": {"action.yml": composite(many(102, "acme/leaf/a%d@v1")...)}, "acme/leaf@v1": {}}
 	for _, dir := range many(102, "a%d") {
 		wide["acme/leaf@v1"][dir+"/action.yml"] = node
@@ -169,6 +171,24 @@ func TestImporterRun(t *testing.T) {
 			name: "no import, no query",
 			own:  fstest.MapFS{ci: {Data: []byte("jobs:\n  build:\n    steps:\n      - run: echo\n      - uses: docker://alpine:3\n")}},
 			want: want{files: map[string][]string{}},
+		},
+		{
+			name: "imports whose aliases copy too much",
+			own: fstest.MapFS{
+				ci:               {Data: []byte("jobs:\n  build:\n    steps:\n      - uses: acme/big@v1\n      - uses: ./own\n  call:\n    uses: acme/ci/.github/workflows/w.yml@v1\n")},
+				"own/action.yml": {Data: []byte(long)},
+			},
+			remote: remoteFiles{"acme/big@v1": {"action.yml": long}, "acme/ci@v1": {".github/workflows/w.yml": long}},
+			want: want{
+				files: map[string][]string{},
+				degraded: []report.Degradation{
+					{Subject: "own/action.yml", Reason: "line 2: " + yamldoc.ErrTooManyCopies.Error()},
+					{Subject: "the action acme/big@v1", Reason: "parse https://github.com/acme/big/blob/v1/action.yml: line 2: " + yamldoc.ErrTooManyCopies.Error()},
+					{Subject: "the reusable workflow acme/ci/.github/workflows/w.yml@v1", Reason: "parse https://github.com/acme/ci/blob/v1/.github/workflows/w.yml: line 2: " + yamldoc.ErrTooManyCopies.Error()},
+				},
+				unread:  3,
+				queries: 1,
+			},
 		},
 		{
 			name: "one query per level, the chain starts at the workflow",
@@ -361,6 +381,20 @@ func TestImporterRun(t *testing.T) {
 				files:   map[string][]string{"https://ghe.acme.com/acme/a/blob/v1/action.yml": {ci, "acme/a@v1"}},
 				logs:    "github: GitHub Enterprise Server, the advisories of the actions aren't read",
 				queries: 1,
+			},
+		},
+		{
+			name: "offline, an own action whose aliases copy too much counts with the other imports",
+			own: fstest.MapFS{
+				ci:               {Data: []byte("jobs:\n  build:\n    steps:\n      - uses: acme/a@v1\n      - uses: ./own\n")},
+				"own/action.yml": {Data: []byte(long)},
+			},
+			offline: true,
+			want: want{
+				files:    map[string][]string{},
+				degraded: []report.Degradation{{Subject: "own/action.yml", Reason: "line 2: " + yamldoc.ErrTooManyCopies.Error()}},
+				unread:   2,
+				logs:     "github: offline, 1 import from another repository isn't read",
 			},
 		},
 		{

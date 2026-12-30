@@ -18,7 +18,7 @@ import (
 const maxScriptBytes = 256 << 10
 
 func fillScripts(in analyzer.Input, controls []check.Control, files fs.FS, doc *document.Document) {
-	if check.AnyReads(controls, need.Scripts) {
+	if doc.CI.Plumber.Unread == nil && check.AnyReads(controls, need.Scripts) {
 		doc.Scripts = readScripts(in, files, doc.CI)
 	}
 }

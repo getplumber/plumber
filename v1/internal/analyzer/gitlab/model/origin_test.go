@@ -28,6 +28,12 @@ func TestConfigOrigin(t *testing.T) {
 			main:     "build:\n  variables:\n    B: b\n  rules:\n    - when: never\n  extends: .x\n.x: {}\n",
 			want:     want{origin: sast, overrides: []string{"rules", "when"}},
 		},
+		{
+			name:     "an alias in its own value",
+			included: "build:\n  script: [a]\n",
+			main:     "build: &a\n  script: [b]\n  variables:\n    x: *a\n",
+			want:     want{origin: sast, overrides: []string{"script"}},
+		},
 		{name: "a job extending an included job", included: ".sast: {}\n", main: "build:\n  extends: [.own, .sast]\n.own: {}\n", want: want{origin: sast}},
 		{
 			name:     "a job extending an included job through a job of the project",

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -46,7 +47,9 @@ func TestConfigExpand(t *testing.T) {
 		images   []string
 		services []string
 		dflt     string
+		unread   *Problem
 	}
+	repeated := func(name string) string { return strings.Repeat("$"+name, 1000) }
 	tests := []struct {
 		name string
 		yaml string
@@ -73,6 +76,11 @@ func TestConfigExpand(t *testing.T) {
 			yaml: "variables:\n  V: \"27\"\nbuild:\n  image: x\n  variables:\n    V: \"28\"\n  services: [docker:$V-dind, redis:7]\n",
 			want: want{images: []string{"x"}, services: []string{"docker:28-dind", "redis:7"}},
 		},
+		{
+			name: "a value that grows over the limit",
+			yaml: "variables:\n  A: " + repeated("B") + "\n  B: " + repeated("C") + "\n  C: " + repeated("D") + "\n  D: x\nbuild:\n  image: $A\n",
+			want: want{unread: &Problem{File: ".gitlab-ci.yml", Line: 7, Message: tooManyValues}},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,6 +88,10 @@ func TestConfigExpand(t *testing.T) {
 			c, err := parse([]byte(tt.yaml))
 			require.NoError(t, err)
 			c.Expand(tt.cicd)
+			assert.Equal(t, tt.want.unread, c.Plumber.Unread)
+			if tt.want.unread != nil {
+				return
+			}
 			var images, services []string
 			for _, j := range c.Jobs {
 				images = append(images, j.Image.Name)

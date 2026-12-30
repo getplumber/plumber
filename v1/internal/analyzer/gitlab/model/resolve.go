@@ -32,9 +32,16 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 		return nil, err
 	}
 	at := located.locations()
+	if located.Plumber.Unread != nil {
+		return located, nil
+	}
 	c, err := Build(Decode(main.File, merged), nil)
 	if err != nil {
 		return nil, fmt.Errorf("the resolved pipeline: %w", err)
+	}
+	if p := c.Plumber.Unread; p != nil {
+		c.Plumber.Unread = &Problem{File: p.File, Message: "the resolved pipeline: " + p.Message}
+		return c, nil
 	}
 	for i := range c.Jobs {
 		j, l := &c.Jobs[i], at[c.Jobs[i].Name]
@@ -62,15 +69,12 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 	locateVariables(c.Variables, located.Variables, "", 0)
 	c.Plumber.ProjectFiles = located.Plumber.ProjectFiles
 	c.Plumber.Problems = located.Plumber.Problems
-	for _, msg := range c.reached {
-		c.Plumber.Problems = append(c.Plumber.Problems, Problem{File: main.File, Message: "the resolved pipeline: " + msg})
-	}
 	return c, nil
 }
 
 func (c *Config) locations() map[string]Job {
 	at := map[string]Job{}
-	if c.root == nil {
+	if c.root == nil || c.Plumber.Unread != nil {
 		return at
 	}
 	c.globals()
@@ -101,11 +105,15 @@ func locateKeyword(k, at *Keyword, j *Job) {
 }
 
 func locateTags(j *Job, at []Keyword, path string) {
+	written := map[string]Keyword{}
+	for _, t := range slices.Backward(at) {
+		written[t.Value] = t
+	}
 	for i := range j.Tags {
 		t := &j.Tags[i]
 		t.File, t.Line = cmp.Or(j.Plumber.File, path), j.Plumber.Line
-		if k := slices.IndexFunc(at, func(l Keyword) bool { return l.Value == t.Value }); k >= 0 {
-			t.File, t.Line = at[k].File, at[k].Line
+		if w, ok := written[t.Value]; ok {
+			t.File, t.Line = w.File, w.Line
 		}
 	}
 }

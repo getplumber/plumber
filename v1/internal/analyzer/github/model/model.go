@@ -101,7 +101,7 @@ func Conditions(ifs ...string) []string {
 
 func Parse(path string, data []byte) (*Workflow, error) {
 	w := &Workflow{Plumber: File{Path: path}, Jobs: []Job{}}
-	root, err := decode(data)
+	root, err := w.Plumber.decode(data)
 	if err != nil {
 		return nil, err
 	}

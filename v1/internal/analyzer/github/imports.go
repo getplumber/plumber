@@ -17,6 +17,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/check"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 const (
@@ -75,7 +76,7 @@ func (i *importer) run(ctx context.Context) error {
 	}
 	if i.in.Offline() {
 		i.in.Log.Warn().Msgf("github: offline, %s", unreadImports(len(i.next)))
-		i.doc.Imports.Unread = len(i.next)
+		i.doc.Imports.Unread += len(i.next)
 		return nil
 	}
 	s, err := session(ctx, i.in)
@@ -171,6 +172,9 @@ func (i *importer) addWorkflow(file string, imp imported, data []byte) error {
 	if err != nil {
 		return err
 	}
+	if err := i.doc.Admit(w.Plumber); err != nil {
+		return err
+	}
 	w.Plumber.Reference, w.Plumber.Chain = imp.ref, imp.chain
 	i.doc.Imports.Workflows = append(i.doc.Imports.Workflows, w)
 	i.workflow(w, imp)
@@ -180,6 +184,9 @@ func (i *importer) addWorkflow(file string, imp imported, data []byte) error {
 func (i *importer) addAction(file string, imp imported, data []byte) error {
 	a, err := model.ParseAction(file, data)
 	if err != nil {
+		return err
+	}
+	if err := i.doc.Admit(a.Plumber); err != nil {
 		return err
 	}
 	a.Plumber.Reference, a.Plumber.Chain = imp.ref, imp.chain
@@ -233,7 +240,13 @@ func (i *importer) own(imp imported) {
 	case err != nil:
 		i.notRead(imp, reason(err))
 	default:
-		if err := i.addAction(file, imp, data); err != nil {
+		err := i.addAction(file, imp, data)
+		if errors.Is(err, yamldoc.ErrTooManyCopies) {
+			i.doc.Imports.Unread++
+			i.in.Degraded.NotRead(file, err.Error())
+			return
+		}
+		if err != nil {
 			i.doc.Imports.Invalid = append(i.doc.Imports.Invalid, document.InvalidFile{Path: file, Err: err})
 		}
 	}

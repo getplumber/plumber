@@ -36,6 +36,10 @@ func ReadNeeds(ctx context.Context, in Input, name string, controls []check.Cont
 		}
 	}
 	wg.Wait()
+	return DropUnread(in, name, controls, failed, reason)
+}
+
+func DropUnread(in Input, name string, controls []check.Control, failed map[string]error, reason func(error) string) []check.Control {
 	skipped := map[string][]string{}
 	kept := []check.Control{}
 	for _, c := range controls {

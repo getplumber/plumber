@@ -156,7 +156,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		includes = append(includes, src)
 	}
 	for i, path := range components {
-		includes[i].Interpolate(inputs[path])
+		includes[i] = includes[i].Interpolate(inputs[path])
 	}
 	for i, inc := range p.Includes {
 		origin := model.NewIncludeEntry(inc.Plumber.Origin.Kind, inc.Plumber.Origin.Location, inc.Plumber.Origin.Ref)

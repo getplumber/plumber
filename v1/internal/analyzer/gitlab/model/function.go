@@ -23,7 +23,7 @@ func (c *Config) functions(chain []ref) []Function {
 		written := c.value(r, "run")
 		run, resolved := c.resolve(written)
 		if !resolved {
-			return []Function{unresolved(written)}
+			return []Function{c.unresolved(written)}
 		}
 		if run.node != nil {
 			return c.steps(run)
@@ -38,9 +38,12 @@ func (c *Config) steps(run ref) []Function {
 	}
 	var out []Function
 	for _, item := range run.node.Content {
+		if !c.spend(run.file, item.Line, 0) {
+			return nil
+		}
 		step, resolved := c.resolve(ref{item, run.file})
 		if !resolved {
-			out = append(out, unresolved(ref{item, run.file}))
+			out = append(out, c.unresolved(ref{item, run.file}))
 			continue
 		}
 		if step.node == nil || step.node.Kind != yaml.MappingNode {
@@ -52,11 +55,14 @@ func (c *Config) steps(run ref) []Function {
 		}
 		fn, resolved := c.resolve(written)
 		if !resolved {
-			out = append(out, unresolved(written))
+			out = append(out, c.unresolved(written))
 			continue
 		}
 		if empty(fn.node) {
 			continue
+		}
+		if !c.charge(fn.file, fn.node.Line, yamldoc.Size(fn.node)) {
+			return nil
 		}
 		f := Function{File: fn.file, Line: fn.node.Line}
 		f.Ref, f.Kind = functionRef(fn.node)
@@ -65,7 +71,8 @@ func (c *Config) steps(run ref) []Function {
 	return out
 }
 
-func unresolved(r ref) Function {
+func (c *Config) unresolved(r ref) Function {
+	c.charge(r.file, r.node.Line, yamldoc.Size(r.node))
 	keys := make([]string, 0, len(r.node.Content))
 	for _, key := range r.node.Content {
 		keys = append(keys, yamldoc.Resolve(key).Value)
