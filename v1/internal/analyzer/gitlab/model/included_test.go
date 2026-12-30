@@ -93,6 +93,10 @@ func TestSourceIncluded(t *testing.T) {
 		}
 		return inc
 	}
+	checked := func(inc Included) Included {
+		inc.Integrity = "sha256-x"
+		return inc
+	}
 	type want struct {
 		included []Included
 	}
@@ -105,16 +109,16 @@ func TestSourceIncluded(t *testing.T) {
 		{name: "one local path", yaml: "include: ci/a.yml\n", want: want{included: []Included{at(NewIncluded("local", "ci/a.yml", ""), 1)}}},
 		{
 			name: "a list of every kind",
-			yaml: "include:\n  - https://x/r.yml\n  - local: b.yml\n  - remote: http://x/s.yml\n  - template: T.yml\n  - component: c@1\n" +
+			yaml: "include:\n  - https://x/r.yml\n  - local: b.yml\n  - remote: http://x/s.yml\n    integrity: sha256-x\n  - template: T.yml\n  - component: c@1\n" +
 				"  - project: g/p\n    ref: t/x@1\n    file: [x.yml, [y]]\n  - project: g/p\n    file: z.yml\n  - project: g/p\n  - {}\n",
 			want: want{included: []Included{
 				at(NewIncluded("remote", "https://x/r.yml", ""), 2),
 				at(NewIncluded("local", "b.yml", ""), 3),
-				at(NewIncluded("remote", "http://x/s.yml", ""), 4),
-				at(NewIncluded("template", "T.yml", ""), 5),
-				at(NewIncluded("component", "c@1", ""), 6),
-				at(NewIncluded("project", "x.yml", "t/x@1"), 8),
-				at(NewIncluded("project", "z.yml", ""), 11),
+				checked(at(NewIncluded("remote", "http://x/s.yml", ""), 4)),
+				at(NewIncluded("template", "T.yml", ""), 6),
+				at(NewIncluded("component", "c@1", ""), 7),
+				at(NewIncluded("project", "x.yml", "t/x@1"), 9),
+				at(NewIncluded("project", "z.yml", ""), 12),
 			}},
 		},
 	}
@@ -130,7 +134,8 @@ func TestIncludedEntry(t *testing.T) {
 	t.Parallel()
 	own := Decode("ci.yml", []byte("include:\n  - local: a.yml\n  - project: g/p\n    ref: main\n    file: /t.yml\n"+
 		"  - project: g/q\n    ref: v1\n    file: /t.yml\n  - component: h/c/scan@1\n  - component: h/c/scan@2\n"+
-		"  - project: g/r\n    file: /t.yml\n  - project: g/s\n    ref: $LIB_REF\n    file: /t.yml\n")).Included()
+		"  - project: g/r\n    file: /t.yml\n  - project: g/s\n    ref: $LIB_REF\n    file: /t.yml\n"+
+		"  - project: $GROUP/v\n    ref: v1\n    file: /t.yml\n  - component: $CI_SERVER_FQDN/$GROUP/lint@1\n  - remote: https://$HOST/r.yml\n")).Included()
 	of := func(project string, inc Included) Included {
 		inc.Project = project
 		return inc
@@ -150,6 +155,9 @@ func TestIncludedEntry(t *testing.T) {
 		{name: "a local include", included: NewIncluded("local", "/a.yml", ""), want: want{file: "ci.yml", line: 2}},
 		{name: "a project include with no ref, which GitLab reads at HEAD", included: of("g/r", NewIncluded("project", "/t.yml", "HEAD")), want: want{file: "ci.yml", line: 12}},
 		{name: "a project include with a variable ref", included: of("g/s", NewIncluded("project", "/t.yml", "v2")), want: want{file: "ci.yml", line: 14}},
+		{name: "a project with a variable", included: of("g/v", NewIncluded("project", "/t.yml", "v1")), want: want{file: "ci.yml", line: 17}},
+		{name: "a component with variables", included: NewIncluded("component", "h/g/lint@1", ""), want: want{file: "ci.yml", line: 19}},
+		{name: "a remote file with a variable", included: NewIncluded("remote", "https://x/r.yml", ""), want: want{file: "ci.yml", line: 20}},
 		{name: "the same file at another ref", included: of("g/q", NewIncluded("project", "/t.yml", "v9"))},
 		{name: "an include no file of the project writes", included: NewIncluded("template", "T.yml", "")},
 	}
@@ -182,6 +190,55 @@ func TestPinnedVersion(t *testing.T) {
 			t.Parallel()
 			name, version, ok := PinnedVersion(tt.ref)
 			assert.Equal(t, tt.want, want{name: name, version: version, ok: ok})
+		})
+	}
+}
+
+func TestIncludedIntegrityIn(t *testing.T) {
+	t.Parallel()
+	written := Decode("ci.yml", []byte("include:\n  - remote: https://x/a.yml\n    integrity: sha256-a\n  - remote: https://x/b.yml\n    integrity: sha256-b\n"+
+		"  - remote: https://x/b.yml\n  - remote: https://x/$DIR/c+.yml\n    integrity: sha256-c\n  - remote: \"https://x/$[[ inputs.name ]]/d.yml\"\n    integrity: sha256-d\n  - remote: $URL\n")).Included()
+	type want struct {
+		integrity string
+	}
+	tests := []struct {
+		name     string
+		location string
+		want     want
+	}{
+		{name: "a file with its hash", location: "https://x/a.yml", want: want{"sha256-a"}},
+		{name: "a file that is also included without it", location: "https://x/b.yml"},
+		{name: "a variable that could be this file, without its hash", location: "https://x/ci/c+.yml"},
+		{name: "a file that only the variable names", location: "https://x/e.yml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{NewIncluded("remote", tt.location, "").IntegrityIn(written)})
+		})
+	}
+}
+
+func TestResolvesTo(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		same bool
+	}
+	tests := []struct {
+		name    string
+		written string
+		want    want
+	}{
+		{name: "the same text", written: "https://x/ci/c+.yml", want: want{true}},
+		{name: "a variable", written: "https://x/$DIR/c+.yml", want: want{true}},
+		{name: "a variable in braces", written: "https://${HOST}/ci/c+.yml", want: want{true}},
+		{name: "an input", written: "https://x/$[[ inputs.name ]]/c+.yml", want: want{true}},
+		{name: "another file", written: "https://x/$DIR/d.yml"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{resolvesTo(tt.written, "https://x/ci/c+.yml")})
 		})
 	}
 }

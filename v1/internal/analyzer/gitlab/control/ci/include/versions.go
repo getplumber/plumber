@@ -21,10 +21,7 @@ func versionedOf(doc *document.Document) []versionedInclude {
 	out := []versionedInclude{}
 	known := predefined(doc.Project)
 	for _, inc := range doc.CI.Includes {
-		version := inc.Ref
-		if _, v, ok := model.PinnedVersion(inc.Ref); inc.Plumber.Kind == "project" && ok {
-			version = v
-		}
+		version := versionOf(inc)
 		if version == "" {
 			continue
 		}
@@ -34,6 +31,13 @@ func versionedOf(doc *document.Document) []versionedInclude {
 		})
 	}
 	return out
+}
+
+func versionOf(inc model.Included) string {
+	if _, version, ok := model.PinnedVersion(inc.Ref); inc.Plumber.Kind == "project" && ok {
+		return version
+	}
+	return inc.Ref
 }
 
 func projectOf(inc model.Included, known map[string]string) string {

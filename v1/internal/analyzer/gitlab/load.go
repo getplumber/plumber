@@ -130,6 +130,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	root := model.Decode(p.ConfigPath, main)
 	inputs := root.Inputs()
 	own := root.Included()
+	written := slices.Clone(own)
 	var includes []model.Source
 	components := map[int]string{}
 	included := []model.Included{}
@@ -143,9 +144,11 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		}
 		src := model.Decode(inc.Plumber.ReportedFile, inc.Plumber.Data)
 		src.Own, src.Origin = inc.Plumber.InProject && inc.Type == "local", inc.Plumber.Origin
+		inside := src.Included()
+		written = append(written, inside...)
 		if inc.Plumber.InProject {
 			maps.Copy(inputs, src.Inputs())
-			own = append(own, src.Included()...)
+			own = append(own, inside...)
 		}
 		if inc.Type == componentType {
 			components[len(includes)] = included[len(included)-1].Plumber.Path
@@ -159,6 +162,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		origin := model.NewIncluded(inc.Plumber.Origin.Kind, inc.Plumber.Origin.Location, inc.Plumber.Origin.Ref)
 		origin.Project = inc.Plumber.Origin.Project
 		included[i].Plumber.File, included[i].Plumber.Line = origin.Entry(own)
+		included[i].Integrity = included[i].IntegrityIn(written)
 	}
 	c, err := model.Resolve(root, includes, p.Merged)
 	if err != nil {

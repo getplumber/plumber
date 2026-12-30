@@ -24,6 +24,16 @@ stdout: |
         "message": "The include `/test.yml` uses the forbidden version `develop`."
       },
       {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "versions/ci.yml",
+        "line": 9,
+        "job": "",
+        "message": "The include `/lint.yml` of `g/lib` uses `lib@1.0.0`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
         "code": "GL-CI-INCLUDE-3",
         "analyzer": "gitlab",
         "control": "ci.include",
@@ -44,6 +54,16 @@ stdout: |
         "message": "The component `gitlab.com/c/ci/scan` comes from an untrusted source."
       },
       {
+        "code": "GL-CI-INCLUDE-10",
+        "analyzer": "gitlab",
+        "control": "ci.include",
+        "severity": "high",
+        "file": "versions/ci.yml",
+        "line": 12,
+        "job": "",
+        "message": "The include `gitlab.com/c/ci/deploy` uses `2.1.0`, which its owner can move. Pin it to a full commit SHA."
+      },
+      {
         "code": "GL-CI-INCLUDE-8",
         "analyzer": "gitlab",
         "control": "ci.include",
@@ -57,6 +77,7 @@ stdout: |
   }
 stderr: |
   INF gitlab: offline, the provider isn't read, so these checks don't run: ci.include.colliding_refs, ci.include.outdated
+  WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
   WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
   WRN gitlab: offline, 5 includes of versions/ci.yml aren't in the repository and aren't read
-  WRN found 5 findings
+  WRN found 7 findings

@@ -1,0 +1,15 @@
+include:
+  - remote: https://ci.example.com/release.yml
+  - remote: https://ci.example.com/lint.yml
+    integrity: sha256-L3/GAoKaw0Arw6hDCKeKQlV1QPEgHYxGBHsH4zG1IY8=
+  - component: gitlab.com/getplumber/plumber/plumber@v0.1.30
+  - component: gitlab.com/getplumber/plumber/plumber@4f7a1c0e9b8d6f5a3c2e1d0b9a8f7e6d5c4b3a29
+  - component: gitlab.com/components/sast/sast@2.0.0
+  - project: acme/ci
+    file: /build.yml
+  - project: acme/ci
+    ref: main
+    file: /test.yml
+  - project: me/ci
+    ref: 1.0.0
+    file: /deploy.yml

@@ -8,5 +8,5 @@ import (
 
 func TestInclude(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"enabled", "colliding_refs", "outdated", "forbidden_versions", "required_templates", "required_components", "authorized_components"}, jsonKeys(t, Include{}))
+	assert.ElementsMatch(t, []string{"enabled", "colliding_refs", "outdated", "forbidden_versions", "pinned", "required_templates", "required_components", "authorized_components"}, jsonKeys(t, Include{}))
 }

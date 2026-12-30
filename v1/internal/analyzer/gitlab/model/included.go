@@ -2,6 +2,7 @@ package model
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -12,10 +13,13 @@ import (
 
 const ComponentKind = "component"
 
+var placeholder = regexp.MustCompile(`\$\[\[.*?\]\]|\$\{\w+\}|\$\w+`)
+
 type Included struct {
-	Location string
-	Project  string
-	Ref      string
+	Location  string
+	Project   string
+	Ref       string
+	Integrity string
 
 	Plumber IncludedFacts
 }
@@ -81,15 +85,52 @@ func (inc Included) Source() string {
 }
 
 func (inc Included) Entry(own []Included) (file string, line int) {
-	path := strings.TrimPrefix(inc.Plumber.Path, "/")
-	i := slices.IndexFunc(own, func(o Included) bool {
-		return o.Plumber.Kind == inc.Plumber.Kind && strings.TrimPrefix(o.Plumber.Path, "/") == path &&
-			strings.EqualFold(o.Project, inc.Project) && sameRef(o.Ref, inc.Ref)
-	})
-	if i < 0 {
+	written := inc.writtenIn(own)
+	if len(written) == 0 {
 		return "", 0
 	}
-	return own[i].Plumber.File, own[i].Plumber.Line
+	return written[0].Plumber.File, written[0].Plumber.Line
+}
+
+func (inc Included) IntegrityIn(all []Included) string {
+	found := ""
+	for _, w := range inc.writtenIn(all) {
+		if w.Integrity == "" {
+			return ""
+		}
+		found = w.Integrity
+	}
+	return found
+}
+
+func (inc Included) writtenIn(all []Included) []Included {
+	path := strings.TrimPrefix(inc.Plumber.Path, "/")
+	var same, variable []Included
+	for _, w := range all {
+		written := strings.TrimPrefix(w.Plumber.Path, "/")
+		switch {
+		case w.Plumber.Kind != inc.Plumber.Kind || !sameRef(w.Ref, inc.Ref):
+		case written == path && strings.EqualFold(w.Project, inc.Project):
+			same = append(same, w)
+		case resolvesTo(written, path) && resolvesTo(w.Project, inc.Project):
+			variable = append(variable, w)
+		}
+	}
+	if len(same) > 0 {
+		return same
+	}
+	return variable
+}
+
+func resolvesTo(written, resolved string) bool {
+	if !strings.Contains(written, "$") {
+		return strings.EqualFold(written, resolved)
+	}
+	parts := placeholder.Split(written, -1)
+	for i, part := range parts {
+		parts[i] = regexp.QuoteMeta(part)
+	}
+	return regexp.MustCompile(`(?i)^` + strings.Join(parts, `.*`) + `$`).MatchString(resolved)
 }
 
 func sameRef(written, resolved string) bool {
@@ -105,13 +146,27 @@ func included(n *yaml.Node) []Included {
 		inc.Plumber.Line = n.Line
 		return []Included{inc}
 	}
+	if inc, ok := oneFile(n); ok {
+		return []Included{inc}
+	}
+	return projectFiles(n)
+}
+
+func oneFile(n *yaml.Node) (inc Included, ok bool) {
 	for _, kind := range []string{"local", "remote", "template", ComponentKind} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
-			inc := NewIncluded(kind, v.Value, "")
+			inc = NewIncluded(kind, v.Value, "")
 			inc.Plumber.Line = v.Line
-			return []Included{inc}
+			if integrity := yamldoc.Value(n, "integrity"); integrity != nil && kind == "remote" {
+				inc.Integrity = integrity.Value
+			}
+			return inc, true
 		}
 	}
+	return Included{}, false
+}
+
+func projectFiles(n *yaml.Node) []Included {
 	project := yamldoc.Value(n, "project")
 	if project == nil {
 		return nil

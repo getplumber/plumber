@@ -115,6 +115,12 @@ func TestAnalyze(t *testing.T) {
 			inputs: []string{"versions"},
 		},
 		{
+			name: "analyze-offline-pinned-includes",
+			args: []string{"analyze", "--offline", "--controls", "gitlab.ci.include"},
+			env:  []string{"CI_SERVER_FQDN=gitlab.com", "CI_PROJECT_PATH=me/app", "CI_DEFAULT_BRANCH=main"},
+			dir:  "pinned-includes",
+		},
+		{
 			name:   "analyze-offline-untrusted-components",
 			args:   []string{"analyze", "--offline", "--ci-file", "components/ci.yml", "--controls", "gitlab.ci.include"},
 			env:    []string{"CI_SERVER_FQDN=git.acme.io", "CI_PROJECT_PATH=acme/app"},

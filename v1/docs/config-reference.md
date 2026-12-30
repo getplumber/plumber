@@ -699,6 +699,19 @@ Maintainer role, the check runs and shows no path.
 | `forbidden_versions` | list of strings | List of version patterns considered forbidden, such as latest, main, or HEAD. |
 | `default_branch_is_forbidden_version` | bool | Adds the project's default branch to the forbidden versions list; set false to allow includes pinned to it. |
 
+#### `gitlab.ci.include.pinned`
+
+Flags an include that its owner can change after you reviewed it. A remote file needs `integrity`, the SHA256 hash of its content, unless its URL names a full commit (`GL-CI-INCLUDE-9`). A component, or a file of another project, needs a full commit SHA: a tag, a branch, a short SHA or a partial version can move (`GL-CI-INCLUDE-10`). The project's own files and GitLab's templates (`include: template`) are left out. So is a version that `forbidden_versions` reports, and one that a variable names. The check doesn't see that a tag is protected, because that is a setting of the other project.
+
+A finding here can start an attack path, which also needs the CI/CD variables of the project settings. Without the
+Maintainer role, the check runs and shows no path.
+
+| Key | Type | Description |
+|---|---|---|
+| `enabled` | bool | Turns the check on or off. On by default. |
+| `trusted_sources` | list of strings | Sources that don't need to be pinned, as globs on the host and the path, such as `gitlab.com/acme/*`. Defaults to GitLab's own components. |
+| `trust_same_group` | bool | Leaves out the projects of the same top-level group on the same GitLab instance. An offline run without `CI_SERVER_FQDN` and `CI_PROJECT_PATH` doesn't know the group, and says so. |
+
 #### `gitlab.ci.include.required_templates`
 
 Verifies that every CI/CD template required by the configuration is included in the pipeline and that its job keys are not overridden. A template is named by its path, with or without `.yml` or `.yaml`, such as `Jobs/SAST.gitlab-ci`. A file of another project is named by its path, or by the part before `@` of a `ref` like `templates/go/go@0.1.0`. Local and remote includes count as templates. A job counts as overridden when the project's own files redefine one of its keys, and the finding is on that job. The project's own files are the CI file and its `include:local` files: a file or a component of the same project, included with `project:` or `component:`, isn't one. Plumber refuses a `required` that doesn't parse, or that is set together with `required_groups`.
