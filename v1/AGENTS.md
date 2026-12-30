@@ -13,14 +13,14 @@ Read what the task needs:
 | [analyze-flow.md](docs/analyze-flow.md) | `analyze`: target, ref, hosts, repository access, stages, score, exit |
 | [config-reference.md](docs/config-reference.md) | How `.plumber.yaml` is found and loaded, and every key |
 | [understand-the-score.md](docs/understand-the-score.md) | For users: what the score, the paths and the severities of a run mean |
-| [docs/adr/](docs/adr/) | Why the code is the way it is. Read an ADR only when you change its area |
+| [docs/decisions/](docs/decisions/) | The ADRs (architecture decision records): why the code is the way it is. Read one only when you change its area. A skill that reads or writes `docs/adr/` uses this folder instead |
 | [test/README.md](test/README.md) | How to add a row, e2e fixtures, codes not tested, known quirks |
 
 ## Code style
 
 - Before you write, change or review Go, run the go-style skill. It orders the guides, names the patterns, and gives the
   test shape.
-- No comments in Go or Rego, doc comments included. [ADR 0001](docs/adr/0001-no-comments-in-code.md) says where each
+- No comments in Go or Rego, doc comments included. [ADR 0001](docs/decisions/0001-no-comments-in-code.md) says where each
   kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
   delete-comment skill.
 - Each Go file has its `_test.go` next to it, and each package at least 80% unit-test coverage
@@ -46,8 +46,8 @@ Read what the task needs:
 4. Until v1 ships, a maintainer merges `main` into `release/v1` through a PR:
    `git switch -c sync/main-into-release-v1 origin/release/v1 && git merge origin/main`.
    - A red suite means that a command, flag, output or control changed on `main`: add or refresh its rows.
-   - No test covers `defaultConfig/.plumber.yaml`. Read its diff, copy a change into the Go default of `pkg/config`,
-     and have `docs/default-config-diff.md` regenerated.
+   - No test covers `defaultConfig/.plumber.yaml`. Read its diff, and copy a change into the Go default of
+     `pkg/config`.
    - On a conflict in a workflow's `pull_request` trigger, keep `branches: [main]`.
    - CI doesn't run `test/v0/e2e`: run its target locally when the sync can affect a provider.
 
@@ -92,12 +92,6 @@ have the `cli` build tag.
 
 Run the add-check skill. A check is Go that reads its needs and shapes the data, and a policy that decides every
 finding.
-
-## Generated documents
-
-`docs/golden-local-diff.md`, `docs/golden-e2e-diff.md` and `docs/default-config-diff.md` compare v1 with the old CLI.
-A maintainer regenerates them with a tool that isn't in this repository, from what each PR says about its goldens.
-Don't edit them, and read them only for a task about a golden or the default configuration.
 
 ## CI
 

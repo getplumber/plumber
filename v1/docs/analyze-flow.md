@@ -91,7 +91,7 @@ The provider is found in this order, and the run exits 2 when none of them settl
 1. A host that is github.com, ends in `.ghe.com` or is gitlab.com names its provider. A `--provider` that contradicts
    it is an error: `analyze --provider gitlab https://github.com/o/r` exits 2.
 2. `--provider github` or `--provider gitlab`. There is no environment variable for it
-   ([ADR 0003](adr/0003-tokens-come-from-the-environment.md)).
+   ([ADR 0003](decisions/0003-tokens-come-from-the-environment.md)).
 3. Another host with `github` or `gitlab` in its name, but not both, such as `gitlab.example.com`.
 4. A `.plumber.yaml` with a `github` block or a `gitlab` block, but not both.
 
@@ -134,7 +134,7 @@ token and no network.
 
 ## Analyzers
 
-A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.md)):
+A run executes a list of analyzers ([ADR 0017](decisions/0017-analyze-runs-analyzers.md)):
 
 | Analyzer | Files | Runs |
 |---|---|---|
@@ -145,7 +145,7 @@ A run executes a list of analyzers ([ADR 0017](adr/0017-analyze-runs-analyzers.m
 Each analyzer is built from its block of the configuration, which has its name, and declares its forge, the files
 that mark it offline, its own flags, such as `--ci-file` for `gitlab`, and its controls. A control reads the
 repository's files or its settings. The plan picks the analyzers of the run from those
-declarations ([ADR 0020](adr/0020-analyzers-declare-the-plan-chooses.md)).
+declarations ([ADR 0020](decisions/0020-analyzers-declare-the-plan-chooses.md)).
 
 `--controls` and `--skip-controls` take the path of a control in `.plumber.yaml`, such as `gitlab.ci.variables`, or of a
 group, such as `gitlab.ci`. A shorter name, such as `variables`, is an error that lists the valid ones. When `--controls` or `--skip-controls` leave no control to run, the run exits 2. When the
@@ -172,7 +172,7 @@ is ignored, since a remote run reads the CI file the project names.
 ## Source and static analysis
 
 A remote repository is read at one commit through a sparse partial clone with the `git` binary
-([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
+([ADR 0018](decisions/0018-read-a-remote-repository-through-a-sparse-clone.md)): the clone fetches the commit with no blob,
 and checks out only the paths of the run's analyzers. The token goes to git in an HTTP header, never in the URL.
 The provider's API only resolves the ref and, in later steps, reads imports and settings. A project referenced many
 times at the same ref is read once per run. On GitLab, the `gitlab` analyzer reads its files through the API, so
@@ -180,7 +180,7 @@ a run that has no other analyzer makes no clone.
 
 Each analyzer expands its own document (GitLab's `extends`, `default`, `!reference` and anchors, GitHub's matrix
 images), keeps the file and line of every node, and records the imports for the resolve phase. A node whose shape is
-wrong gives a warning and is left out ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)). On GitLab there
+wrong gives a warning and is left out ([ADR 0005](decisions/0005-leave-out-what-the-model-cannot-read.md)). On GitLab there
 is no separate static step: see the next section.
 
 The `mise` analyzer reads the mise configs of every folder, and follows a symlink inside the repository. It leaves out
@@ -217,7 +217,7 @@ any task, so no task of the includes counts then.
 A run resolves every level. It lists each import that the token can't read, or that no longer exists, and exits 3.
 
 On GitHub, actions and reusable workflows are read level by level, until nothing is left
-([ADR 0022](adr/0022-github-imports-are-read-level-by-level.md)). The repository's own actions come from the clone. The
+([ADR 0022](decisions/0022-github-imports-are-read-level-by-level.md)). The repository's own actions come from the clone. The
 others come from GraphQL queries of up to 50 imports each, with one aliased field per import. Each import is read once
 per run, and a cycle stops. Past 100 nested imports, the rest isn't read and the run is degraded. A finding in an
 import points at the imported file, a relative path for an own action and a URL for the others, and its message names
@@ -236,7 +236,7 @@ They do it within limits that keep a crafted workflow from using up the memory, 
 64 KB for one script. A value that reaches a limit is checked on what was found so far, listed with the reads that
 failed, and the run exits 3.
 
-On GitLab, the server merges the includes ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)).
+On GitLab, the server merges the includes ([ADR 0019](decisions/0019-gitlab-reads-the-resolved-pipeline.md)).
 `GET /projects/:id/ci/lint` at the analyzed commit returns the resolved pipeline and its list of includes, with read
 access only. The run then reads each included file once, in parallel, to know which file defines each job: a finding
 on a job from an include points at that file, a relative path for the project's own files and a URL for the others.
@@ -294,7 +294,7 @@ The `--controls` and `--skip-controls` flags filter the list of controls, and on
 read them, never "passed". Links, fingerprints and dismissals are added to the findings after the evaluation.
 
 Then the attack paths give the letter of the Plumber Score, its points and the severity of each finding
-([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). A run below the minimum
+([ADR 0024](decisions/0024-the-score-comes-from-the-attack-paths.md)). A run below the minimum
 of [`min_score`](config-reference.md) exits 1, and the report says how to accept its score. A run where no check ran has
 no score, and exits 0 unless it is degraded.
 

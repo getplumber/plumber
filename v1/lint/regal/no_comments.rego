@@ -1,8 +1,8 @@
 # METADATA
-# description: No comments in code, see docs/adr/0001-no-comments-in-code.md
+# description: No comments in code, see docs/decisions/0001-no-comments-in-code.md
 # related_resources:
 #   - description: documentation
-#     ref: https://github.com/getplumber/plumber/blob/release/v1/v1/docs/adr/0001-no-comments-in-code.md
+#     ref: https://github.com/getplumber/plumber/blob/release/v1/v1/docs/decisions/0001-no-comments-in-code.md
 package custom.regal.rules.style["no-comments"]
 
 import data.regal.ast

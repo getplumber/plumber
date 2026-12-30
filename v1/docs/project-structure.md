@@ -80,18 +80,18 @@ Rules for the code:
   configuration builds an `env.Env` with `env.New()`, which holds its own instance. Only `internal/env` imports
   viper.
 - Only `internal/env` reads `.plumber.yaml`, and `pkg/config` touches no file
-  ([ADR 0016](adr/0016-viper-loads-the-configuration.md)). Only `internal/git` runs the `git` binary
-  ([ADR 0018](adr/0018-read-a-remote-repository-through-a-sparse-clone.md)).
+  ([ADR 0016](decisions/0016-viper-loads-the-configuration.md)). Only `internal/git` runs the `git` binary
+  ([ADR 0018](decisions/0018-read-a-remote-repository-through-a-sparse-clone.md)).
 - Every command and flag has a description, and a test fails when one hasn't.
 - No package-level state: no flag variables, and no `init` that registers anything.
 - A command writes its output to cobra's writers, logs through the logger its constructor takes, and reports
-  its own errors. Only `main` exits ([ADR 0002](adr/0002-commands-report-their-own-errors.md)).
+  its own errors. Only `main` exits ([ADR 0002](decisions/0002-commands-report-their-own-errors.md)).
 - There is no provider-neutral pipeline model. Each analyzer parses its own document, with the file and line of
   every node, and each check builds its policy's input from it in Go, in a package per control under its analyzer,
   such as `internal/analyzer/gitlab/control/ci/jobs`. The document lives in the analyzer's `document` and the
   needs in its `need`, so a control's package imports neither the analyzer nor another control. Logic two analyzers share goes in
   `internal/analyzer/control/<control>`, such as the image references of `container`
-  ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
+  ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A model keeps the names and nesting of what it reads: the official GitHub, GitLab or mise schema for a file, and the
   API's own names for an answer, such as the includes of GitLab's lint API. It holds only what the checks read.
   - A field that Plumber works out itself goes under a field named `Plumber`, never next to the schema's: the line of a
@@ -102,7 +102,7 @@ Rules for the code:
   - The input of a policy never embeds a model type that has a `Plumber` field: a field that moves in the model would
     leave the input without a compile error. The check copies what the policy needs into a type of its own.
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
-  ([ADR 0005](adr/0005-leave-out-what-the-model-cannot-read.md)).
+  ([ADR 0005](decisions/0005-leave-out-what-the-model-cannot-read.md)).
 
 ## Public API
 
@@ -135,11 +135,11 @@ and describes every key.
 - A check sits at `<block>.<control>.<check>`, where the block is `github`, `gitlab` or `mise`. The controls of a
   provider are in two groups, such as `gitlab.ci` and `gitlab.project`, so theirs sit at `<block>.<group>.<control>.<check>`.
   mise has no group: `mise.<control>.<check>`
-  ([ADR 0013](adr/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
+  ([ADR 0013](decisions/0013-one-control-per-topic.md)). `config migrate` rewrites a v0 file with the names of [feature-inventory.md](feature-inventory.md#key-names-in-v1).
 - The built-in default is Go code, `config.Default()`, and there is no default YAML file
-  ([ADR 0011](adr/0011-what-the-built-in-default-leaves-out.md)).
+  ([ADR 0011](decisions/0011-what-the-built-in-default-leaves-out.md)).
 - Each check has its settings, default and issue codes, with their texts, in one file
-  ([ADR 0014](adr/0014-issue-codes-live-in-go.md)).
+  ([ADR 0014](decisions/0014-issue-codes-live-in-go.md)).
 - Checks that span several values, such as the syntax of a `required` expression, come with the code that needs
   them.
 - An option that describes one run has no key: the target, ref, controls, outputs, `--print`, publishing and tokens.
@@ -158,9 +158,9 @@ The policies follow the [Rego style guide](https://github.com/open-policy-agent/
 - The policy is the source of truth: it reads the data its Go side shapes and the settings under `input.config`, and
   decides every finding. Go only changes the data: picking nodes, resolving variables, parsing references, folding
   names. Each check is one evaluation of `data.<package>.deny`, and Go adds the control's name to the
-  findings ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)).
+  findings ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)).
 - A policy returns the code, file, line and message of a finding. Go sorts, and gives each finding its
-  severity once the paths are known ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)).
+  severity once the paths are known ([ADR 0024](decisions/0024-the-score-comes-from-the-attack-paths.md)).
 - Every rule that raises a finding has a title, a description and `entrypoint: true` as metadata.
 - There is no input schema: it would be one more copy of the model to keep in sync.
 
@@ -242,9 +242,9 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
    change between two runs. The OCSF one did in monorepo#688.
 10. GitLab, on top of step 2:
     - the resolved pipeline: the lint API at the analyzed commit, the file of each job, CI/CD variables, offline
-      `include:local` and `--ci-file` ([ADR 0019](adr/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
+      `include:local` and `--ci-file` ([ADR 0019](decisions/0019-gitlab-reads-the-resolved-pipeline.md)). There is no
       separate static and resolve step. The connection stays in `internal/provider/gitlab`, the reads are needs of the
-      `gitlab` analyzer ([ADR 0021](adr/0021-checks-declare-their-needs-and-build-their-input.md)), and `pkg/gitlab` waits for the
+      `gitlab` analyzer ([ADR 0021](decisions/0021-checks-declare-their-needs-and-build-their-input.md)), and `pkg/gitlab` waits for the
       platform move at step 16.
     - the policies, one control per PR.
     - settings: the controls of the `gitlab` analyzer that read the settings, and their policies.
@@ -256,14 +256,13 @@ Steps 1 to 7 are done: the skeleton, the `forbidden_tags` tracer, the config mod
 
     Then the `mise` analyzer (monorepo#1054): the checks of the old CLI, offline and on both providers.
 12. The Plumber Score and its attack paths (monorepo#1094): the [score cases](../test/README.md#the-score-cases), each kind of path
-    on both providers ([ADR 0023](adr/0023-attack-paths-start-from-findings.md)), then the number, the gate ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)) and the text report.
+    on both providers ([ADR 0023](decisions/0023-attack-paths-start-from-findings.md)), then the number, the gate ([ADR 0024](decisions/0024-the-score-comes-from-the-attack-paths.md)) and the text report.
 
     Then the outputs: one PR per format (json, csv, sarif, ocsf, junit, glsast, pbom), each with its offline rows. The JSON
     report gets a schema version, and loses the v0.2.x blocks. The json PR also brings the run
     cache and `explain -a`, `--run`, `--project` and `--provider`, with the `explain-attack-*` rows.
 13. Switch: the release build, `action.yml`, `templates/plumber.yml` and the `Dockerfile` use `v1/cmd/plumber`.
-    - The old packages go, with `test/v0`, `golden-local-diff.md`, `golden-e2e-diff.md` and
-      `default-config-diff.md`.
+    - The old packages go, with `test/v0`.
     - `action.yml` runs `analyze --provider github` and `templates/plumber.yml` runs `analyze --provider gitlab`.
     - `go.mod` moves to the latest Go release and drops its `toolchain` line.
     - This changes paths outside `v1/`, so it needs a decision on rule 2 of [AGENTS.md](../AGENTS.md) first. From

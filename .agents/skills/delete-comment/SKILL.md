@@ -5,7 +5,7 @@ description: Use when asked to delete, clean up or audit code comments in v1/, w
 
 # Delete comments
 
-Code under `v1/` has no comments ([ADR 0001](../../../v1/docs/adr/0001-no-comments-in-code.md)). Before a
+Code under `v1/` has no comments ([ADR 0001](../../../v1/docs/decisions/0001-no-comments-in-code.md)). Before a
 comment goes, what it says that the code doesn't has to land somewhere else.
 
 The argument is the scope: a path, or all of `v1/` without one. The bans cover Go and Rego. Run the
@@ -42,7 +42,7 @@ When a doc already says it, cite that doc in the report instead of moving the te
   `docs/project-structure.md`, whose steps have issues. When one already covers it, cite it. A bug of
   the old CLI goes to `getplumber/plumber`, and the rest to `getplumber/monorepo` (AGENTS.md, rule 9).
   Say in the issue when a claim, such as how a provider behaves, comes only from the comment.
-- ADRs: read `docs/adr/` and add to the ADR on that subject when there is one. Otherwise take the next
+- ADRs: read `docs/decisions/` and add to the ADR on that subject when there is one. Otherwise take the next
   number. One ADR covers a decision, so several comments often share one.
 
 Keep the directives ADR 0001 lists, with the reason next to them. For a `# regal ignore:`, that is the
