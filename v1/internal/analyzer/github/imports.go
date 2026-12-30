@@ -52,9 +52,9 @@ func (i imported) String() string {
 }
 
 type importer struct {
-	in    analyzer.Input
-	doc   *document.Document
-	facts *facts
+	in     analyzer.Input
+	doc    *document.Document
+	reader *importReader
 
 	seen   map[string]bool
 	next   []imported
@@ -62,15 +62,15 @@ type importer struct {
 }
 
 func newImporter(in analyzer.Input, doc *document.Document, controls []check.Control) *importer {
-	return &importer{in: in, doc: doc, facts: newFacts(in, doc, controls), seen: map[string]bool{}}
+	return &importer{in: in, doc: doc, reader: newImportReader(in, doc, controls), seen: map[string]bool{}}
 }
 
 func (i *importer) run(ctx context.Context) error {
 	for _, w := range i.doc.Workflows {
 		i.workflow(w, imported{chain: []string{w.Plumber.Path}})
 	}
-	i.facts.ownSource()
-	if len(i.next) == 0 && len(i.facts.sources) == 0 {
+	i.reader.ownSource()
+	if len(i.next) == 0 && len(i.reader.sources) == 0 {
 		return nil
 	}
 	if i.in.Offline() {
@@ -83,16 +83,16 @@ func (i *importer) run(ctx context.Context) error {
 		return err
 	}
 	if auth.IsEnterprise(s.Host) {
-		i.facts.enterprise(i.next)
+		i.reader.enterprise(i.next)
 	}
 	for len(i.next) > 0 {
 		level := i.next
 		i.next = nil
 		i.level(ctx, s, level)
 	}
-	i.facts.categories(ctx, s)
-	i.facts.versions(ctx, s)
-	i.facts.readSources(ctx, s)
+	i.reader.categories(ctx, s)
+	i.reader.versions(ctx, s)
+	i.reader.readSources(ctx, s)
 	if capped := i.nested - maxNested; capped > 0 {
 		i.doc.Imports.Unread += capped
 		i.in.Degraded.NotRead(fmt.Sprintf("%d more nested imports", capped), fmt.Sprintf("a run reads %d at most", maxNested))
@@ -130,8 +130,8 @@ func (i *importer) notRead(imp imported, why string) {
 }
 
 func (i *importer) add(s *providergithub.Session, imp imported, d definition) {
-	i.facts.add(imp, d)
-	i.facts.source(imp, s.Host, d)
+	i.reader.add(imp, d)
+	i.reader.source(imp, s.Host, d)
 	if d.err != nil {
 		i.notRead(imp, reason(d.err))
 		return
@@ -221,7 +221,7 @@ func (i *importer) follow(imp, from imported) {
 			return
 		}
 	}
-	imp.asks = i.facts.asks(imp.ref)
+	imp.asks = i.reader.asks(imp.ref)
 	i.next = append(i.next, imp)
 }
 

@@ -29,7 +29,7 @@ func Load(fsys fs.FS, path string) (doc *document.Document, unread int, err erro
 		return nil, 0, err
 	}
 	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
-		c.Includes = append(c.Includes, src.Included()...)
+		c.Includes = append(c.Includes, src.IncludeEntries()...)
 	}
 	c.Expand(nil)
 	return &document.Document{CI: c}, r.unread, nil
@@ -48,7 +48,7 @@ type localFile struct {
 
 func (r *localReader) parse(src model.Source) *localFile {
 	f := &localFile{src: src}
-	for _, inc := range src.Includes() {
+	for _, inc := range src.LocalPaths() {
 		f.includes = append(f.includes, r.paths(inc))
 	}
 	return f
@@ -129,13 +129,13 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 	}
 	root := model.Decode(p.ConfigPath, main)
 	inputs := root.Inputs()
-	own := root.Included()
+	own := root.IncludeEntries()
 	written := slices.Clone(own)
 	var includes []model.Source
 	components := map[int]string{}
-	included := []model.Included{}
+	included := []model.IncludeEntry{}
 	for _, inc := range p.Includes {
-		entry := model.NewIncluded(model.Kind(inc.Type), inc.Location, inc.Ref)
+		entry := model.NewIncludeEntry(model.Kind(inc.Type), inc.Location, inc.Ref)
 		entry.Project = inc.Project
 		entry.Plumber.RefFacts = inc.Plumber.RefFacts
 		included = append(included, entry)
@@ -144,7 +144,7 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		}
 		src := model.Decode(inc.Plumber.ReportedFile, inc.Plumber.Data)
 		src.Own, src.Origin = inc.Plumber.InProject && inc.Type == "local", inc.Plumber.Origin
-		inside := src.Included()
+		inside := src.IncludeEntries()
 		written = append(written, inside...)
 		if inc.Plumber.InProject {
 			maps.Copy(inputs, src.Inputs())
@@ -159,9 +159,9 @@ func Resolve(p *model.Pipeline, vars map[string]model.Variable) (*document.Docum
 		includes[i].Interpolate(inputs[path])
 	}
 	for i, inc := range p.Includes {
-		origin := model.NewIncluded(inc.Plumber.Origin.Kind, inc.Plumber.Origin.Location, inc.Plumber.Origin.Ref)
+		origin := model.NewIncludeEntry(inc.Plumber.Origin.Kind, inc.Plumber.Origin.Location, inc.Plumber.Origin.Ref)
 		origin.Project = inc.Plumber.Origin.Project
-		included[i].Plumber.File, included[i].Plumber.Line = origin.Entry(own)
+		included[i].Plumber.File, included[i].Plumber.Line = origin.WrittenAt(own)
 		included[i].Integrity = included[i].IntegrityIn(written)
 	}
 	c, err := model.Resolve(root, includes, p.Merged)

@@ -48,7 +48,7 @@ type runnerJob struct {
 func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
 	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
 	if !cfg.AppliesTo.AllJobs {
-		needs = append(needs, check.Optional(need.Variables), need.Scripts)
+		needs = append(needs, check.Optional(need.VariableValues), need.Scripts)
 	}
 	ck := check.New("authorized_runners", "gitlab.ci.runners.authorized_runners", cfg, func(doc *document.Document) (any, error) {
 		return authorizedRunnersOf(doc, cfg, declared), nil

@@ -20,7 +20,7 @@ func TestMutableRemoteCode(t *testing.T) {
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports, need.Sources}, ck.Needs)
 	assert.Len(t, ck.OfflineNotices, 1)
 	sources, own := map[string]*document.Source{"acme/a@v1": {}}, &document.Source{Unread: []string{"index.js"}}
-	got, err := ck.Input(&document.Document{Facts: document.Facts{Sources: sources, OwnSource: own}})
+	got, err := ck.Input(&document.Document{ImportData: document.ImportData{Sources: sources, OwnSource: own}})
 	require.NoError(t, err)
 	assert.Equal(t, mutableRemoteCodeInput{References: []document.Reference{}, Sources: sources, Own: own}, got)
 }

@@ -10,22 +10,16 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
-const miseLocked = "MISE_LOCKED"
-
 type installedToolInput struct {
-	Owner string          `json:"owner"`
-	Tools []toolLink      `json:"tools"`
-	Jobs  []installingJob `json:"jobs"`
-}
-
-type toolLink struct {
-	Link     link              `json:"link"`
-	Installs []finding.Install `json:"installs"`
+	Owner string            `json:"owner"`
+	Tools []attack.ToolLink `json:"tools"`
+	Jobs  []installingJob   `json:"jobs"`
 }
 
 type installingJob struct {
@@ -46,12 +40,7 @@ type installingStep struct {
 }
 
 func installedTool(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
-	in := installedToolInput{}
-	for _, f := range findings {
-		if len(f.Installs) > 0 {
-			in.Tools = append(in.Tools, toolLink{Link: linkOf(f), Installs: f.Installs})
-		}
-	}
+	in := installedToolInput{Tools: attack.ToolLinks(findings)}
 	if len(in.Tools) == 0 {
 		return nil, nil
 	}
@@ -62,28 +51,28 @@ func installedTool(ctx context.Context, doc *document.Document, findings []findi
 
 func installingJobs(doc *document.Document) []installingJob {
 	out := []installingJob{}
-	for _, host := range doc.Hosts() {
-		if never(host.Conditions) {
+	for _, run := range doc.JobRuns() {
+		if never(run.Conditions) {
 			continue
 		}
-		steps := installingSteps(host)
+		steps := installingSteps(run)
 		if len(steps) == 0 {
 			continue
 		}
 		out = append(out, installingJob{
-			Name: host.Job.ID, State: stranger.StateOf(doc, host.Started),
-			Runners: host.Job.RunsOn.Runners(), Container: host.Job.Container != nil,
-			Secrets:     append([]document.Secret{}, host.Secrets...),
-			Permissions: append([]document.Permission{}, host.Permissions...),
+			Name: run.Job.ID, State: stranger.StateOf(doc, run.Started),
+			Runners: run.Job.RunsOn.Runners(), Container: run.Job.Container != nil,
+			Secrets:     append([]document.Secret{}, run.Secrets...),
+			Permissions: append([]document.Permission{}, run.Permissions...),
 			Steps:       steps,
 		})
 	}
 	return out
 }
 
-func installingSteps(host document.Host) []installingStep {
+func installingSteps(run document.JobRun) []installingStep {
 	var out []installingStep
-	for _, place := range host.Places {
+	for _, place := range run.Places {
 		if never(place.Conditions) {
 			continue
 		}
@@ -93,7 +82,7 @@ func installingSteps(host document.Host) []installingStep {
 			}
 			step := installingStep{
 				Step:   stranger.StepOf(s, place.File, nil),
-				Locked: cmp.Or(s.Env[miseLocked].Value, host.Job.Env[miseLocked].Value, host.Workflow.Env[miseLocked].Value),
+				Locked: cmp.Or(s.Env[attack.MiseLocked].Value, run.Job.Env[attack.MiseLocked].Value, run.Workflow.Env[attack.MiseLocked].Value),
 			}
 			step.WorkingDirectory = shell.Folder(step.Inputs["working_directory"])
 			out = append(out, step)

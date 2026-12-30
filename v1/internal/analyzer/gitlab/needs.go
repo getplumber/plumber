@@ -48,21 +48,21 @@ func (r *reader) needs(f *fetched, s *configgitlab.Gitlab) map[string]analyzer.N
 			pipeline(ctx)
 			return nil
 		},
-		need.Refs.Name: func(ctx context.Context) error {
+		need.IncludeRefs.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			r.collisions(ctx, f.pipeline.Includes)
 			return nil
 		},
-		need.Versions.Name: func(ctx context.Context) error {
+		need.IncludeVersions.Name: func(ctx context.Context) error {
 			pipeline(ctx)
 			r.latestVersions(ctx, f.pipeline.Includes)
 			return nil
 		},
-		need.Variables.Name: func(ctx context.Context) error {
+		need.VariableValues.Name: func(ctx context.Context) error {
 			f.variables = r.variables(ctx, func() []*gitlab.ProjectVariable { return listProject(ctx) })
 			return nil
 		},
-		need.SettingsVariables.Name: func(ctx context.Context) error {
+		need.VariableSettings.Name: func(ctx context.Context) error {
 			list := listProject(ctx)
 			if projectErr != nil {
 				return projectErr

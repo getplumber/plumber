@@ -4,15 +4,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
-	"github.com/getplumber/plumber/v1/internal/finding"
 )
-
-type link struct {
-	Code string   `json:"code"`
-	File string   `json:"file"`
-	Line int      `json:"line"`
-	Refs []string `json:"refs"`
-}
 
 type job struct {
 	Name        string   `json:"name"`
@@ -35,10 +27,6 @@ type rule struct {
 }
 
 var starts = map[expression.Truth]string{expression.True: "yes", expression.Unknown: "maybe", expression.False: "no"}
-
-func linkOf(f finding.Finding) link {
-	return link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}
-}
 
 func jobsByName(doc *document.Document) map[string]model.Job {
 	jobs := map[string]model.Job{}

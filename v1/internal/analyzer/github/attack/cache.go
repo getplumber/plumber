@@ -9,6 +9,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
@@ -36,10 +37,10 @@ type usedAction struct {
 	Line     int               `json:"line"`
 }
 
-func cacheWrite(findings []finding.Finding, host document.Host) *link {
+func cacheWrite(findings []finding.Finding, run document.JobRun) *attack.Link {
 	for _, f := range findings {
-		if f.HasRefsFrom(cacheChecks) && f.File == host.CacheMode.File && f.Job == host.CacheMode.Job {
-			out := linkOf(f)
+		if f.HasRefsFrom(cacheChecks) && f.File == run.CacheMode.File && f.Job == run.CacheMode.Job {
+			out := attack.LinkOf(f)
 			return &out
 		}
 	}
@@ -51,24 +52,24 @@ func restorers(doc *document.Document, jobs []job) []restorer {
 	if !slices.ContainsFunc(jobs, func(j job) bool { return j.CacheWrite != nil }) {
 		return out
 	}
-	for _, host := range doc.Hosts() {
-		if len(host.Secrets) == 0 && len(host.Permissions) == 0 {
+	for _, run := range doc.JobRuns() {
+		if len(run.Secrets) == 0 && len(run.Permissions) == 0 {
 			continue
 		}
 		out = append(out, restorer{
-			Name: host.Job.ID, File: host.Workflow.Plumber.Path, Line: host.Job.Plumber.Line,
-			Started: host.Started.Plumber.Path, State: stranger.StateOf(doc, host.Started), CacheMode: host.CacheMode.Value, Steps: usedActions(doc, host),
-			Secrets:     append([]document.Secret{}, host.Secrets...),
-			Permissions: append([]document.Permission{}, host.Permissions...),
+			Name: run.Job.ID, File: run.Workflow.Plumber.Path, Line: run.Job.Plumber.Line,
+			Started: run.Started.Plumber.Path, State: stranger.StateOf(doc, run.Started), CacheMode: run.CacheMode.Value, Steps: usedActions(doc, run),
+			Secrets:     append([]document.Secret{}, run.Secrets...),
+			Permissions: append([]document.Permission{}, run.Permissions...),
 		})
 	}
 	return out
 }
 
-func usedActions(doc *document.Document, host document.Host) []usedAction {
+func usedActions(doc *document.Document, run document.JobRun) []usedAction {
 	out := []usedAction{}
-	events := (document.Run{Workflow: host.Started}).Events()
-	for _, place := range host.Places {
+	events := (document.Run{Workflow: run.Started}).Events()
+	for _, place := range run.Places {
 		given := literalInputs(doc, place)
 		for i, s := range place.Steps {
 			if s.Uses == "" || given != nil && expression.NeverTrue(s.If, given) {
@@ -77,7 +78,7 @@ func usedActions(doc *document.Document, host document.Host) []usedAction {
 			inputs, read := effectiveInputs(doc, s)
 			out = append(out, usedAction{
 				Uses: s.Uses, Inputs: inputs, Read: read, Followed: place.Followed(i),
-				Events: eventsWithout(events, slices.Concat(host.Conditions, place.Conditions, model.Conditions(s.If))),
+				Events: eventsWithout(events, slices.Concat(run.Conditions, place.Conditions, model.Conditions(s.If))),
 				File:   place.File, Line: s.Plumber.Line,
 			})
 		}

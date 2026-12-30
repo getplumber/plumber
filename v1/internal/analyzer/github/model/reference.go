@@ -40,8 +40,8 @@ func (r Reference) Key() string {
 	return FoldName(r.Name()) + "@" + r.Ref
 }
 
-func IsLocal(uses string) bool {
-	return slices.ContainsFunc([]string{"./", "/", "$/", DockerPrefix}, func(prefix string) bool { return strings.HasPrefix(uses, prefix) })
+func NamesRepository(uses string) bool {
+	return !slices.ContainsFunc([]string{"./", "/", "$/", DockerPrefix}, func(prefix string) bool { return strings.HasPrefix(uses, prefix) })
 }
 
 func FoldName(name string) string {

@@ -19,7 +19,7 @@ func TestForbiddenVersions(t *testing.T) {
 		needs   []check.Need
 		notices []check.OfflineNotice
 	}
-	needs := []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables)}
+	needs := []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableSettings)}
 	tests := []struct {
 		name string
 		cfg  configci.ForbiddenVersions
@@ -55,7 +55,7 @@ func TestForbiddenVersionsOf(t *testing.T) {
 	}
 	cfg := configci.ForbiddenVersions{ForbiddenVersions: []string{"main"}, DefaultBranchIsForbiddenVersion: true}
 	settings := forbiddenVersionsSettings{ForbiddenVersions: []string{"main"}, DefaultBranchIsForbiddenVersion: true}
-	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{{Plumber: model.IncludedFacts{Kind: "project", Line: 2}, Location: "/t.yml", Ref: "develop"}}}
+	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.IncludeEntry{{Plumber: model.IncludeEntryFacts{Kind: "project", Line: 2}, Location: "/t.yml", Ref: "develop"}}}
 	includes := []versionedInclude{{Source: "/t.yml", Version: "develop", File: ".gitlab-ci.yml", Line: 2}}
 	tests := []struct {
 		name string

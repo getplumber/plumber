@@ -20,7 +20,7 @@ type unsafeExpansionSettings struct {
 func UnsafeVariableExpansion(cfg configci.UnsafeVariableExpansion) check.Check {
 	return check.New("unsafe_variable_expansion", "gitlab.ci.script.unsafe_variable_expansion", cfg, func(doc *document.Document) (any, error) {
 		return unsafeExpansionOf(doc, cfg), nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.SettingsVariables))
+	}).WithNeeds(need.WithPaths(need.Pipeline)...)
 }
 
 func unsafeExpansionOf(doc *document.Document, cfg configci.UnsafeVariableExpansion) unsafeExpansionInput {

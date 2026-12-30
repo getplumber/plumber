@@ -6,6 +6,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
@@ -20,7 +21,7 @@ type dependencyInput struct {
 	Registry  string                   `json:"registry"`
 	Group     string                   `json:"group"`
 	Jobs      []dependentJob           `json:"jobs"`
-	Includes  []link                   `json:"includes"`
+	Includes  []attack.Link            `json:"includes"`
 	Workflow  []rule                   `json:"workflow"`
 	Variables []model.SettingsVariable `json:"variables"`
 }
@@ -28,27 +29,26 @@ type dependencyInput struct {
 type dependentJob struct {
 	job
 
-	Link  link   `json:"link"`
-	Check string `json:"check"`
+	Link  attack.Link `json:"link"`
+	Check string      `json:"check"`
 }
 
 func dependency(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
-	in := dependencyInput{Jobs: []dependentJob{}, Includes: []link{}, Variables: doc.Variables}
+	in := dependencyInput{Jobs: []dependentJob{}, Includes: []attack.Link{}, Variables: doc.Variables}
 	jobs := jobsByName(doc)
 	for _, f := range findings {
 		switch {
 		case f.HasRefsFrom(jobDependencyChecks):
-			in.Jobs = append(in.Jobs, dependentJob{job: jobOf(jobs[f.Job]), Link: linkOf(f), Check: f.Check})
+			in.Jobs = append(in.Jobs, dependentJob{job: jobOf(jobs[f.Job]), Link: attack.LinkOf(f), Check: f.Check})
 		case f.HasRefsFrom(includeChecks):
-			in.Includes = append(in.Includes, linkOf(f))
+			in.Includes = append(in.Includes, attack.LinkOf(f))
 		}
 	}
 	if len(in.Jobs)+len(in.Includes) == 0 || len(in.Variables) == 0 {
 		return nil, nil
 	}
 	if p := doc.Project; p != nil {
-		group, _, _ := strings.Cut(strings.ToLower(p.Path), "/")
-		in.Host, in.Registry, in.Group = strings.ToLower(p.Host), strings.ToLower(p.RegistryHost), group
+		in.Host, in.Registry, in.Group = strings.ToLower(p.Host), strings.ToLower(p.RegistryHost), p.Group()
 	}
 	in.Workflow = rules(doc.CI.Workflow.Rules)
 	return policy.Paths(ctx, "gitlab.attack.dependency", in)

@@ -27,7 +27,7 @@ func vulnerable(name, id string) model.SecurityVulnerability {
 	return v
 }
 
-func TestFactsAsks(t *testing.T) {
+func TestImportReaderAsks(t *testing.T) {
 	t.Parallel()
 	sha := strings.Repeat("a", 40)
 	type want struct {
@@ -66,7 +66,7 @@ func TestFactsAsks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFacts(analyzer.Input{}, &document.Document{}, reading(tt.needs...))
+			f := newImportReader(analyzer.Input{}, &document.Document{}, reading(tt.needs...))
 			var got []asks
 			for _, ref := range tt.refs {
 				got = append(got, f.asks(ref))
@@ -81,7 +81,7 @@ func TestFactsAsks(t *testing.T) {
 	}
 }
 
-func TestFactsEnterprise(t *testing.T) {
+func TestImportReaderEnterprise(t *testing.T) {
 	t.Parallel()
 	ref := model.Reference{Owner: "acme", Repo: "a", Ref: "v1"}
 	type want struct {
@@ -109,7 +109,7 @@ func TestFactsEnterprise(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var logs bytes.Buffer
-			f := newFacts(analyzer.Input{Log: zerolog.New(&logs)}, &document.Document{}, reading(tt.needs...))
+			f := newImportReader(analyzer.Input{Log: zerolog.New(&logs)}, &document.Document{}, reading(tt.needs...))
 			queued := []imported{{ref: ref, asks: f.asks(ref)}}
 			f.enterprise(queued)
 			assert.Equal(t, tt.want.queued, queued[0].asks)
@@ -152,18 +152,18 @@ func TestVulnerabilities(t *testing.T) {
 	}
 }
 
-func TestFactsAdd(t *testing.T) {
+func TestImportReaderAdd(t *testing.T) {
 	t.Parallel()
 	object := &model.GitObject{Typename: "Commit"}
 	answer := &repositoryAnswer{StargazerCount: 3, Object: object}
 	both := asks{repository: true, revision: true}
-	none := document.Facts{
+	none := document.ImportData{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
 		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{}, Sources: map[string]*document.Source{},
 		Categories: map[string][]string{},
 	}
 	type want struct {
-		facts    document.Facts
+		data     document.ImportData
 		degraded []report.Degradation
 	}
 	tests := []struct {
@@ -172,13 +172,13 @@ func TestFactsAdd(t *testing.T) {
 		given definition
 		want  want
 	}{
-		{name: "nothing asked", given: definition{answer: answer}, want: want{facts: none}},
-		{name: "no answer", asks: both, want: want{facts: none}},
+		{name: "nothing asked", given: definition{answer: answer}, want: want{data: none}},
+		{name: "no answer", asks: both, want: want{data: none}},
 		{
 			name:  "all of them",
 			asks:  both,
 			given: definition{answer: answer, vulnerabilities: []model.SecurityVulnerability{vulnerable("acme/a", "GHSA-1")}},
-			want: want{facts: document.Facts{
+			want: want{data: document.ImportData{
 				Repositories:    map[string]model.Repository{"acme/a": {StargazerCount: 3}},
 				Revisions:       map[string]document.Revision{"acme/a@v1": {Object: object}},
 				Vulnerabilities: map[string][]model.SecurityVulnerability{"acme/a": {vulnerable("acme/a", "GHSA-1")}},
@@ -190,7 +190,7 @@ func TestFactsAdd(t *testing.T) {
 		{
 			name:  "advisories that aren't read",
 			given: definition{advisoriesErr: errors.New("boom")},
-			want:  want{facts: none, degraded: []report.Degradation{{Subject: "the advisories of acme/a", Reason: "boom"}}},
+			want:  want{data: none, degraded: []report.Degradation{{Subject: "the advisories of acme/a", Reason: "boom"}}},
 		},
 	}
 	for _, tt := range tests {
@@ -199,8 +199,8 @@ func TestFactsAdd(t *testing.T) {
 			doc := &document.Document{}
 			in := analyzer.Input{Degraded: &analyzer.Degraded{}}
 			imp := imported{ref: model.Reference{Owner: "Acme", Repo: "a", Path: "sub", Ref: "v1"}, asks: tt.asks}
-			newFacts(in, doc, nil).add(imp, tt.given)
-			assert.Equal(t, tt.want.facts, doc.Facts)
+			newImportReader(in, doc, nil).add(imp, tt.given)
+			assert.Equal(t, tt.want.data, doc.ImportData)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 		})
 	}

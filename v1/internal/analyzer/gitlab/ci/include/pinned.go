@@ -40,7 +40,7 @@ type pinnedSettings struct {
 func Pinned(cfg configci.PinnedIncludes, forbidden configci.ForbiddenVersions) check.Check {
 	ck := check.New("pinned", "gitlab.ci.include.pinned", cfg, func(doc *document.Document) (any, error) {
 		return pinnedOf(doc, cfg, forbidden), nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables))
+	}).WithNeeds(need.WithPaths(need.Pipeline, check.Optional(need.Project))...)
 	if cfg.TrustSameGroup {
 		ck = ck.WarnsOffline("the GitLab host and project aren't known without "+document.HostVariable+" and "+document.ProjectVariable+
 			", so the trust_same_group of pinned trusts no include", document.HostVariable, document.ProjectVariable)
@@ -49,23 +49,22 @@ func Pinned(cfg configci.PinnedIncludes, forbidden configci.ForbiddenVersions) c
 }
 
 func pinnedOf(doc *document.Document, cfg configci.PinnedIncludes, forbidden configci.ForbiddenVersions) pinnedInput {
-	known := predefined(doc.Project)
-	group, _, _ := strings.Cut(known[document.ProjectVariable], "/")
+	known := knownVariables(doc.Project)
 	in := pinnedInput{
-		Includes: []externalInclude{}, Host: known[document.HostVariable], Project: known[document.ProjectVariable], Group: group,
+		Includes: []externalInclude{}, Host: known[document.HostVariable], Project: known[document.ProjectVariable], Group: doc.Project.Group(),
 		Config: pinnedSettings{TrustedSources: []string{}, TrustSameGroup: cfg.TrustSameGroup, ForbiddenVersions: []string{}},
 	}
 	for _, pattern := range cfg.TrustedSources {
-		in.Config.TrustedSources = append(in.Config.TrustedSources, strings.ToLower(expand(pattern, known)))
+		in.Config.TrustedSources = append(in.Config.TrustedSources, strings.ToLower(expandKnown(pattern, known)))
 	}
 	if forbidden.Enabled {
 		in.Config.ForbiddenVersions = forbiddenPatterns(doc, forbidden)
 	}
 	for _, inc := range doc.CI.Includes {
-		source, address := inc.Source(), projectOf(inc, known)
+		source, address := inc.Address(), projectOf(inc, known)
 		switch inc.Plumber.Kind {
 		case "remote":
-			source = withoutSecrets(expand(inc.Location, known))
+			source = withoutSecrets(expandKnown(inc.Location, known))
 			address = strings.ToLower(source)
 			if _, rest, found := strings.Cut(address, "://"); found {
 				address = rest
@@ -75,7 +74,7 @@ func pinnedOf(doc *document.Document, cfg configci.PinnedIncludes, forbidden con
 			continue
 		}
 		in.Includes = append(in.Includes, externalInclude{
-			Kind: inc.Plumber.Kind, Source: source, Address: address, Ref: inc.Ref, Version: versionOf(inc), Integrity: inc.Integrity, DotSegment: dotSegment(address),
+			Kind: inc.Plumber.Kind, Source: source, Address: address, Ref: inc.Ref, Version: versionOf(inc), Integrity: inc.Integrity, DotSegment: model.HasDotSegment(address),
 			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}

@@ -25,7 +25,7 @@ type pinnedInclude struct {
 func CollidingRefs(cfg configci.CollidingRefs) check.Check {
 	return check.New("colliding_refs", "gitlab.ci.include.colliding_refs", cfg, func(doc *document.Document) (any, error) {
 		return collidingRefsOf(doc), nil
-	}).WithNeeds(need.Pipeline, need.Refs)
+	}).WithNeeds(need.Pipeline, need.IncludeRefs)
 }
 
 func collidingRefsOf(doc *document.Document) collidingRefsInput {

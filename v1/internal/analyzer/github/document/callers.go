@@ -92,7 +92,7 @@ func usesOf(steps []model.Step, from model.Reference, actions map[string]*model.
 			continue
 		}
 		u := use{action: actions[ref.Key()], uses: step.Uses}
-		if !model.IsLocal(step.Uses) {
+		if model.NamesRepository(step.Uses) {
 			u.revision = ref.Revision()
 		}
 		out = append(out, u)

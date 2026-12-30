@@ -84,7 +84,7 @@ func matches(w *model.Workflow, name string) bool {
 func Excluded(ifs []string, events []Event) []string {
 	out := []string{}
 	for _, e := range events {
-		facts := factsOf(e)
+		facts := knownValuesOf(e)
 		for _, object := range authored[e.Name] {
 			facts = withRoles(facts, object)
 		}
@@ -108,7 +108,7 @@ func ConditionsOf(ifs []string, events []Event) []Condition {
 		inner := expression.Unwrap(text)
 		c := Condition{Text: expression.OneLine(inner), Excludes: []string{}, Always: []string{}}
 		for _, e := range events {
-			facts := factsOf(e)
+			facts := knownValuesOf(e)
 			switch {
 			case excludes(text, facts):
 				c.Excludes = append(c.Excludes, e.Key)
@@ -143,8 +143,8 @@ var (
 	withFork = []string{"opened", "reopened", "synchronize"}
 )
 
-func factsOf(e Event) []map[string]string {
-	facts := Facts(e)
+func knownValuesOf(e Event) []map[string]string {
+	facts := KnownValues(e)
 	for _, object := range []string{comment, discussion, issue, pullRequest, review} {
 		if !slices.Contains(authored[e.Name], object) {
 			facts[roleOf(object)] = expression.Null
@@ -181,7 +181,7 @@ func roleOf(object string) string {
 	return "github.event." + object + ".author_association"
 }
 
-func Facts(e Event) map[string]string {
+func KnownValues(e Event) map[string]string {
 	repository, fork := expression.Own("repository"), expression.Own("fork")
 	owner, stranger := expression.Own("owner"), expression.Own("stranger")
 	facts := map[string]string{

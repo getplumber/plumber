@@ -41,7 +41,7 @@ func TestAuthorizedRunners(t *testing.T) {
 		cfg  setting.AuthorizedRunners
 		want want
 	}{
-		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Variables), need.Scripts}}},
+		{name: "the capabilities read the scripts", want: want{needs: []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableValues), need.Scripts}}},
 		{
 			name: "every job in scope: no script to read",
 			cfg:  setting.AuthorizedRunners{AppliesTo: setting.RunnerScope{AllJobs: true}},

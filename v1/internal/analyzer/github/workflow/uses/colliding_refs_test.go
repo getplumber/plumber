@@ -21,7 +21,7 @@ func TestCollidingRefs(t *testing.T) {
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports, need.Revisions, check.Optional(need.Lockfile)}, ck.Needs)
 	revisions := map[string]document.Revision{"acme/a@v1": {Tag: &document.Head{Commit: "abc"}}}
 	lockfile := &model.Lockfile{}
-	got, err := ck.Input(&document.Document{Facts: document.Facts{Revisions: revisions}, Lockfile: lockfile})
+	got, err := ck.Input(&document.Document{ImportData: document.ImportData{Revisions: revisions}, Lockfile: lockfile})
 	require.NoError(t, err)
 	assert.Equal(t, collidingRefsInput{
 		References: []document.Reference{}, Revisions: revisions, Lockfile: lockfile, Callers: map[string][]document.Caller{},

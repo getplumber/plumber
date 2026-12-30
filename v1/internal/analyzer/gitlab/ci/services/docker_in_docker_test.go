@@ -21,7 +21,7 @@ func TestDockerInDocker(t *testing.T) {
 	ck := DockerInDocker(cfg)
 	assert.Equal(t, "docker_in_docker", ck.Name)
 	assert.Equal(t, "gitlab.ci.services.docker_in_docker", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.VariableValues)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

@@ -200,3 +200,30 @@ func TestOpenTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckoutsOfCallersWithOtherTypes(t *testing.T) {
+	t.Parallel()
+	doc := &document.Document{Degraded: &analyzer.Degraded{}}
+	for _, file := range []struct{ path, text string }{
+		{".github/workflows/opened.yml", "on: {pull_request_target: {types: [opened]}}\njobs: {call: {uses: ./.github/workflows/build.yml}}\n"},
+		{".github/workflows/closed.yml", "on: {pull_request_target: {types: [closed]}}\njobs: {call: {uses: ./.github/workflows/build.yml}}\n"},
+		{".github/workflows/build.yml", `on: workflow_call
+jobs:
+  build:
+    steps:
+      - id: pick
+        if: ${{ !github.event.pull_request.head.repo.fork }}
+        run: echo "ref=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
+`},
+	} {
+		w, err := model.Parse(file.path, []byte(file.text))
+		require.NoError(t, err)
+		doc.Workflows = append(doc.Workflows, w)
+	}
+	found := checkoutsOf(doc)
+	require.Len(t, found, 1)
+	assert.Contains(t, found[0].Refs, checkoutRef{Ref: "github.event.pull_request.head.sha", Excludes: []string{}})
+}

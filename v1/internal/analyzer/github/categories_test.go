@@ -14,7 +14,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
-func TestFactsCategories(t *testing.T) {
+func TestImportReaderCategories(t *testing.T) {
 	t.Parallel()
 	withdrawn := vulnerable("acme/a", "GHSA-3")
 	withdrawn.Advisory.WithdrawnAt = "2026-01-01"
@@ -58,12 +58,12 @@ func TestFactsCategories(t *testing.T) {
 				return data, nil
 			}, func(map[string]string) int { return tt.status })
 			in := analyzer.Input{Degraded: &analyzer.Degraded{}}
-			f := newFacts(in, &document.Document{}, nil)
-			f.doc.Facts.Vulnerabilities = tt.vulnerabilities
+			f := newImportReader(in, &document.Document{}, nil)
+			f.doc.ImportData.Vulnerabilities = tt.vulnerabilities
 			s, err := client.Session(t.Context())
 			require.NoError(t, err)
 			f.categories(t.Context(), s)
-			assert.Equal(t, tt.want, want{f.doc.Facts.Categories, in.Degraded.List(), queries.Load()})
+			assert.Equal(t, tt.want, want{f.doc.ImportData.Categories, in.Degraded.List(), queries.Load()})
 		})
 	}
 }

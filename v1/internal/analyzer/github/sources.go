@@ -51,12 +51,12 @@ func scansSource(ref model.Reference) bool {
 	return !model.IsWorkflowFile(ref.Path) && !slices.Contains(gitHubOwners, strings.ToLower(ref.Owner))
 }
 
-func (f *facts) source(imp imported, host string, d definition) {
+func (r *importReader) source(imp imported, host string, d definition) {
 	if !imp.asks.sources || errors.Is(d.err, fs.ErrNotExist) {
 		return
 	}
 	src := &document.Source{Commands: []remotecode.Command{}, Unread: []string{}}
-	f.doc.Facts.Sources[imp.ref.Key()] = src
+	r.doc.ImportData.Sources[imp.ref.Key()] = src
 	if d.err != nil {
 		src.Unread = append(src.Unread, model.ActionFiles[0])
 		return
@@ -71,7 +71,7 @@ func (f *facts) source(imp imported, host string, d definition) {
 	}
 	for _, file := range files {
 		at := fetch{owner: strings.ToLower(imp.ref.Owner), repo: strings.ToLower(imp.ref.Repo), commit: d.commit, path: file}
-		f.sources = append(f.sources, sourceFile{fetch: at, source: src, address: blobURL(host, imp.ref, file)})
+		r.sources = append(r.sources, sourceFile{fetch: at, source: src, address: blobURL(host, imp.ref, file)})
 	}
 }
 
@@ -120,33 +120,33 @@ func add(src *document.Source, address string, got fetched) {
 	}
 }
 
-func (f *facts) ownSource() {
-	if !f.wanted.sources {
+func (r *importReader) ownSource() {
+	if !r.wanted.sources {
 		return
 	}
-	name, data, err := readAction(f.in.Files, "")
+	name, data, err := readAction(r.in.Files, "")
 	if name == "" {
 		return
 	}
 	src := &document.Source{Commands: []remotecode.Command{}, Unread: []string{}}
-	f.doc.Facts.OwnSource = src
+	r.doc.ImportData.OwnSource = src
 	if err != nil {
-		f.unread(src, name, err)
+		r.unread(src, name, err)
 		return
 	}
 	declared, guessed := scanDefinition(src, "", name, string(data))
-	if declared != "" && !f.ownFile(src, declared) && !f.in.Offline() {
-		f.sources = append(f.sources, sourceFile{fetch: fetch{path: declared}, source: src, address: declared})
+	if declared != "" && !r.ownFile(src, declared) && !r.in.Offline() {
+		r.sources = append(r.sources, sourceFile{fetch: fetch{path: declared}, source: src, address: declared})
 	}
 	for _, file := range guessed {
 		if file != declared {
-			f.ownFile(src, file)
+			r.ownFile(src, file)
 		}
 	}
 }
 
-func (f *facts) ownFile(src *document.Source, name string) (found bool) {
-	file, err := f.in.Files.Open(name)
+func (r *importReader) ownFile(src *document.Source, name string) (found bool) {
+	file, err := r.in.Files.Open(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
@@ -156,22 +156,22 @@ func (f *facts) ownFile(src *document.Source, name string) (found bool) {
 		err = errors.Join(err, file.Close())
 	}
 	if err != nil {
-		f.unread(src, name, err)
+		r.unread(src, name, err)
 		return true
 	}
 	add(src, name, scan(text))
 	return true
 }
 
-func (f *facts) unread(src *document.Source, file string, err error) {
+func (r *importReader) unread(src *document.Source, file string, err error) {
 	src.Unread = append(src.Unread, file)
-	f.in.Degraded.NotRead(file, reason(err))
+	r.in.Degraded.NotRead(file, reason(err))
 }
 
-func (f *facts) readSources(ctx context.Context, s *providergithub.Session) {
+func (r *importReader) readSources(ctx context.Context, s *providergithub.Session) {
 	results := map[fetch]*fetched{}
-	for i := range f.sources {
-		file := &f.sources[i]
+	for i := range r.sources {
+		file := &r.sources[i]
 		if file.fetch.owner == "" {
 			file.fetch.owner, file.fetch.repo, file.fetch.commit = s.Owner, s.Repo, s.SHA
 		}
@@ -198,12 +198,12 @@ func (f *facts) readSources(ctx context.Context, s *providergithub.Session) {
 		})
 	}
 	_ = g.Wait() //nolint:errcheck // each file keeps its own error
-	for _, file := range f.sources {
+	for _, file := range r.sources {
 		switch got := results[file.fetch]; {
 		case got.err == nil:
 			add(file.source, file.address, *got)
 		case !errors.Is(got.err, fs.ErrNotExist):
-			f.unread(file.source, file.address, got.err)
+			r.unread(file.source, file.address, got.err)
 		}
 	}
 }

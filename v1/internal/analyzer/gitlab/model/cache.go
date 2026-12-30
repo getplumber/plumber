@@ -66,7 +66,7 @@ func (c *Config) cache(layers []ref, index int) Cache {
 	at := layers[0]
 	out := Cache{
 		Unprotect:    c.setting(c.first(layers, "unprotect")),
-		FallbackKeys: c.refs(c.first(layers, "fallback_keys")),
+		FallbackKeys: c.stringList(c.first(layers, "fallback_keys")),
 		Plumber: CacheFacts{
 			File: at.file, Line: at.node.Line, Name: c.cacheName(layers, index),
 			Stored: c.filled(c.first(layers, "paths")) || c.setting(c.first(layers, "untracked")).IsTrue(),
@@ -93,7 +93,7 @@ func (c *Config) cacheName(layers []ref, index int) string {
 	case !isMapping(keys[0]):
 		return keys[0].node.Value
 	}
-	name := strings.Join(append(c.refs(c.first(keys, "files")), c.refs(c.first(keys, "files_commits"))...), ", ")
+	name := strings.Join(append(c.stringList(c.first(keys, "files")), c.stringList(c.first(keys, "files_commits"))...), ", ")
 	if prefix := c.setting(c.first(keys, "prefix")); prefix != nil {
 		return prefix.Value + " of " + name
 	}

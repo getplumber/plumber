@@ -215,7 +215,7 @@ func onGitHub(t *testing.T, dir string, c scoreCase) report.Report {
 	if name, ok := strings.CutPrefix(c.Source, "https://"); ok {
 		doc.Repository = name
 	}
-	doc.Facts = facts(c)
+	doc.ImportData = facts(c)
 	doc.DefaultBranch = c.DefaultBranch
 	if unprotected(c) {
 		doc.Branches = []githubmodel.Branch{{Name: c.DefaultBranch, Rules: []githubmodel.RepositoryRule{}}}
@@ -243,8 +243,8 @@ func miseFindings(t *testing.T, repository string) []finding.Finding {
 	return got.Findings
 }
 
-func facts(c scoreCase) githubdocument.Facts {
-	out := githubdocument.Facts{Vulnerabilities: map[string][]githubmodel.SecurityVulnerability{}, Sources: map[string]*githubdocument.Source{}, Tags: map[string]string{}, Categories: map[string][]string{}}
+func facts(c scoreCase) githubdocument.ImportData {
+	out := githubdocument.ImportData{Vulnerabilities: map[string][]githubmodel.SecurityVulnerability{}, Sources: map[string]*githubdocument.Source{}, Tags: map[string]string{}, Categories: map[string][]string{}}
 	for _, a := range c.Advisories {
 		ref, _ := githubmodel.ActionReference(a.Action, githubmodel.Reference{})
 		v := githubmodel.SecurityVulnerability{VulnerableVersionRange: ">= 0"}

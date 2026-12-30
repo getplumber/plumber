@@ -18,7 +18,7 @@ type collidingRefsInput struct {
 func CollidingRefs(cfg configworkflow.CollidingRefs) check.Check {
 	return check.New("colliding_refs", "github.workflow.uses.colliding_refs", cfg, func(doc *document.Document) (any, error) {
 		return collidingRefsInput{
-			References: doc.References(), Revisions: doc.Facts.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
+			References: doc.References(), Revisions: doc.ImportData.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
 		}, nil
 	}).WithNeeds(need.Workflows, need.Imports, need.Revisions, check.Optional(need.Lockfile))
 }

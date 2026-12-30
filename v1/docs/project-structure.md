@@ -50,7 +50,8 @@ v1/
                              as for github
         policyinput/         the data that several policies read
         misetest/            what the tests of its checks share
-      shared/                what the controls of both providers share
+      shared/                what the controls and the attack paths of both providers share
+        attack/              the links and the finder of the attack paths
         image/               image references
         refpattern/          branch and tag patterns
         runner/              the labels of runners, and what a job needs one for

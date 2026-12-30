@@ -16,5 +16,5 @@ type separateCachesInput struct {
 func SeparateCaches(cfg configproject.SeparateCaches) check.Check {
 	return check.New("separate_caches", "gitlab.project.cache.separate_caches", cfg, func(doc *document.Document) (any, error) {
 		return separateCachesInput{Settings: doc.CacheSettings}, nil
-	}).WithNeeds(need.CacheSettings, check.Optional(need.Pipeline), check.Optional(need.SettingsVariables))
+	}).WithNeeds(need.WithPaths(need.CacheSettings, check.Optional(need.Pipeline))...)
 }

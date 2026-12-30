@@ -21,15 +21,15 @@ func TestLookupOf(t *testing.T) {
 	}
 	tests := []struct {
 		name    string
-		include model.Include
+		include model.ResolvedInclude
 		want    want
 	}{
-		{name: "a component", include: model.Include{Type: "component", Project: "c/scan", Ref: "1.0"}, want: want{lookup: lookup{project: "c/scan"}, ok: true}},
-		{name: "a component the reader doesn't read", include: model.Include{Type: "component", Location: "other.example/c/scan/scan@1.0"}},
-		{name: "a project file pinned name@version", include: model.Include{Type: "file", Project: "g/lib", Ref: "lib@1.0"}, want: want{lookup: lookup{project: "g/lib", prefix: "lib@"}, ok: true}},
-		{name: "a project file pinned to a branch", include: model.Include{Type: "file", Project: "g/lib", Ref: "main"}},
-		{name: "a project file with two @", include: model.Include{Type: "file", Project: "g/lib", Ref: "a@b@1"}},
-		{name: "a template", include: model.Include{Type: "template", Project: "g/lib", Location: "Jobs/SAST.gitlab-ci.yml"}},
+		{name: "a component", include: model.ResolvedInclude{Type: "component", Project: "c/scan", Ref: "1.0"}, want: want{lookup: lookup{project: "c/scan"}, ok: true}},
+		{name: "a component the reader doesn't read", include: model.ResolvedInclude{Type: "component", Location: "other.example/c/scan/scan@1.0"}},
+		{name: "a project file pinned name@version", include: model.ResolvedInclude{Type: "file", Project: "g/lib", Ref: "lib@1.0"}, want: want{lookup: lookup{project: "g/lib", prefix: "lib@"}, ok: true}},
+		{name: "a project file pinned to a branch", include: model.ResolvedInclude{Type: "file", Project: "g/lib", Ref: "main"}},
+		{name: "a project file with two @", include: model.ResolvedInclude{Type: "file", Project: "g/lib", Ref: "a@b@1"}},
+		{name: "a template", include: model.ResolvedInclude{Type: "template", Project: "g/lib", Location: "Jobs/SAST.gitlab-ci.yml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,7 +57,7 @@ func TestReaderLatestVersions(t *testing.T) {
 	tests := []struct {
 		name     string
 		routes   map[string]route
-		includes []model.Include
+		includes []model.ResolvedInclude
 		want     want
 	}{
 		{
@@ -66,7 +66,7 @@ func TestReaderLatestVersions(t *testing.T) {
 				graphqlPath:                             {body: catalog},
 				tags + "?per_page=100&search=%5Elib%40": {body: `[{"name": "lib@1.2.0"}, {"name": "lib@1.10.0"}, {"name": "lib@"}, {"name": "other"}]`},
 			},
-			includes: []model.Include{
+			includes: []model.ResolvedInclude{
 				{Type: "component", Location: "gitlab.com/c/ci/scan@1.2.0", Project: "c/ci", Ref: "1.2.0"},
 				{Type: "component", Location: "gitlab.com/c/ci/build@1.9.0", Project: "c/ci", Ref: "1.9.0"},
 				{Type: "file", Project: "g/lib", Ref: "lib@1.2.0"},
@@ -81,13 +81,13 @@ func TestReaderLatestVersions(t *testing.T) {
 		{
 			name:     "a project not in the catalog",
 			routes:   map[string]route{graphqlPath: {body: `{"data": {"ciCatalogResource": null}}`}},
-			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
 			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
 		},
 		{
 			name:     "a failed catalog query",
 			routes:   map[string]route{graphqlPath: {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
-			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
 			want: want{
 				latest: []string{""}, requests: []string{graphqlPath},
 				logs: "gitlab: the versions of c/ci aren't read, so its includes aren't checked for a newer one", degraded: []report.Degradation{{Subject: "the versions of c/ci", Reason: "call failed (400)"}},
@@ -96,7 +96,7 @@ func TestReaderLatestVersions(t *testing.T) {
 		{
 			name:     "a catalog query refused in a 200 answer",
 			routes:   map[string]route{graphqlPath: {body: `{"errors": [{"message": "too complex"}]}`}},
-			includes: []model.Include{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
 			want: want{
 				latest: []string{""}, requests: []string{graphqlPath},
 				logs: "gitlab: the versions of c/ci aren't read", degraded: []report.Degradation{{Subject: "the versions of c/ci", Reason: "GraphQL query refused: too complex"}},
@@ -111,7 +111,7 @@ func TestReaderLatestVersions(t *testing.T) {
 				},
 				tags + "?page=2&per_page=100&search=%5Elib%40": {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
 			},
-			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "lib@1.0.0"}},
+			includes: []model.ResolvedInclude{{Type: "file", Project: "g/lib", Ref: "lib@1.0.0"}},
 			want: want{
 				latest:   []string{""},
 				requests: []string{tags + "?per_page=100&search=%5Elib%40", tags + "?page=2&per_page=100&search=%5Elib%40"},
@@ -122,7 +122,7 @@ func TestReaderLatestVersions(t *testing.T) {
 		{
 			name:     "a failed tag listing",
 			routes:   map[string]route{tags + "?per_page=100&search=%5Elib%40": {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`}},
-			includes: []model.Include{{Type: "file", Project: "g/lib", Ref: "lib@1.0"}},
+			includes: []model.ResolvedInclude{{Type: "file", Project: "g/lib", Ref: "lib@1.0"}},
 			want: want{
 				latest: []string{""}, requests: []string{tags + "?per_page=100&search=%5Elib%40"},
 				logs: "gitlab: the versions of g/lib aren't read", degraded: []report.Degradation{{Subject: "the versions of g/lib", Reason: "missing right"}},

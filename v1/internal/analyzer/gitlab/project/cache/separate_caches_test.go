@@ -29,7 +29,7 @@ func TestSeparateCaches(t *testing.T) {
 			name: "the settings of the project",
 			want: want{
 				name: "separate_caches", policy: "gitlab.project.cache.separate_caches",
-				needs: []check.Need{need.CacheSettings, check.Optional(need.Pipeline), check.Optional(need.SettingsVariables)},
+				needs: []check.Need{need.CacheSettings, check.Optional(need.Pipeline), check.Optional(need.VariableSettings)},
 				input: separateCachesInput{Settings: settings},
 			},
 		},

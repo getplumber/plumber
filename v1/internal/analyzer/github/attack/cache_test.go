@@ -49,7 +49,7 @@ func TestCachePaths(t *testing.T) {
 				require.NoError(t, err)
 				doc.Workflows = append(doc.Workflows, w)
 			}
-			paths, err := Paths(t.Context(), doc, tt.findings)
+			paths, err := Finder(doc)(t.Context(), tt.findings)
 			require.NoError(t, err)
 			var got []string
 			for _, p := range paths {
@@ -113,7 +113,7 @@ func TestUsedActions(t *testing.T) {
 			require.NoError(t, err)
 			doc := &document.Document{Workflows: []*model.Workflow{w}, Imports: document.Imports{Actions: []*model.Action{a}}}
 			var got []string
-			for _, used := range usedActions(doc, doc.Hosts()[1]) {
+			for _, used := range usedActions(doc, doc.JobRuns()[1]) {
 				got = append(got, used.Uses)
 			}
 			assert.Equal(t, tt.want, got)

@@ -10,7 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-func TestPaths(t *testing.T) {
+func TestFinder(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		name     string
@@ -23,16 +23,9 @@ func TestPaths(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Paths(t.Context(), &document.Document{}, tt.findings)
+			got, err := Finder(&document.Document{})(t.Context(), tt.findings)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
 	}
-}
-
-func TestFinder(t *testing.T) {
-	t.Parallel()
-	got, err := Finder(&document.Document{})(t.Context(), []finding.Finding{{Code: "X", Control: "x"}})
-	require.NoError(t, err)
-	assert.Empty(t, got)
 }

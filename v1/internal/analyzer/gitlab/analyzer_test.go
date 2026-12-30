@@ -93,7 +93,7 @@ func TestAnalyzerMarkers(t *testing.T) {
 	}
 }
 
-func resolved(merged string, includes ...model.Include) *model.Pipeline {
+func resolved(merged string, includes ...model.ResolvedInclude) *model.Pipeline {
 	return &model.Pipeline{
 		ConfigPath: ".gitlab-ci.yml",
 		Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: ci/a.yml\nown:\n  image: $REG/own:1\n")}},
@@ -127,8 +127,8 @@ func TestAnalyzerDocument(t *testing.T) {
 			vars: map[string]model.Variable{"REG": {Value: "r.example.com"}},
 			pipeline: resolved(
 				"own:\n  image: r.example.com/own:1\nlint:\n  image: l:latest\ngone:\n  image: g:1\n",
-				model.Include{Type: "local", Location: "ci/a.yml", Plumber: model.IncludeFacts{ReportedFile: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")}},
-				model.Include{Type: "remote", Location: "https://x/g.yml", Plumber: model.IncludeFacts{Err: errors.New("read https://x/g.yml: 404 Not Found")}},
+				model.ResolvedInclude{Type: "local", Location: "ci/a.yml", Plumber: model.ResolvedIncludeFacts{ReportedFile: "ci/a.yml", Data: []byte("\n\nlint:\n  image: l:latest\n")}},
+				model.ResolvedInclude{Type: "remote", Location: "https://x/g.yml", Plumber: model.ResolvedIncludeFacts{Err: errors.New("read https://x/g.yml: 404 Not Found")}},
 			),
 			want: want{
 				findings: []string{
@@ -148,7 +148,7 @@ func TestAnalyzerDocument(t *testing.T) {
 				ConfigPath: ".gitlab-ci.yml",
 				Files:      fstest.MapFS{".gitlab-ci.yml": {Data: []byte("include: base.yml\nown:\n  extends: .base\nbare:\n  script: [x]\n")}},
 				Merged:     []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\nown:\n  extends: .base\n  image: b:latest\nbare:\n  script: [x]\n"),
-				Includes:   []model.Include{{Type: "local", Plumber: model.IncludeFacts{ReportedFile: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}}},
+				Includes:   []model.ResolvedInclude{{Type: "local", Plumber: model.ResolvedIncludeFacts{ReportedFile: "base.yml", Data: []byte("default:\n  image: d:latest\n.base:\n  image: b:latest\n")}}},
 			},
 			want: want{findings: []string{
 				"GL-CI-IMAGE-2 own base.yml:4 b:latest", "GL-CI-IMAGE-3 own base.yml:4 b:latest",

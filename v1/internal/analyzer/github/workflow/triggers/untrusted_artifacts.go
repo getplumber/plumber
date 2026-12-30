@@ -32,12 +32,12 @@ func UntrustedArtifacts(cfg configworkflow.UntrustedArtifacts) check.Check {
 
 func downloads(doc *document.Document) []download {
 	out := []download{}
-	for _, host := range doc.Hosts() {
-		if _, follows := host.Started.On["workflow_run"]; !follows {
+	for _, run := range doc.JobRuns() {
+		if _, follows := run.Started.On["workflow_run"]; !follows {
 			continue
 		}
-		events := stranger.EventsOf(doc, host.Started)
-		for _, place := range host.Places {
+		events := stranger.EventsOf(doc, run.Started)
+		for _, place := range run.Places {
 			for i, s := range place.Steps {
 				if !mayDownload(s) {
 					continue
@@ -45,7 +45,7 @@ func downloads(doc *document.Document) []download {
 				line := s.Plumber.Line
 				out = append(out, download{
 					Job: place.Job, Events: events,
-					Conditions: stranger.ConditionsOf(slices.Concat(host.Conditions, place.ConditionsAt(line)), events),
+					Conditions: stranger.ConditionsOf(slices.Concat(run.Conditions, place.ConditionsAt(line)), events),
 					Step:       stranger.StepOf(s, place.File, events),
 					Next:       stranger.Next(place.After(i), events),
 				})

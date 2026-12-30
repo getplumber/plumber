@@ -85,7 +85,7 @@ func TestConfigRules(t *testing.T) {
 	}
 }
 
-func TestConfigRefs(t *testing.T) {
+func TestConfigStringList(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		only []string

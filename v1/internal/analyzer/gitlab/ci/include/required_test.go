@@ -16,10 +16,10 @@ func TestRequiredOf(t *testing.T) {
 	t.Parallel()
 	ci := &model.Config{
 		Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"},
-		Includes: []model.Included{
-			model.NewIncluded("template", "Jobs/SAST.gitlab-ci.yml", ""),
-			model.NewIncluded("project", "/go.yml", "templates/go/go@1"),
-			model.NewIncluded("component", "gitlab.com/c/sast/sast@1", ""),
+		Includes: []model.IncludeEntry{
+			model.NewIncludeEntry("template", "Jobs/SAST.gitlab-ci.yml", ""),
+			model.NewIncludeEntry("project", "/go.yml", "templates/go/go@1"),
+			model.NewIncludeEntry("component", "gitlab.com/c/sast/sast@1", ""),
 		},
 		Jobs: []model.Job{
 			{Name: "go-build", Plumber: model.JobFacts{File: ".gitlab-ci.yml", Line: 4, Origin: "project", Include: "/go.yml", Overrides: []string{"script"}}},

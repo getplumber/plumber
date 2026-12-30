@@ -10,5 +10,5 @@ import (
 func Masked(cfg configproject.MaskedVariables) check.Check {
 	return check.New("masked", "gitlab.project.variables.masked", cfg, func(doc *document.Document) (any, error) {
 		return variablesOf(doc), nil
-	}).WithNeeds(need.SettingsVariables)
+	}).WithNeeds(need.VariableSettings)
 }

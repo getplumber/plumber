@@ -73,7 +73,7 @@ jobs:
 			t.Parallel()
 			w, err := model.Parse(file, []byte(workflow))
 			require.NoError(t, err)
-			doc := &document.Document{Repository: tt.repository, Workflows: []*model.Workflow{w}, WorkflowStates: tt.states, Facts: document.Facts{Categories: tt.categories}}
+			doc := &document.Document{Repository: tt.repository, Workflows: []*model.Workflow{w}, WorkflowStates: tt.states, ImportData: document.ImportData{Categories: tt.categories}}
 			paths, err := dependency(t.Context(), doc, []finding.Finding{tt.finding})
 			require.NoError(t, err)
 			var got []string

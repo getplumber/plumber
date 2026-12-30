@@ -6,6 +6,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
@@ -30,7 +31,7 @@ type cacheJob struct {
 type sharedCache struct {
 	document.Cache
 
-	Links []link `json:"links"`
+	Links []attack.Link `json:"links"`
 }
 
 func cachedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
@@ -51,11 +52,11 @@ func cachedCode(ctx context.Context, doc *document.Document, findings []finding.
 	return policy.Paths(ctx, "gitlab.attack.cached_code", in)
 }
 
-func sharedBy(findings []finding.Finding, job string, c document.Cache) []link {
-	out := []link{}
+func sharedBy(findings []finding.Finding, job string, c document.Cache) []attack.Link {
+	out := []attack.Link{}
 	for _, f := range findings {
 		if f.HasRefsFrom(projectCacheChecks) || c.Unprotected && f.HasRefsFrom(jobCacheChecks) && f.Job == job && f.File == c.File && f.Line == c.Line {
-			out = append(out, linkOf(f))
+			out = append(out, attack.LinkOf(f))
 		}
 	}
 	return out

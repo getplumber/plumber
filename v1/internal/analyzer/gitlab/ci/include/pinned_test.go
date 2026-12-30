@@ -34,7 +34,7 @@ func TestPinned(t *testing.T) {
 			t.Parallel()
 			ck := Pinned(tt.cfg, configci.ForbiddenVersions{})
 			assert.Equal(t, []string{"pinned", "gitlab.ci.include.pinned"}, []string{ck.Name, ck.Policy})
-			assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.SettingsVariables)}, ck.Needs)
+			assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableSettings)}, ck.Needs)
 			assert.Equal(t, tt.want, want{ck.OfflineNotices})
 			_, err := ck.Input(&document.Document{CI: &model.Config{}})
 			require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestPinnedOf(t *testing.T) {
   - project: Acme/ci
     ref: scan@1.2
     file: /b.yml
-`)).Included()
+`)).IncludeEntries()
 	project := &model.Project{Host: "gitlab.com", Path: "Me/App", DefaultBranch: "dev"}
 	type want struct {
 		input pinnedInput
