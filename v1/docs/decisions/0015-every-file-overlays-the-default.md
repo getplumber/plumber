@@ -1,9 +1,10 @@
 # Every file overlays the built-in default
 
-A `.plumber.yaml` is always read on top of `config.Default()`, the way a Helm values file is read on top
-of the chart's `values.yaml`. A key the file sets replaces the default one, maps merge key by key, and a
-list replaces the default list. A key the file leaves out keeps its default, so a control the file doesn't
-mention stays on.
+A `.plumber.yaml` is always read on top of `config.Default()`, the way a Helm values file is read on top of the chart's
+`values.yaml`. A key the file sets replaces the default one, maps merge key by key, and a list replaces the default
+list. A key the file leaves out keeps its default, so a control the file doesn't mention stays on. One key is an
+exception: a file with a `mise` block must say `enabled` there
+([ADR 0011](0011-what-the-built-in-default-leaves-out.md)).
 
 The old CLI had two modes. With `extends: plumber:default` the file was an overlay; without it, the file was
 the whole configuration and a control it left out didn't run. A user who forgot the line lost every check

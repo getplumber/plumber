@@ -94,7 +94,7 @@ test-corpus-github:
 test-corpus-gitlab:
 	$(CORPUS) -timeout 60m -run '^TestGitLabCorpus' ./test/corpus
 
-# The Rego policies of internal/policy/policies (docs/project-structure.md,
+# The Rego policies of internal/policy/policies (docs/architecture.md,
 # "Policies"). test-rego and lint-rego run the opa and regal on PATH: install
 # them with `brew install opa regal`.
 POLICIES := internal/policy/policies

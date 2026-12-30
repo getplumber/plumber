@@ -13,10 +13,11 @@ follows one to an action. Own reusable workflows are already among the workflows
 repository's full name at another ref: that is another file, read like any import.
 
 The imports from other repositories are read level by level: what the workflows and the own actions name, then what
-those name. A level is one GraphQL query for each 50 imports, sent in parallel, with one aliased field per import.
-The field asks for the commit of the ref, `action.yml`, `action.yaml` and `Dockerfile` (or the workflow's file), so
-one request tells a missing ref from a missing file. The old CLI sent at least one request per import. Each value
-goes in a GraphQL variable, and a reference git or GitHub would refuse is left out: an import is someone else's text.
+those name. A level is one GraphQL query for each 50 imports, sent in parallel, with one aliased field per import, and a
+second one when a check asks for its advisories. The field asks for the commit of the ref, `action.yml`, `action.yaml`
+and `Dockerfile` (or the workflow's file), so one request tells a missing ref from a missing file. The old CLI sent at
+least one request per import. Each value goes in a GraphQL variable, and a reference git or GitHub would refuse is left
+out: an import is someone else's text.
 
 The query also carries what the checks ask about an import: its repository's archived state and stars, the tag, branch and
 object its ref names, whether its release is immutable, and the advisories of its repository. They come at no extra
@@ -48,8 +49,8 @@ Go decides that before any check, because it is about which steps run. It only r
 with texts. An input whose value isn't known, such as an expression or a number, which the runner rewrites, keeps the
 step. The imports that only such a step names are still read.
 
-A run reads up to 100 nested imports, the ones another repository names. What the repository itself names isn't
-counted. An import that can't be read, or is past that limit, is a failed read: the run lists it and exits 3. So is a
-file that is a symbolic link in another repository, whose text is only the path it leads to. An action that is only a
-`Dockerfile` has nothing to check. On GitHub Enterprise Server, imports are looked up on that server alone, so its
-token never goes to github.com.
+A run reads up to 100 nested imports, the ones another repository names. What the repository itself names isn't counted.
+An import that can't be read, or is past that limit, is a failed read: the run lists it and exits 3. So is a file that
+is a symbolic link in another repository, whose text is only the path it leads to. An action that is only a `Dockerfile`
+has no steps to check, so only `mutable_remote_code` reads it. On GitHub Enterprise Server, imports are looked up on
+that server alone, so its token never goes to github.com.

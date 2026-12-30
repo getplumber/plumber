@@ -8,7 +8,10 @@ Read what the task needs:
 | Document | What it says |
 |---|---|
 | [glossary.md](docs/glossary.md) | The words of the domain, one meaning each |
-| [project-structure.md](docs/project-structure.md) | Layout, code rules, policies, rewrite order |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, tests, pull requests: the rules for everyone |
+| [architecture.md](docs/architecture.md) | Layout, code rules, configuration, policies |
+| [add-a-check.md](docs/add-a-check.md) | A complete check, from its setting to its golden |
+| [project-structure.md](docs/project-structure.md) | The order of the rewrite and its reference repositories |
 | [feature-inventory.md](docs/feature-inventory.md) | What v1 changes, adds and removes, and the v0 to v1 names |
 | [analyze-flow.md](docs/analyze-flow.md) | `analyze`: target, ref, hosts, repository access, stages, score, exit |
 | [config-reference.md](docs/config-reference.md) | How `.plumber.yaml` is found and loaded, and every key |
@@ -18,13 +21,10 @@ Read what the task needs:
 
 ## Code style
 
-- Before you write, change or review Go, run the go-style skill. It orders the guides, names the patterns, and gives the
-  test shape.
-- No comments in Go or Rego, doc comments included, except one line per Go package that says what it is for. [ADR 0001](docs/decisions/0001-no-comments-in-code.md) says where each
-  kind of comment goes instead and which directives stay. After a merge that brings comments in, run the
-  delete-comment skill.
-- Each Go file has its `_test.go` next to it, and each package at least 80% unit-test coverage
-  (`go test -cover ./...` from `v1/`). Rego is tested with `opa test`, at 100%, never from Go.
+[CONTRIBUTING.md](CONTRIBUTING.md#make-your-change) has the rules. For an agent:
+
+- Before you write, change or review Go, run the go-style skill. To add a check, run the add-check skill.
+- After a merge that brings comments in, run the delete-comment skill.
 - Run the humanizer skill on documentation, commit messages and PR descriptions.
 - An agent that can't load a skill reads its file in `.agents/skills/` and applies it.
 
@@ -58,12 +58,13 @@ Read what the task needs:
    except the mise codes, which share one row ([test/README.md](test/README.md)).
 7. Every row has a golden file, and one without it fails. Read the diff of a golden before you commit it, and say in the
    PR why each v1 golden that changes, or differs from its v0 namesake, does.
-8. Run `make -C v1 lint` before you open a PR: 0 issues, with the golangci-lint version the `Makefile` names. A
-   `//nolint` names one linter and says why.
+8. A `//nolint` names one linter and says why. What to run before a PR is in
+   [CONTRIBUTING.md](CONTRIBUTING.md#test-it).
 9. One issue per change. An issue gets one PR, or a stack of PRs when the issue says so: each PR is based on the one
    below it, they squash-merge into `release/v1` from the bottom up, and the next one is retargeted after each merge.
-   Issues live in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Before you open one, check
-   the board for an issue that already covers the change.
+   Maintainers track the rewrite in `getplumber/monorepo`, on the board, with the Topic "CLI Refactoring". Before you
+   open an issue there, check the board for one that already covers the change. Everyone else uses the issues of
+   `getplumber/plumber`.
 10. After the last merge of an issue into `release/v1`, check the issue against what merged and close it by hand:
     `Closes` does nothing here, since `release/v1` isn't the default branch. Anything missing becomes a new issue.
 
@@ -85,13 +86,7 @@ make -C v1 test-rego            # the policies' tests, failing below 100% covera
 make -C v1 lint                 # golangci-lint, Regal, opa fmt and opa check. Needs opa and regal
 ```
 
-`brew install opa regal` installs the tools. `make test` at the root doesn't run these suites, because their files
-have the `cli` build tag.
-
-## Adding a check
-
-Run the add-check skill. A check is Go that reads its needs and shapes the data, and a policy that decides every
-finding.
+`make test` at the root doesn't run these suites, because their files have the `cli` build tag.
 
 ## CI
 
@@ -104,8 +99,3 @@ finding.
 - the GitLab e2e job needs the `PLUMBER_E2E_GITLAB_TOKEN` secret, which fork PRs don't get, so it skips them;
 - one e2e job per provider runs at a time. GitHub keeps one more waiting and cancels the others: rerun those by hand;
 - `scope` skips the `sync/` branches.
-
-## External contributors
-
-They don't run the suites. For a change about an issue code, they give a workflow example that raises it, and a
-maintainer turns it into a fixture branch and a test.

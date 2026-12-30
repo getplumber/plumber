@@ -22,9 +22,11 @@ The severity of a finding comes from the worst path it is on ([glossary](../glos
 medium in the job that publishes, and low in a job that holds nothing. A path shows one line for each step, but several
 findings can start it. Its policy returns the others in `also`, and they get the same severity.
 
-A convention is a rule the team chose, such as a list of trusted sources or a required task. The page for
-users calls it a [team rule](../understand-the-score.md#team-rules). The catalog marks its code with `Convention`, because the same code can't be a convention in one repository and a weakness in another. A new
-code is a weakness unless it says otherwise. The catalog keeps the fixed severity of each code only for the platform,
-until it reads the calculated one (monorepo#939).
+A convention is a rule the team chose, such as a list of trusted sources or a required task. The page for users calls it
+a [team rule](../understand-the-score.md#team-rules). The catalog marks its code with `Convention`, because the same
+code can't be a convention in one repository and a weakness in another. A new code is a weakness unless it says
+otherwise. The catalog keeps the fixed severity of each code only for the platform, until the platform reads the
+calculated one.
 
-There is no score when no check ran. A check that didn't run takes no points, because the run fails anyway.
+There is no score when no check ran. A check that didn't run takes no points. When a read failed, the run exits 3
+whatever the score. Offline, the checks that need the provider change neither the score nor the exit code.

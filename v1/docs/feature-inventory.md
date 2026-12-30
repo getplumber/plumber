@@ -20,7 +20,7 @@ Built:
 | `analyze --offline` runs each analyzer whose files are in the working directory, uncommitted edits included, with no token and no request, and exits 0 or 1. On GitLab it reads `.gitlab-ci.yml`, or the file `--ci-file` names, and its `include:local` files, and warns once when other includes aren't read | With no token, a run in a clone reads the files on disk on both providers, and exits 3 |
 | The ref can be a branch, a tag or a commit, and a ref that doesn't exist fails before the fetch | `--branch`, a branch only |
 | A missing token, an unreadable repository or an unknown ref fails at the start, with exit 2, and a bad `--min-score` exits 2 before any request | The run goes on |
-| Controls are topics with named checks (12 on GitHub, 13 on GitLab, 5 for mise), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` or `--controls mise` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
+| Controls are topics with named checks (12 on GitHub, 15 on GitLab, 5 for mise), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` or `--controls mise` every control of the group. Controls have no `CTRL-` id | 27 controls on GitLab and 28 on GitHub, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](decisions/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
@@ -67,7 +67,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 ## `analyze` flags
 
 An option is a flag, and some also have a key of the `analyze:` section
-([Configuration](project-structure.md#configuration)). The flag wins over the file, and an empty flag counts as unset.
+([Configuration](architecture.md#configuration)). The flag wins over the file, and an empty flag counts as unset.
 No option has a variable ([ADR 0003](decisions/0003-tokens-come-from-the-environment.md)): every `PLUMBER_ANALYZE_*`
 variable is ignored. A removed flag gives cobra's plain "unknown flag" error. Flags that aren't listed are kept as
 they are.
@@ -100,7 +100,7 @@ Kept as they are:
 
 | Flag | Users | Decision |
 |---|---|---|
-| `--glsast`, `--mr-comment`, `--badge`, `--ci-config-path` | component | Keep, and warn on GitHub, where they do nothing useful. |
+| `--glsast`, `--mr-comment`, `--badge` | component | Keep, and warn on GitHub, where they do nothing useful. |
 
 The help loses its hand-written "Optional flags" list, which has drifted from the real flags, and keeps the examples
 and exit codes.

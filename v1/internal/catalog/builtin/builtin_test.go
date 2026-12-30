@@ -112,6 +112,15 @@ func TestIssuesMatchSettings(t *testing.T) {
 	assert.ElementsMatch(t, want, slices.Compact(got))
 }
 
+func TestChecksAreDocumented(t *testing.T) {
+	t.Parallel()
+	page, err := os.ReadFile("../../../docs/config-reference.md")
+	require.NoError(t, err)
+	for name, issue := range catalogIssues() {
+		assert.Contains(t, string(page), "\n#### `"+name+"."+issue.Setting+"`\n", "docs/config-reference.md has no section for the check")
+	}
+}
+
 func jsonName(field reflect.StructField) string {
 	name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 	return name

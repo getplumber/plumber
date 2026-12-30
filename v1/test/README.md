@@ -1,8 +1,8 @@
 # The test suites
 
-The black-box suites build `plumber`, run it as a user would and compare the result with a golden file. Rules 5 to 7 of
-[AGENTS.md](../AGENTS.md) say what they are for, and
-[ADR 0012](../docs/decisions/0012-golden-suites-run-the-binary.md) why they work the way they do.
+The black-box suites build `plumber`, run it as a user would and compare the result with a golden file. A row exists
+because its behavior is worth protecting. [ADR 0012](../docs/decisions/0012-golden-suites-run-the-binary.md) says why the
+suites work the way they do.
 
 | Package | Runs | Needs |
 |---|---|---|
@@ -30,7 +30,8 @@ A row runs `plumber analyze <fixture repo> --branch issue-<number> --controls <c
 the fixture raises from its own files and settings. A GitHub fixture that needs an action uses the one on
 its own `action` branch, or an `actions/*` one at a fixed version.
 
-1. Create the `issue-<number>` branch in the fixture repository, with a comment that names the code. The project keeps
+1. Create the `issue-<number>` branch in the fixture repository, with a comment that names the code. The number is the old
+   code's. A code with no old one uses its own name in lower case, such as `gl-ci-jobs-3`. The project keeps
    no copy of the fixtures.
 2. Add `TestGitHubIssue<number>` or `TestGitLabIssue<number>`, with one row per configuration: `default` with no
    config, the others named after their file in `testdata/<provider>/inputs/`.
@@ -130,7 +131,6 @@ on a CI becomes a case.
 - GitLab 510 has no row of its own: rows 501 and 505 raise it, because no rule protects the tags.
 - Rows run one at a time, because gitlab.com throttles two analyses at once. A throttled row is retried up to 3 times, a
   minute apart. GitHub's API limit fails it at once. The GitHub rows of v1 take about 50 API requests.
-- The daily run of monorepo#651 doesn't exist: GitHub only schedules workflows of the default branch.
 
 ## Issue codes the e2e suite doesn't test
 

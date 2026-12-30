@@ -1,4 +1,4 @@
-# Regal config of the policies (docs/project-structure.md, "Policies"). Every
+# Regal config of the policies (docs/architecture.md, "Policies"). Every
 # rule is on at the error level. A rule turned off here, or an inline
 # `# regal ignore:<rule>`, names one rule and says why, like a //nolint.
 rules:
