@@ -12,7 +12,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"sync/atomic"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
 	"golang.org/x/sync/errgroup"
@@ -40,6 +39,7 @@ type sourceFile struct {
 
 type fetch struct {
 	owner, repo, commit, path string
+	public                    bool
 }
 
 type fetched struct {
@@ -77,7 +77,7 @@ func (r *importReader) source(imp imported, host string, d definition) {
 		files = append([]string{declared}, files...)
 	}
 	for _, file := range files {
-		at := fetch{owner: strings.ToLower(imp.ref.Owner), repo: strings.ToLower(imp.ref.Repo), commit: d.commit, path: file}
+		at := fetch{owner: strings.ToLower(imp.ref.Owner), repo: strings.ToLower(imp.ref.Repo), commit: d.commit, path: file, public: d.public}
 		r.sources = append(r.sources, sourceFile{fetch: at, source: src, address: blobURL(host, imp.ref, file)})
 	}
 }
@@ -190,21 +190,18 @@ func (r *importReader) readSources(ctx context.Context, s *providergithub.Sessio
 	}
 	var g errgroup.Group
 	g.SetLimit(parallelSources)
-	var lost atomic.Int64
-	var last atomic.Pointer[error]
+	var signedReads attempts
 	for at, result := range results {
 		g.Go(func() error {
-			if lost.Load() >= maxLostAlone {
-				result.err = *last.Load()
-				return nil
+			read, reads := readFile, &signedReads
+			if at.public {
+				read, reads = publicSource, &r.publicReads
 			}
-			text, err := readFile(ctx, s, at)
-			if unfinished(err) {
-				last.Store(&err)
-				lost.Add(1)
-			}
-			*result = scan(text)
-			result.err = err
+			result.err = reads.do(func() error {
+				text, err := read(ctx, s, at)
+				*result = scan(text)
+				return err
+			})
 			return nil
 		})
 	}
@@ -220,11 +217,7 @@ func (r *importReader) readSources(ctx context.Context, s *providergithub.Sessio
 }
 
 func readFile(ctx context.Context, s *providergithub.Session, at fetch) (text string, err error) {
-	segments := strings.Split(at.path, "/")
-	for i, segment := range segments {
-		segments[i] = url.PathEscape(segment)
-	}
-	address := fmt.Sprintf("repos/%s/%s/contents/%s?ref=%s", at.owner, at.repo, strings.Join(segments, "/"), url.QueryEscape(at.commit))
+	address := fmt.Sprintf("%s/contents/%s?ref=%s", providergithub.RepoPath(at.owner, at.repo), providergithub.EscapePath(at.path), url.QueryEscape(at.commit))
 	res, err := s.Raw.RequestWithContext(ctx, http.MethodGet, address, nil)
 	if failure, ok := errors.AsType[*ghapi.HTTPError](err); ok && failure.StatusCode == http.StatusNotFound {
 		return "", fs.ErrNotExist

@@ -10,13 +10,15 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 )
 
+const missingRight = "missing right"
+
 func reason(err error) string {
 	if e, ok := errors.AsType[*ghapi.HTTPError](err); ok {
 		switch {
 		case e.StatusCode == http.StatusTooManyRequests || e.Headers.Get("X-Ratelimit-Remaining") == "0" || e.Headers.Get("Retry-After") != "":
 			return "rate limit reached"
 		case e.StatusCode == http.StatusForbidden:
-			return "missing right"
+			return missingRight
 		}
 		return fmt.Sprintf("call failed (%d)", e.StatusCode)
 	}
@@ -25,7 +27,7 @@ func reason(err error) string {
 		case "NOT_FOUND":
 			return "not found, or the token can't read it"
 		case "FORBIDDEN":
-			return "missing right"
+			return missingRight
 		case "RATE_LIMITED":
 			return "rate limit reached"
 		}

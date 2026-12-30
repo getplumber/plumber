@@ -214,6 +214,9 @@ the rest isn't read and the run is degraded. A finding in an import points at th
 own action and a URL for the others, and its message names the chain from the workflow. Offline, own actions are read,
 and one warning counts the other imports.
 
+When an organization on github.com refuses the token, as `aquasecurity` does on GitHub-hosted runners, its public
+repositories are read without it. A private one is a failed read.
+
 The same queries ask what the checks need to know about each import: whether its repository is archived and how many
 stars it has, what its ref names, and its security advisories. An action that has advisories takes more queries: one for
 the categories of the advisories and, when it is pinned to a commit SHA, others to find the release tag that points at
