@@ -22,6 +22,7 @@ import data.lib.attack.github
 paths contains {
 	"grade": attack.grade(stops),
 	"title": github.title(event, ending.goals),
+	"whole": github.whole(ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, _brings(job.step.uses)),
@@ -41,8 +42,7 @@ paths contains {
 		some [doubts, ran] in _running(job, started.key)
 		found := array.flatten([
 			github.barriers(job, started),
-			_version(started.name, job),
-			_repository(job),
+			_version(started.name, job), _repository(job),
 			doubts,
 		])
 	})

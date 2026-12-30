@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 3,
         "message": "The component `gitlab.com/getplumber/examples/plumber-cli-e2e/scan` comes from an untrusted source.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

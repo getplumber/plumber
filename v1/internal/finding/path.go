@@ -3,13 +3,35 @@ package finding
 import (
 	"cmp"
 	"slices"
+
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type Path struct {
-	Analyzer string `json:"analyzer"`
-	Grade    string `json:"grade"`
-	Title    string `json:"title"`
-	Steps    []Step `json:"steps"`
+	Analyzer string       `json:"analyzer"`
+	Grade    config.Grade `json:"grade"`
+	Title    string       `json:"title"`
+	Steps    []Step       `json:"steps"`
+
+	Also  []Source `json:"-"`
+	Whole bool     `json:"-"`
+}
+
+type Source struct {
+	Code string   `json:"code"`
+	File string   `json:"file"`
+	Line int      `json:"line"`
+	Refs []string `json:"refs"`
+}
+
+func (p Path) Goals() int {
+	texts := map[string]bool{}
+	for _, s := range p.Steps {
+		if s.Kind == "goal" {
+			texts[s.Text] = true
+		}
+	}
+	return len(texts)
 }
 
 type Step struct {

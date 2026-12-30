@@ -1,0 +1,183 @@
+command: plumber analyze --offline --min-score B
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "C",
+      "points": 56
+    },
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `node:22` is compromised, it can use NPM_TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/release.yml",
+            "line": 13,
+            "text": "someone takes over `node:22`"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-CONTAINER-2",
+            "file": ".github/workflows/release.yml",
+            "line": 13,
+            "text": "the job `publish` runs `node:22`, which its owner can change"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 19,
+            "text": "the job holds `NPM_TOKEN`"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 14,
+            "text": "the job can write to the repository"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `acme/publish@v1` is compromised, it can use NPM_TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/release.yml",
+            "line": 17,
+            "text": "someone takes over `acme/publish@v1`"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-USES-3",
+            "file": ".github/workflows/release.yml",
+            "line": 17,
+            "text": "the job `publish` runs `acme/publish@v1`, which its owner can change"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 19,
+            "text": "the job holds `NPM_TOKEN`"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 14,
+            "text": "the job can write to the repository"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "C",
+        "title": "If `https://get.example.com/install.sh` is compromised, it can use NPM_TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/release.yml",
+            "line": 20,
+            "text": "someone takes over `https://get.example.com/install.sh`"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-3",
+            "file": ".github/workflows/release.yml",
+            "line": 20,
+            "text": "the job `publish` runs what it downloads, without checking it"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 19,
+            "text": "the job holds `NPM_TOKEN`"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/release.yml",
+            "line": 14,
+            "text": "the job can write to the repository"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-USES-3",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "low",
+        "file": ".github/workflows/release.yml",
+        "line": 8,
+        "job": "test",
+        "message": "Job `test` uses the action `acme/test@v1` with a mutable ref. Pin it to a commit SHA."
+      },
+      {
+        "code": "GH-WORKFLOW-USES-7",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "info",
+        "file": ".github/workflows/release.yml",
+        "line": 8,
+        "job": "test",
+        "message": "Job `test` uses the action `acme/test@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "GH-WORKFLOW-CONTAINER-2",
+        "analyzer": "github",
+        "control": "workflow.container",
+        "severity": "medium",
+        "file": ".github/workflows/release.yml",
+        "line": 13,
+        "job": "publish",
+        "image": "node:22",
+        "tag": "22",
+        "message": "Job `publish` uses image `node:22` without a digest."
+      },
+      {
+        "code": "GH-WORKFLOW-USES-3",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "medium",
+        "file": ".github/workflows/release.yml",
+        "line": 17,
+        "job": "publish",
+        "message": "Job `publish` uses the action `acme/publish@v1` with a mutable ref. Pin it to a commit SHA."
+      },
+      {
+        "code": "GH-WORKFLOW-USES-7",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "info",
+        "file": ".github/workflows/release.yml",
+        "line": 17,
+        "job": "publish",
+        "message": "Job `publish` uses the action `acme/publish@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-3",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "medium",
+        "file": ".github/workflows/release.yml",
+        "line": 20,
+        "job": "publish",
+        "message": "Job `publish` runs a script fetched from the network: `curl -fsSL https://get.example.com/install.sh | sh`."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN github: offline, 2 imports from other repositories aren't read
+  WRN found 6 findings
+  WRN Plumber Score 56 / 100 (C), below the minimum of 71: one compromised third party is enough to reach your secrets or releases
+    to accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+      analyze:
+        min_score: C

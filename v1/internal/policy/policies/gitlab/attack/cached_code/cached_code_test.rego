@@ -8,11 +8,13 @@ rule(starts, outside) := {
 }
 
 cache(name, line) := {
-	"name": name, "fallback_keys": [], "policy": "", "unprotected": false,
+	"name": name, "fallback_keys": [], "policy": "", "unprotected": false, "links": [],
 	"file": ".gitlab-ci.yml", "line": line,
 }
 
-shared := {"link": {"code": "GL-CI-CACHE-1", "file": ".gitlab-ci.yml", "line": 14, "refs": ["npm"]}}
+setting := {"code": "GL-PROJECT-CACHE-1", "file": "", "line": 0, "refs": []}
+
+shared := {"links": [{"code": "GL-CI-CACHE-1", "file": ".gitlab-ci.yml", "line": 14, "refs": ["npm"]}, setting]}
 
 job(name, line, rules, text) := {
 	"name": name, "file": ".gitlab-ci.yml", "line": line,
@@ -176,11 +178,20 @@ test_doubts[name] if {
 	[n | some p in found; n := count([s | some s in p.steps; s.kind == "barrier"]) - 1] == tc.want
 }
 
+test_the_job_that_holds_the_most if {
+	other := {"name": "KEY", "type": "env_var", "environment": "production", "protected": true, "masked": true}
+	deploy := object.union(publish, {"name": "deploy", "environment": "production"})
+	given := {"jobs": [lint, publish, deploy], "workflow": [], "variables": [variable, other]}
+	titles := {path.title | some path in policy.paths with input as given}
+	titles == {"Anyone who opens a merge request can use KEY and TOKEN"}
+}
+
 test_path if {
 	found := policy.paths with input as pipeline(lint, publish, {"variables": [variable]})
 	found == {{
 		"grade": "D",
 		"title": "Anyone who opens a merge request can use TOKEN",
+		"also": {shared.links[0], setting},
 		"steps": [
 			{"kind": "entry", "file": ".gitlab-ci.yml", "line": 5, "text": "a merge request starts the job `lint`"},
 			{"kind": "link", "file": ".gitlab-ci.yml", "line": 4, "text": "their code runs"},

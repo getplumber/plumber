@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 4,
         "message": "The include `templates/build.yml` pins the ref `issue-402-ref`, which resolves as both a tag and a branch in the source project.",
-        "severity": "medium"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

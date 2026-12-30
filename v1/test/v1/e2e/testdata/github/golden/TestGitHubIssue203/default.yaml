@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 6,
         "message": "The workflow sets the debug variable `ACTIONS_STEP_DEBUG` to \"true\".",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

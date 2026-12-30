@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 7,
         "message": "Job `build` uses the function `registry.example.com/other-group/greet:1.0` from an untrusted source.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

@@ -73,7 +73,7 @@ jobs:
 			require.NoError(t, err)
 			var grades []string
 			for _, p := range paths {
-				grades = append(grades, p.Grade)
+				grades = append(grades, string(p.Grade))
 			}
 			assert.Equal(t, tt.want.grades, grades)
 		})

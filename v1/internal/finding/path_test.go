@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 func TestSortPaths(t *testing.T) {
 	t.Parallel()
-	at := func(grade, file string, line int) Path {
+	at := func(grade config.Grade, file string, line int) Path {
 		return Path{Grade: grade, Steps: []Step{{Kind: "entry", File: file, Line: line}}}
 	}
 	type want struct {
@@ -30,6 +32,25 @@ func TestSortPaths(t *testing.T) {
 			got := slices.Clone(tt.paths)
 			SortPaths(got)
 			assert.Equal(t, tt.want.paths, got)
+		})
+	}
+}
+
+func TestPathGoals(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		steps []Step
+		want  int
+	}{
+		{name: "none", steps: []Step{{Kind: "entry"}}},
+		{name: "two", steps: []Step{{Kind: "entry"}, {Kind: "goal", Text: "a"}, {Kind: "goal", Text: "b"}}, want: 2},
+		{name: "the same secret in two jobs", steps: []Step{{Kind: "goal", Text: "a", Line: 1}, {Kind: "goal", Text: "a", Line: 2}}, want: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, Path{Steps: tt.steps}.Goals())
 		})
 	}
 }

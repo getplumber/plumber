@@ -47,12 +47,12 @@ func TestMinScoreUnmarshalJSON(t *testing.T) {
 		{name: "hundred", json: `100`, want: want{score: 100}},
 		{name: "string", json: `" 80 "`, want: want{score: 80}},
 		{name: "null", json: `null`},
-		{name: "past 100", json: `101`, want: want{error: `"101" is not a number from 0 to 100`}},
-		{name: "negative", json: `-1`, want: want{error: `"-1" is not a number from 0 to 100`}},
-		{name: "decimal", json: `80.5`, want: want{error: `"80.5" is not a number from 0 to 100`}},
-		{name: "grade", json: `"b"`, want: want{error: `"b" is a grade: give points, B starts at 71`}},
-		{name: "stages", json: `{"static": 90}`, want: want{error: "want a number from 0 to 100"}},
-		{name: "boolean", json: `true`, want: want{error: "want a number from 0 to 100"}},
+		{name: "past 100", json: `101`, want: want{error: `"101" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "negative", json: `-1`, want: want{error: `"-1" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "decimal", json: `80.5`, want: want{error: `"80.5" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "grade", json: `"b"`, want: want{score: 71}},
+		{name: "stages", json: `{"static": 90}`, want: want{error: "want a number from 0 to 100, or a letter from A to E"}},
+		{name: "boolean", json: `true`, want: want{error: "want a number from 0 to 100, or a letter from A to E"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestMinScoreUnmarshalMapstructure(t *testing.T) {
 	}{
 		{name: "number from the file", value: 90, want: want{score: 90}},
 		{name: "string from the flag", value: "70", want: want{score: 70}},
-		{name: "map", value: map[string]any{"static": 90}, want: want{error: "want a number from 0 to 100"}},
+		{name: "map", value: map[string]any{"static": 90}, want: want{error: "want a number from 0 to 100, or a letter from A to E"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,14 +114,14 @@ func TestParseMinScore(t *testing.T) {
 		{name: "spaces", in: " 71 ", want: want{score: 71}},
 		{name: "zero", in: "0", want: want{score: 0}},
 		{name: "hundred", in: "100", want: want{score: 100}},
-		{name: "past 100", in: "101", want: want{error: `"101" is not a number from 0 to 100`}},
-		{name: "negative", in: "-1", want: want{error: `"-1" is not a number from 0 to 100`}},
-		{name: "decimal", in: "80.5", want: want{error: `"80.5" is not a number from 0 to 100`}},
-		{name: "not a number", in: "Z", want: want{error: `"Z" is not a number from 0 to 100`}},
-		{name: "grade", in: "B", want: want{error: `"B" is a grade: give points, B starts at 71`}},
-		{name: "lowercase grade", in: " e ", want: want{error: `"e" is a grade: give points, E starts at 0`}},
-		{name: "stages", in: "static=90", want: want{error: `"static=90" is not a number from 0 to 100`}},
-		{name: "empty", in: "", want: want{error: `"" is not a number from 0 to 100`}},
+		{name: "past 100", in: "101", want: want{error: `"101" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "negative", in: "-1", want: want{error: `"-1" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "decimal", in: "80.5", want: want{error: `"80.5" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "not a number", in: "Z", want: want{error: `"Z" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "grade", in: "B", want: want{score: 71}},
+		{name: "lowercase grade", in: " e ", want: want{score: 0}},
+		{name: "stages", in: "static=90", want: want{error: `"static=90" is not a number from 0 to 100, or a letter from A to E`}},
+		{name: "empty", in: "", want: want{error: `"" is not a number from 0 to 100, or a letter from A to E`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -2,12 +2,16 @@ command: plumber analyze --offline --controls gitlab.ci
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    },
     "findings": [
       {
         "code": "GL-CI-IMAGE-2",
         "analyzer": "gitlab",
         "control": "ci.image",
-        "severity": "medium",
+        "severity": "low",
         "file": ".gitlab-ci.yml",
         "line": 2,
         "job": "build",
@@ -19,7 +23,7 @@ stdout: |
         "code": "GL-CI-IMAGE-3",
         "analyzer": "gitlab",
         "control": "ci.image",
-        "severity": "high",
+        "severity": "low",
         "file": ".gitlab-ci.yml",
         "line": 2,
         "job": "build",
@@ -35,3 +39,7 @@ stderr: |
   WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so the trust_same_group of pinned trusts no include
   WRN gitlab: offline, the GitLab host and project aren't known without CI_SERVER_FQDN and CI_PROJECT_PATH, so trust_same_group_components and trust_same_instance_components trust no component
   WRN found 2 findings
+  WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 88), or set it in .plumber.yaml:
+      analyze:
+        min_score: B

@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 5,
         "message": "Job `build` expands `$CI_COMMIT_MESSAGE` in a script line: `eval \"$CI_COMMIT_MESSAGE\"`.",
-        "severity": "medium"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

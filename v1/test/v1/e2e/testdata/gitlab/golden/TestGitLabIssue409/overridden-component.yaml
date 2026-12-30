@@ -11,7 +11,11 @@ report: |
         "job": "scan",
         "line": 5,
         "message": "Job `scan` redefines `script` of the required component `getplumber/examples/plumber-cli-e2e/scan`.",
-        "severity": "medium"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

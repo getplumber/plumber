@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 4,
         "message": "The include `templates/build.yml` uses the forbidden version `issue-404`.",
-        "severity": "medium"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

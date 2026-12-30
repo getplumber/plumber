@@ -24,6 +24,7 @@ import data.lib.attack.github
 paths contains {
 	"grade": attack.grade(doubts),
 	"title": $"{found.source} is known to be malicious and can {github.reach(found.goals)}",
+	"whole": github.whole(found.goals),
 	"steps": array.flatten([
 		_entry(found.link, $"an attacker changed {found.source}: {concat(", ", malicious)}"),
 		attack.link(found.link, $"the job `{found.name}` runs it"),
@@ -41,6 +42,7 @@ paths contains {
 paths contains {
 	"grade": attack.vulnerable,
 	"title": $"{found.source} has a known vulnerability and can {github.reach(found.goals)}",
+	"whole": github.whole(found.goals),
 	"steps": array.flatten([
 		_entry(found.link, $"anyone can read how to attack {found.source}: {concat(", ", found.advisories)}"),
 		attack.link(found.link, $"the job `{found.name}` runs it"),
@@ -55,6 +57,7 @@ paths contains {
 paths contains {
 	"grade": attack.exposure,
 	"title": $"If {found.source} is compromised, it can {github.reach(found.goals)}",
+	"whole": github.whole(found.goals),
 	"steps": array.flatten([
 		_entry(found.link, $"someone takes over {found.source}"),
 		_links(ranked, found.name),

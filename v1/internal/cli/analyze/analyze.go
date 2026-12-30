@@ -20,6 +20,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/output"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/score"
+	"github.com/getplumber/plumber/v1/pkg/config"
 )
 
 type analyzeOptions struct {
@@ -40,8 +42,17 @@ type analyzeCommand struct {
 	env  *env.Env
 	plan *analyzer.Plan
 
+	minScore int
+
 	exitCode int
 }
+
+const defaultMinScore = 100
+
+const acceptScore = `
+  to accept this score, run with --min-score %s%s, or set it in .plumber.yaml:
+    analyze:
+      min_score: %s`
 
 const (
 	short = "Analyze the CI/CD configuration of a repository"
@@ -86,14 +97,21 @@ as gitlab.ci.image, or of a group of controls, such as gitlab.ci.
 The token comes from GITHUB_TOKEN or GH_TOKEN on GitHub, and from GITLAB_TOKEN
 on GitLab.
 
-Exit codes: 0 when there is no finding, 1 when there are findings, 2 when the
+The Plumber Score is a letter and points from 0 to 100. The letter says who can
+attack the pipeline: E, anyone can today; D, a path exists, but something may
+block it; C, one compromised third party is enough; B, only protections are
+missing; A, nothing significant. A run needs 100 points, so any finding fails.
+--min-score lowers that, with a letter or points: B is the same as 71.
+
+Exit codes: 0 when the score is high enough, 1 when it is too low, 2 when the
 input is wrong or the analysis fails, 3 when a check didn't run or a read
-failed, whatever the findings.
+failed, whatever the score.
 
 Examples:
   plumber analyze owner/repo --provider github
   plumber analyze https://gitlab.example.com/group/project --ref v1.2.0
   plumber analyze --skip-controls github.workflow.container
+  plumber analyze --min-score B
   plumber analyze --offline`
 )
 
@@ -127,7 +145,7 @@ func newAnalyzeCommand(log *zerolog.Logger) *analyzeCommand {
 	flag.AddConfig(fs, &c.opts.Config)
 	fs.StringSliceVar(&c.opts.Controls, "controls", nil, "Run only the listed controls (comma-separated): gitlab.ci.image, or a group: gitlab.ci")
 	fs.StringSliceVar(&c.opts.SkipControls, "skip-controls", nil, "Run every control but the listed ones (comma-separated)")
-	fs.String("min-score", "", "Lowest `score` that passes, from 0 to 100 (default: 100, any finding fails)")
+	fs.String("min-score", "", "Lowest `score` that passes: points from 0 to 100, or a letter from A to E (default: 100, any finding fails)")
 	c.env.BindFlag("analyze.min_score", fs.Lookup("min-score"))
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file instead of stdout")
 
@@ -140,6 +158,10 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	cfg, _, err := c.env.Load(c.opts.Config)
 	if err != nil {
 		return err
+	}
+	c.minScore = defaultMinScore
+	if lowest := cfg.Analyze.MinScore; lowest != nil {
+		c.minScore = int(*lowest)
 	}
 	if len(c.opts.Controls) > 0 && len(c.opts.SkipControls) > 0 {
 		return errors.New("--controls and --skip-controls can't be used together")
@@ -185,8 +207,9 @@ func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
 		return err
 	}
 	c.printStats(r.Findings)
+	c.printScore(r)
 	c.printDegraded(r.Degraded)
-	c.exitCode = exitCode(r)
+	c.exitCode = exitCode(r, c.minScore)
 	return nil
 }
 
@@ -203,11 +226,33 @@ func (c *analyzeCommand) printStats(findings []finding.Finding) {
 	}
 }
 
-func exitCode(r report.Report) int {
+func (c *analyzeCommand) printScore(r report.Report) {
+	s := r.Score
+	if s == nil {
+		return
+	}
+	text := fmt.Sprintf("Plumber Score %d / 100 (%s)", s.Points, s.Grade)
+	if s.Points >= c.minScore {
+		c.log.Info().Msgf("%s: %s", text, score.Meaning(s.Grade))
+		return
+	}
+	text = fmt.Sprintf("%s, below the minimum of %d: %s", text, c.minScore, score.Meaning(s.Grade))
+	if len(r.Degraded) > 0 {
+		c.log.Warn().Msg(text)
+		return
+	}
+	note := fmt.Sprintf(" (or --min-score %d)", s.Points)
+	if s.Grade == config.GradeE {
+		note = " (which accepts any score)"
+	}
+	c.log.Warn().Msgf("%s"+acceptScore, text, s.Grade, note, s.Grade)
+}
+
+func exitCode(r report.Report, minScore int) int {
 	switch {
 	case len(r.Degraded) > 0:
 		return output.Degraded
-	case len(r.Findings) > 0:
+	case r.Score != nil && r.Score.Points < minScore:
 		return output.IssuesFound
 	}
 	return output.Success

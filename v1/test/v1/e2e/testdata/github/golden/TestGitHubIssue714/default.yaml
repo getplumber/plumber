@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 9,
         "message": "The action this repository publishes runs remote code that can change: `curl -sSL https://raw.githubusercontent.com/example/tool/main/install.sh | sh` (action.yml#L9). No commit SHA pins that code.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

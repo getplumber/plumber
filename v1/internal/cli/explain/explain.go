@@ -37,7 +37,7 @@ func NewCmd() *cobra.Command {
 		Use:   "explain <control>",
 		Short: "Show a control and every issue code it can raise",
 		Long: `Display a control of Plumber: what it checks, and every issue code it can
-raise, with its severity, the setting of .plumber.yaml that turns it on, its
+raise, with the setting of .plumber.yaml that turns it on, its
 description, its remediation and its documentation link.
 
 A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
@@ -171,7 +171,7 @@ func writeControl(w io.Writer, c control.Control) error {
 		if i > 0 {
 			b.WriteString(rule + "\n")
 		}
-		fmt.Fprintf(&b, "%s  %s  %s\n", issue.Code, issue.Severity, issue.Title)
+		fmt.Fprintf(&b, "%s  %s\n", issue.Code, issue.Title)
 		fmt.Fprintf(&b, "  Setting:      %s.%s\n", c.Path(), issue.Setting)
 		fmt.Fprintf(&b, "  Description:  %s\n", wrap(issue.Description))
 		fmt.Fprintf(&b, "  Remediation:  %s\n", wrap(issue.Remediation))

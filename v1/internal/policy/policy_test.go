@@ -54,18 +54,18 @@ func TestEval(t *testing.T) {
 		want  want
 	}{
 		{
-			name:  "findings with the severity of their code",
+			name:  "findings",
 			pkg:   "github.workflow.container.forbidden_tags",
 			input: settings(node),
 			want: want{
 				findings: []finding.Finding{
 					{
-						Code: "GH-WORKFLOW-CONTAINER-1", Severity: "medium",
+						Code: "GH-WORKFLOW-CONTAINER-1",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses the forbidden tag `latest` of image `node:latest`.", Refs: []string{"node:latest"},
 					},
 					{
-						Code: "GH-WORKFLOW-CONTAINER-2", Severity: "high",
+						Code: "GH-WORKFLOW-CONTAINER-2",
 						File: ".github/workflows/ci.yml", Line: 9, Job: "build", Image: "node:latest", Tag: "latest",
 						Message: "Job `build` uses image `node:latest` without a digest.", Refs: []string{"node:latest"},
 					},
@@ -206,14 +206,14 @@ func TestFindings(t *testing.T) {
 		want want
 	}{
 		{
-			name: "severity of the code",
+			name: "the facts of a finding",
 			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "line": 3, "control": "a", "refs": []any{"r"}, "advisories": []any{"GHSA-1"}, "missing": "rustup", "installs": []any{map[string]any{"tool": "node", "platforms": []any{"linux"}}}}}),
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Severity: "medium", Refs: []string{"r"}, Advisories: []string{"GHSA-1"}, Missing: "rustup", Installs: []finding.Install{{Tool: "node", Platforms: []string{"linux"}}}}}, error: assert.NoError},
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Line: 3, Control: "a", Refs: []string{"r"}, Advisories: []string{"GHSA-1"}, Missing: "rustup", Installs: []finding.Install{{Tool: "node", Platforms: []string{"linux"}}}}}, error: assert.NoError},
 		},
 		{
-			name: "severity set by the policy",
-			rs:   result([]any{map[string]any{"code": "GH-WORKFLOW-CONTAINER-1", "severity": "low"}}),
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Severity: "low"}}, error: assert.NoError},
+			name: "a convention",
+			rs:   result([]any{map[string]any{"code": "MISE-TASKS-1"}}),
+			want: want{findings: []finding.Finding{{Code: "MISE-TASKS-1", Convention: true}}, error: assert.NoError},
 		},
 		{
 			name: "unknown code",

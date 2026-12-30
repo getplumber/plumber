@@ -1,11 +1,20 @@
 package report
 
-import "github.com/getplumber/plumber/v1/internal/finding"
+import (
+	"github.com/getplumber/plumber/v1/internal/finding"
+	"github.com/getplumber/plumber/v1/pkg/config"
+)
 
 type Report struct {
 	Findings []finding.Finding
 	Paths    []finding.Path
 	Degraded []Degradation
+	Score    *Score
+}
+
+type Score struct {
+	Grade  config.Grade `json:"grade"`
+	Points int          `json:"points"`
 }
 
 type Degradation struct {

@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "Merge request settings do not match the policy: Merge method is \"Merge commit\" (expected \"Fast-forward merge\").",
-        "severity": "medium"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

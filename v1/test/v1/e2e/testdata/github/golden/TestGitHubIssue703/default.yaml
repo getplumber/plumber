@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses the action `actions/download-artifact@eaceaf801fd36c7dee90939fad912460b18a1ffe`, which has published security advisories: GHSA-cxww-7g56-2vh6 (https://github.com/advisories/GHSA-cxww-7g56-2vh6).",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

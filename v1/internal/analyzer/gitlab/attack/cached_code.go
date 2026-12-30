@@ -30,7 +30,7 @@ type cacheJob struct {
 type sharedCache struct {
 	document.Cache
 
-	Link *link `json:"link,omitempty"`
+	Links []link `json:"links"`
 }
 
 func cachedCode(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
@@ -42,20 +42,19 @@ func cachedCode(ctx context.Context, doc *document.Document, findings []finding.
 	for i, scripts := range scriptJobs(doc.CI.Jobs) {
 		job := cacheJob{scriptJob: scripts, Caches: []sharedCache{}}
 		for _, c := range document.CachesOf(doc.CI.Jobs[i]) {
-			job.Caches = append(job.Caches, sharedCache{Cache: c, Link: sharedBy(findings, scripts.Name, c)})
+			job.Caches = append(job.Caches, sharedCache{Cache: c, Links: sharedBy(findings, scripts.Name, c)})
 		}
 		in.Jobs = append(in.Jobs, job)
 	}
 	return policy.Paths(ctx, "gitlab.attack.cached_code", in)
 }
 
-func sharedBy(findings []finding.Finding, job string, c document.Cache) *link {
-	i := slices.IndexFunc(findings, func(f finding.Finding) bool {
-		return f.Links(projectCacheChecks) || c.Unprotected && f.Links(jobCacheChecks) && f.Job == job && f.File == c.File && f.Line == c.Line
-	})
-	if i < 0 {
-		return nil
+func sharedBy(findings []finding.Finding, job string, c document.Cache) []link {
+	out := []link{}
+	for _, f := range findings {
+		if f.Links(projectCacheChecks) || c.Unprotected && f.Links(jobCacheChecks) && f.Job == job && f.File == c.File && f.Line == c.Line {
+			out = append(out, linkOf(f))
+		}
 	}
-	out := linkOf(findings[i])
-	return &out
+	return out
 }

@@ -18,6 +18,7 @@ import data.lib.attack.github
 paths contains {
 	"grade": attack.grade(stops),
 	"title": github.title(event, ending.goals),
+	"whole": github.whole(ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, "their text runs as code"),

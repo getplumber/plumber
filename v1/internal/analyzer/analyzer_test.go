@@ -100,7 +100,7 @@ func TestEvaluate(t *testing.T) {
 			controls: []check.Control{{Name: "container", Checks: []check.Check{pinned}}},
 			want: want{
 				findings: []finding.Finding{{
-					Code: "GH-WORKFLOW-CONTAINER-2", Control: "container", Check: "forbidden_tags", Severity: "high", File: "ci.yml", Line: 3, Job: "build",
+					Code: "GH-WORKFLOW-CONTAINER-2", Control: "container", Check: "forbidden_tags", File: "ci.yml", Line: 3, Job: "build",
 					Image: "node:22", Tag: "22", Message: "Job `build` uses image `node:22` without a digest.", Refs: []string{"node:22"},
 				}},
 				error: assert.NoError,

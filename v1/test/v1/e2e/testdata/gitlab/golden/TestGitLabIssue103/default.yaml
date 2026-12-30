@@ -12,8 +12,12 @@ report: |
         "job": "build",
         "line": 3,
         "message": "Job `build` uses image `node:22` without a digest.",
-        "severity": "high",
+        "severity": "low",
         "tag": "22"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

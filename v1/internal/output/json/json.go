@@ -12,12 +12,13 @@ import (
 )
 
 type document struct {
+	Score    *report.Score     `json:"plumberScore,omitempty"`
 	Paths    []finding.Path    `json:"paths,omitempty"`
 	Findings []finding.Finding `json:"findings"`
 }
 
 func Write(w io.Writer, r report.Report) error {
-	doc := document{Paths: r.Paths, Findings: r.Findings}
+	doc := document{Score: r.Score, Paths: r.Paths, Findings: r.Findings}
 	if doc.Findings == nil {
 		doc.Findings = []finding.Finding{}
 	}

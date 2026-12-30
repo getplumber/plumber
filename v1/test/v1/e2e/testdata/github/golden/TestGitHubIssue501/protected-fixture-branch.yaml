@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "Branch `issue-501` is not protected.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

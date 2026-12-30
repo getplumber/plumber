@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "The pipeline includes none of the required components: it misses `components/sast/sast`.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

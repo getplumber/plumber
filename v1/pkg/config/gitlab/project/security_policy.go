@@ -31,6 +31,7 @@ func securityPolicy() control.Control {
 				Setting:      "source",
 				RequiresTier: control.TierUltimate,
 				Severity:     control.SeverityCritical,
+				Convention:   true,
 				Title:        "Missing security policy source on project",
 				Description:  "The project does not directly link the expected GitLab security policy project (none is linked, or a different one than the configured expectation). This checks the project's own link only, so a security policy source inherited from a parent group is not detected.",
 				Remediation:  "Link the expected security policy project in Settings > Security & Compliance > Policies (or set it via the API). If your policies are enforced at a parent group and inherited, this project-scoped check will not see them, so link at the project level too or turn this check off. Security policies require GitLab Ultimate.",

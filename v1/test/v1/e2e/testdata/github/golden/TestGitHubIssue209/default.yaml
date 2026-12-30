@@ -11,7 +11,7 @@ report: |
         "job": "export",
         "line": 11,
         "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
-        "severity": "critical"
+        "severity": "low"
       },
       {
         "analyzer": "github",
@@ -21,7 +21,11 @@ report: |
         "job": "export",
         "line": 11,
         "message": "The script writes `${{ github.event.issue.title }}` to `$GITHUB_ENV`, so whoever writes its text can change the variables of the next steps.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    }
   }

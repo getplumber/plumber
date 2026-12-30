@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 10,
         "message": "Job `build` uses the action `getplumber-examples/no-such-action@2222222222222222222222222222222222222222`, whose source can't be verified: `action.yml` isn't read.",
-        "severity": "low"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

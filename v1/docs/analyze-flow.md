@@ -49,9 +49,9 @@ sequenceDiagram
         Z->>K: Eval(its policy, its input)
         K-->>Z: findings
     end
-    Z-->>A: the findings of every analyzer, merged
-    A->>S: Score(findings, profile)
-    S-->>A: score and attack paths
+    Z-->>A: the findings and attack paths of every analyzer, merged
+    A->>S: Score(findings, paths)
+    S-->>A: score and severities
     alt standalone
         A->>O: Write(report, formats)
         A->>PB: Publish(score push, MR comment, badge)
@@ -120,7 +120,7 @@ Usage errors, besides a malformed target and a provider that can't be settled:
 
 - an unknown name in `--controls` or `--skip-controls`, a check given as a control, or both flags together;
 - a name in `--controls` that no analyzer of the run has, such as `gitlab.ci.image` on a GitHub repository;
-- a `min_score` that isn't a whole number from 0 to 100.
+- a `min_score` that is neither a whole number from 0 to 100 nor a letter from A to E.
 
 Preflight checks only what the options need, with cheap API calls, and exits 2 naming what is missing:
 
@@ -293,17 +293,10 @@ The `--controls` and `--skip-controls` flags filter the list of controls, and on
 ([Policies](project-structure.md#policies)). A check that needs imports or settings says "not run" when it couldn't
 read them, never "passed". Links, fingerprints and dismissals are added to the findings after the evaluation.
 
-Next to the overall score, a run has three more:
-
-- Static: findings in the repository's own files.
-- Depth: findings in imported material.
-- Settings: findings about the settings.
-
-A finding counts in the score of the file it is in, whatever its control: a forbidden image tag counts in Static in
-`.gitlab-ci.yml`, and in Depth in an included template. The score of a stage that wasn't read isn't computed. Score
-push, the badge, the platform and `plumberScore` keep reading the overall score. `--min-score` and the `min_score` key
-gate on the overall score, in points from 0 to 100 (`80`). The stage scores have no gate. With no `min_score`, a run
-needs 100 points, as today.
+Then the attack paths give the letter of the Plumber Score, its points and the severity of each finding
+([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). A run below the minimum
+of [`min_score`](config-reference.md) exits 1 and says on stderr how to accept its score. A run where no check ran has
+no score, and exits 0 unless it is degraded.
 
 ## Behaviors kept from today's CLI
 

@@ -1,4 +1,5 @@
 command: plumber analyze --provider github a/b --min-score B
 exit: 2
 stdout: ""
-stderr: "The command is terminated due to an error: --min-score: \"B\" is a grade: give points, B starts at 71\n"
+stderr: |
+  ERR GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN

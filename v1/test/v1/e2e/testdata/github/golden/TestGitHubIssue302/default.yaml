@@ -11,7 +11,11 @@ report: |
         "job": "call",
         "line": 9,
         "message": "Job `call` passes every secret it can read to `./.github/workflows/reusable.yml` with `secrets: inherit`. Name the ones that workflow needs.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

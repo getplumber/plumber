@@ -57,6 +57,7 @@ func versions() control.Control {
 				OldCode:     "ISSUE-1012",
 				Setting:     "forbidden_versions",
 				Severity:    control.SeverityHigh,
+				Convention:  true,
 				Title:       "mise: a tool version cannot be read statically",
 				Description: "A tool request in a mise config is a template (`{{ env.NODE_VERSION }}`), is empty, or is not a quoted string (`node = 24`, which mise rejects). Plumber reads files and never runs mise, so it cannot tell which version is requested or check it against `mise.versions.forbidden_versions.versions`: it reports the request instead of passing it.",
 				Remediation: "Write the version as a quoted literal (`node = \"24.11.1\"`), run `mise lock`, and commit both files. List the tool in `mise.exempt_packages` if the version has to come from the environment.",

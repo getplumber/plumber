@@ -2,6 +2,10 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "C",
+      "points": 65
+    },
     "paths": [
       {
         "analyzer": "github",
@@ -135,7 +139,7 @@ stdout: |
         "code": "MISE-LOCKFILE-5",
         "analyzer": "mise",
         "control": "lockfile",
-        "severity": "high",
+        "severity": "medium",
         "file": "mise.lock",
         "line": 8,
         "job": "",
@@ -145,7 +149,7 @@ stdout: |
         "code": "MISE-LOCKFILE-5",
         "analyzer": "mise",
         "control": "lockfile",
-        "severity": "high",
+        "severity": "low",
         "file": "mise.lock",
         "line": 11,
         "job": "",
@@ -155,7 +159,7 @@ stdout: |
         "code": "MISE-LOCKFILE-3",
         "analyzer": "mise",
         "control": "lockfile",
-        "severity": "high",
+        "severity": "medium",
         "file": "mise.toml",
         "line": 4,
         "job": "",
@@ -165,7 +169,7 @@ stdout: |
         "code": "MISE-LOCKFILE-2",
         "analyzer": "mise",
         "control": "lockfile",
-        "severity": "high",
+        "severity": "medium",
         "file": "web/mise.toml",
         "line": 2,
         "job": "",
@@ -181,3 +185,7 @@ stderr: |
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN github: offline, 1 import from another repository isn't read
   WRN found 7 findings
+  WRN Plumber Score 65 / 100 (C), below the minimum of 100: one compromised third party is enough to reach your secrets or releases
+    to accept this score, run with --min-score C (or --min-score 65), or set it in .plumber.yaml:
+      analyze:
+        min_score: C

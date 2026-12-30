@@ -2,6 +2,7 @@ package config
 
 import (
 	"iter"
+	"os"
 	"reflect"
 	"regexp"
 	"slices"
@@ -261,6 +262,63 @@ func TestCodesAreFrozen(t *testing.T) {
 		got[issue.Code] = code{old: issue.OldCode, severity: issue.Severity}
 	}
 	assert.Equal(t, want, got, "a code never changes, gets another meaning or loses its old code")
+}
+
+func sectionOf(page, title string) string {
+	_, after, _ := strings.Cut(page, title+"\n")
+	section, _, _ := strings.Cut(after, "\n## ")
+	return section
+}
+
+func TestConventions(t *testing.T) {
+	t.Parallel()
+	page, err := os.ReadFile("../../docs/understand-the-score.md")
+	require.NoError(t, err)
+	documented := regexp.MustCompile("`((?:GH|GL|MISE)-[A-Z-]+-\\d+)`").FindAllStringSubmatch(sectionOf(string(page), "## Team rules"), -1)
+	var inPage []string
+	for _, code := range documented {
+		inPage = append(inPage, code[1])
+	}
+	var got []string
+	for _, issue := range catalogIssues() {
+		if issue.Convention {
+			got = append(got, issue.Code)
+		}
+	}
+	slices.Sort(got)
+	assert.Equal(t, []string{
+		"GH-WORKFLOW-RUNNERS-1",
+		"GH-WORKFLOW-RUNNERS-2",
+		"GH-WORKFLOW-SYNTAX-1",
+		"GH-WORKFLOW-USES-10",
+		"GH-WORKFLOW-USES-2",
+		"GH-WORKFLOW-USES-7",
+		"GL-CI-IMAGE-1",
+		"GL-CI-INCLUDE-2",
+		"GL-CI-INCLUDE-4",
+		"GL-CI-INCLUDE-5",
+		"GL-CI-INCLUDE-6",
+		"GL-CI-INCLUDE-7",
+		"GL-CI-INCLUDE-8",
+		"GL-CI-JOBS-1",
+		"GL-CI-RUN-1",
+		"GL-CI-RUNNERS-1",
+		"GL-CI-RUNNERS-2",
+		"GL-PROJECT-MEMBERS-1",
+		"GL-PROJECT-MERGE-REQUEST-4",
+		"GL-PROJECT-SECURITY-POLICY-1",
+		"MISE-CONFIG-1",
+		"MISE-CONFIG-2",
+		"MISE-LOCKFILE-10",
+		"MISE-LOCKFILE-9",
+		"MISE-SOURCES-1",
+		"MISE-SOURCES-2",
+		"MISE-SOURCES-3",
+		"MISE-SOURCES-4",
+		"MISE-TASKS-1",
+		"MISE-VERSIONS-2",
+	}, got)
+	assert.ElementsMatch(t, got, inPage)
 }
 
 func TestCodesAreInOrder(t *testing.T) {

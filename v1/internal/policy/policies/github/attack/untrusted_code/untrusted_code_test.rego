@@ -204,6 +204,7 @@ test_path if {
 	found == {{
 		"grade": "D",
 		"title": "Anyone who opens a pull request can use KEY",
+		"whole": false,
 		"steps": [
 			{"kind": "entry", "file": "ci.yml", "line": 2, "text": "anyone can open a pull request"},
 			{

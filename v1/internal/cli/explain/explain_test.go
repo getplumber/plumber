@@ -276,13 +276,13 @@ func TestWriteControl(t *testing.T) {
 	t.Parallel()
 	const two = `gitlab.a: control a
 
-GL-A-1  high  one
+GL-A-1  one
   Setting:      gitlab.a.s1
   Description:  d1
   Remediation:  r1
   Docs:         u1
 ────────────────────────────────────────────────────────────
-GL-A-2  low  two
+GL-A-2  two
   Setting:      gitlab.a.s2
   Description:  d2
   Remediation:  r2
@@ -304,7 +304,7 @@ GL-A-2  low  two
 		{
 			name:    "one issue, no rule",
 			control: single,
-			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nGL-A-1  high  one\n" +
+			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nGL-A-1  one\n" +
 				"  Setting:      gitlab.a.s1\n  Description:  d1\n  Remediation:  r1\n  Docs:         u1\n"},
 		},
 		{name: "write error", control: testControl(), failing: true, want: want{error: assert.Error}},

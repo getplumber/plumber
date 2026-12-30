@@ -1,6 +1,7 @@
 package control
 
 const (
+	SeverityInfo     = "info"
 	SeverityLow      = "low"
 	SeverityMedium   = "medium"
 	SeverityHigh     = "high"
@@ -37,6 +38,7 @@ type Issue struct {
 	Setting           string `json:"setting"`
 	RequiresTier      string `json:"requiresTier,omitempty"`
 	Severity          string `json:"severity"`
+	Convention        bool   `json:"convention,omitempty"`
 	Title             string `json:"title"`
 	Description       string `json:"description"`
 	Remediation       string `json:"remediation"`

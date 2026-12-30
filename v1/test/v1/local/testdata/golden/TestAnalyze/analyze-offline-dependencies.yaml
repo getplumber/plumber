@@ -2,6 +2,10 @@ command: plumber analyze --offline
 exit: 1
 stdout: |
   {
+    "plumberScore": {
+      "grade": "C",
+      "points": 56
+    },
     "paths": [
       {
         "analyzer": "github",
@@ -105,7 +109,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-3",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "low",
         "file": ".github/workflows/release.yml",
         "line": 8,
         "job": "test",
@@ -115,7 +119,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-7",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/release.yml",
         "line": 8,
         "job": "test",
@@ -125,7 +129,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "high",
+        "severity": "medium",
         "file": ".github/workflows/release.yml",
         "line": 13,
         "job": "publish",
@@ -137,7 +141,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-3",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "medium",
         "file": ".github/workflows/release.yml",
         "line": 17,
         "job": "publish",
@@ -147,7 +151,7 @@ stdout: |
         "code": "GH-WORKFLOW-USES-7",
         "analyzer": "github",
         "control": "workflow.uses",
-        "severity": "high",
+        "severity": "info",
         "file": ".github/workflows/release.yml",
         "line": 17,
         "job": "publish",
@@ -157,7 +161,7 @@ stdout: |
         "code": "GH-WORKFLOW-RUN-3",
         "analyzer": "github",
         "control": "workflow.run",
-        "severity": "high",
+        "severity": "medium",
         "file": ".github/workflows/release.yml",
         "line": 20,
         "job": "publish",
@@ -173,3 +177,7 @@ stderr: |
   WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
   WRN github: offline, 2 imports from other repositories aren't read
   WRN found 6 findings
+  WRN Plumber Score 56 / 100 (C), below the minimum of 100: one compromised third party is enough to reach your secrets or releases
+    to accept this score, run with --min-score C (or --min-score 56), or set it in .plumber.yaml:
+      analyze:
+        min_score: C

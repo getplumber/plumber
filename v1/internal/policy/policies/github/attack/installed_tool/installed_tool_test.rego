@@ -116,6 +116,12 @@ test_the_job_that_reaches_the_most if {
 	{path.title | some path in found} == {"If `node` is compromised, it can use every secret of the repository"}
 }
 
+test_also_every_finding_about_the_tool if {
+	tools := [found_at(7, [node]), found_at(4, [node])]
+	found := policy.paths with input as object.union(given({}, [{}]), {"tools": tools})
+	{link.line | some path in found; some link in path.also} == {4, 7}
+}
+
 test_one_path_for_a_tool_on_several_lines if {
 	tools := [found_at(7, [node]), found_at(4, [node])]
 	found := policy.paths with input as object.union(given({}, [{}]), {"tools": tools})

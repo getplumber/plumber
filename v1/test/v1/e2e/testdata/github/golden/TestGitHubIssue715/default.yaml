@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 9,
         "message": "The action this repository publishes decodes code and runs it: `base64 -d | sh` (action.yml#L9).",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

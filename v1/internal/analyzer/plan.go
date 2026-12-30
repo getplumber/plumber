@@ -14,6 +14,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/score"
 	"github.com/getplumber/plumber/v1/internal/workspace"
 )
 
@@ -245,10 +246,29 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 		}
 		r.Paths = append(r.Paths, paths...)
 	}
+	score.SetSeverities(r.Findings, r.Paths)
 	finding.Sort(r.Findings)
 	finding.SortPaths(r.Paths)
 	r.Degraded = in.Degraded.List()
+	if p.ranAny(r.Degraded) {
+		r.Score = new(score.Of(r.Findings, r.Paths))
+	}
 	return r, nil
+}
+
+func (p *Plan) ranAny(degraded []report.Degradation) bool {
+	left := 0
+	for _, s := range p.steps {
+		for _, c := range s.controls {
+			left += len(c.Checks)
+		}
+	}
+	for _, d := range degraded {
+		if d.NotRun {
+			left--
+		}
+	}
+	return left > 0
 }
 
 func (p *Plan) Close() error {

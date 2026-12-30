@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
 	"testing"
 	"testing/fstest"
 
@@ -262,6 +263,7 @@ func TestPlanRun(t *testing.T) {
 	type want struct {
 		error    string
 		findings []finding.Finding
+		score    int
 		paths    []string
 	}
 	tests := []struct {
@@ -272,16 +274,17 @@ func TestPlanRun(t *testing.T) {
 	}{
 		{
 			name: "offline, the analyzers whose markers are in the workspace read it",
-			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", File: "b"}}},
+			want: want{findings: []finding.Finding{{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", Severity: "low", File: "b"}}, score: 30},
 		},
 		{
 			name:     "remote, the workspace gets the paths of the needs once",
 			provider: forge("github"),
 			want: want{
 				findings: []finding.Finding{
-					{Code: "MISE-LOCKFILE-1", Analyzer: "mise", File: "a"},
-					{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", File: "b"},
+					{Code: "MISE-LOCKFILE-1", Analyzer: "mise", Severity: "low", File: "a"},
+					{Code: "GH-WORKFLOW-CONTAINER-1", Analyzer: "github", Severity: "low", File: "b"},
 				},
+				score: 30,
 				paths: []string{"/w/*", "mise.toml"},
 			},
 		},
@@ -320,7 +323,7 @@ func TestPlanRun(t *testing.T) {
 			}
 			require.NoError(t, err)
 			attacks := []finding.Path{{Analyzer: "github", Grade: "E"}, {Analyzer: "github", Grade: "D"}}
-			assert.Equal(t, report.Report{Findings: tt.want.findings, Paths: attacks}, got)
+			assert.Equal(t, report.Report{Findings: tt.want.findings, Paths: attacks, Score: &report.Score{Grade: "E", Points: tt.want.score}}, got)
 			assert.Equal(t, fsys, seen.Files)
 			assert.Equal(t, environment, seen.Environment)
 			assert.Equal(t, []string{"a"}, seen.Tracked(t.Context(), []string{"a", "b"}))
@@ -372,6 +375,30 @@ func TestPlanRunPaths(t *testing.T) {
 			}
 			got.paths = r.Paths
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestPlanRanAny(t *testing.T) {
+	t.Parallel()
+	refused := []report.Degradation{{Subject: "github.workflow.container.a", NotRun: true}}
+	two := step{controls: []check.Control{{Checks: make([]check.Check, 2)}}}
+	tests := []struct {
+		name     string
+		steps    []step
+		degraded []report.Degradation
+		want     bool
+	}{
+		{name: "no check"},
+		{name: "every check", steps: []step{two}, want: true},
+		{name: "some checks", steps: []step{two}, degraded: refused, want: true},
+		{name: "a failed read stops no check", steps: []step{{controls: []check.Control{{Checks: make([]check.Check, 1)}}}}, degraded: []report.Degradation{{Subject: "a script"}}, want: true},
+		{name: "none ran", steps: []step{two}, degraded: slices.Concat(refused, refused)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, (&Plan{steps: tt.steps}).ranAny(tt.degraded))
 		})
 	}
 }

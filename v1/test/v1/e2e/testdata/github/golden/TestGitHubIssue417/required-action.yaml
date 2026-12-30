@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "The workflows use none of the required actions and reusable workflows: they miss `getplumber/plumber-action`.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

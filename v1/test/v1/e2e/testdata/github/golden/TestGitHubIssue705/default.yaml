@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 9,
         "message": "Job `build` runs on `issue_comment` with `cache-mode: write`, so it can write caches that the runs of the default branch restore.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

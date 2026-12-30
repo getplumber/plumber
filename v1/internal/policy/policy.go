@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"cmp"
 	"context"
 	"embed"
 	"encoding/json"
@@ -88,7 +87,16 @@ func Paths(ctx context.Context, pkg string, input any) ([]finding.Path, error) {
 	if err != nil {
 		return nil, err
 	}
-	return decode[finding.Path](query, rs)
+	found, err := decode[attack](query, rs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]finding.Path, len(found))
+	for i, f := range found {
+		out[i] = f.Path
+		out[i].Also, out[i].Whole = f.Also, f.Whole
+	}
+	return out, nil
 }
 
 func eval(ctx context.Context, query string, input any) (rego.ResultSet, error) {
@@ -101,6 +109,13 @@ func eval(ctx context.Context, query string, input any) (rego.ResultSet, error) 
 		return nil, fmt.Errorf("evaluate %s: %w", query, err)
 	}
 	return rs, nil
+}
+
+type attack struct {
+	finding.Path
+
+	Also  []finding.Source `json:"also"`
+	Whole bool             `json:"whole"`
 }
 
 type denied struct {
@@ -126,7 +141,7 @@ func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 			return nil, fmt.Errorf("the catalog has no %s", f.Code)
 		}
 		out[i] = f.Finding
-		out[i].Refs, out[i].Conditions, out[i].Severity = f.Refs, f.Conditions, cmp.Or(f.Severity, issue.Severity)
+		out[i].Refs, out[i].Conditions, out[i].Convention = f.Refs, f.Conditions, issue.Convention
 		out[i].Advisories, out[i].Missing, out[i].Installs = f.Advisories, f.Missing, f.Installs
 	}
 	return out, nil

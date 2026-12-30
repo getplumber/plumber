@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 5,
         "message": "Job `build` has no `permissions:` block, so its token gets the repository's default permissions.",
-        "severity": "medium"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

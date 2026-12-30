@@ -11,7 +11,11 @@ report: |
         "job": "greet",
         "line": 11,
         "message": "`${{ github.event.issue.title }}` is put in the script as code, so whoever writes its text can run commands.",
-        "severity": "critical"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

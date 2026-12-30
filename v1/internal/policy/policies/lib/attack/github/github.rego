@@ -147,12 +147,12 @@ _approval(environment) := $"the environment `{environment.name}` asks for an app
 # METADATA
 # description: What the job holds that is worth reaching.
 goals(job) := array.concat(
-	[{"name": name, "step": step} |
+	[{"name": name, "whole": secret.name == "*", "step": step} |
 		some secret in job.secrets
 		name := object.get({"*": "every secret of the repository"}, secret.name, secret.name)
 		step := {"kind": "goal", "file": secret.file, "line": secret.line, "text": $"the job holds `{name}`"}
 	],
-	[{"does": does, "step": step} |
+	[{"does": does, "whole": permission.scope in {"*", "contents"}, "step": step} |
 		some permission in job.permissions
 		permission.level == "write"
 		does := _allows[permission.scope]
@@ -168,9 +168,23 @@ _allows := {
 }
 
 # METADATA
-# description: What a job holds, as numbers that sort the job that reaches the most first.
-rank(goals) := [0 - count(every_secret), 0 - count(goals)] if {
-	every_secret := [goal | some goal in goals; goal.name == "every secret of the repository"]
+# description: |
+#   What a job holds, as numbers that sort the job that reaches the most
+#   first, as the score counts it: the whole repository, then every secret,
+#   then the number of goals.
+rank(goals) := [0 - count({true | whole(goals)}), 0 - count(every_secret), 0 - count(texts)] if {
+	every_secret := {true | some goal in goals; goal.whole; goal.name}
+	texts := {goal.step.text | some goal in goals}
+}
+
+# METADATA
+# scope: document
+# description: Whether the goals give the whole repository, and not only some secrets.
+default whole(_) := false
+
+whole(goals) if {
+	some goal in goals
+	goal.whole
 }
 
 # METADATA

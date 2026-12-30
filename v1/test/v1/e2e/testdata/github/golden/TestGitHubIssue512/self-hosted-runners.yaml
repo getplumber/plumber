@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 12,
         "message": "Job `build` asks for the runner label `${{ inputs.runner }}`, whose expressions decide whether it is an authorized runner.",
-        "severity": "high"
+        "severity": "info"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
   }

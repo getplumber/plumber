@@ -2,12 +2,16 @@ command: plumber analyze --offline --controls github.workflow.container,mise
 exit: 3
 stdout: |
   {
+    "plumberScore": {
+      "grade": "B",
+      "points": 88
+    },
     "findings": [
       {
         "code": "GH-WORKFLOW-CONTAINER-1",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "medium",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 5,
         "job": "build",
@@ -19,7 +23,7 @@ stdout: |
         "code": "GH-WORKFLOW-CONTAINER-2",
         "analyzer": "github",
         "control": "workflow.container",
-        "severity": "high",
+        "severity": "low",
         "file": ".github/workflows/ci.yml",
         "line": 5,
         "job": "build",
@@ -31,5 +35,6 @@ stdout: |
   }
 stderr: |
   WRN found 2 findings
+  WRN Plumber Score 88 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
   WRN degraded: 1 read failed
     mise.toml  line 1: toml: expected ']' to close table name

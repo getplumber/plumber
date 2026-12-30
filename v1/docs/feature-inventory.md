@@ -23,6 +23,7 @@ Built:
 | Controls are topics with named checks (12 on GitHub, 13 on GitLab, 5 for mise), and `--controls`, the report and the errors name the topic. `--controls gitlab.ci.image` runs one control, and `--controls gitlab.ci` or `--controls mise` every control of the group. Controls have no `CTRL-` id | 27 controls on each, each with a `CTRL-` id |
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
+| The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
 | Findings are in a stable order, and the JSON report goes to stdout without `-o` | |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
@@ -38,7 +39,6 @@ Planned:
 |---|---|
 | A run reads every import the token can read, and the settings when an enabled check needs them; an import or a check the token can't read for says "not run", and the run ends with exit 3 and a list on stderr | 10, 11 |
 | `plumber doctor` checks the setup and the rights of the token, check by check (monorepo#1053) | after v1 ships |
-| Three scores, Static, Depth and Settings, with no gate of their own | 10 to 12 |
 | The checks of zizmor and poutine | 15 |
 
 ## Commands
@@ -80,14 +80,14 @@ they are.
 | Offline run | `--offline` | | | Reads the working directory, with no provider. It takes no target, no `--ref` and no `--provider`. The rules are in [analyze-flow.md](analyze-flow.md#analyzers). |
 | GitLab CI file | `--ci-file` | `gitlab.ci.file` | | The CI file of an offline run. Without `--offline` the flag is a usage error and the key is ignored: a remote run reads the project's CI configuration path. Replaces `--ci-config-path`. |
 | Controls | `--controls`, `--skip-controls` | | Action, component | Kept as flags, and an error when both are given. No key: the component's `PLUMBER_ANALYZE_CONTROLS` and `PLUMBER_ANALYZE_SKIP_CONTROLS` are ignored, so it passes flags at the switch. |
-| Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 on the overall score: `--min-score 80`. A grade letter is an error that gives its points. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
+| Score gate | `--min-score` | `min_score` | Action, component | Points from 0 to 100 or a letter: `--min-score 80`, or `--min-score B`. The component's `PLUMBER_ANALYZE_MIN_SCORE` is ignored. |
 
 Removed, with no flag, variable or key:
 
 | Flag | Users | Why |
 |---|---|---|
 | `--sanity` | none: neither `action.yml` nor `templates/plumber.yml` has a `sanity` input today | A run reads the settings when an enabled check needs them, as v0 does, and a check it can't read for is "not run". |
-| `--min-points`, `--threshold` | Action (`--min-points`, and `--threshold` when not 100), component (`PLUMBER_ANALYZE_MIN_POINTS`, `PLUMBER_ANALYZE_THRESHOLD`) | `--min-score` takes the points that `--min-points` took, and `--threshold` was deprecated since the gate moved there. A v0 `--min-score` letter becomes its grade's floor: A 90, B 71, C 51, D 31. Both integrations must stop passing these at the switch. |
+| `--min-points`, `--threshold` | Action (`--min-points`, and `--threshold` when not 100), component (`PLUMBER_ANALYZE_MIN_POINTS`, `PLUMBER_ANALYZE_THRESHOLD`) | `--min-score` takes the points that `--min-points` took, and `--threshold` was deprecated since the gate moved there. Both integrations must stop passing these at the switch. |
 | `--no-controls` | | It makes a run evaluate nothing, which nobody needs. |
 | `--fail-warnings` | Action, component | The configuration has no warnings in v1. |
 | `--score-profile` | | v1 scores with v4 only. |
@@ -120,7 +120,7 @@ the run cache that `explain -a` reads, the MR comment, the badge, and the score 
 
 The JSON report changes:
 
-- It gets a schema version key, and the three scores next to the overall one, which stays in `plumberScore`.
+- It gets a schema version key, and the letter and points of the score in `plumberScore`.
 - It loses the v0.2.x blocks, one per control, which replace the `findings` array outside platform mode. Before step
   13 removes them, search the Action, the component, the platform and Radar for a reader.
 

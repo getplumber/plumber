@@ -11,7 +11,11 @@ report: |
         "job": "",
         "line": 0,
         "message": "Merge request approval settings do not match the policy: committers can approve.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }

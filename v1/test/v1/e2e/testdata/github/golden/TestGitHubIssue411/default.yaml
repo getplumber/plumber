@@ -11,7 +11,11 @@ report: |
         "job": "build",
         "line": 9,
         "message": "Job `build` runs a script fetched from the network: `curl -sSL https://get.example.com/install.sh | bash`.",
-        "severity": "high"
+        "severity": "low"
       }
-    ]
+    ],
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    }
   }
