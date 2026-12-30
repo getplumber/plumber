@@ -1,3 +1,4 @@
+// Package need names what the checks of the mise analyzer can ask for.
 package need
 
 import (

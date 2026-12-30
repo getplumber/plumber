@@ -1,3 +1,4 @@
+// Package tasks prepares what the checks of mise.tasks decide on.
 package tasks
 
 import (

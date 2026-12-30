@@ -1,3 +1,4 @@
+// Package protection prepares what the checks of github.repository.protection decide on.
 package protection
 
 import (

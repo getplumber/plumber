@@ -1,3 +1,4 @@
+// Package project holds the gitlab.project settings and their defaults.
 package project
 
 type Project struct {

@@ -1,3 +1,4 @@
+// Package grade defines the grades from A to E and their points.
 package grade
 
 import "strings"

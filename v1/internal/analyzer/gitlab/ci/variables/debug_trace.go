@@ -1,3 +1,4 @@
+// Package variables prepares what the checks of gitlab.ci.variables decide on.
 package variables
 
 import (

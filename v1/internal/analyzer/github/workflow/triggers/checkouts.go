@@ -1,3 +1,4 @@
+// Package triggers prepares what the checks of github.workflow.triggers decide on.
 package triggers
 
 import (

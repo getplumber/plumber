@@ -1,3 +1,4 @@
+// Package stranger says how a workflow runs when a stranger starts it.
 package stranger
 
 import (

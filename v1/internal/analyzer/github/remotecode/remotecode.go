@@ -1,3 +1,4 @@
+// Package remotecode finds where a text downloads or decodes code to run, or links to a remote script.
 package remotecode
 
 import (

@@ -1,3 +1,4 @@
+// Package ci holds the gitlab.ci settings and their defaults.
 package ci
 
 type CI struct {

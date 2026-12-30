@@ -1,3 +1,4 @@
+// Package script prepares what the checks of gitlab.ci.script decide on.
 package script
 
 import "github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"

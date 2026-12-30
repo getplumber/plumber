@@ -1,3 +1,4 @@
+// Package need names what the checks of the gitlab analyzer can ask for.
 package need
 
 import "github.com/getplumber/plumber/v1/internal/check"

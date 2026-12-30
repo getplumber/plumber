@@ -1,3 +1,4 @@
+// Package document holds what the checks of the github analyzer read.
 package document
 
 import (

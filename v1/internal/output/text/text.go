@@ -1,3 +1,4 @@
+// Package text writes the report that people read in a terminal.
 package text
 
 import (

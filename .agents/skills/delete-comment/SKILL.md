@@ -5,7 +5,7 @@ description: Use when asked to delete, clean up or audit code comments in v1/, w
 
 # Delete comments
 
-Code under `v1/` has no comments ([ADR 0001](../../../v1/docs/decisions/0001-no-comments-in-code.md)). Before a
+Code under `v1/` has no comments, except the `// Package <name> …` line of each Go package ([ADR 0001](../../../v1/docs/decisions/0001-no-comments-in-code.md)). Before a
 comment goes, what it says that the code doesn't has to land somewhere else.
 
 The argument is the scope: a path, or all of `v1/` without one. The bans cover Go and Rego. Run the

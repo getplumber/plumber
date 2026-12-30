@@ -1,3 +1,4 @@
+// Package run prepares what the checks of gitlab.ci.run decide on.
 package run
 
 import (

@@ -1,3 +1,4 @@
+// Package sources prepares what the checks of mise.sources decide on.
 package sources
 
 import (

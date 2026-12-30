@@ -1,3 +1,4 @@
+// Package repository holds the github.repository settings and their defaults.
 package repository
 
 type Repository struct {

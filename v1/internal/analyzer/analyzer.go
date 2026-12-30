@@ -1,3 +1,4 @@
+// Package analyzer defines what an analyzer is, and runs the reads and the checks that one declares.
 package analyzer
 
 import (

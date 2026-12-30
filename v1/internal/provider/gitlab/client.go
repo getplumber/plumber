@@ -1,3 +1,4 @@
+// Package gitlab connects to the GitLab API.
 package gitlab
 
 import (

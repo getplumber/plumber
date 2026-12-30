@@ -1,3 +1,4 @@
+// Package members prepares what the checks of gitlab.project.members decide on.
 package members
 
 import (

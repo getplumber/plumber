@@ -1,3 +1,4 @@
+// Package policy compiles the embedded Rego policies and evaluates them.
 package policy
 
 import (

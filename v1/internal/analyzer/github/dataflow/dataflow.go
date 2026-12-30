@@ -1,3 +1,4 @@
+// Package dataflow finds where a value of a workflow comes from, through step outputs, job outputs and env.
 package dataflow
 
 import (

@@ -1,3 +1,4 @@
+// Package need names what the checks of the github analyzer can ask for.
 package need
 
 import (

@@ -1,3 +1,4 @@
+// Package lockfile prepares what the checks of mise.lockfile decide on.
 package lockfile
 
 import (

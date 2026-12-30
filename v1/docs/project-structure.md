@@ -115,6 +115,10 @@ Rules for the code:
 - A CI file that doesn't match its analyzer's schema gives a warning, never an error
   ([ADR 0005](decisions/0005-leave-out-what-the-model-cannot-read.md)).
 
+A control has the same path everywhere: in `.plumber.yaml`, `config`, `catalog`, its analyzer and the policies. Go
+package names have no underscore, so `merge_request` is `mergerequest` in the analyzer. `TestControlsHaveOnePath` fails when
+one of them differs.
+
 ## No public API
 
 v1 has no public Go package until after `v1.0.0` ([ADR 0026](decisions/0026-no-public-go-package-before-v1-ships.md)).

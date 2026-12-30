@@ -1,3 +1,4 @@
+// Package versions prepares what the checks of mise.versions decide on.
 package versions
 
 import (

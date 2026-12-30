@@ -1,3 +1,4 @@
+// Package migrate rewrites a v0 configuration as a v1 one.
 package migrate
 
 import (

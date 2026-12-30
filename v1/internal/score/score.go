@@ -1,3 +1,4 @@
+// Package score computes the grade, the points and the severities of a run.
 package score
 
 import (

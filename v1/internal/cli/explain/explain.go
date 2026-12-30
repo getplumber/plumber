@@ -1,3 +1,4 @@
+// Package explain is the explain command.
 package explain
 
 import (

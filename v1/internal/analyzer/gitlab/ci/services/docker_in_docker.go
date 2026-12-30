@@ -1,3 +1,4 @@
+// Package services prepares what the checks of gitlab.ci.services decide on.
 package services
 
 import (

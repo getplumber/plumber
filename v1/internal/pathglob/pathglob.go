@@ -1,3 +1,4 @@
+// Package pathglob matches repository paths with globs, the same way for the clone and the analyzers.
 package pathglob
 
 import (

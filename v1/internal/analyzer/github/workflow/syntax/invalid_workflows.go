@@ -1,3 +1,4 @@
+// Package syntax prepares what the checks of github.workflow.syntax decide on.
 package syntax
 
 import (

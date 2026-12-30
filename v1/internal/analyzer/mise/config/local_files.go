@@ -1,3 +1,4 @@
+// Package config prepares what the checks of mise.config decide on.
 package config
 
 import (

@@ -1,3 +1,4 @@
+// Package builtin lists the controls of every analyzer and finds an issue by its code.
 package builtin
 
 import (

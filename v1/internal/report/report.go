@@ -1,3 +1,4 @@
+// Package report defines what a run returns.
 package report
 
 import (

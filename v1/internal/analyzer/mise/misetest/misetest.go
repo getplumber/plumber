@@ -1,3 +1,4 @@
+// Package misetest holds what the tests of the mise checks share.
 package misetest
 
 import (

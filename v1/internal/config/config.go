@@ -1,3 +1,4 @@
+// Package config holds the types of .plumber.yaml, their defaults and the validation of a file.
 package config
 
 import (

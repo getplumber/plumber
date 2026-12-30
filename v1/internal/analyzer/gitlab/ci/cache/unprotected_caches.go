@@ -1,3 +1,4 @@
+// Package cache prepares what the checks of gitlab.ci.cache decide on.
 package cache
 
 import (

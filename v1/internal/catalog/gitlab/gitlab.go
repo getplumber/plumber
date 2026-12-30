@@ -1,3 +1,4 @@
+// Package gitlab lists the controls of GitLab.
 package gitlab
 
 import (

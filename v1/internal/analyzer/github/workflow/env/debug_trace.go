@@ -1,3 +1,4 @@
+// Package env prepares what the checks of github.workflow.env decide on.
 package env
 
 import (

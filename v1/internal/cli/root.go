@@ -1,3 +1,4 @@
+// Package cli builds the root command.
 package cli
 
 import (

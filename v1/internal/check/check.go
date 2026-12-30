@@ -1,3 +1,4 @@
+// Package check defines checks, what they need, and the controls that group them.
 package check
 
 import (

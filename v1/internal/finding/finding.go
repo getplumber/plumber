@@ -1,3 +1,4 @@
+// Package finding defines findings and attack paths, and their order in a report.
 package finding
 
 import (
