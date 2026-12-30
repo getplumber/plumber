@@ -1,0 +1,21 @@
+command: plumber analyze --offline -o -
+exit: 0
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "A",
+      "points": 100
+    },
+    "findings": []
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN github: offline, 1 import from another repository isn't read
+  INF Plumber Score 100 / 100 (A): nothing significant
+  WRN an attack path may be missing, because these checks are off in .plumber.yaml:
+    mise
+    set `enabled: true` under each name to turn it on

@@ -1,0 +1,17 @@
+name: triage
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  triage:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "New issue ${{ github.event.issue.title }}"
+      - run: ./deploy.sh
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}

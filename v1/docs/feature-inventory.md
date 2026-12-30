@@ -24,7 +24,7 @@ Built:
 | An unknown name in `--controls` is an error that lists every control, before any request, and so is a control that no analyzer of the run has | Accepted when the other provider has the control |
 | The token comes from the environment only: `GITHUB_TOKEN` or `GH_TOKEN` on every GitHub host, and `GITLAB_TOKEN` on every GitLab host | Falls back to `gh auth token` |
 | The letter of the Plumber Score says who can attack the pipeline, and the severity of a finding depends on the attack path it is on ([ADR 0024](adr/0024-the-score-comes-from-the-attack-paths.md)). `explain` shows no severity | A score that adds up the findings, with a fixed severity for each code |
-| Findings are in a stable order. `analyze` prints a text report that shows each attack path with the line to fix, and `--findings` prints every finding with its fix instead. `-o report.json` also writes the JSON report, and `-o -` prints it alone | A text report with tables, `--print` |
+| Findings are in a stable order. `analyze` prints a text report that shows each attack path with the line to fix, and `--findings` prints every finding with its fix instead. `-o report.json` also writes the JSON report, and `-o -` prints it alone. The text report gives findings and paths their OWASP, CWE and MITRE ATT&CK labels, and warns when a check that is off may hide a path | A text report with tables, `--print` |
 | An error prints one line, and Ctrl-C stops the requests under way | Prints the command's usage |
 | `plumber` alone prints the help, and `version` prints one line, or JSON with `--json`, or the version with `--short` | |
 | `--log-level` on every command sets the log level: `debug`, `info` (default), `warn` or `error`. Another value is an error | `--verbose` |

@@ -130,9 +130,15 @@ test_steps if {
 	text := "the job `build` runs `x:latest`, which its owner can change"
 	found := policy.paths with input as given(both)
 	[path.steps | some path in found] == [[
-		{"kind": "entry", "file": "ci.yml", "line": 8, "text": "someone takes over `x:latest`"},
+		{
+			"kind": "entry", "file": "ci.yml", "line": 8, "text": "someone takes over `x:latest`",
+			"technique": "T1195.001",
+		},
 		{"kind": "link", "code": "GH-WORKFLOW-CONTAINER-1", "file": "ci.yml", "line": 8, "text": text},
 		{"kind": "link", "code": "GH-WORKFLOW-CONTAINER-2", "file": "ci.yml", "line": 8, "text": text},
-		{"kind": "goal", "file": "ci.yml", "line": 20, "text": "the job holds `TOKEN`"},
+		{
+			"kind": "goal", "file": "ci.yml", "line": 20, "text": "the job holds `TOKEN`",
+			"technique": "T1552",
+		},
 	]]
 }

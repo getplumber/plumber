@@ -19,6 +19,10 @@ stdout: |
                   `mise.sources.tools.trusted` once you have reviewed it, or
                   list it in `mise.exempt_packages`.
     Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-1
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                  https://cwe.mitre.org/data/definitions/829.html
   ────────────────────────────────────────────────────────────
   MISE-SOURCES-2  mise: a locked download URL is not a trusted registry
     Setting:      mise.sources.registries
@@ -34,6 +38,10 @@ stdout: |
                   `mise.sources.registries.trusted` once you operate or
                   trust it.
     Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-2
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                  https://cwe.mitre.org/data/definitions/829.html
   ────────────────────────────────────────────────────────────
   MISE-SOURCES-3  mise: a URL replacement is not trusted
     Setting:      mise.sources.replacements
@@ -47,6 +55,10 @@ stdout: |
                   `mise.sources.replacements.trusted` once you operate or
                   trust the host.
     Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-3
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                  https://cwe.mitre.org/data/definitions/829.html
   ────────────────────────────────────────────────────────────
   MISE-SOURCES-4  mise: a tool option sets an untrusted URL
     Setting:      mise.sources.options
@@ -64,4 +76,8 @@ stdout: |
                   mirror), or list the tool in `mise.exempt_packages` once
                   reviewed.
     Docs:         https://getplumber.io/docs/cli/issues/MISE-SOURCES-4
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                  https://cwe.mitre.org/data/definitions/829.html
 stderr: ""

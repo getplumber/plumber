@@ -24,9 +24,11 @@ type step struct {
 }
 
 type Plan struct {
-	input     Input
-	workspace workspace.Workspace
-	steps     []step
+	input          Input
+	workspace      workspace.Workspace
+	steps          []step
+	unchecked      []string
+	uncheckedTools []string
 }
 
 type Options struct {
@@ -66,7 +68,14 @@ func (p *Plan) build(ctx context.Context, o Options) error {
 	candidates = slices.DeleteFunc(candidates, func(s step) bool { return !onProvider(s.analyzer, *in) })
 	var applicable, steps []step
 	for _, candidate := range candidates {
-		if !hasSubject(candidate, *in) {
+		subject := hasSubject(candidate, *in)
+		switch off := uncheckedBy(candidate, in.Offline(), o.Only, o.Skip); {
+		case candidate.analyzer.Provider() == "":
+			p.uncheckedTools = append(p.uncheckedTools, off...)
+		case subject:
+			p.unchecked = append(p.unchecked, off...)
+		}
+		if !subject {
 			continue
 		}
 		applicable = append(applicable, candidate)
@@ -251,6 +260,11 @@ func (p *Plan) Run(ctx context.Context) (report.Report, error) {
 	score.SetSeverities(r.Findings, r.Paths)
 	r.Lines = linesOf(files, r.Findings, r.Paths)
 	r.Degraded = in.Degraded.List()
+	unchecked, askErr := p.uncheckedIn(ctx, finders)
+	if askErr != nil {
+		return report.Report{}, askErr
+	}
+	r.Unchecked = unchecked
 	if p.ranAny(r.Degraded) {
 		r.Score = new(score.Of(r.Findings, r.Paths))
 	}

@@ -16,7 +16,8 @@ stdout: |
             "kind": "entry",
             "file": "mise.lock",
             "line": 8,
-            "text": "someone takes over `node`"
+            "text": "someone takes over `node`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -35,7 +36,8 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 17,
-            "text": "the job holds `NPM_TOKEN`"
+            "text": "the job holds `NPM_TOKEN`",
+            "technique": "T1552"
           }
         ]
       },
@@ -48,7 +50,8 @@ stdout: |
             "kind": "entry",
             "file": "mise.toml",
             "line": 4,
-            "text": "someone takes over `npm:prettier`"
+            "text": "someone takes over `npm:prettier`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -67,7 +70,8 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 17,
-            "text": "the job holds `NPM_TOKEN`"
+            "text": "the job holds `NPM_TOKEN`",
+            "technique": "T1552"
           }
         ]
       },
@@ -80,7 +84,8 @@ stdout: |
             "kind": "entry",
             "file": "web/mise.toml",
             "line": 2,
-            "text": "someone takes over `bun`"
+            "text": "someone takes over `bun`",
+            "technique": "T1195.001"
           },
           {
             "kind": "link",
@@ -99,7 +104,8 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/release.yml",
             "line": 27,
-            "text": "the job holds `DEPLOY_KEY`"
+            "text": "the job holds `DEPLOY_KEY`",
+            "technique": "T1552"
           }
         ]
       }

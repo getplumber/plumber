@@ -21,7 +21,7 @@ paths contains {
 	"whole": github.whole(ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
-		attack.link(job.link, "their text runs as code"),
+		attack.injects(job.link),
 		stops,
 		ending.steps,
 	]),

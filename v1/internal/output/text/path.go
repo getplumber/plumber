@@ -88,9 +88,27 @@ func (p *printer) path(path finding.Path) {
 	}
 	if hasFix {
 		p.fix(toFix.Code, toFix.File)
+		p.labels(toFix.Code, techniquesOf(path)...)
 		p.sameResult(path, toFix)
 	}
 	p.line()
+}
+
+func techniquesOf(path finding.Path) []string {
+	var out []string
+	for _, s := range path.Steps {
+		if s.Technique != "" && !slices.Contains(out, s.Technique) {
+			out = append(out, s.Technique)
+		}
+	}
+	return out
+}
+
+func (p *printer) labels(code string, techniques ...string) {
+	issue, _ := config.LookupIssue(code)
+	if all := slices.Concat(issue.Labels(), techniques); len(all) > 0 {
+		p.label("Labels", p.paint(gray, strings.Join(all, " · ")))
+	}
 }
 
 func (p *printer) sameResult(path finding.Path, toFix finding.Step) {

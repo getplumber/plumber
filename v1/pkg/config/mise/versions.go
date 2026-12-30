@@ -49,6 +49,8 @@ func versions() control.Control {
 				Severity:    control.SeverityHigh,
 				Title:       "mise: a tool uses a forbidden version",
 				Fix:         "write an exact version, run mise lock, and commit both files",
+				OWASP:       control.OWASPDependencyChain,
+				CWE:         control.CWE494,
 				Description: "A tool request in a mise config matches a pattern of `mise.versions.forbidden_versions.versions` (`latest`, `lts`, `stable`, `nightly`, `prefix:`, `system`, ...). The lockfile may still pin a version, but the next `mise lock --bump`, `mise upgrade` or regenerated lockfile moves it with no change in the config, so the version is never reviewed where people review it.",
 				Remediation: "Write an exact version in the config (`terraform = \"1.9.8\"`), run `mise lock`, and commit both files, or list the tool in `mise.exempt_packages` if the exception is intentional.",
 				Role:        control.RoleHygiene,

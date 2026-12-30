@@ -43,6 +43,10 @@ func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings, a.capabilities)
 }
 
+func (Analyzer) PathChecks(bool) []string {
+	return attack.Checks()
+}
+
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	doc, err := Load(in.Files)
 	if err != nil {

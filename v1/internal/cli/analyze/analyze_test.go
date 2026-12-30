@@ -600,3 +600,23 @@ func TestAnalyzeCommandPrintDegraded(t *testing.T) {
 		})
 	}
 }
+
+func TestAnalyzeCommandPrintUnchecked(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		names []string
+		want  string
+	}{
+		{name: "nothing is off, no log"},
+		{name: "mise is off", names: []string{"mise"}, want: "{\"level\":\"warn\",\"message\":\"an attack path may be missing, because these checks are off in .plumber.yaml:\\n  mise\\n  set `enabled: true` under each name to turn it on\"}\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, _, _, logs := newTestCommand(t, nil, "")
+			c.printUnchecked(tt.names)
+			assert.Equal(t, tt.want, logs.String())
+		})
+	}
+}

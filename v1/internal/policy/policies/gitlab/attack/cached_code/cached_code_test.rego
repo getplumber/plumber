@@ -194,7 +194,10 @@ test_path if {
 		"also": {shared.links[0], setting},
 		"steps": [
 			{"kind": "entry", "file": ".gitlab-ci.yml", "line": 5, "text": "a merge request starts the job `lint`"},
-			{"kind": "link", "file": ".gitlab-ci.yml", "line": 4, "text": "their code runs"},
+			{
+				"kind": "link", "file": ".gitlab-ci.yml", "line": 4, "text": "their code runs",
+				"technique": "T1677",
+			},
 			{"kind": "link", "file": ".gitlab-ci.yml", "line": 7, "text": "the job `lint` saves the cache `npm`"},
 			{
 				"kind": "link", "code": "GL-CI-CACHE-1", "file": ".gitlab-ci.yml", "line": 14,
@@ -205,7 +208,10 @@ test_path if {
 				"text": "the job `publish` can run their files from the cache",
 			},
 			{"kind": "barrier", "text": "a member has to start the pipeline of a fork in this project"},
-			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{
+				"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

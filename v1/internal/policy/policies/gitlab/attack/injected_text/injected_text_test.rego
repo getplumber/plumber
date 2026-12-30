@@ -104,9 +104,13 @@ test_path if {
 				"file": ".gitlab-ci.yml",
 				"line": 7,
 				"text": "their text runs as code",
+				"technique": "T1677",
 			},
 			{"kind": "barrier", "text": "a member has to start the pipeline of a fork in this project"},
-			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{
+				"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

@@ -214,7 +214,10 @@ test_path if {
 				"line": 8,
 				"text": "the job downloads their code",
 			},
-			{"kind": "link", "file": "ci.yml", "line": 12, "text": "their code runs"},
+			{
+				"kind": "link", "file": "ci.yml", "line": 12, "text": "their code runs",
+				"technique": "T1677",
+			},
 			{
 				"kind": "barrier",
 				"file": "ci.yml",
@@ -227,7 +230,10 @@ test_path if {
 				"line": 12,
 				"text": "nothing proves that this step runs their code",
 			},
-			{"kind": "goal", "file": "ci.yml", "line": 14, "text": "the job holds `KEY`"},
+			{
+				"kind": "goal", "file": "ci.yml", "line": 14, "text": "the job holds `KEY`",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

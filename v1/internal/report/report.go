@@ -6,11 +6,12 @@ import (
 )
 
 type Report struct {
-	Findings []finding.Finding
-	Paths    []finding.Path
-	Degraded []Degradation
-	Score    *Score
-	Lines    map[finding.Place]string
+	Findings  []finding.Finding
+	Paths     []finding.Path
+	Degraded  []Degradation
+	Unchecked []string
+	Score     *Score
+	Lines     map[finding.Place]string
 }
 
 type Score struct {

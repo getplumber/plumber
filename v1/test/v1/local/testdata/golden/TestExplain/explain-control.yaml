@@ -13,6 +13,10 @@ stdout: |
                   gitlab.ci.image.authorized_sources.trusted_urls, or add
                   the registry to the authorized list.
     Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-1
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-829 Inclusion of Functionality from Untrusted Control Sphere
+                  https://cwe.mitre.org/data/definitions/829.html
   ────────────────────────────────────────────────────────────
   GL-CI-IMAGE-2  Forbidden container image tag
     Setting:      gitlab.ci.image.forbidden_tags
@@ -26,6 +30,10 @@ stdout: |
                   github.workflow.container.forbidden_tags.tags or
                   gitlab.ci.image.forbidden_tags.tags.
     Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-2
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-494 Download of Code Without Integrity Check
+                  https://cwe.mitre.org/data/definitions/494.html
   ────────────────────────────────────────────────────────────
   GL-CI-IMAGE-3  Container image is not pinned by digest
     Setting:      gitlab.ci.image.forbidden_tags
@@ -38,4 +46,8 @@ stdout: |
                   find the digest with 'docker inspect
                   --format={{.RepoDigests}} <image>'.
     Docs:         https://getplumber.io/docs/cli/issues/GL-CI-IMAGE-3
+    Labels:       CICD-SEC-3 Dependency Chain Abuse
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse
+                  CWE-494 Download of Code Without Integrity Check
+                  https://cwe.mitre.org/data/definitions/494.html
 stderr: ""

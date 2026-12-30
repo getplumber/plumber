@@ -25,3 +25,14 @@ test_rank[name] if {
 	some name, tc in reaches
 	github.rank(github.goals(tc.job)) == tc.rank
 }
+
+techniques := {
+	"a secret": {"job": secrets(["KEY"]), "want": {"T1552"}},
+	"the cloud access": {"job": token("id-token"), "want": {"T1528"}},
+	"the repository": {"job": token("contents"), "want": {"T1195.002"}},
+}
+
+test_technique[name] if {
+	some name, tc in techniques
+	{goal.step.technique | some goal in github.goals(tc.job)} == tc.want
+}

@@ -176,6 +176,14 @@ func writeControl(w io.Writer, c control.Control) error {
 		fmt.Fprintf(&b, "  Description:  %s\n", wrap(issue.Description))
 		fmt.Fprintf(&b, "  Remediation:  %s\n", wrap(issue.Remediation))
 		fmt.Fprintf(&b, "  Docs:         %s\n", issue.DocURL)
+		for i, id := range issue.Labels() {
+			name := "Labels:"
+			if i > 0 {
+				name = ""
+			}
+			label, _ := control.LookupLabel(id)
+			fmt.Fprintf(&b, "  %-12s  %s %s\n%16s%s\n", name, id, label.Name, "", label.URL)
+		}
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

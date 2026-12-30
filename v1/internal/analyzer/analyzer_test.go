@@ -25,6 +25,7 @@ func (forge) Close() error                               { return errors.New("fo
 type fake struct {
 	name, provider string
 	markers        []string
+	pathChecks     []string
 	flags          []Flag
 	controls       []check.Control
 	findings       []finding.Finding
@@ -41,6 +42,7 @@ func (f fake) Provider() string          { return f.provider }
 func (f fake) Markers() []string         { return f.markers }
 func (f fake) Flags() []Flag             { return f.flags }
 func (f fake) Controls() []check.Control { return f.controls }
+func (f fake) PathChecks(bool) []string  { return f.pathChecks }
 
 func (f fake) Run(_ context.Context, in Input, controls []check.Control) (Result, error) {
 	if f.seen != nil {

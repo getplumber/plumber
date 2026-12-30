@@ -12,10 +12,10 @@ import (
 
 func TestPrinterPath(t *testing.T) {
 	t.Parallel()
-	entry := finding.Step{Kind: "entry", File: "a.yml", Line: 1, Text: "someone takes over `x`"}
+	entry := finding.Step{Technique: "T1195.001", Kind: "entry", File: "a.yml", Line: 1, Text: "someone takes over `x`"}
 	link := finding.Step{Kind: "link", Code: "GH-WORKFLOW-CONTAINER-2", File: "a.yml", Line: 1, Text: "the job runs `x`"}
-	key := finding.Step{Kind: "goal", File: "b.yml", Line: 9, Text: "the job holds `KEY`"}
-	token := finding.Step{Kind: "goal", File: "b.yml", Line: 4, Text: "the job holds `TOKEN`"}
+	key := finding.Step{Technique: "T1552", Kind: "goal", File: "b.yml", Line: 9, Text: "the job holds `KEY`"}
+	token := finding.Step{Technique: "T1552", Kind: "goal", File: "b.yml", Line: 4, Text: "the job holds `TOKEN`"}
 	foreign := link
 	foreign.File = "https://github.com/o/r/blob/v1/action.yml"
 	lines := map[finding.Place]string{{File: "a.yml", Line: 1}: "image: x", {File: "b.yml", Line: 9}: "KEY: 1"}
@@ -39,6 +39,7 @@ func TestPrinterPath(t *testing.T) {
            │   the job holds KEY
 
     Fix      add the digest of the image: image@sha256:<digest>
+    Labels   CICD-SEC-3 · CWE-494 · T1195.001 · T1552
 
 `,
 		},
@@ -57,6 +58,7 @@ func TestPrinterPath(t *testing.T) {
 
     Barrier  a member must start it
     Fix      protect the variable in Settings > CI/CD > Variables
+    Labels   CICD-SEC-5 · CWE-732
 
 `,
 		},
@@ -69,6 +71,7 @@ func TestPrinterPath(t *testing.T) {
     ╚═   1 │   the job runs x
 
     Fix      this file is in another repository: ask its owner to fix it, or stop importing it
+    Labels   CICD-SEC-3 · CWE-494
 
 `,
 		},

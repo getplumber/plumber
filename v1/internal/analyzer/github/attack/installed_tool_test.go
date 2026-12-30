@@ -51,6 +51,8 @@ jobs:
 		{name: "a folder of the program", workflow: header + "      - run: mise exec -- tar -C /tmp -xf a.tar\n", installs: node, want: exposed},
 		{name: "a step that never runs", workflow: header + run + "        if: false\n", installs: node},
 		{name: "a job that never runs", workflow: "on: push\njobs:\n  a:\n    if: false\n    runs-on: ubuntu-latest\n    env: {K: \"${{ secrets.K }}\"}\n    steps:\n      - uses: actions/checkout@v6\n" + run, installs: node},
+		{name: "any tool, when the command names one", workflow: header + "      - run: mise -C . install node\n", installs: tool("*", ""), want: want{[]string{"C 8 If `*` is compromised, it can use K"}}},
+		{name: "any tool, in a job without mise", workflow: header + "      - run: brew install mise jq\n", installs: tool("*", "")},
 		{name: "a job without mise", workflow: header + "      - run: make\n", installs: node},
 		{name: "a step in locked mode", workflow: header + run + "        env: {MISE_LOCKED: 1}\n", installs: node},
 		{name: "a tool of the same owner", workflow: header + run, repository: "github.com/Acme/app", installs: tool("github:acme/x", "")},

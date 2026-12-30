@@ -2,6 +2,7 @@ package attack
 
 import (
 	"context"
+	"slices"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
@@ -9,6 +10,10 @@ import (
 )
 
 type kind func(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error)
+
+func Checks() []string {
+	return slices.Concat(textChecks, codeChecks, cacheChecks, dependencyChecks)
+}
 
 func Finder(doc *document.Document) analyzer.PathFinder {
 	return func(ctx context.Context, findings []finding.Finding) ([]finding.Path, error) {

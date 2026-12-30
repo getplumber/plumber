@@ -26,11 +26,12 @@ func TestNewControl(t *testing.T) {
 		config *tagsConfig
 		checks []Check
 		want   []string
+		off    []Off
 	}{
 		{name: "checks on", config: &tagsConfig{Enabled: true}, checks: []Check{x, y}, want: []string{"x", "y"}},
-		{name: "one check off", config: &tagsConfig{Enabled: true}, checks: []Check{x, off}, want: []string{"x"}},
-		{name: "control off", config: &tagsConfig{}, checks: []Check{x, y}},
-		{name: "every check off", config: &tagsConfig{Enabled: true}, checks: []Check{off}},
+		{name: "one check off", config: &tagsConfig{Enabled: true}, checks: []Check{x, off}, want: []string{"x"}, off: []Off{{Check: "a.off", Key: "a.off"}}},
+		{name: "control off", config: &tagsConfig{}, checks: []Check{x, y}, off: []Off{{Check: "a.x", Key: "a"}, {Check: "a.y", Key: "a"}}},
+		{name: "every check off", config: &tagsConfig{Enabled: true}, checks: []Check{off}, off: []Off{{Check: "a.off", Key: "a.off"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -38,6 +39,7 @@ func TestNewControl(t *testing.T) {
 			c := NewControl("a", tt.config, tt.checks...)
 			assert.Equal(t, "a", c.Name)
 			assert.Equal(t, tt.want, names(c))
+			assert.Equal(t, tt.off, c.Off)
 		})
 	}
 }
@@ -89,4 +91,10 @@ func TestNeeds(t *testing.T) {
 			assert.Equal(t, tt.want, Needs(tt.controls...))
 		})
 	}
+}
+
+func TestControlOffWithAnalyzer(t *testing.T) {
+	t.Parallel()
+	c := NewControl("a", &tagsConfig{Enabled: true}, check("x", true), check("off", false)).OffWithAnalyzer()
+	assert.Equal(t, Control{Name: "a", Off: []Off{{Check: "a.off"}, {Check: "a.x"}}}, c)
 }

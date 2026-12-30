@@ -29,7 +29,8 @@ stdout: |
             "kind": "link",
             "file": ".github/workflows/preview.yml",
             "line": 19,
-            "text": "their code runs"
+            "text": "their code runs",
+            "technique": "T1677"
           },
           {
             "kind": "barrier",
@@ -41,7 +42,8 @@ stdout: |
             "kind": "goal",
             "file": ".github/workflows/preview.yml",
             "line": 21,
-            "text": "the job holds `DEPLOY_KEY`"
+            "text": "the job holds `DEPLOY_KEY`",
+            "technique": "T1552"
           }
         ]
       }

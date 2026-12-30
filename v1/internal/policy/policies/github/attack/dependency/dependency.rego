@@ -26,7 +26,7 @@ paths contains {
 	"title": $"{found.source} is known to be malicious and can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"an attacker changed {found.source}: {concat(", ", malicious)}"),
+		attack.take_over(found.link, $"an attacker changed {found.source}: {concat(", ", malicious)}"),
 		attack.link(found.link, $"the job `{found.name}` runs it"),
 		doubts,
 		_ends(found.goals),
@@ -44,7 +44,12 @@ paths contains {
 	"title": $"{found.source} has a known vulnerability and can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"anyone can read how to attack {found.source}: {concat(", ", found.advisories)}"),
+		{
+			"kind": "entry",
+			"file": found.link.file,
+			"line": found.link.line,
+			"text": $"anyone can read how to attack {found.source}: {concat(", ", found.advisories)}",
+		},
 		attack.link(found.link, $"the job `{found.name}` runs it"),
 		_ends(found.goals),
 	]),
@@ -59,7 +64,7 @@ paths contains {
 	"title": $"If {found.source} is compromised, it can {github.reach(found.goals)}",
 	"whole": github.whole(found.goals),
 	"steps": array.flatten([
-		_entry(found.link, $"someone takes over {found.source}"),
+		attack.take_over(found.link, $"someone takes over {found.source}"),
 		_links(ranked, found.name),
 		_ends(found.goals),
 	]),
@@ -100,8 +105,6 @@ _named("mutable_remote_code", ref) := $"what `{ref}` downloads"
 _named(check, ref) := $"`{ref}`" if check != "mutable_remote_code"
 
 _best(ranked) := _running[min(ranked)[1]]
-
-_entry(at, text) := {"kind": "entry", "file": at.file, "line": at.line, "text": text}
 
 _ends(goals) := [goal.step | some goal in goals]
 

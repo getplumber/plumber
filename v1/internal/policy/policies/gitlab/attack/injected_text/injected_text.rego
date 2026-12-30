@@ -20,7 +20,7 @@ paths contains {
 	"grade": attack.grade([gitlab.barrier]),
 	"title": $"Anyone who opens a merge request can use {attack.listed(secrets)}",
 	"steps": array.concat(
-		[gitlab.entry(job.name, starts), attack.link(job.link, "their text runs as code"), gitlab.barrier],
+		[gitlab.entry(job.name, starts), attack.injects(job.link), gitlab.barrier],
 		[gitlab.goal(name) | some name in secrets],
 	),
 } if {

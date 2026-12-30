@@ -5,6 +5,7 @@
 #   install the missing tools of the folder they run in, and of the folders
 #   above. A command that names its tools installs only these. With --locked,
 #   mise fails when the lockfile can't verify a tool, so nothing is installed.
+#   The tool `*` is any tool, to ask whether a job installs one.
 package lib.attack.mise
 
 # METADATA
@@ -75,6 +76,8 @@ _without_the_program(command) := regex.replace(command, `(?s)\s(?:--|-c|--comman
 _asked(command, _) if _names(command) == set()
 
 _asked(command, tool) if _alias(tool) in _names(command)
+
+_asked(_, "*")
 
 _names(command) := {_alias(name) |
 	regex.match(_naming_tools, command)

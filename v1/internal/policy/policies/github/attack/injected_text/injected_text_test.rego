@@ -201,6 +201,7 @@ test_steps if {
 			"file": "action.yml",
 			"line": 7,
 			"text": "their text runs as code",
+			"technique": "T1677",
 		},
 		{
 			"kind": "barrier",
@@ -208,7 +209,10 @@ test_steps if {
 			"line": 6,
 			"text": "the environment `prod` may ask for an approval first",
 		},
-		{"kind": "goal", "file": "ci.yml", "line": 9, "text": "the job holds `KEY`"},
+		{
+			"kind": "goal", "file": "ci.yml", "line": 9, "text": "the job holds `KEY`",
+			"technique": "T1552",
+		},
 	]}
 }
 

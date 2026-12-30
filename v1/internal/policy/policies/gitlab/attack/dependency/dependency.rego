@@ -20,7 +20,7 @@ paths contains {
 	"grade": attack.exposure,
 	"title": $"If `{source}` is compromised, it can use {attack.listed(secrets)}",
 	"steps": array.flatten([
-		{"kind": "entry", "file": file, "line": line, "text": $"someone takes over `{source}`"},
+		attack.take_over({"file": file, "line": line}, $"someone takes over `{source}`"),
 		sort({attack.link(user.link, user.runs) | some user in users; user.name == name}),
 		[gitlab.goal(secret) | some secret in secrets],
 	]),

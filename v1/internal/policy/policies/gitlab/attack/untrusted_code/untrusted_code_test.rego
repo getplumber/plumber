@@ -88,14 +88,20 @@ test_path if {
 				"line": 5,
 				"text": "a merge request starts the job `test`",
 			},
-			{"kind": "link", "file": ".gitlab-ci.yml", "line": 8, "text": "their code runs"},
+			{
+				"kind": "link", "file": ".gitlab-ci.yml", "line": 8, "text": "their code runs",
+				"technique": "T1677",
+			},
 			{
 				"kind": "link",
 				"code": "GL-PROJECT-VARIABLES-1",
 				"text": "every merge request pipeline gets TOKEN, which isn't protected",
 			},
 			{"kind": "barrier", "text": "a member has to start the pipeline of a fork in this project"},
-			{"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings"},
+			{
+				"kind": "goal", "text": "the job holds `TOKEN`, set in the CI/CD settings",
+				"technique": "T1552",
+			},
 		],
 	}}
 }

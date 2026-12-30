@@ -58,6 +58,13 @@ func (a Analyzer) file() string {
 	return strings.TrimPrefix(path.Clean("/"+a.settings.CI.File), "/")
 }
 
+func (Analyzer) PathChecks(offline bool) []string {
+	if offline {
+		return nil
+	}
+	return attack.Checks()
+}
+
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	var doc *document.Document
 	var err error

@@ -1,0 +1,25 @@
+command: plumber analyze --offline
+exit: 0
+stdout: |2
+   ────────────────────────────────────────────────────────────────
+   Plumber Score · local files · plumber dev
+  
+    █████╗
+   ██╔══██╗  100 / 100
+   ███████║  ████████████████████████████
+   ██╔══██║  Nothing significant
+   ██║  ██║
+   ╚═╝  ╚═╝  0 critical   0 high   0 medium   0 low   0 info
+  
+   Passed: the minimum is 100
+  
+   ⚠ an attack path may be missing, because these checks are off in .plumber.yaml:
+     github.workflow.run.script_injection
+     set `enabled: true` under each name to turn it on
+   ────────────────────────────────────────────────────────────────
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes

@@ -150,21 +150,29 @@ goals(job) := array.concat(
 	[{"name": name, "whole": secret.name == "*", "step": step} |
 		some secret in job.secrets
 		name := object.get({"*": "every secret of the repository"}, secret.name, secret.name)
-		step := {"kind": "goal", "file": secret.file, "line": secret.line, "text": $"the job holds `{name}`"}
+		step := _goal(secret, $"the job holds `{name}`", data.lib.attack.techniques.steal_secret)
 	],
 	[{"does": does, "whole": permission.scope in {"*", "contents"}, "step": step} |
 		some permission in job.permissions
 		permission.level == "write"
-		does := _allows[permission.scope]
-		step := {"kind": "goal", "file": permission.file, "line": permission.line, "text": $"the job can {does}"}
+		[does, technique] := _allows[permission.scope]
+		step := _goal(permission, $"the job can {does}", technique)
 	],
 )
 
+_goal(at, text, technique) := {
+	"kind": "goal",
+	"file": at.file,
+	"line": at.line,
+	"text": text,
+	"technique": technique,
+}
+
 _allows := {
-	"*": "write to the repository",
-	"contents": "write to the repository",
-	"packages": "publish packages",
-	"id-token": "get the cloud access of the repository",
+	"*": ["write to the repository", data.lib.attack.techniques.tamper],
+	"contents": ["write to the repository", data.lib.attack.techniques.tamper],
+	"packages": ["publish packages", data.lib.attack.techniques.tamper],
+	"id-token": ["get the cloud access of the repository", data.lib.attack.techniques.steal_token],
 }
 
 # METADATA

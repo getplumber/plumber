@@ -34,6 +34,7 @@ func AuthorizedRunnersIssues(unauthorized, unknown string) []Issue {
 			Convention:  true,
 			Title:       "Job runs on a runner that is not authorized",
 			Fix:         "use an authorized runner, or add this one to authorized_runners",
+			OWASP:       OWASPPipelineAccess,
 			Description: "A job the rule applies to (by default a job that reads secrets) asks for a runner outside the authorized list: it satisfies no authorized entry, asks for a forbidden label, or can be picked up by a runner GitHub or GitLab.com operates. Its secrets, signing keys and OIDC tokens then reach infrastructure the organization does not control.",
 			Remediation: "Route the job to an authorized runner: on GitLab set its tags:, on GitHub its runs-on: labels or group, to a runner listed in .plumber.yaml under github.workflow.runners.authorized_runners.authorized_runners or gitlab.ci.runners.authorized_runners.authorized_runners, without a forbidden label. If the runner is one of yours, add it to authorized_runners.",
 			Role:        RoleHygiene,

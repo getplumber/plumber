@@ -42,6 +42,10 @@ func (a Analyzer) Controls() []check.Control {
 	return controls(a.settings)
 }
 
+func (Analyzer) PathChecks(bool) []string {
+	return []string{"lockfile.committed", "lockfile.locked_tools", "lockfile.checksums"}
+}
+
 func (a Analyzer) Run(ctx context.Context, in analyzer.Input, controls []check.Control) (analyzer.Result, error) {
 	doc, err := Load(ctx, in, controls)
 	if err != nil {

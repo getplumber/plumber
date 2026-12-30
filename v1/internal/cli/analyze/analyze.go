@@ -227,6 +227,7 @@ func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
 		c.printStats(r.Findings)
 		c.printScore(r)
 		c.printDegraded(r.Degraded)
+		c.printUnchecked(r.Unchecked)
 		return nil
 	}
 	if c.opts.Output != "" {
@@ -280,6 +281,12 @@ func exitCode(r report.Report, minScore int) int {
 func (c *analyzeCommand) printDegraded(degraded []report.Degradation) {
 	if len(degraded) > 0 {
 		c.log.Warn().Msg(textreport.Degraded(degraded))
+	}
+}
+
+func (c *analyzeCommand) printUnchecked(names []string) {
+	if len(names) > 0 {
+		c.log.Warn().Msg(textreport.Unchecked(names))
 	}
 }
 

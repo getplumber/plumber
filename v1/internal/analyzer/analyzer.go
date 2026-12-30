@@ -33,6 +33,7 @@ type Analyzer interface {
 	Markers() []string
 	Flags() []Flag
 	Controls() []check.Control
+	PathChecks(offline bool) []string
 	Run(ctx context.Context, in Input, controls []check.Control) (Result, error)
 }
 

@@ -27,12 +27,42 @@ listed(names) := names[0] if {
 } else := $"{concat(", ", array.slice(names, 0, 3))} and {count(names) - 3} other secrets"
 
 # METADATA
+# description: The MITRE ATT&CK techniques of the steps, by what the attacker does.
+techniques := {
+	"poison": "T1677",
+	"take_over": "T1195.001",
+	"steal_secret": "T1552",
+	"steal_token": "T1528",
+	"tamper": "T1195.002",
+}
+
+# METADATA
+# description: The first step of a path that starts with a dependency somebody else changed.
+take_over(at, text) := {
+	"kind": "entry",
+	"file": at.file,
+	"line": at.line,
+	"text": text,
+	"technique": techniques.take_over,
+}
+
+# METADATA
+# description: The step of a path that runs a stranger's text.
+injects(from) := object.union(link(from, "their text runs as code"), {"technique": techniques.poison})
+
+# METADATA
 # description: The step of a path that a finding gives.
 link(from, text) := {"kind": "link", "code": from.code, "file": from.file, "line": from.line, "text": text}
 
 # METADATA
 # description: The step of a path that runs the code.
-runs(at) := {"kind": "link", "file": at.file, "line": at.line, "text": "their code runs"}
+runs(at) := {
+	"kind": "link",
+	"file": at.file,
+	"line": at.line,
+	"text": "their code runs",
+	"technique": techniques.poison,
+}
 
 # METADATA
 # description: The address names a commit, on a host where a commit can't change.
