@@ -27,7 +27,6 @@ type versionOptions struct {
 }
 
 type versionCommand struct {
-	cmd  *cobra.Command
 	opts versionOptions
 
 	info BuildInfo
@@ -49,9 +48,7 @@ func NewCmd(info BuildInfo) *cobra.Command {
 	fs.BoolVar(&c.opts.JSON, "json", false, "Display as JSON")
 	fs.BoolVar(&c.opts.Short, "short", false, "Display only the version number")
 
-	c.cmd = versionCmd
-
-	return c.cmd
+	return versionCmd
 }
 
 func (c *versionCommand) execute(cmd *cobra.Command, _ []string) error {

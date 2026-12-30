@@ -10,7 +10,6 @@ import (
 )
 
 type validateCommand struct {
-	cmd    *cobra.Command
 	config string
 	loader *loader.Loader
 }
@@ -34,9 +33,7 @@ Examples:
 
 	flag.AddConfig(validateCmd.Flags(), &c.config)
 
-	c.cmd = validateCmd
-
-	return c.cmd
+	return validateCmd
 }
 
 func (c *validateCommand) run(cmd *cobra.Command, _ []string) error {

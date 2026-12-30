@@ -27,7 +27,6 @@ type explainOptions struct {
 }
 
 type explainCommand struct {
-	cmd  *cobra.Command
 	opts explainOptions
 }
 
@@ -58,9 +57,7 @@ Examples:
 
 	fs.BoolVar(&c.opts.List, "list", false, "List all available controls, by analyzer")
 
-	c.cmd = explainCmd
-
-	return c.cmd
+	return explainCmd
 }
 
 func (c *explainCommand) run(cmd *cobra.Command, args []string) error {

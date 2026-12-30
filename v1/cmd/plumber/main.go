@@ -10,7 +10,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/cli"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
-	"github.com/getplumber/plumber/v1/internal/output"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 )
 
 var (
@@ -24,15 +24,15 @@ func main() {
 }
 
 func exitCode(err error, w io.Writer) int {
-	plumberErr, ok := errors.AsType[*output.PlumberError](err)
+	exitErr, ok := errors.AsType[*exitcode.Error](err)
 	switch {
 	case err == nil:
-		return output.Success
+		return exitcode.Passed
 	case ok:
-		return plumberErr.Code
+		return exitErr.Code
 	}
 	_, _ = fmt.Fprintf(w, "The command is terminated due to an error: %v\n", err) //nolint:errcheck // nowhere left to report a failed write to stderr
-	return output.Failure
+	return exitcode.Fatal
 }
 
 func buildInfo() version.BuildInfo {

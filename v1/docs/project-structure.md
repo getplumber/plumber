@@ -63,7 +63,8 @@ v1/
     finding/                 findings and attack paths
     report/                  what a run returns: its findings and attack paths, then its score
     score/                   the letter, the points and the severities
-    output/                  exit codes, and one package per format: text and json, then csv, sarif, ocsf, junit, glsast, pbom (12)
+    exitcode/                the exit codes, and the error that carries one
+    output/                  one package per format: text and json, then csv, sarif, ocsf, junit, glsast, pbom (12)
     provider/                the contract of a forge, and the counter of its API requests
       github/ gitlab/        the forge's API: a session that resolves the ref and holds the token, and what the clone needs
     git/                     runs the git binary: finds the local clone, makes the sparse clone of a remote run
