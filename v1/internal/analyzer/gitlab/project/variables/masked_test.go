@@ -27,7 +27,7 @@ func TestMasked(t *testing.T) {
 		{
 			name: "it reads the variable list",
 			cfg:  configproject.MaskedVariables{},
-			want: want{name: "masked", policy: "gitlab.project.variables.masked", needs: []check.Need{need.SettingsVariables}, input: variablesInput{}},
+			want: want{name: "masked", policy: "gitlab.project.variables.masked", needs: []check.Need{need.VariableSettings}, input: variablesInput{}},
 		},
 	}
 	for _, tt := range tests {

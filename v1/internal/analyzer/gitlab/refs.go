@@ -26,7 +26,7 @@ type refKinds struct {
 	branch, tag bool
 }
 
-func pinOf(inc *model.Include) (pin, bool) {
+func pinOf(inc *model.ResolvedInclude) (pin, bool) {
 	p := pin{inc.Project, inc.Ref}
 	switch {
 	case p.project == "", p.ref == "", p.ref == "latest", p.ref == "HEAD", commitSHA.MatchString(p.ref):
@@ -35,7 +35,7 @@ func pinOf(inc *model.Include) (pin, bool) {
 	return p, true
 }
 
-func (r *reader) collisions(ctx context.Context, includes []model.Include) {
+func (r *reader) collisions(ctx context.Context, includes []model.ResolvedInclude) {
 	found := readEach(includes, pinOf, func(p pin) refKinds {
 		kinds, err := r.refKinds(ctx, p)
 		if err != nil {
@@ -51,7 +51,7 @@ func (r *reader) collisions(ctx context.Context, includes []model.Include) {
 	}
 }
 
-func readEach[K comparable, V any](includes []model.Include, keyOf func(*model.Include) (K, bool), read func(K) V) map[K]V {
+func readEach[K comparable, V any](includes []model.ResolvedInclude, keyOf func(*model.ResolvedInclude) (K, bool), read func(K) V) map[K]V {
 	keys := map[K]bool{}
 	for i := range includes {
 		if k, ok := keyOf(&includes[i]); ok {

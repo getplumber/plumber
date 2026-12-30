@@ -52,7 +52,7 @@ type RefFacts struct {
 	Latest string
 }
 
-type IncludedFacts struct {
+type IncludeEntryFacts struct {
 	RefFacts
 
 	Kind  string
@@ -62,7 +62,7 @@ type IncludedFacts struct {
 	Line  int
 }
 
-type IncludeFacts struct {
+type ResolvedIncludeFacts struct {
 	RefFacts
 
 	ReportedFile string

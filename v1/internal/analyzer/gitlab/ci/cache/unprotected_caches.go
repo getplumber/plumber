@@ -26,5 +26,5 @@ func UnprotectedCaches(cfg configci.UnprotectedCaches) check.Check {
 			}
 		}
 		return in, nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.SettingsVariables))
+	}).WithNeeds(need.WithPaths(need.Pipeline)...)
 }

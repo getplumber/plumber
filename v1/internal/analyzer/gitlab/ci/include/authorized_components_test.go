@@ -59,11 +59,11 @@ func TestComponentSourcesOf(t *testing.T) {
 		TrustedComponents:        []string{"${CI_SERVER_FQDN}/Shared/*", "$OTHER/x/*"},
 		TrustSameGroupComponents: true,
 	}
-	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.Included{
-		{Plumber: model.IncludedFacts{Kind: "component", Line: 2}, Location: "${CI_SERVER_FQDN}/Acme/scan@1.0"},
-		{Plumber: model.IncludedFacts{Kind: "component", Line: 3}, Location: "$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/lint@1"},
-		{Plumber: model.IncludedFacts{Kind: "component", File: "ci/a.yml", Line: 4}, Location: "gitlab.com/c/../x/build@2"},
-		{Plumber: model.IncludedFacts{Kind: "project", Line: 6}, Location: "/t.yml", Ref: "main"},
+	ci := &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Includes: []model.IncludeEntry{
+		{Plumber: model.IncludeEntryFacts{Kind: "component", Line: 2}, Location: "${CI_SERVER_FQDN}/Acme/scan@1.0"},
+		{Plumber: model.IncludeEntryFacts{Kind: "component", Line: 3}, Location: "$CI_SERVER_HOST/$CI_PROJECT_NAMESPACE/lint@1"},
+		{Plumber: model.IncludeEntryFacts{Kind: "component", File: "ci/a.yml", Line: 4}, Location: "gitlab.com/c/../x/build@2"},
+		{Plumber: model.IncludeEntryFacts{Kind: "project", Line: 6}, Location: "/t.yml", Ref: "main"},
 	}}
 	tests := []struct {
 		name string
@@ -104,7 +104,7 @@ func TestComponentSourcesOf(t *testing.T) {
 	}
 }
 
-func TestPredefined(t *testing.T) {
+func TestKnownVariables(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		known map[string]string
@@ -128,33 +128,7 @@ func TestPredefined(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{known: predefined(tt.project)})
-		})
-	}
-}
-
-func TestDotSegment(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		dot bool
-	}
-	tests := []struct {
-		name   string
-		source string
-		want   want
-	}{
-		{name: "a plain path", source: "gitlab.com/g/scan"},
-		{name: "a .. segment", source: "gitlab.com/g/../scan", want: want{dot: true}},
-		{name: "a . segment", source: "gitlab.com/./scan", want: want{dot: true}},
-		{name: "an encoded dot", source: "gitlab.com/g/%2e%2e/scan", want: want{dot: true}},
-		{name: "an encoded slash", source: "gitlab.com/g/x%2f..%2fevil/scan", want: want{dot: true}},
-		{name: "a backslash", source: `gitlab.com/g/x\..\evil/scan`, want: want{dot: true}},
-		{name: "dots inside a name", source: "gitlab.com/g/a..b", want: want{dot: false}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, want{dot: dotSegment(tt.source)})
+			assert.Equal(t, tt.want, want{known: knownVariables(tt.project)})
 		})
 	}
 }

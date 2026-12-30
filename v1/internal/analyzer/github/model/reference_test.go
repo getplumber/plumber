@@ -255,27 +255,27 @@ func TestSplitUses(t *testing.T) {
 	}
 }
 
-func TestIsLocal(t *testing.T) {
+func TestNamesRepository(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		local bool
+		repository bool
 	}
 	tests := []struct {
 		name string
 		uses string
 		want want
 	}{
-		{name: "another repository", uses: "acme/a@v1"},
-		{name: "no slash", uses: "acme"},
-		{name: "a path", uses: "./setup", want: want{local: true}},
-		{name: "a path from the root", uses: "/setup", want: want{local: true}},
-		{name: "a path of the same repository", uses: "$/setup", want: want{local: true}},
-		{name: "an image", uses: "docker://alpine", want: want{local: true}},
+		{name: "another repository", uses: "acme/a@v1", want: want{repository: true}},
+		{name: "no slash", uses: "acme", want: want{repository: true}},
+		{name: "a path", uses: "./setup"},
+		{name: "a path from the root", uses: "/setup"},
+		{name: "a path of the same repository", uses: "$/setup"},
+		{name: "an image", uses: "docker://alpine"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.local, IsLocal(tt.uses))
+			assert.Equal(t, tt.want, want{repository: NamesRepository(tt.uses)})
 		})
 	}
 }

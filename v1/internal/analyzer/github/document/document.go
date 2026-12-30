@@ -43,7 +43,7 @@ type Document struct {
 	Invalid     []InvalidFile     `json:"-"`
 	Environment map[string]string `json:"-"`
 	Repository  string            `json:"-"`
-	Facts       Facts             `json:"-"`
+	ImportData  ImportData        `json:"-"`
 	Lockfile    *model.Lockfile   `json:"-"`
 
 	DefaultBranch string          `json:"-"`
@@ -59,9 +59,9 @@ type Document struct {
 	called         called
 	referencesOnce sync.Once
 	references     []Reference
-	hostsOnce      sync.Once
-	hosts          []Host
-	callHosts      []Host
+	jobRunsOnce    sync.Once
+	jobRuns        []JobRun
+	callingJobs    []JobRun
 	indexOnce      sync.Once
 	index          map[string]*model.Action
 	callersOnce    sync.Once

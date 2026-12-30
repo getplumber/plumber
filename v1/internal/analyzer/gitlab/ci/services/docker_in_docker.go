@@ -39,7 +39,7 @@ type dockerInDockerSettings struct {
 func DockerInDocker(cfg configci.DockerInDocker) check.Check {
 	return check.New("docker_in_docker", "gitlab.ci.services.docker_in_docker", cfg, func(doc *document.Document) (any, error) {
 		return dockerInDockerOf(doc, cfg), nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.Variables))
+	}).WithNeeds(need.Pipeline, check.Optional(need.VariableValues))
 }
 
 func dockerInDockerOf(doc *document.Document, cfg configci.DockerInDocker) dockerInDockerInput {

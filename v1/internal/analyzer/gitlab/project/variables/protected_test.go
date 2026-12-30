@@ -29,7 +29,7 @@ func TestProtected(t *testing.T) {
 			name: "the project's variables, from the variable list",
 			doc:  &document.Document{Variables: []model.SettingsVariable{{Name: "TOKEN", Protected: true}}},
 			want: want{
-				name: "protected", policy: "gitlab.project.variables.protected", needs: []check.Need{need.SettingsVariables, check.Optional(need.Pipeline)},
+				name: "protected", policy: "gitlab.project.variables.protected", needs: []check.Need{need.VariableSettings, check.Optional(need.Pipeline)},
 				input: variablesInput{Variables: []model.SettingsVariable{{Name: "TOKEN", Protected: true}}},
 			},
 		},

@@ -8,25 +8,19 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 	"github.com/getplumber/plumber/v1/internal/shell"
 )
 
-const miseLocked = "MISE_LOCKED"
-
 type installedToolInput struct {
 	Host      string                   `json:"host"`
 	Group     string                   `json:"group"`
-	Tools     []toolLink               `json:"tools"`
+	Tools     []attack.ToolLink        `json:"tools"`
 	Jobs      []installingJob          `json:"jobs"`
 	Workflow  []rule                   `json:"workflow"`
 	Variables []model.SettingsVariable `json:"variables"`
-}
-
-type toolLink struct {
-	Link     link              `json:"link"`
-	Installs []finding.Install `json:"installs"`
 }
 
 type installingJob struct {
@@ -45,18 +39,12 @@ type lineCommand struct {
 }
 
 func installedTool(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
-	in := installedToolInput{Variables: doc.Variables}
-	for _, f := range findings {
-		if len(f.Installs) > 0 {
-			in.Tools = append(in.Tools, toolLink{Link: linkOf(f), Installs: f.Installs})
-		}
-	}
+	in := installedToolInput{Tools: attack.ToolLinks(findings), Variables: doc.Variables}
 	if len(in.Tools) == 0 || len(in.Variables) == 0 {
 		return nil, nil
 	}
 	if p := doc.Project; p != nil {
-		group, _, _ := strings.Cut(strings.ToLower(p.Path), "/")
-		in.Host, in.Group = strings.ToLower(p.Host), group
+		in.Host, in.Group = strings.ToLower(p.Host), p.Group()
 	}
 	in.Jobs, in.Workflow = installingJobs(doc.CI), rules(doc.CI.Workflow.Rules)
 	return policy.Paths(ctx, "gitlab.attack.installed_tool", in)
@@ -76,7 +64,7 @@ func installingJobs(ci *model.Config) []installingJob {
 		}
 		out = append(out, installingJob{
 			job: jobOf(j), Tags: tags, Commands: lineCommands(j.Plumber.Scripts),
-			Locked: value(miseLocked),
+			Locked: value(attack.MiseLocked),
 		})
 	}
 	return out

@@ -64,7 +64,7 @@ func functionSourcesOf(doc *document.Document, cfg configci.AuthorizedFunctions)
 				Resolved:   !fn.Unresolved,
 				Canonical:  canonical,
 				Variable:   strings.Contains(canonical, "$"),
-				DotSegment: dotSegment(canonical),
+				DotSegment: model.HasDotSegment(canonical),
 			})
 		}
 	}
@@ -79,24 +79,11 @@ func groupOf(p *model.Project) projectGroup {
 	if p == nil {
 		return out
 	}
-	first, _, _ := strings.Cut(p.Path, "/")
-	out.Group = strings.ToLower(first)
+	out.Group = p.Group()
 	for _, host := range []string{p.Host, p.RegistryHost} {
 		if host != "" {
 			out.Hosts = append(out.Hosts, host)
 		}
 	}
 	return out
-}
-
-func dotSegment(ref string) bool {
-	if strings.Contains(ref, "%2e") || strings.Contains(ref, "%2f") || strings.Contains(ref, "%5c") || strings.Contains(ref, `\`) {
-		return true
-	}
-	for segment := range strings.SplitSeq(ref, "/") {
-		if segment == "." || segment == ".." {
-			return true
-		}
-	}
-	return false
 }

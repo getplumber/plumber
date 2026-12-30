@@ -25,7 +25,7 @@ func TestAuthorizedSources(t *testing.T) {
 	ck := AuthorizedSources(cfg)
 	assert.Equal(t, "authorized_sources", ck.Name)
 	assert.Equal(t, "gitlab.ci.image.authorized_sources", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Variables)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.VariableValues)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Jobs: []model.Job{{Name: "build", Image: &model.Image{Name: "node", Plumber: model.ImageFacts{Line: 2}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

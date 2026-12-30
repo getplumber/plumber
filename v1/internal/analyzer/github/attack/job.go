@@ -8,18 +8,12 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
-type link struct {
-	Code string   `json:"code"`
-	File string   `json:"file"`
-	Line int      `json:"line"`
-	Refs []string `json:"refs"`
-}
-
 type job struct {
-	Link         link                  `json:"link"`
+	Link         attack.Link           `json:"link"`
 	File         string                `json:"file"`
 	Line         int                   `json:"line"`
 	State        string                `json:"state"`
@@ -29,7 +23,7 @@ type job struct {
 	Secrets      []document.Secret     `json:"secrets"`
 	Permissions  []document.Permission `json:"permissions"`
 	Started      string                `json:"started"`
-	CacheWrite   *link                 `json:"cache_write,omitempty"`
+	CacheWrite   *attack.Link          `json:"cache_write,omitempty"`
 
 	place document.Place
 }
@@ -44,17 +38,13 @@ type environment struct {
 	Rules  []string `json:"rules"`
 }
 
-func linkOf(f finding.Finding) link {
-	return link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}
-}
-
 type placedFinding struct {
 	finding finding.Finding
-	host    document.Host
+	run     document.JobRun
 	place   document.Place
 }
 
-func placed(hosts []document.Host, findings []finding.Finding, checks []string) []placedFinding {
+func placed(runs []document.JobRun, findings []finding.Finding, checks []string) []placedFinding {
 	type spot struct{ file, job string }
 	links := map[spot][]finding.Finding{}
 	for _, f := range findings {
@@ -64,10 +54,10 @@ func placed(hosts []document.Host, findings []finding.Finding, checks []string) 
 		}
 	}
 	var out []placedFinding
-	for _, host := range hosts {
-		for _, place := range host.Places {
+	for _, run := range runs {
+		for _, place := range run.Places {
 			for _, f := range links[spot{place.File, place.Job}] {
-				out = append(out, placedFinding{f, host, place})
+				out = append(out, placedFinding{f, run, place})
 			}
 		}
 	}
@@ -77,23 +67,23 @@ func placed(hosts []document.Host, findings []finding.Finding, checks []string) 
 func jobsWith(doc *document.Document, findings []finding.Finding, checks []string) []job {
 	out := []job{}
 	started := map[*model.Workflow][]stranger.Event{}
-	for _, at := range placed(doc.Hosts(), findings, checks) {
-		host := at.host
-		events, seen := started[host.Started]
+	for _, at := range placed(doc.JobRuns(), findings, checks) {
+		run := at.run
+		events, seen := started[run.Started]
 		if !seen {
-			events = stranger.EventsOf(doc, host.Started)
-			started[host.Started] = events
+			events = stranger.EventsOf(doc, run.Started)
+			started[run.Started] = events
 		}
 		out = append(out, job{
-			Link: linkOf(at.finding),
-			File: host.Workflow.Plumber.Path, Line: host.Job.Plumber.Line,
-			State: stranger.StateOf(doc, host.Started), Events: events,
-			Conditions:   stranger.ConditionsOf(slices.Concat(host.Conditions, at.place.ConditionsAt(at.finding.Line), at.finding.Conditions), events),
-			Environments: environments(doc, host.Environments, events),
-			Secrets:      append([]document.Secret{}, host.Secrets...),
-			Permissions:  append([]document.Permission{}, host.Permissions...),
-			Started:      host.Started.Plumber.Path,
-			CacheWrite:   cacheWrite(findings, host),
+			Link: attack.LinkOf(at.finding),
+			File: run.Workflow.Plumber.Path, Line: run.Job.Plumber.Line,
+			State: stranger.StateOf(doc, run.Started), Events: events,
+			Conditions:   stranger.ConditionsOf(slices.Concat(run.Conditions, at.place.ConditionsAt(at.finding.Line), at.finding.Conditions), events),
+			Environments: environments(doc, run.Environments, events),
+			Secrets:      append([]document.Secret{}, run.Secrets...),
+			Permissions:  append([]document.Permission{}, run.Permissions...),
+			Started:      run.Started.Plumber.Path,
+			CacheWrite:   cacheWrite(findings, run),
 			place:        at.place,
 		})
 	}
@@ -104,7 +94,7 @@ func environments(doc *document.Document, asked []document.Environment, events [
 	out := []environment{}
 	for _, a := range asked {
 		for _, e := range events {
-			facts := stranger.Facts(e)
+			facts := stranger.KnownValues(e)
 			name, known := expression.Text(a.Name, facts)
 			skipped := slices.ContainsFunc(a.Conditions, func(text string) bool { return expression.Excludes(text, facts) })
 			if skipped || name == "" && a.Unread == "" {

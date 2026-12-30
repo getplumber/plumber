@@ -5,12 +5,12 @@ import "github.com/getplumber/plumber/v1/internal/check"
 
 var (
 	Pipeline          = check.Need{Name: "pipeline", Offline: true}
-	Variables         = check.Need{Name: "variables"}
+	VariableValues    = check.Need{Name: "variables"}
 	Project           = check.Need{Name: "project"}
-	Refs              = check.Need{Name: "refs"}
+	IncludeRefs       = check.Need{Name: "refs"}
 	Scripts           = check.Need{Name: "scripts", Offline: true}
-	Versions          = check.Need{Name: "versions"}
-	SettingsVariables = check.Need{Name: "variable list"}
+	IncludeVersions   = check.Need{Name: "versions"}
+	VariableSettings  = check.Need{Name: "variable list"}
 	ProtectedBranches = check.Need{Name: "protected branches"}
 	Branches          = check.Need{Name: "branches"}
 	ProtectedTags     = check.Need{Name: "protected tags"}
@@ -22,3 +22,7 @@ var (
 	Members           = check.Need{Name: "members"}
 	PolicyProject     = check.Need{Name: "security policy project"}
 )
+
+func WithPaths(needs ...check.Need) []check.Need {
+	return append(needs, check.Optional(VariableSettings))
+}

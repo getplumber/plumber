@@ -20,7 +20,7 @@ func TestArchived(t *testing.T) {
 	assert.Equal(t, "github.workflow.uses.archived", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports, need.Repositories}, ck.Needs)
 	repositories := map[string]model.Repository{"acme/a": {IsArchived: true}}
-	got, err := ck.Input(&document.Document{Facts: document.Facts{Repositories: repositories}})
+	got, err := ck.Input(&document.Document{ImportData: document.ImportData{Repositories: repositories}})
 	require.NoError(t, err)
 	assert.Equal(t, archivedInput{References: []document.Reference{}, Repositories: repositories}, got)
 }

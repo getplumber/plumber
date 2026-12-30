@@ -12,10 +12,10 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
-func TestDocumentHosts(t *testing.T) {
+func TestDocumentJobRuns(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		hosts    []string
+		runs     []string
 		degraded int
 	}
 	tests := []struct {
@@ -39,12 +39,12 @@ jobs:
       - uses: acme/a@v1
         with: {b: "${{ secrets.B }}"}
 `},
-			want: want{hosts: []string{"ci.yml/build if=[] environments=[] secrets=[A:2 B:10 C:5 D:6] permissions=[] places=[ci.yml build []]"}},
+			want: want{runs: []string{"ci.yml/build if=[] environments=[] secrets=[A:2 B:10 C:5 D:6] permissions=[] places=[ci.yml build []]"}},
 		},
 		{
 			name:  "every secret",
 			files: map[string]string{"ci.yml": "on: issues\njobs:\n  build:\n    env: {ALL: \"${{ toJSON(secrets) }}\"}\n"},
-			want:  want{hosts: []string{"ci.yml/build if=[] environments=[] secrets=[*:4] permissions=[] places=[ci.yml build []]"}},
+			want:  want{runs: []string{"ci.yml/build if=[] environments=[] secrets=[*:4] permissions=[] places=[ci.yml build []]"}},
 		},
 		{
 			name: "the actions a job runs, one inside the other, with their conditions",
@@ -52,7 +52,7 @@ jobs:
 				"ci.yml": "on: issues\npermissions: write-all\njobs:\n  build:\n    if: job\n    steps:\n      - uses: ./a\n        if: step\n",
 			},
 			actions: map[string]string{"a": "runs:\n  using: composite\n  steps:\n    - uses: ./b\n      if: inner\n", "b": "runs:\n  using: composite\n  steps:\n    - uses: ./a\n"},
-			want:    want{hosts: []string{"ci.yml/build if=[job] environments=[] secrets=[] permissions=[*:write:2] places=[ci.yml build [] a/action.yml  [step] b/action.yml  [step inner]]"}},
+			want:    want{runs: []string{"ci.yml/build if=[job] environments=[] secrets=[] permissions=[*:write:2] places=[ci.yml build [] a/action.yml  [step] b/action.yml  [step inner]]"}},
 		},
 		{
 			name: "a called workflow, with the secrets it gets and no more permissions than its caller",
@@ -74,7 +74,7 @@ jobs:
 `,
 				"called.yml": "on: workflow_call\njobs:\n  run:\n    if: b\n    permissions: {contents: write, packages: write}\n    env: {K: \"${{ secrets.KEY }}\"}\n",
 			},
-			want: want{hosts: []string{
+			want: want{runs: []string{
 				"called.yml/run if=[a b] environments=[] secrets=[REAL:6] permissions=[contents:write:5] places=[called.yml run []]",
 				"called.yml/run if=[b] environments=[] secrets=[KEY:6] permissions=[contents:write:5] places=[called.yml run []]",
 				"called.yml/run if=[b] environments=[] secrets=[] permissions=[contents:write:5] places=[called.yml run []]",
@@ -86,7 +86,7 @@ jobs:
 				"ci.yml":     "on: issues\njobs:\n  call:\n    permissions: {packages: write}\n    uses: ./.github/workflows/called.yml\n    secrets: {KEY: \"${{ secrets.REAL }}\"}\n",
 				"called.yml": "on: workflow_call\njobs:\n  run:\n    env: {K: \"${{ toJSON(secrets) }}\"}\n",
 			},
-			want: want{hosts: []string{"called.yml/run if=[] environments=[] secrets=[REAL:4] permissions=[packages:write:4] places=[called.yml run []]"}},
+			want: want{runs: []string{"called.yml/run if=[] environments=[] secrets=[REAL:4] permissions=[packages:write:4] places=[called.yml run []]"}},
 		},
 		{
 			name: "the conditions and the environments of the jobs it waits for, in the calling workflow too",
@@ -100,7 +100,7 @@ jobs:
 `,
 				"called.yml": "on: workflow_call\njobs:\n  run: {environment: dev}\n",
 			},
-			want: want{hosts: []string{
+			want: want{runs: []string{
 				"ci.yml/gate if=[g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml gate []]",
 				"ci.yml/build if=[b g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml build []]",
 				"ci.yml/report if=[always()] environments=[] secrets=[] permissions=[] places=[ci.yml report []]",
@@ -129,7 +129,7 @@ jobs:
   joined: {needs: [noerror, success], if: always() && needs.noerror.result == 'success' && needs.success.result == 'success'}
 `,
 			},
-			want: want{hosts: []string{
+			want: want{runs: []string{
 				"ci.yml/gate if=[g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml gate []]",
 				"ci.yml/any if=[always()] environments=[] secrets=[] permissions=[] places=[ci.yml any []]",
 				"ci.yml/success if=[always() && needs.gate.result == 'success' g] environments=[approve:3] secrets=[] permissions=[] places=[ci.yml success []]",
@@ -163,7 +163,7 @@ jobs:
   ask: {if: a, environment: external}
 `,
 			},
-			want: want{hosts: []string{
+			want: want{runs: []string{
 				"approve.yml/ask if=[a] environments=[external:3] secrets=[] permissions=[] places=[approve.yml ask []]",
 				"ci.yml/build if=[a] environments=[external:3] secrets=[] permissions=[] places=[ci.yml build []]",
 				"ci.yml/success if=[always() && needs.approve.result == 'success' a] environments=[external:3] secrets=[] permissions=[] places=[ci.yml success []]",
@@ -181,24 +181,24 @@ jobs:
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			doc := documentOf(t, tt.files, tt.actions)
-			hosts := doc.Hosts()
+			runs := doc.JobRuns()
 			assert.Len(t, doc.Degraded.List(), tt.want.degraded)
 			if tt.want.degraded > 0 {
 				return
 			}
 			var got []string
-			for _, h := range hosts {
-				got = append(got, describe(h))
+			for _, run := range runs {
+				got = append(got, describe(run))
 			}
-			assert.ElementsMatch(t, tt.want.hosts, got)
+			assert.ElementsMatch(t, tt.want.runs, got)
 		})
 	}
 }
 
-func TestDocumentCallHosts(t *testing.T) {
+func TestDocumentCallingJobs(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		hosts []string
+		runs []string
 	}
 	tests := []struct {
 		name  string
@@ -222,7 +222,7 @@ jobs:
 `,
 				"called.yml": "on: workflow_call\njobs:\n  inner:\n    uses: acme/ci/.github/workflows/y.yml@v1\n    secrets: {token: \"${{ secrets.B }}\"}\n",
 			},
-			want: want{hosts: []string{
+			want: want{runs: []string{
 				"ci.yml/named if=[] environments=[] secrets=[A:7] permissions=[contents:write:6] places=[ci.yml named []]",
 				"ci.yml/all if=[] environments=[] secrets=[*:10] permissions=[] places=[ci.yml all []]",
 				"called.yml/inner if=[] environments=[] secrets=[B:5] permissions=[] places=[called.yml inner []]",
@@ -233,17 +233,17 @@ jobs:
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var got []string
-			for _, h := range documentOf(t, tt.files, nil).CallHosts() {
-				got = append(got, describe(h))
+			for _, run := range documentOf(t, tt.files, nil).CallingJobs() {
+				got = append(got, describe(run))
 			}
-			assert.ElementsMatch(t, tt.want.hosts, got)
+			assert.ElementsMatch(t, tt.want.runs, got)
 		})
 	}
 }
 
 func nested() map[string]string {
 	out := map[string]string{}
-	for i := range maxHostDepth {
+	for i := range maxCallDepth {
 		steps := strings.Repeat(fmt.Sprintf("    - uses: ./a%d\n", i+1), 4)
 		out[fmt.Sprintf("a%d", i)] = "runs:\n  using: composite\n  steps:\n" + steps
 	}
@@ -267,16 +267,16 @@ func documentOf(t *testing.T, files, actions map[string]string) *Document {
 	return doc
 }
 
-func describe(h Host) string {
+func describe(run JobRun) string {
 	short := func(path string) string { return path[len(model.WorkflowsDir)+1:] }
 	secrets, permissions, places := []string{}, []string{}, []string{}
-	for _, s := range h.Secrets {
+	for _, s := range run.Secrets {
 		secrets = append(secrets, fmt.Sprintf("%s:%d", s.Name, s.Line))
 	}
-	for _, p := range h.Permissions {
+	for _, p := range run.Permissions {
 		permissions = append(permissions, fmt.Sprintf("%s:%s:%d", p.Scope, p.Level, p.Line))
 	}
-	for i, p := range h.Places {
+	for i, p := range run.Places {
 		file := p.File
 		if i == 0 {
 			file = short(file)
@@ -284,14 +284,14 @@ func describe(h Host) string {
 		places = append(places, fmt.Sprintf("%s %s %v", file, p.Job, p.Conditions))
 	}
 	environments := []string{}
-	for _, e := range h.Environments {
+	for _, e := range run.Environments {
 		name := e.Name
 		if e.Unread != "" {
 			name = e.Unread + " unread"
 		}
 		environments = append(environments, fmt.Sprintf("%s:%d", name, e.Line))
 	}
-	return fmt.Sprintf("%s/%s if=%v environments=%v secrets=%v permissions=%v places=%v", short(h.Workflow.Plumber.Path), h.Job.ID, h.Conditions, environments, secrets, permissions, places)
+	return fmt.Sprintf("%s/%s if=%v environments=%v secrets=%v permissions=%v places=%v", short(run.Workflow.Plumber.Path), run.Job.ID, run.Conditions, environments, secrets, permissions, places)
 }
 
 func TestPlaceConditionsAt(t *testing.T) {

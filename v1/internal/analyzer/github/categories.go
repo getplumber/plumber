@@ -14,9 +14,9 @@ import (
 
 const queryAdvisories = 50
 
-func (f *facts) categories(ctx context.Context, s *providergithub.Session) {
+func (r *importReader) categories(ctx context.Context, s *providergithub.Session) {
 	ids := map[string]bool{}
-	for _, vulnerabilities := range f.doc.Facts.Vulnerabilities {
+	for _, vulnerabilities := range r.doc.ImportData.Vulnerabilities {
 		for _, v := range vulnerabilities {
 			if v.Advisory.WithdrawnAt == "" {
 				ids[v.Advisory.GhsaID] = true
@@ -24,19 +24,19 @@ func (f *facts) categories(ctx context.Context, s *providergithub.Session) {
 		}
 	}
 	for chunk := range slices.Chunk(slices.Sorted(maps.Keys(ids)), queryAdvisories) {
-		f.readCategories(ctx, s.GraphQL, chunk)
+		r.readCategories(ctx, s.GraphQL, chunk)
 	}
 }
 
-func (f *facts) readCategories(ctx context.Context, client *ghapi.GraphQLClient, ids []string) {
+func (r *importReader) readCategories(ctx context.Context, client *ghapi.GraphQLClient, ids []string) {
 	add := func(part []string, got answers[model.Categories]) {
 		for i, id := range part {
 			answer, err := got.of(advisoriesAlias(i))
 			if err != nil {
-				f.in.Degraded.NotRead("the category of the advisory "+id, reason(err))
+				r.in.Degraded.NotRead("the category of the advisory "+id, reason(err))
 				continue
 			}
-			f.doc.Facts.Categories[id] = answer.IDs()
+			r.doc.ImportData.Categories[id] = answer.IDs()
 		}
 	}
 	inHalves(ids, func(part []string) error {

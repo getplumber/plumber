@@ -13,29 +13,17 @@ type Pipeline struct {
 	ConfigPath string
 	Files      fs.FS
 	Merged     []byte
-	Includes   []Include
+	Includes   []ResolvedInclude
 	LintError  error
 }
 
-type Project struct {
-	Path          string `json:"path"`
-	Host          string `json:"host"`
-	RegistryHost  string `json:"registry_host"`
-	DefaultBranch string `json:"default_branch"`
-}
-
-type LintInclude struct {
+type ResolvedInclude struct {
 	Type     string
 	Location string
-}
+	Project  string
+	Ref      string
 
-type Include struct {
-	LintInclude
-
-	Project string
-	Ref     string
-
-	Plumber IncludeFacts
+	Plumber ResolvedIncludeFacts
 }
 
 func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {

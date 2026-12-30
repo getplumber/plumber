@@ -29,7 +29,7 @@ func KnownCVEs(cfg configworkflow.KnownCVEs) check.Check {
 
 func cvesOf(doc *document.Document) cvesInput {
 	in := cvesInput{References: doc.References(), Versions: map[string]*model.Span{}, Advisories: map[string][]advisory{}}
-	for repository, vulnerabilities := range doc.Facts.Vulnerabilities {
+	for repository, vulnerabilities := range doc.ImportData.Vulnerabilities {
 		for _, v := range vulnerabilities {
 			bounds, ok := model.Bounds(v.VulnerableVersionRange)
 			in.Advisories[repository] = append(in.Advisories[repository], advisory{
@@ -38,7 +38,7 @@ func cvesOf(doc *document.Document) cvesInput {
 		}
 	}
 	for _, ref := range in.References {
-		versions := versionsOf(ref, doc.Facts.Tags)
+		versions := versionsOf(ref, doc.ImportData.Tags)
 		if versions != nil && len(in.Advisories[ref.Repository]) > 0 {
 			in.Versions[ref.Revision] = versions
 		}

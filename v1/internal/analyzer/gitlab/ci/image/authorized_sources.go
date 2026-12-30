@@ -31,7 +31,7 @@ type sourcedImage struct {
 func AuthorizedSources(cfg configci.AuthorizedSources) check.Check {
 	return check.New("authorized_sources", "gitlab.ci.image.authorized_sources", cfg, func(doc *document.Document) (any, error) {
 		return authorizedSourcesInputOf(jobImages(doc.CI), cfg), nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.Variables))
+	}).WithNeeds(need.Pipeline, check.Optional(need.VariableValues))
 }
 
 func authorizedSourcesInputOf(images []sharedimage.Image, cfg configci.AuthorizedSources) authorizedSourcesInput {

@@ -19,7 +19,7 @@ func TestMissingRefs(t *testing.T) {
 	assert.Equal(t, "github.workflow.uses.missing_refs", ck.Policy)
 	assert.Equal(t, []check.Need{need.Workflows, need.Imports, need.Revisions}, ck.Needs)
 	revisions := map[string]document.Revision{"acme/a@v1": {}}
-	got, err := ck.Input(&document.Document{Facts: document.Facts{Revisions: revisions}})
+	got, err := ck.Input(&document.Document{ImportData: document.ImportData{Revisions: revisions}})
 	require.NoError(t, err)
 	assert.Equal(t, missingRefsInput{References: []document.Reference{}, Revisions: revisions}, got)
 }

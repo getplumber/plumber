@@ -51,7 +51,7 @@ func TestAuthorizedSources(t *testing.T) {
 			assert.Equal(t, "github.workflow.uses.authorized_sources", ck.Policy)
 			assert.Equal(t, []check.Need{need.Workflows, need.Imports, check.Optional(need.Repositories)}, ck.Needs)
 			assert.Equal(t, tt.want.notices, ck.OfflineNotices)
-			got, err := ck.Input(&document.Document{Repository: "github.com/o/r", Facts: document.Facts{Repositories: repositories}})
+			got, err := ck.Input(&document.Document{Repository: "github.com/o/r", ImportData: document.ImportData{Repositories: repositories}})
 			require.NoError(t, err)
 			assert.Equal(t, sourcesInput{
 				References: []document.Reference{}, Repositories: repositories, Repository: "o/r", Config: tt.want.settings,

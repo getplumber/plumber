@@ -32,8 +32,8 @@ type tagList struct {
 	err        error
 }
 
-func (f *facts) versions(ctx context.Context, s *providergithub.Session) {
-	lists := f.tagLists()
+func (r *importReader) versions(ctx context.Context, s *providergithub.Session) {
+	lists := r.tagLists()
 	var g errgroup.Group
 	g.SetLimit(parallelQueries)
 	for chunk := range slices.Chunk(lists, queryTags) {
@@ -52,24 +52,24 @@ func (f *facts) versions(ctx context.Context, s *providergithub.Session) {
 	_ = g.Wait() //nolint:errcheck // each list keeps its own error
 	for _, l := range lists {
 		if l.err != nil {
-			f.in.Degraded.NotRead("the tags of "+l.repository.Repository(), reason(l.err))
+			r.in.Degraded.NotRead("the tags of "+l.repository.Repository(), reason(l.err))
 		}
 		for sha, tag := range l.pins {
 			pin := document.TagKey(l.repository.Repository(), sha)
-			f.doc.Facts.Tags[pin] = tag
+			r.doc.ImportData.Tags[pin] = tag
 			if l.err == nil && model.TagVersions(tag) == nil {
-				f.in.Log.Warn().Msgf("github: no version tag points at %s, so its version isn't known and its advisories aren't checked", pin)
+				r.in.Log.Warn().Msgf("github: no version tag points at %s, so its version isn't known and its advisories aren't checked", pin)
 			}
 		}
 	}
 }
 
-func (f *facts) tagLists() []*tagList {
+func (r *importReader) tagLists() []*tagList {
 	var out []*tagList
 	lists := map[string]*tagList{}
-	for _, pin := range f.pins {
+	for _, pin := range r.pins {
 		repository := pin.Repository()
-		if len(f.doc.Facts.Vulnerabilities[repository]) == 0 {
+		if len(r.doc.ImportData.Vulnerabilities[repository]) == 0 {
 			continue
 		}
 		if lists[repository] == nil {

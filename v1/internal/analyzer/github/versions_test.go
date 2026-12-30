@@ -51,7 +51,7 @@ func (r remoteTags) answer(vars map[string]string) (data map[string]any, failure
 	return data, failures
 }
 
-func TestFactsVersions(t *testing.T) {
+func TestImportReaderVersions(t *testing.T) {
 	t.Parallel()
 	one, two := strings.Repeat("1", 40), strings.Repeat("2", 40)
 	pin := func(repo, sha string) model.Reference { return model.Reference{Owner: "acme", Repo: repo, Ref: sha} }
@@ -140,9 +140,9 @@ func TestFactsVersions(t *testing.T) {
 			var logs bytes.Buffer
 			client, queries := gitHub(t, "github.com", tt.remote.answer, func(vars map[string]string) int { return tt.status[len(vars["owner1"])] })
 			in := analyzer.Input{Log: zerolog.New(&logs), Degraded: &analyzer.Degraded{}}
-			f := newFacts(in, &document.Document{}, reading(need.Advisories))
+			f := newImportReader(in, &document.Document{}, reading(need.Advisories))
 			for _, repo := range []string{"acme/a", "acme/b"} {
-				f.doc.Facts.Vulnerabilities[repo] = []model.SecurityVulnerability{vulnerable(repo, "GHSA-1")}
+				f.doc.ImportData.Vulnerabilities[repo] = []model.SecurityVulnerability{vulnerable(repo, "GHSA-1")}
 			}
 			for _, ref := range tt.pins {
 				f.asks(ref)
@@ -150,7 +150,7 @@ func TestFactsVersions(t *testing.T) {
 			s, err := client.Session(t.Context())
 			require.NoError(t, err)
 			f.versions(t.Context(), s)
-			assert.Equal(t, tt.want.tags, f.doc.Facts.Tags)
+			assert.Equal(t, tt.want.tags, f.doc.ImportData.Tags)
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.Equal(t, tt.want.queries, queries.Load())
 			if tt.want.logs == "" {

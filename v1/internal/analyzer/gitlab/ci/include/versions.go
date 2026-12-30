@@ -19,33 +19,33 @@ type versionedInclude struct {
 
 func versionedOf(doc *document.Document) []versionedInclude {
 	out := []versionedInclude{}
-	known := predefined(doc.Project)
+	known := knownVariables(doc.Project)
 	for _, inc := range doc.CI.Includes {
 		version := versionOf(inc)
 		if version == "" {
 			continue
 		}
 		out = append(out, versionedInclude{
-			Source: inc.Source(), Project: projectOf(inc, known), Version: version, Latest: inc.Plumber.Latest,
+			Source: inc.Address(), Project: projectOf(inc, known), Version: version, Latest: inc.Plumber.Latest,
 			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}
 	return out
 }
 
-func versionOf(inc model.Included) string {
+func versionOf(inc model.IncludeEntry) string {
 	if _, version, ok := model.PinnedVersion(inc.Ref); inc.Plumber.Kind == "project" && ok {
 		return version
 	}
 	return inc.Ref
 }
 
-func projectOf(inc model.Included, known map[string]string) string {
+func projectOf(inc model.IncludeEntry, known map[string]string) string {
 	if inc.Plumber.Kind == model.ComponentKind {
-		return strings.ToLower(expand(inc.Source(), known))
+		return strings.ToLower(expandKnown(inc.Address(), known))
 	}
 	if inc.Project == "" {
 		return ""
 	}
-	return strings.ToLower(strings.TrimPrefix(known[document.HostVariable]+"/"+expand(inc.Project, known), "/"))
+	return strings.ToLower(strings.TrimPrefix(known[document.HostVariable]+"/"+expandKnown(inc.Project, known), "/"))
 }

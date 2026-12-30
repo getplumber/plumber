@@ -39,7 +39,7 @@ func TestCvesOf(t *testing.T) {
 		Workflows: []*model.Workflow{{Jobs: []model.Job{{Steps: []model.Step{
 			{Uses: "acme/safe@v1.0.0"}, {Uses: "acme/a@v1.0.0"}, {Uses: "acme/a@" + sha}, {Uses: "acme/a@main"},
 		}}}}},
-		Facts: document.Facts{
+		ImportData: document.ImportData{
 			Vulnerabilities: map[string][]model.SecurityVulnerability{"acme/a": {vulnerable("GHSA-1", "< 2.0.0"), vulnerable("GHSA-2", "~> 2"), withdrawn}},
 			Tags:            map[string]string{"acme/a@" + strings.ToLower(sha): "v1.5.0"},
 		},

@@ -35,7 +35,7 @@ func PinnedBySHA(cfg configworkflow.PinnedBySHA) check.Check {
 	}
 	return check.New("pinned_by_sha", "github.workflow.uses.pinned_by_sha", cfg, func(doc *document.Document) (any, error) {
 		return pinnedInput{
-			References: doc.References(), Revisions: doc.Facts.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
+			References: doc.References(), Revisions: doc.ImportData.Revisions, Lockfile: doc.Lockfile, Callers: doc.Callers(),
 			Repository: doc.RepositoryPath(), Config: settings,
 		}, nil
 	}).WithNeeds(need.Workflows, need.Imports, check.Optional(need.Revisions), check.Optional(need.Lockfile)).

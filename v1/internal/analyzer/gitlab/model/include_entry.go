@@ -15,13 +15,13 @@ const ComponentKind = "component"
 
 var placeholder = regexp.MustCompile(`\$\[\[.*?\]\]|\$\{\w+\}|\$\w+`)
 
-type Included struct {
+type IncludeEntry struct {
 	Location  string
 	Project   string
 	Ref       string
 	Integrity string
 
-	Plumber IncludedFacts
+	Plumber IncludeEntryFacts
 }
 
 func PinnedVersion(ref string) (name, version string, ok bool) {
@@ -38,7 +38,7 @@ func Kind(includeType string) string {
 	return includeType
 }
 
-func NewIncluded(kind, location, ref string) Included {
+func NewIncludeEntry(kind, location, ref string) IncludeEntry {
 	path := location
 	if kind == ComponentKind {
 		path, ref = componentPath(location)
@@ -54,7 +54,7 @@ func NewIncluded(kind, location, ref string) Included {
 	if name, _, ok := PinnedVersion(ref); kind == "project" && ok {
 		add(name)
 	}
-	return Included{Location: location, Ref: ref, Plumber: IncludedFacts{Kind: kind, Path: path, Names: names}}
+	return IncludeEntry{Location: location, Ref: ref, Plumber: IncludeEntryFacts{Kind: kind, Path: path, Names: names}}
 }
 
 func componentPath(location string) (path, version string) {
@@ -65,10 +65,10 @@ func componentPath(location string) (path, version string) {
 	return path, version
 }
 
-func (s Source) Included() []Included {
-	var out []Included
+func (s Source) IncludeEntries() []IncludeEntry {
+	var out []IncludeEntry
 	for _, n := range s.entries() {
-		for _, inc := range included(n) {
+		for _, inc := range includeEntries(n) {
 			inc.Plumber.File = s.File
 			out = append(out, inc)
 		}
@@ -76,7 +76,7 @@ func (s Source) Included() []Included {
 	return out
 }
 
-func (inc Included) Source() string {
+func (inc IncludeEntry) Address() string {
 	if inc.Plumber.Kind == ComponentKind {
 		source, _, _ := strings.CutLast(inc.Location, "@")
 		return source
@@ -84,7 +84,7 @@ func (inc Included) Source() string {
 	return inc.Location
 }
 
-func (inc Included) Entry(own []Included) (file string, line int) {
+func (inc IncludeEntry) WrittenAt(own []IncludeEntry) (file string, line int) {
 	written := inc.writtenIn(own)
 	if len(written) == 0 {
 		return "", 0
@@ -92,7 +92,7 @@ func (inc Included) Entry(own []Included) (file string, line int) {
 	return written[0].Plumber.File, written[0].Plumber.Line
 }
 
-func (inc Included) IntegrityIn(all []Included) string {
+func (inc IncludeEntry) IntegrityIn(all []IncludeEntry) string {
 	found := ""
 	for _, w := range inc.writtenIn(all) {
 		if w.Integrity == "" {
@@ -103,9 +103,9 @@ func (inc Included) IntegrityIn(all []Included) string {
 	return found
 }
 
-func (inc Included) writtenIn(all []Included) []Included {
+func (inc IncludeEntry) writtenIn(all []IncludeEntry) []IncludeEntry {
 	path := strings.TrimPrefix(inc.Plumber.Path, "/")
-	var same, variable []Included
+	var same, variable []IncludeEntry
 	for _, w := range all {
 		written := strings.TrimPrefix(w.Plumber.Path, "/")
 		switch {
@@ -137,25 +137,25 @@ func sameRef(written, resolved string) bool {
 	return written == resolved || written == "" && resolved == "HEAD" || strings.Contains(written, "$")
 }
 
-func included(n *yaml.Node) []Included {
+func includeEntries(n *yaml.Node) []IncludeEntry {
 	if n.Kind == yaml.ScalarNode {
-		inc := NewIncluded("local", n.Value, "")
+		inc := NewIncludeEntry("local", n.Value, "")
 		if strings.HasPrefix(n.Value, "https://") || strings.HasPrefix(n.Value, "http://") {
-			inc = NewIncluded("remote", n.Value, "")
+			inc = NewIncludeEntry("remote", n.Value, "")
 		}
 		inc.Plumber.Line = n.Line
-		return []Included{inc}
+		return []IncludeEntry{inc}
 	}
 	if inc, ok := oneFile(n); ok {
-		return []Included{inc}
+		return []IncludeEntry{inc}
 	}
 	return projectFiles(n)
 }
 
-func oneFile(n *yaml.Node) (inc Included, ok bool) {
+func oneFile(n *yaml.Node) (inc IncludeEntry, ok bool) {
 	for _, kind := range []string{"local", "remote", "template", ComponentKind} {
 		if v := yamldoc.Value(n, kind); v != nil && v.Kind == yaml.ScalarNode {
-			inc = NewIncluded(kind, v.Value, "")
+			inc = NewIncludeEntry(kind, v.Value, "")
 			inc.Plumber.Line = v.Line
 			if integrity := yamldoc.Value(n, "integrity"); integrity != nil && kind == "remote" {
 				inc.Integrity = integrity.Value
@@ -163,10 +163,10 @@ func oneFile(n *yaml.Node) (inc Included, ok bool) {
 			return inc, true
 		}
 	}
-	return Included{}, false
+	return IncludeEntry{}, false
 }
 
-func projectFiles(n *yaml.Node) []Included {
+func projectFiles(n *yaml.Node) []IncludeEntry {
 	project := yamldoc.Value(n, "project")
 	if project == nil {
 		return nil
@@ -180,11 +180,11 @@ func projectFiles(n *yaml.Node) []Included {
 	if files[0] != nil && files[0].Kind == yaml.SequenceNode {
 		files = files[0].Content
 	}
-	var out []Included
+	var out []IncludeEntry
 	for _, f := range files {
 		if f != nil && yamldoc.Resolve(f).Kind == yaml.ScalarNode {
 			f = yamldoc.Resolve(f)
-			inc := NewIncluded("project", f.Value, ref)
+			inc := NewIncludeEntry("project", f.Value, ref)
 			inc.Project, inc.Plumber.Line = project.Value, cmp.Or(line, f.Line)
 			out = append(out, inc)
 		}

@@ -243,21 +243,21 @@ func TestImporterSources(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, newImporter(in, doc, reading(need.Sources)).run(t.Context()))
 			var sources map[string]source
-			for key, s := range doc.Facts.Sources {
+			for key, s := range doc.ImportData.Sources {
 				if sources == nil {
 					sources = map[string]source{}
 				}
 				sources[key] = *flat(s)
 			}
 			assert.Equal(t, tt.want.sources, sources)
-			assert.Equal(t, tt.want.own, flat(doc.Facts.OwnSource))
+			assert.Equal(t, tt.want.own, flat(doc.ImportData.OwnSource))
 			assert.Equal(t, tt.want.degraded, in.Degraded.List())
 			assert.Equal(t, tt.want.asked, served.asked.Load())
 		})
 	}
 }
 
-func TestFactsReadSources(t *testing.T) {
+func TestImportReaderReadSources(t *testing.T) {
 	t.Parallel()
 	client, _ := gitHub(t, "github.com", remoteFiles{}.answer, func(map[string]string) int { return 0 })
 	served := &contents{status: http.StatusBadGateway}
@@ -265,7 +265,7 @@ func TestFactsReadSources(t *testing.T) {
 	s, err := client.Session(t.Context())
 	require.NoError(t, err)
 	in := analyzer.Input{Degraded: &analyzer.Degraded{}}
-	f := newFacts(in, &document.Document{}, reading(need.Sources))
+	f := newImportReader(in, &document.Document{}, reading(need.Sources))
 	src := &document.Source{}
 	for i := range parallelSources * 4 {
 		at := fetch{owner: "acme", repo: "a", commit: "def", path: fmt.Sprintf("%d.js", i)}

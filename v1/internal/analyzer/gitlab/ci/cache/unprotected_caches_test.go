@@ -30,7 +30,7 @@ func TestUnprotectedCaches(t *testing.T) {
 			jobs: []model.Job{{Name: "lint"}, {Name: "publish", Caches: []model.Cache{{Plumber: model.CacheFacts{Name: "npm", Stored: true}}}}},
 			want: want{
 				name: "unprotected_caches", policy: "gitlab.ci.cache.unprotected_caches",
-				needs: []check.Need{need.Pipeline, check.Optional(need.SettingsVariables)},
+				needs: []check.Need{need.Pipeline, check.Optional(need.VariableSettings)},
 				input: unprotectedCachesInput{Jobs: []cacheJob{{Name: "publish", Caches: []document.Cache{{Name: "npm", FallbackKeys: []string{}}}}}},
 			},
 		},

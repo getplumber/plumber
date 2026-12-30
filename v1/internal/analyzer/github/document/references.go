@@ -6,7 +6,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 )
 
-type Facts struct {
+type ImportData struct {
 	Repositories    map[string]model.Repository
 	Revisions       map[string]Revision
 	Vulnerabilities map[string][]model.SecurityVulnerability
@@ -62,7 +62,7 @@ type Reference struct {
 func (r Reference) named(from model.Reference) Reference {
 	owner, repo, dir, ref := model.SplitUses(r.Uses)
 	target := model.Reference{Owner: owner, Repo: repo, Path: dir, Ref: ref}
-	r.Ref, r.Local, r.CommitSHA = ref, model.IsLocal(r.Uses), model.IsCommitSHA(ref)
+	r.Ref, r.Local, r.CommitSHA = ref, !model.NamesRepository(r.Uses), model.IsCommitSHA(ref)
 	if owner != "" && repo != "" {
 		r.Name, r.Owner = model.FoldName(target.Name()), strings.ToLower(owner)
 		r.Repository, r.Revision = target.Repository(), target.Revision()

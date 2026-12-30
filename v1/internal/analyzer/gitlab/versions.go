@@ -29,7 +29,7 @@ type release struct {
 	components []string
 }
 
-func lookupOf(inc *model.Include) (lookup, bool) {
+func lookupOf(inc *model.ResolvedInclude) (lookup, bool) {
 	switch {
 	case inc.Project == "":
 		return lookup{}, false
@@ -43,7 +43,7 @@ func lookupOf(inc *model.Include) (lookup, bool) {
 	return lookup{}, false
 }
 
-func (r *reader) latestVersions(ctx context.Context, includes []model.Include) {
+func (r *reader) latestVersions(ctx context.Context, includes []model.ResolvedInclude) {
 	found := readEach(includes, lookupOf, func(l lookup) []release {
 		releases, err := r.releases(ctx, l)
 		if err != nil {
@@ -111,7 +111,7 @@ func (r *reader) catalog(ctx context.Context, project string) ([]release, error)
 	return out, nil
 }
 
-func versionsOf(releases []release, inc *model.Include) []string {
+func versionsOf(releases []release, inc *model.ResolvedInclude) []string {
 	component := ""
 	if inc.Type == componentType {
 		component, _, _ = strings.CutLast(path.Base(inc.Location), "@")

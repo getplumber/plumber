@@ -5,6 +5,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
@@ -20,7 +21,7 @@ type injectedTextInput struct {
 type injectedJob struct {
 	job
 
-	Link link `json:"link"`
+	Link attack.Link `json:"link"`
 }
 
 func injectedText(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
@@ -39,7 +40,7 @@ func injectedJobs(doc *document.Document, findings []finding.Finding) []injected
 		if !f.HasRefsFrom(scriptChecks) {
 			continue
 		}
-		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: linkOf(f)})
+		out = append(out, injectedJob{job: jobOf(jobs[f.Job]), Link: attack.LinkOf(f)})
 	}
 	return out
 }

@@ -53,7 +53,7 @@ func vulnerabilities(ref model.Reference, got answers[repositoryAnswer], alias s
 	}), nil
 }
 
-type facts struct {
+type importReader struct {
 	in     analyzer.Input
 	doc    *document.Document
 	wanted asks
@@ -63,13 +63,13 @@ type facts struct {
 	sources []sourceFile
 }
 
-func newFacts(in analyzer.Input, doc *document.Document, controls []check.Control) *facts {
-	doc.Facts = document.Facts{
+func newImportReader(in analyzer.Input, doc *document.Document, controls []check.Control) *importReader {
+	doc.ImportData = document.ImportData{
 		Repositories: map[string]model.Repository{}, Revisions: map[string]document.Revision{},
 		Vulnerabilities: map[string][]model.SecurityVulnerability{}, Tags: map[string]string{},
 		Sources: map[string]*document.Source{}, Categories: map[string][]string{},
 	}
-	return &facts{
+	return &importReader{
 		in: in, doc: doc, asked: map[string]bool{},
 		wanted: asks{
 			repository: check.AnyReads(controls, need.Repositories),
@@ -81,49 +81,49 @@ func newFacts(in analyzer.Input, doc *document.Document, controls []check.Contro
 	}
 }
 
-func (f *facts) asks(ref model.Reference) asks {
+func (r *importReader) asks(ref model.Reference) asks {
 	first := func(key string) bool {
-		seen := f.asked[key]
-		f.asked[key] = true
+		seen := r.asked[key]
+		r.asked[key] = true
 		return !seen
 	}
 	repository, revision := first(ref.Repository()), first(ref.Revision())
-	if f.wanted.advisories && revision && model.IsCommitSHA(ref.Ref) {
-		f.pins = append(f.pins, ref)
+	if r.wanted.advisories && revision && model.IsCommitSHA(ref.Ref) {
+		r.pins = append(r.pins, ref)
 	}
 	return asks{
-		repository: repository && f.wanted.repository,
-		advisories: repository && f.wanted.advisories,
-		revision:   revision && f.wanted.revision,
-		immutable:  revision && f.wanted.immutable,
-		sources:    f.wanted.sources && scansSource(ref),
+		repository: repository && r.wanted.repository,
+		advisories: repository && r.wanted.advisories,
+		revision:   revision && r.wanted.revision,
+		immutable:  revision && r.wanted.immutable,
+		sources:    r.wanted.sources && scansSource(ref),
 	}
 }
 
-func (f *facts) enterprise(queued []imported) {
-	if f.wanted.advisories {
-		f.in.Log.Warn().Msg("github: GitHub Enterprise Server, the advisories of the actions aren't read, so known_cves finds nothing")
+func (r *importReader) enterprise(queued []imported) {
+	if r.wanted.advisories {
+		r.in.Log.Warn().Msg("github: GitHub Enterprise Server, the advisories of the actions aren't read, so known_cves finds nothing")
 	}
-	if f.wanted.immutable {
-		f.in.Log.Warn().Msg("github: GitHub Enterprise Server, the immutable releases aren't read, so pinned_by_sha also flags their tags")
+	if r.wanted.immutable {
+		r.in.Log.Warn().Msg("github: GitHub Enterprise Server, the immutable releases aren't read, so pinned_by_sha also flags their tags")
 	}
-	f.wanted.advisories, f.wanted.immutable = false, false
+	r.wanted.advisories, r.wanted.immutable = false, false
 	for n := range queued {
 		queued[n].asks.advisories, queued[n].asks.immutable = false, false
 	}
 }
 
-func (f *facts) add(imp imported, d definition) {
+func (r *importReader) add(imp imported, d definition) {
 	if d.answer != nil && imp.asks.repository {
-		f.doc.Facts.Repositories[imp.ref.Repository()] = d.answer.Repository
+		r.doc.ImportData.Repositories[imp.ref.Repository()] = d.answer.Repository
 	}
 	if d.answer != nil && imp.asks.revision {
-		f.doc.Facts.Revisions[imp.ref.Revision()] = document.NewRevision(d.answer.Revision)
+		r.doc.ImportData.Revisions[imp.ref.Revision()] = document.NewRevision(d.answer.Revision)
 	}
 	if d.advisoriesErr != nil {
-		f.in.Degraded.NotRead("the advisories of "+imp.ref.Repository(), reason(d.advisoriesErr))
+		r.in.Degraded.NotRead("the advisories of "+imp.ref.Repository(), reason(d.advisoriesErr))
 	}
 	if len(d.vulnerabilities) > 0 {
-		f.doc.Facts.Vulnerabilities[imp.ref.Repository()] = d.vulnerabilities
+		r.doc.ImportData.Vulnerabilities[imp.ref.Repository()] = d.vulnerabilities
 	}
 }

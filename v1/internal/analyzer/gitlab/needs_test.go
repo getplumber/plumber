@@ -79,12 +79,12 @@ func TestReaderNeeds(t *testing.T) {
 		reads []string
 		want  want
 	}{
-		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.Refs.Name}, want: want{lints: 1, collides: true}},
-		{name: "the refs alone read the pipeline first", reads: []string{need.Refs.Name}, want: want{lints: 1, collides: true}},
+		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.IncludeRefs.Name}, want: want{lints: 1, collides: true}},
+		{name: "the refs alone read the pipeline first", reads: []string{need.IncludeRefs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1}},
 		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
-		{name: "the refs and the versions read together", reads: []string{need.Refs.Name, need.Versions.Name}, want: want{lints: 1, collides: true, latest: "1.2"}},
-		{name: "the versions alone read the pipeline first", reads: []string{need.Versions.Name}, want: want{lints: 1, latest: "1.2"}},
+		{name: "the refs and the versions read together", reads: []string{need.IncludeRefs.Name, need.IncludeVersions.Name}, want: want{lints: 1, collides: true, latest: "1.2"}},
+		{name: "the versions alone read the pipeline first", reads: []string{need.IncludeVersions.Name}, want: want{lints: 1, latest: "1.2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

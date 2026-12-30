@@ -17,7 +17,7 @@ import (
 
 type Config struct {
 	Variables map[string]Variable `json:"variables,omitempty"`
-	Includes  []Included          `json:"includes"`
+	Includes  []IncludeEntry      `json:"includes"`
 	Workflow  Workflow            `json:"workflow,omitzero"`
 	Jobs      []Job               `json:"jobs"`
 
@@ -121,7 +121,7 @@ func merge(main Source, includes []Source) (*Config, error) {
 		return nil, fmt.Errorf("parse %s: %w", main.File, main.err)
 	}
 	c := &Config{
-		Includes: []Included{}, Jobs: []Job{}, Plumber: ConfigFacts{Path: main.File, ProjectFiles: []string{main.File}},
+		Includes: []IncludeEntry{}, Jobs: []Job{}, Plumber: ConfigFacts{Path: main.File, ProjectFiles: []string{main.File}},
 		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{}, left: maxConfigItems,
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
@@ -296,8 +296,8 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.When = c.setting(c.first(chain, "when"))
 	rules := c.first(chain, "rules")
 	j.Plumber.RuleWhens, j.Plumber.OwnRules = c.ruleWhens(rules), c.own(rules.file)
-	j.Rules, j.Only = c.rules(rules), c.refs(c.first(chain, "only"))
-	j.Except, j.Environment = c.refs(c.first(chain, "except")), c.environment(chain)
+	j.Rules, j.Only = c.rules(rules), c.stringList(c.first(chain, "only"))
+	j.Except, j.Environment = c.stringList(c.first(chain, "except")), c.environment(chain)
 	j.Tags, j.Plumber.UnresolvedTags = c.tags(chain, gap, inherit)
 	j.Plumber.Keywords, j.Plumber.Reports, j.Plumber.Matrix = keywords(chain), c.reports(chain), c.matrix(chain)
 	return j

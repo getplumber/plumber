@@ -18,7 +18,9 @@ var strangerEvents = []string{"discussion", "discussion_comment", "issue_comment
 
 func environments(ctx context.Context, in analyzer.Input, doc *document.Document) ([]model.Environment, error) {
 	if !slices.ContainsFunc(doc.Workflows, func(w *model.Workflow) bool {
-		return slices.ContainsFunc(w.Jobs, func(j model.Job) bool { return j.Environment.Value != "" || j.Uses != "" && !model.IsLocal(j.Uses) })
+		return slices.ContainsFunc(w.Jobs, func(j model.Job) bool {
+			return j.Environment.Value != "" || j.Uses != "" && model.NamesRepository(j.Uses)
+		})
 	}) {
 		return nil, nil
 	}

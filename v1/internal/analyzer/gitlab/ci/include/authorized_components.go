@@ -51,12 +51,11 @@ func AuthorizedComponents(cfg configci.AuthorizedComponents) check.Check {
 }
 
 func componentSourcesOf(doc *document.Document, cfg configci.AuthorizedComponents) componentSourcesInput {
-	known := predefined(doc.Project)
-	group, _, _ := strings.Cut(known["CI_PROJECT_PATH"], "/")
+	known := knownVariables(doc.Project)
 	in := componentSourcesInput{
 		Components: []sourcedComponent{},
 		Host:       known[document.HostVariable],
-		Group:      group,
+		Group:      doc.Project.Group(),
 		Config: componentSourcesSettings{
 			TrustedComponents:             []string{},
 			TrustSameGroupComponents:      cfg.TrustSameGroupComponents,
@@ -68,20 +67,20 @@ func componentSourcesOf(doc *document.Document, cfg configci.AuthorizedComponent
 		if inc.Plumber.Kind != model.ComponentKind {
 			continue
 		}
-		source := expand(inc.Source(), known)
+		source := expandKnown(inc.Address(), known)
 		canonical := strings.ToLower(source)
 		in.Components = append(in.Components, sourcedComponent{
-			Source: source, Canonical: canonical, Variable: strings.Contains(canonical, "$"), DotSegment: dotSegment(canonical),
+			Source: source, Canonical: canonical, Variable: strings.Contains(canonical, "$"), DotSegment: model.HasDotSegment(canonical),
 			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}
 	for _, pattern := range cfg.TrustedComponents {
-		in.Config.TrustedComponents = append(in.Config.TrustedComponents, strings.ToLower(expand(pattern, known)))
+		in.Config.TrustedComponents = append(in.Config.TrustedComponents, strings.ToLower(expandKnown(pattern, known)))
 	}
 	return in
 }
 
-func predefined(p *model.Project) map[string]string {
+func knownVariables(p *model.Project) map[string]string {
 	known := map[string]string{}
 	if p == nil {
 		return known
@@ -92,13 +91,12 @@ func predefined(p *model.Project) map[string]string {
 		}
 	}
 	if project := strings.ToLower(p.Path); project != "" {
-		root, _, _ := strings.Cut(project, "/")
-		known[document.ProjectVariable], known["CI_PROJECT_NAMESPACE"], known["CI_PROJECT_ROOT_NAMESPACE"] = project, path.Dir(project), root
+		known[document.ProjectVariable], known["CI_PROJECT_NAMESPACE"], known["CI_PROJECT_ROOT_NAMESPACE"] = project, path.Dir(project), p.Group()
 	}
 	return known
 }
 
-func expand(s string, known map[string]string) string {
+func expandKnown(s string, known map[string]string) string {
 	return variable.ReplaceAllStringFunc(s, func(ref string) string {
 		name := strings.Trim(ref, "${}")
 		if v, ok := known[name]; ok {
@@ -106,18 +104,4 @@ func expand(s string, known map[string]string) string {
 		}
 		return "$" + name
 	})
-}
-
-func dotSegment(source string) bool {
-	for _, encoded := range []string{"%2e", "%2f", "%5c", `\`} {
-		if strings.Contains(source, encoded) {
-			return true
-		}
-	}
-	for segment := range strings.SplitSeq(source, "/") {
-		if segment == "." || segment == ".." {
-			return true
-		}
-	}
-	return false
 }

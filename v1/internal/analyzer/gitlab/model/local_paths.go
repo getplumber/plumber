@@ -8,10 +8,10 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
-func (s Source) Includes() []string {
+func (s Source) LocalPaths() []string {
 	var out []string
 	for _, n := range s.entries() {
-		out = append(out, entry(n)...)
+		out = append(out, localPaths(n)...)
 	}
 	return out
 }
@@ -34,7 +34,7 @@ func (s Source) entries() []*yaml.Node {
 	return out
 }
 
-func entry(n *yaml.Node) []string {
+func localPaths(n *yaml.Node) []string {
 	switch {
 	case n.Kind == yaml.ScalarNode && !strings.HasPrefix(n.Value, "https://") && !strings.HasPrefix(n.Value, "http://"):
 		return []string{local(n.Value)}

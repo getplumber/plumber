@@ -16,7 +16,7 @@ const (
 	EverySecret = "*"
 	everyScope  = "*"
 
-	maxHostDepth = 10
+	maxCallDepth = 10
 	maxPlaces    = 20_000
 )
 
@@ -26,7 +26,7 @@ var (
 	anyResult  = regexp.MustCompile(`(?i)\bcontains\s*\(\s*needs\.\*\.result\s*,\s*'(\w+)'\s*\)`)
 )
 
-type Host struct {
+type JobRun struct {
 	Started      *model.Workflow
 	Workflow     *model.Workflow
 	Job          model.Job
@@ -135,38 +135,38 @@ func (p Place) After(i int) []PlacedStep {
 	return append(out, p.caller.After(p.step)...)
 }
 
-func (d *Document) Hosts() []Host {
-	d.findHostsOnce()
-	return d.hosts
+func (d *Document) JobRuns() []JobRun {
+	d.findJobRunsOnce()
+	return d.jobRuns
 }
 
-func (d *Document) CallHosts() []Host {
-	d.findHostsOnce()
-	return d.callHosts
+func (d *Document) CallingJobs() []JobRun {
+	d.findJobRunsOnce()
+	return d.callingJobs
 }
 
-func (d *Document) findHostsOnce() {
-	d.hostsOnce.Do(func() { d.hosts, d.callHosts = d.findHosts() })
+func (d *Document) findJobRunsOnce() {
+	d.jobRunsOnce.Do(func() { d.jobRuns, d.callingJobs = d.findJobRuns() })
 }
 
-func (d *Document) findHosts() (found, calls []Host) {
-	h := hosts{workflows: d.workflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
+func (d *Document) findJobRuns() (found, calls []JobRun) {
+	f := jobRunFinder{workflows: d.workflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
 	for _, w := range d.Workflows {
 		if len(Run{Workflow: w}.Events()) > 0 {
-			h.workflow(w, caller{started: w, passes: func(name string) []string { return []string{name} }})
+			f.workflow(w, caller{started: w, passes: func(name string) []string { return []string{name} }})
 		}
 	}
-	if h.left < 0 {
+	if f.left < 0 {
 		d.Degraded.NotRead("the attack paths of the workflows", "their jobs run too many actions")
 	}
-	return h.found, h.calls
+	return f.found, f.calls
 }
 
-type hosts struct {
+type jobRunFinder struct {
 	workflows map[string]*model.Workflow
 	actions   map[string]*model.Action
-	found     []Host
-	calls     []Host
+	found     []JobRun
+	calls     []JobRun
 	left      int
 }
 
@@ -181,10 +181,10 @@ type caller struct {
 	depth        int
 }
 
-func (h *hosts) workflow(w *model.Workflow, from caller) {
+func (f *jobRunFinder) workflow(w *model.Workflow, from caller) {
 	for _, job := range w.Jobs {
-		h.left--
-		if h.left < 0 {
+		f.left--
+		if f.left < 0 {
 			return
 		}
 		permissions, limited := granted(w, job, from)
@@ -192,26 +192,26 @@ func (h *hosts) workflow(w *model.Workflow, from caller) {
 		if mode := cmp.Or(job.CacheMode, w.CacheMode); mode != nil {
 			cache = CacheMode{Value: mode.Value, File: w.Plumber.Path, Job: job.ID}
 		}
-		conditions, environments := h.waits(w, job)
+		conditions, environments := f.waits(w, job)
 		conditions, environments = slices.Concat(from.conditions, conditions), slices.Concat(from.environments, environments)
-		host := Host{
+		run := JobRun{
 			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
 			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
 			CacheMode: cache,
 			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
 		}
 		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
-			h.calls = append(h.calls, host)
-			if called := h.workflows[ref.Key()]; called != nil && from.depth < maxHostDepth {
-				h.workflow(called, caller{
+			f.calls = append(f.calls, run)
+			if called := f.workflows[ref.Key()]; called != nil && from.depth < maxCallDepth {
+				f.workflow(called, caller{
 					started: from.started, conditions: conditions, environments: environments, passes: passedSecrets(job.Secrets, from.passes),
 					permissions: permissions, limited: limited, cacheMode: cache, depth: from.depth + 1,
 				})
 			}
 			continue
 		}
-		h.places(&host, host.Places[0], w.Plumber.Reference, nil)
-		h.found = append(h.found, host)
+		f.places(&run, run.Places[0], w.Plumber.Reference, nil)
+		f.found = append(f.found, run)
 	}
 }
 
@@ -227,8 +227,8 @@ type waiting struct {
 	environments []Environment
 }
 
-func (h *hosts) waits(w *model.Workflow, job model.Job) ([]string, []Environment) {
-	q := waiting{workflows: h.workflows, seen: map[*model.Workflow]map[string]gate{}}
+func (f *jobRunFinder) waits(w *model.Workflow, job model.Job) ([]string, []Environment) {
+	q := waiting{workflows: f.workflows, seen: map[*model.Workflow]map[string]gate{}}
 	own := job
 	own.Uses = ""
 	q.visit(w, own, nil, gate{conditions: true, environments: true})
@@ -327,23 +327,23 @@ func (q *waiting) called(w *model.Workflow, job model.Job, outer []string, holds
 	}
 }
 
-func (h *hosts) places(host *Host, in Place, from model.Reference, inside []*model.Action) {
+func (f *jobRunFinder) places(run *JobRun, in Place, from model.Reference, inside []*model.Action) {
 	for i, s := range in.Steps {
 		ref, ok := model.ActionReference(s.Uses, from)
-		a := h.actions[ref.Key()]
-		if !ok || a == nil || len(inside) == maxHostDepth || slices.Contains(inside, a) {
+		a := f.actions[ref.Key()]
+		if !ok || a == nil || len(inside) == maxCallDepth || slices.Contains(inside, a) {
 			continue
 		}
-		h.left--
-		if h.left < 0 {
+		f.left--
+		if f.left < 0 {
 			return
 		}
 		place := Place{
 			File: a.Plumber.Path, Steps: a.Runs.Steps,
 			Conditions: slices.Concat(in.Conditions, model.Conditions(s.If)), caller: &in, step: i,
 		}
-		host.Places = append(host.Places, place)
-		h.places(host, place, a.Plumber.Reference, append(slices.Clone(inside), a))
+		run.Places = append(run.Places, place)
+		f.places(run, place, a.Plumber.Reference, append(slices.Clone(inside), a))
 	}
 }
 

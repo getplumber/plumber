@@ -67,7 +67,7 @@ func (c *Config) rules(r ref) []Rule {
 	return out
 }
 
-func (c *Config) refs(r ref) []string {
+func (c *Config) stringList(r ref) []string {
 	r, resolved := c.resolve(r)
 	if !resolved || r.node == nil {
 		return nil

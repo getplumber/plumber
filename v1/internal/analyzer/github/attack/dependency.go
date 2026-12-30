@@ -7,6 +7,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/analyzer/shared/attack"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/policy"
 )
@@ -23,7 +24,7 @@ type dependencyInput struct {
 }
 
 type dependentJob struct {
-	Link        link                  `json:"link"`
+	Link        attack.Link           `json:"link"`
 	Check       string                `json:"check"`
 	Advisories  []string              `json:"advisories"`
 	Missing     string                `json:"missing"`
@@ -42,24 +43,24 @@ func dependency(ctx context.Context, doc *document.Document, findings []finding.
 		return nil, nil
 	}
 	owner, _, _ := strings.Cut(doc.RepositoryPath(), "/")
-	return policy.Paths(ctx, "github.attack.dependency", dependencyInput{Owner: owner, Jobs: jobs, Categories: doc.Facts.Categories})
+	return policy.Paths(ctx, "github.attack.dependency", dependencyInput{Owner: owner, Jobs: jobs, Categories: doc.ImportData.Categories})
 }
 
 func dependentJobs(doc *document.Document, findings []finding.Finding) []dependentJob {
 	var out []dependentJob
-	for _, at := range placed(slices.Concat(doc.Hosts(), doc.CallHosts()), findings, dependencyChecks) {
-		host := at.host
-		conditions := host.Conditions
-		if c := host.Job.Container; c == nil || c.Plumber.Line != at.finding.Line {
+	for _, at := range placed(slices.Concat(doc.JobRuns(), doc.CallingJobs()), findings, dependencyChecks) {
+		run := at.run
+		conditions := run.Conditions
+		if c := run.Job.Container; c == nil || c.Plumber.Line != at.finding.Line {
 			conditions = slices.Concat(conditions, at.place.ConditionsAt(at.finding.Line))
 		}
 		out = append(out, dependentJob{
-			Link: linkOf(at.finding), Check: at.finding.Check, Advisories: append([]string{}, at.finding.Advisories...), Missing: at.finding.Missing,
-			Name: host.Job.ID, State: stranger.StateOf(doc, host.Started),
+			Link: attack.LinkOf(at.finding), Check: at.finding.Check, Advisories: append([]string{}, at.finding.Advisories...), Missing: at.finding.Missing,
+			Name: run.Job.ID, State: stranger.StateOf(doc, run.Started),
 			Never:   never(conditions),
-			Runners: host.Job.RunsOn.Runners(), Container: host.Job.Container != nil,
-			Secrets:     append([]document.Secret{}, host.Secrets...),
-			Permissions: append([]document.Permission{}, host.Permissions...),
+			Runners: run.Job.RunsOn.Runners(), Container: run.Job.Container != nil,
+			Secrets:     append([]document.Secret{}, run.Secrets...),
+			Permissions: append([]document.Permission{}, run.Permissions...),
 		})
 	}
 	return out

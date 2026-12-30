@@ -22,5 +22,5 @@ func Outdated(cfg configci.OutdatedIncludes, forbidden configci.ForbiddenVersion
 			Includes: versionedOf(doc),
 			Config:   outdatedSettings{ForbiddenVersions: append([]string{}, forbidden.ForbiddenVersions...)},
 		}, nil
-	}).WithNeeds(need.Pipeline, need.Versions)
+	}).WithNeeds(need.Pipeline, need.IncludeVersions)
 }

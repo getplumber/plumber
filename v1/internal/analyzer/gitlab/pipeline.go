@@ -53,13 +53,13 @@ func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
 	return res, nil
 }
 
-func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.Include {
-	out := make([]model.Include, len(list))
+func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.ResolvedInclude {
+	out := make([]model.ResolvedInclude, len(list))
 	origins := includeOrigins(list, r.s.Path, r.s.URL)
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
-		out[i] = model.Include{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Plumber: model.IncludeFacts{Origin: origins[i]}}
+		out[i] = model.ResolvedInclude{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Plumber: model.ResolvedIncludeFacts{Origin: origins[i]}}
 		src, file, err := r.source(inc)
 		if err != nil {
 			out[i].Plumber.Err = err
