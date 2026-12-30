@@ -1,0 +1,10 @@
+command: 'plumber __complete analyze --log-level '
+exit: 0
+stdout: |
+  debug
+  info
+  warn
+  error
+  :4
+stderr: |
+  Completion ended with directive: ShellCompDirectiveNoFileComp

@@ -21,6 +21,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/exitcode"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/git"
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
@@ -63,7 +64,7 @@ func writeFile(t *testing.T, path, body string) string {
 }
 
 func TestNewCmd(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	conf := t.TempDir()
 	v0 := writeFile(t, filepath.Join(conf, "v0.yaml"), "version: \"2.0\"\n")
 	off := writeFile(t, filepath.Join(conf, "off.yaml"), "version: \"3.0\"\ngithub:\n  workflow:\n    container:\n      enabled: false\n")

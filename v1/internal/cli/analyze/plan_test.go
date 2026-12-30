@@ -12,11 +12,12 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/config/loader"
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 )
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestAnalyzeCommandNewPlan(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
 	t.Setenv("GIT_CEILING_DIRECTORIES", work)

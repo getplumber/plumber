@@ -12,11 +12,7 @@ func TestGitLabIssue101(t *testing.T) {
 			inputs: []string{"authorized-sources-only.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue102(t *testing.T) {
@@ -26,11 +22,7 @@ func TestGitLabIssue102(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-102", "--controls", "gitlab.ci.image", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue103(t *testing.T) {
@@ -40,11 +32,7 @@ func TestGitLabIssue103(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-103", "--controls", "gitlab.ci.image", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue201(t *testing.T) {
@@ -55,11 +43,7 @@ func TestGitLabIssue201(t *testing.T) {
 			inputs: []string{"protected-variables.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue202(t *testing.T) {
@@ -70,11 +54,7 @@ func TestGitLabIssue202(t *testing.T) {
 			inputs: []string{"masked-variables.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue203(t *testing.T) {
@@ -84,11 +64,7 @@ func TestGitLabIssue203(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-203", "--controls", "gitlab.ci.variables", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue204(t *testing.T) {
@@ -98,11 +74,7 @@ func TestGitLabIssue204(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-204", "--controls", "gitlab.ci.script", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue205(t *testing.T) {
@@ -112,11 +84,7 @@ func TestGitLabIssue205(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-205", "--controls", "gitlab.ci.variables", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue401(t *testing.T) {
@@ -127,11 +95,7 @@ func TestGitLabIssue401(t *testing.T) {
 			inputs: []string{"hardcoded-jobs.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue402(t *testing.T) {
@@ -141,11 +105,7 @@ func TestGitLabIssue402(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-402", "--controls", "gitlab.ci.include", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue403(t *testing.T) {
@@ -155,11 +115,7 @@ func TestGitLabIssue403(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-403", "--controls", "gitlab.ci.include", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue404(t *testing.T) {
@@ -170,11 +126,7 @@ func TestGitLabIssue404(t *testing.T) {
 			inputs: []string{"forbidden-version.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue405(t *testing.T) {
@@ -185,11 +137,7 @@ func TestGitLabIssue405(t *testing.T) {
 			inputs: []string{"required-template.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue406(t *testing.T) {
@@ -200,11 +148,7 @@ func TestGitLabIssue406(t *testing.T) {
 			inputs: []string{"overridden-template.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue408(t *testing.T) {
@@ -215,11 +159,7 @@ func TestGitLabIssue408(t *testing.T) {
 			inputs: []string{"required-component.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue409(t *testing.T) {
@@ -230,11 +170,7 @@ func TestGitLabIssue409(t *testing.T) {
 			inputs: []string{"overridden-component.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue410(t *testing.T) {
@@ -244,11 +180,7 @@ func TestGitLabIssue410(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-410", "--controls", "gitlab.ci.jobs", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue411(t *testing.T) {
@@ -258,11 +190,7 @@ func TestGitLabIssue411(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-411", "--controls", "gitlab.ci.script", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue412(t *testing.T) {
@@ -272,11 +200,7 @@ func TestGitLabIssue412(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-412", "--controls", "gitlab.ci.services", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue413(t *testing.T) {
@@ -286,11 +210,7 @@ func TestGitLabIssue413(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-413", "--controls", "gitlab.ci.services", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue414(t *testing.T) {
@@ -301,11 +221,7 @@ func TestGitLabIssue414(t *testing.T) {
 			inputs: []string{"untrusted-component.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue415(t *testing.T) {
@@ -315,11 +231,7 @@ func TestGitLabIssue415(t *testing.T) {
 			args: []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-415", "--controls", "gitlab.ci.run", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue501(t *testing.T) {
@@ -330,11 +242,7 @@ func TestGitLabIssue501(t *testing.T) {
 			inputs: []string{"protected-fixture-branch.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue503(t *testing.T) {
@@ -345,11 +253,7 @@ func TestGitLabIssue503(t *testing.T) {
 			inputs: []string{"approval-settings.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue505(t *testing.T) {
@@ -360,11 +264,7 @@ func TestGitLabIssue505(t *testing.T) {
 			inputs: []string{"code-owner-approval.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue506(t *testing.T) {
@@ -375,11 +275,7 @@ func TestGitLabIssue506(t *testing.T) {
 			inputs: []string{"merge-settings.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue511(t *testing.T) {
@@ -390,11 +286,7 @@ func TestGitLabIssue511(t *testing.T) {
 			inputs: []string{"authorized-runners.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue512(t *testing.T) {
@@ -405,11 +297,7 @@ func TestGitLabIssue512(t *testing.T) {
 			inputs: []string{"unknown-runner.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue601(t *testing.T) {
@@ -420,11 +308,7 @@ func TestGitLabIssue601(t *testing.T) {
 			inputs: []string{"security-policy-source.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabIssue1010(t *testing.T) {
@@ -435,11 +319,7 @@ func TestGitLabIssue1010(t *testing.T) {
 			inputs: []string{"mise-required.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }
 
 func TestGitLabMiseExample(t *testing.T) {
@@ -450,9 +330,5 @@ func TestGitLabMiseExample(t *testing.T) {
 			inputs: []string{"mise.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitLab, tt)
-		})
-	}
+	runRows(t, providerGitLab, tests)
 }

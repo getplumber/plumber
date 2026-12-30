@@ -1,6 +1,36 @@
-.PHONY: test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-corpus test-corpus-github test-corpus-gitlab test-rego lint lint-go lint-rego
+.PHONY: test versions check-version-golangci-lint check-version-regal check-version-opa test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-corpus test-corpus-github test-corpus-gitlab test-rego lint lint-go lint-rego
 
 # Run from the repository root with `make -C v1 <target>`.
+
+# The tools CI installs. .github/workflows/v1.yml reads them with `make versions`.
+# opa has the version of the OPA library in go.mod, so CI tests the policies on
+# the evaluator the CLI embeds.
+GOLANGCI_LINT_VERSION := 2.15.0
+REGAL_VERSION := 0.43.0
+OPA_VERSION := $(shell sed -n 's|.*github.com/open-policy-agent/opa v||p' ../go.mod)
+
+versions:
+	@echo "golangci-lint=$(GOLANGCI_LINT_VERSION)"
+	@echo "regal=$(REGAL_VERSION)"
+	@echo "opa=$(OPA_VERSION)"
+
+# Warns when a tool on PATH has another version than in CI, which can then
+# report something else.
+check-version-golangci-lint: WANT := $(GOLANGCI_LINT_VERSION)
+check-version-regal: WANT := $(REGAL_VERSION)
+check-version-opa: WANT := $(OPA_VERSION)
+
+check-version-golangci-lint check-version-regal check-version-opa: check-version-%:
+	@found="$$($* version 2>/dev/null | sed -nE '1s/^[^0-9]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')"; \
+		[ "$$found" = "$(WANT)" ] || echo "warning: $* is $${found:-missing or unknown} here and $(WANT) in CI" >&2
+
+# The unit tests and the score cases, with the race detector: the analyzers
+# read a provider from several goroutines. Then the tests of the e2e and corpus
+# code itself, which need no token.
+test:
+	go test -race ./...
+	go test -tags cli,e2e -run '^TestGolden' ./test/v1/e2e
+	go test -tags cli,corpus -skip 'Corpus$$' ./test/corpus
 
 # Local suites, every input that makes no backend request: test/v0/local runs
 # the old CLI, test/v1/local the rewrite. No token, no network. A missing
@@ -66,9 +96,7 @@ test-corpus-gitlab:
 
 # The Rego policies of internal/policy/policies (docs/project-structure.md,
 # "Policies"). test-rego and lint-rego run the opa and regal on PATH: install
-# them with `brew install opa regal`. CI installs the versions
-# .github/workflows/v1.yml pins, with opa at the version of the OPA library
-# go.mod requires, so CI tests on the evaluator the CLI embeds.
+# them with `brew install opa regal`.
 POLICIES := internal/policy/policies
 # Our own Regal rules.
 LINT_RULES := lint/regal
@@ -77,22 +105,22 @@ REGO_COVERAGE := 100
 
 # The Rego tests (`opa test`). The target fails when a test fails or the
 # coverage is below REGO_COVERAGE.
-test-rego:
+test-rego: check-version-opa
 	opa test $(POLICIES)
 	opa test --coverage --threshold $(REGO_COVERAGE) $(POLICIES) > /dev/null
 
-# golangci-lint v2.15.0 with v1's config. CI runs the same version and arguments
-# through golangci-lint-action (.github/workflows/v1.yml); keep them in sync.
+# golangci-lint with v1's config. CI reads the version above and repeats the
+# arguments in .github/workflows/v1.yml: keep those in sync.
 # lint also checks the Rego: Regal, opa fmt (it fails on a file to format) and
 # opa check --strict. Both linters fail on a comment in the code
 # (docs/decisions/0001-no-comments-in-code.md): the Go rule is lint/comments.go, the
 # Rego rule lint/regal/no_comments.rego.
 lint: lint-go lint-rego
 
-lint-go:
+lint-go: check-version-golangci-lint
 	golangci-lint run -c .golangci.yml ./...
 
-lint-rego:
+lint-rego: check-version-regal check-version-opa
 	regal test $(LINT_RULES)
 	regal lint --rules $(LINT_RULES) $(POLICIES)
 	@files="$$(opa fmt --list $(POLICIES) $(LINT_RULES))"; \

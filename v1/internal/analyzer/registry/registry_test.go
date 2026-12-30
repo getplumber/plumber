@@ -6,7 +6,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,6 +16,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 )
 
 func TestBuild(t *testing.T) {
@@ -73,29 +73,9 @@ func TestFlags(t *testing.T) {
 	}}, got)
 }
 
-func turnOn(v reflect.Value) {
-	if v.Kind() == reflect.Pointer && !v.IsNil() {
-		turnOn(v.Elem())
-		return
-	}
-	if v.Kind() == reflect.Bool {
-		v.SetBool(true)
-		return
-	}
-	if v.Kind() != reflect.Struct {
-		return
-	}
-	for _, field := range v.Fields() {
-		if field.CanSet() {
-			turnOn(field)
-		}
-	}
-}
-
 func TestBuildMatchesPolicies(t *testing.T) {
 	t.Parallel()
-	cfg := config.Default()
-	turnOn(reflect.ValueOf(cfg))
+	cfg := configtest.EnableAll(config.Default())
 	used := map[string]bool{}
 	for _, a := range Build(cfg) {
 		for _, c := range a.Controls() {

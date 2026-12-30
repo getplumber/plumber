@@ -107,10 +107,5 @@ func TestConfig(t *testing.T) {
 			inputs: []string{overlay},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			runCase(t, tt)
-		})
-	}
+	runCases(t, tests)
 }

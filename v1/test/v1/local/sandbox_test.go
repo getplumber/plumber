@@ -16,10 +16,7 @@ import (
 	"testing"
 )
 
-const (
-	closedPort = "http://127.0.0.1:9"
-	noOrigin   = "none"
-)
+const closedPort = "http://127.0.0.1:9"
 
 type sandbox struct {
 	root  string
@@ -55,11 +52,7 @@ func newSandbox(t *testing.T, tt cliCase) *sandbox {
 
 func writeClone(t *testing.T, dir, origin string) {
 	t.Helper()
-	steps := [][]string{{"init", "-q"}}
-	if origin != noOrigin {
-		steps = append(steps, []string{"remote", "add", "origin", origin})
-	}
-	for _, step := range steps {
+	for _, step := range [][]string{{"init", "-q"}, {"remote", "add", "origin", origin}} {
 		cmd := exec.CommandContext(t.Context(), "git", append([]string{"-C", dir}, step...)...)
 		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 		if out, err := cmd.CombinedOutput(); err != nil {

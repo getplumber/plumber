@@ -1,28 +1,17 @@
 package ci
 
 import (
-	"encoding/json"
-	"maps"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 )
 
 func TestCI(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"image", "services", "cache", "script", "variables", "jobs", "runners", "include", "run"}, jsonKeys(t, CI{}))
-}
-
-func jsonKeys(t *testing.T, v any) []string {
-	t.Helper()
-	data, err := json.Marshal(v)
-	require.NoError(t, err)
-	var m map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &m))
-	return slices.Collect(maps.Keys(m))
+	assert.ElementsMatch(t, []string{"file", "image", "services", "cache", "script", "variables", "jobs", "runners", "include", "run"}, configtest.Keys[CI]())
 }
 
 func TestDefault(t *testing.T) {

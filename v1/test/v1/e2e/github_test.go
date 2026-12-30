@@ -11,11 +11,7 @@ func TestGitHubIssue102(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-102", "--controls", "github.workflow.container", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue103(t *testing.T) {
@@ -25,11 +21,7 @@ func TestGitHubIssue103(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-103", "--controls", "github.workflow.container", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue203(t *testing.T) {
@@ -39,11 +31,7 @@ func TestGitHubIssue203(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-203", "--controls", "github.workflow.env", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue207(t *testing.T) {
@@ -53,11 +41,7 @@ func TestGitHubIssue207(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-207", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue209(t *testing.T) {
@@ -67,11 +51,7 @@ func TestGitHubIssue209(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-209", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue302(t *testing.T) {
@@ -81,11 +61,7 @@ func TestGitHubIssue302(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-302", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue307(t *testing.T) {
@@ -95,11 +71,7 @@ func TestGitHubIssue307(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-307", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue309(t *testing.T) {
@@ -109,11 +81,7 @@ func TestGitHubIssue309(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-309", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue310(t *testing.T) {
@@ -123,11 +91,7 @@ func TestGitHubIssue310(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-310", "--controls", "github.workflow.secrets", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue402(t *testing.T) {
@@ -137,11 +101,7 @@ func TestGitHubIssue402(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-402", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue410(t *testing.T) {
@@ -151,11 +111,7 @@ func TestGitHubIssue410(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-410", "--controls", "github.workflow.jobs", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue411(t *testing.T) {
@@ -165,11 +121,7 @@ func TestGitHubIssue411(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-411", "--controls", "github.workflow.run", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue412(t *testing.T) {
@@ -179,11 +131,7 @@ func TestGitHubIssue412(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-412", "--controls", "github.workflow.services", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue413(t *testing.T) {
@@ -193,11 +141,7 @@ func TestGitHubIssue413(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-413", "--controls", "github.workflow.services", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue417(t *testing.T) {
@@ -208,11 +152,7 @@ func TestGitHubIssue417(t *testing.T) {
 			inputs: []string{"required-action.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue423(t *testing.T) {
@@ -222,11 +162,7 @@ func TestGitHubIssue423(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-423", "--controls", "github.workflow.syntax", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue501(t *testing.T) {
@@ -237,11 +173,7 @@ func TestGitHubIssue501(t *testing.T) {
 			inputs: []string{"protected-fixture-branch.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue505(t *testing.T) {
@@ -252,11 +184,7 @@ func TestGitHubIssue505(t *testing.T) {
 			inputs: []string{"code-owner-approval.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue510(t *testing.T) {
@@ -267,11 +195,7 @@ func TestGitHubIssue510(t *testing.T) {
 			inputs: []string{"version-tags.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue511(t *testing.T) {
@@ -282,11 +206,7 @@ func TestGitHubIssue511(t *testing.T) {
 			inputs: []string{"self-hosted-runners.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue512(t *testing.T) {
@@ -297,11 +217,7 @@ func TestGitHubIssue512(t *testing.T) {
 			inputs: []string{"self-hosted-runners.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue701(t *testing.T) {
@@ -312,11 +228,7 @@ func TestGitHubIssue701(t *testing.T) {
 			inputs: []string{"no-trusted-owner.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue702(t *testing.T) {
@@ -326,11 +238,7 @@ func TestGitHubIssue702(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-702", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue703(t *testing.T) {
@@ -340,11 +248,7 @@ func TestGitHubIssue703(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-703", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue705(t *testing.T) {
@@ -354,11 +258,7 @@ func TestGitHubIssue705(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-705", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue707(t *testing.T) {
@@ -368,11 +268,7 @@ func TestGitHubIssue707(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-707", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue713(t *testing.T) {
@@ -383,11 +279,7 @@ func TestGitHubIssue713(t *testing.T) {
 			inputs: []string{"no-trusted-source.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue714(t *testing.T) {
@@ -397,11 +289,7 @@ func TestGitHubIssue714(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-714", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue715(t *testing.T) {
@@ -411,11 +299,7 @@ func TestGitHubIssue715(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-715", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue716(t *testing.T) {
@@ -425,11 +309,7 @@ func TestGitHubIssue716(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-716", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue718(t *testing.T) {
@@ -439,11 +319,7 @@ func TestGitHubIssue718(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-718", "--controls", "github.workflow.uses", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue801(t *testing.T) {
@@ -453,11 +329,7 @@ func TestGitHubIssue801(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-801", "--controls", "github.workflow.permissions", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue802(t *testing.T) {
@@ -467,11 +339,7 @@ func TestGitHubIssue802(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-802", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue803(t *testing.T) {
@@ -481,11 +349,7 @@ func TestGitHubIssue803(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-803", "--controls", "github.workflow.permissions", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue804(t *testing.T) {
@@ -495,11 +359,7 @@ func TestGitHubIssue804(t *testing.T) {
 			args: []string{"analyze", "--provider", "github", githubTarget, "--ref", "issue-804", "--controls", "github.workflow.triggers", "-o", "report.json"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubIssue1010(t *testing.T) {
@@ -510,11 +370,7 @@ func TestGitHubIssue1010(t *testing.T) {
 			inputs: []string{"mise-required.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }
 
 func TestGitHubMiseExample(t *testing.T) {
@@ -525,9 +381,5 @@ func TestGitHubMiseExample(t *testing.T) {
 			inputs: []string{"mise.plumber.yaml"},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			runE2E(t, providerGitHub, tt)
-		})
-	}
+	runRows(t, providerGitHub, tests)
 }

@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,35 +12,19 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze/target"
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 )
-
-func sandbox(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git isn't on PATH")
-	}
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-}
-
-func gitIn(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	full := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
-	out, err := exec.CommandContext(t.Context(), "git", full...).CombinedOutput()
-	require.NoError(t, err, string(out))
-	return strings.TrimSpace(string(out))
-}
 
 func newClone(t *testing.T, origin string) (dir, head string) {
 	t.Helper()
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	require.NoError(t, err)
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "remote", "add", "origin", origin)
+	gittest.Run(t, dir, "init", "-q")
+	gittest.Run(t, dir, "remote", "add", "origin", origin)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "f"), []byte("x"), 0o600))
-	gitIn(t, dir, "add", "f")
-	gitIn(t, dir, "commit", "-q", "-m", "c")
-	return dir, gitIn(t, dir, "rev-parse", "HEAD")
+	gittest.Run(t, dir, "add", "f")
+	gittest.Run(t, dir, "commit", "-q", "-m", "c")
+	return dir, gittest.Run(t, dir, "rev-parse", "HEAD")
 }
 
 func blocks(names ...string) func(string) bool {
@@ -49,7 +32,7 @@ func blocks(names ...string) func(string) bool {
 }
 
 func TestLookup(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	ghClone, ghHead := newClone(t, "git@github.com:o/r.git")
 	corpClone, corpHead := newClone(t, "https://code.corp.io/g/p.git")
 	outside, err := filepath.EvalSymlinks(t.TempDir())
@@ -227,7 +210,7 @@ func TestRemoteOpen(t *testing.T) {
 }
 
 func TestOfflineRoot(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	clone, _ := newClone(t, "https://code.corp.io/g/p.git")
 	sub := filepath.Join(clone, "a", "b")
 	require.NoError(t, os.MkdirAll(sub, 0o750))

@@ -1,28 +1,17 @@
 package workflow
 
 import (
-	"encoding/json"
-	"maps"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 )
 
 func TestWorkflow(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"container", "services", "env", "run", "jobs", "runners", "uses", "secrets", "triggers", "permissions", "syntax"}, jsonKeys(t, Workflow{}))
-}
-
-func jsonKeys(t *testing.T, v any) []string {
-	t.Helper()
-	data, err := json.Marshal(v)
-	require.NoError(t, err)
-	var m map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &m))
-	return slices.Collect(maps.Keys(m))
+	assert.ElementsMatch(t, []string{"container", "services", "env", "run", "jobs", "runners", "uses", "secrets", "triggers", "permissions", "syntax"}, configtest.Keys[Workflow]())
 }
 
 func TestDefault(t *testing.T) {

@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/git/gittest"
 )
 
 func TestAuthEnv(t *testing.T) {
@@ -69,9 +71,9 @@ func TestConfigVariable(t *testing.T) {
 func remote(t *testing.T) (url, sha string) {
 	t.Helper()
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
-	gitIn(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
+	gittest.Run(t, dir, "init", "-q")
+	gittest.Run(t, dir, "config", "uploadpack.allowFilter", "true")
+	gittest.Run(t, dir, "config", "uploadpack.allowAnySHA1InWant", "true")
 	sha = commit(t, dir, map[string]string{
 		".github/workflows/ci.yml": "on: push\n",
 		".gitlab-ci.yml":           "job: {}\n",
@@ -103,7 +105,7 @@ func files(t *testing.T, dir string) []string {
 }
 
 func TestSparseClone(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	url, sha := remote(t)
 	tests := []struct {
 		name  string
@@ -134,17 +136,17 @@ func TestSparseClone(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { assert.NoError(t, c.Close()) })
 			assert.Equal(t, tt.want, files(t, c.Dir()))
-			assert.Equal(t, sha, gitIn(t, c.Dir(), "rev-parse", "HEAD"))
+			assert.Equal(t, sha, gittest.Run(t, c.Dir(), "rev-parse", "HEAD"))
 		})
 	}
 }
 
-//nolint:paralleltest // sandbox sets the git variables, which forbids t.Parallel
+//nolint:paralleltest // gittest.Isolate sets the git variables, which forbids t.Parallel
 func TestSparseCloneSymlinks(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	dir := realDir(t)
-	gitIn(t, dir, "init", "-q")
-	gitIn(t, dir, "config", "uploadpack.allowFilter", "true")
+	gittest.Run(t, dir, "init", "-q")
+	gittest.Run(t, dir, "config", "uploadpack.allowFilter", "true")
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "actions"), 0o750))
 	for name, target := range map[string]string{"actions/build": "../tools/build", "actions/x b*": "../tools/build"} {
 		require.NoError(t, os.Symlink(target, filepath.Join(dir, name)))
@@ -193,7 +195,7 @@ func TestLiteral(t *testing.T) {
 }
 
 func TestSparseCloneFails(t *testing.T) {
-	sandbox(t)
+	gittest.Isolate(t)
 	url, _ := remote(t)
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)

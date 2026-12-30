@@ -27,6 +27,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/project/variables"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/check/checktest"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 	configproject "github.com/getplumber/plumber/v1/internal/config/gitlab/project"
 	"github.com/getplumber/plumber/v1/internal/config/setting"
@@ -53,17 +54,7 @@ func TestAnalyzerNames(t *testing.T) {
 	a := New(configgitlab.Default(), nil)
 	assert.Equal(t, "gitlab", a.Name())
 	assert.Equal(t, "gitlab", a.Provider())
-	assert.Equal(t, describe(controls(configgitlab.Default(), nil)), describe(a.Controls()))
-}
-
-func TestAnalyzerFlags(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, []analyzer.Flag{{
-		Name:        "ci-file",
-		Key:         "gitlab.ci.file",
-		Usage:       "With --offline, the GitLab CI `file` to read (default: .gitlab-ci.yml)",
-		OfflineOnly: "a remote run reads the CI file the GitLab project names",
-	}}, Analyzer{}.Flags())
+	assert.Equal(t, checktest.Describe(controls(configgitlab.Default(), nil)), checktest.Describe(a.Controls()))
 }
 
 func TestAnalyzerMarkers(t *testing.T) {
@@ -478,6 +469,20 @@ func TestAnalyzerRun(t *testing.T) {
 			controls: mergeRequestOn,
 			want: want{
 				findings: []string{"GL-PROJECT-MERGE-REQUEST-2  :0 ", "GL-PROJECT-MERGE-REQUEST-3  :0 ", "GL-PROJECT-MERGE-REQUEST-4  :0 "},
+				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
+			},
+		},
+		{
+			name: "merge_request: a rule covers the protected branches, with too few approvals",
+			routes: map[string]route{
+				projectPath:          {body: `{"id": 1, "default_branch": "main", "merge_method": "ff"}`},
+				commitPath:           {body: `{"id": "abc"}`},
+				approvalRulesPath:    {body: `[{"name": "All Members", "approvals_required": 0, "applies_to_all_protected_branches": true}]`},
+				approvalSettingsPath: {body: `{"merge_requests_author_approval": false}`},
+			},
+			controls: mergeRequestOn,
+			want: want{
+				findings: []string{"GL-PROJECT-MERGE-REQUEST-1  :0 "},
 				requests: append(slices.Clone(session), approvalRulesPath, approvalSettingsPath),
 			},
 		},

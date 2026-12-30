@@ -1,0 +1,12 @@
+command: 'plumber __complete '
+exit: 0
+stdout: |
+  analyze	Analyze the CI/CD configuration of a repository
+  completion	Generate the autocompletion script for the specified shell
+  config	Manage the .plumber.yaml configuration
+  explain	Show a control and every issue code it can raise
+  help	Help about any command
+  version	Display the plumber version
+  :4
+stderr: |
+  Completion ended with directive: ShellCompDirectiveNoFileComp

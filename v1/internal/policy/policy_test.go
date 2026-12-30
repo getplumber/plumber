@@ -269,7 +269,7 @@ func raisedCodes(c *ast.Compiler, module *ast.Module) []string {
 
 func TestPolicyCodesMatchCatalog(t *testing.T) {
 	t.Parallel()
-	c, err := compiler()
+	c, err := Compiler()
 	require.NoError(t, err)
 	var policies int
 	for name, module := range c.Modules {

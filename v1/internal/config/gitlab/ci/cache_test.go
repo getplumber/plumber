@@ -4,9 +4,11 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 )
 
 func TestCache(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"enabled", "unprotected_caches"}, jsonKeys(t, Cache{}))
+	assert.ElementsMatch(t, []string{"enabled", "unprotected_caches"}, configtest.Keys[Cache]())
 }

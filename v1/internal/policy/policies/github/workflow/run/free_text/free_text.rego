@@ -38,10 +38,13 @@ _with_pull_request := {
 
 _empty(ref, events) if {
 	regex.match(`(?i)^github\.(head_ref$|event\.pull_request\.)`, ref)
+	not _has_pull_request(events)
 	some _ in events
-	every event in events {
-		not event in _with_pull_request
-	}
+}
+
+_has_pull_request(events) if {
+	some event in events
+	event in _with_pull_request
 }
 
 # METADATA

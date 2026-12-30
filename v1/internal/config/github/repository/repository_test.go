@@ -1,28 +1,17 @@
 package repository
 
 import (
-	"encoding/json"
-	"maps"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 )
 
 func TestRepository(t *testing.T) {
 	t.Parallel()
-	assert.ElementsMatch(t, []string{"protection"}, jsonKeys(t, Repository{}))
-}
-
-func jsonKeys(t *testing.T, v any) []string {
-	t.Helper()
-	data, err := json.Marshal(v)
-	require.NoError(t, err)
-	var m map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(data, &m))
-	return slices.Collect(maps.Keys(m))
+	assert.ElementsMatch(t, []string{"protection"}, configtest.Keys[Repository]())
 }
 
 func TestDefault(t *testing.T) {

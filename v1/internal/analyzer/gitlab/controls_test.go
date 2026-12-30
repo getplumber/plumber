@@ -2,8 +2,6 @@ package gitlab
 
 import (
 	"encoding/json"
-	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -11,23 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/getplumber/plumber/v1/internal/check"
+	"github.com/getplumber/plumber/v1/internal/check/checktest"
+	"github.com/getplumber/plumber/v1/internal/config/configtest"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
-
-func describe(all []check.Control) []string {
-	var out []string
-	for _, c := range all {
-		for _, ck := range c.Checks {
-			var needs []string
-			for _, n := range ck.Needs {
-				needs = append(needs, n.Name)
-			}
-			out = append(out, fmt.Sprintf("%s.%s: %s, reads %s", c.Name, ck.Name, ck.Policy, strings.Join(needs, ", ")))
-		}
-	}
-	return out
-}
 
 func TestControls(t *testing.T) {
 	t.Parallel()
@@ -68,39 +53,9 @@ func TestControls(t *testing.T) {
 			t.Parallel()
 			got := controls(tt.section, nil)
 			assert.Equal(t, "ci.image", got[0].Name)
-			assert.Equal(t, tt.want, describe(got))
+			assert.Equal(t, tt.want, checktest.Describe(got))
 		})
 	}
-}
-
-func everyCheckOn() *configgitlab.Gitlab {
-	section := configgitlab.Default()
-	for _, group := range reflect.ValueOf(section).Elem().Fields() {
-		for _, ctl := range group.Fields() {
-			if ctl.Kind() != reflect.Struct {
-				continue
-			}
-			for _, field := range ctl.Fields() {
-				field.FieldByName("Enabled").SetBool(true)
-			}
-		}
-	}
-	return section
-}
-
-func checkNames(all []check.Control) []string {
-	var names []string
-	for _, c := range all {
-		for _, ck := range c.Checks {
-			names = append(names, c.Name+"."+ck.Name)
-		}
-	}
-	return names
-}
-
-func turnOff(path string) string {
-	keys := strings.Split(path, ".")
-	return `{"` + strings.Join(keys, `": {"`) + `": {"enabled": false}` + strings.Repeat("}", len(keys))
 }
 
 func TestControlsFollowEnabled(t *testing.T) {
@@ -113,21 +68,21 @@ func TestControlsFollowEnabled(t *testing.T) {
 		off  string
 		want want
 	}
-	all := controls(everyCheckOn(), nil)
+	all := controls(configtest.EnableAll(configgitlab.Default()), nil)
 	without := func(off func(name string) bool) want {
-		return want{checks: slices.DeleteFunc(checkNames(all), off)}
+		return want{checks: slices.DeleteFunc(checktest.Names(all), off)}
 	}
 	var tests []test
 	for _, c := range all {
 		tests = append(tests, test{
 			name: c.Name,
-			off:  turnOff(c.Name),
+			off:  configtest.Disable(c.Name),
 			want: without(func(name string) bool { return strings.HasPrefix(name, c.Name+".") }),
 		})
 		for _, ck := range c.Checks {
 			tests = append(tests, test{
 				name: c.Name + "." + ck.Name,
-				off:  turnOff(c.Name + "." + ck.Name),
+				off:  configtest.Disable(c.Name + "." + ck.Name),
 				want: without(func(name string) bool { return name == c.Name+"."+ck.Name }),
 			})
 		}
@@ -135,9 +90,9 @@ func TestControlsFollowEnabled(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			section := everyCheckOn()
+			section := configtest.EnableAll(configgitlab.Default())
 			require.NoError(t, json.Unmarshal([]byte(tt.off), section))
-			assert.ElementsMatch(t, tt.want.checks, checkNames(controls(section, nil)))
+			assert.ElementsMatch(t, tt.want.checks, checktest.Names(controls(section, nil)))
 		})
 	}
 }
