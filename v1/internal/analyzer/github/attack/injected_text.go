@@ -11,7 +11,8 @@ import (
 var textChecks = []string{"workflow.run.script_injection", "workflow.run.env_injection"}
 
 type injectedTextInput struct {
-	Jobs []job `json:"jobs"`
+	Jobs      []job      `json:"jobs"`
+	Restorers []restorer `json:"restorers"`
 }
 
 func injectedText(ctx context.Context, doc *document.Document, findings []finding.Finding) ([]finding.Path, error) {
@@ -19,5 +20,5 @@ func injectedText(ctx context.Context, doc *document.Document, findings []findin
 	if len(jobs) == 0 {
 		return nil, nil
 	}
-	return policy.Paths(ctx, "github.attack.injected_text", injectedTextInput{Jobs: jobs})
+	return policy.Paths(ctx, "github.attack.injected_text", injectedTextInput{Jobs: jobs, Restorers: restorers(doc, jobs)})
 }

@@ -59,6 +59,8 @@ type Document struct {
 	references     []Reference
 	hostsOnce      sync.Once
 	hosts          []Host
+	indexOnce      sync.Once
+	index          map[string]*model.Action
 	callersOnce    sync.Once
 	callers        map[string][]Caller
 }
@@ -95,11 +97,13 @@ func (d *Document) Action(ref model.Reference) *model.Action {
 }
 
 func (d *Document) actionsByKey() map[string]*model.Action {
-	out := map[string]*model.Action{}
-	for _, a := range d.Actions() {
-		out[a.Plumber.Reference.Key()] = a
-	}
-	return out
+	d.indexOnce.Do(func() {
+		d.index = map[string]*model.Action{}
+		for _, a := range d.Actions() {
+			d.index[a.Plumber.Reference.Key()] = a
+		}
+	})
+	return d.index
 }
 
 func (d *Document) files() []*model.File {

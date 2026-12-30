@@ -109,7 +109,7 @@ func TestPaths(t *testing.T) {
 	t.Parallel()
 	job := map[string]any{
 		"link": map[string]any{"code": "GH-WORKFLOW-RUN-1", "file": "ci.yml", "line": 7, "refs": []string{"github.event.issue.title"}},
-		"file": "ci.yml", "line": 4, "conditions": []any{}, "state": "", "environments": []any{}, "permissions": []any{},
+		"file": "ci.yml", "line": 4, "conditions": []any{}, "state": "", "environments": []any{}, "started": "ci.yml", "permissions": []any{},
 		"events":  []any{map[string]any{"key": "issues", "name": "issues", "file": "ci.yml", "line": 1, "types": []any{}, "upstream": map[string]any{"event": "", "state": "", "types": []any{}}}},
 		"secrets": []any{map[string]any{"name": "KEY", "file": "ci.yml", "line": 9}},
 	}
@@ -123,7 +123,7 @@ func TestPaths(t *testing.T) {
 		input any
 		want  want
 	}{
-		{name: "a path", pkg: "github.attack.injected_text", input: map[string]any{"jobs": []any{job}}, want: want{titles: []string{"Anyone who opens an issue can use KEY"}, error: assert.NoError}},
+		{name: "a path", pkg: "github.attack.injected_text", input: map[string]any{"jobs": []any{job}, "restorers": []any{}}, want: want{titles: []string{"Anyone who opens an issue can use KEY"}, error: assert.NoError}},
 		{name: "no path", pkg: "github.attack.injected_text", input: map[string]any{"jobs": []any{}}, want: want{error: assert.NoError}},
 		{name: "no such policy", pkg: "github.attack.missing", want: want{error: errorContains("data.github.attack.missing.paths returned no set")}},
 		{name: "input not encodable", pkg: "github.attack.injected_text", input: func() {}, want: want{error: errorContains("evaluate data.github.attack.injected_text.paths")}},

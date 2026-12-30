@@ -172,6 +172,6 @@ _allows := {
 # METADATA
 # description: The title of a path, from what a stranger does to what they reach.
 title(event, reached) := $"Anyone who {_opening(event).does} can use {data.lib.attack.listed(names)}" if {
-	names := [goal.name | some goal in reached]
+	names := sort({goal.name | some goal in reached})
 	names != []
 } else := $"Anyone who {_opening(event).does} can {reached[0].does}"

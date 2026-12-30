@@ -30,6 +30,8 @@ type job struct {
 	Environments []environment         `json:"environments"`
 	Secrets      []document.Secret     `json:"secrets"`
 	Permissions  []document.Permission `json:"permissions"`
+	Started      string                `json:"started"`
+	CacheWrite   *link                 `json:"cache_write,omitempty"`
 
 	place document.Place
 }
@@ -65,6 +67,10 @@ type environment struct {
 	Rules  []string `json:"rules"`
 }
 
+func linkOf(f finding.Finding) link {
+	return link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs}
+}
+
 func jobsWith(doc *document.Document, findings []finding.Finding, checks []string) []job {
 	links := map[string][]finding.Finding{}
 	for _, f := range findings {
@@ -87,13 +93,15 @@ func jobsWith(doc *document.Document, findings []finding.Finding, checks []strin
 					events = eventsOf(doc, host.Started)
 				}
 				out = append(out, job{
-					Link: link{Code: f.Code, File: f.File, Line: f.Line, Refs: f.Refs},
+					Link: linkOf(f),
 					File: host.Workflow.Plumber.Path, Line: host.Job.Plumber.Line,
 					State: stateOf(doc, host.Started), Events: events,
 					Conditions:   conditions(slices.Concat(host.Conditions, place.ConditionsAt(f.Line), f.Conditions), events),
 					Environments: environments(doc, host.Environments, events),
 					Secrets:      append([]document.Secret{}, host.Secrets...),
 					Permissions:  append([]document.Permission{}, host.Permissions...),
+					Started:      host.Started.Plumber.Path,
+					CacheWrite:   cacheWrite(findings, host),
 					place:        place,
 				})
 			}

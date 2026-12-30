@@ -17,34 +17,36 @@ import data.lib.attack.github
 # METADATA
 # title: Paths of a stranger's code
 # entrypoint: true
-# description: For each job, the path with the fewest barriers.
+# description: For each job and what it leads to, the path with the fewest barriers.
 paths contains {
-	"grade": attack.grade(barriers),
-	"title": github.title(event, goals),
+	"grade": attack.grade(stops),
+	"title": github.title(event, ending.goals),
 	"steps": array.flatten([
 		github.entry(event),
 		attack.link(job.link, "the job downloads their code"),
 		attack.runs(step),
-		barriers,
-		[goal.step | some goal in goals],
+		stops,
+		ending.steps,
 	]),
 } if {
 	some job in input.jobs
-	goals := github.goals(job)
-	goals != []
-	[_, event, step, barriers] := min({[count(stops), started, ran, stops] |
+	endings := github.endings(job, input.restorers)
+	endings != set()
+	[_, event, step, barriers] := min({[count(found), started, ran, found] |
 		some started in job.events
 		github.starts(job, started)
 		_fetches(started, job)
 		not _refused(started.name, job.checkout)
 		[doubts, _, ran] := _running_step(job, started.key)
-		stops := array.flatten([
+		found := array.flatten([
 			github.barriers(job, started),
 			_version(started.name, job),
 			_repository(job),
 			doubts,
 		])
 	})
+	some ending in endings
+	stops := array.concat(barriers, ending.barriers)
 }
 
 _fetches(event, job) if {
@@ -141,7 +143,7 @@ _running_step(job, key) := [doubts, i, at] if {
 
 _replaced(job) := min({count(job.next)} | {i |
 	some i, step in job.next
-	_action(step.uses) == "actions/checkout"
+	github.action(step.uses) == "actions/checkout"
 	step.conditions == []
 	_folder(object.get(step.inputs, "path", "")) == _folder(job.checkout.path)
 	source := [object.get(step.inputs, name, "") | some name in ["ref", "repository"]]
@@ -161,15 +163,15 @@ _doubts(step, path) := [] if {
 
 _certain(step) if startswith(step.uses, "./")
 
-_certain(step) if _action(step.uses) in _runners
+_certain(step) if github.action(step.uses) in _runners
 
 _certain(step) if {
-	_action(step.uses) == "docker/build-push-action"
+	github.action(step.uses) == "docker/build-push-action"
 	regex.match(`^(\.|[\w-]+(/|$))`, object.get(step.inputs, "context", ""))
 }
 
 _certain(step) if {
-	_action(step.uses) == "actions/github-script"
+	github.action(step.uses) == "actions/github-script"
 	regex.match(_loads_their_file, object.get(step.inputs, "script", ""))
 }
 
@@ -178,8 +180,6 @@ _certain(step) if attack.runs_code(step.commands)
 _loads_their_file := concat("", [
 	`\b(require|import)\s*\(\s*["'`, "`", `](\.{1,2}/|\$\{\{?\s*(github\.workspace|process\.env\.GITHUB_WORKSPACE))`,
 ])
-
-_action(uses) := lower(split(uses, "@")[0])
 
 _runners := {
 	"bahmutov/npm-install",
@@ -199,10 +199,10 @@ _harmless(step) if {
 	attack.harmless(step.commands)
 }
 
-_harmless(step) if regex.match(_quiet_actions, _action(step.uses))
+_harmless(step) if regex.match(_quiet_actions, github.action(step.uses))
 
 _harmless(step) if {
-	_action(step.uses) == "actions/github-script"
+	github.action(step.uses) == "actions/github-script"
 	script := regex.replace(object.get(step.inputs, "script", ""), _own_modules, "")
 	not regex.match(`\b(require|import|exec|execSync|spawn|spawnSync|eval)\b`, script)
 }

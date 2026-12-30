@@ -36,6 +36,7 @@ deny contains {
 	"line": job.cache_mode.line,
 	"job": job.name,
 	"triggers": events,
+	"refs": events,
 	"message": concat("", [
 		$"Job `{job.name}` runs on {listed} with `cache-mode: {job.cache_mode.value}`{_where(job.cache_mode.inherited)}, ",
 		"so it can write caches that the runs of the default branch restore.",
