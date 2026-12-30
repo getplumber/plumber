@@ -10,14 +10,14 @@ import (
 )
 
 type checksumsInput struct {
-	Configs   []installingConfig          `json:"configs"`
-	Lockfiles map[string]map[string]entry `json:"lockfiles"`
-	Config    policyinput.Exemptions      `json:"config"`
+	Configs         []installingConfig          `json:"configs"`
+	LockfileEntries map[string]map[string]entry `json:"lockfile_entries"`
+	Config          policyinput.Exemptions      `json:"config"`
 }
 
 func Checksums(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("checksums", "mise.lockfile.checksums", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := lockedEntries(doc)
-		return checksumsInput{Configs: configs, Lockfiles: lockfiles, Config: exempt}, nil
+		return checksumsInput{Configs: configs, LockfileEntries: lockfiles, Config: exempt}, nil
 	}).WithNeeds(need.Configs, need.Lockfiles)
 }

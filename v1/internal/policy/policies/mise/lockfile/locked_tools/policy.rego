@@ -25,7 +25,7 @@ deny contains {
 } if {
 	some [config, tool] in tools.judged
 	pairing.judged(config)
-	input.lockfiles[config.lockfile.path]
+	input.lockfile_versions[config.lockfile.path]
 	not tool.locked
 }
 
@@ -53,5 +53,5 @@ deny contains {
 _not_locked(path, tool) := $"Tool `{tool.name}` can't be matched to `{path}`: {request.unreadable(tool)}." if {
 	request.unreadable(tool)
 } else := $"Tool `{tool.name}` can't be matched to `{path}`: its format 0 records no specifiers." if {
-	input.lockfiles[path] < 1
+	input.lockfile_versions[path] < 1
 } else := $"Tool `{tool.name}` = `{tool.request}` has no entry in `{path}`."

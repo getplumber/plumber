@@ -23,7 +23,7 @@ deny contains {
 } if {
 	some config in _configs
 	pairing.judged(config)
-	not config.lockfile.path in {path | some path in input.lockfiles}
+	not config.lockfile.path in {path | some path in input.lockfile_paths}
 	tools := _tools(config.tools)
 	tools != []
 }

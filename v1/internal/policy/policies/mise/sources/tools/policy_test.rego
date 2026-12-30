@@ -72,10 +72,10 @@ cases := {
 		"want": no_entry,
 	},
 	"1013: the committed check reports the missing lockfile": {
-		"configs": changed(unlocked, {}), "lockfiles": {}, "running": ["lockfile.committed"],
+		"configs": changed(unlocked, {}), "lockfile_sources": {}, "running": ["lockfile.committed"],
 	},
 	"1013: the committed check doesn't run": {
-		"configs": changed(unlocked, {}), "lockfiles": {}, "running": ["lockfile.locked_tools"], "want": no_entry,
+		"configs": changed(unlocked, {}), "lockfile_sources": {}, "running": ["lockfile.locked_tools"], "want": no_entry,
 	},
 }
 
@@ -85,7 +85,7 @@ test_deny[name] if {
 	locked := {"entries": {"age 1": entry}, "conda_packages": object.get(tc, "conda", [])}
 	found := tools.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", {"mise.lock": locked}),
+		"lockfile_sources": object.get(tc, "lockfile_sources", {"mise.lock": locked}),
 		"running": object.get(tc, "running", ["lockfile.committed", "lockfile.locked_tools"]),
 		"unread": object.get(tc, "unread", []),
 		"config": object.union(

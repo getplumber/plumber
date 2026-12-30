@@ -57,9 +57,9 @@ type download struct {
 }
 
 type trustedInput struct {
-	Configs   []sourcedConfig            `json:"configs"`
-	Lockfiles map[string]sourcedLockfile `json:"lockfiles"`
-	Config    trustSettings              `json:"config"`
+	Configs         []sourcedConfig            `json:"configs"`
+	LockfileSources map[string]sourcedLockfile `json:"lockfile_sources"`
+	Config          trustSettings              `json:"config"`
 }
 
 type trustSettings struct {
@@ -71,7 +71,7 @@ type trustSettings struct {
 
 func trustedInputOf(doc *document.Document, trusted []string, tools configmise.Trust, exempt policyinput.Exemptions) trustedInput {
 	configs, lockfiles := sourced(doc)
-	in := trustedInput{Configs: configs, Lockfiles: lockfiles, Config: trustSettings{Exemptions: exempt, Trusted: policyinput.List(trusted)}}
+	in := trustedInput{Configs: configs, LockfileSources: lockfiles, Config: trustSettings{Exemptions: exempt, Trusted: policyinput.List(trusted)}}
 	if tools.Enabled {
 		in.Config.TrustedTools = policyinput.List(tools.Trusted)
 	}
@@ -80,17 +80,19 @@ func trustedInputOf(doc *document.Document, trusted []string, tools configmise.T
 
 func sourced(doc *document.Document) (configs []sourcedConfig, lockfiles map[string]sourcedLockfile) {
 	configs, lockfiles = []sourcedConfig{}, map[string]sourcedLockfile{}
-	matchers := map[string]*policyinput.Matcher[sourcedEntry]{}
+	collectors := map[string]*policyinput.EntryCollector[sourcedEntry]{}
 	for path, l := range doc.Lockfiles {
-		matchers[path] = policyinput.NewMatcher(l, sourceOf)
-		lockfiles[path] = sourcedLockfile{Entries: matchers[path].Entries, CondaPackages: condaDownloads(l)}
+		collectors[path] = policyinput.NewEntryCollector(l, sourceOf)
 	}
 	for c := range doc.ReadConfigs() {
 		out := sourcedConfig{Pairing: policyinput.Pair(c), Tools: []sourcedTool{}}
 		for _, t := range c.Tools {
-			out.Tools = append(out.Tools, sourcedTool{Name: t.Name, Entry: matchers[c.Lockfile.Path].Entry(t), Options: toolOptions(t.Plumber.Options), Line: t.Plumber.Line})
+			out.Tools = append(out.Tools, sourcedTool{Name: t.Name, Entry: collectors[c.Lockfile.Path].Add(t), Options: toolOptions(t.Plumber.Options), Line: t.Plumber.Line})
 		}
 		configs = append(configs, out)
+	}
+	for path, c := range collectors {
+		lockfiles[path] = sourcedLockfile{Entries: c.Entries(), CondaPackages: condaDownloads(doc.Lockfiles[path])}
 	}
 	return configs, lockfiles
 }

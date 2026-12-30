@@ -26,7 +26,7 @@ test_deny[name] if {
 	some name, tc in cases
 	found := format.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", {"mise.lock": {"version": 5, "line": 1}}),
+		"lockfile_formats": object.get(tc, "lockfile_formats", {"mise.lock": {"version": 5, "line": 1}}),
 		"config": object.union(
 			{
 				"exempt_packages": ["jq"], "exempt_paths": ["examples/**"],

@@ -37,7 +37,7 @@ deny contains {
 	"message": $"`{backend.name}` is locked with `{setting}` set to `{url}`, which isn't a trusted option.",
 } if {
 	some [path, name] in trust.entries
-	some backend in input.lockfiles[path].entries[name].backends
+	some backend in input.lockfile_sources[path].entries[name].backends
 	some option in backend.options
 	setting := concat(".", option.path)
 	some url in _untrusted_option(option)

@@ -10,7 +10,7 @@ import data.mise.tools
 # title: Full names of a tool
 # description: Its key when it names a backend, and the backends its lock entry records.
 full_names(path, tool) := {tool.name | contains(tool.name, ":")} | {backend.name |
-	some backend in input.lockfiles[path].entries[tool.entry].backends
+	some backend in input.lockfile_sources[path].entries[tool.entry].backends
 }
 
 # METADATA

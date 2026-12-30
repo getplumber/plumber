@@ -1,6 +1,9 @@
 package model
 
-import "strings"
+import (
+	"cmp"
+	"strings"
+)
 
 type ToolVersions struct {
 	Tools []Tool
@@ -22,15 +25,11 @@ func ParseToolVersions(path string, data []byte) (*ToolVersions, error) {
 	return v, nil
 }
 
+func toolAliases() map[string]string {
+	return map[string]string{"nodejs": "node", "golang": "go", "dotnet-core": "dotnet"}
+}
+
 func ToolName(name string) string {
 	name = strings.TrimPrefix(name, "core:")
-	switch name {
-	case "nodejs":
-		return "node"
-	case "golang":
-		return "go"
-	case "dotnet-core":
-		return "dotnet"
-	}
-	return name
+	return cmp.Or(toolAliases()[name], name)
 }

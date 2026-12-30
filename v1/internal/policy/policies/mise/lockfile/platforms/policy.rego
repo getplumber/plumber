@@ -21,7 +21,7 @@ deny contains {
 	"message": $"{entries.named(entry)} isn't locked for {entries.names(missing)}.",
 } if {
 	some [config, tool] in entries.installed
-	entry := input.lockfiles[config.lockfile.path][tool.entry]
+	entry := input.lockfile_entries[config.lockfile.path][tool.entry]
 	entry.platforms != []
 	written := {platform.name | some platform in entry.platforms} | {name | some name in entry.unsupported_platforms}
 	missing := [name |

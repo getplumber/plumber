@@ -9,9 +9,9 @@ import (
 )
 
 type provenanceInput struct {
-	Configs   []installingConfig          `json:"configs"`
-	Lockfiles map[string]map[string]entry `json:"lockfiles"`
-	Config    provenanceSettings          `json:"config"`
+	Configs         []installingConfig          `json:"configs"`
+	LockfileEntries map[string]map[string]entry `json:"lockfile_entries"`
+	Config          provenanceSettings          `json:"config"`
 }
 
 type provenanceSettings struct {
@@ -24,6 +24,6 @@ type provenanceSettings struct {
 func Provenance(cfg configmise.Provenance, exempt policyinput.Exemptions) check.Check {
 	return check.New("provenance", "mise.lockfile.provenance", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := lockedEntries(doc)
-		return provenanceInput{Configs: configs, Lockfiles: lockfiles, Config: provenanceSettings{Exemptions: exempt, Required: policyinput.List(cfg.Required), Trusted: policyinput.List(cfg.Trusted)}}, nil
+		return provenanceInput{Configs: configs, LockfileEntries: lockfiles, Config: provenanceSettings{Exemptions: exempt, Required: policyinput.List(cfg.Required), Trusted: policyinput.List(cfg.Trusted)}}, nil
 	}).WithNeeds(need.Configs, need.Lockfiles)
 }

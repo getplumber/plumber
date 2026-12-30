@@ -29,9 +29,12 @@ cases := {
 		"settings": required(["linux-x64", "macos-arm64", "windows-x64"]),
 		"want": {["MISE-LOCKFILE-9", "mise.lock", 3, "`age` 1.3.2 isn't locked for `macos-arm64` and `windows-x64`."]},
 	},
-	"1007: a tool that locks no download": {"lockfiles": locks({"platforms": []}), "settings": required(["linux-x64"])},
+	"1007: a tool that locks no download": {
+		"lockfile_entries": locks({"platforms": []}),
+		"settings": required(["linux-x64"]),
+	},
 	"1007: a platform the tool has no build for": {
-		"lockfiles": locks({"unsupported_platforms": ["windows-x64"]}),
+		"lockfile_entries": locks({"unsupported_platforms": ["windows-x64"]}),
 		"settings": required(["windows-x64"]),
 	},
 	"1007: a platform the tool isn't installed on": {
@@ -50,7 +53,7 @@ test_deny[name] if {
 	some name, tc in cases
 	found := platforms.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", locks({})),
+		"lockfile_entries": object.get(tc, "lockfile_entries", locks({})),
 		"config": object.union(
 			{
 				"exempt_packages": ["jq"], "exempt_paths": ["examples/**"],

@@ -6,7 +6,7 @@ config(tool) := {"path": "mise.toml", "tools": [tool], "lockfile": {"path": "mis
 
 given(tool, trusted) := {
 	"configs": [config(tool), object.union(config(tool), {"path": "examples/mise.toml"})],
-	"lockfiles": {"mise.lock": {"entries": {"age 1": {"backends": [{"name": "aqua:a/age"}, {"name": "x:y"}]}}}},
+	"lockfile_sources": {"mise.lock": {"entries": {"age 1": {"backends": [{"name": "aqua:a/age"}, {"name": "x:y"}]}}}},
 	"config": {"trusted_tools": trusted, "exempt_packages": ["jq"], "exempt_paths": ["examples/**"]},
 }
 

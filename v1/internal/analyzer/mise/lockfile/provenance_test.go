@@ -11,5 +11,5 @@ import (
 
 func TestProvenance(t *testing.T) {
 	t.Parallel()
-	misetest.Input(t, Provenance(configmise.Provenance{Required: []string{"aqua:*"}}, policyinput.Exemptions{Packages: []string{"jq"}, Paths: []string{"a/**"}}), &document.Document{}, `{"configs": [], "lockfiles": {}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"], "required": ["aqua:*"], "trusted": []}}`)
+	misetest.Input(t, Provenance(configmise.Provenance{Required: []string{"aqua:*"}}, policyinput.Exemptions{Packages: []string{"jq"}, Paths: []string{"a/**"}}), &document.Document{}, `{"configs": [], "lockfile_entries": {}, "config": {"exempt_packages": ["jq"], "exempt_paths": ["a/**"], "required": ["aqua:*"], "trusted": []}}`)
 }

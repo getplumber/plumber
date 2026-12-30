@@ -22,7 +22,7 @@ installed contains [config, tool] if {
 # description: Each entry once, with the path of its lockfile.
 locked contains [path, entry] if {
 	some [path, name] in _used
-	entry := input.lockfiles[path][name]
+	entry := input.lockfile_entries[path][name]
 }
 
 _used contains [config.lockfile.path, tool.entry] if some [config, tool] in installed
@@ -33,7 +33,7 @@ _used contains [config.lockfile.path, tool.entry] if some [config, tool] in inst
 projects(path, entry) := {config.project |
 	some [config, tool] in installed
 	config.lockfile.path == path
-	input.lockfiles[path][tool.entry] == entry
+	input.lockfile_entries[path][tool.entry] == entry
 	config.environment == ""
 	not config.locked_mode
 }

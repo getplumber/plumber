@@ -10,10 +10,10 @@ import (
 )
 
 type lockedToolsInput struct {
-	Configs      []requestingConfig     `json:"configs"`
-	Lockfiles    map[string]int64       `json:"lockfiles"`
-	ToolVersions []toolVersions         `json:"tool_versions"`
-	Config       policyinput.Exemptions `json:"config"`
+	Configs          []requestingConfig     `json:"configs"`
+	LockfileVersions map[string]int64       `json:"lockfile_versions"`
+	ToolVersions     []toolVersions         `json:"tool_versions"`
+	Config           policyinput.Exemptions `json:"config"`
 }
 
 type requestingConfig struct {
@@ -45,16 +45,16 @@ type asdfTool struct {
 
 func LockedTools(cfg setting.Toggle, exempt policyinput.Exemptions) check.Check {
 	return check.New("locked_tools", "mise.lockfile.locked_tools", cfg, func(doc *document.Document) (any, error) {
-		input := lockedToolsInput{Configs: []requestingConfig{}, Lockfiles: map[string]int64{}, ToolVersions: asdfFiles(doc), Config: exempt}
-		matchers := map[string]*policyinput.Matcher[struct{}]{}
+		input := lockedToolsInput{Configs: []requestingConfig{}, LockfileVersions: map[string]int64{}, ToolVersions: asdfFiles(doc), Config: exempt}
+		indexes := map[string]*policyinput.LockfileIndex{}
 		for path, l := range doc.Lockfiles {
-			input.Lockfiles[path] = l.LockfileVersion
-			matchers[path] = policyinput.NewMatcher(l, func(string, []model.LockfileTool) struct{} { return struct{}{} })
+			input.LockfileVersions[path] = l.LockfileVersion
+			indexes[path] = policyinput.NewLockfileIndex(l)
 		}
 		for c := range doc.ReadConfigs() {
 			out := requestingConfig{Pairing: policyinput.Pair(c), Tools: []matchedTool{}}
 			for _, t := range c.Tools {
-				out.Tools = append(out.Tools, matchedTool{Request: policyinput.RequestOf(t), Platforms: platforms(t.OS), Locked: matchers[c.Lockfile.Path].Has(t)})
+				out.Tools = append(out.Tools, matchedTool{Request: policyinput.RequestOf(t), Platforms: platforms(t.OS), Locked: indexes[c.Lockfile.Path].Has(t)})
 			}
 			input.Configs = append(input.Configs, out)
 		}

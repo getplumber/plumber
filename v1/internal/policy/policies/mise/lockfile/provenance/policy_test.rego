@@ -23,27 +23,27 @@ platform(changes) := locks({"platforms": [object.union(linux, changes)]})
 cases := {
 	"trusted, and required": {"settings": {"required": ["*"]}},
 	"1005: kinds that aren't trusted": {
-		"lockfiles": platform({"provenance": ["gpg", "minisign", "slsa"]}),
+		"lockfile_entries": platform({"provenance": ["gpg", "minisign", "slsa"]}),
 		"want": {[
 			"MISE-LOCKFILE-7", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` with an untrusted provenance: `gpg` and `minisign`.",
 		]},
 	},
 	"1006: no provenance": {
-		"lockfiles": platform({"provenance": []}), "settings": {"required": ["aqua:*"]},
+		"lockfile_entries": platform({"provenance": []}), "settings": {"required": ["aqua:*"]},
 		"want": {[
 			"MISE-LOCKFILE-8", "mise.lock", 7,
 			"`age` 1.3.2 is locked for `linux-x64` from `aqua:a/age` without provenance.",
 		]},
 	},
-	"1006: another backend": {"lockfiles": platform({"provenance": []}), "settings": {"required": ["github:*"]}},
+	"1006: another backend": {"lockfile_entries": platform({"provenance": []}), "settings": {"required": ["github:*"]}},
 }
 
 test_deny[name] if {
 	some name, tc in cases
 	found := provenance.deny with input as {
 		"configs": object.get(tc, "configs", [config]),
-		"lockfiles": object.get(tc, "lockfiles", locks({})),
+		"lockfile_entries": object.get(tc, "lockfile_entries", locks({})),
 		"config": object.union(
 			{
 				"exempt_packages": ["jq"], "exempt_paths": ["examples/**"],

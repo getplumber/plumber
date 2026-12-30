@@ -9,11 +9,11 @@ import (
 )
 
 type toolsInput struct {
-	Configs   []sourcedConfig            `json:"configs"`
-	Lockfiles map[string]sourcedLockfile `json:"lockfiles"`
-	Unread    []string                   `json:"unread"`
-	Running   []string                   `json:"running"`
-	Config    toolsSettings              `json:"config"`
+	Configs         []sourcedConfig            `json:"configs"`
+	LockfileSources map[string]sourcedLockfile `json:"lockfile_sources"`
+	Unread          []string                   `json:"unread"`
+	Running         []string                   `json:"running"`
+	Config          toolsSettings              `json:"config"`
 }
 
 type toolsSettings struct {
@@ -25,7 +25,7 @@ type toolsSettings struct {
 func Tools(cfg configmise.Trust, exempt policyinput.Exemptions) check.Check {
 	return check.New("tools", "mise.sources.tools", cfg, func(doc *document.Document) (any, error) {
 		configs, lockfiles := sourced(doc)
-		input := toolsInput{Configs: configs, Lockfiles: lockfiles, Unread: []string{}, Running: policyinput.List(doc.Running), Config: toolsSettings{
+		input := toolsInput{Configs: configs, LockfileSources: lockfiles, Unread: []string{}, Running: policyinput.List(doc.Running), Config: toolsSettings{
 			Exemptions:   exempt,
 			TrustedTools: policyinput.List(cfg.Trusted),
 		}}

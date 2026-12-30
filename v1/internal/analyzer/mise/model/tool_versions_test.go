@@ -1,6 +1,9 @@
 package model
 
 import (
+	"encoding/json"
+	"os"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,4 +26,15 @@ func TestToolName(t *testing.T) {
 	for name, want := range map[string]string{"nodejs": "node", "golang": "go", "core:dotnet-core": "dotnet", "jq": "jq"} {
 		assert.Equal(t, want, ToolName(name))
 	}
+}
+
+func TestToolAliases(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../../../policy/policies/lib/attack/mise/mise.rego")
+	require.NoError(t, err)
+	written := regexp.MustCompile(`_alias\(name\) := object\.get\((\{[^}]*\})`).FindSubmatch(text)
+	require.Len(t, written, 2, "the policy no longer lists the aliases")
+	var got map[string]string
+	require.NoError(t, json.Unmarshal(written[1], &got))
+	assert.Equal(t, toolAliases(), got)
 }
