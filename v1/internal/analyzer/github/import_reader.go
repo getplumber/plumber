@@ -61,6 +61,9 @@ type importReader struct {
 	pins   []model.Reference
 
 	sources []sourceFile
+
+	publicRefs  map[string]repositoryRefs
+	publicReads attempts
 }
 
 func newImportReader(in analyzer.Input, doc *document.Document, controls []check.Control) *importReader {
@@ -70,7 +73,7 @@ func newImportReader(in analyzer.Input, doc *document.Document, controls []check
 		Sources: map[string]*document.Source{}, Categories: map[string][]string{},
 	}
 	return &importReader{
-		in: in, doc: doc, asked: map[string]bool{},
+		in: in, doc: doc, asked: map[string]bool{}, publicRefs: map[string]repositoryRefs{},
 		wanted: asks{
 			repository: check.AnyReads(controls, need.Repositories),
 			revision:   check.AnyReads(controls, need.Revisions),
@@ -114,7 +117,11 @@ func (r *importReader) enterprise(queued []imported) {
 }
 
 func (r *importReader) add(imp imported, d definition) {
-	if d.answer != nil && imp.asks.repository {
+	switch {
+	case d.answer == nil || !imp.asks.repository:
+	case d.answer.repositoryErr != nil:
+		r.in.Degraded.NotRead("the stars and the archived state of "+imp.ref.Repository(), reason(d.answer.repositoryErr))
+	default:
 		r.doc.ImportData.Repositories[imp.ref.Repository()] = d.answer.Repository
 	}
 	if d.answer != nil && imp.asks.revision {

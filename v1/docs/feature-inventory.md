@@ -101,7 +101,7 @@ These variables go too:
 
 | Variable | Users | Why |
 |---|---|---|
-| `PLUMBER_METADATA_TOKEN` | Action (`metadata-token`) | A run has one token. The Action's input goes at the switch. |
+| `PLUMBER_METADATA_TOKEN` | Action (`metadata-token`) | A run has one token. The public actions of an organization that refuses it are read without it ([ADR 0022](decisions/0022-github-imports-are-read-level-by-level.md)). The Action's input goes at the switch. |
 | `PLUMBER_DISABLE_GITHUB_API` | | `--offline` replaces it. |
 
 The progress bar goes, since a run takes seconds. The message about a newer version, with `PLUMBER_NO_UPDATE_CHECK`, comes

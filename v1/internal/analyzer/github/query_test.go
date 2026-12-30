@@ -1,8 +1,10 @@
 package github
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"slices"
@@ -242,11 +244,7 @@ func TestImportedDefinition(t *testing.T) {
 	text := "runs: {}"
 	imp := imported{ref: model.Reference{Owner: "acme", Repo: "a", Ref: "v1"}}
 	answered := func(files map[string]*entry) *repositoryAnswer {
-		a := &repositoryAnswer{Files: files}
-		a.Commit = &struct {
-			OID string `json:"oid"`
-		}{OID: "abc"}
-		return a
+		return &repositoryAnswer{Files: files, Commit: &model.GitObject{OID: "abc"}}
 	}
 	type want struct {
 		definition definition
@@ -286,6 +284,37 @@ func TestImportedDefinition(t *testing.T) {
 			} else {
 				assert.EqualError(t, got.err, tt.want.definition.err.Error())
 			}
+		})
+	}
+}
+
+func TestAttemptsDo(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		asked int
+		error assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name string
+		err  error
+		want want
+	}{
+		{name: "every read answers", want: want{asked: 5, error: assert.NoError}},
+		{name: "a missing file is an answer", err: fs.ErrNotExist, want: want{asked: 5, error: assert.Error}},
+		{name: "no answer: the rest isn't asked", err: context.DeadlineExceeded, want: want{asked: maxLostAlone, error: assert.Error}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var a attempts
+			asked := 0
+			for range 5 {
+				tt.want.error(t, a.do(func() error {
+					asked++
+					return tt.err
+				}))
+			}
+			assert.Equal(t, tt.want.asked, asked)
 		})
 	}
 }

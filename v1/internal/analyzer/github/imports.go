@@ -119,7 +119,9 @@ func (i *importer) level(ctx context.Context, s *providergithub.Session, level [
 		})
 	}
 	_ = g.Wait() //nolint:errcheck // each import keeps its own error
-	for n, d := range slices.Concat(definitions...) {
+	read := slices.Concat(definitions...)
+	i.reader.readPublic(ctx, s, level, read)
+	for n, d := range read {
 		i.add(s, level[n], d)
 	}
 }

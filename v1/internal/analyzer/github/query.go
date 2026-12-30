@@ -11,6 +11,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	ghapi "github.com/cli/go-gh/v2/pkg/api"
 
@@ -40,11 +41,11 @@ type repositoryAnswer struct {
 	model.Repository
 	model.Revision
 
-	Commit *struct {
-		OID string `json:"oid"`
-	} `json:"commit"`
-	Files map[string]*entry             `json:"files"`
-	Nodes []model.SecurityVulnerability `json:"nodes"`
+	Commit *model.GitObject              `json:"commit"`
+	Files  map[string]*entry             `json:"files"`
+	Nodes  []model.SecurityVulnerability `json:"nodes"`
+
+	repositoryErr error
 }
 
 type candidate struct {
@@ -58,6 +59,7 @@ type definition struct {
 	path   string
 	text   string
 	err    error
+	public bool
 
 	entryPoints     []string
 	answer          *repositoryAnswer
@@ -109,6 +111,23 @@ func repositoryAlias(i int) string {
 
 func advisoriesAlias(i int) string {
 	return fmt.Sprintf("a%d", i)
+}
+
+type attempts struct {
+	lost atomic.Int64
+	last atomic.Pointer[error]
+}
+
+func (a *attempts) do(read func() error) error {
+	if a.lost.Load() >= maxLostAlone {
+		return *a.last.Load()
+	}
+	err := read()
+	if unfinished(err) {
+		a.last.Store(&err)
+		a.lost.Add(1)
+	}
+	return err
 }
 
 func inHalves[T any](items []T, ask func([]T) error, lost func([]T, error)) {
@@ -253,8 +272,8 @@ func definitionsQuery(imports []imported) *batch {
 
 func failures(err error) (map[string]error, error) {
 	e, ok := errors.AsType[*ghapi.GraphQLError](err)
-	refused := func(item ghapi.GraphQLErrorItem) bool { return len(item.Path) == 0 || item.Path[0] == "query" }
-	if !ok || slices.ContainsFunc(e.Errors, refused) {
+	wholeQuery := func(item ghapi.GraphQLErrorItem) bool { return len(item.Path) == 0 || item.Path[0] == "query" }
+	if !ok || slices.ContainsFunc(e.Errors, wholeQuery) {
 		return nil, err
 	}
 	failed := map[string]error{}

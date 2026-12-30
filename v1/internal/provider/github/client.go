@@ -40,6 +40,7 @@ type Session struct {
 	REST    *ghapi.RESTClient
 	GraphQL *ghapi.GraphQLClient
 	Raw     *ghapi.RESTClient
+	Public  *Public
 	Host    string
 	Owner   string
 	Repo    string
@@ -57,7 +58,7 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, token: tok}, c.options(tok)
+	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, Public: c.public(), token: tok}, c.options(tok)
 	if s.REST, err = ghapi.NewRESTClient(opts); err != nil {
 		return nil, err
 	}
@@ -89,11 +90,11 @@ func New(log zerolog.Logger, host, path, ref string) (*Client, error) {
 
 func (c *Client) String() string { return c.host + "/" + c.owner + "/" + c.repo }
 
-func (c *Client) repoPath() string { return pathOf(c.owner, c.repo) }
+func (c *Client) repoPath() string { return RepoPath(c.owner, c.repo) }
 
-func (s *Session) RepoPath() string { return pathOf(s.Owner, s.Repo) }
+func (s *Session) RepoPath() string { return RepoPath(s.Owner, s.Repo) }
 
-func pathOf(owner, repo string) string {
+func RepoPath(owner, repo string) string {
 	return fmt.Sprintf("repos/%s/%s", url.PathEscape(owner), url.PathEscape(repo))
 }
 
@@ -108,8 +109,7 @@ func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, e
 	var commit struct {
 		SHA string `json:"sha"`
 	}
-	ref := (&url.URL{Path: cmp.Or(c.ref, "HEAD")}).EscapedPath()
-	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+ref, nil, &commit)
+	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+EscapePath(cmp.Or(c.ref, "HEAD")), nil, &commit)
 	if err == nil {
 		return commit.SHA, nil
 	}

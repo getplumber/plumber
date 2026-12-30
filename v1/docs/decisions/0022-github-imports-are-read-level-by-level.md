@@ -32,6 +32,18 @@ it only says which of the files exist, in the same query. Each one is then a RES
 commit, 16 at a time and up to 16 MiB each. Each is scanned as soon as it is read, and only the commands are kept, for the
 policy to judge.
 
+Some organizations refuse the token of a CI job, even for their public actions. `aquasecurity`, which publishes
+`trivy-action`, has an IP allow list that GitHub-hosted runners aren't on. On github.com, v1 then reads that repository
+without the token. `git-upload-pack` lists its branches and tags with their commits, and `raw.githubusercontent.com`
+serves its files, and neither uses the API quota. The advisories come from GitHub's own database and the stars from
+`GET /repos`, and both still accept the token. Two reads cost one of the 60 requests an hour that an
+address has without a token: the release of a tag, and what a pinned SHA is when no action is found at it. The raw host gives a
+symbolic link as the path it leads to, so a one-line file that names another file of the repository is taken as a link. A
+private repository stays a failed read, because these addresses refuse it too. The
+[test on a runner](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-30-organization-refuses-token)
+shows what GitHub answers. The old CLI needed a second token for this, in `PLUMBER_METADATA_TOKEN`, and pull requests
+from forks don't get such a secret.
+
 A relative reference follows the runner. In a step, `./x` is a directory of the workspace, so of the analyzed
 repository, even when an imported action writes it. In a job's `uses`, `./x.yml` is in the repository of the workflow
 that calls it. `$/x` is always in the repository of the file that writes it. An own action that isn't in the

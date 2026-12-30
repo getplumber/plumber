@@ -34,6 +34,13 @@ type tagList struct {
 
 func (r *importReader) versions(ctx context.Context, s *providergithub.Session) {
 	lists := r.tagLists()
+	for _, l := range lists {
+		if refs := r.publicRefs[l.repository.Repository()]; refs.err != nil {
+			l.err, l.done = refs.err, true
+		} else if refs.commits != nil {
+			l.addPublic(refs.commits)
+		}
+	}
 	var g errgroup.Group
 	g.SetLimit(parallelQueries)
 	for chunk := range slices.Chunk(lists, queryTags) {
