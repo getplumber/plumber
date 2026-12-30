@@ -24,13 +24,14 @@ func (s Source) Inputs() map[string]map[string]string {
 	return out
 }
 
-func (s Source) Interpolate(given map[string]string) {
+func (s Source) Interpolate(given map[string]string) Source {
 	if s.spec == nil || s.root == nil {
-		return
+		return s
 	}
 	inputs := scalars(yamldoc.Value(s.spec, "inputs"), func(v *yaml.Node) *yaml.Node { return yamldoc.Value(v, "default") })
 	maps.Copy(inputs, given)
-	interpolate(s.root, inputs)
+	interpolate(s.root, inputs, &s.copied)
+	return s
 }
 
 func scalars(m *yaml.Node, value func(*yaml.Node) *yaml.Node) map[string]string {
@@ -46,10 +47,11 @@ func scalars(m *yaml.Node, value func(*yaml.Node) *yaml.Node) map[string]string 
 	return out
 }
 
-func interpolate(n *yaml.Node, inputs map[string]string) {
+func interpolate(n *yaml.Node, inputs map[string]string, copied *yamldoc.Copies) {
 	if n.Kind == yaml.ScalarNode {
 		n.Value = inputPattern.ReplaceAllStringFunc(n.Value, func(m string) string {
-			if v, ok := inputs[inputPattern.FindStringSubmatch(m)[1]]; ok {
+			v, ok := inputs[inputPattern.FindStringSubmatch(m)[1]]
+			if copied.Text += len(v); ok && !copied.TooMany() {
 				return v
 			}
 			return m
@@ -57,6 +59,6 @@ func interpolate(n *yaml.Node, inputs map[string]string) {
 		return
 	}
 	for _, c := range n.Content {
-		interpolate(c, inputs)
+		interpolate(c, inputs, copied)
 	}
 }

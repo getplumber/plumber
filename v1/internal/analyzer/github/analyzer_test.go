@@ -23,6 +23,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/git"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type forge string
@@ -170,24 +171,30 @@ func TestAnalyzerRunDegraded(t *testing.T) {
 	type want struct {
 		degraded []report.Degradation
 	}
+	checkout := func(ref string) string {
+		return "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + ref + "\"}\n"
+	}
 	tests := []struct {
-		name string
-		ref  string
-		want want
+		name     string
+		workflow string
+		want     want
 	}{
-		{name: "a ref followed to the end", ref: "${{ github.sha }}"},
+		{name: "a ref followed to the end", workflow: checkout("${{ github.sha }}")},
 		{
-			name: "a ref that reaches a limit", ref: "${{ " + strings.Repeat("(", 100) + " }}",
+			name: "a ref that reaches a limit", workflow: checkout("${{ " + strings.Repeat("(", 100) + " }}"),
 			want: want{degraded: []report.Degradation{{
 				Subject: "the ref of the checkout at .github/workflows/ci.yml:4", Reason: "an expression is nested more than 64 levels deep",
 			}}},
+		},
+		{
+			name: "a workflow over the limit", workflow: "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n",
+			want: want{degraded: []report.Degradation{{Subject: ".github/workflows/ci.yml", Reason: "line 2: " + yamldoc.ErrTooManyCopies.Error()}}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			workflow := "jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v6\n        with: {ref: \"" + tt.ref + "\"}\n"
-			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(workflow)}}, Degraded: &analyzer.Degraded{}}
+			in := analyzer.Input{Log: zerolog.Nop(), Files: fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(tt.workflow)}}, Degraded: &analyzer.Degraded{}}
 			settings := config.Default().Github
 			settings.Repository.Protection.Enabled = false
 			_, err := New(settings, nil).Run(t.Context(), in, controls(settings, nil))

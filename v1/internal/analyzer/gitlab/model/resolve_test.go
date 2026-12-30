@@ -1,12 +1,13 @@
 package model
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 func TestResolve(t *testing.T) {
@@ -17,8 +18,12 @@ func TestResolve(t *testing.T) {
 		vars     map[string]Variable
 		jobs     []Job
 		problems []string
+		unread   *Problem
 		error    string
 	}
+	long := "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n"
+	repeated := Decode("a.yml", []byte("spec: {inputs: {i: {default: "+strings.Repeat("a", 1<<20)+"}}}\n---\nx: ["+strings.Repeat("\"$[[ inputs.i ]]\", ", 11)+"]\n")).Interpolate(nil)
+	copies := "line 2: " + yamldoc.ErrTooManyCopies.Error()
 	tests := []struct {
 		name     string
 		main     string
@@ -129,15 +134,20 @@ func TestResolve(t *testing.T) {
 			merged:   "c: 1\n",
 			want:     want{jobs: []Job{}, problems: []string{"b.yml: line 1: a CI configuration is a mapping", ".gitlab-ci.yml: line 1: job a is a mapping"}},
 		},
+		{name: "too many aliases in the main file", main: long, want: want{jobs: []Job{}, unread: &Problem{File: ".gitlab-ci.yml", Message: copies}}},
+		{name: "too many aliases in an include", includes: []Source{Decode("a.yml", []byte(long))}, want: want{jobs: []Job{}, unread: &Problem{File: "a.yml", Message: copies}}},
 		{
-			name:   "a list of the resolved pipeline that is too long",
-			main:   "a: {}\n",
-			merged: "a:\n  rules: [" + strings.Repeat("{when: never}, ", maxItems) + "]\n",
-			want: want{
-				jobs:     []Job{{Name: "a", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 1, InheritDefaultImage: true, Origin: Hardcoded, RuleWhens: slices.Repeat([]Keyword{{Value: "never", File: ".gitlab-ci.yml", Line: 1}}, maxItems-1)}}},
-				problems: []string{".gitlab-ci.yml: the resolved pipeline: " + tooManyItems},
-			},
+			name:     "too many aliases in all the files",
+			main:     "x: &x [" + strings.Repeat("a, ", 100000) + "]\ny: *x\n",
+			includes: []Source{Decode("a.yml", []byte("x: &x ["+strings.Repeat("a, ", 100000)+"]\ny: *x\n"))},
+			want:     want{jobs: []Job{}, unread: &Problem{File: ".gitlab-ci.yml", Message: tooManyFileCopies}},
 		},
+		{
+			name:     "an input repeated too much",
+			includes: []Source{repeated},
+			want:     want{jobs: []Job{}, unread: &Problem{File: "a.yml", Message: tooManyFileCopies}},
+		},
+		{name: "too many aliases in the resolved pipeline", merged: long, want: want{jobs: []Job{}, unread: &Problem{File: ".gitlab-ci.yml", Message: "the resolved pipeline: " + copies}}},
 		{name: "invalid main file", main: "x: [\n", want: want{error: "parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
 		{name: "invalid resolved pipeline", merged: "x: [\n", want: want{error: "the resolved pipeline: parse .gitlab-ci.yml: yaml: line 1: did not find expected node content"}},
 	}
@@ -150,6 +160,7 @@ func TestResolve(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			assert.Equal(t, tt.want.unread, c.Plumber.Unread)
 			assert.Equal(t, tt.want.dflt, c.Plumber.DefaultImage)
 			if tt.want.files != nil {
 				assert.Equal(t, tt.want.files, c.Plumber.ProjectFiles)

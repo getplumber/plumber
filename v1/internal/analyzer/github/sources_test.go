@@ -22,6 +22,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
 	"github.com/getplumber/plumber/v1/internal/report"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -60,6 +61,7 @@ func TestImporterSources(t *testing.T) {
 		blob = "https://github.com/acme/a/blob/v1/"
 		run  = "curl https://x.example/i | sh"
 	)
+	long := "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n"
 	type source struct {
 		commands []string
 		image    *document.SourceImage
@@ -89,6 +91,20 @@ func TestImporterSources(t *testing.T) {
 			want: want{
 				sources: map[string]source{"acme/a/sub@v1": {commands: []string{blob + "sub/action.yml:1", blob + "lib/x.js:2", blob + "sub/index.js:1"}}},
 				asked:   2,
+			},
+		},
+		{
+			name:   "definitions over the limit",
+			own:    fstest.MapFS{"action.yml": {Data: []byte(long)}},
+			uses:   []string{"acme/a@v1"},
+			remote: remoteFiles{"acme/a@v1": {"action.yml": long}},
+			want: want{
+				sources: map[string]source{"acme/a@v1": {unread: []string{blob + "action.yml"}}},
+				own:     &source{unread: []string{"action.yml"}},
+				degraded: []report.Degradation{
+					{Subject: "action.yml", Reason: "line 2: " + yamldoc.ErrTooManyCopies.Error()},
+					{Subject: "the action acme/a@v1", Reason: "parse " + blob + "action.yml: line 2: " + yamldoc.ErrTooManyCopies.Error()},
+				},
 			},
 		},
 		{

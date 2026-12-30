@@ -22,6 +22,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/remotecode"
 	"github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	providergithub "github.com/getplumber/plumber/v1/internal/provider/github"
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 const (
@@ -63,7 +64,13 @@ func (r *importReader) source(imp imported, host string, d definition) {
 	}
 	declared, guessed := path.Join(imp.ref.Path, model.Dockerfile), []string(nil)
 	if d.path != "" {
-		declared, guessed = scanDefinition(src, imp.ref.Path, blobURL(host, imp.ref, d.path), d.text)
+		var err error
+		address := blobURL(host, imp.ref, d.path)
+		declared, guessed, err = scanDefinition(src, imp.ref.Path, address, d.text)
+		if errors.Is(err, yamldoc.ErrTooManyCopies) {
+			src.Unread = append(src.Unread, address)
+			return
+		}
 	}
 	files := slices.DeleteFunc(guessed, func(file string) bool { return file == declared || !slices.Contains(d.entryPoints, file) })
 	if declared != "" {
@@ -75,27 +82,27 @@ func (r *importReader) source(imp imported, host string, d definition) {
 	}
 }
 
-func scanDefinition(src *document.Source, dir, address, text string) (declared string, guessed []string) {
+func scanDefinition(src *document.Source, dir, address, text string) (declared string, guessed []string, err error) {
 	add(src, address, scan(text))
 	a, err := model.ParseAction(address, []byte(text))
 	if err != nil {
-		return "", nil
+		return "", nil, err
 	}
 	if !strings.EqualFold(strings.TrimSpace(a.Runs.Using), "docker") {
 		for _, file := range model.EntryPoints {
 			guessed = append(guessed, path.Join(dir, file))
 		}
-		return inRepository(dir, a.Runs.Main), guessed
+		return inRepository(dir, a.Runs.Main), guessed, nil
 	}
 	if name, ok := strings.CutPrefix(a.Runs.Image, model.DockerPrefix); ok {
 		parsed := image.ParseReference(name)
 		src.Image = &document.SourceImage{Uses: a.Runs.Image, Tag: parsed.Tag, Digest: parsed.Digest, File: address, Line: a.Runs.Plumber.ImageLine}
-		return "", nil
+		return "", nil, nil
 	}
 	if strings.EqualFold(a.Runs.Image, model.Dockerfile) {
-		return path.Join(dir, model.Dockerfile), nil
+		return path.Join(dir, model.Dockerfile), nil, nil
 	}
-	return inRepository(dir, cmp.Or(a.Runs.Image, model.Dockerfile)), nil
+	return inRepository(dir, cmp.Or(a.Runs.Image, model.Dockerfile)), nil, nil
 }
 
 func inRepository(dir, file string) string {
@@ -134,7 +141,11 @@ func (r *importReader) ownSource() {
 		r.unread(src, name, err)
 		return
 	}
-	declared, guessed := scanDefinition(src, "", name, string(data))
+	declared, guessed, err := scanDefinition(src, "", name, string(data))
+	if errors.Is(err, yamldoc.ErrTooManyCopies) {
+		r.unread(src, name, err)
+		return
+	}
 	if declared != "" && !r.ownFile(src, declared) && !r.in.Offline() {
 		r.sources = append(r.sources, sourceFile{fetch: fetch{path: declared}, source: src, address: declared})
 	}

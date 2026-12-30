@@ -142,6 +142,7 @@ func TestAnalyze(t *testing.T) {
 			args:   []string{"analyze", "--offline", "-c", "degraded.plumber.yaml", "--controls", "gitlab.ci.runners", "-o", "-"},
 			inputs: []string{"degraded", "degraded.plumber.yaml"},
 		},
+		{name: "analyze-offline-too-many-aliases", args: []string{"analyze", "--offline", "--controls", "github.workflow.container,gitlab.ci.image", "-o", "-"}, dir: "too-many-aliases"},
 		{name: "analyze-offline-mise-paths", args: []string{"analyze", "--offline", "-o", "-"}, dir: "mise-paths"},
 		{name: "analyze-offline-mise-required", args: []string{"analyze", "--offline", "-o", "-"}, dir: "mise-required"},
 		{name: "analyze-offline-mise-nested", args: []string{"analyze", "--offline", "-o", "-"}, dir: "mise-nested"},

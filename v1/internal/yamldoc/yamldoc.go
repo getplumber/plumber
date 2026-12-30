@@ -25,8 +25,6 @@ func Resolve(n *yaml.Node) *yaml.Node {
 
 const mergeKey = "<<"
 
-const maxMergeDepth = 16
-
 func Value(m *yaml.Node, key string) *yaml.Node {
 	if _, value := Entry(m, key); value != nil && !IsNull(value) {
 		return value
@@ -35,7 +33,7 @@ func Value(m *yaml.Node, key string) *yaml.Node {
 }
 
 func Entry(m *yaml.Node, name string) (key, value *yaml.Node) {
-	walk(m, map[string]bool{}, 0, func(k, v *yaml.Node) bool {
+	walk(m, visited{}, func(k, v *yaml.Node) bool {
 		if k.Value != name {
 			return true
 		}
@@ -54,14 +52,19 @@ func IsNull(n *yaml.Node) bool {
 }
 
 func Pairs(m *yaml.Node, yield func(key, value *yaml.Node)) {
-	walk(m, map[string]bool{}, 0, func(k, v *yaml.Node) bool {
+	walk(m, visited{keys: map[string]bool{}}, func(k, v *yaml.Node) bool {
 		yield(k, v)
 		return true
 	})
 }
 
-func walk(m *yaml.Node, seen map[string]bool, depth int, yield func(key, value *yaml.Node) bool) bool {
-	if m.Kind != yaml.MappingNode || depth > maxMergeDepth {
+type visited struct {
+	keys     map[string]bool
+	mappings map[*yaml.Node]bool
+}
+
+func walk(m *yaml.Node, seen visited, yield func(key, value *yaml.Node) bool) bool {
+	if m.Kind != yaml.MappingNode || seen.mappings[m] {
 		return true
 	}
 	var merges []*yaml.Node
@@ -74,15 +77,25 @@ func walk(m *yaml.Node, seen map[string]bool, depth int, yield func(key, value *
 			} else {
 				merges = append(merges, v)
 			}
-		case !seen[k.Value]:
-			seen[k.Value] = true
+		case seen.keys[k.Value]:
+		default:
+			if seen.keys != nil {
+				seen.keys[k.Value] = true
+			}
 			if !yield(k, v) {
 				return false
 			}
 		}
 	}
+	if len(merges) == 0 {
+		return true
+	}
+	if seen.mappings == nil {
+		seen.mappings = map[*yaml.Node]bool{}
+	}
+	seen.mappings[m] = true
 	for _, merged := range merges {
-		if !walk(Resolve(merged), seen, depth+1, yield) {
+		if !walk(Resolve(merged), seen, yield) {
 			return false
 		}
 	}

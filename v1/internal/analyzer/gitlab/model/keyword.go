@@ -23,6 +23,7 @@ func (c *Config) setting(r ref) *Keyword {
 	if !resolved || r.node == nil || r.node.Kind != yaml.ScalarNode {
 		return nil
 	}
+	c.spend(r.file, r.node.Line, len(r.node.Value))
 	return &Keyword{Value: r.node.Value, File: r.file, Line: r.node.Line}
 }
 

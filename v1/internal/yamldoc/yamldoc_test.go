@@ -1,6 +1,8 @@
 package yamldoc
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -19,6 +21,16 @@ func selfMerging() *yaml.Node {
 	m := &yaml.Node{Kind: yaml.MappingNode}
 	m.Content = []*yaml.Node{{Kind: yaml.ScalarNode, Tag: "!!merge", Value: "<<"}, m}
 	return m
+}
+
+func nestedMerges(levels int) string {
+	var b strings.Builder
+	b.WriteString("l0: &l0 {k: a}\n")
+	for i := range levels {
+		fmt.Fprintf(&b, "l%d: &l%d {<<: [*l%d, *l%d]}\n", i+1, i+1, i, i)
+	}
+	fmt.Fprintf(&b, "m: *l%d\n", levels)
+	return b.String()
 }
 
 func TestProblemString(t *testing.T) {
@@ -82,6 +94,8 @@ func TestValue(t *testing.T) {
 		{name: "own wins over merged", src: "x: &x {k: a}\nm:\n  <<: *x\n  k: b\n", want: want{value: "b"}},
 		{name: "first merged wins", src: "x: &x {k: a}\ny: &y {k: b}\nm:\n  <<: [*x, *y]\n", want: want{value: "a"}},
 		{name: "nested merge", src: "x: &x {k: a}\ny: &y {<<: *x}\nm:\n  <<: *y\n", want: want{value: "a"}},
+		{name: "nested merges of the same mappings", src: nestedMerges(30), want: want{value: "a"}},
+		{name: "missing under nested merges", src: strings.Replace(nestedMerges(30), "k: a", "j: a", 1)},
 		{name: "missing", src: "m: {j: a}\n"},
 		{name: "null tilde", src: "m: {k: ~}\n"},
 		{name: "null word", src: "m: {k: null}\n"},

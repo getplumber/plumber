@@ -11,13 +11,17 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
-func decode(data []byte) (*yaml.Node, error) {
+func (f *File) decode(data []byte) (*yaml.Node, error) {
 	var doc yaml.Node
 	err := yaml.NewDecoder(bytes.NewReader(data)).Decode(&doc)
 	switch {
 	case errors.Is(err, io.EOF):
 		return nil, nil //nolint:nilnil // an empty file has no root, and it is valid
 	case err != nil:
+		return nil, err
+	}
+	f.Copied, f.Problems, err = yamldoc.CheckAliases(&doc)
+	if err != nil {
 		return nil, err
 	}
 	return yamldoc.Resolve(doc.Content[0]), nil

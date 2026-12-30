@@ -1,0 +1,17 @@
+command: plumber analyze --offline --controls github.workflow.container,gitlab.ci.image -o -
+exit: 3
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "A",
+      "points": 100
+    },
+    "findings": []
+  }
+stderr: |
+  WRN gitlab: pipeline isn't read (.gitlab-ci.yml: line 6: its aliases copy more than 200000 values or 10 MB of text), so these checks don't run: ci.image.forbidden_tags, ci.image.authorized_sources
+  INF Plumber Score 100 / 100 (A): nothing significant
+  WRN degraded: 2 checks not run, 1 read failed
+    gitlab.ci.image.authorized_sources  .gitlab-ci.yml: line 6: its aliases copy more than 200000 values or 10 MB of text
+    gitlab.ci.image.forbidden_tags      .gitlab-ci.yml: line 6: its aliases copy more than 200000 values or 10 MB of text
+    .github/workflows/ci.yml            line 9: its aliases copy more than 200000 values or 10 MB of text

@@ -118,12 +118,6 @@ func TestConfigRunner(t *testing.T) {
 			want: want{tags: []Keyword{{"corp", file, 2}}, unread: true, keywords: []string{"tags"}},
 		},
 		{
-			name: "tags over the limit of items",
-			yaml: nested(byAlias, "corp") + "a:\n  tags: *l8\n",
-			job:  "a",
-			want: want{tags: []Keyword{{"corp", file, 1}}, unread: true, keywords: []string{"tags"}},
-		},
-		{
 			name: "aliases in the tags and the matrix",
 			yaml: ".t: &tag corp\n.o: &os [amd, arm]\na:\n  tags: [*tag, $R]\n  parallel:\n    matrix:\n      - OS: [*os, x86]\n",
 			job:  "a",
@@ -141,18 +135,6 @@ func TestConfigRunner(t *testing.T) {
 		{
 			name: "a matrix that isn't a list",
 			yaml: "a:\n  parallel:\n    matrix: {OS: amd}\n",
-			job:  "a",
-			want: want{keywords: []string{"parallel"}},
-		},
-		{
-			name: "nested aliases in the matrix",
-			yaml: nested(byAlias, "1") + "a:\n  parallel:\n    matrix:\n      - A: *l8\n",
-			job:  "a",
-			want: want{keywords: []string{"parallel"}},
-		},
-		{
-			name: "aliases repeated over the variables and the entries of a matrix",
-			yaml: nested(byAlias, "") + ".e: &e {A: *l3, B: *l3, C: *l3, D: 1}\na:\n  parallel:\n    matrix: [" + strings.Repeat("*e, ", 20) + "]\n",
 			job:  "a",
 			want: want{keywords: []string{"parallel"}},
 		},

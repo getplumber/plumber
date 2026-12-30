@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -22,23 +23,27 @@ func (c *Config) tags(chain []ref, gap int, inherit *yaml.Node) (out []Keyword, 
 	case inheritsDefault(inherit, "tags"):
 		r = c.value(c.top("default"), "tags")
 	}
+	seen := map[string]bool{}
 	whole := c.items(r, func(t ref) {
 		if t.node.Kind != yaml.ScalarNode || yamldoc.IsNull(t.node) {
 			return
 		}
 		v := strings.TrimSpace(t.node.Value)
-		if v != "" && !slices.ContainsFunc(out, func(k Keyword) bool { return k.Value == v }) {
+		if v != "" && !seen[v] {
+			seen[v] = true
 			out = append(out, Keyword{Value: v, File: t.file, Line: t.node.Line})
 		}
 	})
 	return out, unresolved || !whole
 }
 
-func keywords(chain []ref) []string {
+func (c *Config) keywords(chain []ref) []string {
 	var out []string
 	for _, r := range chain {
 		yamldoc.Pairs(r.node, func(k, _ *yaml.Node) {
-			out = append(out, k.Value)
+			if c.spend(r.file, k.Line, 0) {
+				out = append(out, k.Value)
+			}
 		})
 	}
 	slices.Sort(out)
@@ -57,7 +62,9 @@ func (c *Config) reports(chain []ref) []string {
 			continue
 		}
 		yamldoc.Pairs(reports.node, func(k, _ *yaml.Node) {
-			out = append(out, k.Value)
+			if c.spend(reports.file, k.Line, 0) {
+				out = append(out, k.Value)
+			}
 		})
 	}
 	slices.Sort(out)
@@ -74,24 +81,22 @@ func (c *Config) matrix(chain []ref) []map[string]string {
 		return nil
 	}
 	var out []map[string]string
-	rd := &reading{left: maxItems}
-	c.each(entries, 0, rd, func(entry ref) {
+	c.items(entries, func(entry ref) {
 		if len(out) > maxMatrixJobs || entry.node.Kind != yaml.MappingNode {
 			return
 		}
-		out = append(out, c.combinations(entry, rd)...)
+		out = append(out, c.combinations(entry)...)
 	})
-	c.overrun(entries, rd.left)
-	if c.over(rd.left) || len(out) > maxMatrixJobs {
+	if len(out) > maxMatrixJobs {
 		return nil
 	}
 	return out
 }
 
-func (c *Config) combinations(entry ref, rd *reading) []map[string]string {
+func (c *Config) combinations(entry ref) []map[string]string {
 	vars := map[string][]string{}
-	yamldoc.Pairs(entry.node, func(k, _ *yaml.Node) {
-		c.each(c.value(entry, k.Value), 0, rd, func(v ref) {
+	yamldoc.Pairs(entry.node, func(k, values *yaml.Node) {
+		c.items(ref{values, cmp.Or(c.files[values], entry.file)}, func(v ref) {
 			if v.node.Kind == yaml.ScalarNode && !yamldoc.IsNull(v.node) {
 				vars[k.Value] = append(vars[k.Value], v.node.Value)
 			}
@@ -104,6 +109,13 @@ func (c *Config) combinations(entry ref, rd *reading) []map[string]string {
 			for _, v := range vars[name] {
 				if len(next) > maxMatrixJobs {
 					return next
+				}
+				copied := yamldoc.Copies{Values: len(j) + 1, Text: len(v)}
+				for _, set := range j {
+					copied.Text += len(set)
+				}
+				if !c.charge(entry.file, entry.node.Line, copied) {
+					return nil
 				}
 				combo := maps.Clone(j)
 				combo[name] = v

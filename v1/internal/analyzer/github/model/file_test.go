@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,12 +9,14 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
-func TestDecode(t *testing.T) {
+func TestFileDecode(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		value string
-		empty bool
-		error assert.ErrorAssertionFunc
+		value    string
+		empty    bool
+		problems []yamldoc.Problem
+		copied   yamldoc.Copies
+		error    assert.ErrorAssertionFunc
 	}
 	tests := []struct {
 		name string
@@ -23,12 +26,31 @@ func TestDecode(t *testing.T) {
 		{name: "the root of the file", yaml: "a\n", want: want{value: "a", error: assert.NoError}},
 		{name: "empty", want: want{empty: true, error: assert.NoError}},
 		{name: "invalid YAML", yaml: "[\n", want: want{empty: true, error: assert.Error}},
+		{name: "what the aliases copy", yaml: "[&a x, *a]\n", want: want{copied: yamldoc.Copies{Values: 1, Text: 1}, error: assert.NoError}},
+		{
+			name: "an alias in its own value",
+			yaml: "&a [*a]\n",
+			want: want{problems: []yamldoc.Problem{{Line: 1, Message: "an alias is inside the value it repeats, so it reads as null"}}, error: assert.NoError},
+		},
+		{
+			name: "too many aliases",
+			yaml: "x: &x [" + strings.Repeat("a, ", 200000) + "]\ny: *x\n",
+			want: want{
+				empty: true, copied: yamldoc.Copies{Values: 200001, Text: 200000},
+				error: func(t assert.TestingT, err error, msgAndArgs ...any) bool {
+					return assert.ErrorIs(t, err, yamldoc.ErrTooManyCopies, msgAndArgs...)
+				},
+			},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			root, err := decode([]byte(tt.yaml))
+			var f File
+			root, err := f.decode([]byte(tt.yaml))
 			tt.want.error(t, err)
+			assert.Equal(t, tt.want.problems, f.Problems)
+			assert.Equal(t, tt.want.copied, f.Copied)
 			if tt.want.empty {
 				assert.Nil(t, root)
 				return

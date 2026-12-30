@@ -20,8 +20,13 @@ cases := {
 
 test_deny[name] if {
 	some name, tc in cases
-	config := {"required_groups": tc.groups}
-	found := policy.deny with input as {"uses": uses, "unread": 0, "folded": folded, "config": config}
+	found := policy.deny with input as {
+		"uses": uses,
+		"unread": 0,
+		"unread_workflows": 0,
+		"folded": folded,
+		"config": {"required_groups": tc.groups},
+	}
 	found == {{
 		"code": "GH-WORKFLOW-USES-2",
 		"file": "",
@@ -33,8 +38,17 @@ test_deny[name] if {
 }
 
 test_unread if {
-	config := {"required_groups": [["acme/lint"]]}
-	found := policy.deny with input as {"uses": [], "unread": 2, "folded": folded, "config": config}
+	found := policy.deny with input as {
+		"uses": [],
+		"unread": 2,
+		"unread_workflows": 1,
+		"folded": folded,
+		"config": {"required_groups": [["acme/lint"]]},
+	}
 	some f in found
-	endswith(f.message, "they miss `acme/lint`. The run didn't read 2 of the imports, which may use them.")
+	endswith(f.message, concat("", [
+		"they miss `acme/lint`.",
+		" The run didn't read 2 of the imports, which may use them.",
+		" The run didn't read 1 of the workflows, which may use them.",
+	]))
 }
