@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/muesli/termenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -62,34 +63,35 @@ func TestPrintDiff(t *testing.T) {
 	tests := []struct {
 		name    string
 		changes []change
-		color   bool
+		colors  termenv.Profile
 		failing bool
 		want    want
 	}{
-		{name: "nothing", want: want{stdout: "f.yaml changes nothing from the default.\n"}},
-		{name: "one key", changes: one, want: want{stdout: "f.yaml changes 1 key from the default:\n  a.enabled: true → false\n"}},
+		{name: "nothing", colors: termenv.Ascii, want: want{stdout: "f.yaml changes nothing from the default.\n"}},
+		{name: "one key", colors: termenv.Ascii, changes: one, want: want{stdout: "f.yaml changes 1 key from the default:\n  a.enabled: true → false\n"}},
 		{
 			name:    "two keys",
+			colors:  termenv.Ascii,
 			changes: two,
 			want:    want{stdout: "f.yaml changes 2 keys from the default:\n  a.enabled: true → false\n  b.tags: [\"x\"] → []\n"},
 		},
 		{
 			name:    "color",
 			changes: one,
-			color:   true,
+			colors:  termenv.TrueColor,
 			want:    want{stdout: "f.yaml changes 1 key from the default:\n  a.enabled: \033[31mtrue\033[0m → \033[32mfalse\033[0m\n"},
 		},
-		{name: "write error", failing: true, want: want{error: "write failed"}},
+		{name: "write error", colors: termenv.Ascii, failing: true, want: want{error: "write failed"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			if tt.failing {
-				assert.EqualError(t, printDiff(failingWriter{}, "f.yaml", tt.changes, tt.color), tt.want.error)
+				assert.EqualError(t, printDiff(failingWriter{}, "f.yaml", tt.changes, tt.colors), tt.want.error)
 				return
 			}
 			var out bytes.Buffer
-			require.NoError(t, printDiff(&out, "f.yaml", tt.changes, tt.color))
+			require.NoError(t, printDiff(&out, "f.yaml", tt.changes, tt.colors))
 			assert.Equal(t, tt.want.stdout, out.String())
 		})
 	}

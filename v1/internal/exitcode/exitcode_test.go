@@ -1,4 +1,4 @@
-package output
+package exitcode
 
 import (
 	"testing"
@@ -6,17 +6,17 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestPlumberErrorError(t *testing.T) {
+func TestErrorError(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		text string
 	}
 	tests := []struct {
 		name string
-		err  *PlumberError
+		err  *Error
 		want want
 	}{
-		{name: "issues found", err: &PlumberError{Code: IssuesFound}, want: want{text: "exit code 1"}},
+		{name: "below the minimum", err: &Error{Code: BelowMinimum}, want: want{text: "exit code 1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

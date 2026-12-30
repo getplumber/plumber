@@ -3,7 +3,6 @@ package analyze
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 
@@ -12,9 +11,9 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
+	"github.com/getplumber/plumber/v1/internal/cli/terminal"
 	"github.com/getplumber/plumber/v1/internal/config/loader"
-	"github.com/getplumber/plumber/v1/internal/finding"
-	"github.com/getplumber/plumber/v1/internal/output"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 	jsonreport "github.com/getplumber/plumber/v1/internal/output/json"
 	textreport "github.com/getplumber/plumber/v1/internal/output/text"
 	"github.com/getplumber/plumber/v1/internal/plan"
@@ -33,7 +32,6 @@ type analyzeOptions struct {
 }
 
 type analyzeCommand struct {
-	cmd  *cobra.Command
 	opts analyzeOptions
 
 	log    *zerolog.Logger
@@ -43,8 +41,6 @@ type analyzeCommand struct {
 	minScore int
 	version  string
 	target   string
-
-	exitCode int
 }
 
 const (
@@ -120,20 +116,15 @@ Examples:
 )
 
 func NewCmd(log *zerolog.Logger, version string) *cobra.Command {
-	return newAnalyzeCommand(log, version).cmd
-}
-
-func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
 	c := &analyzeCommand{log: log, loader: loader.New(), version: version}
 
 	analyzeCmd := &cobra.Command{
-		Use:                "analyze [target]",
-		Short:              short,
-		Long:               long,
-		Args:               cobra.MaximumNArgs(1),
-		PreRunE:            c.preRunE,
-		Run:                c.execute,
-		PersistentPostRunE: c.persistentPostRunE,
+		Use:     "analyze [target]",
+		Short:   short,
+		Long:    long,
+		Args:    cobra.MaximumNArgs(1),
+		PreRunE: c.preRunE,
+		RunE:    c.runE,
 	}
 
 	fs := analyzeCmd.Flags()
@@ -154,9 +145,7 @@ func newAnalyzeCommand(log *zerolog.Logger, version string) *analyzeCommand {
 	fs.StringVarP(&c.opts.Output, "output", "o", "", "Write the JSON report to this file, or to stdout with -, which replaces the text report")
 	fs.BoolVar(&c.opts.Findings, "findings", false, "Print every finding with its fix, grouped by file, instead of the attack paths")
 
-	c.cmd = analyzeCmd
-
-	return c
+	return analyzeCmd
 }
 
 func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
@@ -184,38 +173,34 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func (c *analyzeCommand) persistentPostRunE(*cobra.Command, []string) error {
-	if c.exitCode == output.Success {
-		return nil
-	}
-	return &output.PlumberError{Code: c.exitCode}
-}
-
-func (c *analyzeCommand) execute(cmd *cobra.Command, _ []string) {
-	err := c.runAndPrint(cmd)
+func (c *analyzeCommand) runE(cmd *cobra.Command, _ []string) error {
+	code, err := c.runAndPrint(cmd)
 	err = errors.Join(err, c.plan.Close())
 	if err != nil {
 		c.log.Error().Msg(err.Error())
-		if c.exitCode == output.Success {
-			c.exitCode = output.Failure
+		if code == exitcode.Passed {
+			code = exitcode.Fatal
 		}
 	}
+	if code == exitcode.Passed {
+		return nil
+	}
+	return &exitcode.Error{Code: code}
 }
 
-func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) error {
+func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) (code int, err error) {
 	if c.plan.Empty() {
 		c.log.Warn().Msg("every control is turned off in the configuration: nothing to check")
 	}
 	c.log.Debug().Msgf("analyzers: %s", strings.Join(c.plan.Analyzers(), ", "))
 	r, err := c.plan.Run(cmd.Context())
 	if err != nil {
-		return err
+		return exitcode.Fatal, err
 	}
 	if err := c.print(cmd, r); err != nil {
-		return err
+		return exitcode.Fatal, err
 	}
-	c.exitCode = exitCode(r, c.minScore)
-	return nil
+	return exitCode(r, c.minScore), nil
 }
 
 func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
@@ -224,10 +209,7 @@ func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
 		if err := jsonreport.Write(out, r); err != nil {
 			return err
 		}
-		c.printStats(r.Findings)
-		c.printScore(r)
-		c.printDegraded(r.Degraded)
-		c.printUnchecked(r.Unchecked)
+		c.logSummary(r)
 		return nil
 	}
 	if c.opts.Output != "" {
@@ -236,7 +218,7 @@ func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
 		}
 	}
 	return textreport.Write(out, r, textreport.Options{
-		Profile:  flag.ColorProfile(cmd, out, os.Getenv),
+		Profile:  terminal.ColorProfile(flag.NoColor(cmd), out, os.Getenv),
 		Findings: c.opts.Findings,
 		Target:   c.target,
 		Version:  c.version,
@@ -244,52 +226,12 @@ func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
 	})
 }
 
-func (c *analyzeCommand) printStats(findings []finding.Finding) {
-	if len(findings) > 0 {
-		c.log.Warn().Msg(findingsMessage(len(findings)))
-	}
-}
-
-func (c *analyzeCommand) printScore(r report.Report) {
-	s := r.Score
-	if s == nil {
-		return
-	}
-	text := fmt.Sprintf("Plumber Score %d / 100 (%s)", s.Points, s.Grade)
-	if s.Points >= c.minScore {
-		c.log.Info().Msgf("%s: %s", text, s.Grade.Meaning())
-		return
-	}
-	text = fmt.Sprintf("%s, below the minimum of %d: %s", text, c.minScore, s.Grade.Meaning())
-	if len(r.Degraded) > 0 {
-		c.log.Warn().Msg(text)
-		return
-	}
-	c.log.Warn().Msgf("%s\n  %s", text, textreport.AcceptScore(*s))
-}
-
 func exitCode(r report.Report, minScore int) int {
 	switch {
 	case len(r.Degraded) > 0:
-		return output.Degraded
-	case r.Score != nil && r.Score.Points < minScore:
-		return output.IssuesFound
+		return exitcode.Degraded
+	case r.Score != nil && !r.Score.Passes(minScore):
+		return exitcode.BelowMinimum
 	}
-	return output.Success
-}
-
-func (c *analyzeCommand) printDegraded(degraded []report.Degradation) {
-	if len(degraded) > 0 {
-		c.log.Warn().Msg(textreport.Degraded(degraded))
-	}
-}
-
-func (c *analyzeCommand) printUnchecked(names []string) {
-	if len(names) > 0 {
-		c.log.Warn().Msg(textreport.Unchecked(names))
-	}
-}
-
-func findingsMessage(n int) string {
-	return "found " + textreport.Plural(n, "finding", "findings")
+	return exitcode.Passed
 }

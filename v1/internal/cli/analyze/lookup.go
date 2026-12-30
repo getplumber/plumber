@@ -12,7 +12,6 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/cli/analyze/target"
 	"github.com/getplumber/plumber/v1/internal/git"
-	textreport "github.com/getplumber/plumber/v1/internal/output/text"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	"github.com/getplumber/plumber/v1/internal/provider/github"
 	"github.com/getplumber/plumber/v1/internal/provider/gitlab"
@@ -96,7 +95,7 @@ func (r *remote) String() string {
 	if r.ref == "" {
 		return r.target.Path
 	}
-	return r.target.Path + " @ " + textreport.ShortRef(r.ref)
+	return r.target.Path + " @ " + git.ShortRef(r.ref)
 }
 
 func (r *remote) open(log zerolog.Logger) (provider.Provider, error) {

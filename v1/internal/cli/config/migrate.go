@@ -12,7 +12,6 @@ import (
 )
 
 type migrateCommand struct {
-	cmd    *cobra.Command
 	config string
 	loader *loader.Loader
 	output string
@@ -41,9 +40,7 @@ Examples:
 	migrateCmd.Flags().StringVarP(&c.output, "output", "o", "", "Path of the file to write (default: stdout)")
 	migrateCmd.Flags().BoolVarP(&c.force, "force", "f", false, "Overwrite the file if it exists")
 
-	c.cmd = migrateCmd
-
-	return c.cmd
+	return migrateCmd
 }
 
 func (c *migrateCommand) run(cmd *cobra.Command, _ []string) error {

@@ -6,27 +6,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"reflect"
 	"strings"
 
+	"github.com/muesli/termenv"
 	"github.com/spf13/cobra"
 
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
+	"github.com/getplumber/plumber/v1/internal/cli/terminal"
 	plumberconfig "github.com/getplumber/plumber/v1/internal/config"
 	"github.com/getplumber/plumber/v1/internal/config/loader"
 	"github.com/getplumber/plumber/v1/internal/jsonkey"
 )
 
-const (
-	colorReset = "\033[0m"
-	colorRed   = "\033[31m"
-	colorGreen = "\033[32m"
-)
-
 var marshalerType = reflect.TypeFor[json.Marshaler]()
 
 type diffCommand struct {
-	cmd    *cobra.Command
 	config string
 	loader *loader.Loader
 }
@@ -59,9 +55,7 @@ Examples:
 
 	flag.AddConfig(diffCmd.Flags(), &c.config)
 
-	c.cmd = diffCmd
-
-	return c.cmd
+	return diffCmd
 }
 
 func (c *diffCommand) run(cmd *cobra.Command, _ []string) error {
@@ -74,10 +68,10 @@ func (c *diffCommand) run(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	out := cmd.OutOrStdout()
-	return printDiff(out, path, changes, flag.UseColor(cmd, out))
+	return printDiff(out, path, changes, terminal.ColorProfile(flag.NoColor(cmd), out, os.Getenv))
 }
 
-func printDiff(w io.Writer, path string, changes []change, color bool) error {
+func printDiff(w io.Writer, path string, changes []change, colors termenv.Profile) error {
 	var b strings.Builder
 	switch len(changes) {
 	case 0:
@@ -87,12 +81,10 @@ func printDiff(w io.Writer, path string, changes []change, color bool) error {
 	default:
 		fmt.Fprintf(&b, "%s changes %d keys from the default:\n", path, len(changes))
 	}
-	red, green, reset := "", "", ""
-	if color {
-		red, green, reset = colorRed, colorGreen, colorReset
-	}
 	for _, ch := range changes {
-		fmt.Fprintf(&b, "  %s: %s%s%s → %s%s%s\n", ch.key, red, ch.from, reset, green, ch.to, reset)
+		from := colors.String(ch.from).Foreground(termenv.ANSIRed)
+		to := colors.String(ch.to).Foreground(termenv.ANSIGreen)
+		fmt.Fprintf(&b, "  %s: %s → %s\n", ch.key, from, to)
 	}
 	_, err := io.WriteString(w, b.String())
 	return err

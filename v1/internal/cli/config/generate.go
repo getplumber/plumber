@@ -17,7 +17,6 @@ import (
 )
 
 type generateCommand struct {
-	cmd       *cobra.Command
 	output    string
 	force     bool
 	providers []string
@@ -50,9 +49,7 @@ Examples:
 	generateCmd.Flags().StringSliceVar(&c.providers, "providers", providerKeys, "Providers whose section to write")
 	_ = generateCmd.RegisterFlagCompletionFunc("providers", cobra.FixedCompletions(providerKeys, cobra.ShellCompDirectiveNoFileComp)) //nolint:errcheck // the flag is defined on the line above
 
-	c.cmd = generateCmd
-
-	return c.cmd
+	return generateCmd
 }
 
 func (c *generateCommand) run(cmd *cobra.Command, _ []string) error {

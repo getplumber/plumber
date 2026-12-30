@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/getplumber/plumber/v1/internal/cli/version"
-	"github.com/getplumber/plumber/v1/internal/output"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 )
 
 func TestBuildInfo(t *testing.T) {
@@ -74,16 +74,16 @@ func TestExitCode(t *testing.T) {
 		err  error
 		want want
 	}{
-		{name: "no error", err: nil, want: want{code: output.Success}},
+		{name: "no error", err: nil, want: want{code: exitcode.Passed}},
 		{
 			name: "an exit error gives its code and prints nothing",
-			err:  fmt.Errorf("wrapped: %w", &output.PlumberError{Code: output.IssuesFound}),
-			want: want{code: output.IssuesFound},
+			err:  fmt.Errorf("wrapped: %w", &exitcode.Error{Code: exitcode.BelowMinimum}),
+			want: want{code: exitcode.BelowMinimum},
 		},
 		{
 			name: "any other error is printed",
 			err:  errors.New("unknown command"),
-			want: want{code: output.Failure, stderr: "The command is terminated due to an error: unknown command\n"},
+			want: want{code: exitcode.Fatal, stderr: "The command is terminated due to an error: unknown command\n"},
 		},
 	}
 	for _, tt := range tests {

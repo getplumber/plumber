@@ -20,6 +20,10 @@ type Score struct {
 	Points int         `json:"points"`
 }
 
+func (s Score) Passes(minimum int) bool {
+	return s.Points >= minimum
+}
+
 type Degradation struct {
 	Subject string
 	Reason  string

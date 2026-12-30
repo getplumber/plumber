@@ -18,9 +18,9 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/config"
+	"github.com/getplumber/plumber/v1/internal/exitcode"
 	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/git"
-	"github.com/getplumber/plumber/v1/internal/output"
 	"github.com/getplumber/plumber/v1/internal/plan"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
@@ -37,9 +37,9 @@ func equalError(s string) assert.ErrorAssertionFunc {
 	}
 }
 
-func plumberError(code int) assert.ErrorAssertionFunc {
+func exitError(code int) assert.ErrorAssertionFunc {
 	return func(t assert.TestingT, err error, msgAndArgs ...any) bool {
-		return assert.Equal(t, &output.PlumberError{Code: code}, err, msgAndArgs...)
+		return assert.Equal(t, &exitcode.Error{Code: code}, err, msgAndArgs...)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestNewCmd(t *testing.T) {
 			name: "PLUMBER_CONFIG is ignored",
 			env:  map[string]string{"PLUMBER_CONFIG": v0},
 			args: []string{"o/r", "--provider", "github"},
-			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
+			want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"},
 		},
 		{
 			name: "PLUMBER_ANALYZE_PROVIDER is ignored",
@@ -152,7 +152,7 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "--min-score replaces min_score from the file",
 			args: []string{"o/r", "--provider", "github", "-c", badScore, "--min-score", "80"},
-			want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"},
+			want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"},
 		},
 		{name: "--resolve-depth is gone", args: []string{"o/r", "--resolve-depth", "1"}, want: want{error: errorContains("unknown flag: --resolve-depth")}},
 		{
@@ -168,20 +168,20 @@ func TestNewCmd(t *testing.T) {
 		{
 			name: "self-managed GitLab",
 			args: []string{"https://gitlab.corp.io/g/p"},
-			want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"},
+			want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"},
 		},
 		{
 			name: "provider from the configuration file",
 			args: []string{"https://code.corp.io/g/p", "-c", onlyGitLab},
-			want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"},
+			want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"},
 		},
 		{
 			name: "bad GitHub path",
 			args: []string{"https://github.com/o/r/x"},
 			want: want{error: equalError(`a GitHub target is owner/repo (got "o/r/x" on github.com)`)},
 		},
-		{name: "github no token", args: []string{"https://github.com/o/r"}, want: want{error: plumberError(output.Failure), logs: "GitHub needs a token"}},
-		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, want: want{error: plumberError(output.Failure), logs: "GitLab needs a token"}},
+		{name: "github no token", args: []string{"https://github.com/o/r"}, want: want{error: exitError(exitcode.Fatal), logs: "GitHub needs a token"}},
+		{name: "gitlab no token", args: []string{"g/p", "--provider", "gitlab"}, want: want{error: exitError(exitcode.Fatal), logs: "GitLab needs a token"}},
 		{
 			name: "offline with a target",
 			cwd:  "both",
@@ -198,7 +198,7 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, findings of every analyzer merged",
 			cwd:  "both",
 			args: []string{"--offline", "-o", "-"},
-			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"analyzer": "github"`},
+			want: want{error: exitError(exitcode.BelowMinimum), logs: "found 2 findings", out: `"analyzer": "github"`},
 		},
 		{
 			name: "offline, one analyzer",
@@ -215,13 +215,13 @@ func TestNewCmd(t *testing.T) {
 			name: "offline, --ci-file and its include:local",
 			cwd:  "custom",
 			args: []string{"--offline", "--ci-file", "ci/main.yml", "-o", "-"},
-			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
+			want: want{error: exitError(exitcode.BelowMinimum), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
 		},
 		{
 			name: "offline, gitlab.ci.file",
 			cwd:  "custom",
 			args: []string{"--offline", "-c", ciFile, "-o", "-"},
-			want: want{error: plumberError(output.IssuesFound), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
+			want: want{error: exitError(exitcode.BelowMinimum), logs: "found 2 findings", out: `"file": "ci/jobs.yml"`},
 		},
 		{
 			name: "offline, the CI file named isn't there",
@@ -303,6 +303,8 @@ func (*fakeWorkspace) String() string { return "workspace" }
 const (
 	cleanReport = "{\n  \"plumberScore\": {\n    \"grade\": \"A\",\n    \"points\": 100\n  },\n  \"findings\": []\n}\n"
 	cleanLog    = `{"level":"info","message":"Plumber Score 100 / 100 (A): nothing significant"}` + "\n"
+	lowScoreLog = `{"level":"warn","message":"found 1 finding"}` + "\n" +
+		`{"level":"warn","message":"Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing\n  to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:\n    analyze:\n      min_score: B"}` + "\n"
 	emptyReport = "{\n  \"findings\": []\n}\n"
 )
 
@@ -331,67 +333,43 @@ func newTestCommand(t *testing.T, ws *fakeWorkspace, outFile string) (c *analyze
 	return c, cmd, stdout, logs
 }
 
-func TestAnalyzeCommandPersistentPostRunE(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		exitCode int
-		want     assert.ErrorAssertionFunc
-	}{
-		{name: "success", exitCode: output.Success, want: assert.NoError},
-		{name: "findings", exitCode: output.IssuesFound, want: plumberError(output.IssuesFound)},
-		{name: "any other code", exitCode: 4, want: plumberError(4)},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c := &analyzeCommand{exitCode: tt.exitCode}
-			tt.want(t, c.persistentPostRunE(nil, nil))
-		})
-	}
-}
-
 func workflows(body string) fstest.MapFS {
 	return fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(body)}}
 }
 
-func TestAnalyzeCommandExecute(t *testing.T) {
+func TestAnalyzeCommandRunE(t *testing.T) {
 	t.Parallel()
 	type want struct {
-		exitCode int
-		logs     string
+		error assert.ErrorAssertionFunc
+		logs  string
 	}
 	tests := []struct {
 		name      string
-		exitCode  int
 		workspace *fakeWorkspace
 		want      want
 	}{
-		{name: "the analysis works", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{exitCode: output.Success, logs: cleanLog}},
+		{name: "the analysis works", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, logs: cleanLog}},
 		{
 			name:      "an error is logged and exits 2",
 			workspace: &fakeWorkspace{err: errors.New("failed")},
-			want:      want{exitCode: output.Failure, logs: `{"level":"error","message":"failed"}` + "\n"},
+			want:      want{error: exitError(exitcode.Fatal), logs: `{"level":"error","message":"failed"}` + "\n"},
 		},
 		{
-			name:      "an error keeps a code already set",
-			exitCode:  4,
-			workspace: &fakeWorkspace{err: errors.New("failed")},
-			want:      want{exitCode: 4, logs: `{"level":"error","message":"failed"}` + "\n"},
+			name:      "the workspace can't be closed after a score too low",
+			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n"), closeErr: errors.New("busy")},
+			want:      want{error: exitError(exitcode.BelowMinimum), logs: lowScoreLog + `{"level":"error","message":"busy"}` + "\n"},
 		},
 		{
 			name:      "the workspace can't be closed",
 			workspace: &fakeWorkspace{files: workflows("jobs: {}\n"), closeErr: errors.New("busy")},
-			want:      want{exitCode: output.Failure, logs: cleanLog + `{"level":"error","message":"busy"}` + "\n"},
+			want:      want{error: exitError(exitcode.Fatal), logs: cleanLog + `{"level":"error","message":"busy"}` + "\n"},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c, cmd, _, logs := newTestCommand(t, tt.workspace, stdout)
-			c.exitCode = tt.exitCode
-			c.execute(cmd, nil)
-			assert.Equal(t, tt.want.exitCode, c.exitCode)
+			tt.want.error(t, c.runE(cmd, nil))
 			assert.Equal(t, tt.want.logs, logs.String())
 			assert.Equal(t, []string{"/.github/workflows/*", "action.yaml", "action.yml"}, tt.workspace.paths)
 		})
@@ -419,28 +397,29 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 				error:    assert.NoError,
 				stdout:   []string{`"code": "GH-WORKFLOW-CONTAINER-2"`, `"analyzer": "github"`, `"line": 3`},
 				logs:     "found 1 finding",
-				exitCode: output.IssuesFound,
+				exitCode: exitcode.BelowMinimum,
 			},
 		},
 		{name: "no finding", workspace: &fakeWorkspace{files: workflows("jobs: {}\n")}, want: want{error: assert.NoError, stdout: []string{cleanReport}, logs: "Plumber Score 100 / 100 (A)"}},
-		{name: "the files can't be read", workspace: &fakeWorkspace{err: errors.New("failed")}, want: want{error: equalError("failed")}},
+		{name: "the files can't be read", workspace: &fakeWorkspace{err: errors.New("failed")}, want: want{exitCode: exitcode.Fatal, error: equalError("failed")}},
 		{
 			name:      "the analysis fails",
 			workspace: &fakeWorkspace{files: fstest.MapFS{".github/workflows": {Data: []byte("x")}}},
-			want:      want{error: errorContains("github: read .github/workflows")},
+			want:      want{exitCode: exitcode.Fatal, error: errorContains("github: read .github/workflows")},
 		},
 		{
 			name:      "the report can't be written",
 			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			output:    "/nonexistent/dir/report.json",
-			want:      want{error: errorContains("write the report")},
+			want:      want{exitCode: exitcode.Fatal, error: errorContains("write the report")},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c, cmd, stdout, logs := newTestCommand(t, tt.workspace, cmp.Or(tt.output, stdout))
-			tt.want.error(t, c.runAndPrint(cmd))
+			code, err := c.runAndPrint(cmd)
+			tt.want.error(t, err)
 			if len(tt.want.stdout) == 0 {
 				assert.Empty(t, stdout.String())
 			}
@@ -448,7 +427,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 				assert.Contains(t, stdout.String(), part)
 			}
 			assert.Contains(t, logs.String(), tt.want.logs)
-			assert.Equal(t, tt.want.exitCode, c.exitCode)
+			assert.Equal(t, tt.want.exitCode, code)
 		})
 	}
 }
@@ -489,60 +468,6 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 	}
 }
 
-func TestAnalyzeCommandPrintStats(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		findings []finding.Finding
-		want     string
-	}{
-		{name: "no finding, no log"},
-		{name: "findings as a warning", findings: twoFindings, want: `{"level":"warn","message":"found 2 findings"}` + "\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c, _, _, logs := newTestCommand(t, nil, "")
-			c.printStats(tt.findings)
-			assert.Equal(t, tt.want, logs.String())
-		})
-	}
-}
-
-func TestAnalyzeCommandPrintScore(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name     string
-		score    *report.Score
-		degraded []report.Degradation
-		want     string
-	}{
-		{name: "no score, no log"},
-		{name: "high enough", score: &report.Score{Grade: "B", Points: 80}, want: `{"level":"info","message":"Plumber Score 80 / 100 (B): no way in from outside, but protections are missing"}` + "\n"},
-		{
-			name: "too low, in a run that can't pass", score: &report.Score{Grade: "B", Points: 70}, degraded: []report.Degradation{{Subject: "a"}},
-			want: `{"level":"warn","message":"Plumber Score 70 / 100 (B), below the minimum of 71: no way in from outside, but protections are missing"}` + "\n",
-		},
-		{
-			name: "an E", score: &report.Score{Grade: "E", Points: 12},
-			want: `{"level":"warn","message":"Plumber Score 12 / 100 (E), below the minimum of 71: anyone can reach your secrets or releases today\n  to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:\n    analyze:\n      min_score: E"}` + "\n",
-		},
-		{
-			name: "too low", score: &report.Score{Grade: "C", Points: 62},
-			want: `{"level":"warn","message":"Plumber Score 62 / 100 (C), below the minimum of 71: one compromised third party is enough to reach your secrets or releases\n  to accept this score, run with --min-score C (or --min-score 62), or set it in .plumber.yaml:\n    analyze:\n      min_score: C"}` + "\n",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c, _, _, logs := newTestCommand(t, nil, "")
-			c.minScore = 71
-			c.printScore(report.Report{Score: tt.score, Degraded: tt.degraded})
-			assert.Equal(t, tt.want, logs.String())
-		})
-	}
-}
-
 func TestExitCode(t *testing.T) {
 	t.Parallel()
 	degraded := []report.Degradation{{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true}}
@@ -554,69 +479,16 @@ func TestExitCode(t *testing.T) {
 		report report.Report
 		want   want
 	}{
-		{name: "no finding", want: want{code: output.Success}},
-		{name: "a score too low", report: report.Report{Score: &report.Score{Points: 70}}, want: want{code: output.IssuesFound}},
-		{name: "a score high enough", report: report.Report{Score: &report.Score{Points: 71}}, want: want{code: output.Success}},
-		{name: "no score", report: report.Report{Findings: twoFindings}, want: want{code: output.Success}},
-		{name: "degraded outranks the score", report: report.Report{Score: &report.Score{Points: 70}, Degraded: degraded}, want: want{code: output.Degraded}},
+		{name: "no finding", want: want{code: exitcode.Passed}},
+		{name: "a score too low", report: report.Report{Score: &report.Score{Points: 70}}, want: want{code: exitcode.BelowMinimum}},
+		{name: "a score high enough", report: report.Report{Score: &report.Score{Points: 71}}, want: want{code: exitcode.Passed}},
+		{name: "no score", report: report.Report{Findings: twoFindings}, want: want{code: exitcode.Passed}},
+		{name: "degraded outranks the score", report: report.Report{Score: &report.Score{Points: 70}, Degraded: degraded}, want: want{code: exitcode.Degraded}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, want{code: exitCode(tt.report, 71)})
-		})
-	}
-}
-
-func TestFindingsMessage(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, "found 1 finding", findingsMessage(1))
-	assert.Equal(t, "found 2 findings", findingsMessage(2))
-}
-
-func TestAnalyzeCommandPrintDegraded(t *testing.T) {
-	t.Parallel()
-	type want struct {
-		logs string
-	}
-	tests := []struct {
-		name     string
-		degraded []report.Degradation
-		want     want
-	}{
-		{name: "nothing degraded, no log"},
-		{
-			name:     "the list as a warning",
-			degraded: []report.Degradation{{Subject: "gitlab.project.variables.masked", Reason: "missing right", NotRun: true}},
-			want:     want{logs: `{"level":"warn","message":"degraded: 1 check not run\n  gitlab.project.variables.masked  missing right"}` + "\n"},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c, _, _, logs := newTestCommand(t, nil, "")
-			c.printDegraded(tt.degraded)
-			assert.Equal(t, tt.want, want{logs: logs.String()})
-		})
-	}
-}
-
-func TestAnalyzeCommandPrintUnchecked(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name  string
-		names []string
-		want  string
-	}{
-		{name: "nothing is off, no log"},
-		{name: "mise is off", names: []string{"mise"}, want: "{\"level\":\"warn\",\"message\":\"an attack path may be missing, because these checks are off in .plumber.yaml:\\n  mise\\n  set `enabled: true` under each name to turn it on\"}\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			c, _, _, logs := newTestCommand(t, nil, "")
-			c.printUnchecked(tt.names)
-			assert.Equal(t, tt.want, logs.String())
 		})
 	}
 }

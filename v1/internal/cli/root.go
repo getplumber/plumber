@@ -14,6 +14,7 @@ import (
 	clicfg "github.com/getplumber/plumber/v1/internal/cli/config"
 	"github.com/getplumber/plumber/v1/internal/cli/explain"
 	"github.com/getplumber/plumber/v1/internal/cli/flag"
+	"github.com/getplumber/plumber/v1/internal/cli/terminal"
 	"github.com/getplumber/plumber/v1/internal/cli/version"
 	"github.com/getplumber/plumber/v1/internal/log"
 )
@@ -46,7 +47,7 @@ includes, and the repository settings. It reports the findings and a score.`,
 			if err != nil {
 				return err
 			}
-			c.log = log.New(cmd.ErrOrStderr(), level, flag.UseColor(cmd, cmd.ErrOrStderr()))
+			c.log = log.New(cmd.ErrOrStderr(), level, terminal.UseColor(flag.NoColor(cmd), cmd.ErrOrStderr()))
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {

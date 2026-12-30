@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/getplumber/plumber/v1/internal/git"
 )
 
 const (
@@ -21,13 +23,5 @@ func fileName(file string) string {
 	if short == nil {
 		return printable(cmp.Or(file, settings))
 	}
-	return printable(fmt.Sprintf("%s@%s:%s", short[1], ShortRef(short[2]), short[3]))
-}
-
-func ShortRef(ref string) string {
-	const full, short = 40, 7
-	if len(ref) == full && strings.Trim(ref, "0123456789abcdef") == "" {
-		return ref[:short]
-	}
-	return ref
+	return printable(fmt.Sprintf("%s@%s:%s", short[1], git.ShortRef(short[2]), short[3]))
 }

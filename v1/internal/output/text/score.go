@@ -77,7 +77,7 @@ func (p *printer) counts() string {
 }
 
 func (p *printer) verdict(s report.Score) {
-	if s.Points >= p.opts.MinScore {
+	if s.Passes(p.opts.MinScore) {
 		p.line(" ", p.strong(green, "Passed"), fmt.Sprintf(": the minimum is %d", p.opts.MinScore))
 		return
 	}
