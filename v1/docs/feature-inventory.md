@@ -95,6 +95,18 @@ Removed, with no flag, variable or key:
 | `--github-url`, `--gitlab-url`, `--project` | component, Action (`github-url`) | The host and path of the target replace them. The Action's `github-url` input becomes part of the target at the switch (#805). |
 | `--branch` | component | `--ref` replaces it, and takes a tag or a commit too. |
 | `--score` | component (documented as a no-op) | It does nothing. |
+| `--debug` (`PLUMBER_ANALYZE_DEBUG`) | | `--log-level debug` says how many requests a run sent, and names the ones that failed or were throttled. |
+
+These variables go too:
+
+| Variable | Users | Why |
+|---|---|---|
+| `PLUMBER_METADATA_TOKEN` | Action (`metadata-token`) | A run has one token. The Action's input goes at the switch. |
+| `PLUMBER_DISABLE_GITHUB_API` | | `--offline` replaces it. |
+
+The progress bar goes, since a run takes seconds. The message about a newer version, with `PLUMBER_NO_UPDATE_CHECK`, comes
+back after `v1.0.0`. `--score-point` is decided with the outputs, and `PLUMBER_SCORE_SIGN` and `PLUMBER_SCORE_PAYLOAD_OUT`
+with the score push.
 
 Kept as they are:
 
