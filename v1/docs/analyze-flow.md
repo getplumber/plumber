@@ -338,4 +338,4 @@ neither the score nor the exit code.
 ## Exit code
 
 A degraded run exits 3, whatever its score. Otherwise a score below the minimum exits 1. An error exits 2. A degraded
-run still writes every output.
+run still writes every output. A run stopped with Ctrl-C prints `interrupted`, writes no report and exits 2.

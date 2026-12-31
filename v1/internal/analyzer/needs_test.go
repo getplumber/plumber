@@ -9,6 +9,7 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/getplumber/plumber/v1/internal/check"
 	"github.com/getplumber/plumber/v1/internal/report"
@@ -131,15 +132,34 @@ func TestReadNeeds(t *testing.T) {
 			var logs bytes.Buffer
 			degraded := &Degraded{}
 			in := Input{Log: zerolog.New(&logs), Degraded: degraded}
-			got := ReadNeeds(t.Context(), in, "forge", tt.controls, map[string]NeedReader{
+			got, err := ReadNeeds(t.Context(), in, "forge", tt.controls, map[string]NeedReader{
 				"pipeline": readOf("pipeline"), "variables": readOf("variables"), "protections": readOf("protections"),
 			}, func(err error) string { return "why: " + err.Error() })
+			require.NoError(t, err)
 			assert.Equal(t, tt.want.controls, checksOf(got))
 			assert.ElementsMatch(t, tt.want.reads, reads)
 			assert.Equal(t, tt.want.logs, logs.String())
 			assert.Equal(t, tt.want.notRun, degraded.List())
 		})
 	}
+}
+
+func TestReadNeedsCanceled(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	var logs bytes.Buffer
+	in := Input{Log: zerolog.New(&logs), Degraded: &Degraded{}}
+	controls := []check.Control{ctl("protection", check.Need{Name: "protections"})}
+	got, err := ReadNeeds(ctx, in, "forge", controls, map[string]NeedReader{
+		"protections": func(ctx context.Context) error {
+			cancel()
+			return ctx.Err()
+		},
+	}, error.Error)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Empty(t, got)
+	assert.Empty(t, logs.String())
+	assert.Empty(t, in.Degraded.List())
 }
 
 func TestDropUnread(t *testing.T) {

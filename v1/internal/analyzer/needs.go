@@ -13,7 +13,7 @@ import (
 
 type NeedReader func(ctx context.Context) error
 
-func ReadNeeds(ctx context.Context, in Input, name string, controls []check.Control, reads map[string]NeedReader, reason func(error) string) []check.Control {
+func ReadNeeds(ctx context.Context, in Input, name string, controls []check.Control, reads map[string]NeedReader, reason func(error) string) ([]check.Control, error) {
 	var mu sync.Mutex
 	failed := map[string]error{}
 	fail := func(need string, err error) {
@@ -36,7 +36,10 @@ func ReadNeeds(ctx context.Context, in Input, name string, controls []check.Cont
 		}
 	}
 	wg.Wait()
-	return DropUnread(in, name, controls, failed, reason)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return DropUnread(in, name, controls, failed, reason), nil
 }
 
 func DropUnread(in Input, name string, controls []check.Control, failed map[string]error, reason func(error) string) []check.Control {

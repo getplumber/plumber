@@ -96,6 +96,7 @@ func TestNewCmd(t *testing.T) {
 		want     want
 	}{
 		{name: "no target outside a clone", cwd: "empty", args: []string{}, want: want{error: errorContains("isn't a git clone")}},
+		{name: "interrupted before the analysis", cwd: "empty", args: []string{}, canceled: true, want: want{error: equalError("interrupted")}},
 		{name: "two targets", args: []string{"o/r", "g/p"}, want: want{error: errorContains("accepts at most 1 arg(s), received 2")}},
 		{name: "unknown flag", args: []string{"o/r", "--bogus"}, want: want{error: errorContains("unknown flag: --bogus")}},
 		{name: "--branch is gone", args: []string{"o/r", "--branch", "main"}, want: want{error: errorContains("unknown flag: --branch")}},
@@ -399,6 +400,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 		name      string
 		workspace *fakeWorkspace
 		output    string
+		canceled  bool
 		want      want
 	}{
 		{
@@ -419,6 +421,12 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 			want:      want{exitCode: exitcode.Fatal, error: errorContains("github: read .github/workflows")},
 		},
 		{
+			name:      "interrupted: no report",
+			workspace: &fakeWorkspace{files: workflows("jobs: {}\n")},
+			canceled:  true,
+			want:      want{exitCode: exitcode.Fatal, error: equalError("interrupted")},
+		},
+		{
 			name:      "the report can't be written",
 			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			output:    "/nonexistent/dir/report.json",
@@ -429,6 +437,11 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			c, cmd, stdout, logs := newTestCommand(t, tt.workspace, cmp.Or(tt.output, stdout))
+			if tt.canceled {
+				ctx, cancel := context.WithCancel(t.Context())
+				cancel()
+				cmd.SetContext(ctx)
+			}
 			code, err := c.runAndPrint(cmd)
 			tt.want.error(t, err)
 			if len(tt.want.stdout) == 0 {
