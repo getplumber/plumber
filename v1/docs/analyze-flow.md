@@ -135,7 +135,7 @@ On GitLab, what isn't shown is:
 - the CI/CD variables, and the settings that only a member or a signed-in user can read: the protected tags, the
   approvals, the merge settings, the cache settings and the members. The run sends no request for them;
 - the resolved pipeline, which GitLab.com gives without a token for some projects only. The run then reads the CI file
-  and its `include:local` files, apart from those written with a `*`. When another include is left, the checks that
+  and its `include:local` files. When another include is left, the checks that
   need all of them are "not run". A pipeline that GitLab finds invalid is listed too, because it can include a private
   file;
 - on a self-managed GitLab, the address of the container registry, which is then a guess.
@@ -265,8 +265,10 @@ access only. The run then reads each included file once, in parallel, to know wh
 on a job from an include points at that file, a relative path for the project's own files and a URL for the others.
 Images are expanded with the YAML variables and the CI/CD variables the token can read, from the project and its
 ancestor groups. When the lint call fails, the run reads the CI file and its `include:local` files through the API,
-with the offline warning. That fallback is a failed read when the lint call fails, not when GitLab finds the pipeline
-invalid. So are an included file the run can't read, a script that exists but can't be read, a failed ref or version
+with the offline warning. That fallback is a failed read when the lint call fails, or when GitLab finds the pipeline
+invalid because of an include that is missing or that the token can't read. For any other invalid pipeline, it isn't.
+A CI file kept in another project or at a URL is read there. The lint API doesn't resolve it, so this is a failed read
+too. So are an included file the run can't read, a script that exists but can't be read, a failed ref or version
 lookup, and a CI/CD variable list that fails for another reason than a missing right: the run lists them and exits 3.
 
 At `--log-level debug`, a run logs how many API requests it sent to the forge, and each request that

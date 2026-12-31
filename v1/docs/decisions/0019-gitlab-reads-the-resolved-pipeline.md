@@ -21,13 +21,17 @@ merged the way GitLab merges them, includes first and the CI file on top, keepin
 job of the resolved pipeline takes its values from the merged YAML, where GitLab has already filled the component
 inputs, and its file and lines from the files. A job defined in an included file points at that file: a relative path
 for a file of the analyzed project at that commit, the blob or raw URL for any other, and the address of a component
-that GitLab gives no blob for. A job the CI file overrides points at the CI file. A job whose include can't be read
+that GitLab gives no blob for. GitLab bundles its own components, such as `components/sast`, and gives none for them.
+Their version can be partial (`3`, `~latest`), so the run picks the newest release of the catalog that matches, as
+GitLab does, and reads the component and its local files there. A job the CI file overrides points at the CI file. A job whose include can't be read
 keeps the CI file, with line 0. The run warns once per such include, lists it as a failed read and exits 3. A finding
 points at the line that fails: the image check reports the line of the image, and the file that holds that line, which
 can be the file of a job it extends or of the default image.
 
 Images, services, caches and environment names are expanded. A variable is looked up in the CI/CD variables of the
-project and its ancestor groups, then in the YAML variables of the job, then in the global ones.
+project and its ancestor groups, then in the YAML variables of the job, then in the global ones that the job inherits
+(`inherit: variables`). GitLab copies the default image into each job before it expands it, so the variables of the job
+count there too.
 `CI_TEMPLATE_REGISTRY_HOST` has a built-in value when none of them sets it. The run reads the project's variables when
 the token is a Maintainer or GitLab doesn't give its role, and each ancestor group's when it is a Maintainer of the
 project's group, all in parallel. A 401, 403 or 404 leaves the variables of that project or group out. Any other error
@@ -40,7 +44,19 @@ image as written, and the check skips it.
 `include:local` files, nested ones included. It sends no request, so includes from other projects, templates,
 components and URLs aren't read. One warning counts them, and a run whose includes are all on disk says nothing. When
 the lint call fails online, the run falls back to the same reading of the project's files through the API, with the
-same count in its warning. That run exits 3, unless the lint call failed because GitLab finds the pipeline invalid.
+same count in its warning. That run exits 3, unless the lint call failed because GitLab finds the pipeline invalid. It
+still exits 3 when the pipeline is invalid because of an include that is "not found or access denied": GitLab gives the
+same error for a project that doesn't exist and for one the token can't read. In this fallback, `include:local` with a
+wildcard lists at most 100 folders through the API, or 10 without a token.
+
+The CI file of a project can be in another project (`ci.yml@group/project:ref`) or at a URL. The lint API looks for that
+path in the analyzed project and answers that the file is missing, so the run doesn't call it. It reads the file where
+it is, with its `include:local` files, and exits 3 because the other includes aren't resolved. Sending the content to
+`POST /projects/:id/ci/lint` would resolve them, but it needs a token with the `api` scope, which can write.
+
+`**/` in an `include:local` also matches the folder itself: `ci/**/*.yml` finds `ci/a.yml`. GitLab's documentation says
+that it matches subfolders only. That was true up to GitLab 18.0, and GitLab 18.6 and later match both
+(`Repository#search_files_by_wildcard_path`).
 
 Each run sends as few requests as it can and sends independent ones in parallel: the project and the commit, then the
 lint call, the CI file and the variables at once, then the included files. The `gitlab` analyzer sends these reads

@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"strings"
 
@@ -121,7 +120,7 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 
 func (a Analyzer) local(in analyzer.Input, controls []check.Control) (*document.Document, error) {
 	doc, unread, err := Load(in.Files, a.file())
-	if n := unread.missing + len(unread.failed); n > 0 {
+	if n := unread.count(); n > 0 {
 		in.Log.Warn().Msgf("%s: offline, %s", a.Name(), unreadIncludes(n, a.file()))
 	}
 	if err != nil {
@@ -146,7 +145,12 @@ func read(in analyzer.Input, name string, p *model.Pipeline, vars map[string]mod
 }
 
 func readFiles(in analyzer.Input, name string, p *model.Pipeline) (*document.Document, error) {
-	doc, unread, err := Load(p.Files, p.ConfigPath)
+	if p.External != nil {
+		if _, err := p.ReadConfig(); err != nil {
+			return unreadConfig(p, "it can't be read: "+reason(err)), nil
+		}
+	}
+	doc, unread, err := loadPipeline(p)
 	if err != nil {
 		return nil, err
 	}
@@ -158,14 +162,21 @@ func readFiles(in analyzer.Input, name string, p *model.Pipeline) (*document.Doc
 	for file, readErr := range unread.failed {
 		in.Degraded.NotRead("the CI file "+file, reason(readErr))
 	}
+	for dir, readErr := range unread.folders {
+		in.Degraded.NotRead("the folder "+dir, reason(readErr))
+	}
 	if errors.Is(p.LintError, errInvalidPipeline) {
 		return doc, nil
 	}
 	in.Degraded.NotRead("the resolved pipeline", reason(p.LintError))
-	if _, err := fs.ReadFile(p.Files, p.ConfigPath); err != nil {
+	if _, err := p.ReadConfig(); err != nil {
 		doc.CI.Plumber.Unread = &model.Problem{File: p.ConfigPath, Message: "it isn't in the repository"}
 	}
 	return doc, nil
+}
+
+func unreadConfig(p *model.Pipeline, message string) *document.Document {
+	return &document.Document{CI: &model.Config{Plumber: model.ConfigFacts{Path: p.ConfigPath, Unread: &model.Problem{File: p.ConfigPath, Message: message}}}}
 }
 
 func unreadIncludes(n int, file string) string {

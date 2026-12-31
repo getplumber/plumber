@@ -1,0 +1,24 @@
+variables:
+  TAG: "3.20"
+  DOCKER_TLS_CERTDIR: ""
+
+default:
+  image: alpine:$TAG
+
+own-tag:
+  variables:
+    TAG: latest
+  script: [make]
+
+global-tag:
+  script: [make]
+
+insecure:
+  services: [docker:27-dind]
+  script: [docker build .]
+
+secure:
+  inherit:
+    variables: [TAG]
+  services: [docker:27-dind]
+  script: [docker build .]

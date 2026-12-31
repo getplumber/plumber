@@ -36,6 +36,7 @@ func TestInstalledTool(t *testing.T) {
 		{name: "a runner of another platform", ci: task + "  tags: [saas-macos-medium-m1]\n", installs: []finding.Install{{Tool: "node", Source: "node", Platforms: []string{"linux-x64"}}}, variables: token},
 		{name: "a job in locked mode", ci: task + "  variables: {MISE_LOCKED: \"1\"}\n", installs: tool("node", ""), variables: token},
 		{name: "a pipeline in locked mode", ci: "variables: {MISE_LOCKED: \"1\"}\n" + task, installs: tool("node", ""), variables: token},
+		{name: "a job that doesn't inherit the pipeline's locked mode", ci: "variables: {MISE_LOCKED: \"1\"}\n" + task + "  inherit: {variables: false}\n", installs: tool("node", ""), variables: token, want: want{[]string{"C 5 If `node` is compromised, it can use TOKEN"}}},
 		{name: "a line locked by an earlier one", ci: "build:\n  script:\n    - export MISE_LOCKED=1\n    - mise install\n", installs: tool("node", ""), variables: token},
 		{name: "a job without the repository", ci: task + "  variables: {GIT_STRATEGY: none}\n", installs: tool("node", ""), variables: token},
 		{name: "after_script starts at the root", ci: "build:\n  script: [cd app]\n  after_script:\n    - mise install\n", installs: tool("node", "app"), variables: token},

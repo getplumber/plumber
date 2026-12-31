@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"regexp"
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -48,18 +49,33 @@ func (c *Config) variables(r ref) map[string]Variable {
 	return out
 }
 
+func (c *Config) JobVariable(job Job, name string) (Variable, bool) {
+	if v, ok := job.Variables[name]; ok {
+		return v, true
+	}
+	if !job.Plumber.GlobalVariables.Includes(name) {
+		return Variable{}, false
+	}
+	v, ok := c.Variables[name]
+	return v, ok
+}
+
 func (c *Config) Expand(cicd map[string]Variable) {
 	for i := range c.Jobs {
 		j := &c.Jobs[i]
-		lookup := c.lookup(cicd, j.Variables)
+		lookup := c.lookup(cicd, *j)
 		c.expandImage(j.Image, lookup)
+		if !j.hasImage() && c.takesDefaultImage(*j) && strings.Contains(c.Plumber.DefaultImage.Name, "$") {
+			j.Plumber.InheritedImage = new(*c.Plumber.DefaultImage)
+			c.expandImage(j.Plumber.InheritedImage, lookup)
+		}
 		j.Environment = c.expand(j.Environment, j.Plumber.File, j.Plumber.Line, lookup)
 		c.expandCaches(j)
 		for k := range j.Services {
 			c.expandImage(&j.Services[k], lookup)
 		}
 	}
-	c.expandImage(c.Plumber.DefaultImage, c.lookup(cicd, nil))
+	c.expandImage(c.Plumber.DefaultImage, c.lookup(cicd, Job{}))
 }
 
 func (c *Config) expandImage(img *Image, lookup func(string) (Variable, bool)) {
@@ -68,14 +84,16 @@ func (c *Config) expandImage(img *Image, lookup func(string) (Variable, bool)) {
 	}
 }
 
-func (c *Config) lookup(cicd, job map[string]Variable) func(string) (Variable, bool) {
+func (c *Config) lookup(cicd map[string]Variable, job Job) func(string) (Variable, bool) {
 	return func(name string) (Variable, bool) {
-		for _, vars := range []map[string]Variable{cicd, job, c.Variables, predefined} {
-			if v, ok := vars[name]; ok {
-				return v, true
-			}
+		if v, ok := cicd[name]; ok {
+			return v, true
 		}
-		return Variable{}, false
+		if v, ok := c.JobVariable(job, name); ok {
+			return v, true
+		}
+		v, ok := predefined[name]
+		return v, ok
 	}
 }
 

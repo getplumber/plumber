@@ -10,7 +10,12 @@ mirror := service("registry.example.com/mirror/Docker:latest", "registry.example
 
 variable(value) := {"name": "V", "value": value, "job": "build", "file": "ci/a.yml", "line": 4}
 
-job(services, certdir, host) := {"name": "build", "services": services, "tls_certdir": certdir, "docker_host": host}
+job(services, certdir, host) := {
+	"name": "build", "services": services, "tls_certdir": certdir, "docker_host": host,
+	"inherits": {"tls_certdir": true, "docker_host": true},
+}
+
+refusing(job, variable) := object.union(job, {"inherits": {variable: false}})
 
 root(certdir, host) := {"tls_certdir": certdir, "docker_host": host}
 
@@ -77,6 +82,16 @@ cases := {
 		"job": job([dind], [], [variable("tcp://docker:2376")]),
 		"root": root([], [variable("tcp://docker:2375")]),
 		"want": {uses("docker:dind"), insecure($"the `DOCKER_HOST` variable {plain("tcp://docker:2375")}")},
+	},
+	"the root's TLS directory isn't inherited": {
+		"job": refusing(job([dind], [], []), "tls_certdir"),
+		"root": root([variable("")], [variable("tcp://docker:2375")]),
+		"want": {uses("docker:dind"), insecure($"the `DOCKER_HOST` variable {plain("tcp://docker:2375")}")},
+	},
+	"the root's host isn't inherited": {
+		"job": refusing(job([dind], [], []), "docker_host"),
+		"root": root([], [variable("tcp://docker:2375")]),
+		"want": {uses("docker:dind")},
 	},
 	"TLS on": {"job": job([dind], [variable("/certs")], [variable("tcp://docker:2376")]), "want": {uses("docker:dind")}},
 }

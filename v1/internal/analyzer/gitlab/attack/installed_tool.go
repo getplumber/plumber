@@ -1,7 +1,6 @@
 package attack
 
 import (
-	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -53,7 +52,10 @@ func installedTool(ctx context.Context, doc *document.Document, findings []findi
 func installingJobs(ci *model.Config) []installingJob {
 	out := []installingJob{}
 	for _, j := range ci.Jobs {
-		value := func(name string) string { return cmp.Or(j.Variables[name].Value, ci.Variables[name].Value) }
+		value := func(name string) string {
+			v, _ := ci.JobVariable(j, name)
+			return v.Value
+		}
 		uses := slices.ContainsFunc(j.Plumber.Scripts, func(s model.Script) bool { return strings.Contains(s.Text, "mise") })
 		if !uses || slices.Contains([]string{"none", "empty"}, value("GIT_STRATEGY")) {
 			continue

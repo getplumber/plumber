@@ -1,6 +1,7 @@
 package gitlab
 
 import (
+	"errors"
 	"io/fs"
 	"path"
 	"regexp"
@@ -23,6 +24,8 @@ type tree struct {
 	read  map[string]folder
 	found map[string][]string
 	left  int
+
+	failed map[string]error
 }
 
 type folder struct {
@@ -31,7 +34,7 @@ type folder struct {
 }
 
 func newTree(fsys fs.FS) *tree {
-	return &tree{fsys: fsys, read: map[string]folder{}, found: map[string][]string{}, left: maxWildcardNames}
+	return &tree{fsys: fsys, read: map[string]folder{}, found: map[string][]string{}, left: maxWildcardNames, failed: map[string]error{}}
 }
 
 func (t *tree) glob(pattern string) []string {
@@ -74,7 +77,10 @@ func (t *tree) walk(dir, pattern string, yield func(name string)) {
 func (t *tree) folder(dir string) folder {
 	in, ok := t.read[dir]
 	if !ok {
-		in = readFolder(t.fsys, dir)
+		var err error
+		if in, err = readFolder(t.fsys, dir); err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrInvalid) {
+			t.failed[dir] = err
+		}
 		t.read[dir] = in
 	}
 	t.left -= 1 + len(in.files) + len(in.folders)
@@ -84,10 +90,10 @@ func (t *tree) folder(dir string) folder {
 	return in
 }
 
-func readFolder(fsys fs.FS, dir string) folder {
+func readFolder(fsys fs.FS, dir string) (folder, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil || analyzer.NestedRepository(dir, entries) || path.Base(dir) == ".git" {
-		return folder{}
+		return folder{}, err
 	}
 	var in folder
 	for _, e := range entries {
@@ -97,7 +103,7 @@ func readFolder(fsys fs.FS, dir string) folder {
 			in.files = append(in.files, name)
 		}
 	}
-	return in
+	return in, nil
 }
 
 func tooDeep(dir, pattern string) bool {

@@ -8,7 +8,8 @@
 #   must also keep TLS on: DOCKER_TLS_CERTDIR not empty, and DOCKER_HOST not on
 #   port 2375, in the job's variables or the root ones. Go gives both
 #   variables as each job sets them and, once, as the root sets them, in any
-#   case. The job's come first.
+#   case. The job's come first, and a job that doesn't inherit one of the root's
+#   leaves it out.
 package gitlab.ci.services.docker_in_docker
 
 import data.lib.docker_in_docker
@@ -39,9 +40,13 @@ deny contains {
 	some job in input.jobs
 	docker_in_docker.service(job.services)
 	insecure := docker_in_docker.insecure({
-		"tls_certdir": array.concat(job.tls_certdir, _root.tls_certdir),
-		"docker_host": array.concat(job.docker_host, _root.docker_host),
+		"tls_certdir": array.concat(job.tls_certdir, _inherited(job.inherits, "tls_certdir")),
+		"docker_host": array.concat(job.docker_host, _inherited(job.inherits, "docker_host")),
 	})
 }
+
+_inherited(inherits, variable) := _root[variable] if inherits[variable]
+
+else := []
 
 _root := docker_in_docker.unsafe(input.root)

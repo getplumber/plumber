@@ -19,6 +19,8 @@ type JobFacts struct {
 	Trigger             bool
 	Unresolved          bool
 	InheritDefaultImage bool
+	InheritedImage      *Image
+	GlobalVariables     Inheritance
 	UnresolvedTags      bool
 	Keywords            []string
 	Scripts             []Script
@@ -27,6 +29,15 @@ type JobFacts struct {
 	Matrix              []map[string]string
 	RuleWhens           []Keyword
 	OwnRules            bool
+}
+
+type Inheritance struct {
+	Partial bool
+	Names   map[string]bool
+}
+
+func (i Inheritance) Includes(name string) bool {
+	return !i.Partial || i.Names[name]
 }
 
 type ImageFacts struct {
