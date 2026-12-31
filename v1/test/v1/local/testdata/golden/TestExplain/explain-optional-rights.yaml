@@ -4,10 +4,10 @@ stdout: |
   github.workflow.triggers: What the events that start the workflows let untrusted code do.
 
   Token rights:
-    Needed:       Contents: read (any token if public)
+    Needed:       Contents: read (not needed if public)
                   for dangerous_triggers, untrusted_artifacts,
                   untrusted_cache_writes, untrusted_checkout
-    Optional:     Actions: read (any token if public)
+    Optional:     Actions: read (not needed if public)
                   for dangerous_triggers, untrusted_artifacts,
                   untrusted_checkout
 

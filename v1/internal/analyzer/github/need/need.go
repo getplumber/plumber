@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	ReadContents = check.Right{Name: "Contents: read (any token if public)", EveryRun: true}
-	ReadActions  = check.Right{Name: "Actions: read (any token if public)"}
+	ReadContents    = check.Right{Name: "Contents: read (not needed if public)", EveryRun: true}
+	ReadActions     = check.Right{Name: "Actions: read (not needed if public)"}
+	ReadProtections = check.Right{Name: "Contents: read (any token if public)"}
 )
 
 var (
@@ -25,7 +26,7 @@ var (
 	Revisions    = check.Need{Name: "revisions", Right: ReadContents}
 	Advisories   = check.Need{Name: "advisories", Right: ReadContents}
 
-	Branches = check.Need{Name: "branches", Right: ReadContents}
+	Branches = check.Need{Name: "branches", Right: ReadProtections}
 	Rulesets = check.Need{Name: "rulesets", Right: ReadContents}
 	Tags     = check.Need{Name: "tags", Right: ReadContents}
 
