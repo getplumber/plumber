@@ -571,7 +571,7 @@ Maintainer role, the check runs and shows no path.
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
 | `dangerous_variables` | list of strings | List of CI/CD variable names whose values come from user input and should not appear in script blocks susceptible to shell injection. |
-| `allowed_patterns` | list of strings | List of regex patterns; script lines matching any of them are not flagged even if they contain a dangerous variable. |
+| `allowed_patterns` | list of strings | List of regex patterns. A script line that matches one of them is left out, and the other lines of its block are still checked. |
 
 #### `gitlab.ci.script.unverified_scripts`
 
