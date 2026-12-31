@@ -7,25 +7,30 @@ import (
 )
 
 var (
-	Workflows = check.Need{Name: "workflows", Paths: []string{"/" + model.WorkflowsDir + "/*"}, Offline: true}
-	Imports   = check.Need{Name: "imports", Paths: model.ActionFiles, Offline: true}
-	Lockfile  = check.Need{Name: "lockfile", Paths: []string{"/" + model.LockfilePath}, Offline: true}
+	ReadContents = check.Right{Name: "Contents: read (any token if public)", EveryRun: true}
+	ReadActions  = check.Right{Name: "Actions: read (any token if public)"}
+)
+
+var (
+	Workflows = check.Need{Name: "workflows", Right: ReadContents, Paths: []string{"/" + model.WorkflowsDir + "/*"}, Offline: true}
+	Imports   = check.Need{Name: "imports", Right: ReadContents, Paths: model.ActionFiles, Offline: true}
+	Lockfile  = check.Need{Name: "lockfile", Right: ReadContents, Paths: []string{"/" + model.LockfilePath}, Offline: true}
 
 	Sources = check.Need{
-		Name: "sources", Offline: true,
+		Name: "sources", Right: ReadContents, Offline: true,
 		Paths: append([]string{"/" + model.Dockerfile}, model.RootPaths(model.EntryPoints)...),
 	}
 
-	Repositories = check.Need{Name: "repositories"}
-	Revisions    = check.Need{Name: "revisions"}
-	Advisories   = check.Need{Name: "advisories"}
+	Repositories = check.Need{Name: "repositories", Right: ReadContents}
+	Revisions    = check.Need{Name: "revisions", Right: ReadContents}
+	Advisories   = check.Need{Name: "advisories", Right: ReadContents}
 
-	Branches = check.Need{Name: "branches"}
-	Rulesets = check.Need{Name: "rulesets"}
-	Tags     = check.Need{Name: "tags"}
+	Branches = check.Need{Name: "branches", Right: ReadContents}
+	Rulesets = check.Need{Name: "rulesets", Right: ReadContents}
+	Tags     = check.Need{Name: "tags", Right: ReadContents}
 
-	Environments   = check.Need{Name: "environments"}
-	WorkflowStates = check.Need{Name: "workflow states"}
+	Environments   = check.Need{Name: "environments", Right: ReadActions}
+	WorkflowStates = check.Need{Name: "workflow states", Right: ReadActions}
 )
 
 func WithPaths(needs ...check.Need) []check.Need {

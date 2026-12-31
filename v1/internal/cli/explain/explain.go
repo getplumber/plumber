@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/catalog"
 	"github.com/getplumber/plumber/v1/internal/catalog/builtin"
 )
@@ -36,9 +37,18 @@ func NewCmd() *cobra.Command {
 	explainCmd := &cobra.Command{
 		Use:   "explain <control>",
 		Short: "Show a control and every issue code it can raise",
-		Long: `Display a control of Plumber: what it checks, and every issue code it can
-raise, with the setting of .plumber.yaml that turns it on, its
-description, its remediation and its documentation link.
+		Long: `Display a control of Plumber: what it checks, the rights it needs from the
+token, and every issue code it can raise, with the setting of .plumber.yaml
+that turns it on, its description, its remediation and its documentation link.
+
+A check without a needed right doesn't run, except that GitLab shows a policy
+project the token can't read as missing. Without an optional one it runs,
+but it can miss a finding or say less about it.
+
+A right covers the repository, and the private actions, includes and components
+it imports. The attack paths of any control also read the states of the
+workflows on GitHub (Actions: read), and the CI/CD variables on GitLab
+(Maintainer role).
 
 A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
 --list to see all available controls, by analyzer.
@@ -69,7 +79,7 @@ func (c *explainCommand) run(cmd *cobra.Command, args []string) error {
 	if !ok {
 		return lookupError(controls, args[0])
 	}
-	return writeControl(cmd.OutOrStdout(), ctrl)
+	return writeControl(cmd.OutOrStdout(), ctrl, registry.RightsOf(ctrl.Path()))
 }
 
 func (c *explainCommand) readArgs(_ *cobra.Command, args []string) error {
@@ -162,9 +172,10 @@ func writeList(w io.Writer, controls []catalog.Control) error {
 	return err
 }
 
-func writeControl(w io.Writer, c catalog.Control) error {
+func writeControl(w io.Writer, c catalog.Control, rights registry.Rights) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %s\n\n", c.Path(), c.Description)
+	writeRights(&b, rights)
 	for i, issue := range c.Issues {
 		if i > 0 {
 			b.WriteString(rule + "\n")
@@ -185,6 +196,24 @@ func writeControl(w io.Writer, c catalog.Control) error {
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
+}
+
+func writeRights(b *strings.Builder, rights registry.Rights) {
+	b.WriteString("Token rights:\n")
+	if len(rights.Needed) == 0 {
+		b.WriteString("  Needed:       only the right to read the files of the repository\n")
+	}
+	for _, kind := range []struct {
+		label  string
+		rights []registry.Right
+	}{{"  Needed:       ", rights.Needed}, {"  Optional:     ", rights.Optional}} {
+		label := kind.label
+		for _, right := range kind.rights {
+			fmt.Fprintf(b, "%s%s\n%sfor %s\n", label, wrap(right.Name), indent, wrap(strings.Join(right.Checks, ", ")))
+			label = indent
+		}
+	}
+	b.WriteString("\n")
 }
 
 func wrap(text string) string {
