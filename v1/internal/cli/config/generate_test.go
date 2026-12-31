@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -31,6 +32,7 @@ func TestNewGenerateCmd(t *testing.T) {
 	}{
 		{name: "default file", want: want{stdout: "Generated .plumber.yaml from the built-in default.\n", file: plumberconfig.DefaultFile}},
 		{name: "named file", args: []string{"-o", "custom.yaml"}, want: want{stdout: "Generated custom.yaml from the built-in default.\n", file: "custom.yaml"}},
+		{name: "stdout, and no file", args: []string{"-o", "-", "--providers", "mise"}, want: want{stdout: "version: \"3.0\"\n"}},
 		{name: "existing file", args: []string{"--output", "exists.yaml"}, want: want{error: "exists.yaml already exists: use --force to overwrite it"}},
 		{name: "force", args: []string{"-o", "exists.yaml", "--force"}, want: want{stdout: "Generated exists.yaml from the built-in default.\n", file: "exists.yaml"}},
 		{
@@ -49,6 +51,11 @@ func TestNewGenerateCmd(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			if tt.want.file == "" {
+				assert.True(t, strings.HasPrefix(stdout, tt.want.stdout))
+				assert.NoFileExists(t, "-")
+				return
+			}
 			assert.Equal(t, tt.want.stdout, stdout)
 			data, err := os.ReadFile(tt.want.file)
 			require.NoError(t, err)

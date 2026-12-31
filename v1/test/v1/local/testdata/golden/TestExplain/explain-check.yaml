@@ -1,0 +1,29 @@
+command: plumber explain github.workflow.run.script_injection
+exit: 0
+stdout: |
+  github.workflow.run.script_injection: a check of github.workflow.run
+
+  Token rights:
+    Needed:       Contents: read (not needed if public)
+                  for script_injection
+    Optional:     Actions: read (not needed if public)
+                  for script_injection
+
+  GH-WORKFLOW-RUN-1  Template injection in workflow script
+    Setting:      github.workflow.run.script_injection
+    Description:  A GitHub Actions workflow inlines user-controlled template
+                  expressions (github.event.*, github.head_ref, ...)
+                  directly into a `run:` shell script. Attacker-controlled
+                  values such as PR titles, issue bodies or fork branch
+                  names can break out of the intended string and execute
+                  arbitrary commands with the job's secrets.
+    Remediation:  Move the template expression into an `env:` binding first,
+                  then reference the environment variable from the shell
+                  (`"$TITLE"`). Shell expansion of a bound variable quotes
+                  the value and neutralises injection payloads.
+    Docs:         https://getplumber.io/docs/cli/issues/GH-WORKFLOW-RUN-1
+    Labels:       CICD-SEC-4 Poisoned Pipeline Execution
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-04-Poisoned-Pipeline-Execution
+                  CWE-78 Improper Neutralization of Special Elements used in an OS Command
+                  https://cwe.mitre.org/data/definitions/78.html
+stderr: ""

@@ -9,6 +9,7 @@ stdout: |
   Examples:
     plumber config generate
     plumber config generate --output my-plumber.yaml
+    plumber config generate -o - --providers gitlab
     plumber config generate --providers github,mise
     plumber config generate --force
 
@@ -18,7 +19,7 @@ stdout: |
   Flags:
     -f, --force[=true|false]   Overwrite the file if it exists
     -h, --help[=true|false]    help for generate
-    -o, --output string        Path of the file to write (default ".plumber.yaml")
+    -o, --output string        Path of the file to write, or - for stdout (default ".plumber.yaml")
         --providers strings    Providers whose section to write (default [github,gitlab,mise])
 
   Global Flags:

@@ -41,6 +41,8 @@ func TestParse(t *testing.T) {
 		{name: "ssh", input: "ssh://git@github.com/o/r.git", want: want{target: Target{"github.com", "o/r"}}},
 		{name: "ssh with a port", input: "ssh://git@gitlab.corp.io:2222/g/p", want: want{target: Target{"gitlab.corp.io", "g/p"}}},
 		{name: "ssh with the default port", input: "ssh://git@github.com:22/o/r", want: want{target: Target{"github.com", "o/r"}}},
+		{name: "GitHub's ssh host for port 443", input: "ssh://git@ssh.github.com:443/o/r.git", want: want{target: Target{"github.com", "o/r"}}},
+		{name: "GitLab's ssh host for port 443", input: "ssh://git@altssh.gitlab.com:443/g/sub/p.git", want: want{target: Target{"gitlab.com", "g/sub/p"}}},
 		{name: "https with a port", input: "https://gitlab.corp.io:8443/g/p", want: want{target: Target{"gitlab.corp.io:8443", "g/p"}}},
 		{name: "browser url with a trailing path", input: "https://github.com/o/r/tree/main", want: want{target: Target{"github.com", "o/r/tree/main"}}},
 		{name: "browser url with a query and a fragment", input: "https://gitlab.com/g/p?tab=readme#top", want: want{target: Target{"gitlab.com", "g/p"}}},

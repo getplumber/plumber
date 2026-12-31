@@ -19,6 +19,21 @@ type Right struct {
 	Checks []string
 }
 
+func (r Rights) For(name string) Rights {
+	return Rights{Needed: rightsFor(r.Needed, name), Optional: rightsFor(r.Optional, name)}
+}
+
+func rightsFor(rights []Right, name string) []Right {
+	var out []Right
+	for _, right := range rights {
+		if slices.Contains(right.Checks, name) {
+			right.Checks = []string{name}
+			out = append(out, right)
+		}
+	}
+	return out
+}
+
 func RightsOf(control string) Rights {
 	for _, a := range Build(everyRead()) {
 		for _, c := range a.Controls() {

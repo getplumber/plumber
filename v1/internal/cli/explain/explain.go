@@ -50,12 +50,15 @@ it imports. The attack paths of any control also read the states of the
 workflows on GitHub (Actions: read), and the CI/CD variables on GitLab
 (Maintainer role).
 
-A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
---list to see all available controls, by analyzer.
+A control is named by its path in .plumber.yaml, such as gitlab.ci.image. The
+path of a check, such as gitlab.ci.image.forbidden_tags, shows that check only.
+The path of a group, such as gitlab.ci or mise, lists its controls. Use --list to
+see all available controls, by analyzer.
 
 Examples:
   plumber explain gitlab.ci.image
-  plumber explain github.workflow.container
+  plumber explain github.workflow.run.script_injection
+  plumber explain github.workflow
   plumber explain --list`,
 		Args:              c.readArgs,
 		ValidArgsFunction: c.completeControl,
@@ -75,11 +78,20 @@ func (c *explainCommand) run(cmd *cobra.Command, args []string) error {
 	if c.opts.List {
 		return writeList(cmd.OutOrStdout(), controls)
 	}
-	ctrl, ok := lookup(controls, args[0])
+	name := strings.ToLower(strings.TrimSpace(args[0]))
+	if group := controlsUnder(controls, name); len(group) > 0 {
+		return writeList(cmd.OutOrStdout(), group)
+	}
+	ctrl, setting, ok := lookup(controls, name)
 	if !ok {
 		return lookupError(controls, args[0])
 	}
-	return writeControl(cmd.OutOrStdout(), ctrl, registry.RightsOf(ctrl.Path()))
+	rights := registry.RightsOf(ctrl.Path())
+	if setting == "" {
+		return writeControl(cmd.OutOrStdout(), ctrl.Path()+": "+ctrl.Description, ctrl, rights)
+	}
+	ctrl.Issues = slices.DeleteFunc(ctrl.Issues, func(i catalog.Issue) bool { return i.Setting != setting })
+	return writeControl(cmd.OutOrStdout(), name+": a check of "+ctrl.Path(), ctrl, rights.For(setting))
 }
 
 func (c *explainCommand) readArgs(_ *cobra.Command, args []string) error {
@@ -112,13 +124,21 @@ func allControls() []catalog.Control {
 	return controls
 }
 
-func lookup(controls []catalog.Control, name string) (catalog.Control, bool) {
-	name = strings.ToLower(strings.TrimSpace(name))
-	i := slices.IndexFunc(controls, func(c catalog.Control) bool { return c.Path() == name })
-	if i < 0 {
-		return catalog.Control{}, false
+func controlsUnder(controls []catalog.Control, group string) []catalog.Control {
+	return slices.DeleteFunc(slices.Clone(controls), func(c catalog.Control) bool { return !strings.HasPrefix(c.Path(), group+".") })
+}
+
+func lookup(controls []catalog.Control, name string) (ctrl catalog.Control, setting string, ok bool) {
+	for _, c := range controls {
+		if c.Path() == name {
+			return c, "", true
+		}
+		setting, ok := strings.CutPrefix(name, c.Path()+".")
+		if ok && slices.ContainsFunc(c.Issues, func(i catalog.Issue) bool { return i.Setting == setting }) {
+			return c, setting, true
+		}
 	}
-	return controls[i], true
+	return catalog.Control{}, "", false
 }
 
 func lookupError(controls []catalog.Control, arg string) error {
@@ -172,9 +192,9 @@ func writeList(w io.Writer, controls []catalog.Control) error {
 	return err
 }
 
-func writeControl(w io.Writer, c catalog.Control, rights registry.Rights) error {
+func writeControl(w io.Writer, title string, c catalog.Control, rights registry.Rights) error {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %s\n\n", c.Path(), c.Description)
+	b.WriteString(title + "\n\n")
 	writeRights(&b, rights)
 	for i, issue := range c.Issues {
 		if i > 0 {

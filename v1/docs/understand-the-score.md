@@ -92,7 +92,8 @@ To read more about a problem, give its control to `plumber explain`:
 plumber explain github.workflow.container
 ```
 
-`plumber explain --list` prints every control.
+It also takes a check, such as `github.workflow.container.forbidden_tags`, or a group, such as `github.workflow`, to
+list its controls. `plumber explain --list` prints every control.
 
 ## Attack paths: what an attacker can do
 

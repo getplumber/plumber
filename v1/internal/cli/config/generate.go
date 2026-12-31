@@ -22,6 +22,8 @@ type generateCommand struct {
 	providers []string
 }
 
+const stdout = "-"
+
 var providerKeys = []string{"github", "gitlab", "mise"}
 
 func newGenerateCmd() *cobra.Command {
@@ -38,13 +40,14 @@ the providers it names.
 Examples:
   plumber config generate
   plumber config generate --output my-plumber.yaml
+  plumber config generate -o - --providers gitlab
   plumber config generate --providers github,mise
   plumber config generate --force`,
 		Args: cobra.NoArgs,
 		RunE: c.run,
 	}
 
-	generateCmd.Flags().StringVarP(&c.output, "output", "o", plumberconfig.DefaultFile, "Path of the file to write")
+	generateCmd.Flags().StringVarP(&c.output, "output", "o", plumberconfig.DefaultFile, "Path of the file to write, or - for stdout")
 	generateCmd.Flags().BoolVarP(&c.force, "force", "f", false, "Overwrite the file if it exists")
 	generateCmd.Flags().StringSliceVar(&c.providers, "providers", providerKeys, "Providers whose section to write")
 	_ = generateCmd.RegisterFlagCompletionFunc("providers", cobra.FixedCompletions(providerKeys, cobra.ShellCompDirectiveNoFileComp)) //nolint:errcheck // the flag is defined on the line above
@@ -60,6 +63,10 @@ func (c *generateCommand) run(cmd *cobra.Command, _ []string) error {
 	}
 	data, err := encode(plumberconfig.Default(), c.providers)
 	if err != nil {
+		return err
+	}
+	if c.output == stdout {
+		_, err = cmd.OutOrStdout().Write(data)
 		return err
 	}
 	err = writeConfig(c.output, data, c.force)
