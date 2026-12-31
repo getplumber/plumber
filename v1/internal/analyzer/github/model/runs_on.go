@@ -9,6 +9,8 @@ import (
 	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
+var matrixVariable = regexp.MustCompile(`(?i)\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}`)
+
 type RunsOn struct {
 	Labels []Scalar `json:"labels,omitempty"`
 	Group  Scalar   `json:"group,omitzero"`
@@ -17,7 +19,7 @@ type RunsOn struct {
 }
 
 func MatrixVariable() *regexp.Regexp {
-	return matrixValueExpr
+	return matrixVariable
 }
 
 type labelLists map[*yaml.Node][]Scalar
@@ -44,7 +46,7 @@ func runsOn(node *yaml.Node, lists labelLists, combinations func() []map[string]
 		}
 	}
 	out.Labels = lists.of(labels)
-	readsMatrix := func(s Scalar) bool { return matrixNestedExpr.MatchString(s.Value) }
+	readsMatrix := func(s Scalar) bool { return matrixExpr.MatchString(s.Value) }
 	if readsMatrix(out.Group) || slices.ContainsFunc(out.Labels, readsMatrix) {
 		out.Plumber.Combinations = combinations()
 	}
@@ -56,8 +58,18 @@ func (r *RunsOn) Runners() []string {
 	if r == nil || r.Group != (Scalar{}) {
 		return out
 	}
+	combinations := func() []map[string]string { return r.Plumber.Combinations }
+	expanded, read := 0, 0
+	spend := func(yamldoc.Copies) bool {
+		read++
+		return read <= maxMatrixRefs*maxMatrixJobs
+	}
 	for _, label := range r.Labels {
-		resolved := expandMatrix(matrixNestedExpr, label.Value, func() []map[string]string { return r.Plumber.Combinations })
+		var resolved []string
+		if expanded < maxMatrixRefs {
+			resolved = expandMatrix(label.Value, combinations, spend)
+			expanded += len(resolved)
+		}
 		if resolved == nil {
 			resolved = []string{label.Value}
 		}

@@ -2,6 +2,8 @@ package model
 
 import (
 	"cmp"
+	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -19,12 +21,17 @@ func list(n int) string {
 	return "[" + strings.Join(items, ", ") + "]"
 }
 
-func TestExpandMatrixRef(t *testing.T) {
+func TestExpandMatrix(t *testing.T) {
 	t.Parallel()
 	many := make([]map[string]string, maxMatrixRefs+1)
 	for i := range many {
 		many[i] = map[string]string{"v": strconv.Itoa(i)}
 	}
+	all := make([]string, maxMatrixRefs)
+	for i := range all {
+		all[i] = strconv.Itoa(i)
+	}
+	slices.Sort(all)
 	type want struct {
 		refs []string
 	}
@@ -32,6 +39,7 @@ func TestExpandMatrixRef(t *testing.T) {
 		name   string
 		ref    string
 		combos []map[string]string
+		budget int
 		want   want
 	}{
 		{
@@ -52,6 +60,15 @@ func TestExpandMatrixRef(t *testing.T) {
 			combos: []map[string]string{{"v": "22"}},
 			want:   want{refs: []string{"node:22"}},
 		},
+		{
+			name:   "brackets, dots and another case",
+			ref:    "${{ matrix['T']['image'] }}:${{ Matrix [ 'v-1' ] }}-${{ matrix.t['image'] }}-${{ matrix['t'].image }}",
+			combos: []map[string]string{{"t.image": "node", "v-1": "22"}},
+			want:   want{refs: []string{"node:22-node-node"}},
+		},
+		{name: "a value that holds others", ref: "${{ matrix.t }}", combos: []map[string]string{{"t.image": "node"}}},
+		{name: "a place in a list", ref: "${{ matrix.t[0] }}", combos: []map[string]string{{"t": "node"}}},
+		{name: "a value with a fallback", ref: "${{ matrix.v || 'x' }}", combos: []map[string]string{{"v": "node"}}},
 		{name: "no matrix value in the reference", ref: "node:22", combos: []map[string]string{{"v": "1"}}},
 		{name: "another expression", ref: "${{ matrix.v }}${{ env.TAG }}", combos: []map[string]string{{"v": "1"}}},
 		{name: "key without a value", ref: "node:${{ matrix.w }}", combos: []map[string]string{{"v": "1"}}},
@@ -60,13 +77,51 @@ func TestExpandMatrixRef(t *testing.T) {
 			ref:    "node:${{ matrix.v }}",
 			combos: []map[string]string{{"v": "1"}, {}},
 		},
+		{
+			name:   "an empty value, for a job without a container",
+			ref:    "${{ matrix.v }}",
+			combos: []map[string]string{{"v": ""}, {"v": "node"}},
+			want:   want{refs: []string{"node"}},
+		},
+		{
+			name:   "maxMatrixRefs references and an empty value",
+			ref:    "${{ matrix.v }}",
+			combos: append([]map[string]string{{"v": ""}}, many[:maxMatrixRefs]...),
+			want:   want{refs: all},
+		},
+		{name: "a long text around the value", ref: strings.Repeat("a", maxMatrixRefLen) + "${{ matrix.v }}", combos: []map[string]string{{"v": "1"}}},
+		{name: "more combinations than the budget", ref: "${{ matrix.v }}", combos: []map[string]string{{"v": "1"}, {"v": "1"}}, budget: 1},
+		{name: "only empty values", ref: "${{ matrix.v }}", combos: []map[string]string{{"v": ""}}},
 		{name: "no combination", ref: "node:${{ matrix.v }}"},
+		{name: "a reference longer than maxMatrixRefLen", ref: "${{ matrix.v }}${{ matrix.v }}", combos: []map[string]string{{"v": strings.Repeat("a", maxMatrixRefLen/2+1)}}},
 		{name: "more references than maxMatrixRefs", ref: "node:${{ matrix.v }}", combos: many},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.refs, expandMatrixRef(tt.ref, func() []map[string]string { return tt.combos }))
+			assert.Equal(t, tt.want.refs, expandMatrix(tt.ref, func() []map[string]string { return tt.combos }, budget(cmp.Or(tt.budget, 1000))))
+		})
+	}
+}
+
+func TestMatrixPath(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		path string
+	}
+	tests := []struct {
+		name       string
+		expression string
+		want       want
+	}{
+		{name: "one key", expression: "${{ matrix.OS }}", want: want{"os"}},
+		{name: "dots", expression: "${{ matrix.t.sub.tag }}", want: want{"t.sub.tag"}},
+		{name: "brackets", expression: "${{ matrix['t'][ 'node-version' ] }}", want: want{"t.node-version"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{path: matrixPath(tt.expression)})
 		})
 	}
 }
@@ -111,6 +166,31 @@ func TestFileCombinations(t *testing.T) {
 			name:     "include merged into matching combinations",
 			strategy: "matrix:\n  img: [node, bun]\n  include:\n    - {img: node, tag: latest}\n    - {img: bun, tag: canary}\n",
 			want:     want{combos: []map[string]string{{"img": "node", "tag": "latest"}, {"img": "bun", "tag": "canary"}}},
+		},
+		{
+			name:     "a key with a dot, which isn't a value inside another",
+			strategy: "matrix:\n  t: [{i.n: bun, i: {n: node}}]\n",
+			want:     want{combos: []map[string]string{{"t.i.n": "node"}}},
+		},
+		{
+			name:     "a value with a key that is no text",
+			strategy: "matrix:\n  t: [{22: x, img: node}]\n",
+			want:     want{combos: []map[string]string{{"t.22": "x", "t.img": "node"}}},
+		},
+		{
+			name:     "exclude that writes a part of a value",
+			strategy: "matrix:\n  t: [{n: old, img: node}, {n: new, img: bun}]\n  exclude:\n    - {t: {n: old}}\n",
+			want:     want{combos: []map[string]string{{"t.n": "new", "t.img": "bun"}}},
+		},
+		{
+			name:     "exclude and include with keys in another case",
+			strategy: "matrix:\n  T: [{n: old}, {n: new}]\n  exclude:\n    - {t: {N: old}}\n  include:\n    - {t: {N: new}, X: 1}\n",
+			want:     want{combos: []map[string]string{{"t.n": "new", "x": "1"}}},
+		},
+		{
+			name:     "include that writes a part of a value, which keeps the rest",
+			strategy: "matrix:\n  t: [{n: old, img: node}]\n  include:\n    - {t: {n: old}, x: 1}\n",
+			want:     want{combos: []map[string]string{{"t.n": "old", "t.img": "node", "x": "1"}}},
 		},
 		{
 			name:     "include that matches nothing runs alone",
@@ -310,13 +390,128 @@ func TestMatches(t *testing.T) {
 		{name: "every key equal", entry: map[string]any{"img": "node", "v": 1}, want: want{match: true}},
 		{name: "one key differs", entry: map[string]any{"img": "node", "v": 2}},
 		{name: "key the combination doesn't have", entry: map[string]any{"tag": "x"}},
-		{name: "same value, another type", entry: map[string]any{"v": "1"}},
+		{name: "same value, another type", entry: map[string]any{"v": "1"}, want: want{match: true}},
 		{name: "empty entry", entry: map[string]any{}, want: want{match: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.match, matches(combo, tt.entry))
+		})
+	}
+}
+
+func TestLowerKeys(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		value any
+	}
+	tests := []struct {
+		name  string
+		value any
+		want  want
+	}{
+		{name: "a text", value: "a", want: want{"a"}},
+		{name: "keys of any type", value: map[any]any{22: "x", true: "y", "z": 1}, want: want{map[string]any{"22": "x", "true": "y", "z": 1}}},
+		{name: "inside a mapping and a list", value: map[string]any{"A": []any{map[any]any{1: "x"}}}, want: want{map[string]any{"a": []any{map[string]any{"1": "x"}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{value: lowerKeys(tt.value)})
+		})
+	}
+}
+
+func TestHolds(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		holds bool
+	}
+	tests := []struct {
+		name  string
+		value any
+		entry any
+		want  want
+	}{
+		{name: "the same scalar", value: "a", entry: "a", want: want{true}},
+		{name: "another scalar", value: "a", entry: "b"},
+		{name: "a part of a mapping", value: map[string]any{"a": 1, "b": 2}, entry: map[string]any{"a": 1}, want: want{true}},
+		{name: "a mapping with another value", value: map[string]any{"a": 1, "b": 2}, entry: map[string]any{"a": 2}},
+		{name: "a mapping against a scalar", value: "a", entry: map[string]any{"a": 1}},
+		{name: "the start of a list", value: []any{"a", "b"}, entry: []any{"a"}, want: want{true}},
+		{name: "a list with another item", value: []any{"a", "b"}, entry: []any{"b"}},
+		{name: "a longer list", value: []any{"a"}, entry: []any{"a", "b"}},
+		{name: "a list against a scalar", value: "a", entry: []any{"a"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{holds: holds(tt.value, tt.entry)})
+		})
+	}
+}
+
+func TestEqual(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		equal bool
+	}
+	tests := []struct {
+		name string
+		a, b any
+		want want
+	}{
+		{name: "texts in another case", a: "Windows", b: "windows", want: want{true}},
+		{name: "two texts of the same number", a: "1.0", b: "1"},
+		{name: "a text and a number", a: "22", b: 22, want: want{true}},
+		{name: "a text that is no number", a: "x", b: 0},
+		{name: "a value the combination doesn't have, and an empty text", a: nil, b: "", want: want{true}},
+		{name: "true and one", a: true, b: 1, want: want{true}},
+		{name: "a mapping and a number", a: map[string]any{}, b: 0},
+		{name: "a value only known at run time", a: runtimeValue{}, b: "x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, want{equal: equal(tt.a, tt.b)})
+		})
+	}
+}
+
+func TestNumber(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		number float64
+		isNaN  bool
+	}
+	tests := []struct {
+		name  string
+		value any
+		want  want
+	}{
+		{name: "nothing"},
+		{name: "false", value: false},
+		{name: "true", value: true, want: want{number: 1}},
+		{name: "int", value: 3, want: want{number: 3}},
+		{name: "int64", value: int64(3), want: want{number: 3}},
+		{name: "uint64", value: uint64(3), want: want{number: 3}},
+		{name: "float", value: 3.5, want: want{number: 3.5}},
+		{name: "a blank text", value: " "},
+		{name: "a number written as text", value: " 3.5 ", want: want{number: 3.5}},
+		{name: "a text", value: "x", want: want{isNaN: true}},
+		{name: "a text too long for a number", value: strings.Repeat("1", maxNumberLen+1), want: want{isNaN: true}},
+		{name: "a list", value: []any{}, want: want{isNaN: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := number(tt.value)
+			if tt.want.isNaN {
+				assert.True(t, math.IsNaN(got))
+				return
+			}
+			assert.InDelta(t, tt.want.number, got, 0)
 		})
 	}
 }

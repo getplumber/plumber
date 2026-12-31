@@ -1,0 +1,75 @@
+command: plumber analyze --offline --controls github.workflow.container,github.workflow.services -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "B",
+      "points": 84
+    },
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-CONTAINER-1",
+        "analyzer": "github",
+        "control": "workflow.container",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 7,
+        "job": "dots",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `dots` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "GH-WORKFLOW-CONTAINER-2",
+        "analyzer": "github",
+        "control": "workflow.container",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 7,
+        "job": "dots",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `dots` uses image `node:latest` without a digest."
+      },
+      {
+        "code": "GH-WORKFLOW-CONTAINER-1",
+        "analyzer": "github",
+        "control": "workflow.container",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 12,
+        "job": "brackets",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `brackets` uses the forbidden tag `latest` of image `node:latest`."
+      },
+      {
+        "code": "GH-WORKFLOW-CONTAINER-2",
+        "analyzer": "github",
+        "control": "workflow.container",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 12,
+        "job": "brackets",
+        "image": "node:latest",
+        "tag": "latest",
+        "message": "Job `brackets` uses image `node:latest` without a digest."
+      },
+      {
+        "code": "GH-WORKFLOW-SERVICES-1",
+        "analyzer": "github",
+        "control": "workflow.services",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 19,
+        "job": "service",
+        "message": "Job `service` uses the Docker-in-Docker service `docker:28-dind`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 5 findings
+  WRN Plumber Score 84 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 84), or set it in .plumber.yaml:
+      analyze:
+        min_score: B
