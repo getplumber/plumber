@@ -197,7 +197,7 @@ The v1 check of each v0 control:
 | `jobsMustRunOnAuthorizedRunners` | `gitlab.ci.runners.authorized_runners` | `github.workflow.runners.authorized_runners` |
 | `pipelineMustNotIncludeHardcodedJobs` | `gitlab.ci.jobs.hardcoded_jobs` | |
 | `pipelineMustNotOverrideJobVariables` | `gitlab.ci.variables.overridden_variables` | |
-| `pipelineMustNotUseUnsafeVariableExpansion` | `gitlab.ci.script.unsafe_variable_expansion` | |
+| `pipelineMustNotUseUnsafeVariableExpansion` | `gitlab.ci.script.unsafe_variable_expansion` | `allowed_patterns` leaves out the lines that match. In v0, one matching line leaves out its whole block. |
 | `pipelineMustIncludeComponent` | `gitlab.ci.include.required_components` | |
 | `pipelineMustIncludeTemplate` | `gitlab.ci.include.required_templates` | |
 | `includesMustBeUpToDate` | `gitlab.ci.include.outdated` | |

@@ -3,9 +3,9 @@
 # description: |
 #   A script line that hands its text back to a shell (eval, sh -c, envsubst
 #   piped to a shell, xargs sh, source or a dot) must not expand a variable
-#   that a merge request author or a branch name controls. Comment and blank
-#   lines of a block are left out first. A block that matches an allowed
-#   pattern is left out.
+#   that a merge request author or a branch name controls. Comment lines,
+#   blank lines and the lines that match an allowed pattern are left out
+#   first.
 package gitlab.ci.script.unsafe_variable_expansion
 
 # METADATA
@@ -23,7 +23,6 @@ deny contains {
 	some script in input.scripts
 	code := _code(script.text)
 	_reparses(code)
-	not _allowed(script.text)
 	some name in input.config.dangerous_variables
 	_uses(code, name)
 }
@@ -44,12 +43,17 @@ _reparses(text) if {
 
 _uses(text, name) if regex.match($`\$(\{{name}}|{name}($|[^a-zA-Z0-9_]))`, text)
 
-_allowed(text) if {
+_allowed(line) if {
 	some pattern in input.config.allowed_patterns
-	regex.match(pattern, text)
+	regex.match(pattern, line)
 }
 
-_code(text) := concat("\n", [line | some line in split(text, "\n"); _command(line)])
+_code(text) := concat("\n", [line | some line in split(text, "\n"); _judged(line)])
+
+_judged(line) if {
+	_command(line)
+	not _allowed(line)
+}
 
 _command(line) if {
 	text := trim_space(line)
@@ -57,4 +61,4 @@ _command(line) if {
 	not startswith(text, "#")
 }
 
-_offset(text, name) := min({i | some i, line in split(text, "\n"); _command(line); _uses(line, name)})
+_offset(text, name) := min({i | some i, line in split(text, "\n"); _judged(line); _uses(line, name)})

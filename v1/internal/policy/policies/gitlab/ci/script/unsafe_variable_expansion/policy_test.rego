@@ -46,6 +46,14 @@ cases := {
 	"a variable named only in a comment": {"text": "eval \"$SAFE\"\n# $CI_COMMIT_MESSAGE", "want": set()},
 	"blank": {"text": "  ", "want": set()},
 	"an allowed pattern": {"text": "echo-safe | eval $CI_COMMIT_MESSAGE", "want": set()},
+	"an allowed line in a block": {
+		"text": "set -e\necho-safe | eval $CI_COMMIT_MESSAGE",
+		"want": set(),
+	},
+	"another line than the allowed one": {
+		"text": "echo-safe\neval $CI_COMMIT_MESSAGE",
+		"want": {expands("CI_COMMIT_MESSAGE", "echo-safe\neval $CI_COMMIT_MESSAGE")},
+	},
 }
 
 test_deny[name] if {
@@ -64,6 +72,12 @@ test_the_line_after_a_comment if {
 	block := script("# run the message\n# $CI_COMMIT_MESSAGE\neval \"$CI_COMMIT_MESSAGE\"")
 	found := policy.deny with input as {"config": config, "scripts": [block]}
 	{f.line | some f in found} == {6}
+}
+
+test_the_line_after_an_allowed_one if {
+	block := script("echo-safe $CI_COMMIT_MESSAGE\neval $CI_COMMIT_MESSAGE")
+	found := policy.deny with input as {"config": config, "scripts": [block]}
+	{f.line | some f in found} == {5}
 }
 
 test_no_allowed_patterns if {

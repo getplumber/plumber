@@ -28,8 +28,8 @@ func include() catalog.Control {
 				Fix:         "use a version that your rules allow",
 				OWASP:       catalog.OWASPDependencyChain,
 				CWE:         catalog.CWE494,
-				Description: "An included CI/CD component or template uses a version that is explicitly forbidden (e.g., a mutable branch reference like 'main' instead of a tagged version).",
-				Remediation: "Replace the forbidden version with an authorized version format. Use semantic version tags (e.g., '1.2.3' or '~latest') instead of branch names or mutable references as configured in .plumber.yaml.",
+				Description: "An included CI/CD component or template uses a version that .plumber.yaml forbids, such as `main` or `~latest`. The code behind such a version can change without a change in your repository.",
+				Remediation: "Use a version that gitlab.ci.include.forbidden_versions doesn't list. Prefer the full commit SHA, with the version in a comment: GL-CI-INCLUDE-10 reports a release tag such as `1.2.3`, unless you trust its source in gitlab.ci.include.pinned.",
 			},
 			catalog.Issue{
 				Code:        "GL-CI-INCLUDE-4",
