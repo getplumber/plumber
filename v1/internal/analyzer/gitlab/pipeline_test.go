@@ -2,7 +2,6 @@ package gitlab
 
 import (
 	"bytes"
-	"io/fs"
 	"maps"
 	"net/http"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 const (
@@ -38,6 +38,9 @@ func lintBody(srv string) string {
 	  {"type": "component", "location": "gitlab.com/c/sast/sast@1.0"},
 	  {"type": "component", "location": "gitlab.com/c/dep/main@2.0"},
 	  {"type": "component", "location": "gitlab.com/c/sast/sast@~latest"},
+	  {"type": "local", "location": "templates/_base.yml"},
+	  {"type": "component", "location": "gitlab.com/c/sast/sast@3"},
+	  {"type": "component", "location": "gitlab.com/o/lib/scan@v1", "blob": "` + srv + `/o/lib/-/blob/def/t.yml"},
 	  {"type": "component", "location": "gitlab.example.com/c/sast/sast@1.0"},
 	  {"type": "component", "location": "sast"},
 	  {"type": "local", "location": "x.yml", "blob": "https://elsewhere/g/p/-/blob/abc/x.yml"},
@@ -58,6 +61,13 @@ func pipelineRoutes(srv string) map[string]route {
 		"/missing.yml":                     {status: http.StatusNotFound, anonymous: true},
 		rawPath("c/sast", "templates/sast.yml", "1.0"):         {body: "s: {}\n"},
 		rawPath("c/dep", "templates/main/template.yml", "2.0"): {body: "d: {}\n"},
+		graphqlPath: {body: `{"data": {"ciCatalogResource": {"versions": {"nodes": [
+			{"name": "2.0.0-rc1", "components": {"nodes": [{"name": "sast"}]}},
+			{"name": "1.6.0", "components": {"nodes": [{"name": "iac"}]}},
+			{"name": "1.5.0", "components": {"nodes": [{"name": "sast"}]}}
+		]}}}}`},
+		rawPath("c/sast", "templates/sast.yml", "1.5.0"):  {body: "l: {}\n"},
+		rawPath("c/sast", "templates/_base.yml", "1.5.0"): {body: "base: {}\n"},
 	})
 	return routes
 }
@@ -109,7 +119,10 @@ func TestReadPipeline(t *testing.T) {
 						{typ: "remote", file: srv + "/missing.yml", err: "read " + srv + "/missing.yml: 404 Not Found"},
 						{typ: "component", file: "gitlab.com/c/sast/sast@1.0", data: "s: {}\n", pin: "c/sast@1.0"},
 						{typ: "component", file: "gitlab.com/c/dep/main@2.0", data: "d: {}\n", pin: "c/dep@2.0"},
-						{typ: "component", err: "component gitlab.com/c/sast/sast@~latest: version ~latest isn't read"},
+						{typ: "component", file: "gitlab.com/c/sast/sast@~latest", data: "l: {}\n", pin: "c/sast@~latest"},
+						{typ: "local", file: "gitlab.com/c/sast/sast@~latest", data: "base: {}\n"},
+						{typ: "component", file: "gitlab.com/c/sast/sast@3", err: "open c/sast/templates/sast/template.yml: file does not exist", pin: "c/sast@3"},
+						{typ: "component", file: srv + "/o/lib/-/blob/def/t.yml", data: "t: {}\n", pin: "o/lib@v1"},
 						{typ: "component", err: "component gitlab.example.com/c/sast/sast@1.0 isn't on gitlab.com"},
 						{typ: "component", err: "component sast has no project, name and version"},
 						{typ: "local", err: "include https://elsewhere/g/p/-/blob/abc/x.yml isn't a file of " + srv},
@@ -122,6 +135,12 @@ func TestReadPipeline(t *testing.T) {
 						"/remote.yml", "/tpl/SAST.gitlab-ci.yml", "/missing.yml",
 						rawPath("c/sast", "templates/sast.yml", "1.0"),
 						rawPath("c/sast", "templates/sast/template.yml", "1.0"),
+						graphqlPath, graphqlPath,
+						rawPath("c/sast", "templates/sast.yml", "1.5.0"),
+						rawPath("c/sast", "templates/sast/template.yml", "1.5.0"),
+						rawPath("c/sast", "templates/_base.yml", "1.5.0"),
+						rawPath("c/sast", "templates/sast.yml", "3"),
+						rawPath("c/sast", "templates/sast/template.yml", "3"),
 						rawPath("c/dep", "templates/main.yml", "2.0"),
 						rawPath("c/dep", "templates/main/template.yml", "2.0"),
 					},
@@ -191,6 +210,36 @@ func TestReadPipeline(t *testing.T) {
 			},
 		},
 		{
+			name: "an include the token can't read",
+			routes: func(string) map[string]route {
+				routes := projectRoutes()
+				routes[lintPath] = route{body: `{"valid": false, "errors": ["Project ` + "`g/ci`" + ` not found or access denied! Make sure any includes in the pipeline configuration are correctly defined."]}`}
+				routes[rootPath] = route{body: "a: 1\n"}
+				return routes
+			},
+			want: func(string) want {
+				return want{
+					path: ".gitlab-ci.yml", root: "a: 1\n", lintError: "GitLab can't read an include of the pipeline with this token: Project `g/ci` not found",
+					requests: []string{projectPath, commitPath, lintPath, rootPath},
+				}
+			},
+		},
+		{
+			name: "CI file in another project: lint can't read it, so it isn't asked",
+			routes: func(string) map[string]route {
+				routes := projectRoutes()
+				routes[projectPath] = route{body: `{"id": 1, "default_branch": "main", "ci_config_path": "ci/main.yml@o/ci"}`}
+				routes[rawPath("o/ci", "ci/main.yml", "HEAD")] = route{body: "a: {}\n"}
+				return routes
+			},
+			want: func(string) want {
+				return want{
+					path: "ci/main.yml@o/ci", root: "a: {}\n", lintError: "GitLab doesn't resolve a CI file kept outside the project",
+					requests: []string{projectPath, commitPath, rawPath("o/ci", "ci/main.yml", "HEAD")},
+				}
+			},
+		},
+		{
 			name: "custom CI file",
 			routes: func(string) map[string]route {
 				routes := projectRoutes()
@@ -230,6 +279,9 @@ func TestReadPipeline(t *testing.T) {
 			require.NoError(t, err)
 			r.s.Anonymous = tt.anonymous
 			p := r.readPipeline(t.Context())
+			root, err := p.ReadConfig()
+			require.NoError(t, err)
+			assert.Equal(t, want.root, string(root))
 			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			assert.Equal(t, want.path, p.ConfigPath)
 			assert.Equal(t, want.merged, string(p.Merged))
@@ -247,9 +299,8 @@ func TestReadPipeline(t *testing.T) {
 				includes = append(includes, include{typ: inc.Type, file: inc.Plumber.ReportedFile, data: string(inc.Plumber.Data), err: includeErr(inc.Plumber.Err), pin: pin, own: inc.Plumber.InProject})
 			}
 			assert.Equal(t, want.includes, includes)
-			root, err := fs.ReadFile(p.Files, p.ConfigPath)
+			_, err = p.ReadConfig()
 			require.NoError(t, err)
-			assert.Equal(t, want.root, string(root))
 			assert.Len(t, got.get(), len(want.requests), "the root file is read once")
 		})
 	}
@@ -334,6 +385,67 @@ func TestIncludeOrigins(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want.origins, includeOrigins(tt.list, "g/p", "https://h"))
+		})
+	}
+}
+
+func TestReaderExternalConfig(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		external bool
+		path     string
+		address  string
+		origin   model.Origin
+	}
+	tests := []struct {
+		name string
+		path string
+		want want
+	}{
+		{name: "a file of the project", path: ".gitlab-ci.yml"},
+		{name: "a file of the project with an @ after another extension", path: "ci/build.txt@x"},
+		{
+			name: "a file of another project", path: "ci/a.yml@g/lib",
+			want: want{external: true, path: "ci/a.yml", address: "https://h/g/lib/-/blob/HEAD/b.yml", origin: model.Origin{Kind: "project", Location: "ci/a.yml", Project: "g/lib"}},
+		},
+		{
+			name: "a file of another project at a ref", path: "/a.yaml@g/s/lib:release/1",
+			want: want{external: true, path: "a.yaml", address: "https://h/g/s/lib/-/blob/release/1/b.yml", origin: model.Origin{Kind: "project", Location: "a.yaml", Project: "g/s/lib", Ref: "release/1"}},
+		},
+		{
+			name: "a URL", path: "https://x.io/ci@1.yml",
+			want: want{external: true, path: ".gitlab-ci.yml", address: "https://x.io/ci@1.yml", origin: model.Origin{Kind: "remote", Location: "https://x.io/ci@1.yml"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			r := &reader{s: &providergitlab.Session{URL: "https://h"}}
+			got := want{}
+			if e := r.externalConfig(t.Context(), tt.path); e != nil {
+				got = want{external: true, path: e.Path, address: e.Address("b.yml"), origin: e.Origin}
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestHiddenInclude(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		message string
+		want    bool
+	}{
+		{name: "a project", message: "Project `g/ci` not found or access denied! Make sure any includes in the pipeline configuration are correctly defined.", want: true},
+		{name: "a component", message: "Component 'gitlab.com/g/ci/scan@1.0.0' - project does not exist or you don't have sufficient permissions", want: true},
+		{name: "a component that doesn't exist", message: "Component 'gitlab.com/g/ci/scan@1.0.0' - content not found"},
+		{name: "a wrong job", message: "jobs:a config should be a hash"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, hiddenInclude(tt.message))
 		})
 	}
 }

@@ -19,27 +19,49 @@ const ConfigPath = ".gitlab-ci.yml"
 type unreadFiles struct {
 	missing int
 	failed  map[string]error
+	folders map[string]error
+}
+
+func (u unreadFiles) count() int {
+	return u.missing + len(u.failed) + len(u.folders)
 }
 
 func Load(fsys fs.FS, path string) (doc *document.Document, unread unreadFiles, err error) {
-	data, err := fs.ReadFile(fsys, path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, unreadFiles{}, fmt.Errorf("read %s: %w", path, err)
-	}
-	r := &localReader{fsys: fsys, tree: newTree(fsys), files: map[string]*localFile{}, unread: unreadFiles{failed: map[string]error{}}}
-	main := r.parse(model.Decode(path, data))
-	r.readAll(main)
-	includes := r.follow(main, map[string]bool{path: true})
-	c, err := model.Build(main.src, includes)
+	main, includes, r, err := readSources(fsys, path)
 	if err != nil {
 		return nil, unreadFiles{}, err
 	}
-	c.Plumber.Unread = cmp.Or(c.Plumber.Unread, r.tree.problem(path))
-	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
-		c.Includes = append(c.Includes, src.IncludeEntries()...)
+	return r.build(main, includes)
+}
+
+func loadPipeline(p *model.Pipeline) (doc *document.Document, unread unreadFiles, err error) {
+	e := p.External
+	if e == nil {
+		return Load(p.Files, p.ConfigPath)
 	}
-	c.Expand(nil)
-	return &document.Document{CI: c}, r.unread, nil
+	main, includes, r, err := readSources(e.Files, e.Path)
+	if err != nil {
+		return nil, unreadFiles{}, err
+	}
+	includes = append(includes, main)
+	for i := range includes {
+		src := &includes[i]
+		src.File, src.Own, src.Origin = e.Address(src.File), false, e.Origin
+	}
+	return r.build(model.Decode(p.ConfigPath, nil), includes)
+}
+
+func readSources(fsys fs.FS, path string) (main model.Source, includes []model.Source, r *localReader, err error) {
+	data, err := fs.ReadFile(fsys, path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return model.Source{}, nil, nil, fmt.Errorf("read %s: %w", path, err)
+	}
+	t := newTree(fsys)
+	r = &localReader{fsys: fsys, tree: t, files: map[string]*localFile{}, unread: unreadFiles{failed: map[string]error{}, folders: t.failed}}
+	f := r.parse(model.Decode(path, data))
+	r.readAll(f)
+	includes = r.follow(f, map[string]bool{path: true})
+	return f.src, includes, r, nil
 }
 
 type localReader struct {
@@ -47,6 +69,19 @@ type localReader struct {
 	tree   *tree
 	files  map[string]*localFile
 	unread unreadFiles
+}
+
+func (r *localReader) build(main model.Source, includes []model.Source) (doc *document.Document, unread unreadFiles, err error) {
+	c, err := model.Build(main, includes)
+	if err != nil {
+		return nil, unreadFiles{}, err
+	}
+	c.Plumber.Unread = cmp.Or(c.Plumber.Unread, r.tree.problem(main.File))
+	for _, src := range slices.Concat([]model.Source{main}, includes) {
+		c.Includes = append(c.Includes, src.IncludeEntries()...)
+	}
+	c.Expand(nil)
+	return &document.Document{CI: c}, r.unread, nil
 }
 
 type localFile struct {

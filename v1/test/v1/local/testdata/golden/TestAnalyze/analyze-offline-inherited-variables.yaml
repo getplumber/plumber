@@ -1,0 +1,107 @@
+command: plumber analyze --offline --controls gitlab.ci.image,gitlab.ci.services -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "B",
+      "points": 82
+    },
+    "findings": [
+      {
+        "code": "GL-CI-SERVICES-2",
+        "analyzer": "gitlab",
+        "control": "ci.services",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 3,
+        "job": "insecure",
+        "message": "Job `insecure` runs Docker-in-Docker with an insecure daemon: the `DOCKER_TLS_CERTDIR` variable is empty, so TLS is off."
+      },
+      {
+        "code": "GL-CI-IMAGE-2",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 6,
+        "job": "own-tag",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `own-tag` uses the forbidden tag `latest` of image `alpine:latest`."
+      },
+      {
+        "code": "GL-CI-IMAGE-3",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 6,
+        "job": "global-tag",
+        "image": "alpine:3.20",
+        "tag": "3.20",
+        "message": "Job `global-tag` uses image `alpine:3.20` without a digest."
+      },
+      {
+        "code": "GL-CI-IMAGE-3",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 6,
+        "job": "insecure",
+        "image": "alpine:3.20",
+        "tag": "3.20",
+        "message": "Job `insecure` uses image `alpine:3.20` without a digest."
+      },
+      {
+        "code": "GL-CI-IMAGE-3",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 6,
+        "job": "own-tag",
+        "image": "alpine:latest",
+        "tag": "latest",
+        "message": "Job `own-tag` uses image `alpine:latest` without a digest."
+      },
+      {
+        "code": "GL-CI-IMAGE-3",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 6,
+        "job": "secure",
+        "image": "alpine:3.20",
+        "tag": "3.20",
+        "message": "Job `secure` uses image `alpine:3.20` without a digest."
+      },
+      {
+        "code": "GL-CI-SERVICES-1",
+        "analyzer": "gitlab",
+        "control": "ci.services",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 17,
+        "job": "insecure",
+        "message": "Job `insecure` uses the Docker-in-Docker service `docker:27-dind`."
+      },
+      {
+        "code": "GL-CI-SERVICES-1",
+        "analyzer": "gitlab",
+        "control": "ci.services",
+        "severity": "low",
+        "file": ".gitlab-ci.yml",
+        "line": 23,
+        "job": "secure",
+        "message": "Job `secure` uses the Docker-in-Docker service `docker:27-dind`."
+      }
+    ]
+  }
+stderr: |
+  WRN found 8 findings
+  WRN Plumber Score 82 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 82), or set it in .plumber.yaml:
+      analyze:
+        min_score: B

@@ -10,6 +10,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
+const (
+	tlsCertDir = "DOCKER_TLS_CERTDIR"
+	dockerHost = "DOCKER_HOST"
+)
+
 type dockerInDockerInput struct {
 	Root   tlsVariables           `json:"root"`
 	Jobs   []serviceJob           `json:"jobs"`
@@ -19,8 +24,14 @@ type dockerInDockerInput struct {
 type serviceJob struct {
 	tlsVariables
 
-	Name     string    `json:"name"`
-	Services []service `json:"services"`
+	Name     string        `json:"name"`
+	Services []service     `json:"services"`
+	Inherits inheritedRoot `json:"inherits"`
+}
+
+type inheritedRoot struct {
+	TLSCertDir bool `json:"tls_certdir"`
+	DockerHost bool `json:"docker_host"`
 }
 
 type tlsVariables struct {
@@ -57,6 +68,8 @@ func dockerInDockerOf(doc *document.Document, cfg setting.DockerInDocker) docker
 			continue
 		}
 		sj := serviceJob{Name: job.Name, Services: []service{}, tlsVariables: tlsVariablesOf(doc.CI, job.Variables, job.Name)}
+		global := job.Plumber.GlobalVariables
+		sj.Inherits = inheritedRoot{TLSCertDir: global.Includes(tlsCertDir), DockerHost: global.Includes(dockerHost)}
 		for _, s := range job.Services {
 			name, tag := image.NameAndTag(s.Name)
 			sj.Services = append(sj.Services, service{Ref: s.Name, Name: name, Tag: tag, File: s.Plumber.File, Line: s.Plumber.Line})
@@ -70,9 +83,9 @@ func tlsVariablesOf(ci *model.Config, vars map[string]model.Variable, job string
 	out := tlsVariables{TLSCertDir: []document.WrittenVariable{}, DockerHost: []document.WrittenVariable{}}
 	for _, v := range document.WrittenVariablesIn(ci, vars, job) {
 		switch v.Key {
-		case "DOCKER_TLS_CERTDIR":
+		case tlsCertDir:
 			out.TLSCertDir = append(out.TLSCertDir, v)
-		case "DOCKER_HOST":
+		case dockerHost:
 			out.DockerHost = append(out.DockerHost, v)
 		}
 	}

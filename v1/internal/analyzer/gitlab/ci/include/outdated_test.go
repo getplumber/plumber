@@ -33,7 +33,7 @@ func TestOutdated(t *testing.T) {
 			want: want{
 				name: "outdated", policy: "gitlab.ci.include.outdated", needs: []check.Need{need.Pipeline, need.IncludeVersions},
 				input: outdatedInput{
-					Includes: []versionedInclude{{Source: "/t.yml", Version: "1.0", Latest: "1.1", File: ".gitlab-ci.yml", Line: 2}},
+					Includes: []versionedInclude{{Source: "/t.yml", Version: "1.0", Latest: "1.1", Older: true, File: ".gitlab-ci.yml", Line: 2}},
 					Config:   outdatedSettings{ForbiddenVersions: []string{"main"}},
 				},
 			},
@@ -43,7 +43,7 @@ func TestOutdated(t *testing.T) {
 			want: want{
 				name: "outdated", policy: "gitlab.ci.include.outdated", needs: []check.Need{need.Pipeline, need.IncludeVersions},
 				input: outdatedInput{
-					Includes: []versionedInclude{{Source: "/t.yml", Version: "1.0", Latest: "1.1", File: ".gitlab-ci.yml", Line: 2}},
+					Includes: []versionedInclude{{Source: "/t.yml", Version: "1.0", Latest: "1.1", Older: true, File: ".gitlab-ci.yml", Line: 2}},
 					Config:   outdatedSettings{ForbiddenVersions: []string{}},
 				},
 			},

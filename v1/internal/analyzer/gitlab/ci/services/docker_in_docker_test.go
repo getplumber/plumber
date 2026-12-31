@@ -56,12 +56,28 @@ func TestDockerInDockerOf(t *testing.T) {
 						{"ref": "docker:27-dind@sha256:abc", "file": "ci/a.yml", "line": 3, "name": "docker", "tag": "27-dind"}
 					],
 					"tls_certdir": [{"name": "docker_tls_certdir", "key": "DOCKER_TLS_CERTDIR", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4, "own": false}],
-					"docker_host": []
+					"docker_host": [],
+					"inherits": {"tls_certdir": true, "docker_host": true}
 				}],
 				"root": {
 					"tls_certdir": [],
 					"docker_host": [{"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}]
 				},
+				"config": {"detect_insecure_daemon": true}
+			}`,
+		},
+		{
+			name: "the root's variables that the job inherits",
+			ci: &model.Config{Jobs: []model.Job{{
+				Name: "dind", Services: []model.Image{{Name: "docker:dind"}},
+				Plumber: model.JobFacts{GlobalVariables: model.Inheritance{Partial: true, Names: map[string]bool{"DOCKER_HOST": true}}},
+			}}},
+			want: `{
+				"jobs": [{
+					"name": "dind", "services": [{"ref": "docker:dind", "file": "", "line": 0, "name": "docker", "tag": "dind"}],
+					"tls_certdir": [], "docker_host": [], "inherits": {"tls_certdir": false, "docker_host": true}
+				}],
+				"root": {"tls_certdir": [], "docker_host": []},
 				"config": {"detect_insecure_daemon": true}
 			}`,
 		},

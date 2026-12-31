@@ -3,7 +3,6 @@ package gitlab
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
@@ -147,8 +146,8 @@ func (f *fetched) unresolved() error {
 	if p.LintError == nil || errors.Is(p.LintError, errInvalidPipeline) {
 		return nil
 	}
-	_, unread, err := Load(p.Files, p.ConfigPath)
-	if _, missing := fs.ReadFile(p.Files, p.ConfigPath); err != nil || missing != nil || unread.missing+len(unread.failed) > 0 {
+	_, unread, err := loadPipeline(p)
+	if _, missing := p.ReadConfig(); err != nil || missing != nil || unread.count() > 0 {
 		return p.LintError
 	}
 	return nil

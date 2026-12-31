@@ -26,6 +26,8 @@ type reader struct {
 
 	mu    sync.Mutex
 	reads map[source]func() ([]byte, error)
+
+	catalogs map[string]func() ([]release, error)
 }
 
 func newReader(ctx context.Context, in analyzer.Input) (*reader, error) {
@@ -37,7 +39,7 @@ func newReader(ctx context.Context, in analyzer.Input) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &reader{log: in.Log, degraded: in.Degraded, s: s, reads: map[source]func() ([]byte, error){}}, nil
+	return &reader{log: in.Log, degraded: in.Degraded, s: s, reads: map[source]func() ([]byte, error){}, catalogs: map[string]func() ([]release, error){}}, nil
 }
 
 func (r *reader) describe() model.Project {

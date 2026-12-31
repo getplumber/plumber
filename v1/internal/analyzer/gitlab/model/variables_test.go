@@ -108,6 +108,59 @@ func TestConfigExpand(t *testing.T) {
 	}
 }
 
+func TestConfigExpandInherited(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{name: "the job's variable in the default image", yaml: "build:\n  variables: {TAG: latest}\n", want: "alpine:latest"},
+		{name: "no variable of its own", yaml: "build: {}\n", want: "alpine:3.20"},
+		{name: "no global variable", yaml: "build:\n  inherit: {variables: false}\n", want: "alpine:$TAG"},
+		{name: "another global variable", yaml: "build:\n  inherit: {variables: [OTHER]}\n", want: "alpine:$TAG"},
+		{name: "this global variable", yaml: "build:\n  inherit: {variables: [TAG]}\n", want: "alpine:3.20"},
+		{name: "its own image", yaml: "build:\n  image: own:$TAG\n  inherit: {variables: false}\n", want: "own:$TAG"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := parse([]byte("variables: {TAG: \"3.20\", OTHER: x}\ndefault: {image: \"alpine:$TAG\"}\n" + tt.yaml))
+			require.NoError(t, err)
+			c.Expand(nil)
+			assert.Equal(t, tt.want, c.JobImage(c.Jobs[0]).Name)
+			assert.Equal(t, "alpine:3.20", c.Plumber.DefaultImage.Name)
+		})
+	}
+}
+
+func TestConfigJobVariable(t *testing.T) {
+	t.Parallel()
+	c := &Config{Variables: map[string]Variable{"A": {Value: "global"}, "B": {Value: "global"}}}
+	type want struct {
+		value string
+		ok    bool
+	}
+	tests := []struct {
+		name     string
+		job      Job
+		variable string
+		want     want
+	}{
+		{name: "its own first, even empty", job: Job{Variables: map[string]Variable{"A": {}}}, variable: "A", want: want{ok: true}},
+		{name: "the global one", variable: "B", want: want{value: "global", ok: true}},
+		{name: "a global one it doesn't inherit", job: Job{Plumber: JobFacts{GlobalVariables: Inheritance{Partial: true}}}, variable: "B"},
+		{name: "unknown", variable: "C"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			v, ok := c.JobVariable(tt.job, tt.variable)
+			assert.Equal(t, tt.want, want{value: v.Value, ok: ok})
+		})
+	}
+}
+
 func TestConfigExpandEnvironment(t *testing.T) {
 	t.Parallel()
 	c, err := parse([]byte("build:\n  variables: {ENV: prod}\n  environment: $ENV/$OTHER\n"))

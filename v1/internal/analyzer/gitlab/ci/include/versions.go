@@ -13,6 +13,7 @@ type versionedInclude struct {
 	Project string `json:"project"`
 	Version string `json:"version"`
 	Latest  string `json:"latest"`
+	Older   bool   `json:"older"`
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 }
@@ -26,7 +27,7 @@ func versionedOf(doc *document.Document) []versionedInclude {
 			continue
 		}
 		out = append(out, versionedInclude{
-			Source: inc.Address(), Project: projectOf(inc, known), Version: version, Latest: inc.Plumber.Latest,
+			Source: inc.Address(), Project: projectOf(inc, known), Version: version, Latest: inc.Plumber.Latest, Older: inc.Plumber.Latest != "" && model.OlderVersion(version, inc.Plumber.Latest),
 			File: cmp.Or(inc.Plumber.File, doc.CI.Plumber.Path), Line: inc.Plumber.Line,
 		})
 	}

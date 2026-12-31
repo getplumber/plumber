@@ -235,7 +235,7 @@ all:
 					{Name: "no-default", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 5}},
 					{Name: "some-defaults", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 8}},
 					job("with-image", 11, nil),
-					job("variables-only", 14, nil),
+					{Name: "variables-only", Plumber: JobFacts{File: ".gitlab-ci.yml", Line: 14, InheritDefaultImage: true, GlobalVariables: Inheritance{Partial: true}}},
 					job("all", 17, nil),
 				},
 				error: assert.NoError,
@@ -740,6 +740,26 @@ func TestConfigInheritsDefault(t *testing.T) {
 	}
 }
 
+func TestInheritanceIncludes(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name        string
+		inheritance Inheritance
+		want        bool
+	}{
+		{name: "everything", want: true},
+		{name: "a list with the name", inheritance: Inheritance{Partial: true, Names: map[string]bool{"A": true}}, want: true},
+		{name: "a list without it", inheritance: Inheritance{Partial: true, Names: map[string]bool{"B": true}}},
+		{name: "nothing", inheritance: Inheritance{Partial: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.inheritance.Includes("A"))
+		})
+	}
+}
+
 func TestConfigInheritedNames(t *testing.T) {
 	t.Parallel()
 	list := node(t, "[image, tags]")
@@ -1030,6 +1050,7 @@ func TestConfigJobImage(t *testing.T) {
 	}{
 		{name: "its own", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Image: own, Plumber: JobFacts{InheritDefaultImage: true}}, want: own},
 		{name: "the default", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true}}, want: def},
+		{name: "the default, with the job's variables", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true, InheritedImage: own}}, want: own},
 		{name: "an empty default", ci: &Config{Plumber: ConfigFacts{DefaultImage: &Image{}}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true}}},
 		{name: "an empty image takes the default", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Image: &Image{}, Plumber: JobFacts{InheritDefaultImage: true}}, want: def},
 		{name: "a chain that isn't resolved", ci: &Config{Plumber: ConfigFacts{DefaultImage: def}}, job: Job{Plumber: JobFacts{InheritDefaultImage: true, Unresolved: true}}},

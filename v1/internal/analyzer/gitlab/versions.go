@@ -5,8 +5,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
-	goversion "github.com/hashicorp/go-version"
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
@@ -18,6 +18,8 @@ const catalogQuery = `query($fullPath: ID!) {
     versions(first: 50) { nodes { name components { nodes { name } } } }
   }
 }`
+
+const notInCatalog = "does not exist or you don't have permission"
 
 type lookup struct {
 	project string
@@ -54,14 +56,14 @@ func (r *reader) latestVersions(ctx context.Context, includes []model.ResolvedIn
 	})
 	for i := range includes {
 		if l, ok := lookupOf(&includes[i]); ok {
-			includes[i].Plumber.Latest = newest(versionsOf(found[l], &includes[i]))
+			includes[i].Plumber.Latest = model.NewestVersion(versionsOf(found[l], componentName(&includes[i])))
 		}
 	}
 }
 
 func (r *reader) releases(ctx context.Context, l lookup) ([]release, error) {
 	if l.prefix == "" {
-		return r.catalog(ctx, l.project)
+		return r.catalog(ctx, l.project)()
 	}
 	var out []release
 	opt := &gitlab.ListTagsOptions{PerPage: perPage, Search: new("^" + l.prefix)}
@@ -79,7 +81,18 @@ func (r *reader) releases(ctx context.Context, l lookup) ([]release, error) {
 	return out, nil
 }
 
-func (r *reader) catalog(ctx context.Context, project string) ([]release, error) {
+func (r *reader) catalog(ctx context.Context, project string) func() ([]release, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	read, ok := r.catalogs[project]
+	if !ok {
+		read = sync.OnceValues(func() ([]release, error) { return r.readCatalog(ctx, project) })
+		r.catalogs[project] = read
+	}
+	return read
+}
+
+func (r *reader) readCatalog(ctx context.Context, project string) ([]release, error) {
 	var data struct {
 		Resource *struct {
 			Versions struct {
@@ -95,6 +108,9 @@ func (r *reader) catalog(ctx context.Context, project string) ([]release, error)
 		} `json:"ciCatalogResource"`
 	}
 	if err := r.s.Query(ctx, catalogQuery, project, &data); err != nil {
+		if strings.Contains(err.Error(), notInCatalog) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	if data.Resource == nil {
@@ -111,11 +127,15 @@ func (r *reader) catalog(ctx context.Context, project string) ([]release, error)
 	return out, nil
 }
 
-func versionsOf(releases []release, inc *model.ResolvedInclude) []string {
-	component := ""
-	if inc.Type == componentType {
-		component, _, _ = strings.CutLast(path.Base(inc.Location), "@")
+func componentName(inc *model.ResolvedInclude) string {
+	if inc.Type != componentType {
+		return ""
 	}
+	name, _, _ := strings.CutLast(path.Base(inc.Location), "@")
+	return name
+}
+
+func versionsOf(releases []release, component string) []string {
 	var out []string
 	for _, rel := range releases {
 		if component == "" || slices.Contains(rel.components, component) {
@@ -123,20 +143,4 @@ func versionsOf(releases []release, inc *model.ResolvedInclude) []string {
 		}
 	}
 	return out
-}
-
-func newest(versions []string) string {
-	if len(versions) == 0 {
-		return ""
-	}
-	return slices.MaxFunc(versions, compareVersions)
-}
-
-func compareVersions(a, b string) int {
-	va, errA := goversion.NewVersion(a)
-	vb, errB := goversion.NewVersion(b)
-	if errA == nil && errB == nil {
-		return va.Compare(vb)
-	}
-	return strings.Compare(a, b)
 }

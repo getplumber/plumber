@@ -412,7 +412,7 @@ func TestAnalyzerRun(t *testing.T) {
 			},
 		},
 		{
-			name: "lint fails and the CI file is in another project: its checks don't run",
+			name: "lint fails and the CI file isn't in the repository: its checks don't run",
 			routes: map[string]route{
 				projectPath: {body: `{"id": 1, "default_branch": "main"}`},
 				commitPath:  {body: `{"id": "abc"}`},
@@ -426,6 +426,75 @@ func TestAnalyzerRun(t *testing.T) {
 					{Subject: "gitlab.ci.image.forbidden_tags", Reason: ".gitlab-ci.yml: it isn't in the repository", NotRun: true},
 					{Subject: "the resolved pipeline", Reason: "missing right"},
 				},
+			},
+		},
+		{
+			name: "the CI file is in another project: the run reads it and its local includes, and is degraded",
+			routes: map[string]route{
+				projectPath:                       {body: `{"id": 1, "default_branch": "main", "ci_config_path": "main.yml@o/ci:v1"}`},
+				commitPath:                        {body: `{"id": "abc"}`},
+				rawPath("o/ci", "main.yml", "v1"): {body: "include: ci/*.yml\nbuild:\n  image: b:latest\n"},
+				rawPath("o/ci", "ci/a.yml", "v1"): {body: "test:\n  image: t:latest\n"},
+				"/api/v4/projects/o%2Fci/repository/tree?path=ci&per_page=100&ref=v1": {body: `[{"name": "a.yml", "type": "blob"}]`},
+			},
+			controls: pipelineOnly,
+			want: want{
+				findings: []string{
+					"GL-CI-IMAGE-2 build {srv}/o/ci/-/blob/v1/main.yml:3 b:latest", "GL-CI-IMAGE-2 test {srv}/o/ci/-/blob/v1/ci/a.yml:2 t:latest",
+					"GL-CI-IMAGE-3 build {srv}/o/ci/-/blob/v1/main.yml:3 b:latest", "GL-CI-IMAGE-3 test {srv}/o/ci/-/blob/v1/ci/a.yml:2 t:latest",
+				},
+				requests: append(slices.Clone(session), rawPath("o/ci", "main.yml", "v1"), rawPath("o/ci", "ci/a.yml", "v1"), "/api/v4/projects/o%2Fci/repository/tree?path=ci&per_page=100&ref=v1"),
+				logs:     "the resolved pipeline isn't read (GitLab doesn't resolve a CI file kept outside the project), so the run reads main.yml@o/ci:v1 and its include:local files",
+				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "GitLab doesn't resolve a CI file kept outside the project"}},
+			},
+		},
+		{
+			name: "the CI file is in a project the token can't read: its checks don't run",
+			routes: map[string]route{
+				projectPath:                         {body: `{"id": 1, "default_branch": "main", "ci_config_path": "main.yml@o/ci"}`},
+				commitPath:                          {body: `{"id": "abc"}`},
+				rawPath("o/ci", "main.yml", "HEAD"): {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+			},
+			controls: pipelineOnly,
+			want: want{
+				requests: append(slices.Clone(session), rawPath("o/ci", "main.yml", "HEAD")),
+				logs:     "main.yml@o/ci: it can't be read: missing right",
+				degraded: []report.Degradation{{Subject: "gitlab.ci.image.forbidden_tags", Reason: "main.yml@o/ci: it can't be read: missing right", NotRun: true}},
+			},
+		},
+		{
+			name: "an include the token can't read: the run is degraded",
+			routes: map[string]route{
+				projectPath: {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:  {body: `{"id": "abc"}`},
+				lintPath:    {body: `{"valid": false, "errors": ["Project g/ci not found or access denied!"]}`},
+				rootPath:    {body: "include: {project: g/ci, file: a.yml}\n"},
+			},
+			controls: pipelineOnly,
+			want: want{
+				requests: slices.Concat(session, pipelineReads),
+				logs:     "gitlab: the resolved pipeline isn't read (GitLab can't read an include of the pipeline with this token",
+				degraded: []report.Degradation{{Subject: "the resolved pipeline", Reason: "missing right"}},
+			},
+		},
+		{
+			name: "GitLab refuses the pipeline: a wildcard include is listed, and a folder that can't be is reported",
+			routes: map[string]route{
+				projectPath:                       {body: `{"id": 1, "default_branch": "main"}`},
+				commitPath:                        {body: `{"id": "abc"}`},
+				lintPath:                          {body: `{"valid": false, "errors": ["x"]}`},
+				rootPath:                          {body: "include: [ci/*.yml, no/*.yml]\n"},
+				rawPath("g/p", "ci/a.yml", "abc"): {body: "test:\n  image: t:1\n"},
+				projectPath + "/repository/tree?path=ci&per_page=100&ref=abc": {body: `[{"name": "a.yml", "type": "blob"}]`},
+				projectPath + "/repository/tree?path=no&per_page=100&ref=abc": {status: http.StatusForbidden, body: `{"message": "403 Forbidden"}`},
+			},
+			controls: pipelineOnly,
+			want: want{
+				findings: []string{"GL-CI-IMAGE-3 test ci/a.yml:2 t:1"},
+				requests: append(slices.Concat(session, pipelineReads), rawPath("g/p", "ci/a.yml", "abc"),
+					projectPath+"/repository/tree?path=ci&per_page=100&ref=abc", projectPath+"/repository/tree?path=no&per_page=100&ref=abc"),
+				logs:     "gitlab: the resolved pipeline isn't read (GitLab finds the pipeline invalid: x)",
+				degraded: []report.Degradation{{Subject: "the folder no", Reason: "missing right"}},
 			},
 		},
 		{
@@ -634,7 +703,7 @@ func TestAnalyzerRun(t *testing.T) {
 			require.NoError(t, err)
 			var found []string
 			for _, f := range result.Findings {
-				found = append(found, fmt.Sprintf("%s %s %s:%d %s", f.Code, f.Job, f.File, f.Line, f.Image))
+				found = append(found, fmt.Sprintf("%s %s %s:%d %s", f.Code, f.Job, strings.Replace(f.File, srv.URL, "{srv}", 1), f.Line, f.Image))
 			}
 			assert.ElementsMatch(t, tt.want.findings, found)
 			assert.ElementsMatch(t, tt.want.requests, got.get())

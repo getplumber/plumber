@@ -15,6 +15,7 @@ type missingRightError string
 const (
 	errMissingRight        missingRightError = "the token needs the Maintainer role"
 	errHiddenSettings      missingRightError = "GitLab doesn't show the project's merge settings to this token"
+	errHiddenInclude       missingRightError = "GitLab can't read an include of the pipeline with this token"
 	errHiddenPolicyProject missingRightError = "GitLab doesn't show the project's security policy project to this token"
 )
 

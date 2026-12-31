@@ -85,6 +85,12 @@ func TestReaderLatestVersions(t *testing.T) {
 			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
 		},
 		{
+			name:     "a component that isn't published, or that the catalog hides",
+			routes:   map[string]route{graphqlPath: {body: `{"errors": [{"message": "The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`}},
+			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
+		},
+		{
 			name:     "a failed catalog query",
 			routes:   map[string]route{graphqlPath: {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
 			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
@@ -156,26 +162,20 @@ func TestReaderLatestVersions(t *testing.T) {
 	}
 }
 
-func TestNewest(t *testing.T) {
+func TestComponentName(t *testing.T) {
 	t.Parallel()
-	type want struct {
-		newest string
-	}
 	tests := []struct {
-		name     string
-		versions []string
-		want     want
+		name    string
+		include model.ResolvedInclude
+		want    string
 	}{
-		{name: "by version, not by text", versions: []string{"1.2.0", "1.10.0", "1.9.3"}, want: want{newest: "1.10.0"}},
-		{name: "with a v prefix", versions: []string{"v2.0.0", "v10.0.0"}, want: want{newest: "v10.0.0"}},
-		{name: "a release candidate is older", versions: []string{"2.0.0-rc1", "2.0.0"}, want: want{newest: "2.0.0"}},
-		{name: "text that isn't a version", versions: []string{"alpha", "beta"}, want: want{newest: "beta"}},
-		{name: "none"},
+		{name: "a component", include: model.ResolvedInclude{Type: "component", Location: "gitlab.com/c/ci/scan@1.2.0"}, want: "scan"},
+		{name: "a project file", include: model.ResolvedInclude{Type: "file", Location: "scan@1.yml"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, want{newest: newest(tt.versions)})
+			assert.Equal(t, tt.want, componentName(&tt.include))
 		})
 	}
 }

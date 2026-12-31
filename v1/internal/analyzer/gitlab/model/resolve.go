@@ -12,9 +12,24 @@ import (
 type Pipeline struct {
 	ConfigPath string
 	Files      fs.FS
+	External   *ExternalConfig
 	Merged     []byte
 	Includes   []ResolvedInclude
 	LintError  error
+}
+
+type ExternalConfig struct {
+	Files   fs.FS
+	Path    string
+	Address func(file string) string
+	Origin  Origin
+}
+
+func (p *Pipeline) ReadConfig() ([]byte, error) {
+	if p.External != nil {
+		return fs.ReadFile(p.External.Files, p.External.Path)
+	}
+	return fs.ReadFile(p.Files, p.ConfigPath)
 }
 
 type ResolvedInclude struct {

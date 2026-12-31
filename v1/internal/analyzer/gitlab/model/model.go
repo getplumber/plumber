@@ -3,6 +3,7 @@ package model
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -286,14 +287,22 @@ func (c *Config) defaultImage() *Image {
 	return img
 }
 
+func (j Job) hasImage() bool {
+	return j.Image != nil && j.Image.Name != ""
+}
+
 func (c *Config) JobImage(job Job) *Image {
-	if job.Image != nil && job.Image.Name != "" {
+	if job.hasImage() {
 		return job.Image
 	}
-	if job.Plumber.InheritDefaultImage && !job.Plumber.Unresolved && c.Plumber.DefaultImage != nil && c.Plumber.DefaultImage.Name != "" {
-		return c.Plumber.DefaultImage
+	if c.takesDefaultImage(job) {
+		return cmp.Or(job.Plumber.InheritedImage, c.Plumber.DefaultImage)
 	}
 	return nil
+}
+
+func (c *Config) takesDefaultImage(job Job) bool {
+	return job.Plumber.InheritDefaultImage && !job.Plumber.Unresolved && c.Plumber.DefaultImage != nil && c.Plumber.DefaultImage.Name != ""
 }
 
 const maxJobName = 255
@@ -331,6 +340,7 @@ func (c *Config) job(key *yaml.Node) Job {
 	j.Plumber.Trigger = c.first(chain, "trigger").node != nil
 	inherit := c.first(chain, "inherit").node
 	j.Plumber.InheritDefaultImage = c.inheritsDefault(inherit, "image")
+	j.Plumber.GlobalVariables = c.inheritance(inherit, "variables")
 	j.Plumber.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	if !j.Plumber.Trigger {
@@ -522,15 +532,19 @@ func extends(node *yaml.Node) []string {
 var yaml11False = []string{"false", "False", "FALSE", "no", "No", "NO", "off", "Off", "OFF"}
 
 func (c *Config) inheritsDefault(inherit *yaml.Node, key string) bool {
-	d := c.value(ref{node: inherit}, "default").node
+	return c.inheritance(inherit, "default").Includes(key)
+}
+
+func (c *Config) inheritance(inherit *yaml.Node, section string) Inheritance {
+	s := c.value(ref{node: inherit}, section).node
 	switch {
-	case d == nil:
-		return true
-	case d.Kind == yaml.SequenceNode:
-		return c.inheritedNames(d)[key]
-	default:
-		return d.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0 || !slices.Contains(yaml11False, d.Value)
+	case s == nil:
+		return Inheritance{}
+	case s.Kind == yaml.SequenceNode:
+		return Inheritance{Partial: true, Names: c.inheritedNames(s)}
 	}
+	quoted := s.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0
+	return Inheritance{Partial: !quoted && slices.Contains(yaml11False, s.Value)}
 }
 
 func (c *Config) inheritedNames(list *yaml.Node) map[string]bool {

@@ -109,7 +109,7 @@ func (c *Config) cacheName(layers []ref, index int) string {
 var braces = regexp.MustCompile(`\$\{(\w+)\}\B`)
 
 func (c *Config) expandCaches(j *Job) {
-	lookup := c.lookup(nil, j.Variables)
+	lookup := c.lookup(nil, *j)
 	full := func(text string) string {
 		return braces.ReplaceAllString(c.expand(text, j.Plumber.File, j.Plumber.Line, lookup), "$$$1")
 	}

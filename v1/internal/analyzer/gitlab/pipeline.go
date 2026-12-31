@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -22,8 +23,12 @@ import (
 const parallelReads = 8
 
 func (r *reader) readPipeline(ctx context.Context) *model.Pipeline {
-	files := repoFS{ctx: ctx, r: r}
+	files := r.repository(ctx, r.s.Path, r.s.SHA)
 	p := &model.Pipeline{ConfigPath: ciConfigPath(r.s.Project), Files: files}
+	if p.External = r.externalConfig(ctx, p.ConfigPath); p.External != nil {
+		p.LintError = errExternalConfig
+		return p
+	}
 	var lint *gitlab.ProjectLintResult
 	var wg sync.WaitGroup
 	wg.Go(func() { lint, p.LintError = r.lint(ctx) })
@@ -41,7 +46,29 @@ func ciConfigPath(p *gitlab.Project) string {
 	return strings.TrimPrefix(cmp.Or(p.CIConfigPath, ConfigPath), "/")
 }
 
+var fileOfProject = regexp.MustCompile(`^([^@]+ya?ml)@([^:]+)(?::(.+))?$`)
+
+func (r *reader) externalConfig(ctx context.Context, path string) *model.ExternalConfig {
+	if strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "http://") {
+		return &model.ExternalConfig{
+			Files: urlFS{ctx: ctx, r: r, url: path}, Path: ConfigPath,
+			Address: func(string) string { return path }, Origin: model.Origin{Kind: "remote", Location: path},
+		}
+	}
+	m := fileOfProject.FindStringSubmatch(path)
+	if m == nil {
+		return nil
+	}
+	file, project, ref := strings.TrimPrefix(m[1], "/"), m[2], cmp.Or(m[3], "HEAD")
+	blobs := r.s.URL + "/" + project + "/-/blob/" + ref + "/"
+	return &model.ExternalConfig{
+		Files: r.repository(ctx, project, ref), Path: file,
+		Address: func(name string) string { return blobs + name }, Origin: model.Origin{Kind: "project", Location: file, Project: project, Ref: m[3]},
+	}
+}
+
 var (
+	errExternalConfig  = errors.New("GitLab doesn't resolve a CI file kept outside the project")
 	errInvalidPipeline = errors.New("GitLab finds the pipeline invalid")
 	errPublicPipeline  = errors.New("GitLab finds the pipeline invalid without a token")
 )
@@ -55,30 +82,48 @@ func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
 		return nil, fmt.Errorf("the lint API failed: %w", err)
 	case !res.Valid && r.s.Anonymous:
 		return nil, fmt.Errorf("%w: %s", errPublicPipeline, strings.Join(res.Errors, "; "))
+	case !res.Valid && slices.ContainsFunc(res.Errors, hiddenInclude):
+		return nil, fmt.Errorf("%w: %s", errHiddenInclude, strings.Join(res.Errors, "; "))
 	case !res.Valid:
 		return nil, fmt.Errorf("%w: %s", errInvalidPipeline, strings.Join(res.Errors, "; "))
 	}
 	return res, nil
 }
 
+func hiddenInclude(message string) bool {
+	return strings.Contains(message, "not found or access denied!") || strings.Contains(message, "project does not exist or you don't have sufficient permissions")
+}
+
 func (r *reader) includes(ctx context.Context, list []gitlab.Include) []model.ResolvedInclude {
 	out := make([]model.ResolvedInclude, len(list))
 	origins := includeOrigins(list, r.s.Path, r.s.URL)
+	bundle := -1
 	var g errgroup.Group
 	g.SetLimit(parallelReads)
 	for i, inc := range list {
 		out[i] = model.ResolvedInclude{Type: inc.Type, Location: inc.Location, Project: extra(inc, "project"), Ref: extra(inc, "ref"), Plumber: model.ResolvedIncludeFacts{Origin: origins[i]}}
+		if inc.Type == componentType {
+			bundle = -1
+			if inc.Blob == "" {
+				bundle = i
+			}
+			if at, err := componentSource(r.s.Host, inc.Location); err == nil {
+				out[i].Project, out[i].Ref = at.project, at.ref
+			}
+		}
 		src, file, err := r.source(inc)
+		if inc.Type == "local" && inc.Blob == "" && bundle >= 0 {
+			src, file, err = r.source(list[bundle])
+			src.path, src.component = strings.TrimPrefix(inc.Location, "/"), false
+			out[i].Plumber.Origin = origins[bundle]
+		}
 		if err != nil {
 			out[i].Plumber.Err = err
 			continue
 		}
 		out[i].Plumber.ReportedFile, out[i].Plumber.InProject = file, inc.Blob != "" && file != inc.Blob
-		if src.component {
-			out[i].Project, out[i].Ref = src.project, src.ref
-		}
 		g.Go(func() error {
-			out[i].Plumber.Data, out[i].Plumber.Err = r.fetch(ctx, src)
+			out[i].Plumber.Data, out[i].Plumber.Err = r.fetchComponent(ctx, src)
 			return nil
 		})
 	}
@@ -180,10 +225,20 @@ func componentSource(host, location string) (source, error) {
 		return source{}, fmt.Errorf("component %s has no project, name and version", location)
 	case at != host:
 		return source{}, fmt.Errorf("component %s isn't on %s", location, host)
-	case strings.HasPrefix(version, "~"):
-		return source{}, fmt.Errorf("component %s: version %s isn't read", location, version)
 	}
-	return source{project: project, ref: version, path: "templates/" + name, component: true}, nil
+	return source{project: project, ref: version, path: "templates/" + name, component: true, name: name}, nil
+}
+
+func (r *reader) fetchComponent(ctx context.Context, src source) ([]byte, error) {
+	if src.name != "" && model.PartialVersion(src.ref) {
+		releases, err := r.catalog(ctx, src.project)()
+		if err != nil {
+			return nil, err
+		}
+		src.ref = cmp.Or(model.ResolvePartial(versionsOf(releases, src.name), src.ref), src.ref)
+	}
+	src.name = ""
+	return r.fetch(ctx, src)
 }
 
 func (r *reader) get(ctx context.Context, u string) ([]byte, error) {
