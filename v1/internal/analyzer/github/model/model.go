@@ -199,9 +199,10 @@ func (w *Workflow) container(node *yaml.Node, combinations func() []map[string]s
 		w.Plumber.problem(image, "a container image is a string")
 		return nil
 	}
+	spend := func(c yamldoc.Copies) bool { return w.Plumber.spend(image.Line, c) }
 	return &Container{
 		Image: image.Value, Env: scalars(yamldoc.Value(node, "env")), Credentials: scalars(yamldoc.Value(node, "credentials")),
-		Plumber: ContainerFacts{Line: image.Line, Resolved: expandMatrixRef(image.Value, combinations)},
+		Plumber: ContainerFacts{Line: image.Line, Resolved: expandMatrix(image.Value, combinations, spend)},
 	}
 }
 

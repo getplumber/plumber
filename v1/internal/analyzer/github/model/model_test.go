@@ -1,6 +1,7 @@
 package model
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -23,6 +24,10 @@ func node(t *testing.T, src string) *yaml.Node {
 
 func TestParse(t *testing.T) {
 	t.Parallel()
+	var services strings.Builder
+	for i := range 3200 {
+		fmt.Fprintf(&services, "      s%d: {image: \"a:${{ matrix.v }}\"}\n", i)
+	}
 	type want struct {
 		jobs     []Job
 		problems []yamldoc.Problem
@@ -49,6 +54,12 @@ func TestParse(t *testing.T) {
 			yaml: "jobs:\n  a:\n    runs-on: ${{ matrix.a0 }}\n    strategy:\n      matrix:\n        os: " + list(250) + "\n        include:\n" + strings.Repeat("          - {b: x}\n", 801),
 			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
 				return assert.EqualError(t, err, "line 5: with the matrices of its jobs, "+yamldoc.ErrTooManyCopies.Error())
+			}},
+		}, {
+			name: "images of a matrix over the limit",
+			yaml: "jobs:\n  a:\n    strategy: {matrix: {v: " + list(64) + "}}\n    services:\n" + services.String(),
+			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
+				return assert.EqualError(t, err, "line 3129: with the matrices of its jobs, "+yamldoc.ErrTooManyCopies.Error())
 			}},
 		},
 		{name: "no jobs", yaml: "on: push\n", want: want{jobs: []Job{}, error: assert.NoError}},

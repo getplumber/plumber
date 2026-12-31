@@ -1,0 +1,28 @@
+on: push
+permissions: {}
+jobs:
+  dots:
+    strategy: {matrix: {target: [{image: "node:latest"}]}}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.target.image }}
+    steps: [{run: x}]
+  brackets:
+    strategy: {matrix: {target: [{image: "node:latest"}]}}
+    runs-on: ubuntu-latest
+    container: ${{ matrix['target']['image'] }}
+    steps: [{run: x}]
+  service:
+    strategy: {matrix: {docker: [{tag: 28-dind}]}}
+    runs-on: ubuntu-latest
+    services:
+      docker:
+        image: docker:${{ matrix.docker.tag }}
+    steps: [{run: x}]
+  excluded:
+    strategy:
+      matrix:
+        target: [{name: old, image: "node:latest"}, {name: none, image: ""}]
+        exclude: [{target: {name: old}}]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.target.image }}
+    steps: [{run: x}]

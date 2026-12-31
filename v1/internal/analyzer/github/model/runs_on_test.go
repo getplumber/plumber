@@ -1,6 +1,8 @@
 package model
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -96,6 +98,12 @@ func TestRunsOnRunners(t *testing.T) {
 		{name: "a group, which can hold any runner", job: "{runs-on: {group: big, labels: ubuntu-latest}}", want: want{runners: []string{}}},
 		{name: "a value of the matrix", job: "{runs-on: \"${{ matrix.os }}\", strategy: {matrix: {os: [ubuntu-latest, macos-latest]}}}", want: want{runners: []string{"macos-latest", "ubuntu-latest"}}},
 		{name: "a value inside a value", job: "{runs-on: \"${{ matrix.on.OS }}\", strategy: {matrix: {on: [{os: ubuntu-latest, x: {}}]}}}", want: want{runners: []string{"ubuntu-latest"}}},
+		{name: "a value inside a value, with brackets", job: "{runs-on: \"${{ matrix['on'].os }}\", strategy: {matrix: {on: [{os: ubuntu-latest}]}}}", want: want{runners: []string{"ubuntu-latest"}}},
+		{
+			name: "labels past maxMatrixRefs, as written",
+			job:  "{runs-on: [\"${{ matrix.n }}\", \"x${{ matrix.n }}\"], strategy: {matrix: {n: " + list(maxMatrixRefs) + "}}}",
+			want: want{runners: append(slices.Sorted(slices.Values(strings.Split(strings.Trim(list(maxMatrixRefs), "[]"), ", "))), "x${{ matrix.n }}")},
+		},
 		{name: "an expression", job: "{runs-on: \"${{ inputs.os }}\"}", want: want{runners: []string{"${{ inputs.os }}"}}},
 	}
 	for _, tt := range tests {
