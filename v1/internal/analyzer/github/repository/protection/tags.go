@@ -4,6 +4,8 @@ import (
 	"cmp"
 	"strings"
 
+	"github.com/gobwas/glob"
+
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/need"
@@ -53,9 +55,12 @@ func tagsOf(doc *document.Document, cfg setting.ProtectedTags) tagsInput {
 }
 
 func tagGlobs(patterns []string) []string {
-	out := refpattern.TagPatterns(patterns)
-	for i, p := range out {
-		out[i] = tagGlob(p)
+	out := []string{}
+	for _, p := range refpattern.TagPatterns(patterns) {
+		g := tagGlob(p)
+		if _, err := glob.Compile(g, '/'); err == nil {
+			out = append(out, g)
+		}
 	}
 	return out
 }
@@ -66,13 +71,13 @@ func tagGlob(pattern string) string {
 	}
 	parts := strings.Split(strings.NewReplacer("{", `\{`, "}", `\}`).Replace(pattern), "/")
 	last := len(parts) - 1
-	var glob strings.Builder
+	var out strings.Builder
 	for _, part := range parts[:last] {
 		if part == "**" {
-			glob.WriteString("{**/,}")
+			out.WriteString("{**/,}")
 		} else {
-			glob.WriteString(part + "/")
+			out.WriteString(part + "/")
 		}
 	}
-	return glob.String() + parts[last]
+	return out.String() + parts[last]
 }

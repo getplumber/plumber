@@ -153,9 +153,11 @@ reachable(v, environment) if {
 # METADATA
 # description: A secret of the settings that a job of this environment gets on a protected branch.
 held(v, environment) if {
-	glob.match(v.environment, null, environment)
+	glob.match(_scope(v.environment), null, environment)
 	secret(v)
 }
+
+_scope(environment) := replace(glob.quote_meta(environment), `\*`, "*")
 
 # METADATA
 # description: |

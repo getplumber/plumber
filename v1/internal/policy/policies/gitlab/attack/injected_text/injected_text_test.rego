@@ -67,6 +67,10 @@ cases := {
 	"a pipeline of merge requests": {"with": {"workflow": [rule("yes", "")]}, "found": true},
 	"a protected variable": {"with": {"variable": {"protected": true}}, "found": false},
 	"a variable of one environment": {"with": {"variable": {"environment": "production"}}, "found": false},
+	"a variable of an environment with a brace": {
+		"with": {"environment": "review/{a", "variable": {"environment": "review/{*"}},
+		"found": true,
+	},
 	"a variable of the job's environment": {
 		"with": {"environment": "review/$CI_COMMIT_REF_SLUG", "variable": {"environment": "review/*"}},
 		"found": true,

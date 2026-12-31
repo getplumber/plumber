@@ -57,7 +57,7 @@ Kept as they are: `completion`, `help`, and `config` with `generate`, `init` and
 | `config diff` | keep, fix | It ignores `extends`, so an overlay shows every missing key as removed. In v1 every file is an overlay, and `diff` lists only the keys whose value differs from the default. |
 | `config generate --overlay` | remove | Every file is an overlay in v1, so a file with only `version: "3.0"` is already the starter. |
 | `config slim` | remove | It turned a full file into an overlay. In v1 `config migrate` does that for a v0 file, and `config diff` lists what a file changes. |
-| `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key or a v0 file is an error. |
+| `config validate --fail-warnings` | remove | Loading has no warnings in v1: an unknown key, a v0 file, an invalid pattern or a required check that requires nothing is an error. |
 | `config migrate` | keep, align flags | `-c/--config` replaces `--input`, and `-o <file> -f` replaces `--in-place`, as in the other subcommands. It prints to stdout unless `-o` names a file, `-f` overwrites an existing one, and a key with no v1 name is refused. |
 | `analyze` | keep, run analyzers | One command runs the analyzers of the provider, or of the working directory with `--offline`, and merges their findings ([ADR 0017](decisions/0017-analyze-runs-analyzers.md)). |
 | `score-compare` | remove | A hidden tool for Radar. It belongs in an internal tool. |

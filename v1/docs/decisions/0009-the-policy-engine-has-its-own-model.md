@@ -14,7 +14,10 @@ check with another one's `enabled`. A control that is off, or whose checks all a
 with no check, so that `--controls` can say it is turned off instead of unknown. Each check builds its
 own input in Go and is evaluated by its own policy
 ([ADR 0021](0021-checks-declare-their-needs-and-build-their-input.md)). A check whose policy is missing
-fails the run, because it could only find nothing and look like a clean run.
+fails the run, because it could only find nothing and look like a clean run. A built-in function that fails, such as
+`glob.match` on an invalid pattern, stops the run too (`StrictBuiltinErrors`): OPA would otherwise treat the rule as
+not met. So `internal/config` refuses an invalid pattern of `.plumber.yaml` when it loads the file, and the analyzers
+or the policies escape or leave out the ones GitHub, GitLab or the repository gives.
 
 `go:embed` can't leave out the `_test.rego` files next to each policy, so they are in the binary and
 `compile` skips them.

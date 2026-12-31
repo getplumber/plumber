@@ -1,0 +1,6 @@
+version: "3.0"
+gitlab:
+  ci:
+    script:
+      unsafe_variable_expansion:
+        allowed_patterns: ["("]

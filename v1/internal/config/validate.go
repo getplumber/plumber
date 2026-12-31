@@ -6,11 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/gobwas/glob"
-
 	"github.com/getplumber/plumber/v1/internal/config/gitlab/project"
-	"github.com/getplumber/plumber/v1/internal/config/mise"
-	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
 
 const (
@@ -38,7 +34,7 @@ func ValidateFile(settings map[string]any, inFile func(key string) bool) error {
 }
 
 func (c *Config) Validate() error {
-	if err := validateMiseGlobs(c.Mise); err != nil {
+	if err := c.validatePatterns(); err != nil {
 		return err
 	}
 	if err := c.validateRequired(); err != nil {
@@ -106,47 +102,6 @@ func validateMiseEnabled(settings map[string]any) error {
 	}
 	if _, ok := section["enabled"]; !ok {
 		return errors.New("mise: enabled is missing (want true or false)")
-	}
-	return nil
-}
-
-func validateMiseGlobs(m *mise.Mise) error {
-	for _, list := range []struct {
-		key        string
-		patterns   []string
-		separators []rune
-	}{
-		{key: "mise.exempt_paths", patterns: m.ExemptPaths, separators: []rune{'/'}},
-		{key: "mise.exempt_packages", patterns: m.ExemptPackages},
-		{key: "mise.lockfile.provenance.required", patterns: m.Lockfile.Provenance.Required},
-		{key: "mise.versions.forbidden_versions.versions", patterns: m.Versions.ForbiddenVersions.Versions},
-		{key: "mise.sources.tools.trusted", patterns: m.Sources.Tools.Trusted},
-		{key: "mise.sources.registries.trusted", patterns: m.Sources.Registries.Trusted},
-		{key: "mise.sources.replacements.trusted", patterns: m.Sources.Replacements.Trusted},
-		{key: "mise.sources.options.trusted", patterns: m.Sources.Options.Trusted},
-		{key: "mise.tasks.required_tasks.required", patterns: m.Tasks.RequiredTasks.Required},
-	} {
-		for _, pattern := range list.patterns {
-			if _, err := glob.Compile(pattern, list.separators...); err != nil {
-				return fmt.Errorf("%s: pattern %q isn't a valid glob: %w", list.key, pattern, err)
-			}
-		}
-	}
-	return nil
-}
-
-func (c *Config) validateRequired() error {
-	for _, check := range []struct {
-		key      string
-		required setting.Required
-	}{
-		{key: "github.workflow.uses.required_actions", required: c.Github.Workflow.Uses.RequiredActions.Required},
-		{key: "gitlab.ci.include.required_components", required: c.Gitlab.CI.Include.RequiredComponents.Required},
-		{key: "gitlab.ci.include.required_templates", required: c.Gitlab.CI.Include.RequiredTemplates.Required},
-	} {
-		if _, err := setting.RequiredGroups(check.required.Required, check.required.RequiredGroups); err != nil {
-			return fmt.Errorf("%s: %w", check.key, err)
-		}
 	}
 	return nil
 }

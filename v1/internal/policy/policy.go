@@ -65,7 +65,7 @@ func prepare(ctx context.Context, query string) (rego.PreparedEvalQuery, error) 
 			if err != nil {
 				return rego.PreparedEvalQuery{}, err
 			}
-			return rego.New(rego.Compiler(c), rego.Query(query)).PrepareForEval(context.WithoutCancel(ctx))
+			return rego.New(rego.Compiler(c), rego.Query(query), rego.StrictBuiltinErrors(true)).PrepareForEval(context.WithoutCancel(ctx))
 		})
 		queries[query] = prepared
 	}

@@ -1,0 +1,5 @@
+command: plumber config validate -c required-nothing.plumber.yaml
+exit: 2
+stdout: ""
+stderr: |
+  ERR read required-nothing.plumber.yaml: github.workflow.uses.required_actions: the check is on and requires nothing: set required or required_groups

@@ -11,6 +11,9 @@ ignored. A value of another type is an error: `"true"` and `0` are not booleans
 ([ADR 0010](decisions/0010-decode-the-configuration-with-mapstructure.md)). A YAML error names the file. `version` is required and must be the string
 `"3.0"`. A file of the old CLI is an error that points to `plumber config migrate`.
 
+A pattern that isn't a valid glob or regular expression is an error that names its key. So is a check that is on and
+requires nothing, such as `required_actions` without `required` or `required_groups`.
+
 `analyze` and `config validate` read the file that `-c` names. Otherwise they look for `.plumber.yaml` in the
 working directory, then in each parent directory. `analyze` runs on the built-in default when there is none;
 `config validate` reports an error.
@@ -232,8 +235,8 @@ Verifies that every action or reusable workflow declared as required in the conf
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. Off by default. |
-| `required` | string | Human-readable boolean expression defining required actions or reusable workflows; each entry is an owner/repo[/path] prefix matched ref-agnostically. Mutually exclusive with required_groups. |
-| `required_groups` | list of lists of strings | Required actions or reusable workflows in DNF form: outer array is OR, inner array is AND. Mutually exclusive with required. |
+| `required` | string | Human-readable boolean expression defining required actions or reusable workflows; each entry is an owner/repo[/path] name, without `@` and a version, since any version counts. Mutually exclusive with required_groups. |
+| `required_groups` | list of lists of strings | Required actions or reusable workflows in DNF form: outer array is OR, inner array is AND. Each is named as in `required`. Mutually exclusive with required. |
 
 #### `github.workflow.uses.pinned_by_sha`
 

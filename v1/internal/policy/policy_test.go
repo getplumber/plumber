@@ -91,6 +91,15 @@ func TestEval(t *testing.T) {
 			input: func() {},
 			want:  want{error: errorContains("evaluate data.github.workflow.container.forbidden_tags.deny")},
 		},
+		{
+			name: "a pattern that isn't a glob",
+			pkg:  "github.workflow.container.forbidden_tags",
+			input: map[string]any{
+				"images": []any{node},
+				"config": map[string]any{"tags": []string{"[main"}, "must_be_pinned_by_digest": false, "exempt_images": []string{}},
+			},
+			want: want{error: errorContains("glob.match")},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
