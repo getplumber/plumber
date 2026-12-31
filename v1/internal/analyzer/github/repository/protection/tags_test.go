@@ -87,6 +87,7 @@ func TestTagGlobs(t *testing.T) {
 		want     want
 	}{
 		{name: "none", want: want{globs: []string{}}},
+		{name: "a pattern that isn't a glob left out", patterns: []string{"v[1", "v2"}, want: want{globs: []string{"v2"}}},
 		{name: "the refs/tags/ prefix left out", patterns: []string{"~ALL", "refs/tags/v*"}, want: want{globs: []string{"**", "v*"}}},
 	}
 	for _, tt := range tests {

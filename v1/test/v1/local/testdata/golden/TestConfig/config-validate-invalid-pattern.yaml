@@ -1,0 +1,5 @@
+command: plumber config validate -c invalid-pattern.plumber.yaml
+exit: 2
+stdout: ""
+stderr: |
+  ERR read invalid-pattern.plumber.yaml: gitlab.ci.script.unsafe_variable_expansion.allowed_patterns: pattern "(" isn't a valid regular expression: error parsing regexp: missing closing ): `(`

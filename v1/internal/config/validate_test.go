@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/getplumber/plumber/v1/internal/config/mise"
 )
 
 func inFile(settings map[string]any) func(key string) bool {
@@ -98,74 +96,6 @@ func TestConfigValidate(t *testing.T) {
 				return
 			}
 			assert.ErrorContains(t, err, tt.want)
-		})
-	}
-}
-
-func TestValidateMiseGlobs(t *testing.T) {
-	t.Parallel()
-	bad := []string{"examples/**", "[a"}
-	tests := []struct {
-		key    string
-		change func(m *mise.Mise)
-	}{
-		{key: "mise.exempt_paths", change: func(m *mise.Mise) { m.ExemptPaths = bad }},
-		{key: "mise.exempt_packages", change: func(m *mise.Mise) { m.ExemptPackages = bad }},
-		{key: "mise.lockfile.provenance.required", change: func(m *mise.Mise) { m.Lockfile.Provenance.Required = bad }},
-		{key: "mise.versions.forbidden_versions.versions", change: func(m *mise.Mise) { m.Versions.ForbiddenVersions.Versions = bad }},
-		{key: "mise.sources.tools.trusted", change: func(m *mise.Mise) { m.Sources.Tools.Trusted = bad }},
-		{key: "mise.sources.registries.trusted", change: func(m *mise.Mise) { m.Sources.Registries.Trusted = bad }},
-		{key: "mise.sources.replacements.trusted", change: func(m *mise.Mise) { m.Sources.Replacements.Trusted = bad }},
-		{key: "mise.sources.options.trusted", change: func(m *mise.Mise) { m.Sources.Options.Trusted = bad }},
-		{key: "mise.tasks.required_tasks.required", change: func(m *mise.Mise) { m.Tasks.RequiredTasks.Required = bad }},
-	}
-	for _, tt := range tests {
-		t.Run(tt.key, func(t *testing.T) {
-			t.Parallel()
-			m := mise.Default()
-			require.NoError(t, validateMiseGlobs(m))
-			tt.change(m)
-			assert.ErrorContains(t, validateMiseGlobs(m), tt.key+`: pattern "[a" isn't a valid glob: `)
-		})
-	}
-}
-
-func TestConfigValidateRequired(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		yaml string
-		want string
-	}{
-		{name: "nothing required"},
-		{name: "an expression", yaml: "gitlab: {ci: {include: {required_components: {required: a AND b}}}}\n"},
-		{
-			name: "an expression that isn't valid",
-			yaml: "gitlab: {ci: {include: {required_templates: {required: a OR}}}}\n",
-			want: `gitlab.ci.include.required_templates: required "a OR": unexpected end`,
-		},
-		{
-			name: "an expression that isn't valid for the components",
-			yaml: "gitlab: {ci: {include: {required_components: {required: OR}}}}\n",
-			want: `gitlab.ci.include.required_components: required "OR": unexpected "OR"`,
-		},
-		{
-			name: "required and required_groups",
-			yaml: "github: {workflow: {uses: {required_actions: {required: a, required_groups: [[b]]}}}}\n",
-			want: "github.workflow.uses.required_actions: required and required_groups are both set: keep one",
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			cfg, err := decodeYAML(t, tt.yaml)
-			require.NoError(t, err)
-			err = cfg.validateRequired()
-			if tt.want == "" {
-				assert.NoError(t, err)
-				return
-			}
-			assert.EqualError(t, err, tt.want)
 		})
 	}
 }

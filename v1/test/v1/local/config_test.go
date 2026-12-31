@@ -11,6 +11,8 @@ func TestConfig(t *testing.T) {
 		warning = "warning.plumber.yaml"
 		legacy  = "legacy.plumber.yaml"
 		invalid = "invalid.plumber.yaml"
+		pattern = "invalid-pattern.plumber.yaml"
+		nothing = "required-nothing.plumber.yaml"
 		v0      = "v0.plumber.yaml"
 		v0Top   = "v0-top.plumber.yaml"
 	)
@@ -97,6 +99,16 @@ func TestConfig(t *testing.T) {
 			name:   "config-validate-invalid-yaml",
 			args:   []string{"config", "validate", "-c", invalid},
 			inputs: []string{invalid},
+		},
+		{
+			name:   "config-validate-invalid-pattern",
+			args:   []string{"config", "validate", "-c", pattern},
+			inputs: []string{pattern},
+		},
+		{
+			name:   "config-validate-required-nothing",
+			args:   []string{"config", "validate", "-c", nothing},
+			inputs: []string{nothing},
 		},
 		{name: "config-validate-missing", args: []string{"config", "validate", "-c", "missing.yaml"}},
 

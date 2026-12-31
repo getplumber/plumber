@@ -111,8 +111,8 @@ REGO_COVERAGE := 100
 # The Rego tests (`opa test`). The target fails when a test fails or the
 # coverage is below REGO_COVERAGE.
 test-rego: check-version-opa
-	opa test $(POLICIES)
-	opa test --coverage --threshold $(REGO_COVERAGE) $(POLICIES) > /dev/null
+	opa test --strict-builtin-errors $(POLICIES)
+	opa test --strict-builtin-errors --coverage --threshold $(REGO_COVERAGE) $(POLICIES) > /dev/null
 
 # golangci-lint with v1's config. CI reads the version above and repeats the
 # arguments in .github/workflows/v1.yml: keep those in sync.
