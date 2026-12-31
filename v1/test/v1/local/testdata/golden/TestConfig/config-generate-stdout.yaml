@@ -1,0 +1,76 @@
+command: plumber config generate --providers mise -o -
+exit: 0
+stdout: |
+  version: "3.0"
+  analyze:
+    min_score: null
+  mise:
+    enabled: false
+    config:
+      enabled: true
+      required:
+        enabled: false
+      local_files:
+        enabled: true
+    lockfile:
+      enabled: true
+      committed:
+        enabled: true
+      locked_tools:
+        enabled: true
+      checksums:
+        enabled: true
+      provenance:
+        enabled: true
+        required: []
+        trusted:
+          - slsa
+          - github-attestations
+          - cosign
+          - minisign
+      platforms:
+        enabled: true
+        required: []
+      format:
+        enabled: true
+        minimum_version: 0
+    versions:
+      enabled: true
+      forbidden_versions:
+        enabled: true
+        versions:
+          - latest
+          - lts
+          - lts/*
+          - lts-*
+          - stable
+          - nightly
+          - beta
+          - branch:*
+          - path:*
+          - system
+          - sub-*
+          - prefix:*
+    sources:
+      enabled: true
+      tools:
+        enabled: false
+        trusted: []
+      registries:
+        enabled: false
+        trusted: []
+      replacements:
+        enabled: false
+        trusted: []
+      options:
+        enabled: false
+        trusted: []
+    tasks:
+      enabled: true
+      required_tasks:
+        enabled: false
+        required: []
+    exempt_packages: []
+    exempt_paths: []
+  capabilities: []
+stderr: ""

@@ -53,6 +53,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-dependencies", args: []string{"analyze", "--offline", "-o", "-"}, dir: "dependencies"},
 		{name: "analyze-offline-gitlab-cache", args: []string{"analyze", "--offline", "--controls", "gitlab.ci.cache", "-o", "-"}, dir: "gitlab-cache"},
 		{name: "analyze-offline-text-attack-path", args: []string{"analyze", "--offline"}, dir: "issue-title"},
+		{name: "analyze-offline-text-unwritable-output", args: []string{"analyze", "--offline", "-o", "nodir/report.json"}, dir: "issue-title"},
 		{name: "analyze-offline-text-dependencies", args: []string{"analyze", "--offline"}, dir: "dependencies"},
 		{name: "analyze-offline-text-findings", args: []string{"analyze", "--offline", "--findings"}, dir: "dependencies"},
 		{name: "analyze-offline-text-gitlab", args: []string{"analyze", "--offline", "--controls", "gitlab.ci.cache", "--min-score", "B"}, dir: "gitlab-cache"},

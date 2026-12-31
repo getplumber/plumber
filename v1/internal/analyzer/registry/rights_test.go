@@ -58,6 +58,37 @@ func TestRightsOf(t *testing.T) {
 	}
 }
 
+func TestRightsFor(t *testing.T) {
+	t.Parallel()
+	rights := RightsOf("github.workflow.run")
+	tests := []struct {
+		name  string
+		check string
+		want  Rights
+	}{
+		{
+			name:  "a needed and an optional right",
+			check: "script_injection",
+			want: Rights{
+				Needed:   []Right{{Right: need.ReadContents, Checks: []string{"script_injection"}}},
+				Optional: []Right{{Right: need.ReadActions, Checks: []string{"script_injection"}}},
+			},
+		},
+		{
+			name:  "a needed right only",
+			check: "unverified_scripts",
+			want:  Rights{Needed: []Right{{Right: need.ReadContents, Checks: []string{"unverified_scripts"}}}},
+		},
+		{name: "unknown check", check: "x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, rights.For(tt.check))
+		})
+	}
+}
+
 func TestEveryRead(t *testing.T) {
 	t.Parallel()
 	for _, a := range Build(everyRead()) {

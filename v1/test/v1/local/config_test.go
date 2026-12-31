@@ -40,6 +40,7 @@ func TestConfig(t *testing.T) {
 			args:        []string{"config", "generate", "--providers", "mise", "-o", "mise.yaml"},
 			outputFiles: []string{"mise.yaml"},
 		},
+		{name: "config-generate-stdout", args: []string{"config", "generate", "--providers", "mise", "-o", "-"}},
 		{name: "config-generate-providers-unknown", args: []string{"config", "generate", "--providers", "bitbucket"}},
 
 		{

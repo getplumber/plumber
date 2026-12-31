@@ -1,0 +1,39 @@
+command: plumber analyze --offline -o nodir/report.json
+exit: 2
+stdout: |2
+   E  Anyone who opens an issue can use DEPLOY_KEY
+
+      .github/workflows/triage.yml
+      ╔═   4 │   issues:
+      ║      │   anyone can open an issue
+      ╠═  14 │   - run: echo "New issue ${{ github.event.issue.title }}"
+      ║      │                          ╚══════════════╦══════════════╝
+      ║      │                                         ╚═ FIX HERE: their text runs as code
+      ╚▶  17 │   DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+             │   the job holds DEPLOY_KEY
+
+      Fix      pass the text through an environment variable (env:), and quote it in the script
+      Labels   CICD-SEC-4 · CWE-78 · T1677 · T1552
+
+   ────────────────────────────────────────────────────────────────
+   Plumber Score · local files · plumber dev
+
+   ███████╗
+   ██╔════╝  30 / 100
+   █████╗    ████████░░░░░░░░░░░░░░░░░░░░
+   ██╔══╝    Anyone can reach your secrets or releases today
+   ███████╗
+   ╚══════╝  1 critical   0 high   0 medium   0 low   0 info
+
+   Failed: the minimum is 100
+   To accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+       analyze:
+         min_score: E
+   ────────────────────────────────────────────────────────────────
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  ERR write the report: open nodir/report.json: no such file or directory

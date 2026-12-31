@@ -33,6 +33,7 @@ func TestNewMigrateCmd(t *testing.T) {
 		want want
 	}{
 		{name: "stdout", args: []string{"-c", "v0.yaml"}, want: want{stdout: "gitlab:", stderr: "Migrated v0.yaml to stdout.\n"}},
+		{name: "stdout by name", args: []string{"-c", "v0.yaml", "-o", "-"}, want: want{stdout: "gitlab:", stderr: "Migrated v0.yaml to stdout.\n", absent: "-"}},
 		{name: "comments", args: []string{"-c", "comment.yaml"}, want: want{stdout: "gitlab:", stderr: "Migrated comment.yaml to stdout.\nComments are not kept.\n"}},
 		{name: "output", args: []string{"-c", "v0.yaml", "-o", "out.yaml"}, want: want{stderr: "Migrated v0.yaml to out.yaml.\n", file: "out.yaml"}},
 		{name: "exists", args: []string{"-c", "v0.yaml", "-o", "exists.yaml"}, want: want{error: "exists.yaml already exists: use --force to overwrite it", kept: "exists.yaml"}},

@@ -220,18 +220,18 @@ func (c *analyzeCommand) print(cmd *cobra.Command, r report.Report) error {
 		c.logSummary(r)
 		return nil
 	}
+	var fileErr error
 	if c.opts.Output != "" {
-		if err := jsonreport.WriteFile(c.opts.Output, r); err != nil {
-			return err
-		}
+		fileErr = jsonreport.WriteFile(c.opts.Output, r)
 	}
-	return textreport.Write(out, r, textreport.Options{
+	err := textreport.Write(out, r, textreport.Options{
 		Profile:  terminal.ColorProfile(flag.NoColor(cmd), out, os.Getenv),
 		Findings: c.opts.Findings,
 		Target:   c.target,
 		Version:  c.version,
 		MinScore: c.minScore,
 	})
+	return errors.Join(err, fileErr)
 }
 
 func exitCode(r report.Report, minScore int) int {

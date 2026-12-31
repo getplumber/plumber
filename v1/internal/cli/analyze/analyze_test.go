@@ -430,7 +430,7 @@ func TestAnalyzeCommandRunAndPrint(t *testing.T) {
 			name:      "the report can't be written",
 			workspace: &fakeWorkspace{files: workflows("jobs:\n  build:\n    container: node:22\n")},
 			output:    "/nonexistent/dir/report.json",
-			want:      want{exitCode: exitcode.Fatal, error: errorContains("write the report")},
+			want:      want{exitCode: exitcode.Fatal, error: errorContains("write the report"), stdout: []string{"GH-WORKFLOW-CONTAINER-2"}},
 		},
 	}
 	for _, tt := range tests {
@@ -471,7 +471,7 @@ func TestAnalyzeCommandPrint(t *testing.T) {
 		{name: "the text report", want: want{error: assert.NoError, stdout: "No score: no check ran"}},
 		{name: "JSON on stdout", output: "-", want: want{error: assert.NoError, stdout: emptyReport}},
 		{name: "JSON in a file, and the text report", output: "file", want: want{error: assert.NoError, stdout: "No score: no check ran", file: emptyReport}},
-		{name: "unwritable file", output: "/nonexistent/dir/report.json", want: want{error: errorContains("write the report")}},
+		{name: "unwritable file", output: "/nonexistent/dir/report.json", want: want{error: errorContains("write the report"), stdout: "No score: no check ran"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

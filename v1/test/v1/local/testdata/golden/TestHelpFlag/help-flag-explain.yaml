@@ -14,12 +14,15 @@ stdout: |
   workflows on GitHub (Actions: read), and the CI/CD variables on GitLab
   (Maintainer role).
 
-  A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
-  --list to see all available controls, by analyzer.
+  A control is named by its path in .plumber.yaml, such as gitlab.ci.image. The
+  path of a check, such as gitlab.ci.image.forbidden_tags, shows that check only.
+  The path of a group, such as gitlab.ci or mise, lists its controls. Use --list to
+  see all available controls, by analyzer.
 
   Examples:
     plumber explain gitlab.ci.image
-    plumber explain github.workflow.container
+    plumber explain github.workflow.run.script_injection
+    plumber explain github.workflow
     plumber explain --list
 
   Usage:

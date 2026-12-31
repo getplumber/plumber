@@ -37,7 +37,7 @@ Examples:
 	}
 
 	flag.AddConfig(migrateCmd.Flags(), &c.config)
-	migrateCmd.Flags().StringVarP(&c.output, "output", "o", "", "Path of the file to write (default: stdout)")
+	migrateCmd.Flags().StringVarP(&c.output, "output", "o", stdout, "Path of the file to write, or - for stdout")
 	migrateCmd.Flags().BoolVarP(&c.force, "force", "f", false, "Overwrite the file if it exists")
 
 	return migrateCmd
@@ -65,7 +65,7 @@ func (c *migrateCommand) run(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	target := "stdout"
-	if c.output == "" {
+	if c.output == stdout {
 		_, err = cmd.OutOrStdout().Write(m.Data)
 	} else {
 		target = c.output

@@ -2,6 +2,7 @@
 package target
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,8 @@ import (
 type Target struct {
 	Host, Path string
 }
+
+var hostsOnPort443 = map[string]string{"ssh.github.com": "github.com", "altssh.gitlab.com": "gitlab.com"}
 
 var defaultPorts = map[string]string{"https": "443", "http": "80"}
 
@@ -66,7 +69,8 @@ func splitTarget(rest, shown string, needDot bool) (Target, error) {
 	if !ok || host == "" || needDot && !strings.Contains(host, ".") || slices.Contains(strings.Split(path, "/"), "") {
 		return Target{}, errShape(shown)
 	}
-	return Target{Host: strings.TrimPrefix(strings.ToLower(host), "www."), Path: path}, nil
+	host = strings.TrimPrefix(strings.ToLower(host), "www.")
+	return Target{Host: cmp.Or(hostsOnPort443[host], host), Path: path}, nil
 }
 
 func errShape(s string) error {
