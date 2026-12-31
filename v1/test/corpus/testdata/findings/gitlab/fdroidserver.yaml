@@ -1,0 +1,30 @@
+GL-CI-IMAGE-1 "buildserver run-tests" .gitlab-ci.yml:37: 1
+GL-CI-IMAGE-1 "fdroid build" .gitlab-ci.yml:504: 1
+GL-CI-IMAGE-1 "metadata_v0" .gitlab-ci.yml:59: 1
+GL-CI-IMAGE-2 "pages" .gitlab-ci.yml:730: 1
+GL-CI-IMAGE-2 "ubuntu_lts_ppa" .gitlab-ci.yml:153: 1
+GL-CI-IMAGE-3 "Build documentation" .gitlab-ci.yml:664: 1
+GL-CI-IMAGE-3 "PUBLISH" .gitlab-ci.yml:781: 1
+GL-CI-IMAGE-3 "bandit" .gitlab-ci.yml:255: 1
+GL-CI-IMAGE-3 "black" .gitlab-ci.yml:382: 1
+GL-CI-IMAGE-3 "buildserver run-tests" .gitlab-ci.yml:37: 1
+GL-CI-IMAGE-3 "debian_testing" .gitlab-ci.yml:124: 1
+GL-CI-IMAGE-3 "docker" .gitlab-ci.yml:755: 1
+GL-CI-IMAGE-3 "fdroid build" .gitlab-ci.yml:504: 1
+GL-CI-IMAGE-3 "fedora_latest" .gitlab-ci.yml:389: 1
+GL-CI-IMAGE-3 "gradle" .gitlab-ci.yml:470: 1
+GL-CI-IMAGE-3 "gradlew-fdroid" .gitlab-ci.yml:218: 1
+GL-CI-IMAGE-3 "hooks/pre-commit" .gitlab-ci.yml:233: 1
+GL-CI-IMAGE-3 "locales" .gitlab-ci.yml:363: 1
+GL-CI-IMAGE-3 "metadata_v0" .gitlab-ci.yml:59: 1
+GL-CI-IMAGE-3 "pages" .gitlab-ci.yml:730: 1
+GL-CI-IMAGE-3 "plugin_fetchsrclibs" .gitlab-ci.yml:576: 1
+GL-CI-IMAGE-3 "pylint" .gitlab-ci.yml:265: 1
+GL-CI-IMAGE-3 "safety" .gitlab-ci.yml:312: 1
+GL-CI-IMAGE-3 "servergitmirrors" .gitlab-ci.yml:620: 1
+GL-CI-IMAGE-3 "shellcheck" .gitlab-ci.yml:285: 1
+GL-CI-IMAGE-3 "ubuntu_jammy_pip" .gitlab-ci.yml:185: 1
+GL-CI-IMAGE-3 "ubuntu_lts_ppa" .gitlab-ci.yml:153: 1
+GL-CI-IMAGE-3 "yamllint" .gitlab-ci.yml:338: 1
+GL-CI-SERVICES-1 "docker" .gitlab-ci.yml:757: 1
+exit: 1

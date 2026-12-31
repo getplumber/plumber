@@ -1,0 +1,39 @@
+version: "3.0"
+github:
+  workflow:
+    uses:
+      archived:
+        enabled: false
+      known_cves:
+        enabled: false
+      colliding_refs:
+        enabled: false
+      missing_refs:
+        enabled: false
+      mutable_remote_code:
+        enabled: false
+      authorized_sources:
+        minimum_stars: 0
+  repository:
+    protection:
+      enabled: false
+gitlab:
+  ci:
+    include:
+      outdated:
+        enabled: false
+      colliding_refs:
+        enabled: false
+  project:
+    protection:
+      enabled: false
+    merge_request:
+      enabled: false
+    members:
+      enabled: false
+    security_policy:
+      enabled: false
+    variables:
+      enabled: false
+    cache:
+      enabled: false

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer/registry"
 	"github.com/getplumber/plumber/v1/internal/catalog"
 )
 
@@ -63,7 +64,7 @@ func TestNewCmd(t *testing.T) {
 	ctrl, ok := lookup(allControls(), "gitlab.ci.image")
 	require.True(t, ok)
 	var page strings.Builder
-	require.NoError(t, writeControl(&page, ctrl))
+	require.NoError(t, writeControl(&page, ctrl, registry.RightsOf("gitlab.ci.image")))
 	var list strings.Builder
 	require.NoError(t, writeList(&list, allControls()))
 	type want struct {
@@ -276,6 +277,10 @@ func TestWriteControl(t *testing.T) {
 	t.Parallel()
 	const two = `gitlab.a: control a
 
+Token rights:
+  Needed:       low
+                for s1
+
 GL-A-1  one
   Setting:      gitlab.a.s1
   Description:  d1
@@ -288,6 +293,7 @@ GL-A-2  two
   Remediation:  r2
   Docs:         u2
 `
+	rights := registry.Rights{Needed: []registry.Right{{Name: "low", Checks: []string{"s1"}}}}
 	single := testControl()
 	single.Issues = single.Issues[:1]
 	type want struct {
@@ -304,7 +310,7 @@ GL-A-2  two
 		{
 			name:    "one issue, no rule",
 			control: single,
-			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nGL-A-1  one\n" +
+			want: want{error: assert.NoError, output: "gitlab.a: control a\n\nToken rights:\n  Needed:       low\n                for s1\n\nGL-A-1  one\n" +
 				"  Setting:      gitlab.a.s1\n  Description:  d1\n  Remediation:  r1\n  Docs:         u1\n"},
 		},
 		{name: "write error", control: testControl(), failing: true, want: want{error: assert.Error}},
@@ -317,7 +323,7 @@ GL-A-2  two
 			if tt.failing {
 				w = failingWriter{}
 			}
-			tt.want.error(t, writeControl(w, tt.control))
+			tt.want.error(t, writeControl(w, tt.control, rights))
 			assert.Equal(t, tt.want.output, out.String())
 		})
 	}
@@ -354,6 +360,37 @@ func TestWriteList(t *testing.T) {
 			}
 			tt.want.error(t, writeList(w, tt.controls))
 			assert.Equal(t, tt.want.output, out.String())
+		})
+	}
+}
+
+func TestWriteRights(t *testing.T) {
+	t.Parallel()
+	low := registry.Right{Name: "low", Checks: []string{"a", "b"}}
+	high := registry.Right{Name: "high", Checks: []string{"b"}}
+	tests := []struct {
+		name   string
+		rights registry.Rights
+		want   string
+	}{
+		{name: "no right of its own", want: "Token rights:\n  Needed:       only the right to read the files of the repository\n\n"},
+		{
+			name:   "two needed rights",
+			rights: registry.Rights{Needed: []registry.Right{low, high}},
+			want:   "Token rights:\n  Needed:       low\n                for a, b\n                high\n                for b\n\n",
+		},
+		{
+			name:   "an optional right",
+			rights: registry.Rights{Needed: []registry.Right{low}, Optional: []registry.Right{high}},
+			want:   "Token rights:\n  Needed:       low\n                for a, b\n  Optional:     high\n                for b\n\n",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var out strings.Builder
+			writeRights(&out, tt.rights)
+			assert.Equal(t, tt.want, out.String())
 		})
 	}
 }
