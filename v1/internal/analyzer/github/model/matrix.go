@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 const maxMatrixRefs = 64
@@ -56,7 +58,7 @@ func expandMatrix(expr *regexp.Regexp, ref string, combinations func() []map[str
 
 type runtimeValue struct{}
 
-func matrixCombinations(strategy *yaml.Node) []map[string]string {
+func (f *File) combinations(strategy *yaml.Node) []map[string]string {
 	if strategy == nil {
 		return nil
 	}
@@ -67,23 +69,29 @@ func matrixCombinations(strategy *yaml.Node) []map[string]string {
 		return nil
 	}
 	matrix := decoded.Matrix
-	var axes []string
-	for _, key := range slices.Sorted(maps.Keys(matrix)) {
-		if key != "include" && key != "exclude" {
-			axes = append(axes, key)
+	axes := map[string][]any{}
+	for key, value := range matrix {
+		if key == "include" || key == "exclude" {
+			continue
 		}
+		values, isList := value.([]any)
+		if !isList {
+			values = []any{runtimeValue{}}
+		}
+		axes[key] = values
 	}
-	combos, ok := product(matrix, axes)
+	spend := func(c yamldoc.Copies) bool { return f.spend(strategy.Line, c) }
+	combos, ok := product(axes, spend)
 	if !ok {
 		return nil
 	}
 	for _, entry := range matrixEntries(matrix["exclude"]) {
 		combos = slices.DeleteFunc(combos, func(combo map[string]any) bool {
-			return matches(combo, entry, nil)
+			return matches(combo, entry)
 		})
 	}
-	combos = include(combos, matrixEntries(matrix["include"]), axes)
-	if len(combos) > maxMatrixJobs {
+	combos, ok = include(combos, matrixEntries(matrix["include"]), axes, spend)
+	if !ok || len(combos) > maxMatrixJobs {
 		return nil
 	}
 	out := make([]map[string]string, 0, len(combos))
@@ -93,6 +101,18 @@ func matrixCombinations(strategy *yaml.Node) []map[string]string {
 		out = append(out, r)
 	}
 	return out
+}
+
+func (f *File) spend(line int, c yamldoc.Copies) bool {
+	copied := f.Copied.Plus(c)
+	if copied.TooMany() {
+		if f.over == 0 {
+			f.over = line
+		}
+		return false
+	}
+	f.Copied = copied
+	return true
 }
 
 func flatten(into map[string]string, prefix string, values map[string]any) {
@@ -106,51 +126,79 @@ func flatten(into map[string]string, prefix string, values map[string]any) {
 	}
 }
 
-func include(combos, entries []map[string]any, axes []string) []map[string]any {
+func include(combos, entries []map[string]any, axes map[string][]any, spend func(yamldoc.Copies) bool) (all []map[string]any, ok bool) {
 	var added []map[string]any
 	for _, entry := range entries {
-		merged := false
+		original := maps.Clone(entry)
+		maps.DeleteFunc(original, func(key string, _ any) bool { return axes[key] == nil })
+		merged, copied := false, size(0, entry)
 		for _, combo := range combos {
-			if matches(combo, entry, axes) {
-				merged = true
-				maps.Copy(combo, entry)
+			if !matches(combo, original) {
+				continue
 			}
+			if !spend(copied) {
+				return nil, false
+			}
+			merged = true
+			maps.Copy(combo, entry)
+		}
+		if !merged && !spend(copied) {
+			return nil, false
 		}
 		if !merged {
 			added = append(added, entry)
 		}
 	}
-	return append(combos, added...)
+	return append(combos, added...), true
 }
 
-func product(matrix map[string]any, axes []string) (combos []map[string]any, ok bool) {
-	if len(axes) > 0 {
-		combos = []map[string]any{{}}
+func product(axes map[string][]any, spend func(yamldoc.Copies) bool) (combos []map[string]any, ok bool) {
+	if len(axes) == 0 {
+		return nil, true
 	}
-	for _, key := range axes {
-		values, isList := matrix[key].([]any)
-		if !isList {
-			values = []any{runtimeValue{}}
-		}
-		if len(combos)*len(values) > maxMatrixJobs {
+	names := slices.Sorted(maps.Keys(axes))
+	jobs := 1
+	for _, name := range names {
+		if jobs *= len(axes[name]); jobs > maxMatrixJobs {
 			return nil, false
 		}
-		next := make([]map[string]any, 0, len(combos)*len(values))
-		for _, combo := range combos {
-			for _, v := range values {
-				r := maps.Clone(combo)
-				r[key] = v
-				next = append(next, r)
-			}
+	}
+	var copied yamldoc.Copies
+	for name, values := range axes {
+		for _, v := range values {
+			one, times := size(len(name), v), jobs/len(values)
+			copied = copied.Plus(yamldoc.Copies{Values: times * one.Values, Text: times * one.Text})
 		}
-		combos = next
+	}
+	if !spend(copied) {
+		return nil, false
+	}
+	combos = make([]map[string]any, jobs)
+	for i := range combos {
+		combos[i] = make(map[string]any, len(names))
+		at := i
+		for _, name := range slices.Backward(names) {
+			values := axes[name]
+			combos[i][name] = values[at%len(values)]
+			at /= len(values)
+		}
 	}
 	return combos, true
 }
 
-func matches(combo, entry map[string]any, only []string) bool {
+func size(path int, value any) yamldoc.Copies {
+	out := yamldoc.Copies{Values: 1, Text: path}
+	if inner, ok := value.(map[string]any); ok {
+		for key, v := range inner {
+			out = out.Plus(size(path+len(key), v))
+		}
+	}
+	return out
+}
+
+func matches(combo, entry map[string]any) bool {
 	for k, v := range entry {
-		if (only == nil || slices.Contains(only, k)) && !reflect.DeepEqual(combo[k], v) {
+		if !reflect.DeepEqual(combo[k], v) {
 			return false
 		}
 	}

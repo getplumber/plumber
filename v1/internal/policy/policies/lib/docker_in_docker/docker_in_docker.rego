@@ -39,6 +39,16 @@ insecure(job) := object.union(certdir, {"detail": _both(host.value)}) if {
 	host := _plain_host(job.docker_host)
 }
 
+# METADATA
+# title: Variables that turn TLS off
+# description: |
+#   The first empty DOCKER_TLS_CERTDIR and the first DOCKER_HOST on port 2375 of
+#   a scope that many jobs share, so each job reads two values at most.
+unsafe(scope) := {
+	"tls_certdir": [v | v := _no_certdir(scope.tls_certdir)],
+	"docker_host": [v | v := _plain_host(scope.docker_host)],
+}
+
 _both(host) := $"the `DOCKER_TLS_CERTDIR` variable is empty and `DOCKER_HOST` {_port(host)}"
 
 _port(host) := $"uses the non-TLS port 2375 (`{host}`)"

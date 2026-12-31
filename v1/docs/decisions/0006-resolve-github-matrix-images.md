@@ -12,7 +12,11 @@ the job's matrix with GitHub's rules:
 
 A reference stays unresolved, and the policy skips it, when part of it is only known at run time: the matrix is an
 expression such as `fromJSON(...)`, a value isn't a plain scalar, or another expression is left in the reference. Two
-limits apply. GitHub runs at most 256 jobs for a matrix, so a larger one is not read. The limit applies before `exclude`
-removes combinations, and again after `include` adds some. A reference that expands to more than 64 images is our own
-limit: it is left unresolved instead of being listed as a combinatorial set. The labels of `runs-on` are expanded the
-same way.
+limits on the number of jobs and images apply. GitHub runs at most 256 jobs for a matrix, so a larger one is not read.
+The limit applies before `exclude` removes combinations, and again after `include` adds some. A reference that expands
+to more than 64 images is our own limit: it is left unresolved instead of being listed as a combinatorial set. The
+labels of `runs-on` are expanded the same way.
+
+Each combination has a value for every list, so a matrix with hundreds of lists copies a lot. Those copies count
+against the limit on aliases ([ADR 0005](0005-leave-out-what-the-model-cannot-read.md#limits)), and a workflow over it
+isn't read.

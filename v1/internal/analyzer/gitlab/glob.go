@@ -6,41 +6,98 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
+	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 )
 
-func glob(fsys fs.FS, pattern string) []string {
+const maxWildcardNames = 10_000_000
+
+const tooManyWildcardNames = "the includes with a wildcard are compared with more than 10000000 names of files and folders"
+
+type tree struct {
+	fsys fs.FS
+
+	mu    sync.Mutex
+	read  map[string]folder
+	found map[string][]string
+	left  int
+}
+
+type folder struct {
+	files   []string
+	folders []string
+}
+
+func newTree(fsys fs.FS) *tree {
+	return &tree{fsys: fsys, read: map[string]folder{}, found: map[string][]string{}, left: maxWildcardNames}
+}
+
+func (t *tree) glob(pattern string) []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	names, ok := t.found[pattern]
+	if !ok {
+		names = t.match(pattern)
+		t.found[pattern] = names
+	}
+	return names
+}
+
+func (t *tree) match(pattern string) []string {
 	fixed, _, _ := strings.Cut(pattern, "*")
 	re := wildcard(pattern)
 	var out []string
-	_ = fs.WalkDir(fsys, path.Dir(fixed), func(name string, d fs.DirEntry, err error) error { //nolint:errcheck // the function returns no error but SkipDir
-		switch {
-		case err != nil:
-			return fs.SkipDir
-		case d.IsDir():
-			return enter(fsys, name, pattern)
-		case re.MatchString(name):
+	t.walk(path.Dir(fixed), pattern, func(name string) {
+		if re.MatchString(name) {
 			out = append(out, name)
 		}
-		return nil
 	})
 	slices.Sort(out)
 	return out
 }
 
-func enter(fsys fs.FS, dir, pattern string) error {
-	switch {
-	case dir == ".":
-		return nil
-	case tooDeep(dir, pattern):
-		return fs.SkipDir
-	case path.Base(dir) == ".git":
-		return fs.SkipDir
-	case analyzer.Exists(fsys, dir+"/.git"):
-		return fs.SkipDir
+func (t *tree) walk(dir, pattern string, yield func(name string)) {
+	if dir != "." && tooDeep(dir, pattern) {
+		return
 	}
-	return nil
+	in := t.folder(dir)
+	for _, name := range in.files {
+		yield(name)
+	}
+	for _, name := range in.folders {
+		t.walk(name, pattern, yield)
+	}
+}
+
+func (t *tree) folder(dir string) folder {
+	in, ok := t.read[dir]
+	if !ok {
+		in = readFolder(t.fsys, dir)
+		t.read[dir] = in
+	}
+	t.left -= 1 + len(in.files) + len(in.folders)
+	if t.left < 0 {
+		return folder{}
+	}
+	return in
+}
+
+func readFolder(fsys fs.FS, dir string) folder {
+	entries, err := fs.ReadDir(fsys, dir)
+	if err != nil || analyzer.NestedRepository(dir, entries) || path.Base(dir) == ".git" {
+		return folder{}
+	}
+	var in folder
+	for _, e := range entries {
+		if name := path.Join(dir, e.Name()); e.IsDir() {
+			in.folders = append(in.folders, name)
+		} else {
+			in.files = append(in.files, name)
+		}
+	}
+	return in
 }
 
 func tooDeep(dir, pattern string) bool {
@@ -54,4 +111,11 @@ var wildcards = strings.NewReplacer(`\*\*/`, `(.*/)?`, `\*\*`, `.*`, `\*`, `[^/]
 
 func wildcard(pattern string) *regexp.Regexp {
 	return regexp.MustCompile("^" + wildcards.Replace(regexp.QuoteMeta(pattern)) + "$")
+}
+
+func (t *tree) problem(file string) *model.Problem {
+	if t.left >= 0 {
+		return nil
+	}
+	return &model.Problem{File: file, Message: tooManyWildcardNames}
 }

@@ -125,6 +125,9 @@ func Parse(path string, data []byte) (*Workflow, error) {
 	yamldoc.Pairs(jobs, func(key, node *yaml.Node) {
 		w.Jobs = append(w.Jobs, w.job(key, node, labels))
 	})
+	if w.Plumber.over > 0 {
+		return nil, fmt.Errorf("line %d: with the matrices of its jobs, %w", w.Plumber.over, yamldoc.ErrTooManyCopies)
+	}
 	return w, nil
 }
 
@@ -157,7 +160,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	if v := yamldoc.Value(node, "continue-on-error"); v != nil {
 		j.ContinueOnError = located(v)
 	}
-	combinations := sync.OnceValue(func() []map[string]string { return matrixCombinations(yamldoc.Value(node, "strategy")) })
+	combinations := sync.OnceValue(func() []map[string]string { return w.Plumber.combinations(yamldoc.Value(node, "strategy")) })
 	j.RunsOn = runsOn(yamldoc.Value(node, "runs-on"), labels, combinations)
 	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
 	j.Services = w.services(yamldoc.Value(node, "services"), combinations)

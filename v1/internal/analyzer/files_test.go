@@ -1,10 +1,12 @@
 package analyzer
 
 import (
+	"io/fs"
 	"testing"
 	"testing/fstest"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFound(t *testing.T) {
@@ -28,6 +30,15 @@ func TestFound(t *testing.T) {
 			assert.Equal(t, tt.want, Found(fsys, tt.patterns...))
 		})
 	}
+}
+
+func TestNestedRepository(t *testing.T) {
+	t.Parallel()
+	entries, err := fs.ReadDir(fstest.MapFS{".git": {}, "a.yml": {}}, ".")
+	require.NoError(t, err)
+	assert.True(t, NestedRepository("vendor/lib", entries))
+	assert.False(t, NestedRepository(".", entries), "the repository itself")
+	assert.False(t, NestedRepository("vendor/lib", entries[1:]))
 }
 
 func TestExists(t *testing.T) {

@@ -12,7 +12,9 @@ variable(value) := {"name": "V", "value": value, "job": "build", "file": "ci/a.y
 
 job(services, certdir, host) := {"name": "build", "services": services, "tls_certdir": certdir, "docker_host": host}
 
-root(value) := object.union(variable(value), {"job": "", "file": ".gitlab-ci.yml", "line": 2})
+root(certdir, host) := {"tls_certdir": certdir, "docker_host": host}
+
+no_root := root([], [])
 
 uses(ref) := $"Job `build` uses the Docker-in-Docker service `{ref}`."
 
@@ -67,11 +69,13 @@ cases := {
 		"want": {uses("docker:27-dind@sha256:abc")},
 	},
 	"the root's TLS directory is empty, though the job sets one": {
-		"job": job([dind], [variable("/certs"), root("")], []),
+		"job": job([dind], [variable("/certs")], []),
+		"root": root([variable("")], []),
 		"want": {uses("docker:dind"), insecure("the `DOCKER_TLS_CERTDIR` variable is empty, so TLS is off")},
 	},
 	"the root's host is plain, though the job's uses TLS": {
-		"job": job([dind], [], [variable("tcp://docker:2376"), root("tcp://docker:2375")]),
+		"job": job([dind], [], [variable("tcp://docker:2376")]),
+		"root": root([], [variable("tcp://docker:2375")]),
 		"want": {uses("docker:dind"), insecure($"the `DOCKER_HOST` variable {plain("tcp://docker:2375")}")},
 	},
 	"TLS on": {"job": job([dind], [variable("/certs")], [variable("tcp://docker:2376")]), "want": {uses("docker:dind")}},
@@ -79,19 +83,23 @@ cases := {
 
 test_deny[name] if {
 	some name, tc in cases
-	found := policy.deny with input as {"config": {"detect_insecure_daemon": true}, "jobs": [tc.job]}
+	found := policy.deny with input as {
+		"config": {"detect_insecure_daemon": true},
+		"root": object.get(tc, "root", no_root),
+		"jobs": [tc.job],
+	}
 	{f.message | some f in found} == tc.want
 }
 
 test_insecure_daemon_off if {
 	jobs := [job([dind], [variable("")], [])]
-	found := policy.deny with input as {"config": {"detect_insecure_daemon": false}, "jobs": jobs}
+	found := policy.deny with input as {"config": {"detect_insecure_daemon": false}, "root": no_root, "jobs": jobs}
 	{f.code | some f in found} == {"GL-CI-SERVICES-1"}
 }
 
 test_finding_fields if {
 	jobs := [job([dind], [variable("")], [])]
-	found := policy.deny with input as {"config": {"detect_insecure_daemon": true}, "jobs": jobs}
+	found := policy.deny with input as {"config": {"detect_insecure_daemon": true}, "root": no_root, "jobs": jobs}
 	{[f.code, f.job, f.file, f.line] | some f in found} == {
 		["GL-CI-SERVICES-1", "build", ".gitlab-ci.yml", 6],
 		["GL-CI-SERVICES-2", "build", "ci/a.yml", 4],

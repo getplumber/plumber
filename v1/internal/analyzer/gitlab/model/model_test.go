@@ -550,7 +550,7 @@ func TestBuildUnread(t *testing.T) {
 		{name: "a matrix of many variables", yaml: "a:\n  parallel:\n    matrix:\n      - A: [" + strings.Repeat("a, ", 100) + "]\n" + strings.ReplaceAll(lines("    V%d: x\n"), "    V", "        V"), want: want{message: tooManyValues}},
 		{name: "a function reference that isn't found", yaml: jobs("  run: [!reference [" + strings.Repeat("a", maxJobText/50) + "]]\n"), want: want{message: tooManyValues}},
 		{name: "a long function behind a short name", yaml: jobs("  run: [{func: {git: {url: a/b, rev: x, extra: [" + strings.Repeat("a, ", 9000) + "]}}}]\n"), want: want{message: tooManyValues}},
-		{name: "references into a wide mapping", yaml: wide(9000) + jobs("  script: ["+strings.Repeat("!reference [.w, k1], ", 100)+"]\n"), want: want{message: tooManyValues}},
+		{name: "references into a wide mapping", yaml: wide(9000) + jobs("  script: ["+strings.Repeat("!reference [.w, k1], ", 100)+"]\n")},
 		{name: "many jobs that share many scripts", yaml: wide(300) + jobs("  script: ["+strings.Repeat("!reference [.w, k1], ", 20)+"]\n")},
 		{name: "tags in each job of a matrix", yaml: jobs("  tags: [$A, " + strings.Repeat("a", maxJobText/1000) + "]\n  parallel: {matrix: [{A: [" + strings.Repeat("a, ", 199) + "]}]}\n"), want: want{message: tooManyValues}},
 		{name: "a long value in each job of a matrix", yaml: "a: {parallel: {matrix: [{A: [" + strings.Repeat("a", maxJobText/50) + "], B: [" + strings.Repeat("b, ", 199) + "]}]}}\n", want: want{message: tooManyValues}},
@@ -703,7 +703,7 @@ func TestExtends(t *testing.T) {
 	}
 }
 
-func TestInheritsDefault(t *testing.T) {
+func TestConfigInheritsDefault(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		inherits bool
@@ -733,9 +733,33 @@ func TestInheritsDefault(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.inherits, inheritsDefault(node(t, tt.yaml), "image"))
+			c, err := merge(Source{}, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.inherits, c.inheritsDefault(node(t, tt.yaml), "image"))
 		})
 	}
+}
+
+func TestConfigInheritedNames(t *testing.T) {
+	t.Parallel()
+	list := node(t, "[image, tags]")
+	c := &Config{inherited: map[*yaml.Node]map[string]bool{}}
+	assert.Equal(t, map[string]bool{"image": true, "tags": true}, c.inheritedNames(list))
+	list.Content = nil
+	assert.Equal(t, map[string]bool{"image": true, "tags": true}, c.inheritedNames(list), "the list is read once")
+}
+
+func TestConfigMapping(t *testing.T) {
+	t.Parallel()
+	shared := node(t, "{a: x, b: null, <<: {a: y, c: z}}")
+	c := &Config{mappings: map[*yaml.Node]map[string]*yaml.Node{}}
+	values := map[string]string{}
+	for name, v := range c.mapping(shared) {
+		values[name] = v.Value
+	}
+	assert.Equal(t, map[string]string{"a": "x", "c": "z"}, values)
+	shared.Content = nil
+	assert.Len(t, c.mapping(shared), 2, "the mapping is read once")
 }
 
 func TestConfigImage(t *testing.T) {

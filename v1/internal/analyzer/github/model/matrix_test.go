@@ -1,11 +1,14 @@
 package model
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/getplumber/plumber/v1/internal/yamldoc"
 )
 
 func list(n int) string {
@@ -68,7 +71,7 @@ func TestExpandMatrixRef(t *testing.T) {
 	}
 }
 
-func TestMatrixCombinations(t *testing.T) {
+func TestFileCombinations(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		combos []map[string]string
@@ -139,8 +142,15 @@ func TestMatrixCombinations(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			strategy := node(t, tt.strategy)
-			assert.Equal(t, tt.want.combos, matrixCombinations(strategy))
+			assert.Equal(t, tt.want.combos, (&File{}).combinations(strategy))
 		})
+	}
+}
+
+func budget(values int) func(yamldoc.Copies) bool {
+	return func(c yamldoc.Copies) bool {
+		values -= c.Values
+		return values >= 0
 	}
 }
 
@@ -148,51 +158,61 @@ func TestInclude(t *testing.T) {
 	t.Parallel()
 	type want struct {
 		combos []map[string]any
+		ok     bool
 	}
 	tests := []struct {
 		name    string
 		combos  []map[string]any
 		entries []map[string]any
-		axes    []string
+		axes    map[string][]any
+		budget  int
 		want    want
 	}{
 		{
 			name:    "merged into the combination it matches",
 			combos:  []map[string]any{{"img": "node"}, {"img": "bun"}},
 			entries: []map[string]any{{"img": "node", "tag": "latest"}},
-			axes:    []string{"img"},
-			want:    want{combos: []map[string]any{{"img": "node", "tag": "latest"}, {"img": "bun"}}},
+			axes:    map[string][]any{"img": {"node", "bun"}},
+			want:    want{combos: []map[string]any{{"img": "node", "tag": "latest"}, {"img": "bun"}}, ok: true},
 		},
 		{
 			name:    "no axis key: merged into every combination",
 			combos:  []map[string]any{{"img": "node"}, {"img": "bun"}},
 			entries: []map[string]any{{"tag": "latest"}},
-			axes:    []string{"img"},
-			want:    want{combos: []map[string]any{{"img": "node", "tag": "latest"}, {"img": "bun", "tag": "latest"}}},
+			axes:    map[string][]any{"img": {"node", "bun"}},
+			want:    want{combos: []map[string]any{{"img": "node", "tag": "latest"}, {"img": "bun", "tag": "latest"}}, ok: true},
 		},
 		{
 			name:    "matches nothing: added after the combinations",
 			combos:  []map[string]any{{"img": "node"}},
 			entries: []map[string]any{{"img": "deno"}},
-			axes:    []string{"img"},
-			want:    want{combos: []map[string]any{{"img": "node"}, {"img": "deno"}}},
+			axes:    map[string][]any{"img": {"node", "bun"}},
+			want:    want{combos: []map[string]any{{"img": "node"}, {"img": "deno"}}, ok: true},
 		},
 		{
 			name:    "no combination: every entry is added",
 			entries: []map[string]any{{"img": "a"}, {"img": "b"}},
-			want:    want{combos: []map[string]any{{"img": "a"}, {"img": "b"}}},
+			want:    want{combos: []map[string]any{{"img": "a"}, {"img": "b"}}, ok: true},
 		},
 		{
 			name:   "no entry",
 			combos: []map[string]any{{"img": "node"}},
-			axes:   []string{"img"},
-			want:   want{combos: []map[string]any{{"img": "node"}}},
+			axes:   map[string][]any{"img": {"node", "bun"}},
+			want:   want{combos: []map[string]any{{"img": "node"}}, ok: true},
 		},
+		{
+			name:    "more copies than the budget",
+			combos:  []map[string]any{{"img": "node"}, {"img": "bun"}},
+			entries: []map[string]any{{"a": 1, "b": 2}},
+			budget:  3,
+		},
+		{name: "more values in the entries of their own than the budget", entries: []map[string]any{{"a": 1, "b": 2}, {"a": 3, "b": 4}}, budget: 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.combos, include(tt.combos, tt.entries, tt.axes))
+			got, ok := include(tt.combos, tt.entries, tt.axes, budget(cmp.Or(tt.budget, 100)))
+			assert.Equal(t, tt.want, want{combos: got, ok: ok})
 		})
 	}
 }
@@ -204,42 +224,74 @@ func TestProduct(t *testing.T) {
 		ok     bool
 	}
 	tests := []struct {
-		name   string
-		matrix map[string]any
-		axes   []string
-		want   want
+		name string
+		axes map[string][]any
+		want want
 	}{
-		{name: "no axis", matrix: map[string]any{}, want: want{ok: true}},
+		{name: "no axis", want: want{ok: true}},
 		{
-			name:   "two axes",
-			matrix: map[string]any{"a": []any{1, 2}, "b": []any{"x"}},
-			axes:   []string{"a", "b"},
-			want:   want{combos: []map[string]any{{"a": 1, "b": "x"}, {"a": 2, "b": "x"}}, ok: true},
+			name: "the last axis changes first",
+			axes: map[string][]any{"a": {1, 2}, "b": {"x", "y"}, "c": {true}},
+			want: want{combos: []map[string]any{
+				{"a": 1, "b": "x", "c": true}, {"a": 1, "b": "y", "c": true}, {"a": 2, "b": "x", "c": true}, {"a": 2, "b": "y", "c": true},
+			}, ok: true},
 		},
-		{
-			name:   "axis that is no list counts for one value",
-			matrix: map[string]any{"a": "${{ fromJSON(x) }}"},
-			axes:   []string{"a"},
-			want:   want{combos: []map[string]any{{"a": runtimeValue{}}}, ok: true},
-		},
-		{
-			name:   "axis without a value: no combination",
-			matrix: map[string]any{"a": []any{}},
-			axes:   []string{"a"},
-			want:   want{combos: []map[string]any{}, ok: true},
-		},
-		{
-			name:   "more combinations than maxMatrixJobs",
-			matrix: map[string]any{"a": make([]any, maxMatrixJobs+1)},
-			axes:   []string{"a"},
-		},
+		{name: "axis without a value: no combination", axes: map[string][]any{"a": {}, "b": {1}}, want: want{combos: []map[string]any{}, ok: true}},
+		{name: "more combinations than maxMatrixJobs", axes: map[string][]any{"a": make([]any, maxMatrixJobs+1)}},
+		{name: "more copies than the budget", axes: map[string][]any{"a": make([]any, 60), "b": {1}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, ok := product(tt.matrix, tt.axes)
-			assert.Equal(t, tt.want.combos, got)
-			assert.Equal(t, tt.want.ok, ok)
+			got, ok := product(tt.axes, budget(100))
+			assert.Equal(t, tt.want, want{combos: got, ok: ok})
+		})
+	}
+}
+
+func TestSize(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name  string
+		value any
+		want  yamldoc.Copies
+	}{
+		{name: "one value", value: "a", want: yamldoc.Copies{Values: 1, Text: 2}},
+		{name: "a list is shared, not copied", value: []any{1, 2}, want: yamldoc.Copies{Values: 1, Text: 2}},
+		{name: "every value of a mapping, with the names that lead to it", value: map[string]any{"a": 1, "b": map[string]any{"c": 1, "d": 2}}, want: yamldoc.Copies{Values: 5, Text: 16}},
+		{name: "an empty mapping is copied too", value: map[string]any{}, want: yamldoc.Copies{Values: 1, Text: 2}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, size(2, tt.value))
+		})
+	}
+}
+
+func TestFileSpend(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		allowed []bool
+		over    int
+	}
+	tests := []struct {
+		name  string
+		spent []int
+		want  want
+	}{
+		{name: "under the limit", spent: []int{100000, 100000}, want: want{allowed: []bool{true, true}}},
+		{name: "the first line over the limit is kept", spent: []int{150000, 60000, 70000}, want: want{allowed: []bool{true, false, false}, over: 2}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var f File
+			var allowed []bool
+			for i, values := range tt.spent {
+				allowed = append(allowed, f.spend(i+1, yamldoc.Copies{Values: values}))
+			}
+			assert.Equal(t, tt.want, want{allowed: allowed, over: f.over})
 		})
 	}
 }
@@ -253,7 +305,6 @@ func TestMatches(t *testing.T) {
 	tests := []struct {
 		name  string
 		entry map[string]any
-		only  []string
 		want  want
 	}{
 		{name: "every key equal", entry: map[string]any{"img": "node", "v": 1}, want: want{match: true}},
@@ -261,13 +312,11 @@ func TestMatches(t *testing.T) {
 		{name: "key the combination doesn't have", entry: map[string]any{"tag": "x"}},
 		{name: "same value, another type", entry: map[string]any{"v": "1"}},
 		{name: "empty entry", entry: map[string]any{}, want: want{match: true}},
-		{name: "only the listed keys count", entry: map[string]any{"img": "node", "v": 2}, only: []string{"img"}, want: want{match: true}},
-		{name: "a listed key differs", entry: map[string]any{"img": "bun", "v": 1}, only: []string{"img"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.match, matches(combo, tt.entry, tt.only))
+			assert.Equal(t, tt.want.match, matches(combo, tt.entry))
 		})
 	}
 }

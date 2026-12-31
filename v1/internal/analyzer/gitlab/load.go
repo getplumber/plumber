@@ -1,6 +1,7 @@
 package gitlab
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -25,7 +26,7 @@ func Load(fsys fs.FS, path string) (doc *document.Document, unread unreadFiles, 
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, unreadFiles{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	r := &localReader{fsys: fsys, files: map[string]*localFile{}, unread: unreadFiles{failed: map[string]error{}}}
+	r := &localReader{fsys: fsys, tree: newTree(fsys), files: map[string]*localFile{}, unread: unreadFiles{failed: map[string]error{}}}
 	main := r.parse(model.Decode(path, data))
 	r.readAll(main)
 	includes := r.follow(main, map[string]bool{path: true})
@@ -33,6 +34,7 @@ func Load(fsys fs.FS, path string) (doc *document.Document, unread unreadFiles, 
 	if err != nil {
 		return nil, unreadFiles{}, err
 	}
+	c.Plumber.Unread = cmp.Or(c.Plumber.Unread, r.tree.problem(path))
 	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
 		c.Includes = append(c.Includes, src.IncludeEntries()...)
 	}
@@ -42,6 +44,7 @@ func Load(fsys fs.FS, path string) (doc *document.Document, unread unreadFiles, 
 
 type localReader struct {
 	fsys   fs.FS
+	tree   *tree
 	files  map[string]*localFile
 	unread unreadFiles
 }
@@ -131,7 +134,7 @@ func (r *localReader) paths(local string) []string {
 	case local == "":
 		return nil
 	case strings.Contains(local, "*"):
-		return glob(r.fsys, local)
+		return r.tree.glob(local)
 	}
 	return []string{local}
 }

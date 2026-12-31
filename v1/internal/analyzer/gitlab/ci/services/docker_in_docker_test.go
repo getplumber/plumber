@@ -36,7 +36,7 @@ func TestDockerInDockerOf(t *testing.T) {
 		want string
 	}{
 		{
-			name: "services parsed in lower case, the TLS variables the job resolves",
+			name: "services parsed in lower case, the TLS variables of the job, and the root's once",
 			ci: &model.Config{
 				Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "tcp://docker:2375", Plumber: model.VariableFacts{File: ".gitlab-ci.yml", Line: 2}}},
 				Jobs: []model.Job{
@@ -56,15 +56,19 @@ func TestDockerInDockerOf(t *testing.T) {
 						{"ref": "docker:27-dind@sha256:abc", "file": "ci/a.yml", "line": 3, "name": "docker", "tag": "27-dind"}
 					],
 					"tls_certdir": [{"name": "docker_tls_certdir", "key": "DOCKER_TLS_CERTDIR", "value": "", "job": "dind", "file": "ci/a.yml", "line": 4, "own": false}],
-					"docker_host": [{"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}]
+					"docker_host": []
 				}],
+				"root": {
+					"tls_certdir": [],
+					"docker_host": [{"name": "DOCKER_HOST", "key": "DOCKER_HOST", "value": "tcp://docker:2375", "job": "", "file": ".gitlab-ci.yml", "line": 2, "own": false}]
+				},
 				"config": {"detect_insecure_daemon": true}
 			}`,
 		},
 		{
 			name: "no service",
 			ci:   &model.Config{Jobs: []model.Job{{Name: "build"}}},
-			want: `{"jobs": [], "config": {"detect_insecure_daemon": true}}`,
+			want: `{"root": {"tls_certdir": [], "docker_host": []}, "jobs": [], "config": {"detect_insecure_daemon": true}}`,
 		},
 	}
 	for _, tt := range tests {
@@ -77,31 +81,30 @@ func TestDockerInDockerOf(t *testing.T) {
 	}
 }
 
-func TestLookup(t *testing.T) {
+func TestTLSVariablesOf(t *testing.T) {
 	t.Parallel()
-	ci := &model.Config{Variables: map[string]model.Variable{"DOCKER_HOST": {Value: "root"}, "OTHER": {}}}
-	root := document.WrittenVariable{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "root"}
 	tests := []struct {
 		name string
-		job  model.Job
-		want []document.WrittenVariable
+		vars map[string]model.Variable
+		want tlsVariables
 	}{
+		{name: "none", want: tlsVariables{TLSCertDir: []document.WrittenVariable{}, DockerHost: []document.WrittenVariable{}}},
 		{
-			name: "the job's in any case, then the root's",
-			job:  model.Job{Name: "a", Variables: map[string]model.Variable{"docker_host": {Value: "job"}, "DOCKER_HOST": {Value: "upper"}}},
-			want: []document.WrittenVariable{
-				{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "upper", Job: "a"},
-				{Name: "docker_host", Key: "DOCKER_HOST", Value: "job", Job: "a"},
-				root,
+			name: "both, in any case, without the others",
+			vars: map[string]model.Variable{"docker_host": {Value: "low"}, "DOCKER_HOST": {Value: "up"}, "DOCKER_TLS_CERTDIR": {}, "OTHER": {}},
+			want: tlsVariables{
+				TLSCertDir: []document.WrittenVariable{{Name: "DOCKER_TLS_CERTDIR", Key: "DOCKER_TLS_CERTDIR", Job: "a"}},
+				DockerHost: []document.WrittenVariable{
+					{Name: "DOCKER_HOST", Key: "DOCKER_HOST", Value: "up", Job: "a"},
+					{Name: "docker_host", Key: "DOCKER_HOST", Value: "low", Job: "a"},
+				},
 			},
 		},
-		{name: "the root's when the job has none", job: model.Job{Name: "b"}, want: []document.WrittenVariable{root}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, lookup(ci, tt.job, "DOCKER_HOST"))
+			assert.Equal(t, tt.want, tlsVariablesOf(&model.Config{}, tt.vars, "a"))
 		})
 	}
-	assert.Equal(t, []document.WrittenVariable{}, lookup(&model.Config{}, model.Job{}, "DOCKER_HOST"))
 }
