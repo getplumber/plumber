@@ -55,6 +55,22 @@ entry(event) := {
 }
 
 # METADATA
+# description: |
+#   The first steps of a path: what a stranger does, then the step that sends
+#   one of these references to the file that uses it, when none is written there.
+arrives(event, texts, refs) := array.concat([entry(event)], _sent(texts, refs))
+
+_sent(texts, refs) := [link] if {
+	first := min({text.via | some text in texts; text.ref in refs})
+	link := {
+		"kind": "link",
+		"file": first[0].file,
+		"line": first[0].line,
+		"text": "what they control is passed on here",
+	}
+} else := []
+
+# METADATA
 # description: What stops a stranger, or might.
 barriers(job, event) := array.flatten([
 	guards(job, job.conditions, event.key),

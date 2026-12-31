@@ -10,6 +10,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 const (
@@ -59,6 +60,7 @@ type Place struct {
 	Steps      []model.Step
 	Conditions []string
 
+	calls  []finding.Place
 	caller *Place
 	step   int
 }
@@ -99,14 +101,14 @@ func (p Place) StepAt(line int) (step model.Step, next []PlacedStep, found bool)
 }
 
 func (p Place) shared(i int) bool {
-	line := p.Steps[i].Plumber.Line
-	return slices.ContainsFunc(p.Steps[i+1:], func(s model.Step) bool { return s.Plumber.Line == line })
+	line := p.Steps[i].Plumber.FirstLine()
+	return slices.ContainsFunc(p.Steps[i+1:], func(s model.Step) bool { return s.Plumber.FirstLine() == line })
 }
 
 func (p Place) index(line int) int {
 	found := -1
 	for i, s := range p.Steps {
-		if s.Plumber.Line <= line && (found < 0 || s.Plumber.Line > p.Steps[found].Plumber.Line) {
+		if s.Plumber.FirstLine() <= line && (found < 0 || s.Plumber.FirstLine() > p.Steps[found].Plumber.FirstLine()) {
 			found = i
 		}
 	}
@@ -118,6 +120,11 @@ func (p Place) Call() (step model.Step, called bool) {
 		return model.Step{}, false
 	}
 	return p.caller.Steps[p.step], true
+}
+
+func (p Place) GoesThrough(via []finding.Place) bool {
+	from := len(p.calls) - len(via)
+	return from >= 0 && slices.Equal(via, p.calls[from:])
 }
 
 func (p Place) Followed(i int) bool {
@@ -150,7 +157,7 @@ func (d *Document) findJobRunsOnce() {
 }
 
 func (d *Document) findJobRuns() (found, calls []JobRun) {
-	f := jobRunFinder{workflows: d.workflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
+	f := jobRunFinder{workflows: d.WorkflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
 	for _, w := range d.Workflows {
 		if len(Run{Workflow: w}.Events()) > 0 {
 			f.workflow(w, caller{started: w, passes: func(name string) []string { return []string{name} }})
@@ -178,7 +185,7 @@ type caller struct {
 	permissions  []Permission
 	limited      bool
 	cacheMode    CacheMode
-	depth        int
+	calls        []finding.Place
 }
 
 func (f *jobRunFinder) workflow(w *model.Workflow, from caller) {
@@ -198,14 +205,15 @@ func (f *jobRunFinder) workflow(w *model.Workflow, from caller) {
 			Started: from.started, Workflow: w, Job: job, Conditions: conditions, Environments: environments,
 			Secrets: secretsOf(w, job, from.passes), Permissions: permissions,
 			CacheMode: cache,
-			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps}},
+			Places:    []Place{{File: w.Plumber.Path, Job: job.ID, Steps: job.Steps, calls: from.calls}},
 		}
 		if ref, ok := model.WorkflowReference(job.Uses, w.Plumber.Reference); ok {
 			f.calls = append(f.calls, run)
-			if called := f.workflows[ref.Key()]; called != nil && from.depth < maxCallDepth {
+			if called := f.workflows[ref.Key()]; called != nil && len(from.calls) < maxCallDepth {
 				f.workflow(called, caller{
 					started: from.started, conditions: conditions, environments: environments, passes: passedSecrets(job.Secrets, from.passes),
-					permissions: permissions, limited: limited, cacheMode: cache, depth: from.depth + 1,
+					permissions: permissions, limited: limited, cacheMode: cache,
+					calls: append(slices.Clone(from.calls), finding.Place{File: w.Plumber.Path, Line: job.Plumber.UsesLine}),
 				})
 			}
 			continue
@@ -341,6 +349,7 @@ func (f *jobRunFinder) places(run *JobRun, in Place, from model.Reference, insid
 		place := Place{
 			File: a.Plumber.Path, Steps: a.Runs.Steps,
 			Conditions: slices.Concat(in.Conditions, model.Conditions(s.If)), caller: &in, step: i,
+			calls: append(slices.Clone(in.calls), finding.Place{File: in.File, Line: s.Plumber.Line}),
 		}
 		run.Places = append(run.Places, place)
 		f.places(run, place, a.Plumber.Reference, append(slices.Clone(inside), a))

@@ -13,6 +13,12 @@ The policy of a check gives the fields it found as `refs`. They stay out of the 
 event carries the text. It also gives the conditions that the text needs to reach the script, such as those of an earlier
 step, because they protect the path too.
 
+A text can also come through the input of an action or of a called workflow. The finding stays in the file that puts it in
+a script, since that is the line to fix, and names the step that sends it. The policy gives each reference with these
+steps, as `texts`. Only a job that goes through them gets a path: another job can call the same action with a fixed text.
+When a file has so many callers that v1 no longer keeps track of each one, every job that runs the file counts, and so
+does a call whose inputs skip the step.
+
 Go gathers the facts, in the `attack` package of the `github` and `gitlab` analyzers. On GitHub, `document` gives the
 runs of each job, and `stranger` says what a stranger can start. Go lists each job with the code it runs, its own steps,
 those of its actions, and the jobs of a called workflow, with the secrets and the permissions they really get. It also

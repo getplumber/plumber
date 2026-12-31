@@ -21,7 +21,7 @@ func TestEnvInjection(t *testing.T) {
 	assert.Equal(t, need.WithPaths(need.Workflows, need.Imports), ck.Needs)
 	got, err := ck.Input(&document.Document{})
 	require.NoError(t, err)
-	assert.Equal(t, envInjectionInput{Writes: []envWrite{}, Events: map[string][]string{}}, got)
+	assert.Equal(t, envInjectionInput{Writes: []envWrite{}}, got)
 }
 
 func TestEnvWrites(t *testing.T) {
@@ -44,7 +44,7 @@ func TestEnvWrites(t *testing.T) {
 			name: "a write",
 			doc:  doc("cd x\necho ${{ a.b }} >> $GITHUB_ENV"),
 			want: want{writes: []envWrite{{File: "ci.yml", Line: 6, Job: "a", Target: "GITHUB_ENV", Values: []dataflow.Value{
-				{Text: "${{ a.b }}", Inlined: true, Sources: []dataflow.Source{{Ref: "a.b", Conditions: []string{}}}},
+				{Text: "${{ a.b }}", Inlined: true, Sources: []dataflow.Source{{Ref: "a.b", Conditions: []string{}, Events: []string{"push"}}}},
 			}}}},
 		},
 	}

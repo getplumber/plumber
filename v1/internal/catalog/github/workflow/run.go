@@ -21,8 +21,8 @@ func run() catalog.Control {
 					Fix:         "pass the text through an environment variable (env:), and quote it in the script",
 					OWASP:       catalog.OWASPPoisonedPipeline,
 					CWE:         catalog.CWE78,
-					Description: "A GitHub Actions workflow inlines user-controlled template expressions (github.event.*, github.head_ref, ...) directly into a `run:` shell script. Attacker-controlled values such as PR titles, issue bodies or fork branch names can break out of the intended string and execute arbitrary commands with the job's secrets.",
-					Remediation: "Move the template expression into an `env:` binding first, then reference the environment variable from the shell (`\"$TITLE\"`). Shell expansion of a bound variable quotes the value and neutralises injection payloads.",
+					Description: "A GitHub Actions workflow inlines user-controlled template expressions (github.event.*, github.head_ref, ...) directly into a `run:` shell script, or into the `script:` of actions/github-script. The text can also reach the script through the input of a local action or of a reusable workflow. Attacker-controlled values such as PR titles, issue bodies or fork branch names can break out of the intended string and execute arbitrary commands with the job's secrets.",
+					Remediation: "Move the template expression into an `env:` binding first, then reference the environment variable from the shell (`\"$TITLE\"`). Shell expansion of a bound variable quotes the value and neutralises injection payloads. In actions/github-script, read `process.env.TITLE`.",
 				},
 				{
 					Code:        "GH-WORKFLOW-RUN-2",

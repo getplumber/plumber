@@ -12,6 +12,7 @@
 package github.workflow.run.env_injection
 
 import data.github.workflow.run.free_text
+import data.lib.github
 
 # METADATA
 # title: Environment injection
@@ -22,19 +23,18 @@ deny contains {
 	"file": write.file,
 	"line": write.line,
 	"job": write.job,
-	"refs": {f.ref | some f in written},
-	"conditions": free_text.shared_conditions(written),
+	"texts": {github.text(f) | some f in written},
 	"message": concat("", [
 		$"The script writes {free_text.described(found)} to `${write.target}`, ",
 		$"so whoever writes its text can change the {_changes[write.target]} of the next steps.",
 	]),
 } if {
 	some write in input.writes
-	written := {{"text": value.text, "ref": source.ref, "when": source.conditions} |
+	written := {{"text": value.text, "ref": source.ref, "conditions": source.conditions, "via": github.via(source)} |
 		some value in write.values
 		some source in value.sources
 		_reaches(write.target, value.inlined, source)
-		free_text.written_by_outsiders(source.ref, object.get(input.events, write.file, []))
+		free_text.written_by_outsiders(source.ref, source.events)
 	}
 	found := min(written)
 }

@@ -102,7 +102,7 @@ func TestFileUses(t *testing.T) {
 			t.Parallel()
 			var f File
 			var value string
-			if uses := f.uses(node(t, tt.yaml)); uses != nil {
+			if uses, written := f.uses(node(t, tt.yaml)); written {
 				value = uses.Value
 			}
 			assert.Equal(t, tt.want.value, value)
@@ -123,12 +123,20 @@ func TestFileSteps(t *testing.T) {
 		want want
 	}{
 		{name: "no steps"},
-		{name: "a step at its uses, or at its first line", yaml: "- name: x\n  uses: acme/a@v1\n- run: echo\n", want: want{steps: []Step{{Uses: "acme/a@v1", Plumber: StepFacts{Line: 2}}, {Plumber: StepFacts{Line: 3}, Run: Scalar{Value: "echo", Line: 3}}}}},
+		{name: "a step at its uses, or at its first line", yaml: "- name: x\n  uses: acme/a@v1\n- run: echo\n", want: want{steps: []Step{{Uses: "acme/a@v1", Plumber: StepFacts{Line: 2, LinesBefore: 1}}, {Plumber: StepFacts{Line: 3}, Run: Scalar{Value: "echo", Line: 3}}}}},
 		{name: "a script as written, and one on joined lines", yaml: "- run: |\n    a\n- run: >\n    b\n", want: want{steps: []Step{
 			{Plumber: StepFacts{Line: 1}, Run: Scalar{Value: "a\n", Line: 2, Literal: true}}, {Plumber: StepFacts{Line: 3}, Run: Scalar{Value: "b\n", Line: 4}},
 		}}},
 		{name: "not a sequence", yaml: "a: b\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "the steps of job x are a sequence"}}}},
 		{name: "not a mapping", yaml: "- a\n", want: want{problems: []yamldoc.Problem{{Line: 1, Message: "a step of job x is a mapping"}}}},
+		{
+			name: "a step whose uses is an alias, at its own line", yaml: "- uses: &a acme/a@v1\n- with: {b: c}\n  uses: *a\n",
+			want: want{steps: []Step{{Uses: "acme/a@v1", Plumber: StepFacts{Line: 1}}, {Uses: "acme/a@v1", With: map[string]Scalar{"b": {Value: "c", Line: 2}}, Plumber: StepFacts{Line: 3, LinesBefore: 1}}}},
+		},
+		{
+			name: "a step whose uses is merged, at its first line", yaml: "- &a\n  uses: acme/a@v1\n- name: b\n  <<: *a\n",
+			want: want{steps: []Step{{Uses: "acme/a@v1", Plumber: StepFacts{Line: 2, LinesBefore: 1}}, {Uses: "acme/a@v1", Plumber: StepFacts{Line: 3}}}},
+		},
 		{name: "uses isn't a string", yaml: "- uses: [a]\n", want: want{steps: []Step{{Plumber: StepFacts{Line: 1}}}, problems: []yamldoc.Problem{{Line: 1, Message: "uses is a string"}}}},
 	}
 	for _, tt := range tests {

@@ -143,7 +143,7 @@ The scripts the steps run.
 
 #### `github.workflow.run.script_injection`
 
-Detects workflow run scripts that inline user-controlled template expressions directly, letting attacker-controlled values break out and execute commands.
+Detects workflow run scripts that inline user-controlled template expressions directly, letting attacker-controlled values break out and execute commands. It also reads the `script:` of actions/github-script, and follows the inputs of actions and reusable workflows to the values their callers send.
 
 | Key | Type | Description |
 |---|---|---|

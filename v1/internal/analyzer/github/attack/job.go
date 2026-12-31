@@ -14,6 +14,7 @@ import (
 
 type job struct {
 	Link         attack.Link           `json:"link"`
+	Texts        []finding.Text        `json:"texts"`
 	File         string                `json:"file"`
 	Line         int                   `json:"line"`
 	State        string                `json:"state"`
@@ -57,11 +58,26 @@ func placed(runs []document.JobRun, findings []finding.Finding, checks []string)
 	for _, run := range runs {
 		for _, place := range run.Places {
 			for _, f := range links[spot{place.File, place.Job}] {
-				out = append(out, placedFinding{f, run, place})
+				if reached, ok := reaching(f, place); ok {
+					out = append(out, placedFinding{reached, run, place})
+				}
 			}
 		}
 	}
 	return out
+}
+
+func reaching(f finding.Finding, place document.Place) (reached finding.Finding, ok bool) {
+	if len(f.Texts) == 0 {
+		return f, true
+	}
+	var texts []finding.Text
+	for _, t := range f.Texts {
+		if place.GoesThrough(t.Via) {
+			texts = append(texts, t)
+		}
+	}
+	return f.WithTexts(texts), len(texts) > 0
 }
 
 func jobsWith(doc *document.Document, findings []finding.Finding, checks []string) []job {
@@ -75,7 +91,7 @@ func jobsWith(doc *document.Document, findings []finding.Finding, checks []strin
 			started[run.Started] = events
 		}
 		out = append(out, job{
-			Link: attack.LinkOf(at.finding),
+			Link: attack.LinkOf(at.finding), Texts: append([]finding.Text{}, at.finding.Texts...),
 			File: run.Workflow.Plumber.Path, Line: run.Job.Plumber.Line,
 			State: stranger.StateOf(doc, run.Started), Events: events,
 			Conditions:   stranger.ConditionsOf(slices.Concat(run.Conditions, at.place.ConditionsAt(at.finding.Line), at.finding.Conditions), events),

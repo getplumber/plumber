@@ -22,6 +22,7 @@ after(event, facts) := object.union(started("workflow_run"), {
 
 job := {
 	"link": {"code": "GH-WORKFLOW-RUN-1", "file": "action.yml", "line": 7, "refs": [title]},
+	"texts": [],
 	"file": "ci.yml",
 	"line": 4,
 	"events": [started("issues")],

@@ -14,35 +14,45 @@ type Expression struct {
 	Text    string
 	Sources []Source
 	Line    int
-	Literal bool
+	SafeAs  Transforms
 }
 
 func (t *Tracer) Expressions(job model.Job, s model.Step) (expressions []Expression, limit string) {
 	w := t.walk()
-	if w.exhausted(len(s.Run.Value)) {
+	script, isJavaScript := s.Script()
+	if w.exhausted(len(script.Value)) {
 		return nil, w.limit
 	}
 	in := t.job(job).inner("run", s.Env)
-	literal := quotedHeredocs(s.Run.Value)
-	for i, e := range expression.Locate(s.Run.Value) {
+	readsAsData, safe := quotedHeredocs, InJSON
+	if isJavaScript {
+		readsAsData, safe = outsideStrings, JSONLiteral
+	}
+	data := readsAsData(script.Value)
+	for i, e := range expression.Locate(script.Value) {
 		if w.exhausted(returnedWork) {
 			break
 		}
+		var safeAs Transforms
+		if data[i] {
+			safeAs = safe
+		}
 		expressions = append(expressions, Expression{
-			Text: expression.OneLine(e.Text), Sources: append([]Source{}, w.returned(w.text(e.Text, in))...),
-			Line: s.Run.LineAt(e.Line), Literal: slices.Contains(literal, concealed(i)),
+			Text: expression.OneLine(e.Text), Sources: append([]Source{}, w.returned(w.text(e.Text, in), job, s)...),
+			Line: script.LineAt(e.Line), SafeAs: safeAs,
 		})
 	}
 	return expressions, w.limit
 }
 
-func quotedHeredocs(text string) []string {
-	if !strings.Contains(text, "<<") || !strings.Contains(text, "${{") || len(text) > maxScriptLen {
-		return nil
+func quotedHeredocs(text string) []bool {
+	quotes := make([]bool, len(expression.All(text)))
+	if !strings.Contains(text, "<<") || len(quotes) == 0 || len(text) > maxScriptLen {
+		return quotes
 	}
 	r := newReader()
 	stmts, _ := parse(r.conceal(text))
-	var out []string
+	var found []string
 	for _, s := range stmts {
 		for n := range syntax.Preorder(s) {
 			s, ok := n.(*syntax.Stmt)
@@ -51,12 +61,15 @@ func quotedHeredocs(text string) []string {
 			}
 			for _, redir := range s.Redirs {
 				if redir.Hdoc != nil && quoted(redir.Word) {
-					out = append(out, placeholder.FindAllString(redir.Hdoc.Lit(), -1)...)
+					found = append(found, placeholder.FindAllString(redir.Hdoc.Lit(), -1)...)
 				}
 			}
 		}
 	}
-	return out
+	for i := range quotes {
+		quotes[i] = slices.Contains(found, concealed(i))
+	}
+	return quotes
 }
 
 func (r *reader) runs(s *syntax.Stmt) bool {

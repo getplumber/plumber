@@ -20,7 +20,7 @@ paths contains {
 	"title": github.title(event, ending.goals),
 	"whole": github.whole(ending.goals),
 	"steps": array.flatten([
-		github.entry(event),
+		github.arrives(event, job.texts, _carried(event, job.link.refs)),
 		attack.injects(job.link),
 		stops,
 		ending.steps,
@@ -32,22 +32,22 @@ paths contains {
 	[_, event, barriers] := min({[count(found), started, found] |
 		some started in job.events
 		github.starts(job, started)
-		_carries(started, job.link.refs)
+		_carried(started, job.link.refs) != set()
 		found := github.barriers(job, started)
 	})
 	some ending in endings
 	stops := array.concat(barriers, ending.barriers)
 }
 
-_carries(event, refs) if {
+_carried(event, refs) := {ref | some ref in refs; _carries(event, ref)}
+
+_carries(event, ref) if {
 	_whole_run(event)
-	some ref in refs
 	regex.match(_texts[event.name], ref)
 }
 
-_carries(event, refs) if {
+_carries(event, ref) if {
 	event.name == "workflow_run"
-	some ref in refs
 	regex.match(`(?i)^github\.event\.workflow_run\.display_title$`, ref)
 }
 

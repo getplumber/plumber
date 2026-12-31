@@ -18,6 +18,7 @@ func TestTransformsMarshalJSON(t *testing.T) {
 		want       want
 	}{
 		{name: "none", want: want{json: `[]`}},
+		{name: "a whole value in JSON", transforms: InJSON | JSONLiteral, want: want{json: `["json","json_literal"]`}},
 		{name: "two", transforms: Replaced | InJSON, want: want{json: `["json","replaced"]`}},
 	}
 	for _, tt := range tests {

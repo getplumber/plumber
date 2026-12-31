@@ -23,7 +23,12 @@ type EventFacts struct {
 
 type StepFacts struct {
 	Line          int
+	LinesBefore   int
 	DefaultFolder string
+}
+
+func (f StepFacts) FirstLine() int {
+	return f.Line - f.LinesBefore
 }
 
 type ContainerFacts struct {

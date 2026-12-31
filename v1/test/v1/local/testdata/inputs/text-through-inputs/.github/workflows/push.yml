@@ -1,0 +1,11 @@
+on: push
+permissions: {}
+jobs:
+  greet:
+    runs-on: ubuntu-24.04
+    env:
+      DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+    steps:
+      - uses: ./greet
+        with:
+          title: a new version

@@ -56,7 +56,7 @@ func downloads(doc *document.Document) []download {
 }
 
 func mayDownload(s model.Step) bool {
-	script, _ := model.Lookup(s.With, "script")
-	text := strings.ToLower(s.Uses + " " + script.Value + " " + s.Run.Value)
+	script, _ := s.Script()
+	text := strings.ToLower(s.Uses + " " + script.Value)
 	return strings.Contains(text, "artifact") || strings.Contains(text, "run download")
 }

@@ -30,7 +30,7 @@ func (r Run) under(condition string) Run {
 	return r
 }
 
-func (d *Document) workflowsByKey() map[string]*model.Workflow {
+func (d *Document) WorkflowsByKey() map[string]*model.Workflow {
 	out := map[string]*model.Workflow{}
 	for _, w := range d.Workflows {
 		out[model.Reference{Path: w.Plumber.Path}.Key()] = w
@@ -43,7 +43,12 @@ func (d *Document) workflowsByKey() map[string]*model.Workflow {
 }
 
 func (d *Document) Runs() map[string][]Run {
-	s := starter{runs: map[string][]Run{}, workflows: d.workflowsByKey(), actions: d.actionsByKey()}
+	d.runsOnce.Do(func() { d.runs = d.findRuns() })
+	return d.runs
+}
+
+func (d *Document) findRuns() map[string][]Run {
+	s := starter{runs: map[string][]Run{}, workflows: d.WorkflowsByKey(), actions: d.actionsByKey()}
 	for _, w := range d.Workflows {
 		run := Run{Workflow: w, Conditions: []string{}}
 		if len(run.Events()) == 0 {

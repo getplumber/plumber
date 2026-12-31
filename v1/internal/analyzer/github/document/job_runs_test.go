@@ -10,6 +10,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 func TestDocumentJobRuns(t *testing.T) {
@@ -299,6 +300,7 @@ func TestPlaceConditionsAt(t *testing.T) {
 	place := Place{Conditions: []string{"action"}, Steps: []model.Step{
 		{Plumber: model.StepFacts{Line: 3}, If: "first"}, {Plumber: model.StepFacts{Line: 7}},
 		{Plumber: model.StepFacts{Line: 9}, If: "one"}, {Plumber: model.StepFacts{Line: 9}, If: "two"},
+		{Plumber: model.StepFacts{Line: 14, LinesBefore: 3}, If: "script"},
 	}}
 	type want struct {
 		conditions []string
@@ -311,6 +313,7 @@ func TestPlaceConditionsAt(t *testing.T) {
 		{name: "in the first step", line: 5, want: want{conditions: []string{"action", "first"}}},
 		{name: "in a step without a condition", line: 8, want: want{conditions: []string{"action"}}},
 		{name: "two steps on the line", line: 9, want: want{conditions: []string{"action"}}},
+		{name: "in a step, above its uses", line: 12, want: want{conditions: []string{"action", "script"}}},
 		{name: "before the steps", line: 1, want: want{conditions: []string{"action"}}},
 	}
 	for _, tt := range tests {
@@ -352,6 +355,33 @@ func TestPlaceStepAt(t *testing.T) {
 				names = append(names, s.File+" "+s.ID)
 			}
 			assert.Equal(t, tt.want, want{step: step.ID, next: names, found: found})
+		})
+	}
+}
+
+func TestPlaceGoesThrough(t *testing.T) {
+	t.Parallel()
+	at := func(file string, line int) finding.Place { return finding.Place{File: file, Line: line} }
+	place := Place{calls: []finding.Place{at("ci.yml", 9), at("called.yml", 7)}}
+	type want struct {
+		through bool
+	}
+	tests := []struct {
+		name string
+		via  []finding.Place
+		want want
+	}{
+		{name: "nothing sent", want: want{through: true}},
+		{name: "the step and the job that calls", via: []finding.Place{at("ci.yml", 9), at("called.yml", 7)}, want: want{through: true}},
+		{name: "only the step", via: []finding.Place{at("called.yml", 7)}, want: want{through: true}},
+		{name: "another step", via: []finding.Place{at("called.yml", 3)}},
+		{name: "another job", via: []finding.Place{at("other.yml", 9), at("called.yml", 7)}},
+		{name: "more calls than the place", via: []finding.Place{at("top.yml", 1), at("ci.yml", 9), at("called.yml", 7)}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.through, place.GoesThrough(tt.via))
 		})
 	}
 }

@@ -34,6 +34,7 @@ type Action struct {
 
 type Input struct {
 	Default Scalar
+	Type    string
 }
 
 type Runs struct {
@@ -58,7 +59,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 		a.Plumber.problem(root, "an action is a mapping")
 		return a, nil
 	}
-	a.Inputs = inputs(yamldoc.Value(root, "inputs"))
+	a.Inputs = inputs(yamldoc.Value(root, "inputs"), false)
 	runs := yamldoc.Value(root, "runs")
 	if runs == nil {
 		return a, nil
@@ -84,7 +85,7 @@ func ParseAction(path string, data []byte) (*Action, error) {
 	return a, nil
 }
 
-func inputs(node *yaml.Node) map[string]Input {
+func inputs(node *yaml.Node, typed bool) map[string]Input {
 	if node == nil || node.Kind != yaml.MappingNode {
 		return nil
 	}
@@ -93,9 +94,16 @@ func inputs(node *yaml.Node) map[string]Input {
 		if value.Kind != yaml.MappingNode {
 			return
 		}
-		if unset := yamldoc.Value(value, "default"); unset != nil {
-			out[key.Value] = Input{Default: located(unset)}
+		input := Input{}
+		if typed {
+			input.Type = scalar(yamldoc.Value(value, "type"))
 		}
+		if unset := yamldoc.Value(value, "default"); unset != nil {
+			input.Default = located(unset)
+		} else if input.Type == "" {
+			return
+		}
+		out[key.Value] = input
 	})
 	return out
 }

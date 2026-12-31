@@ -44,7 +44,7 @@ func (t *Tracer) Writes(job model.Job, s model.Step) (writes []Write, limit stri
 		}
 		out := Write{File: written.file, Line: s.Run.LineAt(written.line), Values: []Value{}}
 		for _, p := range written.values {
-			v := Value{Text: "$" + p.variable, Sources: w.returned(w.pieces([]piece{p}, in))}
+			v := Value{Text: "$" + p.variable, Sources: w.returned(w.pieces([]piece{p}, in), job, s)}
 			if p.expression != "" {
 				v.Text, v.Inlined = expression.OneLine(p.expression), true
 			}

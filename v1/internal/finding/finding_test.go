@@ -93,6 +93,57 @@ func TestFindingHasRefsFrom(t *testing.T) {
 	}
 }
 
+func TestPlaceCompare(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		order int
+	}
+	tests := []struct {
+		name  string
+		other Place
+		want  want
+	}{
+		{name: "the same", other: Place{File: "b", Line: 2}},
+		{name: "a file before", other: Place{File: "a", Line: 3}, want: want{order: 1}},
+		{name: "a line after", other: Place{File: "b", Line: 3}, want: want{order: -1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.order, Place{File: "b", Line: 2}.Compare(tt.other))
+		})
+	}
+}
+
+func TestFindingWithTexts(t *testing.T) {
+	t.Parallel()
+	via := []Place{{File: "ci.yml", Line: 1}}
+	type want struct {
+		finding Finding
+	}
+	tests := []struct {
+		name  string
+		texts []Text
+		want  want
+	}{
+		{name: "none", want: want{finding: Finding{Refs: []string{"x"}}}},
+		{
+			name:  "only the conditions they share",
+			texts: []Text{{Ref: "a", Conditions: []string{"c", "d"}}, {Ref: "b", Conditions: []string{"d"}}},
+			want: want{finding: Finding{
+				Refs: []string{"a", "b"}, Conditions: []string{"d"}, Texts: []Text{{Ref: "a", Conditions: []string{"c", "d"}}, {Ref: "b", Conditions: []string{"d"}}},
+			}},
+		},
+		{name: "one, sent twice", texts: []Text{{Ref: "a"}, {Ref: "a", Via: via}}, want: want{finding: Finding{Refs: []string{"a"}, Texts: []Text{{Ref: "a"}, {Ref: "a", Via: via}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.finding, Finding{Refs: []string{"x"}}.WithTexts(tt.texts))
+		})
+	}
+}
+
 func TestAnyTool(t *testing.T) {
 	t.Parallel()
 	encoded, err := json.Marshal(AnyTool())
