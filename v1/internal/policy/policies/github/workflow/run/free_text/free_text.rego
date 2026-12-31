@@ -6,7 +6,9 @@
 #   SHA or a login isn't, since it can't hold a shell character. The default
 #   branch counts for a fork only. A field of a pull request is empty when no
 #   event of the file carries one, and workflow_call can carry any event of
-#   its caller.
+#   its caller. Starting workflow_dispatch or repository_dispatch takes write
+#   access, so what they carry isn't an outsider's, except the pull request, the
+#   issue or the comment that a payload can copy.
 package github.workflow.run.free_text
 
 import data.lib.github
@@ -26,9 +28,12 @@ _fields := {
 # description: Whether the reference is text that an outsider writes, on one of the events.
 written_by_outsiders(ref, events) if {
 	not _empty(ref, events)
+	not regex.match(_from_members, ref)
 	some field in _fields
 	regex.match(field, ref)
 }
+
+_from_members := `(?i)^github\.event\.(inputs\.|client_payload\.[^.]+$)`
 
 _with_pull_request := {
 	"pull_request",

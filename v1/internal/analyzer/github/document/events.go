@@ -11,9 +11,9 @@ func (d *Document) Events() map[string][]string {
 
 func (d *Document) findEvents() map[string][]string {
 	out := map[string][]string{}
-	for file, runs := range d.Runs() {
-		for _, r := range runs {
-			out[file] = append(out[file], r.Workflow.On.Events()...)
+	for file, starts := range d.StartedBy() {
+		for _, w := range starts {
+			out[file] = append(out[file], w.On.Events()...)
 		}
 	}
 	for _, w := range d.Workflows {

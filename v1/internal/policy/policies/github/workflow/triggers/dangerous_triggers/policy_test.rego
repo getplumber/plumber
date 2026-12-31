@@ -31,6 +31,10 @@ cases := {
 		"excludes": ["issue_comment"],
 		"want": {"fork"},
 	},
+	"a review, with no secret for a fork": {
+		"events": ["pull_request_review", "pull_request_review_comment"],
+		"want": set(),
+	},
 	"after a push": {"events": [], "upstreams": ["push"], "want": set()},
 	"after a pull request": {"events": [], "upstreams": ["push", "pull_request"], "want": {"workflow_run"}},
 	"after a review": {"events": [], "upstreams": ["pull_request_review"], "want": {"workflow_run"}},
@@ -59,7 +63,7 @@ test_finding if {
 		"texts": {{"ref": "github.event.workflow_run.head_sha", "via": [], "conditions": []}},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.event.workflow_run.head_sha` in a run that `fork` or `gollum` starts, ",
-			"so code from a fork runs with the repository's secrets.",
+			"so a step that runs it runs a fork's code, in a run that can read the repository's secrets.",
 		]),
 	}}
 }

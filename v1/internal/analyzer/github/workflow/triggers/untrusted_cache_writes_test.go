@@ -95,21 +95,21 @@ func TestEvents(t *testing.T) {
 		events []string
 	}
 	tests := []struct {
-		name string
-		runs []document.Run
-		want want
+		name   string
+		starts []*model.Workflow
+		want   want
 	}{
 		{name: "none", want: want{events: []string{}}},
 		{
-			name: "of every run, once each",
-			runs: []document.Run{{Workflow: &model.Workflow{On: model.On{"push": {}, "fork": {}}}}, {Workflow: &model.Workflow{On: model.On{"push": {}}}}},
-			want: want{events: []string{"fork", "push"}},
+			name:   "of every run, once each",
+			starts: []*model.Workflow{{On: model.On{"push": {}, "fork": {}}}, {On: model.On{"push": {}}}},
+			want:   want{events: []string{"fork", "push"}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.events, events(tt.runs))
+			assert.Equal(t, tt.want.events, events(tt.starts))
 		})
 	}
 }

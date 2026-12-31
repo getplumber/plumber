@@ -10,7 +10,7 @@ report: |
         "file": ".github/workflows/ci.yml",
         "job": "build",
         "line": 10,
-        "message": "`actions/checkout` fetches `github.event.issue.number` in a run that `issue_comment` starts, so code from a fork runs with the repository's secrets.",
+        "message": "`actions/checkout` fetches `github.event.issue.number` in a run that `issue_comment` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets.",
         "severity": "low"
       }
     ],

@@ -52,6 +52,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-fork-files", args: []string{"analyze", "--offline", "--controls", "github.workflow.triggers", "-o", "-"}, dir: "fork-files"},
 		{name: "analyze-offline-dependencies", args: []string{"analyze", "--offline", "-o", "-"}, dir: "dependencies"},
 		{name: "analyze-offline-gitlab-cache", args: []string{"analyze", "--offline", "--controls", "gitlab.ci.cache", "-o", "-"}, dir: "gitlab-cache"},
+		{name: "analyze-offline-closed-to-strangers", args: []string{"analyze", "--offline", "--controls", "github.workflow.triggers,github.workflow.run", "-o", "-"}, dir: "closed-to-strangers"},
 		{name: "analyze-offline-text-through-inputs", args: []string{"analyze", "--offline", "--controls", "github.workflow.run", "-o", "-"}, dir: "text-through-inputs"},
 		{name: "analyze-offline-text-attack-path", args: []string{"analyze", "--offline"}, dir: "issue-title"},
 		{name: "analyze-offline-text-unwritable-output", args: []string{"analyze", "--offline", "-o", "nodir/report.json"}, dir: "issue-title"},

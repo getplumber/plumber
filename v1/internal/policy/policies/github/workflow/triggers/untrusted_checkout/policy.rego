@@ -25,7 +25,7 @@ deny contains {
 	"texts": found,
 	"message": concat("", [
 		$"`actions/checkout` fetches `{first.ref}`{github.sent_from(first.via)} in a run that `pull_request_target` starts, ",
-		"so code from a fork runs with the repository's secrets.",
+		"so a step that runs it runs a fork's code, in a run that can read the repository's secrets.",
 	]),
 } if {
 	some checkout in input.checkouts

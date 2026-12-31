@@ -55,7 +55,7 @@ func UntrustedCacheWrites(cfg configworkflow.UntrustedCacheWrites) check.Check {
 
 func cacheJobs(doc *document.Document) []cacheJob {
 	out := []cacheJob{}
-	runs := doc.Runs()
+	starts := doc.StartedBy()
 	for _, w := range doc.AllWorkflows() {
 		file, prefix := workflowName(w)
 		for _, job := range w.Jobs {
@@ -66,7 +66,7 @@ func cacheJobs(doc *document.Document) []cacheJob {
 			out = append(out, cacheJob{
 				Name: job.ID, File: w.Plumber.Path, Workflow: file, Qualified: prefix + "/" + job.ID,
 				CacheMode: cacheModeInput{Value: mode.Value, Possible: possibleModes(mode.Value), Line: mode.Line, Inherited: job.CacheMode == nil},
-				Events:    events(runs[w.Plumber.Path]),
+				Events:    events(starts[w.Plumber.Path]),
 			})
 		}
 	}
@@ -82,10 +82,10 @@ func workflowName(w *model.Workflow) (file, prefix string) {
 	return file, strings.TrimSuffix(file, path.Ext(file))
 }
 
-func events(runs []document.Run) []string {
+func events(starts []*model.Workflow) []string {
 	out := []string{}
-	for _, r := range runs {
-		out = append(out, r.Events()...)
+	for _, w := range starts {
+		out = append(out, w.StartEvents()...)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
