@@ -19,6 +19,8 @@ const catalogQuery = `query($fullPath: ID!) {
   }
 }`
 
+const notInCatalog = "does not exist or you don't have permission"
+
 type lookup struct {
 	project string
 	prefix  string
@@ -106,6 +108,9 @@ func (r *reader) readCatalog(ctx context.Context, project string) ([]release, er
 		} `json:"ciCatalogResource"`
 	}
 	if err := r.s.Query(ctx, catalogQuery, project, &data); err != nil {
+		if strings.Contains(err.Error(), notInCatalog) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	if data.Resource == nil {

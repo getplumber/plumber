@@ -680,7 +680,7 @@ Flags external CI references pinned to a name that exists upstream as both a tag
 
 #### `gitlab.ci.include.outdated`
 
-Verifies that included CI/CD components and templates use the latest available version. A component's latest version is the newest of the last 50 versions in the CI/CD catalog that still has the component. A file of another project pinned with a `ref` like `templates/go@1.2.0` has as latest the newest tag starting with `templates/go@`. Other includes have no latest version. A pre-release is the latest only when every version is one. A version newer than the latest, a ref that isn't a version number, a forbidden version, and a partial version such as `1` or `1.2` that the latest one starts with aren't flagged. The check reads GitLab, so it doesn't run offline.
+Verifies that included CI/CD components and templates use the latest available version. A component's latest version is the newest of the last 50 versions in the CI/CD catalog that still has the component, and a component that isn't in the catalog has none. A file of another project pinned with a `ref` like `templates/go@1.2.0` has as latest the newest tag starting with `templates/go@`. Other includes have no latest version. A pre-release is the latest only when every version is one. A version newer than the latest, a ref that isn't a version number, a forbidden version, and a partial version such as `1` or `1.2` that the latest one starts with aren't flagged. The check reads GitLab, so it doesn't run offline.
 
 | Key | Type | Description |
 |---|---|---|

@@ -85,6 +85,12 @@ func TestReaderLatestVersions(t *testing.T) {
 			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
 		},
 		{
+			name:     "a component that isn't published, or that the catalog hides",
+			routes:   map[string]route{graphqlPath: {body: `{"errors": [{"message": "The resource that you are attempting to access does not exist or you don't have permission to perform this action"}]}`}},
+			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
+			want:     want{latest: []string{""}, requests: []string{graphqlPath}},
+		},
+		{
 			name:     "a failed catalog query",
 			routes:   map[string]route{graphqlPath: {status: http.StatusBadRequest, body: `{"errors": [{"message": "bad"}]}`}},
 			includes: []model.ResolvedInclude{{Type: "component", Location: "gitlab.com/c/ci/scan@1.0", Project: "c/ci", Ref: "1.0"}},
