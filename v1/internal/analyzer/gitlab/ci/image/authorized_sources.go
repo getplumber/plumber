@@ -38,7 +38,7 @@ func authorizedSourcesInputOf(images []sharedimage.Image, cfg configci.Authorize
 	in := authorizedSourcesInput{
 		Images: []sourcedImage{},
 		Config: authorizedSourcesSettings{
-			TrustedURLs:                  append([]string{}, cfg.TrustedURLs...),
+			TrustedURLs:                  sharedimage.SourcePatterns(cfg.TrustedURLs),
 			TrustDockerHubOfficialImages: cfg.TrustDockerHubOfficialImages,
 		},
 	}

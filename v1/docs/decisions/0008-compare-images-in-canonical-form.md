@@ -12,6 +12,14 @@ is on a forbidden tag.
 An image with neither tag nor digest counts as `latest`, the tag Docker pulls, on both providers. On
 GitLab the old CLI did the same, so `image: node` raises `GL-CI-IMAGE-2`.
 
-`trusted_urls` patterns (`GL-CI-IMAGE-1`) are matched as the old CLI matched them, against registry/name:tag
-with no `library` added: `alpine` is `docker.io/alpine:latest` and `index.docker.io/acme/app` is
-`docker.io/acme/app:latest`. The default patterns, such as `docker.io/node:*`, are written for that form.
+`trusted_urls` patterns (`GL-CI-IMAGE-1`) are matched against registry/name:tag. An image and a pattern get their
+registry the same way: `alpine` is `docker.io/alpine:latest`, `index.docker.io/acme/app` is `docker.io/acme/app:latest`,
+and `myorg/*` also matches as `docker.io/myorg/*`. The old CLI added the registry to the image only, so such a pattern
+never matched. The pattern is matched as written too, because `*/acme/tool:*` or `registry.example.com*` can already
+cover a registry.
+
+No `library` is added there: `docker.io/library/*` in the default list would then trust every official image, even with
+`trust_docker_hub_official_images` off. That setting covers both forms, `node:22` and `docker.io/library/node:22`.
+
+A default pattern that starts with `$`, such as `$CI_REGISTRY_IMAGE:*`, matches nothing by itself: an image with a
+variable that can't be resolved isn't checked.

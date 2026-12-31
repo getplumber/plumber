@@ -1,0 +1,15 @@
+app:
+  image: myorg/app:1
+  script: [make]
+
+node:
+  image: docker.io/library/node:22
+  script: [make]
+
+ruby:
+  image: ruby:3.4
+  script: [make]
+
+other:
+  image: otherorg/app:1
+  script: [make]

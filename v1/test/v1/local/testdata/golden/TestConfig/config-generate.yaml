@@ -324,7 +324,6 @@ files:
               - docker.io/docker:*
               - docker.io/getplumber/plumber:*
               - docker.io/getplumber/plumber@sha256:*
-              - getplumber/plumber:*
               - $CI_REGISTRY_IMAGE:*
               - $CI_REGISTRY_IMAGE/*
               - $CI_REGISTRY/*
@@ -414,10 +413,6 @@ files:
               - nvcr.io/nvidia/*
               - registry.suse.com/*
               - registry.fedoraproject.org/*
-              - registry.hub.docker.com/library/*
-              - library/*
-              - redhat/*
-              - opensuse/*
             trust_docker_hub_official_images: true
         services:
           enabled: true

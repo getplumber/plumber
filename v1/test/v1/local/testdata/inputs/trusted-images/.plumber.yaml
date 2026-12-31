@@ -1,0 +1,8 @@
+version: "3.0"
+gitlab:
+  ci:
+    image:
+      forbidden_tags:
+        enabled: false
+      authorized_sources:
+        trusted_urls: ["myorg/*"]
