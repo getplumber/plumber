@@ -458,10 +458,10 @@ func TestAnalyzerRun(t *testing.T) {
 				commitPath:  {body: `{"id": "abc"}`},
 				lintPath: {body: `{"valid": true, "errors": [], "merged_yaml": ".base: {script: [echo skipped]}\nbuild: {script: [echo skipped], extends: .base}\n.scan: {script: [echo skipped]}\n.org-settings: {tags: [a]}\nscan: {script: [echo skipped], tags: [a], extends: [.scan, .org-settings]}\n", "includes": [
 					{"type": "file", "location": "/build.yml", "extra": {"project": "o/ci"}, "blob": "{srv}/o/ci/-/blob/def/build.yml", "context_project": "g/p"},
-					{"type": "component", "location": "gitlab.com/o/c/scan@1", "context_project": "g/p"}]}`},
-				rootPath:                                  {body: "include:\n  - {project: o/ci, file: /build.yml}\n  - {component: gitlab.com/o/c/scan@1}\n.base:\n  script: [echo skipped]\n.scan:\n  script: [echo skipped]\n.org-settings:\n  tags: [a]\n"},
-				rawPath("o/ci", "build.yml", "def"):       {body: ".base: {script: [make]}\nbuild: {extends: .base}\n"},
-				rawPath("o/c", "templates/scan.yml", "1"): {body: ".scan: {script: [scan]}\nscan: {extends: [.scan, .org-settings]}\n"},
+					{"type": "component", "location": "gitlab.com/o/c/scan@1.0.0", "context_project": "g/p"}]}`},
+				rootPath:                            {body: "include:\n  - {project: o/ci, file: /build.yml}\n  - {component: gitlab.com/o/c/scan@1.0.0}\n.base:\n  script: [echo skipped]\n.scan:\n  script: [echo skipped]\n.org-settings:\n  tags: [a]\n"},
+				rawPath("o/ci", "build.yml", "def"): {body: ".base: {script: [make]}\nbuild: {extends: .base}\n"},
+				rawPath("o/c", "templates/scan.yml", "1.0.0"): {body: ".scan: {script: [scan]}\nscan: {extends: [.scan, .org-settings]}\n"},
 			},
 			controls: []check.Control{{Name: "ci.include", Checks: []check.Check{
 				include.RequiredTemplates(configci.RequiredTemplates{Enabled: true, Required: setting.Required{Required: "/build"}}),
@@ -469,7 +469,7 @@ func TestAnalyzerRun(t *testing.T) {
 			}}},
 			want: want{
 				findings: []string{"GL-CI-INCLUDE-5 .base .gitlab-ci.yml:4 ", "GL-CI-INCLUDE-7 .scan .gitlab-ci.yml:6 "},
-				requests: slices.Concat(session, pipelineReads, []string{rawPath("o/ci", "build.yml", "def"), rawPath("o/c", "templates/scan.yml", "1"), rawPath("o/c", "templates/scan/template.yml", "1")}),
+				requests: slices.Concat(session, pipelineReads, []string{rawPath("o/ci", "build.yml", "def"), rawPath("o/c", "templates/scan.yml", "1.0.0"), rawPath("o/c", "templates/scan/template.yml", "1.0.0")}),
 			},
 		},
 		{
