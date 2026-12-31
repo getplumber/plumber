@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -46,7 +47,8 @@ func (r *requests) get() []string {
 func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests) {
 	t.Helper()
 	got := &requests{}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var srv *httptest.Server
+	srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		key := r.URL.EscapedPath()
 		if r.URL.RawQuery != "" {
 			key += "?" + r.URL.RawQuery
@@ -67,8 +69,9 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 			w.Header().Set(k, v)
 		}
 		w.WriteHeader(cmp.Or(rt.status, http.StatusOK))
-		write(t, w, rt.body)
+		write(t, w, strings.ReplaceAll(rt.body, "{srv}", srv.URL))
 	}))
+	srv.Start()
 	t.Cleanup(srv.Close)
 	return srv, got
 }

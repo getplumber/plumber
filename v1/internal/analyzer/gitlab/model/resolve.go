@@ -83,6 +83,7 @@ func Resolve(main Source, includes []Source, merged []byte) (*Config, error) {
 	locate(c.Plumber.DefaultImage, located.Plumber.DefaultImage)
 	locateVariables(c.Variables, located.Variables, "", 0)
 	c.Plumber.ProjectFiles = located.Plumber.ProjectFiles
+	c.Plumber.HiddenJobs = located.redefinedHiddenJobs()
 	c.Plumber.Problems = located.Plumber.Problems
 	return c, nil
 }

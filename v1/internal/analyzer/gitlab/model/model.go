@@ -116,6 +116,7 @@ func Build(main Source, includes []Source) (*Config, error) {
 	c.eachJob(func(key *yaml.Node) {
 		c.Jobs = append(c.Jobs, c.job(key))
 	})
+	c.Plumber.HiddenJobs = c.redefinedHiddenJobs()
 	return c, nil
 }
 

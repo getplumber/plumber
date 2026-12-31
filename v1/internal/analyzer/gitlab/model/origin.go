@@ -2,6 +2,7 @@ package model
 
 import (
 	"slices"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -44,6 +45,36 @@ func (c *Config) origin(key *yaml.Node) (o Origin, overrides []string) {
 		return c.origins[in.file], nil
 	}
 	return c.origins[in.file], c.overrides(c.top(key.Value).node, false)
+}
+
+func (c *Config) redefinedHiddenJobs() []Job {
+	if c.root == nil {
+		return nil
+	}
+	var jobs []Job
+	yamldoc.Pairs(c.root, func(key, node *yaml.Node) {
+		files := c.defs[key.Value]
+		if !strings.HasPrefix(key.Value, ".") || !slices.ContainsFunc(files, c.own) {
+			return
+		}
+		var origins []Origin
+		for _, f := range files {
+			if o := c.origins[f]; !c.own(f) && !slices.Contains(origins, o) {
+				origins = append(origins, o)
+			}
+		}
+		if len(origins) == 0 {
+			return
+		}
+		overrides := c.overrides(node, false)
+		for _, o := range origins {
+			jobs = append(jobs, Job{Name: key.Value, Plumber: JobFacts{
+				File: c.files[key], Line: key.Line, InInclude: true, Overrides: overrides,
+				Origin: o.Kind, Include: o.Location, Project: o.Project,
+			}})
+		}
+	})
+	return jobs
 }
 
 func (c *Config) included(name string) inclusion {
