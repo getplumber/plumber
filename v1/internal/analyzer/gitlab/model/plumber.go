@@ -4,6 +4,7 @@ type ConfigFacts struct {
 	Path         string
 	ProjectFiles []string
 	DefaultImage *Image
+	HiddenJobs   []Job
 	Problems     []Problem
 	Unread       *Problem
 }

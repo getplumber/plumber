@@ -1,6 +1,8 @@
 package include
 
 import (
+	"slices"
+
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/config/setting"
 )
@@ -34,7 +36,7 @@ func requiredOf(doc *document.Document, components bool, req setting.Required) r
 		}
 		in.Includes = append(in.Includes, requiredInclude{Location: inc.Location, Names: inc.Plumber.Names})
 	}
-	for _, job := range doc.CI.Jobs {
+	for _, job := range slices.Concat(doc.CI.Jobs, doc.CI.Plumber.HiddenJobs) {
 		if job.Plumber.Include != "" {
 			in.Jobs = append(in.Jobs, document.JobOriginOf(job))
 		}
