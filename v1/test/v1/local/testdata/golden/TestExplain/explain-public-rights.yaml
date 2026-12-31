@@ -1,0 +1,64 @@
+command: plumber explain github.repository.protection
+exit: 0
+stdout: |
+  github.repository.protection: The protection of branches and tags in the repository settings.
+
+  Token rights:
+    Needed:       Contents: read (any token if public)
+                  for branches
+                  Contents: read (not needed if public)
+                  for tags
+
+  GH-REPOSITORY-PROTECTION-1  Branch protection missing
+    Setting:      github.repository.protection.branches
+    Description:  A branch that should be protected according to the
+                  configuration has no protection rules. Unprotected
+                  branches allow direct pushes and force pushes, bypassing
+                  code review.
+    Remediation:  Enable branch protection in GitLab: Settings > Repository
+                  > Protected Branches. Add the branch with appropriate
+                  access levels for push and merge.
+    Docs:         https://getplumber.io/docs/cli/issues/GH-REPOSITORY-PROTECTION-1
+    Labels:       CICD-SEC-1 Insufficient Flow Control Mechanisms
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms
+                  CWE-732 Incorrect Permission Assignment for Critical Resource
+                  https://cwe.mitre.org/data/definitions/732.html
+  ────────────────────────────────────────────────────────────
+  GH-REPOSITORY-PROTECTION-2  Branch protection configuration not compliant
+    Setting:      github.repository.protection.branches
+    Description:  A protected branch does not meet the required protection
+                  settings (e.g., force push allowed, access levels too
+                  permissive, code owner approval not required).
+    Remediation:  Update branch protection settings in GitLab: Settings >
+                  Repository > Protected Branches. Ensure force push is
+                  disabled, access levels meet the minimum, and code owner
+                  approval is required per your .plumber.yaml configuration.
+    Docs:         https://getplumber.io/docs/cli/issues/GH-REPOSITORY-PROTECTION-2
+    Labels:       CICD-SEC-1 Insufficient Flow Control Mechanisms
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms
+                  CWE-732 Incorrect Permission Assignment for Critical Resource
+                  https://cwe.mitre.org/data/definitions/732.html
+  ────────────────────────────────────────────────────────────
+  GH-REPOSITORY-PROTECTION-3  Tag pattern not protected
+    Setting:      github.repository.protection.tags
+    Description:  Tags in use (all tags by default, or the configured
+                  patterns) are not fully protected: anyone with push access
+                  can move, delete or create a release tag, and ship code
+                  that consumers pinned to that tag, or that a tag-triggered
+                  release workflow publishes, without review.
+    Remediation:  Protect all tags with one rule. On GitLab: Settings >
+                  Repository > Protected tags, add `*` with Maintainers (or
+                  a narrower set) allowed to create. On GitHub: Settings >
+                  Rulesets > Rulesets, add an active tag ruleset targeting
+                  All tags with Restrict creations, Restrict updates and
+                  Restrict deletions, and grant your release automation a
+                  bypass. With
+                  github.repository.protection.tags.name_patterns or
+                  gitlab.project.protection.tags.name_patterns set in
+                  .plumber.yaml, target those patterns instead.
+    Docs:         https://getplumber.io/docs/cli/issues/GH-REPOSITORY-PROTECTION-3
+    Labels:       CICD-SEC-1 Insufficient Flow Control Mechanisms
+                  https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms
+                  CWE-732 Incorrect Permission Assignment for Critical Resource
+                  https://cwe.mitre.org/data/definitions/732.html
+stderr: ""

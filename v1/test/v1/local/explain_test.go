@@ -10,6 +10,7 @@ func TestExplain(t *testing.T) {
 		{name: "explain-control", args: []string{"explain", "gitlab.ci.image"}},
 		{name: "explain-rights", args: []string{"explain", "gitlab.project.merge_request"}},
 		{name: "explain-optional-rights", args: []string{"explain", "github.workflow.triggers"}},
+		{name: "explain-public-rights", args: []string{"explain", "github.repository.protection"}},
 		{name: "explain-unknown-code", args: []string{"explain", "BOGUS"}},
 		{name: "explain-new-code", args: []string{"explain", "GL-CI-IMAGE-1"}},
 		{name: "explain-code", args: []string{"explain", "ISSUE-101"}},

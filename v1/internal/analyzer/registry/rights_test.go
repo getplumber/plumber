@@ -35,6 +35,14 @@ func TestRightsOf(t *testing.T) {
 			},
 		},
 		{
+			name:    "a right that a public repository needs too",
+			control: "github.repository.protection",
+			want: Rights{Needed: []Right{
+				{Right: need.ReadProtections, Checks: []string{"branches"}},
+				{Right: need.ReadContents, Checks: []string{"tags"}},
+			}},
+		},
+		{
 			name:    "a check that reads nothing by default",
 			control: "gitlab.project.members",
 			want:    Rights{Needed: []Right{{Right: gitlabneed.Reporter, Checks: []string{"quota"}}}},
