@@ -53,7 +53,7 @@ func TestNeeds(t *testing.T) {
 			}}
 			doc, err := Load(in.Files)
 			require.NoError(t, err)
-			reads := needs(in, doc, nil, &configgithub.Github{})
+			reads := needs(t.Context(), in, doc, nil, &configgithub.Github{})
 			for _, name := range tt.reads {
 				require.NoError(t, reads[name](t.Context()))
 			}

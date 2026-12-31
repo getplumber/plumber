@@ -12,6 +12,8 @@ import (
 
 const missingRight = "missing right"
 
+var errNoToken = errors.New("needs a token")
+
 func reason(err error) string {
 	if e, ok := errors.AsType[*ghapi.HTTPError](err); ok {
 		switch {

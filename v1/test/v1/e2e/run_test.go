@@ -65,11 +65,7 @@ func run(t *testing.T, provider string, tt e2eCase) *golden {
 		sb.envs = append(sb.envs, token(t, provider))
 	}
 
-	stdout, stderr, code := runRetrying(t, sb, provider, tt.args)
-
-	if tt.public && strings.Contains(stdout+stderr, "rate limit") {
-		t.Skip("the hourly limit of requests without a token is reached: nothing was compared")
-	}
+	stdout, stderr, code := runRetrying(t, sb, provider, tt)
 
 	got, err := sb.newGolden(tt, code)
 	if err != nil {
