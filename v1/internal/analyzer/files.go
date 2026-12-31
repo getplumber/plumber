@@ -20,6 +20,10 @@ func Found(fsys fs.FS, patterns ...string) bool {
 	})
 }
 
+func NestedRepository(dir string, entries []fs.DirEntry) bool {
+	return dir != "." && slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == ".git" })
+}
+
 func Exists(fsys fs.FS, names ...string) bool {
 	return slices.ContainsFunc(names, func(name string) bool {
 		_, err := fs.Stat(fsys, name)

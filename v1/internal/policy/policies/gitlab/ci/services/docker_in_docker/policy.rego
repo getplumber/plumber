@@ -7,7 +7,8 @@
 #   Docker-in-Docker. When detect_insecure_daemon is on, a Docker-in-Docker job
 #   must also keep TLS on: DOCKER_TLS_CERTDIR not empty, and DOCKER_HOST not on
 #   port 2375, in the job's variables or the root ones. Go gives both
-#   variables as the job sets them, then as the root sets them, in any case.
+#   variables as each job sets them and, once, as the root sets them, in any
+#   case. The job's come first.
 package gitlab.ci.services.docker_in_docker
 
 import data.lib.docker_in_docker
@@ -37,5 +38,10 @@ deny contains {
 	input.config.detect_insecure_daemon
 	some job in input.jobs
 	docker_in_docker.service(job.services)
-	insecure := docker_in_docker.insecure(job)
+	insecure := docker_in_docker.insecure({
+		"tls_certdir": array.concat(job.tls_certdir, _root.tls_certdir),
+		"docker_host": array.concat(job.docker_host, _root.docker_host),
+	})
 }
+
+_root := docker_in_docker.unsafe(input.root)

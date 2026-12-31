@@ -37,3 +37,12 @@ test_insecure[name] if {
 	job := {"tls_certdir": [{"value": v} | some v in tc.certdir], "docker_host": [{"value": v} | some v in tc.host]}
 	{i.detail | i := docker_in_docker.insecure(job)} == tc.want
 }
+
+test_unsafe if {
+	scope := {
+		"tls_certdir": [{"value": "/certs"}, {"value": ""}, {"value": " "}],
+		"docker_host": [{"value": "tcp://a:2376"}, {"value": "tcp://b:2375"}, {"value": "tcp://c:2375"}],
+	}
+	docker_in_docker.unsafe(scope) == {"tls_certdir": [{"value": ""}], "docker_host": [{"value": "tcp://b:2375"}]}
+	docker_in_docker.unsafe({"tls_certdir": [], "docker_host": []}) == {"tls_certdir": [], "docker_host": []}
+}

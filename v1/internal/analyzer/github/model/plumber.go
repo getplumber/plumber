@@ -8,6 +8,8 @@ type File struct {
 	Chain     []string
 	Problems  []yamldoc.Problem
 	Copied    yamldoc.Copies
+
+	over int
 }
 
 type JobFacts struct {

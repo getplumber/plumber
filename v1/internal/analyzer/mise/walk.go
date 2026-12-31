@@ -9,6 +9,7 @@ import (
 
 	"github.com/gobwas/glob"
 
+	"github.com/getplumber/plumber/v1/internal/analyzer"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/mise/model"
 )
@@ -49,7 +50,7 @@ func (w *walker) visit(dir string) []string {
 		w.notRead(dir, err)
 		return nil
 	}
-	if dir != "." && slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == ".git" }) {
+	if analyzer.NestedRepository(dir, entries) {
 		return nil
 	}
 	var files []string

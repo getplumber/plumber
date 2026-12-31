@@ -30,6 +30,10 @@ type Config struct {
 	defs    map[string][]string
 	origins map[string]Origin
 
+	inclusions map[string]inclusion
+	mappings   map[*yaml.Node]map[string]*yaml.Node
+	inherited  map[*yaml.Node]map[string]bool
+
 	read     yamldoc.Copies
 	reported map[Problem]bool
 }
@@ -127,6 +131,7 @@ func merge(main Source, includes []Source) (*Config, error) {
 	c := &Config{
 		Includes: []IncludeEntry{}, Jobs: []Job{}, Plumber: ConfigFacts{Path: main.File, ProjectFiles: []string{main.File}},
 		keys: map[string]int{}, files: map[*yaml.Node]string{}, defs: map[string][]string{}, origins: map[string]Origin{},
+		inclusions: map[string]inclusion{}, mappings: map[*yaml.Node]map[string]*yaml.Node{}, inherited: map[*yaml.Node]map[string]bool{},
 	}
 	external := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return s.Own })
 	own := slices.DeleteFunc(slices.Clone(includes), func(s Source) bool { return !s.Own })
@@ -252,11 +257,25 @@ func (c *Config) value(r ref, key string) ref {
 	if r.node == nil {
 		return ref{file: r.file}
 	}
-	v := yamldoc.Value(r.node, key)
+	v := c.mapping(r.node)[key]
 	if f, ok := c.files[v]; ok {
 		return ref{v, f}
 	}
 	return ref{v, r.file}
+}
+
+func (c *Config) mapping(node *yaml.Node) map[string]*yaml.Node {
+	values, ok := c.mappings[node]
+	if !ok {
+		values = map[string]*yaml.Node{}
+		yamldoc.Pairs(node, func(k, v *yaml.Node) {
+			if !yamldoc.IsNull(v) {
+				values[k.Value] = v
+			}
+		})
+		c.mappings[node] = values
+	}
+	return values
 }
 
 func (c *Config) defaultImage() *Image {
@@ -309,9 +328,9 @@ func (c *Config) job(key *yaml.Node) Job {
 	}
 	j.Image, j.Plumber.Unresolved = c.chainImage(chain, gap < 0)
 	j.Plumber.Functions = c.functions(chain)
-	j.Plumber.Trigger = slices.ContainsFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "trigger") != nil })
-	inherit := inheritOf(chain)
-	j.Plumber.InheritDefaultImage = inheritsDefault(inherit, "image")
+	j.Plumber.Trigger = c.first(chain, "trigger").node != nil
+	inherit := c.first(chain, "inherit").node
+	j.Plumber.InheritDefaultImage = c.inheritsDefault(inherit, "image")
 	j.Plumber.Scripts = c.scripts(chain, inherit)
 	j.Services = c.services(c.keyword(chain, inherit, "services"))
 	if !j.Plumber.Trigger {
@@ -335,13 +354,6 @@ func (c *Config) job(key *yaml.Node) Job {
 	return j
 }
 
-func inheritOf(chain []ref) *yaml.Node {
-	if i := slices.IndexFunc(chain, func(r ref) bool { return yamldoc.Value(r.node, "inherit") != nil }); i >= 0 {
-		return yamldoc.Value(chain[i].node, "inherit")
-	}
-	return nil
-}
-
 func (c *Config) first(chain []ref, key string) ref {
 	for _, r := range chain {
 		if v := c.value(r, key); v.node != nil {
@@ -355,7 +367,7 @@ func (c *Config) keyword(chain []ref, inherit *yaml.Node, key string) ref {
 	if v := c.first(chain, key); v.node != nil {
 		return v
 	}
-	if !inheritsDefault(inherit, key) {
+	if !c.inheritsDefault(inherit, key) {
 		return ref{}
 	}
 	if v := c.value(c.top("default"), key); v.node != nil {
@@ -509,19 +521,28 @@ func extends(node *yaml.Node) []string {
 
 var yaml11False = []string{"false", "False", "FALSE", "no", "No", "NO", "off", "Off", "OFF"}
 
-func inheritsDefault(inherit *yaml.Node, key string) bool {
-	var d *yaml.Node
-	if inherit != nil {
-		d = yamldoc.Value(inherit, "default")
-	}
+func (c *Config) inheritsDefault(inherit *yaml.Node, key string) bool {
+	d := c.value(ref{node: inherit}, "default").node
 	switch {
 	case d == nil:
 		return true
 	case d.Kind == yaml.SequenceNode:
-		return slices.ContainsFunc(d.Content, func(n *yaml.Node) bool { return yamldoc.Resolve(n).Value == key })
+		return c.inheritedNames(d)[key]
 	default:
 		return d.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0 || !slices.Contains(yaml11False, d.Value)
 	}
+}
+
+func (c *Config) inheritedNames(list *yaml.Node) map[string]bool {
+	names, ok := c.inherited[list]
+	if !ok {
+		names = map[string]bool{}
+		for _, n := range list.Content {
+			names[yamldoc.Resolve(n).Value] = true
+		}
+		c.inherited[list] = names
+	}
+	return names
 }
 
 func (c *Config) image(r ref) (img *Image, resolved bool) {
@@ -542,8 +563,6 @@ func (c *Config) image(r ref) (img *Image, resolved bool) {
 
 const maxReferences = 10
 
-const keysPerValue = 20
-
 func (c *Config) resolve(r ref) (ref, bool) {
 	for range maxReferences {
 		if r.node == nil || r.node.Tag != "!reference" || r.node.Kind != yaml.SequenceNode {
@@ -554,9 +573,6 @@ func (c *Config) resolve(r ref) (ref, bool) {
 			if name := yamldoc.Resolve(key).Value; target.node == c.root {
 				target = c.top(name)
 			} else {
-				if !c.charge(r.file, r.node.Line, yamldoc.Copies{Values: len(target.node.Content) / keysPerValue}) {
-					return ref{}, false
-				}
 				target = c.value(target, name)
 			}
 			if target.node == nil {

@@ -20,7 +20,7 @@ func (c *Config) tags(chain []ref, gap int, inherit *yaml.Node) (out []Keyword, 
 	switch {
 	case at >= 0:
 		r = c.value(chain[at], "tags")
-	case inheritsDefault(inherit, "tags"):
+	case c.inheritsDefault(inherit, "tags"):
 		r = c.value(c.top("default"), "tags")
 	}
 	seen := map[string]bool{}

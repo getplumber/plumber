@@ -58,3 +58,27 @@ func TestConfigOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigIncluded(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		job  string
+		want inclusion
+	}{
+		{name: "what a job shares is read once", job: "build", want: inclusion{file: "read-before.yml", known: true}},
+		{name: "a cycle has no known origin", job: "a"},
+		{name: "a cycle, read from its other job", job: "b"},
+		{name: "no such job", job: "gone", want: inclusion{known: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := Build(Decode(".gitlab-ci.yml", []byte(".base: {}\nbuild:\n  extends: .base\na:\n  extends: b\nb:\n  extends: [a, .base]\n")), nil)
+			require.NoError(t, err)
+			delete(c.inclusions, "build")
+			c.inclusions[".base"] = inclusion{file: "read-before.yml", known: true}
+			assert.Equal(t, tt.want, c.included(tt.job))
+		})
+	}
+}

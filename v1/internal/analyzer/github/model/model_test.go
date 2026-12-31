@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -42,6 +43,13 @@ func TestParse(t *testing.T) {
 				problems: []yamldoc.Problem{{Line: 5, Message: "uses is a string"}},
 				error:    assert.NoError,
 			},
+		},
+		{
+			name: "a matrix that copies more than the limit",
+			yaml: "jobs:\n  a:\n    runs-on: ${{ matrix.a0 }}\n    strategy:\n      matrix:\n        os: " + list(250) + "\n        include:\n" + strings.Repeat("          - {b: x}\n", 801),
+			want: want{error: func(t assert.TestingT, err error, _ ...any) bool {
+				return assert.EqualError(t, err, "line 5: with the matrices of its jobs, "+yamldoc.ErrTooManyCopies.Error())
+			}},
 		},
 		{name: "no jobs", yaml: "on: push\n", want: want{jobs: []Job{}, error: assert.NoError}},
 		{

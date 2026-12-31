@@ -2,8 +2,6 @@
 package services
 
 import (
-	"slices"
-
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
@@ -13,13 +11,19 @@ import (
 )
 
 type dockerInDockerInput struct {
+	Root   tlsVariables           `json:"root"`
 	Jobs   []serviceJob           `json:"jobs"`
 	Config dockerInDockerSettings `json:"config"`
 }
 
 type serviceJob struct {
-	Name       string                     `json:"name"`
-	Services   []service                  `json:"services"`
+	tlsVariables
+
+	Name     string    `json:"name"`
+	Services []service `json:"services"`
+}
+
+type tlsVariables struct {
 	TLSCertDir []document.WrittenVariable `json:"tls_certdir"`
 	DockerHost []document.WrittenVariable `json:"docker_host"`
 }
@@ -44,6 +48,7 @@ func DockerInDocker(cfg setting.DockerInDocker) check.Check {
 
 func dockerInDockerOf(doc *document.Document, cfg setting.DockerInDocker) dockerInDockerInput {
 	in := dockerInDockerInput{
+		Root:   tlsVariablesOf(doc.CI, doc.CI.Variables, ""),
 		Jobs:   []serviceJob{},
 		Config: dockerInDockerSettings{DetectInsecureDaemon: cfg.DetectInsecureDaemon},
 	}
@@ -51,12 +56,7 @@ func dockerInDockerOf(doc *document.Document, cfg setting.DockerInDocker) docker
 		if len(job.Services) == 0 {
 			continue
 		}
-		sj := serviceJob{
-			Name:       job.Name,
-			Services:   []service{},
-			TLSCertDir: lookup(doc.CI, job, "DOCKER_TLS_CERTDIR"),
-			DockerHost: lookup(doc.CI, job, "DOCKER_HOST"),
-		}
+		sj := serviceJob{Name: job.Name, Services: []service{}, tlsVariables: tlsVariablesOf(doc.CI, job.Variables, job.Name)}
 		for _, s := range job.Services {
 			name, tag := image.NameAndTag(s.Name)
 			sj.Services = append(sj.Services, service{Ref: s.Name, Name: name, Tag: tag, File: s.Plumber.File, Line: s.Plumber.Line})
@@ -66,11 +66,14 @@ func dockerInDockerOf(doc *document.Document, cfg setting.DockerInDocker) docker
 	return in
 }
 
-func lookup(ci *model.Config, job model.Job, name string) []document.WrittenVariable {
-	out := []document.WrittenVariable{}
-	for _, v := range slices.Concat(document.WrittenVariablesIn(ci, job.Variables, job.Name), document.WrittenVariablesIn(ci, ci.Variables, "")) {
-		if v.Key == name {
-			out = append(out, v)
+func tlsVariablesOf(ci *model.Config, vars map[string]model.Variable, job string) tlsVariables {
+	out := tlsVariables{TLSCertDir: []document.WrittenVariable{}, DockerHost: []document.WrittenVariable{}}
+	for _, v := range document.WrittenVariablesIn(ci, vars, job) {
+		switch v.Key {
+		case "DOCKER_TLS_CERTDIR":
+			out.TLSCertDir = append(out.TLSCertDir, v)
+		case "DOCKER_HOST":
+			out.DockerHost = append(out.DockerHost, v)
 		}
 	}
 	return out
