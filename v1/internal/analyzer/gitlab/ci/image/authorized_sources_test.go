@@ -2,6 +2,7 @@ package image
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,6 +14,7 @@ import (
 	sharedimage "github.com/getplumber/plumber/v1/internal/analyzer/shared/image"
 	"github.com/getplumber/plumber/v1/internal/check"
 	configci "github.com/getplumber/plumber/v1/internal/config/gitlab/ci"
+	"github.com/getplumber/plumber/v1/internal/glob"
 )
 
 func TestAuthorizedSources(t *testing.T) {
@@ -55,6 +57,11 @@ func TestAuthorizedSourcesInputOf(t *testing.T) {
 			}`,
 		},
 		{
+			name:     "a pattern without a registry also gets Docker Hub's",
+			settings: configci.AuthorizedSources{TrustedURLs: []string{"acme/*"}},
+			want:     `{"images": [], "config": {"trusted_urls": ["acme/*", "docker.io/acme/*"], "trust_docker_hub_official_images": false}}`,
+		},
+		{
 			name:   "another registry",
 			images: []sharedimage.Image{{Ref: "ghcr.io/acme/app:1", Resolved: true}},
 			want: `{
@@ -82,5 +89,22 @@ func TestAuthorizedSourcesInputOf(t *testing.T) {
 			require.NoError(t, err)
 			assert.JSONEq(t, tt.want, string(data))
 		})
+	}
+}
+
+func TestAuthorizedSourcesDefaultPatterns(t *testing.T) {
+	t.Parallel()
+	patterns := sharedimage.SourcePatterns(configci.Default().Image.AuthorizedSources.TrustedURLs)
+	seen := map[string]bool{}
+	for _, pattern := range patterns {
+		assert.False(t, seen[pattern], "%s is in the list twice", pattern)
+		seen[pattern] = true
+		if strings.Contains(pattern, "$") {
+			continue
+		}
+		source, _ := sharedimage.SourceOf(strings.ReplaceAll(pattern, "*", "x"))
+		expression, err := glob.Regexp(pattern)
+		require.NoError(t, err)
+		assert.Regexp(t, expression, source, "%s matches no image", pattern)
 	}
 }

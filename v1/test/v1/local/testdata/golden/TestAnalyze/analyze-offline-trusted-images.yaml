@@ -1,0 +1,28 @@
+command: plumber analyze --offline --controls gitlab.ci.image -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    },
+    "findings": [
+      {
+        "code": "GL-CI-IMAGE-1",
+        "analyzer": "gitlab",
+        "control": "ci.image",
+        "severity": "info",
+        "file": ".gitlab-ci.yml",
+        "line": 14,
+        "job": "other",
+        "image": "otherorg/app:1",
+        "message": "Job `other` uses image `docker.io/otherorg/app:1` from an unauthorized source."
+      }
+    ]
+  }
+stderr: |
+  WRN found 1 finding
+  WRN Plumber Score 99 / 100 (A), below the minimum of 100: nothing significant
+    to accept this score, run with --min-score A (or --min-score 99), or set it in .plumber.yaml:
+      analyze:
+        min_score: A

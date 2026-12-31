@@ -40,6 +40,7 @@ func TestCanonicalRepository(t *testing.T) {
 		{name: "Docker Hub namespace", image: "acme/app", want: "docker.io/acme/app"},
 		{name: "Docker Hub alias", image: "index.docker.io/acme/app", want: "docker.io/acme/app"},
 		{name: "official image on docker.io", image: "docker.io/debian", want: "docker.io/library/debian"},
+		{name: "official image with library", image: "docker.io/library/debian", want: "docker.io/library/debian"},
 		{name: "another registry", image: "ghcr.io/acme/app", want: "ghcr.io/acme/app"},
 		{name: "localhost", image: "localhost/app", want: "localhost/app"},
 	}
@@ -65,7 +66,11 @@ func TestSourceOf(t *testing.T) {
 		{name: "official image, untagged: no tag is added", ref: "node", want: want{source: "docker.io/node", official: true}},
 		{name: "Docker Hub namespace", ref: "acme/app:1", want: want{source: "docker.io/acme/app:1"}},
 		{name: "Docker Hub alias", ref: "index.docker.io/acme/app:1", want: want{source: "docker.io/acme/app:1"}},
-		{name: "library isn't added", ref: "docker.io/library/node:22", want: want{source: "docker.io/library/node:22"}},
+		{name: "library isn't added", ref: "docker.io/library/node:22", want: want{source: "docker.io/library/node:22", official: true}},
+		{name: "library on a Docker Hub alias", ref: "registry.hub.docker.com/library/node:22", want: want{source: "docker.io/library/node:22", official: true}},
+		{name: "library without a registry", ref: "library/node:22", want: want{source: "docker.io/library/node:22", official: true}},
+		{name: "a folder of library isn't official", ref: "docker.io/library/acme/node:22", want: want{source: "docker.io/library/acme/node:22"}},
+		{name: "library on another registry", ref: "ghcr.io/library/node:22", want: want{source: "ghcr.io/library/node:22"}},
 		{name: "registry with a port", ref: "localhost:5000/team/app:1", want: want{source: "localhost:5000/team/app:1"}},
 		{name: "localhost", ref: "localhost/app", want: want{source: "localhost/app"}},
 		{name: "digest", ref: "node@sha256:ab", want: want{source: "docker.io/node@sha256:ab", official: true}},
@@ -101,6 +106,28 @@ func TestRepositoryKey(t *testing.T) {
 		t.Run(tt.ref, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, want{key: RepositoryKey(tt.ref)})
+		})
+	}
+}
+
+func TestSourcePatterns(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name     string
+		patterns []string
+		want     []string
+	}{
+		{name: "a registry", patterns: []string{"ghcr.io/acme/*", "localhost:5000/*"}, want: []string{"ghcr.io/acme/*", "localhost:5000/*"}},
+		{name: "a namespace without a registry", patterns: []string{"myorg/*"}, want: []string{"myorg/*", "docker.io/myorg/*"}},
+		{name: "a name without a registry", patterns: []string{"node:*"}, want: []string{"node:*", "docker.io/node:*"}},
+		{name: "a Docker Hub alias", patterns: []string{"registry.hub.docker.com/acme/*"}, want: []string{"registry.hub.docker.com/acme/*", "docker.io/acme/*"}},
+		{name: "a glob that covers several registries is kept", patterns: []string{"*/acme/tool:*"}, want: []string{"*/acme/tool:*", "docker.io/*/acme/tool:*"}},
+		{name: "no pattern", want: []string{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, SourcePatterns(tt.patterns))
 		})
 	}
 }

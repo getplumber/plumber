@@ -501,8 +501,8 @@ Verifies that container images referenced in the pipeline are pulled only from a
 | Key | Type | Description |
 |---|---|---|
 | `enabled` | bool | Turns the check on or off. On by default. |
-| `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. |
-| `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as nginx or alpine. |
+| `trusted_urls` | list of strings | List of trusted registry URLs or patterns; supports wildcards. A pattern without a registry, such as `myorg/*`, is on Docker Hub. |
+| `trust_docker_hub_official_images` | bool | Trusts official Docker Hub images, such as `nginx` or `docker.io/library/nginx`. |
 
 #### `gitlab.ci.image.forbidden_tags`
 

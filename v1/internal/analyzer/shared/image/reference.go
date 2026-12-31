@@ -30,7 +30,10 @@ func NameAndTag(ref string) (name, tag string) {
 	return parsed.Name, parsed.Tag
 }
 
-const dockerHub = "docker.io"
+const (
+	dockerHub         = "docker.io"
+	officialNamespace = "library/"
+)
 
 var hubAliases = []string{"index.docker.io", "registry-1.docker.io", "registry.hub.docker.com"}
 
@@ -54,13 +57,13 @@ func RepositoryKey(ref string) string {
 }
 
 func official(registry, rest string) bool {
-	return registry == dockerHub && !strings.Contains(rest, "/")
+	return registry == dockerHub && !strings.Contains(strings.TrimPrefix(rest, officialNamespace), "/")
 }
 
 func canonicalRepository(name string) string {
 	registry, rest := splitRegistry(name)
 	if official(registry, rest) {
-		rest = "library/" + rest
+		rest = officialNamespace + strings.TrimPrefix(rest, officialNamespace)
 	}
 	return registry + "/" + rest
 }
@@ -68,6 +71,17 @@ func canonicalRepository(name string) string {
 func SourceOf(ref string) (source string, isOfficial bool) {
 	registry, rest := splitRegistry(ref)
 	return registry + "/" + rest, official(registry, rest)
+}
+
+func SourcePatterns(patterns []string) []string {
+	out := make([]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		out = append(out, pattern)
+		if withRegistry, _ := SourceOf(pattern); withRegistry != pattern {
+			out = append(out, withRegistry)
+		}
+	}
+	return out
 }
 
 func canonicalPattern(pattern string) string {
