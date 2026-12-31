@@ -25,6 +25,19 @@ func TestGitLabCorpus(t *testing.T) {
 	}
 }
 
+func TestGitLabV1Corpus(t *testing.T) {
+	tests := []corpusCase{
+		{name: "cli", repo: "https://gitlab.com/gitlab-org/cli", tag: "v1.141.0", commit: "891223a45848a277aa6baec87b1dfaa1a336a5c3"},
+		{name: "graphviz", repo: "https://gitlab.com/graphviz/graphviz", tag: "16.1.3", commit: "31c6e755eec2dab1fdc048e9ba6b03be920b8e7a"},
+		{name: "fdroidserver", repo: "https://gitlab.com/fdroid/fdroidserver", tag: "2.4.6", commit: "1e060942a911076d284061fa9974762b2aec5fd2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runV1Corpus(t, providerGitLab, tt)
+		})
+	}
+}
+
 const gitlabCIFile = ".gitlab-ci.yml"
 
 func gitlabCIJobs(t *testing.T, tt corpusCase) map[string]bool {

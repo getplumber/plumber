@@ -64,7 +64,8 @@ v1/
         image/               image references
         refpattern/          branch and tag patterns
         runner/              the labels of runners, and what a job needs one for
-      registry/              builds every analyzer from the configuration, and lists their flags
+      registry/              builds every analyzer from the configuration, and lists their flags and
+                             the token rights of each control
     plan/                    picks the analyzers and controls of a run, runs them and merges their findings
     check/                   checks, their needs, and the controls that group them
     policy/                  compiles the embedded Rego and evaluates one check's policy

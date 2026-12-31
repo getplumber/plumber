@@ -10,8 +10,14 @@ type Config interface {
 	IsEnabled() bool
 }
 
+type Right struct {
+	Name     string
+	EveryRun bool
+}
+
 type Need struct {
 	Name     string
+	Right    Right
 	Paths    []string
 	Offline  bool
 	Optional bool

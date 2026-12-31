@@ -1,9 +1,18 @@
 command: plumber explain --help
 exit: 0
 stdout: |
-  Display a control of Plumber: what it checks, and every issue code it can
-  raise, with the setting of .plumber.yaml that turns it on, its
-  description, its remediation and its documentation link.
+  Display a control of Plumber: what it checks, the rights it needs from the
+  token, and every issue code it can raise, with the setting of .plumber.yaml
+  that turns it on, its description, its remediation and its documentation link.
+
+  A check without a needed right doesn't run, except that GitLab shows a policy
+  project the token can't read as missing. Without an optional one it runs,
+  but it can miss a finding or say less about it.
+
+  A right covers the repository, and the private actions, includes and components
+  it imports. The attack paths of any control also read the states of the
+  workflows on GitHub (Actions: read), and the CI/CD variables on GitLab
+  (Maintainer role).
 
   A control is named by its path in .plumber.yaml, such as gitlab.ci.image. Use
   --list to see all available controls, by analyzer.
