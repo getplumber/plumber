@@ -11,6 +11,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	gitlab "gitlab.com/gitlab-org/api/client-go"
 )
 
 func errorContains(part string) assert.ErrorAssertionFunc {
@@ -73,7 +74,10 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 	return srv, got
 }
 
-const projectPath = "/api/v4/projects/g%2Fp"
+const (
+	graphqlPath = "/api/graphql"
+	projectPath = "/api/v4/projects/g%2Fp"
+)
 
 func commitPath(ref string) string { return projectPath + "/repository/commits/" + ref }
 
@@ -248,31 +252,76 @@ func setToken(t *testing.T, env map[string]string) {
 }
 
 //nolint:paralleltest // it sets the token variables, which the whole package shares
-func TestClientToken(t *testing.T) {
-	type want struct {
-		error assert.ErrorAssertionFunc
-		token string
-	}
+func TestClientReadToken(t *testing.T) {
 	tests := []struct {
 		name string
 		env  map[string]string
 		own  string
-		want want
+		want string
 	}{
-		{name: "GITLAB_TOKEN", env: map[string]string{"GITLAB_TOKEN": "glt"}, want: want{error: assert.NoError, token: "glt"}},
-		{
-			name: "GITHUB_TOKEN is not read",
-			env:  map[string]string{"GITHUB_TOKEN": "ght"},
-			want: want{error: errorContains("GitLab needs a token: export GITLAB_TOKEN")},
-		},
-		{name: "the client's own token wins", env: map[string]string{"GITLAB_TOKEN": "env"}, own: "own", want: want{error: assert.NoError, token: "own"}},
+		{name: "GITLAB_TOKEN", env: map[string]string{"GITLAB_TOKEN": "glt"}, want: "glt"},
+		{name: "GITHUB_TOKEN is not read", env: map[string]string{"GITHUB_TOKEN": "ght"}},
+		{name: "the client's own token wins", env: map[string]string{"GITLAB_TOKEN": "env"}, own: "own", want: "own"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			setToken(t, tt.env)
-			got, err := (&Client{Token: tt.own}).readToken()
+			assert.Equal(t, tt.want, (&Client{Token: tt.own}).readToken())
+		})
+	}
+}
+
+func testSession(t *testing.T, srv *httptest.Server, auth gitlab.AuthSource) *Session {
+	t.Helper()
+	api, err := gitlab.NewAuthSourceClient(auth, gitlab.WithBaseURL(srv.URL), gitlab.WithHTTPClient(srv.Client()))
+	require.NoError(t, err)
+	return &Session{API: api, Path: "g/p"}
+}
+
+func TestSessionReadPublicProject(t *testing.T) {
+	t.Parallel()
+	const mayBePrivate = "project g/p not found, or it may be private: export GITLAB_TOKEN to read it"
+	project := route{anonymous: true, body: `{"id": 1, "default_branch": "main", "path_with_namespace": "new/p"}`}
+	refusal := func(status int) route { return route{anonymous: true, status: status, body: `{"message": "no"}`} }
+	answer := func(body string) route { return route{anonymous: true, body: body} }
+	type want struct {
+		ciFile string
+		error  assert.ErrorAssertionFunc
+	}
+	tests := []struct {
+		name   string
+		routes map[string]route
+		want   want
+	}{
+		{
+			name:   "the CI file of the settings",
+			routes: map[string]route{projectPath: project, graphqlPath: answer(`{"data": {"project": {"ciConfigPathOrDefault": "ci/main.yml"}}}`)},
+			want:   want{ciFile: "ci/main.yml", error: assert.NoError},
+		},
+		{name: "project not found", routes: map[string]route{projectPath: refusal(http.StatusNotFound)}, want: want{error: errorContains(mayBePrivate)}},
+		{name: "instance closed to anonymous readers", routes: map[string]route{projectPath: refusal(http.StatusUnauthorized)}, want: want{error: errorContains(mayBePrivate)}},
+		{name: "public project with a private repository", routes: map[string]route{projectPath: answer(`{"id": 1}`)}, want: want{error: errorContains(mayBePrivate)}},
+		{name: "failed read", routes: map[string]route{projectPath: refusal(http.StatusBadRequest)}, want: want{error: errorContains("read g/p: ")}},
+		{
+			name:   "CI file path refused",
+			routes: map[string]route{projectPath: project, graphqlPath: refusal(http.StatusForbidden)},
+			want:   want{error: errorContains("read g/p: the path of the CI file: ")},
+		},
+		{
+			name:   "no answer for the CI file path",
+			routes: map[string]route{projectPath: project, graphqlPath: answer(`{"data": {"project": null}}`)},
+			want:   want{error: errorContains("read g/p: the path of the CI file: GitLab gave no answer")},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := server(t, tt.routes)
+			p, err := testSession(t, srv, gitlab.Unauthenticated{}).readPublicProject(t.Context())
 			tt.want.error(t, err)
-			assert.Equal(t, tt.want.token, got)
+			if err == nil {
+				assert.Equal(t, tt.want.ciFile, p.CIConfigPath)
+			}
 		})
 	}
 }

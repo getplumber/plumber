@@ -27,7 +27,7 @@ func (r *reader) policyProject(ctx context.Context) (model.PolicyProject, error)
 			} `json:"securityPolicyProject"`
 		} `json:"project"`
 	}
-	if err := r.graphql(ctx, policyProjectQuery, r.s.Project.PathWithNamespace, &data); err != nil {
+	if err := r.s.Query(ctx, policyProjectQuery, r.s.Project.PathWithNamespace, &data); err != nil {
 		return model.PolicyProject{}, err
 	}
 	project := data.Project

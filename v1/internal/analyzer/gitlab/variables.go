@@ -3,13 +3,13 @@ package gitlab
 import (
 	"context"
 	"errors"
-	"net/http"
 	"strings"
 	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 const perPage = 100
@@ -55,13 +55,17 @@ func collect[T any](list func(gitlab.PaginationOptionFunc) ([]T, *gitlab.Respons
 }
 
 func (r *reader) notRead(owner string, err error) {
-	if err != nil && !errors.Is(err, gitlab.ErrNotFound) && !isForbidden(err) {
+	if err != nil && !errors.Is(err, gitlab.ErrNotFound) && !providergitlab.Forbidden(err) {
 		r.log.Debug().Msgf("%s: CI/CD variables not read: %v", owner, err)
 		r.degraded.NotRead("the CI/CD variables of "+owner, reason(err))
 	}
 }
 
 func (r *reader) projectVariables(ctx context.Context) ([]*gitlab.ProjectVariable, error) {
+	if r.s.Anonymous {
+		r.degraded.NotRead("the CI/CD variables of project "+r.s.Path, reason(errNoToken))
+		return nil, errNoToken
+	}
 	if level := r.access(); level != gitlab.NoPermissions && level < gitlab.MaintainerPermissions {
 		return nil, errMissingRight
 	}
@@ -114,8 +118,4 @@ func (r *reader) groups() []string {
 		out = append(out, strings.Join(parts[:i+1], "/"))
 	}
 	return out
-}
-
-func isForbidden(err error) bool {
-	return gitlab.HasStatusCode(err, http.StatusUnauthorized) || gitlab.HasStatusCode(err, http.StatusForbidden)
 }

@@ -46,7 +46,7 @@ type runnerJob struct {
 }
 
 func AuthorizedRunners(cfg setting.AuthorizedRunners, declared []config.Capability) check.Check {
-	needs := []check.Need{need.Pipeline, check.Optional(need.Project)}
+	needs := []check.Need{need.Pipeline, need.Includes, check.Optional(need.Project)}
 	if !cfg.AppliesTo.AllJobs {
 		needs = append(needs, check.Optional(need.VariableValues), need.Scripts)
 	}

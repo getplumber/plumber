@@ -20,7 +20,7 @@ func TestHardcodedJobs(t *testing.T) {
 	ck := HardcodedJobs(cfg)
 	assert.Equal(t, "hardcoded_jobs", ck.Name)
 	assert.Equal(t, "gitlab.ci.jobs.hardcoded_jobs", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, need.Includes}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

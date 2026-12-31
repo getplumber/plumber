@@ -12,8 +12,10 @@ var (
 
 var (
 	Pipeline          = check.Need{Name: "pipeline", Right: Reporter, Offline: true}
+	Includes          = check.Need{Name: "all includes", Right: Reporter, Offline: true}
 	VariableValues    = check.Need{Name: "variables", Right: GroupOwner}
 	Project           = check.Need{Name: "project", Right: Reporter}
+	Registry          = check.Need{Name: "registry address", Right: Reporter}
 	IncludeRefs       = check.Need{Name: "refs", Right: Reporter}
 	Scripts           = check.Need{Name: "scripts", Right: Reporter, Offline: true}
 	IncludeVersions   = check.Need{Name: "versions", Right: Reporter}

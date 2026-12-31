@@ -41,7 +41,7 @@ type projectGroup struct {
 func AuthorizedFunctions(cfg configci.AuthorizedFunctions) check.Check {
 	return check.New("authorized_functions", "gitlab.ci.run.authorized_functions", cfg, func(doc *document.Document) (any, error) {
 		return functionSourcesOf(doc, cfg), nil
-	}).WithNeeds(need.Pipeline, check.Optional(need.Project))
+	}).WithNeeds(need.Pipeline, check.Optional(need.Project), check.Optional(need.Registry))
 }
 
 func functionSourcesOf(doc *document.Document, cfg configci.AuthorizedFunctions) functionSourcesInput {

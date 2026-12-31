@@ -10,5 +10,5 @@ import (
 func RequiredTemplates(cfg configci.RequiredTemplates) check.Check {
 	return check.New("required_templates", "gitlab.ci.include.required_templates", cfg, func(doc *document.Document) (any, error) {
 		return requiredOf(doc, false, cfg.Required), nil
-	}).WithNeeds(need.Pipeline)
+	}).WithNeeds(need.Pipeline, need.Includes)
 }

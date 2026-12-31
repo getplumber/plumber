@@ -19,7 +19,7 @@ func TestForbiddenVersions(t *testing.T) {
 		needs   []check.Need
 		notices []check.OfflineNotice
 	}
-	needs := []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableSettings)}
+	needs := []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Registry), check.Optional(need.VariableSettings)}
 	tests := []struct {
 		name string
 		cfg  configci.ForbiddenVersions

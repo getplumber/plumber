@@ -21,7 +21,7 @@ func TestUnverifiedScripts(t *testing.T) {
 	ck := UnverifiedScripts(cfg)
 	assert.Equal(t, "unverified_scripts", ck.Name)
 	assert.Equal(t, "gitlab.ci.script.unverified_scripts", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.VariableSettings)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.Project), check.Optional(need.Registry), check.Optional(need.VariableSettings)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

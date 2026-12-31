@@ -20,7 +20,11 @@ import (
 	"github.com/getplumber/plumber/v1/internal/provider"
 )
 
-const timeout = 60 * time.Second
+const (
+	timeout = 60 * time.Second
+
+	ciConfigPathQuery = "query($fullPath: ID!) { project(fullPath: $fullPath) { ciConfigPathOrDefault } }"
+)
 
 type Client struct {
 	log  zerolog.Logger
@@ -47,6 +51,8 @@ type Session struct {
 	Path    string
 	URL     string
 	token   string
+
+	Anonymous bool
 }
 
 func (c *Client) Session(ctx context.Context) (*Session, error) {
@@ -55,16 +61,19 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if c.sess != nil {
 		return c.sess, nil
 	}
-	tok, err := c.readToken()
-	if err != nil {
-		return nil, err
-	}
+	tok := c.readToken()
 	hc := c.httpClient()
-	gl, err := gitlab.NewClient(tok, gitlab.WithBaseURL(c.URL), gitlab.WithHTTPClient(hc), gitlab.WithCustomLimiter(rate.NewLimiter(rate.Inf, 0)))
+	var auth gitlab.AuthSource = gitlab.AccessTokenAuthSource{Token: tok}
+	if tok == "" {
+		auth = gitlab.Unauthenticated{}
+		hc.Transport = rateLimit{base: hc.Transport, url: c.URL}
+		c.log.Warn().Msg("no token: only public data is read. Export GITLAB_TOKEN to run every check")
+	}
+	gl, err := gitlab.NewAuthSourceClient(auth, gitlab.WithBaseURL(c.URL), gitlab.WithHTTPClient(hc), gitlab.WithCustomLimiter(rate.NewLimiter(rate.Inf, 0)))
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{API: gl, HTTP: hc, Host: c.host, Path: c.path, URL: c.URL, token: tok}
+	s := &Session{API: gl, HTTP: hc, Host: c.host, Path: c.path, URL: c.URL, token: tok, Anonymous: tok == ""}
 	if s.Project, s.SHA, err = s.resolve(ctx, c.ref); err != nil {
 		return nil, err
 	}
@@ -91,13 +100,15 @@ func (s *Session) resolve(ctx context.Context, ref string) (*gitlab.Project, str
 	if ref != "" {
 		wg.Go(func() { readCommit(ref) })
 	}
-	p, _, err := s.API.Projects.GetProject(s.Path, nil, gitlab.WithContext(ctx))
+	read := s.readProject
+	if s.Anonymous {
+		read = s.readPublicProject
+	}
+	p, err := read(ctx)
 	wg.Wait()
 	switch {
-	case errors.Is(err, gitlab.ErrNotFound):
-		return nil, "", fmt.Errorf("project %s not found, or the token can't read it", s.Path)
 	case err != nil:
-		return nil, "", fmt.Errorf("read %s: %w", s.Path, err)
+		return nil, "", err
 	case ref == "" && p.DefaultBranch == "":
 		return nil, "", fmt.Errorf("project %s has no commit on its default branch", s.Path)
 	case ref == "":
@@ -109,20 +120,61 @@ func (s *Session) resolve(ctx context.Context, ref string) (*gitlab.Project, str
 	case errors.Is(commitErr, gitlab.ErrNotFound):
 		return nil, "", fmt.Errorf("project %s has no commit on its default branch", s.Path)
 	case commitErr != nil:
-		return nil, "", fmt.Errorf("read %s: %w", s.Path, commitErr)
+		return nil, "", s.readError(commitErr)
 	}
 	return p, commit.ID, nil
+}
+
+func (s *Session) readProject(ctx context.Context) (*gitlab.Project, error) {
+	p, _, err := s.API.Projects.GetProject(s.Path, nil, gitlab.WithContext(ctx))
+	switch {
+	case errors.Is(err, gitlab.ErrNotFound):
+		return nil, fmt.Errorf("project %s not found, or the token can't read it", s.Path)
+	case err != nil:
+		return nil, s.readError(err)
+	}
+	return p, nil
+}
+
+func (s *Session) readPublicProject(ctx context.Context) (*gitlab.Project, error) {
+	p, _, err := s.API.Projects.GetProject(s.Path, nil, gitlab.WithContext(ctx))
+	switch {
+	case errors.Is(err, gitlab.ErrNotFound), Forbidden(err), err == nil && p.DefaultBranch == "":
+		return nil, fmt.Errorf("project %s not found, or it may be private: export GITLAB_TOKEN to read it", s.Path)
+	case err != nil:
+		return nil, s.readError(err)
+	}
+	if p.CIConfigPath, err = s.readCIConfigPath(ctx, p.PathWithNamespace); err != nil {
+		return nil, s.readError(fmt.Errorf("the path of the CI file: %w", err))
+	}
+	return p, nil
+}
+
+func (s *Session) readCIConfigPath(ctx context.Context, fullPath string) (string, error) {
+	var data struct {
+		Project *struct {
+			Path string `json:"ciConfigPathOrDefault"`
+		} `json:"project"`
+	}
+	if err := s.Query(ctx, ciConfigPathQuery, fullPath, &data); err != nil {
+		return "", err
+	}
+	if data.Project == nil {
+		return "", errors.New("GitLab gave no answer")
+	}
+	return data.Project.Path, nil
+}
+
+func (s *Session) readError(err error) error {
+	return fmt.Errorf("read %s: %w", s.Path, err)
 }
 
 func (*Client) Name() string {
 	return provider.GitLab
 }
 
-func (c *Client) readToken() (string, error) {
-	if tok := cmp.Or(c.Token, os.Getenv("GITLAB_TOKEN")); tok != "" {
-		return tok, nil
-	}
-	return "", errors.New("GitLab needs a token: export GITLAB_TOKEN")
+func (c *Client) readToken() string {
+	return cmp.Or(c.Token, os.Getenv("GITLAB_TOKEN"))
 }
 
 func (c *Client) httpClient() *http.Client {
