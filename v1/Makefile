@@ -1,4 +1,4 @@
-.PHONY: test versions check-version-golangci-lint check-version-regal check-version-opa test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-corpus test-corpus-github test-corpus-gitlab test-rego lint lint-go lint-rego
+.PHONY: test versions check-version-golangci-lint check-version-regal check-version-opa test-integration test-integration-v0 test-integration-v1 test-e2e test-e2e-github test-e2e-gitlab test-e2e-v1-github test-e2e-v1-gitlab test-corpus test-corpus-github test-corpus-gitlab test-corpus-v1 test-rego lint lint-go lint-rego
 
 # Run from the repository root with `make -C v1 <target>`.
 
@@ -83,6 +83,8 @@ test-e2e-v1-gitlab:
 # A row runs both binaries one after the other, so a provider gets 60 minutes.
 # A slow row, gitlab-org/gitlab at about 8 minutes for the old CLI, is skipped
 # until the end of the refactoring. PLUMBER_CORPUS_SLOW=1 runs it.
+# test-corpus also runs the rows that only v1 analyzes. test-corpus-v1 runs them
+# alone, and the targets of one provider leave them out.
 CORPUS := go test -tags cli,corpus -count=1 -p 1 -v
 
 test-corpus:
@@ -93,6 +95,9 @@ test-corpus-github:
 
 test-corpus-gitlab:
 	$(CORPUS) -timeout 60m -run '^TestGitLabCorpus' ./test/corpus
+
+test-corpus-v1:
+	$(CORPUS) -timeout 30m -run 'V1Corpus$$' ./test/corpus
 
 # The Rego policies of internal/policy/policies (docs/architecture.md,
 # "Policies"). test-rego and lint-rego run the opa and regal on PATH: install
