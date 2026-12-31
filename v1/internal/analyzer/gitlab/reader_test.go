@@ -16,6 +16,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/provider"
 	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
+	"github.com/getplumber/plumber/v1/internal/report"
 )
 
 func write(t *testing.T, w http.ResponseWriter, body string) {
@@ -72,7 +73,10 @@ func server(t *testing.T, routes map[string]route) (*httptest.Server, *requests)
 	return srv, got
 }
 
-const projectPath = "/api/v4/projects/g%2Fp"
+const (
+	graphqlPath = "/api/graphql"
+	projectPath = "/api/v4/projects/g%2Fp"
+)
 
 const commitPath = projectPath + "/repository/commits/main"
 
@@ -161,6 +165,33 @@ func TestReaderDescribe(t *testing.T) {
 			routes[projectPath] = route{body: tt.project}
 			srv, _ := server(t, routes)
 			assert.Equal(t, tt.want.project, testReader(t, srv, &bytes.Buffer{}).describe())
+		})
+	}
+}
+
+func TestReaderNoteRegistry(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name      string
+		host      string
+		anonymous bool
+		want      []report.Degradation
+	}{
+		{name: "gitlab.com without a token", host: "gitlab.com", anonymous: true},
+		{name: "another host with a token", host: "gitlab.corp.io"},
+		{
+			name: "another host without a token", host: "gitlab.corp.io", anonymous: true,
+			want: []report.Degradation{{Subject: "the address of the container registry", Reason: "GitLab doesn't show it without a token, so registry.gitlab.corp.io is used"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			srv, _ := server(t, projectRoutes())
+			r := testReader(t, srv, &bytes.Buffer{})
+			r.degraded, r.s.Anonymous, r.s.Host = &analyzer.Degraded{}, tt.anonymous, tt.host
+			r.noteRegistry()
+			assert.Equal(t, tt.want, r.degraded.List())
 		})
 	}
 }

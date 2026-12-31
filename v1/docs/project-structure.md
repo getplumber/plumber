@@ -72,6 +72,30 @@ gitlab-org/gitlab: v1 takes 3 to 8 seconds a row. Until the end of the refactori
 gitlab-org/gitlab row, and the four others take 2 to 3 minutes. `PLUMBER_CORPUS_SLOW=1 make -C v1 test-corpus-gitlab`
 runs it.
 
+### Projects that only v1 analyzes
+
+`TestGitHubV1Corpus` and `TestGitLabV1Corpus` analyze other projects with v1 alone, at a pinned tag, and compare the
+findings with `testdata/findings/<provider>/<row>.yaml`. That file maps each finding to its count, and has the exit code.
+These rows need no fork, and they are what stays of the corpus once the old CLI is gone.
+
+| Provider | Repository | Tag |
+|---|---|---|
+| GitHub | [cli/cli](https://github.com/cli/cli) | v2.108.0 |
+| GitHub | [aquasecurity/trivy](https://github.com/aquasecurity/trivy) | v0.77.0 |
+| GitHub | [helm/helm](https://github.com/helm/helm) | v4.3.3 |
+| GitHub | [goreleaser/goreleaser](https://github.com/goreleaser/goreleaser) | v2.20.7 |
+| GitLab | [gitlab-org/cli](https://gitlab.com/gitlab-org/cli) | v1.141.0 |
+| GitLab | [graphviz/graphviz](https://gitlab.com/graphviz/graphviz) | 16.1.3 |
+| GitLab | [fdroid/fdroidserver](https://gitlab.com/fdroid/fdroidserver) | 2.4.6 |
+
+A finding that can change with no new commit isn't compared. `testdata/v1.plumber.yaml` turns off the checks that read
+the project settings or the current state of another repository: its advisories, stars, archived flag, versions, branches,
+tags and sources. The rows also leave out every finding in a file of another repository, even at a commit, because the
+import that leads to it can be on a branch or a tag.
+
+Run them with `make -C v1 test-corpus-v1`. [test/README.md](../test/README.md#adding-a-corpus-project) says how to add
+one.
+
 ## Rewrite order
 
 Each step is one issue, with one PR or a stack of PRs (rule 9 of [AGENTS.md](../AGENTS.md)) against `release/v1`,

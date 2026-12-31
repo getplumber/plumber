@@ -82,6 +82,7 @@ make -C v1 test-e2e             # both e2e suites. Needs GITHUB_TOKEN (or GH_TOK
 make -C v1 test-e2e-github      # one provider, both CLIs (or test-e2e-gitlab)
 make -C v1 test-e2e-v1-github   # one provider, the rewrite only (or test-e2e-v1-gitlab)
 make -C v1 test-corpus          # the reference harness, by hand, never on a PR. Needs both tokens. -github or -gitlab runs one
+make -C v1 test-corpus-v1       # its projects that only v1 analyzes, in under a minute
 make -C v1 test-rego            # the policies' tests, failing below 100% coverage. Needs opa
 make -C v1 lint                 # golangci-lint, Regal, opa fmt and opa check. Needs opa and regal
 ```

@@ -20,7 +20,7 @@ func TestForbiddenTags(t *testing.T) {
 	ck := ForbiddenTags(cfg)
 	assert.Equal(t, "forbidden_tags", ck.Name)
 	assert.Equal(t, "gitlab.ci.image.forbidden_tags", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.VariableValues), check.Optional(need.Project), check.Optional(need.VariableSettings)}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, check.Optional(need.VariableValues), check.Optional(need.Project), check.Optional(need.Registry), check.Optional(need.VariableSettings)}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{Plumber: model.ConfigFacts{Path: ".gitlab-ci.yml"}, Jobs: []model.Job{{Name: "build", Image: &model.Image{Name: "node", Plumber: model.ImageFacts{Line: 2}}}}}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

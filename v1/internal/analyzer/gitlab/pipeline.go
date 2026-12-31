@@ -16,6 +16,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
+	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
 const parallelReads = 8
@@ -40,13 +41,20 @@ func ciConfigPath(p *gitlab.Project) string {
 	return strings.TrimPrefix(cmp.Or(p.CIConfigPath, ConfigPath), "/")
 }
 
-var errInvalidPipeline = errors.New("GitLab finds the pipeline invalid")
+var (
+	errInvalidPipeline = errors.New("GitLab finds the pipeline invalid")
+	errPublicPipeline  = errors.New("GitLab finds the pipeline invalid without a token")
+)
 
 func (r *reader) lint(ctx context.Context) (*gitlab.ProjectLintResult, error) {
 	res, _, err := r.s.API.Validate.ProjectLint(r.s.Project.ID, &gitlab.ProjectLintOptions{ContentRef: new(r.s.SHA)}, gitlab.WithContext(ctx))
 	switch {
+	case r.s.Anonymous && providergitlab.Forbidden(err):
+		return nil, errNoToken
 	case err != nil:
 		return nil, fmt.Errorf("the lint API failed: %w", err)
+	case !res.Valid && r.s.Anonymous:
+		return nil, fmt.Errorf("%w: %s", errPublicPipeline, strings.Join(res.Errors, "; "))
 	case !res.Valid:
 		return nil, fmt.Errorf("%w: %s", errInvalidPipeline, strings.Join(res.Errors, "; "))
 	}

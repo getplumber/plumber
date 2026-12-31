@@ -35,7 +35,7 @@ type repositoryRefs struct {
 }
 
 func refused(err error) bool {
-	return err != nil && reason(err) == missingRight
+	return errors.Is(err, errNoToken) || err != nil && reason(err) == missingRight
 }
 
 func (r *importReader) readPublic(ctx context.Context, s *providergithub.Session, level []imported, definitions []definition) {
@@ -83,7 +83,7 @@ func (r *importReader) readRefs(ctx context.Context, s *providergithub.Session, 
 				refs.commits, err = s.Public.Refs(ctx, ref.Owner, ref.Repo)
 				return err
 			})
-			r.in.Log.Debug().Err(refs.err).Msgf("github: %s refuses the token, so its public files are read without it", name)
+			r.in.Log.Debug().Err(refs.err).Msgf("github: the public files of %s are read without a token", name)
 			if errors.Is(refs.err, fs.ErrNotExist) {
 				refs.err = nil
 			}

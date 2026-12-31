@@ -184,7 +184,7 @@ func (r *importReader) readSources(ctx context.Context, s *providergithub.Sessio
 	for i := range r.sources {
 		file := &r.sources[i]
 		if file.fetch.owner == "" {
-			file.fetch.owner, file.fetch.repo, file.fetch.commit = s.Owner, s.Repo, s.SHA
+			file.fetch.owner, file.fetch.repo, file.fetch.commit, file.fetch.public = s.Owner, s.Repo, s.SHA, s.Anonymous
 		}
 		results[file.fetch] = &fetched{}
 	}

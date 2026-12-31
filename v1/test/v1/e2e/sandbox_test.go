@@ -23,13 +23,13 @@ type sandbox struct {
 	envs []string
 }
 
-func newSandbox(t *testing.T, provider string, tt e2eCase, envs ...string) *sandbox {
+func newSandbox(t *testing.T, provider string, tt e2eCase) *sandbox {
 	t.Helper()
 	root := t.TempDir()
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
 	}
-	sb := &sandbox{root: root, work: filepath.Join(root, "work"), home: filepath.Join(root, "home"), envs: envs}
+	sb := &sandbox{root: root, work: filepath.Join(root, "work"), home: filepath.Join(root, "home")}
 	if err := os.Mkdir(sb.home, 0o755); err != nil {
 		t.Fatal(err)
 	}

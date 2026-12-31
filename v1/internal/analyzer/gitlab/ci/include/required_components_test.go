@@ -20,7 +20,7 @@ func TestRequiredComponents(t *testing.T) {
 	ck := RequiredComponents(cfg)
 	assert.Equal(t, "required_components", ck.Name)
 	assert.Equal(t, "gitlab.ci.include.required_components", ck.Policy)
-	assert.Equal(t, []check.Need{need.Pipeline}, ck.Needs)
+	assert.Equal(t, []check.Need{need.Pipeline, need.Includes}, ck.Needs)
 	doc := &document.Document{CI: &model.Config{}}
 	got, err := ck.Input(doc)
 	require.NoError(t, err)

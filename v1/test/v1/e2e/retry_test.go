@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,18 +19,21 @@ var githubLimit = regexp.MustCompile(`API rate limit exceeded|rate limit reached
 
 const retryWait = time.Minute
 
-func runRetrying(t *testing.T, sb *sandbox, provider string, args []string) (stdout, stderr string, code int) {
+func runRetrying(t *testing.T, sb *sandbox, provider string, tt e2eCase) (stdout, stderr string, code int) {
 	t.Helper()
 	report := filepath.Join(sb.work, "report.json")
 	for attempt := 0; ; attempt++ {
 		if err := os.Remove(report); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Fatal(err)
 		}
-		stdout, stderr, code = sb.runPlumber(t.Context(), args)
+		stdout, stderr, code = sb.runPlumber(t.Context(), tt.args)
 		if _, err := os.Stat(report); err == nil && (code == 0 || code == 1) {
 			return stdout, stderr, code
 		}
 		out := stdout + stderr
+		if tt.public && strings.Contains(out, "rate limit") {
+			t.Skip("the hourly limit of requests without a token is reached: nothing was compared")
+		}
 		if provider == providerGitHub && githubLimit.MatchString(out) {
 			t.Fatal("GitHub's API rate limit is reached: rerun after it resets, nothing was compared")
 		}

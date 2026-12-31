@@ -3,6 +3,9 @@ exit: 0
 stdout: |
   mise.sources: Where mise downloads the tools from.
 
+  Token rights:
+    Needed:       only the right to read the files of the repository
+
   MISE-SOURCES-1  mise: a tool is not trusted
     Setting:      mise.sources.tools
     Description:  A tool in a mise config matches no pattern of

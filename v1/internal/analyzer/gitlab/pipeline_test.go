@@ -85,9 +85,10 @@ func TestReadPipeline(t *testing.T) {
 		error     string
 	}
 	tests := []struct {
-		name   string
-		routes func(srv string) map[string]route
-		want   func(srv string) want
+		name      string
+		routes    func(srv string) map[string]route
+		anonymous bool
+		want      func(srv string) want
 	}{
 		{
 			name:   "resolved pipeline and its includes, each read once",
@@ -158,6 +159,38 @@ func TestReadPipeline(t *testing.T) {
 			},
 		},
 		{
+			name: "resolved pipeline refused without a token",
+			routes: func(string) map[string]route {
+				routes := projectRoutes()
+				routes[lintPath] = route{status: http.StatusUnauthorized, body: `{"message": "no"}`}
+				routes[rootPath] = route{body: "a: 1\n"}
+				return routes
+			},
+			anonymous: true,
+			want: func(string) want {
+				return want{
+					path: ".gitlab-ci.yml", root: "a: 1\n", lintError: "needs a token",
+					requests: []string{projectPath, commitPath, lintPath, rootPath},
+				}
+			},
+		},
+		{
+			name: "invalid pipeline without a token",
+			routes: func(string) map[string]route {
+				routes := projectRoutes()
+				routes[lintPath] = route{body: `{"valid": false, "errors": ["Project g/ci not found or access denied!"]}`}
+				routes[rootPath] = route{body: "a: 1\n"}
+				return routes
+			},
+			anonymous: true,
+			want: func(string) want {
+				return want{
+					path: ".gitlab-ci.yml", root: "a: 1\n", lintError: "GitLab finds the pipeline invalid without a token: Project g/ci not found or access denied!",
+					requests: []string{projectPath, commitPath, lintPath, rootPath},
+				}
+			},
+		},
+		{
 			name: "custom CI file",
 			routes: func(string) map[string]route {
 				routes := projectRoutes()
@@ -195,6 +228,7 @@ func TestReadPipeline(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			r.s.Anonymous = tt.anonymous
 			p := r.readPipeline(t.Context())
 			assert.ElementsMatch(t, want.requests, got.get(), "requests")
 			assert.Equal(t, want.path, p.ConfigPath)

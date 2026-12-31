@@ -8,7 +8,7 @@ suites work the way they do.
 |---|---|---|
 | `v0/local`, `v1/local` | Inputs that make no backend request: help, usage errors, `config`, `explain`, … | nothing |
 | `v0/e2e`, `v1/e2e` | One test per issue code, against the provider's fixture repository. The mise codes share one | a token |
-| `corpus` | Ten real projects, each analyzed with the old CLI and v1, whose findings are compared ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
+| `corpus` | Ten real projects, each analyzed with the old CLI and v1, whose findings are compared, and seven that only v1 analyzes, compared with a saved list ([Reference repositories](../docs/project-structure.md#reference-repositories)) | both tokens |
 
 `score` is different: it holds the [score cases](#the-score-cases) and runs with the unit tests, offline.
 
@@ -60,6 +60,20 @@ go test -tags cli,e2e ./test/v1/e2e -run TestGitHubIssue102 -update
 
 The flag accepts whatever the CLI printed, bugs included, so read the diff before you commit it. `TestGoldenEncode` fails
 on a golden written by hand in another YAML style. The v0 suites don't have the flag, because they go away at the switch.
+
+## Adding a corpus project
+
+1. Choose a tag that doesn't move, and add a row with its commit to `TestGitHubV1Corpus` or `TestGitLabV1Corpus`.
+2. Write its list with `-update`, then read each finding in the source of the project. A wrong finding is a bug of v1.
+   It stays in the list, since the list says what v1 finds, and the PR names it with its issue.
+3. Add the project to the table of
+   [project-structure.md](../docs/project-structure.md#projects-that-only-v1-analyzes).
+
+```sh
+go test -tags cli,corpus ./test/corpus -run 'TestGitHubV1Corpus/helm' -update
+```
+
+When a change of v1 moves a list, write it again the same way and say in the PR why each finding comes or goes.
 
 ## The score cases
 
@@ -113,6 +127,9 @@ on a CI becomes a case.
   less, they report the settings as unknown and their goldens differ.
 - Keep the settings of the fixtures: `main` protected without code owner approval on both. On GitLab, also keep merge
   commits, let committers approve and link no security policy project.
+- Keep both fixtures public, with their repository: the rows of `TestGitHubWithoutToken` and `TestGitLabWithoutToken`
+  read them with no token. Each host allows 60 such requests an hour from one address, and the row is skipped once they
+  are used.
 - Keep `main` of both fixtures without a mise config, for row 1010.
 - Keep the `action` branch on the GitHub fixture, and its commit: row 718 uses its action.
 - Keep `issue-402-ref` on the GitHub fixture as both a branch and a tag, for row 402. No rule protects the tag, so rows

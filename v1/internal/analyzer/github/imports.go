@@ -109,6 +109,17 @@ func unreadImports(n int) string {
 }
 
 func (i *importer) level(ctx context.Context, s *providergithub.Session, level []imported) {
+	read := i.read(ctx, s, level)
+	i.reader.readPublic(ctx, s, level, read)
+	for n, d := range read {
+		i.add(s, level[n], d)
+	}
+}
+
+func (i *importer) read(ctx context.Context, s *providergithub.Session, level []imported) []definition {
+	if s.Anonymous {
+		return i.reader.anonymous(ctx, s, level)
+	}
 	chunks := slices.Collect(slices.Chunk(level, queryImports))
 	definitions := make([][]definition, len(chunks))
 	var g errgroup.Group
@@ -120,11 +131,7 @@ func (i *importer) level(ctx context.Context, s *providergithub.Session, level [
 		})
 	}
 	_ = g.Wait() //nolint:errcheck // each import keeps its own error
-	read := slices.Concat(definitions...)
-	i.reader.readPublic(ctx, s, level, read)
-	for n, d := range read {
-		i.add(s, level[n], d)
-	}
+	return slices.Concat(definitions...)
 }
 
 func (i *importer) notRead(imp imported, why string) {

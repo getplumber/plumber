@@ -1,0 +1,21 @@
+GL-CI-IMAGE-2 "notify-issues-on-release" .gitlab-ci.yml:672: 1
+GL-CI-IMAGE-2 "tag-release" .gitlab-ci.yml:615: 1
+GL-CI-IMAGE-3 "check_docs_i18n_markdown" .gitlab-ci.yml:205: 1
+GL-CI-IMAGE-3 "check_docs_i18n_paths" .gitlab-ci.yml:205: 1
+GL-CI-IMAGE-3 "check_docs_markdown" .gitlab-ci.yml:190: 1
+GL-CI-IMAGE-3 "docs hugo_build" .gitlab-ci.yml:250: 1
+GL-CI-IMAGE-3 "notify-issues-on-release" .gitlab-ci.yml:672: 1
+GL-CI-IMAGE-3 "report_docs_i18n_links" .gitlab-ci.yml:205: 1
+GL-CI-IMAGE-3 "review-docs-cleanup" .gitlab/ci/review-docs.gitlab-ci.yml:2: 1
+GL-CI-IMAGE-3 "review-docs-deploy" .gitlab/ci/review-docs.gitlab-ci.yml:2: 1
+GL-CI-IMAGE-3 "snapcraft_build_edge" .gitlab-ci.yml:795: 1
+GL-CI-IMAGE-3 "snapcraft_build_stable" .gitlab-ci.yml:795: 1
+GL-CI-IMAGE-3 "snapcraft_release_edge" .gitlab-ci.yml:860: 1
+GL-CI-IMAGE-3 "snapcraft_release_stable" .gitlab-ci.yml:838: 1
+GL-CI-IMAGE-3 "tag-release" .gitlab-ci.yml:615: 1
+GL-CI-INCLUDE-8 .gitlab-ci.yml:120: 1
+GL-CI-INCLUDE-10 .gitlab-ci.yml:120: 1
+GL-CI-SERVICES-1 "build_test" .gitlab-ci.yml:543: 1
+GL-CI-SERVICES-1 "release" .gitlab-ci.yml:543: 1
+GL-CI-VARIABLES-2 "secret_detection" .gitlab-ci.yml:897: 1
+exit: 1

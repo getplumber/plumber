@@ -2,4 +2,5 @@ command: plumber analyze --provider gitlab a/b
 exit: 2
 stdout: ""
 stderr: |
-  ERR GitLab needs a token: export GITLAB_TOKEN
+  WRN no token: only public data is read. Export GITLAB_TOKEN to run every check
+  ERR read a/b: Get "https://gitlab.com/api/v4/projects/a%2Fb": proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused

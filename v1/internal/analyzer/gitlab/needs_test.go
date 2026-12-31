@@ -2,9 +2,13 @@ package gitlab
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
+	"testing/fstest"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
@@ -14,8 +18,62 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/gitlab/need"
+	"github.com/getplumber/plumber/v1/internal/check"
 	configgitlab "github.com/getplumber/plumber/v1/internal/config/gitlab"
 )
+
+func TestFetchedUnresolved(t *testing.T) {
+	t.Parallel()
+	refused := errors.New("refused")
+	tests := []struct {
+		name string
+		file string
+		err  error
+		want error
+	}{
+		{name: "resolved"},
+		{name: "invalid: the includes written in the files are the project's own", err: fmt.Errorf("%w: x", errInvalidPipeline)},
+		{name: "refused, every include read from the repository", file: "include: a.yml\n", err: refused},
+		{name: "refused, an include of another project", file: "include: {project: g/lib, file: a.yml}\n", err: refused, want: refused},
+		{name: "refused, no CI file in the repository", err: refused, want: refused},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			files := fstest.MapFS{"a.yml": {Data: []byte("a: {}\n")}}
+			if tt.file != "" {
+				files["ci.yml"] = &fstest.MapFile{Data: []byte(tt.file)}
+			}
+			assert.Equal(t, tt.want, (&fetched{pipeline: &model.Pipeline{ConfigPath: "ci.yml", Files: files, LintError: tt.err}}).unresolved())
+		})
+	}
+}
+
+func TestRefuseMemberSettings(t *testing.T) {
+	t.Parallel()
+	refused := []check.Need{need.ProtectedTags, need.ApprovalRules, need.ApprovalSettings, need.MergeSettings, need.CacheSettings, need.Members}
+	tests := []struct {
+		name  string
+		needs []check.Need
+		want  error
+	}{
+		{name: "the settings of members", needs: refused, want: errNoToken},
+		{name: "the public ones are still read", needs: []check.Need{need.Pipeline, need.ProtectedBranches}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			readers := map[string]analyzer.NeedReader{}
+			for _, n := range tt.needs {
+				readers[n.Name] = func(context.Context) error { return nil }
+			}
+			refuseMemberSettings(readers)
+			for _, n := range tt.needs {
+				assert.Equal(t, tt.want, readers[n.Name](t.Context()), n.Name)
+			}
+		})
+	}
+}
 
 func TestFetchedDocument(t *testing.T) {
 	t.Parallel()
@@ -82,6 +140,7 @@ func TestReaderNeeds(t *testing.T) {
 		{name: "the pipeline and the refs read together ask for the pipeline once", reads: []string{need.Pipeline.Name, need.IncludeRefs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the refs alone read the pipeline first", reads: []string{need.IncludeRefs.Name}, want: want{lints: 1, collides: true}},
 		{name: "the scripts alone read the pipeline first", reads: []string{need.Scripts.Name}, want: want{lints: 1}},
+		{name: "the includes alone read the pipeline first", reads: []string{need.Includes.Name}, want: want{lints: 1}},
 		{name: "the pipeline alone asks about no ref", reads: []string{need.Pipeline.Name}, want: want{lints: 1}},
 		{name: "the refs and the versions read together", reads: []string{need.IncludeRefs.Name, need.IncludeVersions.Name}, want: want{lints: 1, collides: true, latest: "1.2"}},
 		{name: "the versions alone read the pipeline first", reads: []string{need.IncludeVersions.Name}, want: want{lints: 1, latest: "1.2"}},

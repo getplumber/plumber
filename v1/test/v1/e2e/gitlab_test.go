@@ -332,3 +332,14 @@ func TestGitLabMiseExample(t *testing.T) {
 	}
 	runRows(t, providerGitLab, tests)
 }
+
+func TestGitLabWithoutToken(t *testing.T) {
+	tests := []e2eCase{
+		{
+			name:   "public-project",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-102", "--controls", "gitlab.ci.image,gitlab.project.protection", "-o", "report.json"},
+			public: true,
+		},
+	}
+	runRows(t, providerGitLab, tests)
+}

@@ -15,7 +15,7 @@ type hardcodedJobsInput struct {
 func HardcodedJobs(cfg configci.HardcodedJobs) check.Check {
 	return check.New("hardcoded_jobs", "gitlab.ci.jobs.hardcoded_jobs", cfg, func(doc *document.Document) (any, error) {
 		return hardcodedJobsOf(doc), nil
-	}).WithNeeds(need.Pipeline)
+	}).WithNeeds(need.Pipeline, need.Includes)
 }
 
 func hardcodedJobsOf(doc *document.Document) hardcodedJobsInput {

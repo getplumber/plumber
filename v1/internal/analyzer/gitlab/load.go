@@ -16,18 +16,23 @@ import (
 
 const ConfigPath = ".gitlab-ci.yml"
 
-func Load(fsys fs.FS, path string) (doc *document.Document, unread int, err error) {
+type unreadFiles struct {
+	missing int
+	failed  map[string]error
+}
+
+func Load(fsys fs.FS, path string) (doc *document.Document, unread unreadFiles, err error) {
 	data, err := fs.ReadFile(fsys, path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, 0, fmt.Errorf("read %s: %w", path, err)
+		return nil, unreadFiles{}, fmt.Errorf("read %s: %w", path, err)
 	}
-	r := &localReader{fsys: fsys, tree: newTree(fsys), files: map[string]*localFile{}}
+	r := &localReader{fsys: fsys, tree: newTree(fsys), files: map[string]*localFile{}, unread: unreadFiles{failed: map[string]error{}}}
 	main := r.parse(model.Decode(path, data))
 	r.readAll(main)
 	includes := r.follow(main, map[string]bool{path: true})
 	c, err := model.Build(main.src, includes)
 	if err != nil {
-		return nil, 0, err
+		return nil, unreadFiles{}, err
 	}
 	c.Plumber.Unread = cmp.Or(c.Plumber.Unread, r.tree.problem(path))
 	for _, src := range slices.Concat([]model.Source{main.src}, includes) {
@@ -41,7 +46,7 @@ type localReader struct {
 	fsys   fs.FS
 	tree   *tree
 	files  map[string]*localFile
-	unread int
+	unread unreadFiles
 }
 
 type localFile struct {
@@ -72,19 +77,26 @@ func (r *localReader) readAll(main *localFile) {
 			}
 		}
 		next := make([]*localFile, len(names))
+		errs := make([]error, len(names))
 		var wg sync.WaitGroup
 		for i, name := range names {
 			wg.Go(func() {
-				if data, err := fs.ReadFile(r.fsys, name); err == nil {
-					src := model.Decode(name, data)
-					src.Own = true
-					next[i] = r.parse(src)
+				data, err := fs.ReadFile(r.fsys, name)
+				if err != nil {
+					errs[i] = err
+					return
 				}
+				src := model.Decode(name, data)
+				src.Own = true
+				next[i] = r.parse(src)
 			})
 		}
 		wg.Wait()
 		level = level[:0]
 		for i, name := range names {
+			if errs[i] != nil && !errors.Is(errs[i], fs.ErrNotExist) && !errors.Is(errs[i], fs.ErrInvalid) {
+				r.unread.failed[name] = errs[i]
+			}
 			if r.files[name] = next[i]; next[i] != nil {
 				level = append(level, next[i])
 			}
@@ -96,7 +108,7 @@ func (r *localReader) follow(f *localFile, seen map[string]bool) []model.Source 
 	var out []model.Source
 	for _, paths := range f.includes {
 		if len(paths) == 0 {
-			r.unread++
+			r.unread.missing++
 		}
 		for _, name := range paths {
 			if seen[name] {
@@ -105,7 +117,9 @@ func (r *localReader) follow(f *localFile, seen map[string]bool) []model.Source 
 			seen[name] = true
 			inc := r.files[name]
 			if inc == nil {
-				r.unread++
+				if r.unread.failed[name] == nil {
+					r.unread.missing++
+				}
 				continue
 			}
 			out = append(out, r.follow(inc, seen)...)

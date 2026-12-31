@@ -13,6 +13,8 @@ import (
 	providergitlab "github.com/getplumber/plumber/v1/internal/provider/gitlab"
 )
 
+const gitlabHost = "gitlab.com"
+
 type connection interface {
 	Session(ctx context.Context) (*providergitlab.Session, error)
 }
@@ -45,4 +47,10 @@ func (r *reader) describe() model.Project {
 		registry, _, _ = strings.Cut(strings.ToLower(prefix), "/")
 	}
 	return model.Project{Path: r.s.Project.PathWithNamespace, Host: host, RegistryHost: registry, DefaultBranch: r.s.Project.DefaultBranch}
+}
+
+func (r *reader) noteRegistry() {
+	if r.s.Anonymous && r.s.Project.ContainerRegistryImagePrefix == "" && !strings.EqualFold(r.s.Host, gitlabHost) {
+		r.degraded.NotRead("the address of the container registry", "GitLab doesn't show it without a token, so "+r.describe().RegistryHost+" is used")
+	}
 }

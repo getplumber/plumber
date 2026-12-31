@@ -91,7 +91,9 @@ Issues: append(catalog.WeakenedSecurityJobsIssues("GH-WORKFLOW-JOBS-1"), catalog
 ## 4. Read the data
 
 A check names its needs: the data the analyzer must read for it. They are in the `need` package of the analyzer, and ours
-is `need.Workflows`, the parsed workflow files. Mark a need `check.Optional` when the check works without it.
+is `need.Workflows`, the parsed workflow files. Mark a need `check.Optional` when the check works without it. A new need
+of the GitHub or GitLab analyzer names the right its read needs from the token, which `plumber explain` prints. Check
+the right in the provider's documentation, or in its source when the documentation doesn't say.
 
 The model holds only what the checks read, so it may not have your key yet. `timeout-minutes` isn't there. In
 `internal/analyzer/github/model/model.go`, add the field to `Job`, under GitHub's own name:

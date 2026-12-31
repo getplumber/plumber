@@ -21,3 +21,17 @@ func TestGitHubCorpus(t *testing.T) {
 		})
 	}
 }
+
+func TestGitHubV1Corpus(t *testing.T) {
+	tests := []corpusCase{
+		{name: "cli", repo: "https://github.com/cli/cli", tag: "v2.108.0", commit: "2f28d66fec4786d7e0fe6e549407932b73435b81"},
+		{name: "trivy", repo: "https://github.com/aquasecurity/trivy", tag: "v0.77.0", commit: "4443afacf0ed5869ea54462418ba06d9aaecdc0d"},
+		{name: "helm", repo: "https://github.com/helm/helm", tag: "v4.3.3", commit: "cd79a8946f4c14b5c153fe988f14d0b2fe32f11c"},
+		{name: "goreleaser", repo: "https://github.com/goreleaser/goreleaser", tag: "v2.20.7", commit: "e30a3e02f04f0ee596546ab8b78932ee714721b7"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runV1Corpus(t, providerGitHub, tt)
+		})
+	}
+}

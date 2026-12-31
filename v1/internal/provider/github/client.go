@@ -46,6 +46,8 @@ type Session struct {
 	Repo    string
 	SHA     string
 	token   string
+
+	Anonymous bool
 }
 
 func (c *Client) Session(ctx context.Context) (*Session, error) {
@@ -54,11 +56,15 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if c.sess != nil {
 		return c.sess, nil
 	}
-	tok, err := c.readToken()
-	if err != nil {
-		return nil, err
+	tok := c.readToken()
+	if tok == "" {
+		if c.host != publicHost {
+			return nil, fmt.Errorf("%s needs a token: export GITHUB_TOKEN or GH_TOKEN", c.host)
+		}
+		c.log.Warn().Msg("no token: only public data is read. Export GITHUB_TOKEN or GH_TOKEN to run every check")
 	}
-	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, Public: c.public(), token: tok}, c.options(tok)
+	var err error
+	s, opts := &Session{Host: c.host, Owner: c.owner, Repo: c.repo, Public: c.public(), token: tok, Anonymous: tok == ""}, c.options(tok)
 	if s.REST, err = ghapi.NewRESTClient(opts); err != nil {
 		return nil, err
 	}
@@ -70,7 +76,7 @@ func (c *Client) Session(ctx context.Context) (*Session, error) {
 	if s.GraphQL, err = ghapi.NewGraphQLClient(opts); err != nil {
 		return nil, err
 	}
-	if s.SHA, err = c.resolve(ctx, s.REST); err != nil {
+	if s.SHA, err = c.resolve(ctx, s); err != nil {
 		return nil, err
 	}
 	c.sess = s
@@ -105,11 +111,11 @@ func (c *Client) noCommit() error {
 	return fmt.Errorf("%s/%s has no ref %s: check that it's pushed", c.owner, c.repo, c.ref)
 }
 
-func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, error) {
+func (c *Client) resolve(ctx context.Context, s *Session) (string, error) {
 	var commit struct {
 		SHA string `json:"sha"`
 	}
-	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+EscapePath(cmp.Or(c.ref, "HEAD")), nil, &commit)
+	err := s.REST.DoWithContext(ctx, http.MethodGet, c.repoPath()+"/commits/"+EscapePath(cmp.Or(c.ref, "HEAD")), nil, &commit)
 	if err == nil {
 		return commit.SHA, nil
 	}
@@ -117,17 +123,19 @@ func (c *Client) resolve(ctx context.Context, rest *ghapi.RESTClient) (string, e
 	case http.StatusConflict, http.StatusUnprocessableEntity:
 		return "", c.noCommit()
 	case http.StatusNotFound:
-		return "", c.notFound(ctx, rest)
+		return "", c.notFound(ctx, s)
 	}
 	return "", c.readError(err)
 }
 
-func (c *Client) notFound(ctx context.Context, rest *ghapi.RESTClient) error {
+func (c *Client) notFound(ctx context.Context, s *Session) error {
 	var repo struct{}
-	err := rest.DoWithContext(ctx, http.MethodGet, c.repoPath(), nil, &repo)
+	err := s.REST.DoWithContext(ctx, http.MethodGet, c.repoPath(), nil, &repo)
 	switch {
 	case err == nil:
 		return c.noCommit()
+	case status(err) == http.StatusNotFound && s.Anonymous:
+		return fmt.Errorf("repository %s/%s not found, or it may be private: export GITHUB_TOKEN or GH_TOKEN to read it", c.owner, c.repo)
 	case status(err) == http.StatusNotFound:
 		return fmt.Errorf("repository %s/%s not found, or the token can't read it", c.owner, c.repo)
 	}
@@ -152,7 +160,7 @@ func (*Client) Name() string {
 func (c *Client) options(tok string) ghapi.ClientOptions {
 	return ghapi.ClientOptions{
 		Host:         c.host,
-		AuthToken:    tok,
+		AuthToken:    cmp.Or(tok, "none"),
 		Transport:    authTransport{host: c.host, token: tok, rt: c.requests.Transport(c.log, cmp.Or(c.Transport, http.DefaultTransport))},
 		Timeout:      timeout,
 		LogIgnoreEnv: true,
@@ -165,16 +173,17 @@ type authTransport struct {
 }
 
 func (a authTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Header.Get("Authorization") == "" && strings.EqualFold(req.URL.Host, a.host) {
+	switch {
+	case a.token == "":
+		req = req.Clone(req.Context())
+		req.Header.Del("Authorization")
+	case req.Header.Get("Authorization") == "" && strings.EqualFold(req.URL.Host, a.host):
 		req = req.Clone(req.Context())
 		req.Header.Set("Authorization", "token "+a.token)
 	}
 	return a.rt.RoundTrip(req)
 }
 
-func (c *Client) readToken() (string, error) {
-	if tok := cmp.Or(c.Token, os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN")); tok != "" {
-		return tok, nil
-	}
-	return "", errors.New("GitHub needs a token: export GITHUB_TOKEN or GH_TOKEN")
+func (c *Client) readToken() string {
+	return cmp.Or(c.Token, os.Getenv("GITHUB_TOKEN"), os.Getenv("GH_TOKEN"))
 }
