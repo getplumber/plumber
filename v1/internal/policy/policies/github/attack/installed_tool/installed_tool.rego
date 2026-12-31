@@ -74,7 +74,7 @@ _checkouts(steps, before) := {step.folder |
 
 _later(step, before) if {
 	step.file == before.file
-	step.line > before.line
+	step.index > before.until
 }
 
 _from(".", command) := command

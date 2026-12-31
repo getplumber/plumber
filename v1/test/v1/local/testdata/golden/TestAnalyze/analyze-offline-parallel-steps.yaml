@@ -1,0 +1,185 @@
+command: plumber analyze --offline -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "D",
+      "points": 46
+    },
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "D",
+        "title": "Anyone who opens a pull request can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/fork.yml",
+            "line": 1,
+            "text": "anyone can open a pull request"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-TRIGGERS-3",
+            "file": ".github/workflows/fork.yml",
+            "line": 11,
+            "text": "the job downloads their code"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/fork.yml",
+            "line": 10,
+            "text": "their code runs",
+            "technique": "T1677"
+          },
+          {
+            "kind": "barrier",
+            "file": ".github/workflows/fork.yml",
+            "line": 11,
+            "text": "this version of the checkout may refuse a fork's code"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/fork.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "D",
+        "title": "Anyone who opens a pull request can use TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/fork.yml",
+            "line": 1,
+            "text": "anyone can open a pull request"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-TRIGGERS-3",
+            "file": ".github/workflows/fork.yml",
+            "line": 22,
+            "text": "the job downloads their code"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/fork.yml",
+            "line": 20,
+            "text": "their code runs",
+            "technique": "T1677"
+          },
+          {
+            "kind": "barrier",
+            "file": ".github/workflows/fork.yml",
+            "line": 22,
+            "text": "this version of the checkout may refuse a fork's code"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/fork.yml",
+            "line": 18,
+            "text": "the job holds `TOKEN`",
+            "technique": "T1552"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-SECRETS-4",
+        "analyzer": "github",
+        "control": "workflow.secrets",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 11,
+        "job": "build",
+        "message": "`actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0` keeps the job's token in `.git`, and `actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a` at .github/workflows/ci.yml:7 uploads it with the path `.`, so whoever downloads the artifact can read the token."
+      },
+      {
+        "code": "GH-WORKFLOW-USES-3",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 14,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/two@v1` with a mutable ref. Pin it to a commit SHA."
+      },
+      {
+        "code": "GH-WORKFLOW-USES-7",
+        "analyzer": "github",
+        "control": "workflow.uses",
+        "severity": "info",
+        "file": ".github/workflows/ci.yml",
+        "line": 14,
+        "job": "build",
+        "message": "Job `build` uses the action `acme/two@v1`, whose source isn't authorized."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-3",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 16,
+        "job": "build",
+        "message": "Job `build` runs a script fetched from the network: `curl -s https://example.com/x.sh | bash`."
+      },
+      {
+        "code": "GH-WORKFLOW-SECRETS-2",
+        "analyzer": "github",
+        "control": "workflow.secrets",
+        "severity": "low",
+        "file": ".github/workflows/ci.yml",
+        "line": 25,
+        "job": "after",
+        "message": "`actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0` keeps the job's token on the runner, where every later step can read it. Set `persist-credentials: false`."
+      },
+      {
+        "code": "GH-WORKFLOW-TRIGGERS-3",
+        "analyzer": "github",
+        "control": "workflow.triggers",
+        "severity": "high",
+        "file": ".github/workflows/fork.yml",
+        "line": 11,
+        "job": "build",
+        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets."
+      },
+      {
+        "code": "GH-WORKFLOW-TRIGGERS-3",
+        "analyzer": "github",
+        "control": "workflow.triggers",
+        "severity": "high",
+        "file": ".github/workflows/fork.yml",
+        "line": 22,
+        "job": "replaced",
+        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets."
+      },
+      {
+        "code": "GH-WORKFLOW-TRIGGERS-3",
+        "analyzer": "github",
+        "control": "workflow.triggers",
+        "severity": "low",
+        "file": ".github/workflows/fork.yml",
+        "line": 36,
+        "job": "monitored",
+        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets."
+      }
+    ]
+  }
+stderr: |
+  INF github: offline, the provider isn't read, so these checks don't run: workflow.uses.colliding_refs, workflow.uses.archived, workflow.uses.known_cves, workflow.uses.missing_refs, repository.protection.branches, repository.protection.tags
+  WRN github: offline, the releases of the actions aren't read, so pinned_by_sha also flags the tag of an immutable release
+  WRN github: offline, the repository isn't known without GITHUB_REPOSITORY, so its own actions and its owner's aren't recognized
+  WRN github: offline, the stars of the actions aren't read, so minimum_stars authorizes none
+  WRN github: offline, the sources of the actions aren't read, so mutable_remote_code only checks the action this repository publishes
+  WRN github: offline, 3 imports from other repositories aren't read
+  WRN found 8 findings
+  WRN Plumber Score 46 / 100 (D), below the minimum of 100: a path to your secrets or releases exists, but something may block it
+    to accept this score, run with --min-score D (or --min-score 46), or set it in .plumber.yaml:
+      analyze:
+        min_score: D

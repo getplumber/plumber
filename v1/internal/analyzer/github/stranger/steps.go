@@ -21,22 +21,26 @@ type Step struct {
 	File       string            `json:"file"`
 	Line       int               `json:"line"`
 	Conditions []Condition       `json:"conditions"`
+	Index      int               `json:"index"`
+	Until      int               `json:"until"`
+	Later      []document.Range  `json:"later"`
+	Canceled   bool              `json:"canceled"`
 }
 
-func StepOf(s model.Step, file string, events []Event) Step {
-	inputs := Inputs(s)
+func StepOf(s document.PlacedStep, events []Event) Step {
+	inputs := Inputs(s.Step)
 	commands, _, parsed := shell.Commands(named(s.Run.Value), shell.Shell{Folder: named(cmp.Or(s.WorkingDirectory, s.Plumber.DefaultFolder))})
 	return Step{
 		Uses: s.Uses, Inputs: inputs, Env: values(s.Env), Folder: shell.Folder(named(inputs["path"])),
-		Commands: append([]shell.Command{}, commands...), Parsed: parsed, File: file, Line: s.Plumber.Line,
-		Conditions: ConditionsOf(model.Conditions(s.If), events),
+		Commands: append([]shell.Command{}, commands...), Parsed: parsed, File: s.File, Line: s.Plumber.Line,
+		Conditions: ConditionsOf(model.Conditions(s.If), events), Index: s.Index, Until: s.Until, Later: append([]document.Range{}, s.Later...), Canceled: s.Plumber.Canceled,
 	}
 }
 
 func Next(next []document.PlacedStep, events []Event) []Step {
 	out := []Step{}
 	for _, s := range next {
-		out = append(out, StepOf(s.Step, s.File, events))
+		out = append(out, StepOf(s, events))
 	}
 	return out
 }

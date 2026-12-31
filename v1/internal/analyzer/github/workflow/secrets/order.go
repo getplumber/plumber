@@ -24,6 +24,13 @@ type effects struct {
 	uploads   map[int]bool
 }
 
+type ordered struct {
+	effects
+
+	index int
+	last  int
+}
+
 type place struct {
 	file *model.File
 	job  string
@@ -75,23 +82,39 @@ func (o *order) input() credentialsInput {
 }
 
 func (o *order) steps(at place, steps iter.Seq2[int, model.Step]) effects {
-	var each []effects
-	for _, s := range steps {
+	var each []ordered
+	for i, s := range steps {
 		o.work++
 		if o.work > maxFileWork {
 			break
 		}
-		each = append(each, o.step(at, s))
+		each = append(each, ordered{effects: o.step(at, s), index: i, last: i + s.Plumber.RunsBeside})
 	}
 	checkouts, uploads := map[int]bool{}, map[int]bool{}
-	for _, e := range slices.Backward(each) {
+	for i, e := range slices.Backward(each) {
 		for c := range e.checkouts {
 			o.add(o.later[c], maps.Keys(uploads))
 		}
+		o.beside(e, each[i+1:])
 		o.add(checkouts, maps.Keys(e.checkouts))
 		o.add(uploads, maps.Keys(e.uploads))
 	}
 	return effects{checkouts: checkouts, uploads: uploads}
+}
+
+func (o *order) beside(e ordered, next []ordered) {
+	if len(e.uploads) == 0 {
+		return
+	}
+	for _, other := range next {
+		o.work++
+		if other.index > e.last || o.work > maxFileWork {
+			return
+		}
+		for c := range other.checkouts {
+			o.add(o.later[c], maps.Keys(e.uploads))
+		}
+	}
 }
 
 func (o *order) add(set map[int]bool, items iter.Seq[int]) {

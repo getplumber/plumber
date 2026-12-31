@@ -24,6 +24,8 @@ type EventFacts struct {
 type StepFacts struct {
 	Line          int
 	LinesBefore   int
+	RunsBeside    int
+	Canceled      bool
 	DefaultFolder string
 }
 

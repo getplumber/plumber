@@ -28,6 +28,12 @@ func steps(uses ...string) []model.Step {
 	return out
 }
 
+func beside(others int, uses ...string) []model.Step {
+	out := steps(uses...)
+	out[0].Plumber.RunsBeside = others
+	return out
+}
+
 func gated() *model.Action {
 	a := action("a", "checkout", "upload")
 	a.Runs.Steps[0].If = "inputs.checkout == 'true'"
@@ -55,6 +61,7 @@ func TestOrder(t *testing.T) {
 		want    want
 	}{
 		{name: "in one job", jobs: [][]model.Step{steps("upload", "checkout", "upload", "acme/x@v1", "docker://a", "upload")}, want: want{later: []string{"ci.yml:2 ci.yml:3 ci.yml:6"}}},
+		{name: "an upload that is still running", jobs: [][]model.Step{beside(1, "upload", "checkout", "checkout")}, want: want{later: []string{"ci.yml:2 ci.yml:1", "ci.yml:3"}}},
 		{name: "in another job", jobs: [][]model.Step{steps("checkout"), steps("upload")}, want: want{later: []string{"ci.yml:1"}}},
 		{name: "an upload in an action", jobs: [][]model.Step{steps("./a", "checkout", "./a")}, actions: []*model.Action{action("a", "upload")}, want: want{later: []string{"ci.yml:2 a:1"}}},
 		{name: "a checkout in an action", jobs: [][]model.Step{steps("./a", "upload")}, actions: []*model.Action{action("a", "checkout")}, want: want{later: []string{"a:1 ci.yml:2"}}},

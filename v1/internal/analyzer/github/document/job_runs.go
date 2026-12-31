@@ -68,7 +68,15 @@ type Place struct {
 type PlacedStep struct {
 	model.Step
 
-	File string
+	File  string
+	Index int
+	Until int
+	Later []Range
+}
+
+type Range struct {
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 type Secret struct {
@@ -92,12 +100,13 @@ func (p Place) ConditionsAt(line int) []string {
 	return conditions
 }
 
-func (p Place) StepAt(line int) (step model.Step, next []PlacedStep, found bool) {
+func (p Place) StepAt(line int) (step PlacedStep, next []PlacedStep, found bool) {
 	i := p.index(line)
 	if i < 0 {
-		return model.Step{}, nil, false
+		return PlacedStep{}, nil, false
 	}
-	return p.Steps[i], p.After(i), true
+	step, next = p.After(i)
+	return step, next, true
 }
 
 func (p Place) shared(i int) bool {
@@ -128,18 +137,86 @@ func (p Place) GoesThrough(via []finding.Place) bool {
 }
 
 func (p Place) Followed(i int) bool {
-	return i+1 < len(p.Steps) || p.caller != nil && p.caller.Followed(p.step)
+	return i+1 < len(p.Steps) || len(p.beside(i)) > 0 || p.caller != nil && p.caller.Followed(p.step)
 }
 
-func (p Place) After(i int) []PlacedStep {
-	var out []PlacedStep
-	for _, s := range p.Steps[i+1:] {
-		out = append(out, PlacedStep{Step: s, File: p.File})
+func (p Place) beside(i int) []model.Step {
+	var out []model.Step
+	for j, s := range p.Steps[:i] {
+		if j+s.Plumber.RunsBeside >= i {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (p Place) After(i int) (step PlacedStep, next []PlacedStep) {
+	steps, first := p.inOrder()
+	step = steps[first+i]
+	for _, s := range steps {
+		if s.Index != step.Index && !s.endsBefore(step) {
+			next = append(next, s)
+		}
+	}
+	return step, next
+}
+
+func (s PlacedStep) endsBefore(next PlacedStep) bool {
+	return s.Until < next.Index && !slices.ContainsFunc(s.Later, func(r Range) bool { return r.From <= next.Index && next.Index <= r.To })
+}
+
+func (p Place) Placed(i int) PlacedStep {
+	s := p.Steps[i]
+	return PlacedStep{Step: s, File: p.File, Index: i, Until: i + s.Plumber.RunsBeside}
+}
+
+func (p Place) inOrder() (steps []PlacedStep, first int) {
+	own := make([]PlacedStep, len(p.Steps))
+	for i := range p.Steps {
+		own[i] = p.Placed(i)
 	}
 	if p.caller == nil {
-		return out
+		return own, 0
 	}
-	return append(out, p.caller.After(p.step)...)
+	outer, first := p.caller.inOrder()
+	first += p.step
+	added := len(own) - 1
+	for i := range outer {
+		outer[i] = outer[i].around(first, added)
+	}
+	call := outer[first]
+	if call.Until > first+added {
+		call.Later = append(call.Later, Range{From: first + added + 1, To: call.Until})
+	}
+	for i := range own {
+		own[i].Index += first
+		own[i].Until += first
+		own[i].Later = call.Later
+		own[i].Plumber.Canceled = own[i].Plumber.Canceled || call.Plumber.Canceled
+	}
+	return slices.Concat(outer[:first], own, outer[first+1:]), first
+}
+
+func (s PlacedStep) around(call, added int) PlacedStep {
+	start := func(i int) int {
+		if i > call {
+			return i + added
+		}
+		return i
+	}
+	end := func(i int) int {
+		if i >= call {
+			return i + added
+		}
+		return i
+	}
+	s.Index, s.Until = start(s.Index), end(s.Until)
+	later := make([]Range, len(s.Later))
+	for i, r := range s.Later {
+		later[i] = Range{From: start(r.From), To: end(r.To)}
+	}
+	s.Later = later
+	return s
 }
 
 func (d *Document) JobRuns() []JobRun {

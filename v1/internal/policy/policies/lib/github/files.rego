@@ -7,28 +7,26 @@ package lib.github
 #   `.` for the root of the workspace. A step that keeps the archive closed, or
 #   that reads the files of another run, puts none.
 artifact_places(step, next) := found | unpacked if {
-	found := {[place, _kept(later, place)] | some [place, later] in _downloaded(step, next)}
-	unpacked := {[command.into, _kept(rest, command.into)] |
+	found := {[place, _kept(from, later, place)] | some [place, from, later] in _downloaded(step, next)}
+	unpacked := {[command.into, _kept(from, rest, command.into)] |
 		some [place, later] in found
-		some [command, rest] in _unpacks(later)
+		some [command, from, rest] in _unpacks(later)
 		not _inside(command.into, place)
 		some path in command.paths
 		_inside(path, place)
 	}
 }
 
-_downloaded(step, next) := {[step.folder, next]} if {
+_downloaded(step, next) := {[step.folder, step, next]} if {
 	_downloads(step)
-} else := {[command.into, rest] | some [command, rest] in _unpacks(next)} if {
+} else := {[command.into, from, rest] | some [command, from, rest] in _unpacks(next)} if {
 	action(step.uses) == "actions/github-script"
 	contains(step.inputs.script, "downloadArtifact")
 	contains(step.inputs.script, "workflow_run")
-} else := {[command.into, _rest(steps, 0, i)] |
+} else := {[command.into, step, array.concat([_after(step, i)], next)] |
 	some i, command in step.commands
 	regex.match(`^gh run download(\s|$)`, command.text)
 	_their_run_in(command.text, step.env)
-} if {
-	steps := array.concat([step], next)
 }
 
 _downloads(step) if {
@@ -67,11 +65,34 @@ _this_repository(name) if contains(name, "${{")
 
 _true(inputs, name) if lower(object.get(inputs, name, "")) == "true"
 
-_unpacks(steps) := {[command, _rest(steps, i, j)] |
+_unpacks(steps) := {[command, step, rest] |
+	early := [[k, s] | some k, s in steps; _may_outlast(k, s)]
 	some i, step in steps
 	some j, command in step.commands
 	_extracts(command.text)
+	beside := [s | some [k, s] in early; k < i; not _ended(s, step.index)]
+	rest := array.flatten([beside, _after(step, j), array.slice(steps, i + 1, count(steps))])
 }
+
+_may_outlast(0, _)
+
+_may_outlast(_, step) if step.until > step.index
+
+_may_outlast(_, step) if step.later != []
+
+_ended(step, index) if {
+	step.until < index
+	every range in step.later {
+		not _within(index, range)
+	}
+}
+
+_within(index, range) if {
+	range.from <= index
+	index <= range.to
+}
+
+_after(step, i) := object.union(step, {"commands": array.slice(step.commands, i + 1, count(step.commands))})
 
 _extracts(text) if {
 	regex.match(`^(sudo\s+)?unzip\s`, text)
@@ -80,30 +101,42 @@ _extracts(text) if {
 
 _extracts(text) if regex.match(`^(sudo\s+)?tar\s+((-\S+\s+)*-\w*x|\w*x|(-\S+\s+)*--extract)`, text)
 
-_rest(steps, i, j) := array.concat([object.union(step, {"commands": commands})], after) if {
-	step := steps[i]
-	commands := array.slice(step.commands, j + 1, count(step.commands))
-	after := array.slice(steps, i + 1, count(steps))
-}
-
-_kept(steps, place) := array.slice(steps, 0, min({count(steps)} | _removals(steps, place)))
+_kept(from, steps, place) := _before_any(_removals(from, steps, place), steps)
 
 # METADATA
 # description: |
-#   Where a checkout puts a stranger's code, with the steps that still find it
-#   there. A later checkout of what may be their code again doesn't count.
-checkout_place(folder, next) := [folder, array.slice(next, 0, min({count(next)} | replaced))] if {
-	replaced := {i |
-		some i in _removals(next, folder)
-		source := [object.get(next[i].inputs, name, "") | some name in ["ref", "repository"]]
+#   Where a checkout puts a stranger's code, with the steps that can still find
+#   it there. A later checkout of what may be their code again doesn't count.
+checkout_place(step, next) := [step.folder, _before_any(replaced, next)] if {
+	replaced := {checkout |
+		some checkout in _removals(step, next, step.folder)
+		source := [object.get(checkout.inputs, name, "") | some name in ["ref", "repository"]]
 		not contains(concat(" ", source), "${{")
 	}
 }
 
-_removals(steps, place) := {i |
-	some i, step in steps
+_before_any(removals, steps) := [step |
+	some step in steps
+	step.index <= end
+	not step.index in places
+	not _after_one(spread, step.index)
+] if {
+	places := {removal.index | some removal in removals}
+	spread := {removal | some removal in removals; removal.later != []}
+	end := min({removal.until | some removal in (removals - spread)} | {max({0} | {step.index | some step in steps})})
+}
+
+_after_one(removals, index) if {
+	some removal in removals
+	_ended(removal, index)
+}
+
+_removals(from, steps, place) := {step |
+	some step in steps
 	action(step.uses) == "actions/checkout"
 	step.conditions == []
+	not step.canceled
+	_ended(from, step.index)
 	lower(object.get(step.inputs, "clean", "true")) == "true"
 	_inside(place, step.folder)
 }
