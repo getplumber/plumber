@@ -105,7 +105,10 @@ func (a Analyzer) remote(ctx context.Context, in analyzer.Input, controls []chec
 		return nil, nil, err
 	}
 	var f fetched
-	controls = analyzer.ReadNeeds(ctx, in, a.Name(), controls, r.needs(&f, a.settings), reason)
+	controls, err = analyzer.ReadNeeds(ctx, in, a.Name(), controls, r.needs(&f, a.settings), reason)
+	if err != nil {
+		return nil, nil, err
+	}
 	if len(controls) == 0 {
 		return nil, nil, nil
 	}

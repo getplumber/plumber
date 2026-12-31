@@ -48,6 +48,8 @@ const (
 	stdout          = "-"
 )
 
+var errInterrupted = errors.New("interrupted")
+
 const (
 	short = "Analyze the CI/CD configuration of a repository"
 	long  = `Analyze runs the analyzers that apply to a repository and prints one report.
@@ -164,7 +166,10 @@ func (c *analyzeCommand) preRunE(cmd *cobra.Command, args []string) error {
 		return errors.New("--findings changes the text report, which -o - replaces: drop one of them")
 	}
 	c.plan, err = c.newPlan(cmd, args, registry.Build(cfg))
-	if err != nil {
+	switch {
+	case err != nil && cmd.Context().Err() != nil:
+		return errInterrupted
+	case err != nil:
 		return err
 	}
 	if c.plan.Empty() && len(c.opts.Controls)+len(c.opts.SkipControls) > 0 {
@@ -194,6 +199,9 @@ func (c *analyzeCommand) runAndPrint(cmd *cobra.Command) (code int, err error) {
 	}
 	c.log.Debug().Msgf("analyzers: %s", strings.Join(c.plan.Analyzers(), ", "))
 	r, err := c.plan.Run(cmd.Context())
+	if cmd.Context().Err() != nil {
+		return exitcode.Fatal, errInterrupted
+	}
 	if err != nil {
 		return exitcode.Fatal, err
 	}
