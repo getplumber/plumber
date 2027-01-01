@@ -28,7 +28,7 @@ func triggers() catalog.Control {
 				Fix:         "use pull_request, which gives no secret to a fork",
 				OWASP:       catalog.OWASPPoisonedPipeline,
 				CWE:         catalog.CWE829,
-				Description: "A GitHub Actions job is reachable via a trigger that runs with the base repository's secrets while being influenceable by an unprivileged caller (`workflow_run`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`, `discussion`, `discussion_comment`, `gollum`, `fork`) AND it checks out fork-controlled code. The `pull_request_target` case is owned by GH-WORKFLOW-TRIGGERS-3 (pull-request-target-with-head-checkout).",
+				Description: "A GitHub Actions job is reachable via a trigger that runs with the base repository's secrets while being influenceable by an unprivileged caller (`workflow_run`, `issue_comment`, `discussion`, `discussion_comment`, `gollum`, `fork`) AND it checks out fork-controlled code. The `pull_request_target` case is owned by GH-WORKFLOW-TRIGGERS-3 (pull-request-target-with-head-checkout).",
 				Remediation: "Prefer the standard `pull_request` trigger unless access to base-repo secrets is strictly required. If a secret-bearing trigger is necessary, never check out fork content and never render github.event.* / github.head_ref into shell commands. For `workflow_run`, keep the job restricted to non-secret-bearing steps.",
 			},
 			{

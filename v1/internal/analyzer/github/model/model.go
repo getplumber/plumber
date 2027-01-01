@@ -95,9 +95,17 @@ type Step struct {
 	Plumber StepFacts `json:"-"`
 }
 
-func (s Step) Script() (script Scalar, isJavaScript bool) {
+func (w *Workflow) StartEvents() []string {
+	return slices.DeleteFunc(w.On.Events(), func(e string) bool { return e == "workflow_call" })
+}
+
+func (s Step) UsesAction(name string) bool {
 	ref, ok := ActionReference(s.Uses, Reference{})
-	if !ok || FoldName(ref.Name()) != githubScriptAction {
+	return ok && FoldName(ref.Name()) == name
+}
+
+func (s Step) Script() (script Scalar, isJavaScript bool) {
+	if !s.UsesAction(githubScriptAction) {
 		return s.Run, false
 	}
 	script, _ = Lookup(s.With, "script")

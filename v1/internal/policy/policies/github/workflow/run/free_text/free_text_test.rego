@@ -20,6 +20,7 @@ outsiders := {
 	"github.event.commits.*.committer.email",
 	"github.event.pages.*.page_name",
 	"github.event.workflow_run.display_title",
+	"github.event.client_payload.pull_request.title",
 }
 
 others := {
@@ -33,6 +34,8 @@ others := {
 	"github.event.sender.login",
 	"steps.a.outputs.title",
 	"inputs.title",
+	"github.event.inputs.message",
+	"github.event.client_payload.message",
 }
 
 test_written_by_outsiders[ref] if {

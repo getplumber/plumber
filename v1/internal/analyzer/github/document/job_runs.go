@@ -159,12 +159,12 @@ func (d *Document) findJobRunsOnce() {
 func (d *Document) findJobRuns() (found, calls []JobRun) {
 	f := jobRunFinder{workflows: d.WorkflowsByKey(), actions: d.actionsByKey(), left: maxPlaces}
 	for _, w := range d.Workflows {
-		if len(Run{Workflow: w}.Events()) > 0 {
+		if len(w.StartEvents()) > 0 {
 			f.workflow(w, caller{started: w, passes: func(name string) []string { return []string{name} }})
 		}
 	}
 	if f.left < 0 {
-		d.Degraded.NotRead("the attack paths of the workflows", "their jobs run too many actions")
+		d.Degraded.NotRead("the jobs of the workflows", "they run too many actions")
 	}
 	return f.found, f.calls
 }

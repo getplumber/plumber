@@ -57,7 +57,10 @@ and so is a script that the parser can't read. A later checkout of the repositor
 the stranger's, so the steps after it are safe.
 
 The checks that start these paths read the same facts. `dangerous_triggers` and `untrusted_checkout` have no finding when
-the conditions keep every stranger out, and v0 reported some of these. A condition that v1 can't evaluate, such as a
+the conditions keep every stranger out, those of the needed jobs included, and v0 reported some of these. A review of a
+fork's pull request gives the run no secret and a read-only token, like `pull_request`
+([test](https://github.com/getplumber-examples/github-actions-miscellaneous-knowledge/tree/test/2026-12-31-review-events-from-a-fork)),
+so a checkout on `pull_request_review` or `pull_request_review_comment` has no finding either. A condition that v1 can't evaluate, such as a
 label, keeps the finding. A test on the author's role counts as keeping strangers out, as in v0, unless it also lets
 contributors in.
 

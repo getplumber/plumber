@@ -45,7 +45,7 @@ func StateOf(doc *document.Document, w *model.Workflow) string {
 
 func EventsOf(doc *document.Document, w *model.Workflow) []Event {
 	out := []Event{}
-	for _, name := range (document.Run{Workflow: w}).Events() {
+	for _, name := range w.StartEvents() {
 		on := w.On[name]
 		e := Event{Key: name, Name: name, File: w.Plumber.Path, Line: on.Plumber.Line, Types: append([]string{}, on.Types...), Upstream: Upstream{Types: []string{}}}
 		if name != workflowRun {

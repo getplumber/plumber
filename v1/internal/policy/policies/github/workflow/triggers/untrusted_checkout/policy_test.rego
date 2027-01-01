@@ -44,7 +44,7 @@ test_finding if {
 		"texts": {{"ref": "github.head_ref", "via": [], "conditions": []}},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.head_ref` in a run that `pull_request_target` starts, ",
-			"so code from a fork runs with the repository's secrets.",
+			"so a step that runs it runs a fork's code, in a run that can read the repository's secrets.",
 		]),
 	}}
 }

@@ -514,3 +514,46 @@ func TestStepScript(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkflowStartEvents(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		events []string
+	}
+	tests := []struct {
+		name string
+		on   On
+		want want
+	}{
+		{name: "without workflow_call", on: On{"push": {}, "workflow_call": {}}, want: want{events: []string{"push"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := Workflow{On: tt.on}
+			assert.Equal(t, tt.want.events, w.StartEvents())
+		})
+	}
+}
+
+func TestStepUsesAction(t *testing.T) {
+	t.Parallel()
+	type want struct {
+		uses bool
+	}
+	tests := []struct {
+		name string
+		uses string
+		want want
+	}{
+		{name: "whatever its case and version", uses: "Actions/Checkout@v6", want: want{uses: true}},
+		{name: "another action", uses: "acme/checkout@v6"},
+		{name: "a script"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.uses, Step{Uses: tt.uses}.UsesAction(CheckoutAction))
+		})
+	}
+}

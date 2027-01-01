@@ -1,0 +1,11 @@
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+permissions: {}
+jobs:
+  announce:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "${{ github.event.inputs.message }}"

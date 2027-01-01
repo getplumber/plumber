@@ -68,8 +68,8 @@ type Document struct {
 	callingJobs    []JobRun
 	indexOnce      sync.Once
 	index          map[string]*model.Action
-	runsOnce       sync.Once
-	runs           map[string][]Run
+	startsOnce     sync.Once
+	starts         map[string][]*model.Workflow
 	eventsOnce     sync.Once
 	events         map[string][]string
 	callersOnce    sync.Once

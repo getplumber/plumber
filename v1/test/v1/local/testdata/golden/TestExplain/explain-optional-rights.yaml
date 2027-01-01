@@ -46,11 +46,10 @@ stdout: |
     Description:  A GitHub Actions job is reachable via a trigger that runs
                   with the base repository's secrets while being
                   influenceable by an unprivileged caller (`workflow_run`,
-                  `issue_comment`, `pull_request_review`,
-                  `pull_request_review_comment`, `discussion`,
-                  `discussion_comment`, `gollum`, `fork`) AND it checks out
-                  fork-controlled code. The `pull_request_target` case is
-                  owned by GH-WORKFLOW-TRIGGERS-3
+                  `issue_comment`, `discussion`, `discussion_comment`,
+                  `gollum`, `fork`) AND it checks out fork-controlled code.
+                  The `pull_request_target` case is owned by
+                  GH-WORKFLOW-TRIGGERS-3
                   (pull-request-target-with-head-checkout).
     Remediation:  Prefer the standard `pull_request` trigger unless access
                   to base-repo secrets is strictly required. If a

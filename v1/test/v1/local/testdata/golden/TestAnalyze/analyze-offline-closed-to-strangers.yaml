@@ -1,0 +1,28 @@
+command: plumber analyze --offline --controls github.workflow.triggers,github.workflow.run -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "B",
+      "points": 89
+    },
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-TRIGGERS-3",
+        "analyzer": "github",
+        "control": "workflow.triggers",
+        "severity": "low",
+        "file": ".github/workflows/gated.yml",
+        "line": 22,
+        "job": "report",
+        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 1 import from another repository isn't read
+  WRN found 1 finding
+  WRN Plumber Score 89 / 100 (B), below the minimum of 100: no way in from outside, but protections are missing
+    to accept this score, run with --min-score B (or --min-score 89), or set it in .plumber.yaml:
+      analyze:
+        min_score: B

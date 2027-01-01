@@ -68,7 +68,7 @@ func restorers(doc *document.Document, jobs []job) []restorer {
 
 func usedActions(doc *document.Document, run document.JobRun) []usedAction {
 	out := []usedAction{}
-	events := (document.Run{Workflow: run.Started}).Events()
+	events := run.Started.StartEvents()
 	for _, place := range run.Places {
 		given := literalInputs(doc, place)
 		for i, s := range place.Steps {

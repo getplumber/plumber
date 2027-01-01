@@ -1,6 +1,8 @@
 package triggers
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -102,7 +104,7 @@ func TestRefOf(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.ref, refOf(tt.step, model.Reference{}))
+			assert.Equal(t, tt.want.ref, refOf(tt.step))
 		})
 	}
 }
@@ -146,7 +148,7 @@ func TestRefs(t *testing.T) {
 	}
 }
 
-func TestOpen(t *testing.T) {
+func TestGatesOpen(t *testing.T) {
 	t.Parallel()
 	const onlyPush = "github.event.workflow_run.event == 'push'"
 	follows := func(names ...string) *model.Workflow {
@@ -157,35 +159,35 @@ func TestOpen(t *testing.T) {
 	}
 	tests := []struct {
 		name string
-		runs []document.Run
+		runs []start
 		ifs  []string
 		want want
 	}{
 		{name: "none"},
-		{name: "each event of the workflow before", runs: []document.Run{{Workflow: follows("CI")}}, want: want{events: []string{"workflow_run after pull_request", "workflow_run after push"}}},
-		{name: "a condition of the checkout", runs: []document.Run{{Workflow: follows("CI")}}, ifs: []string{onlyPush}, want: want{events: []string{"workflow_run after push"}}},
-		{name: "a condition of the caller", runs: []document.Run{{Workflow: follows("CI"), Conditions: []string{onlyPush}}}, want: want{events: []string{"workflow_run after push"}}},
+		{name: "each event of the workflow before", runs: []start{{workflow: follows("CI")}}, want: want{events: []string{"workflow_run after pull_request", "workflow_run after push"}}},
+		{name: "a condition of the checkout", runs: []start{{workflow: follows("CI")}}, ifs: []string{onlyPush}, want: want{events: []string{"workflow_run after push"}}},
+		{name: "a condition of the caller", runs: []start{{workflow: follows("CI"), conditions: []string{onlyPush}}}, want: want{events: []string{"workflow_run after push"}}},
 		{
-			name: "a condition with another way in", runs: []document.Run{{Workflow: follows("CI")}}, ifs: []string{onlyPush + " || github.event.workflow_run.event == 'pull_request'"},
+			name: "a condition with another way in", runs: []start{{workflow: follows("CI")}}, ifs: []string{onlyPush + " || github.event.workflow_run.event == 'pull_request'"},
 			want: want{events: []string{"workflow_run after pull_request", "workflow_run after push"}},
 		},
 		{
-			name: "two ways to the same checkout", runs: []document.Run{{Workflow: follows("CI"), Conditions: []string{onlyPush}}, {Workflow: follows("CI")}},
+			name: "two ways to the same checkout", runs: []start{{workflow: follows("CI"), conditions: []string{onlyPush}}, {workflow: follows("CI")}},
 			want: want{events: []string{"workflow_run after push", "workflow_run after pull_request"}},
 		},
-		{name: "a workflow that isn't there", runs: []document.Run{{Workflow: follows("Gone")}}, want: want{events: []string{"workflow_run after an unknown workflow on pull_request", "workflow_run after an unknown workflow on pull_request_target", "workflow_run after an unknown workflow on pull_request_review", "workflow_run after an unknown workflow on pull_request_review_comment"}}},
+		{name: "a workflow that isn't there", runs: []start{{workflow: follows("Gone")}}, want: want{events: []string{"workflow_run after an unknown workflow on pull_request", "workflow_run after an unknown workflow on pull_request_target", "workflow_run after an unknown workflow on pull_request_review", "workflow_run after an unknown workflow on pull_request_review_comment"}}},
 		{
-			name: "a workflow that isn't there, for one event", runs: []document.Run{{Workflow: follows("Gone")}}, ifs: []string{"github.event.workflow_run.event == 'pull_request_target'"},
+			name: "a workflow that isn't there, for one event", runs: []start{{workflow: follows("Gone")}}, ifs: []string{"github.event.workflow_run.event == 'pull_request_target'"},
 			want: want{events: []string{"workflow_run after an unknown workflow on pull_request_target"}},
 		},
-		{name: "no workflow named", runs: []document.Run{{Workflow: follows()}}, ifs: []string{onlyPush}},
+		{name: "no workflow named", runs: []start{{workflow: follows()}}, ifs: []string{onlyPush}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			doc := &document.Document{Workflows: []*model.Workflow{{Name: "CI", On: model.On{"push": {}, "pull_request": {}}}}}
 			var got []string
-			for _, e := range open(doc, tt.runs, tt.ifs) {
+			for _, e := range newGates(doc).open(tt.runs, tt.ifs) {
 				got = append(got, e.Key)
 			}
 			assert.Equal(t, tt.want.events, got)
@@ -193,23 +195,23 @@ func TestOpen(t *testing.T) {
 	}
 }
 
-func TestOpenTypes(t *testing.T) {
+func TestGatesOpenTypes(t *testing.T) {
 	t.Parallel()
-	started := func(types ...string) document.Run {
-		return document.Run{Workflow: &model.Workflow{On: model.On{"pull_request_target": {Types: types}}}}
+	started := func(types ...string) start {
+		return start{workflow: &model.Workflow{On: model.On{"pull_request_target": {Types: types}}}}
 	}
 	tests := []struct {
 		name string
-		runs []document.Run
+		runs []start
 		want []string
 	}{
-		{name: "one", runs: []document.Run{started("opened")}, want: []string{"opened"}},
-		{name: "of each way to the checkout", runs: []document.Run{started("opened"), started("edited")}, want: []string{"opened", "edited"}},
+		{name: "one", runs: []start{started("opened")}, want: []string{"opened"}},
+		{name: "each one once", runs: []start{started("opened"), started("opened", "edited")}, want: []string{"opened", "edited"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := open(&document.Document{}, tt.runs, nil)
+			got := newGates(&document.Document{}).open(tt.runs, nil)
 			require.Len(t, got, 1)
 			assert.Equal(t, tt.want, got[0].Types)
 		})
@@ -241,4 +243,97 @@ jobs:
 	found := checkoutsOf(doc)
 	require.Len(t, found, 1)
 	assert.Contains(t, found[0].Refs, checkoutRef{Ref: "github.event.pull_request.head.sha", Excludes: []string{}})
+}
+
+func TestStartsOf(t *testing.T) {
+	t.Parallel()
+	const inside = "github.event.pull_request.head.repo.full_name == github.repository"
+	job := func(rest string) string {
+		return "on: pull_request_target\njobs:\n  gate:\n    if: " + inside + "\n  build:\n    " + rest
+	}
+	const steps = "\n    steps:\n      - uses: actions/checkout@v6\n      - uses: ./other\n"
+	type want struct {
+		conditions [][]string
+	}
+	tests := []struct {
+		name string
+		yaml string
+		want want
+	}{
+		{name: "a job that waits for nothing", yaml: job("name: b" + steps), want: want{conditions: [][]string{{}}}},
+		{name: "a job behind another", yaml: job("needs: gate" + steps), want: want{conditions: [][]string{{inside}}}},
+		{name: "a job that runs anyway", yaml: job("needs: gate\n    if: always()" + steps), want: want{conditions: [][]string{{"always()"}}}},
+		{name: "no checkout", yaml: job("name: b\n    steps: [{run: ls}]\n")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w, err := model.Parse("ci.yml", []byte(tt.yaml))
+			require.NoError(t, err)
+			var got [][]string
+			for at, runs := range startsOf(&document.Document{Workflows: []*model.Workflow{w}, Degraded: &analyzer.Degraded{}}) {
+				assert.Equal(t, "build", at.job)
+				for _, r := range runs {
+					got = append(got, append([]string{}, r.conditions...))
+				}
+			}
+			assert.Equal(t, tt.want.conditions, got)
+		})
+	}
+}
+
+func TestWithStart(t *testing.T) {
+	t.Parallel()
+	w, other := &model.Workflow{Name: "a"}, &model.Workflow{Name: "b"}
+	var many []start
+	for i := range maxStarts {
+		many = append(many, start{w, []string{strconv.Itoa(i)}})
+	}
+	type want struct {
+		added bool
+		last  start
+	}
+	tests := []struct {
+		name   string
+		starts []start
+		start  start
+		want   want
+	}{
+		{name: "the first", start: start{w, []string{"c"}}, want: want{added: true, last: start{w, []string{"c"}}}},
+		{name: "the same", starts: []start{{w, []string{"c"}}}, start: start{w, []string{"c"}}, want: want{last: start{w, []string{"c"}}}},
+		{name: "one more condition after none", starts: []start{{w, nil}}, start: start{w, []string{"c"}}, want: want{last: start{w, nil}}},
+		{name: "of another workflow", starts: []start{{w, nil}}, start: start{other, []string{"c"}}, want: want{added: true, last: start{other, []string{"c"}}}},
+		{name: "too many end in one under no condition", starts: many, start: start{w, []string{"c"}}, want: want{added: true, last: start{w, nil}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := withStart(slices.Clone(tt.starts), tt.start)
+			assert.Equal(t, tt.want, want{added: len(got) > len(tt.starts), last: got[len(got)-1]})
+		})
+	}
+}
+
+func TestStartsOfUnread(t *testing.T) {
+	t.Parallel()
+	w := &model.Workflow{On: model.On{"issues": {}}, Plumber: model.File{Path: "ci.yml"}}
+	doc := &document.Document{Workflows: []*model.Workflow{w}}
+	read := start{w, []string{"c"}}
+	type want struct {
+		starts []start
+	}
+	tests := []struct {
+		name   string
+		starts starts
+		want   want
+	}{
+		{name: "a job that is read", starts: starts{{"ci.yml", "a"}: {read}}, want: want{starts: []start{read}}},
+		{name: "a job past the limit, under no condition", want: want{starts: []start{{workflow: w}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.starts, tt.starts.of(doc, "ci.yml", "a"))
+		})
+	}
 }

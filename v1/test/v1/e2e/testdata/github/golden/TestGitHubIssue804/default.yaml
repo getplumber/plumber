@@ -10,7 +10,7 @@ report: |
         "file": ".github/workflows/ci.yml",
         "job": "build",
         "line": 10,
-        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so code from a fork runs with the repository's secrets.",
+        "message": "`actions/checkout` fetches `github.event.pull_request.head.sha` in a run that `pull_request_target` starts, so a step that runs it runs a fork's code, in a run that can read the repository's secrets.",
         "severity": "low"
       }
     ],
