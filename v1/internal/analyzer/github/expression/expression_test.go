@@ -79,6 +79,7 @@ func TestValues(t *testing.T) {
 		refs    []string
 		inJSON  []string
 		decoded []string
+		member  string
 		tooDeep bool
 	}
 	tests := []struct {
@@ -97,7 +98,14 @@ func TestValues(t *testing.T) {
 		{expression: "startsWith(github.ref, 'refs/tags/') && github.ref || 'main'", want: want{refs: []string{"github.ref"}}},
 		{expression: "format('refs/pull/{0}/merge', github.event.number)", want: want{refs: []string{"github.event.number"}}},
 		{expression: "format('it''s {0}', (a.b || c.d))", want: want{refs: []string{"a.b", "c.d"}}},
-		{expression: "fromJSON(needs.a.outputs.json).sha", want: want{decoded: []string{"needs.a.outputs.json"}}},
+		{expression: "fromJSON(needs.a.outputs.json).sha", want: want{decoded: []string{"needs.a.outputs.json"}, member: "sha"}},
+		{expression: "fromJSON(a.b)['c'].d", want: want{decoded: []string{"a.b"}, member: "c"}},
+		{expression: "fromJSON(a.b).*.d", want: want{decoded: []string{"a.b"}}},
+		{expression: "fromJSON(format('{0}', a.b)).c", want: want{decoded: []string{"a.b"}}},
+		{expression: "fromJSON(fromJSON(a.b)[x]).d", want: want{decoded: []string{"a.b"}}},
+		{expression: "fromJSON(a.b)['c.d']", want: want{decoded: []string{"a.b"}}},
+		{expression: "fromJSON(a.b)['c d']", want: want{decoded: []string{"a.b"}}},
+		{expression: "fromJSON(fromJSON(a.b).c).d", want: want{decoded: []string{"a.b"}, member: "c"}},
 		{expression: "toJSON(github.head_ref) || github.sha", want: want{refs: []string{"github.sha"}, inJSON: []string{"github.head_ref"}}},
 		{expression: "a.b || toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
 		{expression: "toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
@@ -123,6 +131,7 @@ func TestValues(t *testing.T) {
 			values, complete := Values(tt.expression)
 			got := want{tooDeep: !complete}
 			for _, v := range values {
+				got.member = v.Member
 				switch {
 				case v.InJSON:
 					got.inJSON = append(got.inJSON, v.Ref)

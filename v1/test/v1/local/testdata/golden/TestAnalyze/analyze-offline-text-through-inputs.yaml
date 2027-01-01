@@ -4,7 +4,7 @@ stdout: |
   {
     "plumberScore": {
       "grade": "E",
-      "points": 24
+      "points": 23
     },
     "paths": [
       {
@@ -29,6 +29,40 @@ stdout: |
             "code": "GH-WORKFLOW-RUN-1",
             "file": "say/action.yml",
             "line": 8,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/issue.yml",
+            "line": 10,
+            "text": "what they control is passed on here"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": "say/action.yml",
+            "line": 10,
             "text": "their text runs as code",
             "technique": "T1677"
           },
@@ -116,13 +150,23 @@ stdout: |
         "line": 8,
         "job": "",
         "message": "`${{ inputs.text }}`, which can hold the text of `github.event.issue.title` sent from .github/workflows/issue.yml:10, is put in the script as code, so whoever writes its text can run commands. Imported through `.github/workflows/issue.yml` > `./greet` > `./say`."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": "say/action.yml",
+        "line": 10,
+        "job": "",
+        "message": "`${{ toJSON(inputs) }}`, which can hold the text of `github.event.issue.title` sent from .github/workflows/issue.yml:10, is put in the script as code, so whoever writes its text can run commands. Imported through `.github/workflows/issue.yml` > `./greet` > `./say`."
       }
     ]
   }
 stderr: |
   WRN github: offline, 2 imports from other repositories aren't read
-  WRN found 4 findings
-  WRN Plumber Score 24 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
+  WRN found 5 findings
+  WRN Plumber Score 23 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
     to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
       analyze:
         min_score: E

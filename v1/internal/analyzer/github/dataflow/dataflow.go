@@ -134,10 +134,13 @@ func (w *walk) text(text string, s scope) []Source {
 			w.stopped(fmt.Sprintf("an expression is nested more than %d levels deep", expression.MaxDepth))
 		}
 		for _, v := range values {
-			key := s.key(v.Ref)
+			if strings.EqualFold(v.Ref, "inputs") && (v.InJSON || v.Decoded) {
+				v.Ref = "inputs." + everyInput
+			}
+			key := s.key(v.Ref + " " + v.Member)
 			if _, seen := w.done[key]; !seen {
 				w.done[key] = nil
-				w.done[key] = w.reference(v.Ref, s)
+				w.done[key] = w.reference(v.Ref, v.Member, s)
 			}
 			var set, unset Transforms
 			switch {
@@ -155,7 +158,7 @@ func (w *walk) text(text string, s scope) []Source {
 	return w.distinct(out)
 }
 
-func (w *walk) reference(ref string, s scope) []Source {
+func (w *walk) reference(ref, member string, s scope) []Source {
 	parts := strings.Split(ref, ".")
 	switch context := strings.ToLower(parts[0]); {
 	case context == "env" && len(parts) == 2:
@@ -166,7 +169,7 @@ func (w *walk) reference(ref string, s scope) []Source {
 			}
 		}
 	case context == "inputs" && len(parts) == 2:
-		if r, sent := w.calls.input(w.workflow.Plumber.Path, parts[1]); sent {
+		if r, sent := w.calls.input(w.workflow.Plumber.Path, parts[1], member); sent {
 			w.stopped(r.limit)
 			return r.sources
 		}
@@ -346,14 +349,21 @@ func (w *walk) distinct(sources []Source) []Source {
 	if len(out) <= maxConditionalSources {
 		return out
 	}
-	for i := range out {
-		out[i].Conditions, out[i].Via = []string{}, nil
+	ofRef := map[string]int{}
+	for _, s := range out {
+		ofRef[s.Ref]++
 	}
-	slices.SortFunc(out, compare)
-	out = slices.CompactFunc(out, equal)
-	if len(out) > maxSources {
-		w.stopped(fmt.Sprintf("it can take more than %d values", maxSources))
-		return out[:maxSources]
+	for _, most := range []int{maxConditionalSources, 0} {
+		for i, s := range out {
+			if ofRef[s.Ref] > most {
+				out[i].Conditions, out[i].Via = []string{}, nil
+			}
+		}
+		slices.SortFunc(out, compare)
+		if out = slices.CompactFunc(out, equal); len(out) <= maxSources {
+			return out
+		}
 	}
-	return out
+	w.stopped(fmt.Sprintf("it can take more than %d values", maxSources))
+	return out[:maxSources]
 }
