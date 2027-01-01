@@ -2,6 +2,10 @@ package lib.github_test
 
 import data.lib.github
 
+placed(i, step) := object.union({"index": i, "until": i, "later": [], "canceled": false}, step)
+
+in_order(steps) := [placed(i + 1, step) | some i, step in steps]
+
 files_step(facts) := object.union(
 	{
 		"uses": "", "inputs": {}, "env": {}, "folder": ".", "commands": [], "parsed": true,
@@ -94,6 +98,49 @@ places_cases := {
 		"want": {["dist", 1]},
 	},
 	"a checkout at the root": {"step": official({}), "next": [after, checkout({}), after], "want": {["dist", 1]}},
+	"a checkout that something runs beside": {
+		"step": official({}),
+		"next": [checkout({"until": 2}), after, after],
+		"want": {["dist", 1]},
+	},
+	"a checkout that starts before the download ends": {
+		"step": object.union(official({}), {"until": 1}),
+		"next": [checkout({}), after],
+		"want": {["dist", 2]},
+	},
+	"an archive opened beside what comes before": {
+		"step": official({}),
+		"next": [object.union(after, {"until": 2}), untar, after],
+		"want": {["dist", 3], ["out", 3]},
+	},
+	"an archive opened beside the rest of the download": {
+		"step": {"index": 1, "until": 3, "commands": [
+			run({"text": "gh run download ${E_github_event_workflow_run_id}", "into": "dist"}),
+			run({"text": "out/run.sh"}),
+		]},
+		"next": [object.union(untar, {"index": 0, "until": 1})],
+		"want": {["dist", 2], ["out", 2]},
+	},
+	"an archive opened beside an action that comes before": {
+		"step": official({}),
+		"next": [after, object.union(after, {"later": [{"from": 3, "to": 3}]}), untar],
+		"want": {["dist", 3], ["out", 2]},
+	},
+	"a checkout that is canceled": {
+		"step": official({}),
+		"next": [checkout({"canceled": true}), after],
+		"want": {["dist", 2]},
+	},
+	"a checkout in an action that another step runs beside": {
+		"step": official({}),
+		"next": [checkout({"later": [{"from": 3, "to": 3}]}), after, after, after],
+		"want": {["dist", 1]},
+	},
+	"an archive opened after what comes before": {
+		"step": official({}),
+		"next": [object.union(after, {"until": 1}), after, untar],
+		"want": {["dist", 3], ["out", 1]},
+	},
 	"a checkout of a parent": {
 		"step": object.union(official({}), {"folder": "app/dist"}),
 		"next": [checkout({"folder": "app"}), after],
@@ -114,7 +161,7 @@ places_cases := {
 
 test_artifact_places[name] if {
 	some name, tc in places_cases
-	found := github.artifact_places(files_step(tc.step), object.get(tc, "next", [after]))
+	found := github.artifact_places(placed(0, files_step(tc.step)), in_order(object.get(tc, "next", [after])))
 	{[place, count(steps)] | some [place, steps] in found} == tc.want
 }
 
@@ -122,9 +169,10 @@ test_checkout_place[name] if {
 	some name, tc in {
 		"their code stays": {"next": [after], "want": 1},
 		"the repository's code replaces it": {"next": [checkout({}), after], "want": 0},
+		"the repository's code, beside another step": {"next": [checkout({"until": 2}), after, after], "want": 1},
 		"their code again": {"next": [checkout({"inputs": {"ref": "${{ github.head_ref }}"}}), after], "want": 2},
 	}
-	[place, steps] := github.checkout_place(".", tc.next)
+	[place, steps] := github.checkout_place(placed(0, checkout({})), in_order(tc.next))
 	[place, count(steps)] == [".", tc.want]
 }
 

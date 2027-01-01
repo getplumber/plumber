@@ -43,11 +43,12 @@ func downloads(doc *document.Document) []download {
 					continue
 				}
 				line := s.Plumber.Line
+				step, next := place.After(i)
 				out = append(out, download{
 					Job: place.Job, Events: events,
 					Conditions: stranger.ConditionsOf(slices.Concat(run.Conditions, place.ConditionsAt(line)), events),
-					Step:       stranger.StepOf(s, place.File, events),
-					Next:       stranger.Next(place.After(i), events),
+					Step:       stranger.StepOf(step, events),
+					Next:       stranger.Next(next, events),
 				})
 			}
 		}

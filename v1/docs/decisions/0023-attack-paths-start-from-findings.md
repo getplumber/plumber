@@ -56,6 +56,12 @@ for one that runs the repository's files, such as a build, a test or a local act
 and so is a script that the parser can't read. A later checkout of the repository's own code in the same folder replaces
 the stranger's, so the steps after it are safe.
 
+The steps of a `parallel` group run at the same time, and so does a `background` step until the job waits for it or
+cancels it. Any of them can finish last, so each counts as coming after the others. A checkout of the repository's own
+code makes a step safe only when it starts after the stranger's checkout ends, and ends before that step starts. A
+checkout that the job cancels replaces nothing. When an action runs beside other steps, so does each of its own steps, but
+these still run one after the other.
+
 The checks that start these paths read the same facts. `dangerous_triggers` and `untrusted_checkout` have no finding when
 the conditions keep every stranger out, those of the needed jobs included, and v0 reported some of these. A review of a
 fork's pull request gives the run no secret and a read-only token, like `pull_request`

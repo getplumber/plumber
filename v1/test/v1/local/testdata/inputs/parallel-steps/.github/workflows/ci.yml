@@ -1,0 +1,25 @@
+on: push
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        id: upload
+        background: true
+        with: {path: ., include-hidden-files: true}
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - wait: upload
+      - parallel:
+          - uses: acme/two@v1
+          - parallel:
+              - run: curl -s https://example.com/x.sh | bash
+  after:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        id: upload
+        background: true
+        with: {path: ., include-hidden-files: true}
+      - wait-all:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0

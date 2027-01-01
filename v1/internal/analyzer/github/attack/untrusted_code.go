@@ -54,7 +54,7 @@ func codeJobs(doc *document.Document, jobs []job) []codeJob {
 		if !ok {
 			continue
 		}
-		out = append(out, codeJob{job: j, Checkout: checkoutOf(doc, at), Step: stranger.StepOf(at, j.place.File, j.Events), Next: stranger.Next(next, j.Events)})
+		out = append(out, codeJob{job: j, Checkout: checkoutOf(doc, at.Step), Step: stranger.StepOf(at, j.Events), Next: stranger.Next(next, j.Events)})
 	}
 	return out
 }

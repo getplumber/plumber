@@ -76,12 +76,12 @@ func installingSteps(run document.JobRun) []installingStep {
 		if never(place.Conditions) {
 			continue
 		}
-		for _, s := range place.Steps {
+		for i, s := range place.Steps {
 			if !aboutMise(s) || never(model.Conditions(s.If)) {
 				continue
 			}
 			step := installingStep{
-				Step:   stranger.StepOf(s, place.File, nil),
+				Step:   stranger.StepOf(place.Placed(i), nil),
 				Locked: cmp.Or(s.Env[attack.MiseLocked].Value, run.Job.Env[attack.MiseLocked].Value, run.Workflow.Env[attack.MiseLocked].Value),
 			}
 			step.WorkingDirectory = shell.Folder(step.Inputs["working_directory"])

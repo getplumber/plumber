@@ -5,9 +5,9 @@ import data.lib.github
 # METADATA
 # description: |
 #   The first step that runs what is in the folder, with what may stop it. A
-#   step that surely runs it comes first.
-running_step(steps, place, key) := [doubts, at] if {
-	[_, _, doubts, at] := min({[count(stops), i, stops, {"file": step.file, "line": step.line}] |
+#   step that surely runs it comes first, then one that starts after `start`.
+running_step(start, steps, place, key) := [doubts, at] if {
+	[_, _, _, doubts, at] := min({[count(stops), step.index < start, i, stops, {"file": step.file, "line": step.line}] |
 		some i, step in steps
 		github.passes(key, step.conditions)
 		stops := array.concat(guards(step, step.conditions, key), _doubts(step, place))

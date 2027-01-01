@@ -5,7 +5,8 @@ import data.github.workflow.triggers.untrusted_artifacts as policy
 step(facts) := object.union(
 	{
 		"uses": "", "inputs": {}, "env": {}, "folder": ".", "commands": [], "parsed": true,
-		"file": "deploy.yml", "line": 9, "conditions": [],
+		"file": "deploy.yml", "line": 9, "index": 1, "until": 1, "later": [],
+		"canceled": false, "conditions": [],
 	},
 	facts,
 )
@@ -22,8 +23,10 @@ download := {
 		"uses": "actions/download-artifact@v8",
 		"inputs": {"run-id": "${{ github.event.workflow_run.id }}", "github-token": "x"},
 		"line": 6,
+		"index": 0,
+		"until": 0,
 	}),
-	"next": [step({"commands": [run("make deploy")]}), step({"commands": [run("make clean")], "line": 11})],
+	"next": [step({"commands": [run("make deploy")]}), step({"commands": [run("make clean")], "index": 2})],
 }
 
 same_step := step({

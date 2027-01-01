@@ -20,6 +20,7 @@ step(facts) := object.union_n([
 	{
 		"uses": "", "inputs": {}, "env": {}, "folder": ".", "parsed": true,
 		"file": "ci.yml", "line": 12, "conditions": [],
+		"index": 1, "until": 1, "later": [], "canceled": false,
 	},
 	facts,
 	{"commands": [
@@ -49,7 +50,7 @@ job := {
 	"permissions": [],
 	"started": "ci.yml",
 	"checkout": {"repository": "", "allows": "", "read": true, "refuses": false},
-	"step": step({"uses": "actions/checkout@v4"}),
+	"step": step({"uses": "actions/checkout@v4", "index": 0, "until": 0}),
 	"next": [build],
 }
 
@@ -167,7 +168,7 @@ cases := {
 	},
 	"code put in the workspace by name": {"job": {"step": {"folder": "."}}, "want": {"E"}},
 	"their code replaced before the build": {
-		"job": {"next": [step({"uses": "actions/checkout@v4"}), build]},
+		"job": {"next": [step({"uses": "actions/checkout@v4"}), object.union(build, {"index": 2, "until": 2})]},
 		"want": set(),
 	},
 	"their code kept, another folder is filled": {
@@ -237,4 +238,15 @@ test_path if {
 			},
 		],
 	}}
+}
+
+test_step_after_the_checkout_named_first if {
+	early := object.union(build, {"line": 6, "index": 0, "until": 2})
+	late := object.union(build, {"line": 9, "index": 2, "until": 2})
+	checkout := object.union(job.step, {"index": 1, "until": 1})
+	found := policy.paths with input as {
+		"repository": "acme/app", "restorers": [],
+		"jobs": [object.union(job, {"step": checkout, "next": [early, late]})],
+	}
+	{s.line | some path in found; some s in path.steps; s.text == "their code runs"} == {9}
 }

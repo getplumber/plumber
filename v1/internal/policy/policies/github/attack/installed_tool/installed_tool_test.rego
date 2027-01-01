@@ -3,7 +3,7 @@ package github.attack.installed_tool_test
 import data.github.attack.installed_tool as policy
 
 step := {
-	"uses": "", "inputs": {}, "folder": ".", "commands": [], "file": "ci.yml", "line": 5,
+	"uses": "", "inputs": {}, "folder": ".", "commands": [], "file": "ci.yml", "line": 5, "index": 5, "until": 5,
 	"working_directory": ".", "locked": "",
 }
 
@@ -11,11 +11,14 @@ changed(changes) := object.union(step, changes)
 
 checkout := changed({"uses": "actions/checkout@v6"})
 
-at(line, text, folder) := changed({"line": line, "commands": [{"text": text, "folder": folder}]})
+at(line, text, folder) := changed({
+	"line": line, "index": line, "until": line,
+	"commands": [{"text": text, "folder": folder}],
+})
 
 run := at(9, "mise run build", ".")
 
-action(inputs) := changed({"uses": "jdx/mise-action@v4", "inputs": inputs, "line": 9})
+action(inputs) := changed({"uses": "jdx/mise-action@v4", "inputs": inputs, "line": 9, "index": 9, "until": 9})
 
 job := {
 	"name": "build", "state": "active", "runners": ["ubuntu-latest"], "container": false,
@@ -69,6 +72,13 @@ cases := {
 		"want": set(),
 	},
 	"before the checkout": {"input": steps([at(3, "mise install", "."), checkout]), "want": set()},
+	"beside the checkout": {
+		"input": steps([
+			object.union(at(3, "mise install", "."), {"until": 5}),
+			checkout,
+		]),
+		"want": exposed,
+	},
 	"outside of the workspace": {"input": steps([checkout, at(9, "mise install", "$RUNNER_TEMP/x")]), "want": set()},
 	"the action": {"input": steps([checkout, action({})]), "want": exposed},
 	"the action that doesn't install": {"input": steps([checkout, action({"install": "false"})]), "want": set()},

@@ -385,3 +385,77 @@ func TestPlaceGoesThrough(t *testing.T) {
 		})
 	}
 }
+
+func TestPlaceBeside(t *testing.T) {
+	t.Parallel()
+	place := Place{File: "ci.yml", Steps: []model.Step{
+		{ID: "background", Plumber: model.StepFacts{RunsBeside: 2}}, {ID: "alone"}, {ID: "last beside"}, {ID: "after"},
+	}}
+	type want struct {
+		next     []string
+		followed bool
+	}
+	tests := []struct {
+		name string
+		step int
+		want want
+	}{
+		{name: "the one in the background", step: 0, want: want{next: []string{"alone", "last beside", "after"}, followed: true}},
+		{name: "one that starts while it runs", step: 2, want: want{next: []string{"background", "after"}, followed: true}},
+		{name: "one that starts after it", step: 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var next []string
+			_, after := place.After(tt.step)
+			for _, s := range after {
+				next = append(next, s.ID)
+			}
+			assert.Equal(t, tt.want, want{next: next, followed: place.Followed(tt.step)})
+		})
+	}
+}
+
+func TestPlaceInOrder(t *testing.T) {
+	t.Parallel()
+	beside := func(id string, n int) model.Step { return model.Step{ID: id, Plumber: model.StepFacts{RunsBeside: n}} }
+	inner := []model.Step{beside("inner background", 1), beside("inner", 0)}
+	type want struct {
+		steps []string
+		first int
+	}
+	tests := []struct {
+		name  string
+		place Place
+		want  want
+	}{
+		{name: "a job", place: Place{Steps: []model.Step{beside("a", 2), beside("b", 0), beside("c", 0)}}, want: want{steps: []string{"a 0-2", "b 1-1", "c 2-2"}}},
+		{
+			name: "an action", place: Place{Steps: inner, step: 1, caller: &Place{Steps: []model.Step{beside("before", 1), beside("call", 0), beside("after", 0)}}},
+			want: want{steps: []string{"before 0-2", "inner background 1-2", "inner 2-2", "after 3-3"}, first: 1},
+		},
+		{
+			name: "an action that is canceled", place: Place{Steps: inner, caller: &Place{Steps: []model.Step{{ID: "call", Plumber: model.StepFacts{Canceled: true}}, beside("after", 0)}}},
+			want: want{steps: []string{"inner background canceled 0-1", "inner canceled 1-1", "after 2-2"}},
+		},
+		{
+			name: "an action that others run beside", place: Place{Steps: inner, step: 0, caller: &Place{Steps: []model.Step{beside("call", 1), beside("beside", 0), beside("after", 0)}}},
+			want: want{steps: []string{"inner background 0-1 {2 2}", "inner 1-1 {2 2}", "beside 2-2", "after 3-3"}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			steps, first := tt.place.inOrder()
+			var got []string
+			for _, s := range steps {
+				if s.Plumber.Canceled {
+					s.ID += " canceled"
+				}
+				got = append(got, strings.TrimSpace(fmt.Sprintf("%s %d-%d %s", s.ID, s.Index, s.Until, strings.Trim(fmt.Sprint(s.Later), "[]"))))
+			}
+			assert.Equal(t, tt.want, want{steps: got, first: first})
+		})
+	}
+}

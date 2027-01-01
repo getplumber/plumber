@@ -103,12 +103,12 @@ _artifact(uses) if data.lib.github.action(uses) != "actions/checkout"
 
 _running(job, key) := {found |
 	some [place, steps] in _places(job)
-	found := github.running_step(steps, place, key)
+	found := github.running_step(job.step.index, steps, place, key)
 }
 
 _places(job) := data.lib.github.artifact_places(job.step, job.next) if {
 	_artifact(job.step.uses)
-} else := {data.lib.github.checkout_place(job.step.folder, job.next)}
+} else := {data.lib.github.checkout_place(job.step, job.next)}
 
 _brings(uses) := "the job downloads files of their run" if {
 	_artifact(uses)

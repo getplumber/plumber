@@ -1,0 +1,43 @@
+on: pull_request_target
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      KEY: ${{ secrets.KEY }}
+    steps:
+      - parallel:
+          - run: sleep 60 && make
+          - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+            with:
+              ref: ${{ github.event.pull_request.head.sha }}
+              persist-credentials: false
+  replaced:
+    runs-on: ubuntu-24.04
+    env:
+      TOKEN: ${{ secrets.TOKEN }}
+    steps:
+      - run: sleep 60 && make
+        background: true
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+  monitored:
+    runs-on: ubuntu-24.04
+    env:
+      TOKEN: ${{ secrets.TOKEN }}
+    steps:
+      - run: sleep 600
+        background: true
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - run: make
