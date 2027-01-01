@@ -9,7 +9,10 @@ import (
 	"unicode"
 )
 
-const CheckoutAction = "actions/checkout"
+const (
+	CheckoutAction     = "actions/checkout"
+	githubScriptAction = "actions/github-script"
+)
 
 type Reference struct {
 	Owner string

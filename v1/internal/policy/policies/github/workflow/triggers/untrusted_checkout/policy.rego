@@ -9,6 +9,8 @@
 #   that a condition closes to every stranger isn't there.
 package github.workflow.triggers.untrusted_checkout
 
+import data.lib.github
+
 _untrusted := `(?i)github\.(head_ref|event\.(number|pull_request\.(head\.(sha|ref)|number|merge_commit_sha)))`
 
 # METADATA
@@ -20,19 +22,19 @@ deny contains {
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,
-	"refs": refs,
+	"texts": found,
 	"message": concat("", [
-		$"`actions/checkout` fetches `{ref}` in a run that `pull_request_target` starts, ",
+		$"`actions/checkout` fetches `{first.ref}`{github.sent_from(first.via)} in a run that `pull_request_target` starts, ",
 		"so code from a fork runs with the repository's secrets.",
 	]),
 } if {
 	some checkout in input.checkouts
 	some event in checkout.events
 	event.name == "pull_request_target"
-	refs := {source.ref |
+	found := {github.text(source) |
 		some source in checkout.refs
 		not event.key in source.excludes
 		regex.match(_untrusted, source.ref)
 	}
-	ref := min(refs)
+	first := min(found)
 }

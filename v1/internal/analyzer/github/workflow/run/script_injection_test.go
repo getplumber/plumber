@@ -21,7 +21,7 @@ func TestScriptInjection(t *testing.T) {
 	assert.Equal(t, need.WithPaths(need.Workflows, need.Imports), ck.Needs)
 	got, err := ck.Input(&document.Document{})
 	require.NoError(t, err)
-	assert.Equal(t, scriptInjectionInput{Lines: []scriptLine{}, Events: map[string][]string{}}, got)
+	assert.Equal(t, scriptInjectionInput{Lines: []scriptLine{}}, got)
 }
 
 func TestScriptLines(t *testing.T) {
@@ -41,14 +41,23 @@ func TestScriptLines(t *testing.T) {
 	}{
 		{name: "no expression", doc: doc("echo"), want: want{lines: []scriptLine{}}},
 		{
+			name: "the script of github-script",
+			doc: &document.Document{Workflows: []*model.Workflow{{Plumber: model.File{Path: "ci.yml"}, Jobs: []model.Job{{ID: "a", Steps: []model.Step{{
+				Uses: "actions/github-script@v8", With: map[string]model.Scalar{"script": {Value: "f()\ng(${{ toJSON(a.b) }})", Line: 8, Literal: true}},
+			}}}}}}},
+			want: want{lines: []scriptLine{{File: "ci.yml", Line: 9, Job: "a", Expressions: []scriptExpression{
+				{Text: "${{ toJSON(a.b) }}", SafeAs: dataflow.JSONLiteral, Sources: []dataflow.Source{{Ref: "a.b", Conditions: []string{}, Transforms: dataflow.InJSON | dataflow.JSONLiteral, Events: []string{}}}},
+			}}}},
+		},
+		{
 			name: "one entry per line",
 			doc:  doc("echo ${{ a.b }} ${{ 'x' }}\necho ${{ c.d }}"),
 			want: want{lines: []scriptLine{
 				{File: "ci.yml", Line: 5, Job: "a", Expressions: []scriptExpression{
-					{Text: "${{ a.b }}", Sources: []dataflow.Source{{Ref: "a.b", Conditions: []string{}}}}, {Text: "${{ 'x' }}", Sources: []dataflow.Source{}},
+					{Text: "${{ a.b }}", Sources: []dataflow.Source{{Ref: "a.b", Conditions: []string{}, Events: []string{"push"}}}}, {Text: "${{ 'x' }}", Sources: []dataflow.Source{}},
 				}},
 				{File: "ci.yml", Line: 6, Job: "a", Expressions: []scriptExpression{
-					{Text: "${{ c.d }}", Sources: []dataflow.Source{{Ref: "c.d", Conditions: []string{}}}},
+					{Text: "${{ c.d }}", Sources: []dataflow.Source{{Ref: "c.d", Conditions: []string{}, Events: []string{"push"}}}},
 				}},
 			}},
 		},

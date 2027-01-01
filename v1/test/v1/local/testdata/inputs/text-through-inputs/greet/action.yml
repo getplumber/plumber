@@ -1,0 +1,10 @@
+name: greet
+inputs:
+  title:
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./say
+      with:
+        text: Hello, ${{ inputs.title }}

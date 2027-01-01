@@ -10,6 +10,8 @@
 #   isn't there, and a value lists the events its own conditions close.
 package github.workflow.triggers.dangerous_triggers
 
+import data.lib.github
+
 _dangerous := {
 	"discussion",
 	"discussion_comment",
@@ -45,14 +47,14 @@ deny contains {
 	"file": checkout.file,
 	"line": checkout.line,
 	"job": checkout.job,
-	"refs": refs,
+	"texts": fetched,
 	"message": concat("", [
-		$"`actions/checkout` fetches `{ref}` in a run that {listed} starts, ",
+		$"`actions/checkout` fetches `{first.ref}`{github.sent_from(first.via)} in a run that {listed} starts, ",
 		"so code from a fork runs with the repository's secrets.",
 	]),
 } if {
 	some checkout in input.checkouts
-	found := {[source.ref, event.name] |
+	found := {[github.text(source), event.name] |
 		some event in checkout.events
 		event.name in _dangerous
 		_open(event)
@@ -61,8 +63,8 @@ deny contains {
 		some pattern in _untrusted
 		regex.match(pattern, source.ref)
 	}
-	refs := {ref | some [ref, _] in found}
-	ref := min(refs)
+	fetched := {text | some [text, _] in found}
+	first := min(fetched)
 	events := {event | some [_, event] in found}
 	listed := concat(" or ", [$"`{event}`" | some event in events])
 }

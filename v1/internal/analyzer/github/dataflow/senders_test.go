@@ -1,0 +1,218 @@
+package dataflow
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
+	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
+)
+
+func TestCallGraphInput(t *testing.T) {
+	t.Parallel()
+	const (
+		title  = "github.event.issue.title"
+		sends  = "on: issues\njobs:\n  a:\n    if: j\n    steps:\n      - uses: ./x\n        if: s\n        with: {Text: \"${{ github.event.issue.title }}\"}\n"
+		silent = "on: push\njobs:\n  a:\n    steps:\n      - uses: ./x\n"
+	)
+	action := func(input, step string) string {
+		return "inputs:\n  text: " + input + "\nruns:\n  using: composite\n  steps:\n    - " + step + "\n"
+	}
+	prints := action("{}", "run: echo ${{ inputs.text }}")
+	at := func(file string, line int) finding.Place { return finding.Place{File: file, Line: line} }
+	sent := func(ref string, events []string, via ...finding.Place) Source {
+		return Source{Ref: ref, Conditions: []string{}, Via: via, Events: events}
+	}
+	guarded := sent(title, []string{"issues"}, at("w0", 6))
+	guarded.Conditions = []string{"j", "s"}
+	type want struct {
+		sources []Source
+	}
+	tests := []struct {
+		name      string
+		workflows []string
+		actions   map[string]string
+		want      want
+	}{
+		{name: "a step that sends a text", workflows: []string{sends}, actions: map[string]string{"x": prints}, want: want{sources: []Source{guarded}}},
+		{
+			name:      "what no outsider writes",
+			workflows: []string{"on: push\njobs:\n  a:\n    steps:\n      - {uses: ./x, with: {text: \"${{ secrets.A }}${{ matrix.b }}\"}}\n"},
+			actions:   map[string]string{"x": prints}, want: want{sources: []Source{}},
+		},
+		{name: "a step that sends nothing", workflows: []string{silent}, actions: map[string]string{"x": prints}, want: want{sources: []Source{}}},
+		{name: "one step of two", workflows: []string{sends, silent}, actions: map[string]string{"x": prints}, want: want{sources: []Source{guarded}}},
+		{
+			name: "the default", workflows: []string{silent}, actions: map[string]string{"x": action("{default: \"${{ github.event.issue.title }}\"}", "run: echo ${{ inputs.text }}")},
+			want: want{sources: []Source{sent(title, []string{"push"}, at("w0", 5))}},
+		},
+		{
+			name: "through two actions", workflows: []string{sends},
+			actions: map[string]string{"x": action("{}", "{uses: ./y, with: {text: \"${{ inputs.text }}\"}}"), "y": prints},
+			want: want{sources: []Source{func() Source {
+				s := guarded
+				s.Via = []finding.Place{at("w0", 6), at("x", 6)}
+				return s
+			}()}},
+		},
+		{
+			name: "a call that skips the step", workflows: []string{strings.Replace(sends, "with: {", "with: {mode: store, ", 1), silent + "        with: {mode: print, text: fixed}\n"},
+			actions: map[string]string{"x": action("{}", "{if: inputs.mode == 'print', run: \"echo ${{ inputs.text }}\"}")},
+			want:    want{sources: []Source{}},
+		},
+		{
+			name: "a call that skips the action behind", workflows: []string{strings.Replace(sends, "with: {", "with: {mode: store, ", 1), silent + "        with: {mode: print, text: fixed}\n"},
+			actions: map[string]string{"x": action("{}", "{uses: ./y, with: {mode: \"${{ inputs.mode }}\", text: \"${{ inputs.text }}\"}}"), "y": action("{}", "{if: inputs.mode == 'print', run: \"echo ${{ inputs.text }}\"}")},
+			want:    want{sources: []Source{}},
+		},
+		{
+			name: "a call that skips the step before", workflows: []string{strings.Replace(sends, "with: {", "with: {mode: store, ", 1), silent + "        with: {mode: print, text: fixed}\n"},
+			actions: map[string]string{"x": action("{}", "{id: s, if: inputs.mode == 'print', run: \"echo \\\"t=${{ inputs.text }}\\\" >> $GITHUB_OUTPUT\"}\n    - run: echo ${{ steps.s.outputs.t }}")},
+			want:    want{sources: []Source{}},
+		},
+		{
+			name: "JSON that the call puts in a string", workflows: []string{strings.Replace(sends, "${{ github.event.issue.title }}", "f('${{ toJSON(github.event.issue.title) }}')", 1)},
+			actions: map[string]string{"x": prints},
+			want: want{sources: []Source{func() Source {
+				s := guarded
+				s.Transforms = InJSON
+				return s
+			}()}},
+		},
+		{
+			name:      "an action that calls itself",
+			workflows: []string{silent},
+			actions:   map[string]string{"x": action("{}", "{uses: ./x, with: {text: \"${{ inputs.text }}\"}}\n    - run: echo ${{ inputs.text }}")},
+			want:      want{sources: []Source{}},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc := &document.Document{}
+			for i, text := range tt.workflows {
+				w, err := model.Parse(fmt.Sprintf("w%d", i), []byte(text))
+				require.NoError(t, err)
+				doc.Workflows = append(doc.Workflows, w)
+			}
+			for name, text := range tt.actions {
+				a, err := model.ParseAction(name, []byte(text))
+				require.NoError(t, err)
+				a.Plumber.Reference = model.Reference{Path: name}
+				doc.Imports.Actions = append(doc.Imports.Actions, a)
+			}
+			var got []Source
+			for tracer, step := range Steps(doc) {
+				expressions, limit := tracer.Expressions(step.Job, step.Step)
+				assert.Empty(t, limit)
+				for _, e := range expressions {
+					got = e.Sources
+				}
+			}
+			assert.Equal(t, tt.want.sources, got)
+		})
+	}
+}
+
+func TestCallGraphInputOfWorkflow(t *testing.T) {
+	t.Parallel()
+	const reads = "    steps: [{if: inputs.dry != 'true', run: \"echo ${{ inputs.text }}\"}]\n"
+	const called = "on: {workflow_call: {inputs: {dry: {type: boolean}, text: {default: \"${{ github.head_ref }}\"}}}}\njobs:\n  b:\n" + reads
+	type want struct {
+		sources []Source
+	}
+	via := []finding.Place{{File: "ci.yml", Line: 4}}
+	tests := []struct {
+		name  string
+		calls string
+		want  want
+	}{
+		{
+			name: "the text of the call", calls: "on: issues\njobs:\n  a:\n    uses: ./called.yml\n    with: {text: \"${{ github.event.issue.body }}\"}\n",
+			want: want{sources: []Source{{Ref: "github.event.issue.body", Conditions: []string{}, Via: via, Events: []string{"issues"}}}},
+		},
+		{
+			name: "the default", calls: "on: pull_request_target\njobs:\n  a:\n    uses: ./called.yml\n",
+			want: want{sources: []Source{{Ref: "github.head_ref", Conditions: []string{}, Via: via, Events: []string{"pull_request_target"}}}},
+		},
+		{
+			name: "a job that a boolean may keep", calls: "on: issues\njobs:\n  a:\n    uses: ./called.yml\n    with: {dry: true, text: \"${{ github.event.issue.body }}\"}\n",
+			want: want{sources: []Source{{Ref: "github.event.issue.body", Conditions: []string{}, Via: via, Events: []string{"issues"}}}},
+		},
+		{name: "no call", calls: "on: push\n", want: want{sources: []Source{{Ref: "inputs.text", Conditions: []string{}, Events: []string{"workflow_call"}}}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			doc := &document.Document{}
+			for path, text := range map[string]string{"ci.yml": tt.calls, "called.yml": called} {
+				w, err := model.Parse(path, []byte(text))
+				require.NoError(t, err)
+				doc.Workflows = append(doc.Workflows, w)
+			}
+			for tracer, step := range Steps(doc) {
+				got, limit := tracer.Expressions(step.Job, step.Step)
+				assert.Empty(t, limit)
+				assert.Equal(t, tt.want.sources, got[0].Sources)
+			}
+		})
+	}
+}
+
+func TestCallGraphInputOfCycle(t *testing.T) {
+	t.Parallel()
+	w, err := model.Parse("w", []byte("on: issues\njobs:\n  a:\n    steps:\n      - {uses: ./x, with: {a: \"${{ github.event.issue.title }}\"}}\n"))
+	require.NoError(t, err)
+	doc := &document.Document{Workflows: []*model.Workflow{w}}
+	for name, step := range map[string]string{"x": "{uses: ./y, with: {b: \"${{ inputs.a }}\"}}", "y": "{uses: ./x, with: {a: \"${{ inputs.b }}\"}}"} {
+		a, err := model.ParseAction(name, []byte("runs:\n  using: composite\n  steps:\n    - "+step+"\n"))
+		require.NoError(t, err)
+		a.Plumber.Reference = model.Reference{Path: name}
+		doc.Imports.Actions = append(doc.Imports.Actions, a)
+	}
+	steps := doc.AllSteps()
+	tests := []struct {
+		name  string
+		first string
+		then  string
+	}{
+		{name: "from one end", first: "a", then: "b"},
+		{name: "from the other", first: "b", then: "a"},
+	}
+	files := map[string]string{"a": "x", "b": "y"}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			tracers := tracersOf(doc, steps)
+			g := tracers[w].calls
+			for _, name := range []string{tt.first, tt.then} {
+				r, sent := g.input(files[name], name)
+				assert.True(t, sent)
+				require.NotEmpty(t, r.sources, name)
+				assert.Equal(t, "github.event.issue.title", r.sources[0].Ref)
+			}
+		})
+	}
+}
+
+func TestCallGraphInputBounded(t *testing.T) {
+	t.Parallel()
+	calls := "on: issues\njobs:\n  a:\n    steps:\n" + strings.Repeat("      - {uses: ./x, with: {text: \"${{ github.event.issue.title }}\"}}\n", 300)
+	w, err := model.Parse("w", []byte(calls))
+	require.NoError(t, err)
+	doc := &document.Document{Workflows: []*model.Workflow{w}, Imports: document.Imports{Actions: []*model.Action{{
+		Plumber: model.File{Path: "x", Reference: model.Reference{Path: "x"}},
+		Runs:    model.Runs{Steps: []model.Step{{Run: model.Scalar{Value: "${{ inputs.text }}"}}}},
+	}}}}
+	for tracer, step := range Steps(doc) {
+		if expressions, limit := tracer.Expressions(step.Job, step.Step); len(expressions) > 0 {
+			assert.Empty(t, limit)
+			assert.Equal(t, []Source{{Ref: "github.event.issue.title", Conditions: []string{}, Events: []string{"issues"}}}, expressions[0].Sources)
+		}
+	}
+}

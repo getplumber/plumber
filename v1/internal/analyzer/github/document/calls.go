@@ -19,8 +19,10 @@ const (
 type Call struct {
 	Action *model.Action
 
-	inputs map[string]string
+	inputs Inputs
 }
+
+type Inputs map[string]string
 
 func (c *Call) Steps() iter.Seq2[int, model.Step] {
 	return func(yield func(int, model.Step) bool) {
@@ -36,9 +38,13 @@ func (c *Call) Resolve(text string) string {
 	if c == nil {
 		return text
 	}
+	return c.inputs.resolve(text)
+}
+
+func (in Inputs) resolve(text string) string {
 	return expression.ReplaceAll(text, func(e string) string {
 		if name, ok := expression.InputName(expression.Unwrap(e)); ok {
-			if value, ok := c.inputs[name]; ok {
+			if value, ok := in[name]; ok {
 				return value
 			}
 		}
@@ -70,9 +76,12 @@ func (c *Calls) Of(step model.Step, from model.Reference, caller *Call) *Call {
 	if action == nil {
 		return nil
 	}
-	var inputs map[string]string
+	var inputs, given Inputs
+	if caller != nil {
+		given = caller.inputs
+	}
 	if c.work += len(action.Inputs) + len(step.With); c.work <= maxInputWork {
-		inputs = passed(action, step, caller)
+		inputs = Passed(action.Inputs, step.With, given)
 	}
 	made := c.made[name]
 	if made == nil {
@@ -89,31 +98,36 @@ func (c *Calls) Of(step model.Step, from model.Reference, caller *Call) *Call {
 	return made[key]
 }
 
-func passed(action *model.Action, step model.Step, caller *Call) map[string]string {
-	if len(action.Inputs) > maxInputs || len(step.With) > maxInputs {
+func Passed(inputs map[string]model.Input, with map[string]model.Scalar, caller Inputs) Inputs {
+	if len(inputs) > maxInputs || len(with) > maxInputs {
 		return nil
 	}
-	out := map[string]string{}
-	for name, input := range action.Inputs {
+	out := Inputs{}
+	for name, input := range inputs {
 		if value, ok := literal(input.Default, nil); ok {
 			out[strings.ToLower(name)] = value
 		}
 	}
-	for name, written := range step.With {
+	for name, written := range with {
 		name = strings.ToLower(name)
 		delete(out, name)
 		if value, ok := literal(written, caller); ok {
 			out[name] = value
 		}
 	}
+	for name, input := range inputs {
+		if input.Type != "" && input.Type != "string" {
+			delete(out, strings.ToLower(name))
+		}
+	}
 	return out
 }
 
-func literal(s model.Scalar, caller *Call) (string, bool) {
+func literal(s model.Scalar, caller Inputs) (string, bool) {
 	if s.Rewritten || len(s.Value) > maxInputLen {
 		return "", false
 	}
-	text := caller.Resolve(s.Value)
+	text := caller.resolve(s.Value)
 	return text, len(text) <= maxInputLen && !strings.Contains(text, "${{")
 }
 

@@ -56,7 +56,7 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",
-		"refs": {"github.event.workflow_run.head_sha"},
+		"texts": {{"ref": "github.event.workflow_run.head_sha", "via": [], "conditions": []}},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.event.workflow_run.head_sha` in a run that `fork` or `gollum` starts, ",
 			"so code from a fork runs with the repository's secrets.",

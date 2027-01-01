@@ -9,6 +9,8 @@
 #   its caller.
 package github.workflow.run.free_text
 
+import data.lib.github
+
 _fields := {
 	`(?i)^github\.head_ref$`,
 	`(?i)^github\.event\..+\.(title|body|message|description|homepage)\b`,
@@ -55,14 +57,4 @@ several_lines(ref) if regex.match(`(?i)^github\.event\..+\.(body|message)\b`, re
 # description: The value as the script has it, with the field it can hold when it is another one.
 described(value) := $"`{value.text}`" if {
 	contains(value.text, value.ref)
-} else := $"`{value.text}`, which can hold the text of `{value.ref}`,"
-
-# METADATA
-# description: The conditions that every one of these texts needs to reach the script.
-shared_conditions(texts) := {condition |
-	some text in texts
-	some condition in text.when
-	every other in texts {
-		condition in other.when
-	}
-}
+} else := $"`{value.text}`, which can hold the text of `{value.ref}`{github.sent_from(github.via(value))},"

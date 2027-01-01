@@ -95,6 +95,15 @@ type Step struct {
 	Plumber StepFacts `json:"-"`
 }
 
+func (s Step) Script() (script Scalar, isJavaScript bool) {
+	ref, ok := ActionReference(s.Uses, Reference{})
+	if !ok || FoldName(ref.Name()) != githubScriptAction {
+		return s.Run, false
+	}
+	script, _ = Lookup(s.With, "script")
+	return script, true
+}
+
 func Conditions(ifs ...string) []string {
 	return slices.DeleteFunc(append([]string{}, ifs...), func(s string) bool { return s == "" })
 }
@@ -164,7 +173,7 @@ func (w *Workflow) job(key, node *yaml.Node, labels labelLists) Job {
 	j.RunsOn = runsOn(yamldoc.Value(node, "runs-on"), labels, combinations)
 	j.Container = w.container(yamldoc.Value(node, "container"), combinations)
 	j.Services = w.services(yamldoc.Value(node, "services"), combinations)
-	if uses := w.Plumber.uses(node); uses != nil {
+	if uses, written := w.Plumber.uses(node); written {
 		j.Uses, j.Plumber.UsesLine = uses.Value, uses.Line
 	}
 	j.Steps = w.Plumber.steps(yamldoc.Value(node, "steps"), "job "+j.ID)

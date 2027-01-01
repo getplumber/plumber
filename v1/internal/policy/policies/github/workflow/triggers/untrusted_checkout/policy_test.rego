@@ -31,7 +31,7 @@ cases := {
 test_deny[name] if {
 	some name, tc in cases
 	found := policy.deny with input as {"checkouts": [checkout(tc)]}
-	{ref | some f in found; some ref in f.refs; contains(f.message, $"`{ref}`")} == tc.want
+	{ref | some f in found; some ref in {text.ref | some text in f.texts}; contains(f.message, $"`{ref}`")} == tc.want
 }
 
 test_finding if {
@@ -41,7 +41,7 @@ test_finding if {
 		"file": "ci.yml",
 		"line": 7,
 		"job": "build",
-		"refs": {"github.head_ref"},
+		"texts": {{"ref": "github.head_ref", "via": [], "conditions": []}},
 		"message": concat("", [
 			"`actions/checkout` fetches `github.head_ref` in a run that `pull_request_target` starts, ",
 			"so code from a fork runs with the repository's secrets.",

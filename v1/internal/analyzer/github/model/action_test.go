@@ -68,18 +68,21 @@ func TestInputs(t *testing.T) {
 		inputs map[string]Input
 	}
 	tests := []struct {
-		name string
-		yaml string
-		want want
+		name  string
+		yaml  string
+		typed bool
+		want  want
 	}{
 		{name: "none"},
 		{name: "not a mapping", yaml: "a\n"},
 		{name: "defaults only", yaml: "a: {default: true}\nb: {description: x}\nc: x\n", want: want{inputs: map[string]Input{"a": {Default: Scalar{Value: "true", Line: 1}}}}},
+		{name: "their types", yaml: "a: {type: boolean}\nb: {description: x}\n", typed: true, want: want{inputs: map[string]Input{"a": {Type: "boolean"}}}},
+		{name: "a type that nobody reads", yaml: "a: {type: boolean}\n", want: want{inputs: map[string]Input{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.inputs, inputs(node(t, tt.yaml)))
+			assert.Equal(t, tt.want.inputs, inputs(node(t, tt.yaml), tt.typed))
 		})
 	}
 }

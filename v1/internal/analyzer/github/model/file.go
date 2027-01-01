@@ -31,13 +31,18 @@ func (f *File) problem(node *yaml.Node, msg string) {
 	f.Problems = append(f.Problems, yamldoc.Problem{Line: node.Line, Message: msg})
 }
 
-func (f *File) uses(node *yaml.Node) *yaml.Node {
-	uses := yamldoc.Value(node, "uses")
-	if uses == nil || uses.Kind == yaml.ScalarNode {
-		return uses
+func (f *File) uses(node *yaml.Node) (uses Scalar, written bool) {
+	key, value := yamldoc.Entry(node, "uses")
+	switch {
+	case value == nil || yamldoc.IsNull(value):
+		return Scalar{}, false
+	case value.Kind != yaml.ScalarNode:
+		f.problem(value, "uses is a string")
+		return Scalar{}, false
 	}
-	f.problem(uses, "uses is a string")
-	return nil
+	uses = located(value)
+	uses.Line = max(key.Line, node.Line)
+	return uses, true
 }
 
 func (f *File) steps(node *yaml.Node, owner string) []Step {
@@ -66,8 +71,8 @@ func (f *File) steps(node *yaml.Node, owner string) []Step {
 		if run := yamldoc.Value(s, "run"); run != nil {
 			step.Run = located(run)
 		}
-		if uses := f.uses(s); uses != nil {
-			step.Uses, step.Plumber.Line = uses.Value, uses.Line
+		if uses, written := f.uses(s); written {
+			step.Uses, step.Plumber.Line, step.Plumber.LinesBefore = uses.Value, uses.Line, uses.Line-s.Line
 		}
 		steps = append(steps, step)
 	}

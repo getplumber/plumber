@@ -38,6 +38,7 @@ build := step({"commands": ["npm ci"]})
 
 job := {
 	"link": {"code": "GH-WORKFLOW-TRIGGERS-3", "file": "ci.yml", "line": 8, "refs": [head]},
+	"texts": [],
 	"file": "ci.yml",
 	"line": 4,
 	"state": "",

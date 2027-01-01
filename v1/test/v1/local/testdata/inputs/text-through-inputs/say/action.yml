@@ -1,0 +1,9 @@
+name: say
+inputs:
+  text:
+    default: hello
+runs:
+  using: composite
+  steps:
+    - run: echo "${{ inputs.text }}"
+      shell: bash

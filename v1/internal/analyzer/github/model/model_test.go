@@ -234,7 +234,7 @@ jobs:
 					ID: "build", Plumber: JobFacts{Line: 6}, If: "true", Env: map[string]Scalar{"B": {Value: "b", Line: 8}}, Outputs: map[string]Scalar{"c": {Value: "d", Line: 9}},
 					CacheMode: &CacheMode{Value: "write", Line: 10},
 					Steps: []Step{
-						{ID: "s", Plumber: StepFacts{Line: 14}, If: "failure()", Uses: "acme/a@v1", With: map[string]Scalar{"ref": {Value: "main", Line: 15}}, Env: map[string]Scalar{"E": {Value: "e", Line: 16}}},
+						{ID: "s", Plumber: StepFacts{Line: 14, LinesBefore: 2}, If: "failure()", Uses: "acme/a@v1", With: map[string]Scalar{"ref": {Value: "main", Line: 15}}, Env: map[string]Scalar{"E": {Value: "e", Line: 16}}},
 						{Plumber: StepFacts{Line: 17}, Run: Scalar{Value: "echo", Line: 17}},
 					},
 				}},
@@ -485,6 +485,32 @@ func TestJobContainers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			assert.Equal(t, tt.want, tt.job.Containers())
+		})
+	}
+}
+
+func TestStepScript(t *testing.T) {
+	t.Parallel()
+	script := Scalar{Value: "js", Line: 4}
+	type want struct {
+		script       Scalar
+		isJavaScript bool
+	}
+	tests := []struct {
+		name string
+		step Step
+		want want
+	}{
+		{name: "a shell script", step: Step{Run: script}, want: want{script: script}},
+		{name: "github-script, in another case", step: Step{Uses: "Actions/GitHub-Script@v8", With: map[string]Scalar{"Script": script}}, want: want{script: script, isJavaScript: true}},
+		{name: "another action", step: Step{Uses: "acme/github-script@v8", With: map[string]Scalar{"script": script}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var got want
+			got.script, got.isJavaScript = tt.step.Script()
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }

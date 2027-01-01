@@ -27,6 +27,7 @@ type Value struct {
 	Ref     string
 	InJSON  bool
 	Decoded bool
+	Wrapped bool
 }
 
 type Located struct {
@@ -79,13 +80,13 @@ func Values(expression string) (values []Value, complete bool) {
 	p := parser{tokens: token.FindAllString(Unwrap(expression), -1)}
 	values = p.or()
 	rank := func(v Value) int {
-		switch {
-		case v.InJSON:
-			return 1
-		case v.Decoded:
-			return 2
+		rank := 0
+		for i, set := range []bool{v.Wrapped, v.Decoded, v.InJSON} {
+			if set {
+				rank |= 1 << i
+			}
 		}
-		return 0
+		return rank
 	}
 	slices.SortFunc(values, func(a, b Value) int {
 		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)))
@@ -217,11 +218,15 @@ func (p *parser) primary() []Value {
 			return nil
 		case strings.EqualFold(t, "toJSON"):
 			for i := range refs {
-				refs[i].InJSON = true
+				refs[i].InJSON, refs[i].Wrapped = true, false
 			}
 		case strings.EqualFold(t, "fromJSON"):
 			for i := range refs {
 				refs[i].InJSON, refs[i].Decoded = false, true
+			}
+		default:
+			for i := range refs {
+				refs[i].Wrapped = true
 			}
 		}
 		return refs

@@ -1,0 +1,13 @@
+on:
+  workflow_call:
+    inputs:
+      body:
+        type: string
+permissions: {}
+jobs:
+  print:
+    runs-on: ubuntu-24.04
+    env:
+      TOKEN: ${{ secrets.TOKEN }}
+    steps:
+      - run: echo "${{ inputs.body }}"

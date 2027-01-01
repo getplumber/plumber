@@ -1,0 +1,26 @@
+on: issues
+permissions: {}
+jobs:
+  greet:
+    runs-on: ubuntu-24.04
+    env:
+      KEY: ${{ secrets.KEY }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+      - uses: ./greet
+        with:
+          title: ${{ github.event.issue.title }}
+  shared:
+    uses: ./.github/workflows/shared.yml
+    with:
+      body: ${{ github.event.issue.body }}
+    secrets: inherit
+  script:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: |
+            const safe = ${{ toJSON(github.event.issue.title) }}
+            const broken = JSON.parse(`${{ toJSON(github.event.issue.title) }}`)
+            core.info('${{ github.event.issue.user.login }} ${{ github.event.issue.body }}')

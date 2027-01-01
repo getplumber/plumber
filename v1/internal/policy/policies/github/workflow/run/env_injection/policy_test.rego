@@ -51,8 +51,8 @@ cases := {
 
 test_deny[name] if {
 	some name, tc in cases
-	found := policy.deny with input as {"writes": [write(tc)], "events": {"ci.yml": object.get(tc, "events", ["issues"])}}
-	{ref | some f in found; some ref in f.refs} == {tc.ref | tc.found}
+	found := policy.deny with input as {"writes": [write(tc)]}
+	{ref | some f in found; some ref in {text.ref | some text in f.texts}} == {tc.ref | tc.found}
 }
 
 test_finding if {
@@ -61,7 +61,6 @@ test_finding if {
 			write({"ref": "github.event.issue.body"}),
 			object.union(write({"ref": "github.head_ref", "target": "GITHUB_PATH"}), {"line": 8}),
 		],
-		"events": {},
 	}
 	{[f.code, f.file, f.line, f.job, f.message] | some f in found} == {
 		["GH-WORKFLOW-RUN-2", "ci.yml", 7, "build", concat("", [
@@ -83,6 +82,11 @@ write(tc) := {
 	"values": [{
 		"text": "$V",
 		"inlined": object.get(tc, "inlined", false),
-		"sources": [{"ref": tc.ref, "conditions": [], "transforms": object.get(tc, "transforms", [])}],
+		"sources": [{
+			"ref": tc.ref,
+			"conditions": [],
+			"transforms": object.get(tc, "transforms", []),
+			"events": object.get(tc, "events", []),
+		}],
 	}],
 }

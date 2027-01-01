@@ -13,14 +13,18 @@ stdout: |
     Setting:      github.workflow.run.script_injection
     Description:  A GitHub Actions workflow inlines user-controlled template
                   expressions (github.event.*, github.head_ref, ...)
-                  directly into a `run:` shell script. Attacker-controlled
-                  values such as PR titles, issue bodies or fork branch
-                  names can break out of the intended string and execute
-                  arbitrary commands with the job's secrets.
+                  directly into a `run:` shell script, or into the `script:`
+                  of actions/github-script. The text can also reach the
+                  script through the input of a local action or of a
+                  reusable workflow. Attacker-controlled values such as PR
+                  titles, issue bodies or fork branch names can break out of
+                  the intended string and execute arbitrary commands with
+                  the job's secrets.
     Remediation:  Move the template expression into an `env:` binding first,
                   then reference the environment variable from the shell
                   (`"$TITLE"`). Shell expansion of a bound variable quotes
-                  the value and neutralises injection payloads.
+                  the value and neutralises injection payloads. In
+                  actions/github-script, read `process.env.TITLE`.
     Docs:         https://getplumber.io/docs/cli/issues/GH-WORKFLOW-RUN-1
     Labels:       CICD-SEC-4 Poisoned Pipeline Execution
                   https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-04-Poisoned-Pipeline-Execution

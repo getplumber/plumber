@@ -10,6 +10,7 @@ import (
 
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
+	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 const (
@@ -29,13 +30,16 @@ var runnerVariables = map[string]string{
 }
 
 type Source struct {
-	Ref        string     `json:"ref"`
-	Conditions []string   `json:"conditions"`
-	Transforms Transforms `json:"transforms"`
+	Ref        string          `json:"ref"`
+	Conditions []string        `json:"conditions"`
+	Transforms Transforms      `json:"transforms"`
+	Via        []finding.Place `json:"via,omitempty"`
+	Events     []string        `json:"events"`
 }
 
 type Tracer struct {
 	workflow *model.Workflow
+	calls    *callGraph
 	steps    map[string]*step
 	work     int
 }
@@ -51,7 +55,7 @@ func New(w *model.Workflow) *Tracer {
 
 func (t *Tracer) Sources(text string, job model.Job, s model.Step) (sources []Source, limit string) {
 	w := t.walk()
-	sources = w.returned(w.text(text, t.job(job).inner("with", s.Env)))
+	sources = w.returned(w.text(text, t.job(job).inner("with", s.Env)), job, s)
 	return sources, w.limit
 }
 
@@ -92,7 +96,9 @@ func (t *Tracer) walk() *walk {
 	return &walk{Tracer: t, done: map[string][]Source{}}
 }
 
-func (w *walk) returned(sources []Source) []Source {
+func (w *walk) returned(sources []Source, job model.Job, s model.Step) []Source {
+	path := w.workflow.Plumber.Path
+	sources = w.calls.reaching(path, model.Conditions(job.If, s.If), w.calls.startedBy(path, sources))
 	for _, s := range sources {
 		w.work += returnedWork + len(s.Ref)
 		for _, c := range s.Conditions {
@@ -120,7 +126,9 @@ func (w *walk) text(text string, s scope) []Source {
 		return nil
 	}
 	var out []Source
-	for _, e := range expression.All(text) {
+	all := expression.All(text)
+	whole := len(all) == 1 && strings.TrimSpace(text) == all[0]
+	for _, e := range all {
 		values, complete := expression.Values(e)
 		if !complete {
 			w.stopped(fmt.Sprintf("an expression is nested more than %d levels deep", expression.MaxDepth))
@@ -131,14 +139,17 @@ func (w *walk) text(text string, s scope) []Source {
 				w.done[key] = nil
 				w.done[key] = w.reference(v.Ref, s)
 			}
-			sources := w.done[key]
+			var set, unset Transforms
 			switch {
 			case v.InJSON:
-				sources = marked(sources, InJSON, 0)
+				set = InJSON | JSONLiteral
 			case v.Decoded:
-				sources = marked(sources, 0, InJSON)
+				unset = InJSON | JSONLiteral
 			}
-			out = w.collect(out, sources)
+			if v.Wrapped || !whole {
+				set, unset = set&^JSONLiteral, unset|JSONLiteral
+			}
+			out = w.collect(out, marked(w.done[key], set, unset))
 		}
 	}
 	return w.distinct(out)
@@ -153,6 +164,11 @@ func (w *walk) reference(ref string, s scope) []Source {
 			if value, ok := model.Lookup(env, parts[1]); ok {
 				return w.text(value.Value, s.outer(i))
 			}
+		}
+	case context == "inputs" && len(parts) == 2:
+		if r, sent := w.calls.input(w.workflow.Plumber.Path, parts[1]); sent {
+			w.stopped(r.limit)
+			return r.sources
 		}
 	case len(parts) != 4 || !strings.EqualFold(parts[2], "outputs"):
 	case context == "needs":
@@ -178,7 +194,7 @@ func (w *walk) jobOutput(id, name string) ([]Source, bool) {
 	if !ok {
 		return nil, false
 	}
-	return under(model.Conditions(job.If), w.text(value.Value, w.job(job))), true
+	return w.under(model.Conditions(job.If), w.text(value.Value, w.job(job))), true
 }
 
 func (w *walk) stepOutput(id, name string, job model.Job) (sources []Source, ok bool) {
@@ -195,7 +211,7 @@ func (w *walk) stepOutput(id, name string, job model.Job) (sources []Source, ok 
 			sources = w.collect(sources, w.pieces(o.value, s.scope))
 		}
 	}
-	return under(s.ifs, w.distinct(sources)), ok
+	return w.under(s.ifs, w.distinct(sources)), ok
 }
 
 func (t *Tracer) step(id string, job model.Job) *step {
@@ -237,7 +253,7 @@ func (w *walk) pieces(pieces []piece, s scope) []Source {
 			out = w.collect(out, sources)
 		}
 	}
-	return w.distinct(out)
+	return w.distinct(marked(out, 0, JSONLiteral))
 }
 
 func (w *walk) variable(name string, s scope) []Source {
@@ -273,11 +289,18 @@ func (w *walk) initial(name string, s scope) []Source {
 }
 
 func marked(sources []Source, set, unset Transforms) []Source {
+	if set|unset == 0 {
+		return sources
+	}
 	out := slices.Clone(sources)
 	for i := range out {
 		out[i].Transforms = out[i].Transforms&^unset | set
 	}
 	return out
+}
+
+func (w *walk) under(conditions []string, sources []Source) []Source {
+	return under(conditions, w.calls.reaching(w.workflow.Plumber.Path, conditions, sources))
 }
 
 func under(conditions []string, sources []Source) []Source {
@@ -315,7 +338,7 @@ func (w *walk) distinct(sources []Source) []Source {
 	compare := func(a, b Source) int {
 		return cmp.Or(
 			strings.Compare(a.Ref, b.Ref), slices.Compare(a.Conditions, b.Conditions),
-			cmp.Compare(a.Transforms, b.Transforms),
+			cmp.Compare(a.Transforms, b.Transforms), slices.Compare(a.Events, b.Events), slices.CompareFunc(a.Via, b.Via, finding.Place.Compare),
 		)
 	}
 	equal := func(a, b Source) bool { return compare(a, b) == 0 }
@@ -324,7 +347,7 @@ func (w *walk) distinct(sources []Source) []Source {
 		return out
 	}
 	for i := range out {
-		out[i].Conditions = []string{}
+		out[i].Conditions, out[i].Via = []string{}, nil
 	}
 	slices.SortFunc(out, compare)
 	out = slices.CompactFunc(out, equal)

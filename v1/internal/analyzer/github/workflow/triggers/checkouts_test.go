@@ -12,6 +12,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/document"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/finding"
 	"github.com/getplumber/plumber/v1/internal/report"
 )
 
@@ -109,24 +110,38 @@ func TestRefOf(t *testing.T) {
 func TestRefs(t *testing.T) {
 	t.Parallel()
 	sha := dataflow.Source{Ref: "github.sha", Conditions: []string{"github.event_name == 'push'"}}
+	via := []finding.Place{{File: "ci.yml", Line: 3}}
 	type want struct {
 		refs []checkoutRef
 	}
 	tests := []struct {
 		name    string
 		written string
+		source  dataflow.Source
 		want    want
 	}{
-		{name: "one reference, once", written: "${{ github.sha }}", want: want{refs: []checkoutRef{{Ref: "github.sha", Excludes: []string{"fork"}}}}},
 		{
-			name: "what is written, then where it comes from", written: "${{ env.SHA }}",
+			name: "sent by a workflow of another event", written: "${{ inputs.sha }}", source: dataflow.Source{Ref: "github.sha", Via: via, Events: []string{"push"}},
+			want: want{refs: []checkoutRef{{Ref: "inputs.sha", Excludes: []string{}}, {Ref: "github.sha", Excludes: []string{"fork"}, Via: via}}},
+		},
+		{
+			name: "sent by a workflow of this event", written: "${{ inputs.sha }}", source: dataflow.Source{Ref: "github.sha", Via: via, Events: []string{"fork"}},
+			want: want{refs: []checkoutRef{{Ref: "inputs.sha", Excludes: []string{}}, {Ref: "github.sha", Excludes: []string{}, Via: via}}},
+		},
+		{
+			name: "sent by a workflow that nothing starts", written: "${{ inputs.sha }}", source: dataflow.Source{Ref: "github.sha", Via: via, Events: []string{}},
+			want: want{refs: []checkoutRef{{Ref: "inputs.sha", Excludes: []string{}}, {Ref: "github.sha", Excludes: []string{"fork"}, Via: via}}},
+		},
+		{name: "one reference, once", written: "${{ github.sha }}", source: sha, want: want{refs: []checkoutRef{{Ref: "github.sha", Excludes: []string{"fork"}}}}},
+		{
+			name: "what is written, then where it comes from", written: "${{ env.SHA }}", source: sha,
 			want: want{refs: []checkoutRef{{Ref: "env.SHA", Excludes: []string{}}, {Ref: "github.sha", Excludes: []string{"fork"}}}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want.refs, refs(tt.written, []dataflow.Source{sha}, []stranger.Event{{Key: "fork", Name: "fork"}}))
+			assert.Equal(t, tt.want.refs, refs(tt.written, []dataflow.Source{tt.source}, []stranger.Event{{Key: "fork", Name: "fork"}}))
 		})
 	}
 }

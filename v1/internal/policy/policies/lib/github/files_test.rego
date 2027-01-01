@@ -174,3 +174,15 @@ test_runs_from[name] if {
 	some name, tc in runs_cases
 	{true | github.runs_from(tc.step, tc.place)} == {true | tc.want}
 }
+
+step := {"file": "ci.yml", "line": 7}
+
+test_text if {
+	github.text({"ref": "a"}) == {"ref": "a", "via": [], "conditions": []}
+	github.text({"ref": "a", "via": [step], "conditions": ["c"]}) == {"ref": "a", "via": [step], "conditions": ["c"]}
+}
+
+test_sent_from if {
+	github.sent_from([]) == ""
+	github.sent_from([step, {"file": "a.yml", "line": 1}]) == " sent from ci.yml:7"
+}

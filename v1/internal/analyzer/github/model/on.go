@@ -12,10 +12,11 @@ import (
 type On map[string]Event
 
 type Event struct {
-	Types      []string `json:"types,omitempty"`
-	Workflows  []string `json:"workflows,omitempty"`
-	Tags       []string `json:"tags,omitempty"`
-	TagsIgnore []string `json:"tags-ignore,omitempty"`
+	Types      []string         `json:"types,omitempty"`
+	Workflows  []string         `json:"workflows,omitempty"`
+	Tags       []string         `json:"tags,omitempty"`
+	TagsIgnore []string         `json:"tags-ignore,omitempty"`
+	Inputs     map[string]Input `json:"-"`
 
 	Plumber EventFacts `json:"-"`
 }
@@ -34,6 +35,7 @@ func on(node *yaml.Node) On {
 			out[key.Value] = Event{
 				Types: sequence(yamldoc.Value(value, "types")), Workflows: sequence(yamldoc.Value(value, "workflows")),
 				Tags: sequence(yamldoc.Value(value, "tags")), TagsIgnore: sequence(yamldoc.Value(value, "tags-ignore")),
+				Inputs:  inputs(yamldoc.Value(value, "inputs"), true),
 				Plumber: EventFacts{Line: key.Line},
 			}
 		})

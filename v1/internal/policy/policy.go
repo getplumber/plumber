@@ -122,10 +122,10 @@ type attack struct {
 type denied struct {
 	finding.Finding
 
-	Refs       []string `json:"refs"`
-	Conditions []string `json:"conditions"`
-	Advisories []string `json:"advisories"`
-	Missing    string   `json:"missing"`
+	Refs       []string       `json:"refs"`
+	Texts      []finding.Text `json:"texts"`
+	Advisories []string       `json:"advisories"`
+	Missing    string         `json:"missing"`
 
 	Installs []finding.Install `json:"installs"`
 }
@@ -142,7 +142,8 @@ func findings(query string, rs rego.ResultSet) ([]finding.Finding, error) {
 			return nil, fmt.Errorf("the catalog has no %s", f.Code)
 		}
 		out[i] = f.Finding
-		out[i].Refs, out[i].Conditions, out[i].Convention = f.Refs, f.Conditions, issue.Convention
+		out[i].Refs, out[i].Convention = f.Refs, issue.Convention
+		out[i] = out[i].WithTexts(f.Texts)
 		out[i].Advisories, out[i].Missing, out[i].Installs = f.Advisories, f.Missing, f.Installs
 	}
 	return out, nil

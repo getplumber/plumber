@@ -10,6 +10,7 @@ import (
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/expression"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/model"
 	"github.com/getplumber/plumber/v1/internal/analyzer/github/stranger"
+	"github.com/getplumber/plumber/v1/internal/finding"
 )
 
 type checkout struct {
@@ -21,8 +22,9 @@ type checkout struct {
 }
 
 type checkoutRef struct {
-	Ref      string   `json:"ref"`
-	Excludes []string `json:"excludes"`
+	Ref      string          `json:"ref"`
+	Excludes []string        `json:"excludes"`
+	Via      []finding.Place `json:"via,omitempty"`
 }
 
 func checkoutsOf(doc *document.Document) []checkout {
@@ -96,7 +98,13 @@ func refs(written string, sources []dataflow.Source, events []stranger.Event) []
 		out = append(out, checkoutRef{Ref: text, Excludes: []string{}})
 	}
 	for _, s := range sources {
-		out = append(out, checkoutRef{Ref: s.Ref, Excludes: stranger.Excluded(s.Conditions, events)})
+		excluded := stranger.Excluded(s.Conditions, events)
+		for _, e := range events {
+			if len(s.Events)+len(s.Via) > 0 && !slices.Contains(s.Events, e.Name) {
+				excluded = append(excluded, e.Key)
+			}
+		}
+		out = append(out, checkoutRef{Ref: s.Ref, Excludes: excluded, Via: s.Via})
 	}
 	return out
 }

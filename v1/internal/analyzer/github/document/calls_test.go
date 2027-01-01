@@ -221,3 +221,28 @@ func TestCallsWalk(t *testing.T) {
 		})
 	}
 }
+
+func TestPassed(t *testing.T) {
+	t.Parallel()
+	value := func(text string) model.Scalar { return model.Scalar{Value: text} }
+	type want struct {
+		inputs Inputs
+	}
+	tests := []struct {
+		name   string
+		inputs map[string]model.Input
+		with   map[string]model.Scalar
+		caller Inputs
+		want   want
+	}{
+		{name: "the default, or what the call sends", inputs: map[string]model.Input{"A": {Default: value("x")}, "b": {Default: value("y")}}, with: map[string]model.Scalar{"B": value("z")}, want: want{inputs: Inputs{"a": "x", "b": "z"}}},
+		{name: "what the caller got", with: map[string]model.Scalar{"a": value("${{ inputs.b }}"), "c": value("${{ inputs.d }}")}, caller: Inputs{"b": "x"}, want: want{inputs: Inputs{"a": "x"}}},
+		{name: "a text and no other type", inputs: map[string]model.Input{"a": {Type: "string"}, "b": {Type: "boolean", Default: value("true")}}, with: map[string]model.Scalar{"a": value("x")}, want: want{inputs: Inputs{"a": "x"}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want.inputs, Passed(tt.inputs, tt.with, tt.caller))
+		})
+	}
+}

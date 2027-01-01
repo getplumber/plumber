@@ -1,0 +1,128 @@
+command: plumber analyze --offline --controls github.workflow.run -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "E",
+      "points": 24
+    },
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/issue.yml",
+            "line": 10,
+            "text": "what they control is passed on here"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": "say/action.yml",
+            "line": 8,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use TOKEN",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "file": ".github/workflows/issue.yml",
+            "line": 14,
+            "text": "what they control is passed on here"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/shared.yml",
+            "line": 13,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/shared.yml",
+            "line": 11,
+            "text": "the job holds `TOKEN`",
+            "technique": "T1552"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "low",
+        "file": ".github/workflows/issue.yml",
+        "line": 25,
+        "job": "script",
+        "message": "`${{ toJSON(github.event.issue.title) }}` is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "low",
+        "file": ".github/workflows/issue.yml",
+        "line": 26,
+        "job": "script",
+        "message": "`${{ github.event.issue.body }}` is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/shared.yml",
+        "line": 13,
+        "job": "print",
+        "message": "`${{ inputs.body }}`, which can hold the text of `github.event.issue.body` sent from .github/workflows/issue.yml:14, is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": "say/action.yml",
+        "line": 8,
+        "job": "",
+        "message": "`${{ inputs.text }}`, which can hold the text of `github.event.issue.title` sent from .github/workflows/issue.yml:10, is put in the script as code, so whoever writes its text can run commands. Imported through `.github/workflows/issue.yml` > `./greet` > `./say`."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 2 imports from other repositories aren't read
+  WRN found 4 findings
+  WRN Plumber Score 24 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
+    to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+      analyze:
+        min_score: E

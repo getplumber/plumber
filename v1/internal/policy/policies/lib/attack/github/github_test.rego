@@ -36,3 +36,26 @@ test_technique[name] if {
 	some name, tc in techniques
 	{goal.step.technique | some goal in github.goals(tc.job)} == tc.want
 }
+
+sender(line) := {"file": "ci.yml", "line": line}
+
+texts := [
+	{"ref": "a", "via": [sender(9), sender(1)]},
+	{"ref": "b", "via": [sender(5)]},
+	{"ref": "c", "via": []},
+]
+
+opened := {"name": "issues", "file": "ci.yml", "line": 2}
+
+sent_cases := {
+	"a step": {"refs": {"a"}, "want": {9}},
+	"the first of two": {"refs": {"a", "b"}, "want": {5}},
+	"written in the file": {"refs": {"c"}, "want": set()},
+	"one written in the file": {"refs": {"a", "c"}, "want": set()},
+	"not known": {"refs": {"d"}, "want": set()},
+}
+
+test_sent[name] if {
+	some name, tc in sent_cases
+	{step.line | some step in github.arrives(opened, texts, tc.refs)} == {2} | tc.want
+}

@@ -24,7 +24,7 @@ paths contains {
 	"title": github.title(event, ending.goals),
 	"whole": github.whole(ending.goals),
 	"steps": array.flatten([
-		github.entry(event),
+		github.arrives(event, job.texts, job.link.refs),
 		attack.link(job.link, _brings(job.step.uses)),
 		attack.runs(step),
 		stops,
