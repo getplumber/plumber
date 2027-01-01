@@ -2,6 +2,7 @@ package dataflow
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 )
 
 const (
+	everyInput = "*"
 	sentWork   = 100
 	maxReading = math.MaxInt
 )
@@ -91,12 +93,12 @@ func (g *callGraph) add(path string, defaults map[string]model.Input, s sender) 
 	c.senders = append(c.senders, s)
 }
 
-func (g *callGraph) input(path, name string) (r received, sent bool) {
+func (g *callGraph) input(path, name, member string) (r received, sent bool) {
 	if g == nil || g.callees[path] == nil {
 		return received{}, false
 	}
 	name = strings.ToLower(name)
-	key := path + " " + name
+	key := path + " " + name + " " + member
 	if found, known := g.inputs[key]; known {
 		return found, true
 	}
@@ -109,16 +111,24 @@ func (g *callGraph) input(path, name string) (r received, sent bool) {
 	w := g.unscoped.walk()
 	var out []Source
 	for _, s := range g.callees[path].senders {
-		value := g.valueOf(path, name, s)
-		if !strings.Contains(value.text, "${{") {
-			continue
-		}
-		if w.exhausted(sentWork) {
+		values := g.valuesOf(path, name, s)
+		if w.exhausted(len(values)) {
 			break
 		}
-		sources, limit := g.sources(value, s)
-		w.stopped(limit)
-		out = w.collect(out, sources)
+		for _, value := range values {
+			if !strings.Contains(value.text, "${{") {
+				continue
+			}
+			if member != "" && strings.EqualFold(expression.Unwrap(value.text), "toJSON(inputs)") {
+				value.text = "${{ inputs." + member + " }}"
+			}
+			if w.exhausted(sentWork) {
+				break
+			}
+			sources, limit := g.sources(value, s)
+			w.stopped(limit)
+			out = w.collect(out, sources)
+		}
 	}
 	r = received{sources: w.distinct(out), limit: w.limit}
 	delete(g.reading, key)
@@ -132,6 +142,19 @@ type sentValue struct {
 	text   string
 	tracer *Tracer
 	scope  scope
+}
+
+func (g *callGraph) valuesOf(path, name string, s sender) []sentValue {
+	if name != everyInput {
+		return []sentValue{g.valueOf(path, name, s)}
+	}
+	names := slices.AppendSeq(slices.Collect(maps.Keys(s.with)), maps.Keys(g.callees[path].defaults))
+	slices.Sort(names)
+	var values []sentValue
+	for _, name := range slices.Compact(names) {
+		values = append(values, g.valueOf(path, name, s))
+	}
+	return values
 }
 
 func (g *callGraph) valueOf(path, name string, s sender) sentValue {

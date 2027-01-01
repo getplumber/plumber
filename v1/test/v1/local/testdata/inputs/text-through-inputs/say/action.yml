@@ -7,3 +7,8 @@ runs:
   steps:
     - run: echo "${{ inputs.text }}"
       shell: bash
+    - run: echo '${{ toJSON(inputs) }}'
+      shell: bash
+    - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+      with:
+        script: core.info(JSON.stringify(${{ toJSON(inputs) }}))

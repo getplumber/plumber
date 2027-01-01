@@ -14,6 +14,8 @@ var (
 	inText = regexp.MustCompile(`\$\{\{(?:'[^']*'|[^'])*?\}\}`)
 	token  = regexp.MustCompile(`'(?:[^']|'')*'|[A-Za-z_][\w.*-]*|\.[\w.*-]+|\d[\w.]*|&&|\|\||[=!<>]=|\S`)
 	name   = regexp.MustCompile(`^[A-Za-z_]`)
+
+	inputName = regexp.MustCompile(`^[A-Za-z_][\w-]*$`)
 )
 
 var (
@@ -28,6 +30,7 @@ type Value struct {
 	InJSON  bool
 	Decoded bool
 	Wrapped bool
+	Member  string
 }
 
 type Located struct {
@@ -89,7 +92,7 @@ func Values(expression string) (values []Value, complete bool) {
 		return rank
 	}
 	slices.SortFunc(values, func(a, b Value) int {
-		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)))
+		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)), strings.Compare(a.Member, b.Member))
 	})
 	return slices.Compact(values), !p.tooDeep
 }
@@ -221,9 +224,7 @@ func (p *parser) primary() []Value {
 				refs[i].InJSON, refs[i].Wrapped = true, false
 			}
 		case strings.EqualFold(t, "fromJSON"):
-			for i := range refs {
-				refs[i].InJSON, refs[i].Decoded = false, true
-			}
+			p.decode(refs)
 		default:
 			for i := range refs {
 				refs[i].Wrapped = true
@@ -234,6 +235,17 @@ func (p *parser) primary() []Value {
 		return []Value{{Ref: p.reference(t)}}
 	}
 	return nil
+}
+
+func (p *parser) decode(refs []Value) {
+	dotted := len(p.tokens) > 1 && p.tokens[0] == "[" && strings.Contains(p.tokens[1], ".")
+	member, _, _ := strings.Cut(strings.TrimPrefix(p.reference(""), "."), ".")
+	for i, v := range refs {
+		if v == (Value{Ref: v.Ref}) && !dotted && inputName.MatchString(member) {
+			refs[i].Member = member
+		}
+		refs[i].InJSON, refs[i].Decoded = false, true
+	}
 }
 
 func containsFold(list []string, s string) bool {
