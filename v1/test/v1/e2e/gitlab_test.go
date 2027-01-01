@@ -147,6 +147,11 @@ func TestGitLabIssue406(t *testing.T) {
 			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-406", "--controls", "gitlab.ci.include", "--config", "overridden-template.plumber.yaml", "-o", "report.json"},
 			inputs: []string{"overridden-template.plumber.yaml"},
 		},
+		{
+			name:   "hidden-job",
+			args:   []string{"analyze", "--provider", "gitlab", gitlabTarget, "--ref", "issue-406-hidden-job", "--controls", "gitlab.ci.include", "--config", "overridden-template.plumber.yaml", "-o", "report.json"},
+			inputs: []string{"overridden-template.plumber.yaml"},
+		},
 	}
 	runRows(t, providerGitLab, tests)
 }

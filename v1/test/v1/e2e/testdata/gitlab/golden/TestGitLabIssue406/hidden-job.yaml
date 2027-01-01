@@ -1,0 +1,21 @@
+command: plumber analyze --provider gitlab getplumber/examples/plumber-cli-e2e --ref issue-406-hidden-job --controls gitlab.ci.include --config overridden-template.plumber.yaml -o report.json
+exit: 1
+report: |
+  {
+    "findings": [
+      {
+        "analyzer": "gitlab",
+        "code": "GL-CI-INCLUDE-5",
+        "control": "ci.include",
+        "file": ".gitlab-ci.yml",
+        "job": ".base",
+        "line": 11,
+        "message": "Job `.base` redefines `script` of the required template `templates/build`.",
+        "severity": "info"
+      }
+    ],
+    "plumberScore": {
+      "grade": "A",
+      "points": 99
+    }
+  }
