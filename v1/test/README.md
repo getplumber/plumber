@@ -31,8 +31,8 @@ the fixture raises from its own files and settings. A GitHub fixture that needs 
 its own `action` branch, or an `actions/*` one at a fixed version.
 
 1. Create the `issue-<number>` branch in the fixture repository, with a comment that names the code. The number is the old
-   code's. A code with no old one uses its own name in lower case, such as `gl-ci-jobs-3`. The project keeps
-   no copy of the fixtures.
+   code's. A code with no old one uses its own name in lower case, such as `gl-ci-jobs-3`. A second branch for the same
+   code adds what it shows, such as `issue-406-hidden-job`. The project keeps no copy of the fixtures.
 2. Add `TestGitHubIssue<number>` or `TestGitLabIssue<number>`, with one row per configuration: `default` with no
    config, the others named after their file in `testdata/<provider>/inputs/`.
 3. Write the golden from a run you have read. In v1, `-update` does it (below). It has the command, the exit code and the normalized JSON report.
