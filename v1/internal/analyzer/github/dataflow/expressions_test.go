@@ -38,6 +38,47 @@ func TestTracerExpressions(t *testing.T) {
 			want: want{expressions: []Expression{inline(7, "${{ env.J }}", 0, Source{Ref: "a.b", Transforms: InJSON | JSONLiteral}), inline(7, "${{ fromJSON(env.J) }}", 0, Source{Ref: "a.b"})}},
 		},
 		{
+			name: "a field of an event in JSON",
+			yaml: "env: {J: \"${{ toJSON(github.event) }}\"}\n" + runStep("echo ${{ fromJSON(env.J).issue.title }} ${{ toJSON(fromJSON(env.J).repository) }}"),
+			want: want{expressions: []Expression{
+				inline(7, "${{ fromJSON(env.J).issue.title }}", 0, Source{Ref: "github.event.issue.title"}),
+				inline(7, "${{ toJSON(fromJSON(env.J).repository) }}", 0, Source{Ref: "github.event.repository", Transforms: InJSON | JSONLiteral}),
+			}},
+		},
+		{
+			name: "a field of a larger object that holds the event",
+			yaml: "env: {J: \"{'e': ${{ toJSON(github.event) }}}\"}\n" + runStep("echo ${{ toJSON(fromJSON(env.J).e) }}"),
+			want: want{expressions: []Expression{inline(7, "${{ toJSON(fromJSON(env.J).e) }}", 0, Source{Ref: "github.event", Transforms: InJSON | JSONLiteral | Extracted})}},
+		},
+		{
+			name: "a field of an object of the event in JSON",
+			yaml: "env: {J: \"${{ toJSON(github.event.pull_request.head) }}\"}\n" + runStep("echo ${{ fromJSON(env.J).ref }}"),
+			want: want{expressions: []Expression{inline(7, "${{ fromJSON(env.J).ref }}", 0, Source{Ref: "github.event.pull_request.head.ref"})}},
+		},
+		{
+			name: "one of the fields of an object in JSON",
+			yaml: "env: {J: \"${{ toJSON(github.event.issue.*) }}\"}\n" + runStep("echo ${{ fromJSON(env.J)[1] }}"),
+			want: want{expressions: []Expression{inline(7, "${{ fromJSON(env.J)[1] }}", 0, Source{Ref: "github.event.issue.*"})}},
+		},
+		{
+			name: "a field of an item in JSON",
+			yaml: "env: {J: \"${{ toJSON(github.event.commits[0]) }}\", K: \"${{ toJSON(github.event.issue.*) }}\"}\n" + runStep("echo ${{ fromJSON(env.J).message }} ${{ fromJSON(env.K)[5].login }}"),
+			want: want{expressions: []Expression{
+				inline(7, "${{ fromJSON(env.J).message }}", 0, Source{Ref: "github.event.commits.*.message"}),
+				inline(7, "${{ fromJSON(env.K)[5].login }}", 0, Source{Ref: "github.event.issue.*.*.login"}),
+			}},
+		},
+		{
+			name: "the event, read from a heredoc",
+			yaml: "jobs:\n  a:\n    steps:\n      - id: s\n        run: |\n          read -r -d '' E <<'A'\n          ${{ toJSON(github.event) }}\n          A\n          echo \"e=$E\" >> $GITHUB_OUTPUT\n      - run: echo ${{ steps.s.outputs.e }}\n",
+			want: want{expressions: []Expression{inline(10, "${{ steps.s.outputs.e }}", 0, Source{Ref: "github.event", Transforms: InJSON})}},
+		},
+		{
+			name: "what a command reads in the event",
+			yaml: "jobs:\n  a:\n    steps:\n      - id: s\n        env: {E: \"${{ toJSON(github.event) }}\"}\n        run: |\n          read -r N < <(jq .number <<< \"$E\")\n          jq .number <<< '${{ toJSON(github.event) }}' | read -r N\n          echo \"n=$N\" >> $GITHUB_OUTPUT\n      - run: echo ${{ steps.s.outputs.n }}\n",
+			want: want{expressions: []Expression{inline(10, "${{ steps.s.outputs.n }}", 0, Source{Ref: "github.event", Transforms: InJSON | Extracted})}},
+		},
+		{
 			name: "in JSON, with text around it",
 			yaml: "env: {J: \"b=${{ toJSON(a.b) }}\"}\n" + runStep("cat <<'A'\n${{ env.J }}\n${{ format('{0}', toJSON(c.d)) }}\nA"),
 			want: want{expressions: []Expression{inline(8, "${{ env.J }}", InJSON, Source{Ref: "a.b", Transforms: InJSON}), inline(9, "${{ format('{0}', toJSON(c.d)) }}", InJSON, Source{Ref: "c.d", Transforms: InJSON})}},

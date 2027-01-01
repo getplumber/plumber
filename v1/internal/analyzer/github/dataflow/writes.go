@@ -129,7 +129,7 @@ func (r *reader) opening(line []piece) []piece {
 		return nil
 	}
 	random := slices.ContainsFunc(r.script.assignments[line[1].variable], func(a assignment) bool {
-		return slices.Contains(a.value, piece{}) || slices.Contains(a.value, piece{variable: "RANDOM"})
+		return slices.ContainsFunc(a.value, func(p piece) bool { return p == piece{} || p == piece{variable: "RANDOM", transforms: p.transforms} })
 	})
 	if !random {
 		return nil
@@ -202,6 +202,16 @@ func transformed(pieces []piece, transforms Transforms) []piece {
 		}
 	}
 	return slices.DeleteFunc(out, func(p piece) bool { return p.literal != "" || p == piece{} })
+}
+
+func extracted(pieces []piece) []piece {
+	out := slices.Clone(pieces)
+	for i := range out {
+		if out[i].variable != "" || out[i].expression != "" {
+			out[i].transforms |= Extracted
+		}
+	}
+	return out
 }
 
 func encoding(s *syntax.Stmt) Transforms {

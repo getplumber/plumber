@@ -30,28 +30,28 @@ deny contains {
 	]),
 } if {
 	some write in input.writes
-	written := {{"text": value.text, "ref": source.ref, "conditions": source.conditions, "via": github.via(source)} |
+	written := {{"text": value.text, "ref": ref, "conditions": source.conditions, "via": github.via(source)} |
 		some value in write.values
 		some source in value.sources
-		_reaches(write.target, value.inlined, source)
-		free_text.written_by_outsiders(source.ref, source.events)
+		some ref in free_text.texts(source)
+		_reaches(write.target, value.inlined, ref, source.transforms)
 	}
 	found := min(written)
 }
 
 _changes := {"GITHUB_ENV": "variables", "GITHUB_PATH": "`PATH`"}
 
-_reaches(_, true, source) if not "json" in source.transforms
+_reaches(_, true, _, transforms) if not "json" in transforms
 
-_reaches("GITHUB_PATH", false, source) if {
-	every transform in source.transforms {
+_reaches("GITHUB_PATH", false, _, transforms) if {
+	every transform in transforms {
 		not transform in {"json", "base64"}
 	}
 }
 
-_reaches("GITHUB_ENV", false, source) if {
-	free_text.several_lines(source.ref)
-	every transform in source.transforms {
+_reaches("GITHUB_ENV", false, ref, transforms) if {
+	free_text.several_lines(ref)
+	every transform in transforms {
 		not transform in {"json", "base64", "one_line", "randomly_delimited"}
 	}
 }

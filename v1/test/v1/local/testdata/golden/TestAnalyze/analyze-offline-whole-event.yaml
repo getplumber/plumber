@@ -1,0 +1,210 @@
+command: plumber analyze --offline --controls github.workflow.run -o -
+exit: 1
+stdout: |
+  {
+    "plumberScore": {
+      "grade": "E",
+      "points": 21
+    },
+    "paths": [
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/issue.yml",
+            "line": 10,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/issue.yml",
+            "line": 11,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/issue.yml",
+            "line": 12,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/issue.yml",
+            "line": 13,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      },
+      {
+        "analyzer": "github",
+        "grade": "E",
+        "title": "Anyone who opens an issue can use KEY",
+        "steps": [
+          {
+            "kind": "entry",
+            "file": ".github/workflows/issue.yml",
+            "line": 1,
+            "text": "anyone can open an issue"
+          },
+          {
+            "kind": "link",
+            "code": "GH-WORKFLOW-RUN-1",
+            "file": ".github/workflows/issue.yml",
+            "line": 19,
+            "text": "their text runs as code",
+            "technique": "T1677"
+          },
+          {
+            "kind": "goal",
+            "file": ".github/workflows/issue.yml",
+            "line": 7,
+            "text": "the job holds `KEY`",
+            "technique": "T1552"
+          }
+        ]
+      }
+    ],
+    "findings": [
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/issue.yml",
+        "line": 10,
+        "job": "debug",
+        "message": "`${{ toJSON(github.event) }}`, which can hold the text of `github.event.issue.body`, is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/issue.yml",
+        "line": 11,
+        "job": "debug",
+        "message": "`${{ toJSON(github.event.issue) }}`, which can hold the text of `github.event.issue.body`, is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/issue.yml",
+        "line": 12,
+        "job": "debug",
+        "message": "`${{ join(github.event.issue.*, ' ') }}`, which can hold the text of `github.event.issue.body`, is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/issue.yml",
+        "line": 13,
+        "job": "debug",
+        "message": "`${{ env.EVENT }}`, which can hold the text of `github.event.issue.body`, is put in the script as code, so whoever writes its text can run commands."
+      },
+      {
+        "code": "GH-WORKFLOW-RUN-1",
+        "analyzer": "github",
+        "control": "workflow.run",
+        "severity": "critical",
+        "file": ".github/workflows/issue.yml",
+        "line": 19,
+        "job": "debug",
+        "message": "`${{ fromJSON(env.EVENT).issue.title }}`, which can hold the text of `github.event.issue.title`, is put in the script as code, so whoever writes its text can run commands."
+      }
+    ]
+  }
+stderr: |
+  WRN github: offline, 1 import from another repository isn't read
+  WRN found 5 findings
+  WRN Plumber Score 21 / 100 (E), below the minimum of 100: anyone can reach your secrets or releases today
+    to accept this score, run with --min-score E (which accepts any score), or set it in .plumber.yaml:
+      analyze:
+        min_score: E
