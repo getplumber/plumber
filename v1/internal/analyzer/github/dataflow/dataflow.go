@@ -29,6 +29,8 @@ var runnerVariables = map[string]string{
 	"GITHUB_SHA":      "github.sha",
 }
 
+var nestedObjects = []string{"*", "author", "check_suite", "commit", "committer", "head", "head_commit", "head_repository", "repo"}
+
 type Source struct {
 	Ref        string          `json:"ref"`
 	Conditions []string        `json:"conditions"`
@@ -97,8 +99,9 @@ func (t *Tracer) walk() *walk {
 }
 
 func (w *walk) returned(sources []Source, job model.Job, s model.Step) []Source {
-	path := w.workflow.Plumber.Path
-	sources = w.calls.reaching(path, model.Conditions(job.If, s.If), w.calls.startedBy(path, sources))
+	path, ifs := w.workflow.Plumber.Path, model.Conditions(job.If, s.If)
+	w.work += len(strings.Join(ifs, ""))
+	sources = w.calls.reaching(path, ifs, w.calls.startedBy(path, ifs, sources))
 	for _, s := range sources {
 		w.work += returnedWork + len(s.Ref)
 		for _, c := range s.Conditions {
@@ -152,10 +155,35 @@ func (w *walk) text(text string, s scope) []Source {
 			if v.Wrapped || !whole {
 				set, unset = set&^JSONLiteral, unset|JSONLiteral
 			}
-			out = w.collect(out, marked(w.done[key], set, unset))
+			out = w.collect(out, marked(decoded(w.done[key], v.Path), set, unset))
 		}
 	}
 	return w.distinct(out)
+}
+
+func decoded(sources []Source, path string) []Source {
+	if path == "" {
+		return sources
+	}
+	out := slices.Clone(sources)
+	for i, s := range out {
+		switch {
+		case path == ".*" && strings.HasSuffix(s.Ref, path):
+		case s.Transforms&JSONLiteral != 0 && isEventObject(s.Ref):
+			out[i].Ref += path
+		case s.Transforms&InJSON != 0:
+			out[i].Transforms |= Extracted
+		}
+	}
+	return out
+}
+
+func isEventObject(ref string) bool {
+	parts := strings.Split(strings.ToLower(ref), ".")
+	if parts[0] != "github" || len(parts) > 1 && parts[1] != "event" {
+		return false
+	}
+	return len(parts) <= 3 || slices.Contains(nestedObjects, parts[len(parts)-1])
 }
 
 func (w *walk) reference(ref, member string, s scope) []Source {
@@ -247,13 +275,9 @@ func (w *walk) pieces(pieces []piece, s scope) []Source {
 		seen[p] = true
 		switch {
 		case p.expression != "":
-			out = w.collect(out, w.text(p.expression, s))
+			out = w.collect(out, marked(w.text(p.expression, s), p.transforms, 0))
 		case p.variable != "":
-			sources := w.variable(p.variable, s)
-			if p.transforms != 0 {
-				sources = marked(sources, p.transforms, 0)
-			}
-			out = w.collect(out, sources)
+			out = w.collect(out, marked(w.variable(p.variable, s), p.transforms, 0))
 		}
 	}
 	return w.distinct(marked(out, 0, JSONLiteral))

@@ -42,6 +42,7 @@ type callGraph struct {
 	unscoped *Tracer
 	callees  map[string]*callee
 	events   map[string][]string
+	started  map[string][]string
 	inputs   map[string]received
 	calls    map[string]call
 	reading  map[string]int
@@ -49,7 +50,7 @@ type callGraph struct {
 }
 
 func newCallGraph(doc *document.Document, steps []document.Step, tracers map[*model.Workflow]*Tracer) *callGraph {
-	g := &callGraph{unscoped: New(&model.Workflow{}), callees: map[string]*callee{}, events: doc.Events(), inputs: map[string]received{}, calls: map[string]call{}, reading: map[string]int{}, oldest: maxReading}
+	g := &callGraph{unscoped: New(&model.Workflow{}), callees: map[string]*callee{}, events: doc.Events(), started: map[string][]string{}, inputs: map[string]received{}, calls: map[string]call{}, reading: map[string]int{}, oldest: maxReading}
 	workflows := doc.WorkflowsByKey()
 	for _, w := range doc.AllWorkflows() {
 		for _, job := range w.Jobs {
@@ -166,7 +167,7 @@ func (g *callGraph) valueOf(path, name string, s sender) sentValue {
 
 func (g *callGraph) sources(value sentValue, s sender) (sources []Source, limit string) {
 	w := value.tracer.walk()
-	for _, source := range g.startedBy(s.place.File, under(s.ifs, w.text(value.text, value.scope))) {
+	for _, source := range g.startedBy(s.place.File, s.ifs, under(s.ifs, w.text(value.text, value.scope))) {
 		if context, _, _ := strings.Cut(source.Ref, "."); !strings.EqualFold(context, "github") {
 			continue
 		}
@@ -176,21 +177,36 @@ func (g *callGraph) sources(value sentValue, s sender) (sources []Source, limit 
 	return sources, w.limit
 }
 
-func (g *callGraph) startedBy(path string, sources []Source) []Source {
+func (g *callGraph) startedBy(path string, ifs []string, sources []Source) []Source {
 	if g == nil || !slices.ContainsFunc(sources, func(s Source) bool { return s.Events == nil }) {
 		return sources
-	}
-	events := g.events[path]
-	if events == nil {
-		events = []string{}
 	}
 	out := slices.Clone(sources)
 	for i := range out {
 		if out[i].Events == nil {
-			out[i].Events = events
+			out[i].Events = []string{}
+			for _, conditions := range [][]string{slices.Concat(ifs, out[i].Conditions), ifs, nil} {
+				if events := g.eventsOf(path, conditions); len(events) > 0 {
+					out[i].Events = events
+					break
+				}
+			}
 		}
 	}
 	return out
+}
+
+func (g *callGraph) eventsOf(path string, ifs []string) []string {
+	key := fmt.Sprintf("%q", append([]string{path}, ifs...))
+	if events, known := g.started[key]; known {
+		return events
+	}
+	events := slices.DeleteFunc(slices.Clone(g.events[path]), func(event string) bool {
+		facts := map[string]string{"github.event_name": event}
+		return event != "workflow_call" && slices.ContainsFunc(ifs, func(text string) bool { return expression.Excludes(text, facts) })
+	})
+	g.started[key] = events
+	return events
 }
 
 type call struct {

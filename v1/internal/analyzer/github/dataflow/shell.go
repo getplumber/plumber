@@ -178,6 +178,7 @@ func (r *reader) conceal(text string) string {
 type place struct {
 	file        string
 	input       func() []piece
+	fromCommand bool
 	conditional bool
 }
 
@@ -232,12 +233,12 @@ func (r *reader) redirects(list []*syntax.Redirect, at place) ([]piece, place) {
 			at.file = runnerFile(r.word(redir.Word))
 		case redir.Hdoc != nil:
 			input = r.word(redir.Hdoc)
-			at.input = func() []piece { return input }
+			at.input, at.fromCommand = func() []piece { return input }, false
 		case redir.Op == syntax.WordHdoc:
 			input = append(r.word(redir.Word), piece{literal: "\n"})
-			at.input = func() []piece { return input }
+			at.input, at.fromCommand = func() []piece { return input }, false
 		case redir.Op == syntax.RdrIn:
-			at.input = sync.OnceValue(func() []piece { return r.mentions(redir.Word) })
+			at.input, at.fromCommand = sync.OnceValue(func() []piece { return r.mentions(redir.Word) }), true
 		}
 	}
 	return input, at
@@ -262,12 +263,12 @@ func (r *reader) loop(c *syntax.ForClause, at place) {
 
 func (r *reader) binary(c *syntax.BinaryCmd, at place) {
 	if c.Op == syntax.Pipe || c.Op == syntax.PipeAll {
-		x := place{input: at.input, conditional: true}
+		x := place{input: at.input, fromCommand: at.fromCommand, conditional: true}
 		if r.teesToOutput(c.Y) {
 			x.file = outputFile
 		}
 		r.stmt(c.X, x)
-		at.input = sync.OnceValue(func() []piece { return r.mentions(c.X) })
+		at.input, at.fromCommand = sync.OnceValue(func() []piece { return r.mentions(c.X) }), true
 	} else {
 		r.stmt(c.X, at)
 	}
@@ -286,6 +287,9 @@ func (r *reader) call(s *syntax.Stmt, c *syntax.CallExpr, input []piece, at plac
 		var value []piece
 		if at.input != nil {
 			value = at.input()
+		}
+		if at.fromCommand {
+			value = extracted(value)
 		}
 		for _, a := range args {
 			r.set(literal(a), value, at.conditional)

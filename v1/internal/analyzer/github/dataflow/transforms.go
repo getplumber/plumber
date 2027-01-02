@@ -11,6 +11,7 @@ const (
 	OneLine
 	RandomlyDelimited
 	JSONLiteral
+	Extracted
 )
 
 var transformNames = []struct {
@@ -23,6 +24,7 @@ var transformNames = []struct {
 	{OneLine, "one_line"},
 	{RandomlyDelimited, "randomly_delimited"},
 	{JSONLiteral, "json_literal"},
+	{Extracted, "extracted"},
 }
 
 func (t Transforms) MarshalJSON() ([]byte, error) {

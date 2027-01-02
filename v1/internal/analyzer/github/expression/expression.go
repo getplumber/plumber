@@ -31,6 +31,7 @@ type Value struct {
 	Decoded bool
 	Wrapped bool
 	Member  string
+	Path    string
 }
 
 type Located struct {
@@ -92,7 +93,7 @@ func Values(expression string) (values []Value, complete bool) {
 		return rank
 	}
 	slices.SortFunc(values, func(a, b Value) int {
-		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)), strings.Compare(a.Member, b.Member))
+		return cmp.Or(strings.Compare(a.Ref, b.Ref), cmp.Compare(rank(a), rank(b)), strings.Compare(a.Member, b.Member), strings.Compare(a.Path, b.Path))
 	})
 	return slices.Compact(values), !p.tooDeep
 }
@@ -239,10 +240,17 @@ func (p *parser) primary() []Value {
 
 func (p *parser) decode(refs []Value) {
 	dotted := len(p.tokens) > 1 && p.tokens[0] == "[" && strings.Contains(p.tokens[1], ".")
-	member, _, _ := strings.Cut(strings.TrimPrefix(p.reference(""), "."), ".")
+	path := p.reference("")
+	member, _, _ := strings.Cut(strings.TrimPrefix(path, "."), ".")
 	for i, v := range refs {
-		if v == (Value{Ref: v.Ref}) && !dotted && inputName.MatchString(member) {
-			refs[i].Member = member
+		switch v {
+		case Value{Ref: v.Ref}:
+			refs[i].Path = path
+			if !dotted && inputName.MatchString(member) {
+				refs[i].Member = member
+			}
+		case Value{Ref: v.Ref, InJSON: true}:
+			refs[i].Ref += path
 		}
 		refs[i].InJSON, refs[i].Decoded = false, true
 	}

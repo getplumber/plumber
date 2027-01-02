@@ -10,8 +10,9 @@ means that a control turned off gives no path, so what isn't checked never chang
 looking for paths on their own, would decide the same thing twice, and could show a path with nothing to fix.
 
 The policy of a check gives the fields it found as `refs`. They stay out of the report: a path needs them to know which
-event carries the text. It also gives the conditions that the text needs to reach the script, such as those of an earlier
-step, because they protect the path too.
+event carries the text, so `github.event` printed whole becomes the fields that hold one on the events of the file. It
+also gives the conditions that the text needs to reach the script, such as those of an earlier step, because they
+protect the path too.
 
 A text can also come through the input of an action or of a called workflow, and `inputs` as a whole holds the text of
 each one. The finding stays in the file that puts it in a script, since that is the line to fix, and names the step that

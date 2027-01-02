@@ -13,6 +13,13 @@ cases := {
 	"in JSON with text around it, in JavaScript": {"transforms": ["json"], "safe_as": ["json_literal"], "want": {title}},
 	"in JSON": {"transforms": ["json"], "want": {title}},
 	"in a quoted heredoc": {"safe_as": ["json"], "want": {title}},
+	"the whole event": {"refs": ["github.event"], "transforms": ["json"], "want": {"github.event.issue.body"}},
+	"the whole event, in JavaScript": {
+		"refs": ["github.event"],
+		"transforms": ["json", "json_literal"],
+		"safe_as": ["json_literal"],
+		"want": set(),
+	},
 	"a branch, with no pull request": {"refs": ["github.head_ref"], "events": ["push"], "want": set()},
 }
 

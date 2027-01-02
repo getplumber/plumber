@@ -55,6 +55,7 @@ func TestAnalyze(t *testing.T) {
 		{name: "analyze-offline-closed-to-strangers", args: []string{"analyze", "--offline", "--controls", "github.workflow.triggers,github.workflow.run", "-o", "-"}, dir: "closed-to-strangers"},
 		{name: "analyze-offline-parallel-steps", args: []string{"analyze", "--offline", "-o", "-"}, dir: "parallel-steps"},
 		{name: "analyze-offline-text-through-inputs", args: []string{"analyze", "--offline", "--controls", "github.workflow.run", "-o", "-"}, dir: "text-through-inputs"},
+		{name: "analyze-offline-whole-event", args: []string{"analyze", "--offline", "--controls", "github.workflow.run", "-o", "-"}, dir: "whole-event"},
 		{name: "analyze-offline-text-attack-path", args: []string{"analyze", "--offline"}, dir: "issue-title"},
 		{name: "analyze-offline-text-unwritable-output", args: []string{"analyze", "--offline", "-o", "nodir/report.json"}, dir: "issue-title"},
 		{name: "analyze-offline-text-dependencies", args: []string{"analyze", "--offline"}, dir: "dependencies"},

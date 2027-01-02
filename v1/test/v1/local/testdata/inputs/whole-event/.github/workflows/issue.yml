@@ -1,0 +1,25 @@
+on: [issues, schedule]
+permissions: {}
+jobs:
+  debug:
+    runs-on: ubuntu-24.04
+    env:
+      KEY: ${{ secrets.KEY }}
+      EVENT: ${{ toJSON(github.event) }}
+    steps:
+      - run: echo '${{ toJSON(github.event) }}'
+      - run: echo '${{ toJSON(github.event.issue) }}'
+      - run: echo '${{ join(github.event.issue.*, ' ') }}'
+      - run: echo '${{ env.EVENT }}'
+      - run: echo "$EVENT"
+      - run: echo '${{ toJSON(github.event.repository) }}'
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
+        with:
+          script: console.log(${{ toJSON(github.event) }})
+      - run: echo '${{ fromJSON(env.EVENT).issue.title }}'
+      - run: echo '${{ toJSON(fromJSON(env.EVENT).repository) }}'
+  nightly:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo '${{ toJSON(github.event) }}'

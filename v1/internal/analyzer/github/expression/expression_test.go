@@ -110,6 +110,7 @@ func TestValues(t *testing.T) {
 		{expression: "a.b || toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
 		{expression: "toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}}},
 		{expression: "fromJSON(toJSON(a.b)) || toJSON(a.b) || a.b", want: want{refs: []string{"a.b"}, inJSON: []string{"a.b"}, decoded: []string{"a.b"}}},
+		{expression: "fromJSON(toJSON(a.b)).c.d", want: want{decoded: []string{"a.b.c.d"}}},
 		{expression: "github['head_ref']", want: want{refs: []string{"github.head_ref"}}},
 		{expression: "needs['a'].outputs.sha", want: want{refs: []string{"needs.a.outputs.sha"}}},
 		{expression: "github.event.commits[0].id", want: want{refs: []string{"github.event.commits.*.id"}}},

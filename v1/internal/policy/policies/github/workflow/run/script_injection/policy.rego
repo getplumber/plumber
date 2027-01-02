@@ -32,12 +32,12 @@ deny contains {
 	]),
 } if {
 	some line in input.lines
-	written := {{"text": e.text, "ref": source.ref, "conditions": source.conditions, "via": github.via(source)} |
+	written := {{"text": e.text, "ref": ref, "conditions": source.conditions, "via": github.via(source)} |
 		some e in line.expressions
 		some source in e.sources
-		free_text.written_by_outsiders(source.ref, source.events)
 		not "replaced" in source.transforms
 		{t | some t in e.safe_as; t in source.transforms} == set()
+		some ref in free_text.texts(source)
 	}
 	found := min(written)
 }

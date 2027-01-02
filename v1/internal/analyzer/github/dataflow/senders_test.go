@@ -52,6 +52,42 @@ func TestCallGraphInput(t *testing.T) {
 			want: want{sources: []Source{sent(title, []string{"push"}, at("w0", 5))}},
 		},
 		{
+			name:      "a job that only some events run",
+			workflows: []string{"on: [issues, schedule, workflow_call]\njobs:\n  a:\n    if: github.event_name != 'issues'\n    steps:\n      - {uses: ./x, with: {text: \"${{ github.sha }}\"}}\n"},
+			actions:   map[string]string{"x": prints}, want: want{sources: []Source{func() Source {
+				s := sent("github.sha", []string{"schedule", "workflow_call"}, at("w0", 6))
+				s.Conditions = []string{"github.event_name != 'issues'"}
+				return s
+			}()}},
+		},
+		{
+			name:      "an output that only some events give",
+			workflows: []string{"on: [issues, schedule]\njobs:\n  a:\n    steps:\n      - {id: s, if: github.event_name == 'schedule', run: 'echo \"o=${{ github.sha }}\" >> $GITHUB_OUTPUT'}\n      - {uses: ./x, with: {text: \"${{ steps.s.outputs.o }}\"}}\n"},
+			actions:   map[string]string{"x": prints}, want: want{sources: []Source{func() Source {
+				s := sent("github.sha", []string{"schedule"}, at("w0", 6))
+				s.Conditions = []string{"github.event_name == 'schedule'"}
+				return s
+			}()}},
+		},
+		{
+			name:      "an output of another event",
+			workflows: []string{"on: [issues, schedule]\njobs:\n  a:\n    steps:\n      - {id: s, if: github.event_name == 'issues', run: 'echo \"o=${{ github.sha }}\" >> $GITHUB_OUTPUT'}\n      - {if: github.event_name == 'schedule', uses: ./x, with: {text: \"${{ steps.s.outputs.o }}\"}}\n"},
+			actions:   map[string]string{"x": prints}, want: want{sources: []Source{func() Source {
+				s := sent("github.sha", []string{"schedule"}, at("w0", 6))
+				s.Conditions = []string{"github.event_name == 'schedule'", "github.event_name == 'issues'"}
+				return s
+			}()}},
+		},
+		{
+			name:      "a job that no event runs",
+			workflows: []string{"on: issues\njobs:\n  a:\n    if: github.event_name == 'push'\n    steps:\n      - {uses: ./x, with: {text: \"${{ github.sha }}\"}}\n"},
+			actions:   map[string]string{"x": prints}, want: want{sources: []Source{func() Source {
+				s := sent("github.sha", []string{"issues"}, at("w0", 6))
+				s.Conditions = []string{"github.event_name == 'push'"}
+				return s
+			}()}},
+		},
+		{
 			name: "through two actions", workflows: []string{sends},
 			actions: map[string]string{"x": action("{}", "{uses: ./y, with: {text: \"${{ inputs.text }}\"}}"), "y": prints},
 			want: want{sources: []Source{func() Source {
